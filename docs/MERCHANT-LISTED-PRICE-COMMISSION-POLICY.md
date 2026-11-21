@@ -25,7 +25,7 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 ## Implementation guardrails
 
 - Keep `src/lib/commerce/merchant-listed-price.ts` as the single price/commission-basis helper for new orders.
-- Use `calculateCurrentCommissionFee` for the current 2.5% fee and `calculateFixedCommissionComponents` for the 50/20/20/10 split. The legacy `calculateCommissionAllocation` helper remains for historical 1% / 50-40-10 compatibility only.
+- Use `calculateCurrentCommissionFee` for the sole current 2.5% fee and `calculateFixedCommissionComponents` for the 50/20/20/10 split. No legacy 1% calculator is available to the active allocation path.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
 - Do not change this rule or reinterpret legacy data without an explicit owner decision and a migration plan.
 
@@ -44,3 +44,10 @@ The buyer-pays 2.5% policy is approved, but the current request-only prototype d
 ## Owner clarification — launch-time application (2026-11-21)
 
 The owner confirms that **no sales or completed transactions have occurred**. The 2.5% policy change is a prospective operational rule for the public launch: when SWENETR is launched and published and transactions begin, the system must calculate **2.5% of eligible gross sale value from the first transaction**. No retroactive transaction correction is required or authorized because there are no completed transactions to correct. Do not create buyer receivables, project liabilities, fee differences, backdated adjustments, reserve changes, or collection/payout actions for a supposed 1% → 2.5% difference. References to the former 1% policy in dated historical documentation, migrations, compatibility metadata, or synthetic tests are retained as software history and are not evidence that a real sale occurred.
+
+
+## Database enforcement — 2026-11-21
+
+Migration \`0235_commission_current_250bp_insert_guard.sql\` adds an INSERT-only database guard requiring every allocation created after the migration to carry \`250\` basis points, \`commission-rate-v2-250bp\`, an exact 2.5% gross-basis amount, and \`commission-split-v2-50-20-20-10\`. It rejects omitted rate fields (which would inherit the old 100bp defaults), explicit legacy 100bp/v1 pairs, mismatched rate/version pairs, wrong 250bp amounts, and legacy split versions. Existing rows are not updated or relabeled by this migration.
+
+The current allocation invariant suite no longer creates a synthetic post-migration 1% allocation. The separate \`tests/commission-current-policy-guard.test.ts\` seeds a synthetic historical 100bp row before migration 0151, applies the complete migration tail including 0235, and proves the old row remains unchanged while new legacy inserts are rejected. This is schema compatibility evidence only; the owner confirms no real pre-launch sales or completed transactions exist. The active business policy remains 2.5% from the first public-launch transaction, with no historical adjustment or collection workflow.
