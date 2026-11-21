@@ -1,0 +1,60 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const route = readFileSync(
+  join(import.meta.dir, "../src/routes/admin.product-identity-review.tsx"),
+  "utf8",
+);
+const api = readFileSync(
+  join(import.meta.dir, "../src/lib/api/commerce.functions.ts"),
+  "utf8",
+);
+
+test("identity review workspace is a file-based admin route wired to existing APIs", () => {
+  expect(route).toContain('createFileRoute("/admin/product-identity-review")');
+  for (const endpoint of [
+    "getCanonicalProductIdentityLifecycle",
+    "getCanonicalProductIdentityDuplicateImpactQueue",
+    "submitCanonicalIdentityDuplicateCandidate",
+    "setCanonicalIdentityReviewerAuthorization",
+    "adjudicateCanonicalProductIdentityDuplicate",
+    "recordCanonicalIdentityDuplicateDisposition",
+    "getCanonicalIdentityAssociationLedgerEvidence",
+  ]) {
+    expect(route).toContain(endpoint);
+    expect(api).toContain("export const " + endpoint);
+  }
+});
+
+test("owner-only candidate intake and reviewer grants are hidden without lifecycle authorization", () => {
+  expect(route).toContain("{lifecycle && (");
+  expect(route).toContain("تسجيل بلاغ تكرار جديد");
+  expect(route).toContain("تفويض مراجع مستقل");
+  expect(api).toContain("actor.id !== configuredAdminId");
+});
+
+test("adjudication and disposition are separate from product or order mutation", () => {
+  expect(route).toContain("latest_adjudication_id");
+  expect(route).toContain("requires_separate_migration");
+  expect(route).toContain("selectedCase.latest_outcome !== \"duplicate_confirmed\"");
+  expect(route).toContain("لا تدمج المنتجات ولا تعدّل الطلبات أو الدفاتر المالية");
+  expect(route).not.toMatch(/\b(?:UPDATE|DELETE\s+FROM)\s+(?:products|orders)\b/i);
+  expect(route).not.toContain("settleMyFulfilledReferralReserve");
+});
+
+test("reviewer grant and adjudication retries retain the same idempotency key until success", () => {
+  expect(route).toContain("const key = reviewerKey ?? crypto.randomUUID()");
+  expect(route).toContain("const key = adjudicationKey ?? crypto.randomUUID()");
+  expect(route).toContain("setReviewerKey(null)");
+  expect(route).toContain("setAdjudicationKey(null)");
+  expect(route).toContain("أعد المحاولة بالمفتاح نفسه");
+});
+
+test("Association evidence is explicitly bounded and never presented as a settlement balance", () => {
+  expect(route).toContain("أدلة دفتر Association");
+  expect(route).toContain("الأرقام ليست أرصدة تسوية");
+  expect(route).toContain("evidence.truncated");
+  expect(route).toContain("evidence.limit");
+  expect(api).toContain("correctionLedgerIncluded: false as const");
+});
