@@ -865,6 +865,8 @@ VALUES
   if (!routeEpochMatch) throw new Error("Could not read the exact route/hop epoch and stock precondition for direct-intent Worker regression: " + routeEpochStateBefore);
   const sourceEpochBefore = Number(routeEpochMatch[1]);
   const receiverEpochBefore = Number(routeEpochMatch[2]);
+  const routeProductStockBefore = Number(routeEpochMatch[3]);
+  if (routeProductStockBefore < 1) throw new Error("Direct-intent epoch regression requires an active receiver with positive stock; refusing a false-positive route rejection.");
   const routeIntentCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE product_id='" + winningHop.productId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE route_id='" + routeTwoId + "');"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
