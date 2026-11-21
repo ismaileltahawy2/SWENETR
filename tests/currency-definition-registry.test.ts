@@ -232,10 +232,40 @@ describe("resolveActiveCurrencyDefinition", () => {
 
   test("preserves historical interpretation after suspension, retirement or supersession", () => {
     const historicalSnapshot = snapshot({
+      releases: [
+        ...snapshot().releases,
+        {
+          id: "release-2026-10",
+          registryKey: "ISO4217_LIST_ONE",
+          sourceArtifactSha256: "b".repeat(64),
+          sourcePublicationDate: "2026-10-01",
+        },
+      ],
+      definitions: [
+        ...snapshot().definitions,
+        {
+          releaseId: "release-2026-10",
+          currencyCode: "EGP",
+          numericCode: "818",
+          currencyName: "Egyptian Pound",
+          minorDigits: 2,
+          classification: "ordinary_currency",
+        },
+      ],
+      purposePolicies: [
+        ...snapshot().purposePolicies,
+        {
+          releaseId: "release-2026-10",
+          currencyCode: "EGP",
+          purpose: "commerce_transaction",
+          eligibility: "eligible",
+        },
+      ],
       releaseEvents: [
         { sequence: 10, releaseId: "release-2026-09", eventType: "review_approved" },
         { sequence: 11, releaseId: "release-2026-09", eventType: "suspended" },
         { sequence: 12, releaseId: "release-2026-09", eventType: "retired" },
+        { sequence: 20, releaseId: "release-2026-10", eventType: "review_approved" },
       ],
       activationEvents: [
         {
@@ -252,6 +282,13 @@ describe("resolveActiveCurrencyDefinition", () => {
           action: "deactivate",
           approvalEventSequence: null,
         },
+        {
+          sequence: 3,
+          purpose: "commerce_transaction",
+          releaseId: "release-2026-10",
+          action: "activate",
+          approvalEventSequence: 20,
+        },
       ],
     });
 
@@ -263,9 +300,10 @@ describe("resolveActiveCurrencyDefinition", () => {
     );
     expect(historical.definitionReleaseId).toBe("release-2026-09");
     expect(historical.minorDigits).toBe(2);
-    expect(() =>
-      resolveActiveCurrencyDefinition(historicalSnapshot, "commerce_transaction", "EGP"),
-    ).toThrow("no active currency-definition release");
+    expect(
+      resolveActiveCurrencyDefinition(historicalSnapshot, "commerce_transaction", "EGP")
+        .definitionReleaseId,
+    ).toBe("release-2026-10");
   });
 
   test("requires persisted release approval and prior purpose activation", () => {
