@@ -3126,7 +3126,7 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
 
     db.query(`
       INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
-      VALUES ('rebuild-referral-reserve','rebuild-allocation','referral',50,'held_for_review')
+      VALUES ('rebuild-referral-reserve','rebuild-allocation','referral',100,'held_for_review')
     `).run();
     db.query(`
       INSERT INTO commission_referral_settlements
@@ -3134,6 +3134,22 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
       VALUES ('rebuild-referral-settlement','rebuild-allocation','rebuild-order',
               'rebuild-referral-reserve','rebuild-referral-settlement-key','EGP',
               '{"source":"populated-stockout-rebuild-fixture"}')
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+      VALUES ('rebuild-tree-reclass','rebuild-referral-settlement','rebuild-allocation',
+              'rebuild-referral-reserve','referral_tree','referral_tree_reward',
+              'rebuild-tree-reward',50,'EGP','rebuild-tree-reclass-key')
+    `).run();
+    db.query(`
+      INSERT INTO referral_tree_rewards
+        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
+      VALUES ('rebuild-tree-reward','rebuild-allocation','rebuild-order',
+              'merchant-a','merchant-b',0,50,'EGP','referral-tree-v1-parent-half-child',
+              '{"ancestry":["merchant-a","merchant-b"]}','{"source":"populated-stockout-rebuild-fixture"}')
     `).run();
     db.query(`
       INSERT INTO commission_reserve_reclassifications
