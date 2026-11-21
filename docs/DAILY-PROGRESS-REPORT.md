@@ -1959,3 +1959,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Supersedes the pending-status note in the preceding vertical-referral checkpoint: exact PR #77 head `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`.
 - The CircleCI config at that exact ref includes the complete `bun run test` suite (no selective skipping), `bun run test:d1:local`, lint, typecheck, UI contract checks and production build. The approved planner/writer changes and their regression tests are included in that exact commit.
 - No local Bun run is claimed. CI's local D1 emulator does not establish hosted/production D1 acceptance. No migration, production financial write, reserve release, payout, merge or deployment occurred.
+
+
+## 2026-11-21 — Durable restock event guard regression coverage
+
+- Added a SQLite migration-level test in `tests/stockout-referral-routes-migration.test.ts` for `product_inventory_restock_events`.
+- Coverage now explicitly checks merchant actor binding, current-stock snapshot matching, exact next restock epoch, zero-to-positive epoch start, same-epoch positive-stock replenishment, trigger-applied product stock, and append-only/no-update event history.
+- The test is committed in the current architecture branch. CircleCI status at this checkpoint is pending; local Bun tests were not run.
+- No migration, production data, commission policy, settlement behavior, deployment, or publication changed.
+- Progress hours: no new measured hours recorded.
