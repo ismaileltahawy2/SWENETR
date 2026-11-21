@@ -41,7 +41,7 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 ### D. Fulfillment and commission ledger
 - Place and accept an order through the real handlers, then fulfill it.
 - Assert the order transitions once and exactly one allocation/idempotency key exists.
-- Assert gross amount, 1% commission, 50/40/10 shares, currency, reserves, and event rows reconcile in integer minor units.
+- Assert gross amount, **2.5% commission of gross sale value**, and **50/20/20/10** project / referral-tree / transaction-referral / Association components, with currency, reserves, and event rows reconciling in integer minor units.
 - Retry fulfillment and race two fulfillment requests; no duplicate allocation, event, reward, or reserve may be created.
 - Inject a deterministic SQL/batch failure after an earlier write and prove that order state, allocation, reserves, rewards, and events all roll back together.
 - Assert zero-row conditional writes trigger the sentinel rollback and cannot leave an orphan allocation.
@@ -51,6 +51,10 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 - Change membership/listing/identity eligibility between candidate discovery and the reward write. The ineligible reward must not be inserted.
 - Assert the reserve equals the Association pool minus the sum of actually inserted rewards, including races and fractional-minor-unit remainder.
 - Assert no reward can be paid or released by this integration suite; payout is out of scope.
+
+## Current commission-policy invariant — 2026-11-21
+
+The only active commission policy for new orders is **2.5% of gross sale value**, effective from the first transaction after public launch, allocated **50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Association**. The project has had no completed sales before launch; therefore no historical 1% population, delta receivable, buyer charge, project liability, or restatement/correction workflow is applicable. Any historical 1%/50-40-10 wording below is retained solely as a dated record of prior test documentation and must never be used as an expected value, runtime fallback, or new-write rule. Existing migration history is immutable; active writers, replay checks, database admission guards, test fixtures, and user-facing projections must all use the 2.5% / 50-20-20-10 policy. This policy correction must not alter order lifecycle, ledger ownership, reserve architecture, or other existing domain boundaries.
 
 ## Stockout referral lifecycle — Worker/RPC coverage checkpoint
 
@@ -63,7 +67,7 @@ Verified by the current test script:
 4. A valid route is created through RPC. Persisted state checks `restock_notified`, attempt 1, three fulfilled sales, and two recipient notifications.
 5. Exact idempotent replay returns the existing route without duplicating route or notifications. Reusing the key with a different origin or receiving product is rejected without changing persisted state.
 6. A valid routed checkout is created through RPC. The route intent is bound to the order, product, merchant, and creation event; stock is reserved once. Same-payload retry does not duplicate the order, intent, or stock reservation.
-7. The receiving merchant accepts and fulfills the routed order through RPC. The test reads back one fulfilled order, one commission allocation, and one immutable fulfilled-route evidence row. The allocation fixture checks the currently implemented 1% gross-sale rate and 50/20/20/10 component split.
+7. The receiving merchant accepts and fulfills the routed order through RPC. The test reads back one fulfilled order, one commission allocation, and one immutable fulfilled-route evidence row. The allocation fixture checks the currently implemented **2.5% gross-sale rate** and **50/20/20/10** component split.
 8. Repeated fulfillment is rejected safely and does not duplicate allocation, route evidence, or component accruals.
 
 **New Worker/RPC cases added and CI-verified on commit `6ef3f50feeedeeb4f6860fa8398a667220ae557c`:**
