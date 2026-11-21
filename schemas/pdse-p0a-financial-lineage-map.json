@@ -1784,7 +1784,9 @@
         "UI-STOREFRONT",
         "UI-MERCHANT-DASHBOARD",
         "UI-OWNER-DEVELOPER",
-        "TEST-FORMAT-MINOR-CURRENCY"
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-PUBLIC-CATALOG-CURRENCY"
       ],
       "nodes": [
         {
@@ -1972,10 +1974,44 @@
           ]
         },
         {
+          "node_id": "merchant-dashboard-currency-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "read-model tests cover currency/precision grouping, exact paged sales aggregation and SQLite merchant-scoped read behavior",
+          "line_start": 1,
+          "line_end": 294,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/merchant-dashboard-queries.test.ts"
+          ]
+        },
+        {
+          "node_id": "storefront-currency-contract-tests",
+          "kind": "test_source",
+          "file_id": "TEST-PUBLIC-CATALOG-CURRENCY",
+          "symbol": "static source-contract tests verify catalog precision projection and storefront formatter wiring",
+          "line_start": 1,
+          "line_end": 21,
+          "layer_ids": [
+            "L2",
+            "L10",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/public-catalog-currency-precision-contract.test.ts"
+          ]
+        },
+        {
           "node_id": "currency-read-display-test-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "Route-level integration tests for storefront, merchant dashboard currency grouping and owner Budget Surplus precision display",
+          "symbol": "Rendered-route integration tests for storefront, merchant dashboard and owner Budget Surplus currency/precision labels",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -2060,6 +2096,18 @@
           "to": "currency-formatting-unit-tests",
           "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
           "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-dashboard-query",
+          "to": "merchant-dashboard-currency-query-tests",
+          "relation": "exact_currency_precision_grouping_and_paged_sales_read_model_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "storefront-product-card-price",
+          "to": "storefront-currency-contract-tests",
+          "relation": "catalog_precision_projection_and_formatter_wiring_source_contract_tested_not_rendered",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
@@ -2070,7 +2118,7 @@
         "The merchant product edit form is explicitly EGP-only in the current create/update API and converts major units at two digits; this is consistent with the current EGP-only product writer contract, not a generic multi-currency edit form.",
         "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
         "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
-        "The shared formatter now has unit tests for precision handling and exact BigInt display, but those tests do not render the storefront, merchant dashboard or owner route; route-level integration and mixed-currency UI grouping remain untested."
+        "Coverage includes shared formatter unit tests, public catalog precision/source-contract tests, and merchant dashboard read-model tests for exact currency/precision grouping. No React route render/integration test was verified for the storefront, merchant dashboard or owner Budget Surplus display; the owner UI precision rendering remains untested."
       ]
     }
   ]
