@@ -33,6 +33,9 @@ jobs:
           path: artifacts/currency/list-one-review-manifest.json
           destination: currency/list-one-review-manifest.json
       - run:
+          name: Test ISO 4217 List One validator classification and integrity guards
+          command: python3 -m unittest discover -s tests -p 'test_iso4217_list_one_validator.py' -v
+      - run:
           name: Lint
           command: bun run lint
       - run:
