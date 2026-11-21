@@ -1750,3 +1750,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - The matrix links existing source inventories, architecture contracts, test-source evidence and product journey/read-model surfaces; it labels static inspection separately from executed tests and exact-SHA CI.
 - The 2026-11-18 comprehensive inventory remains the controlling dependency order. The matrix does not approve contract freeze, source changes, migrations, financial execution, AI dispatch, deployment or release.
 - The 38-server-export direct SQL/delegated-write map is explicitly incomplete for helper bodies, triggers, re-exports, dynamic SQL and DTO internals. These remain evidence-closure tasks, not assumed complete.
+
+
+## Current server-export surface refresh — 2026-11-21
+
+- Current documentation-branch `src/lib/api/commerce.functions.ts` blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303` contains 46 `createServerFn` exports, versus the historical 38-export source blob recorded in the November 18 static maps.
+- The eight additional handlers and their first-pass principal/write/read/test/UI classifications are recorded in the refreshed addenda to the 38-export actor-authorization and direct-SQL/delegated-write maps.
+- Reviewer APIs for canonical identity duplicate handling exist in the backend source, but no consumer was found in the inspected `developer.tsx` or `dashboard.tsx`; reviewer UI journey remains open.
+- This is static source inspection only. The export count does not prove route reachability, full helper/trigger SQL closure, test execution or runtime authorization acceptance.
