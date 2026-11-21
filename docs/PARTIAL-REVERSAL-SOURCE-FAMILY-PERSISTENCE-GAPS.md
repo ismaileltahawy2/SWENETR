@@ -962,3 +962,26 @@ The exact-TAHAWY component book is a distinct source family from both minor-unit
 **Required boundary:** keep accruals held and settlement-disabled; do not create a synthetic claim or reuse the aggregation reversal table. Any future correction must be a separately approved component-scoped compensating fact with exact source accrual identity, original TAHAWY integer amount, currency/rule snapshot, beneficiary/ownership semantics where applicable, destination ledger identity, actor authority, and idempotent atomic readback. Project-share treatment remains under the owner's reserved authority and must not be reallocated by an automated compensation rule.
 
 **Disposition:** migration/source audit only. No accrual, TAHAWY surplus, project share, or other financial record was inserted, reversed, paid, converted, or transferred.
+
+## Current-branch refresh — 2026-11-21 (migration 0227 and implementation gate)
+
+Re-read the current branch's migration tail, API module, pure validator, and reversal test inventory. The prior 2026-11-08 branch/head labels in this document are historical audit metadata; this section is the current-branch addendum.
+
+- Migration 0227 adds explicit `BEFORE INSERT` guards for `association_reward_tahawy.status='reversed'` and `commission_component_accruals.status='reversed'`, plus a `BEFORE UPDATE OF status` guard for the component accrual. These are additional fail-closed boundaries; they do not create a compensation writer or relax 0157/0156/0160/0179.
+- The current API module contains no reference to `validatePartialLedgerReversal`, no partial-reversal command/endpoint, and no production `commission_reserve_reversals` persistence path. The pure validator remains an isolated arithmetic validator. The partial-ledger and reserve SQL prototypes use disposable schemas and remain non-production.
+- Existing full-chain `tests/commission-reserve-terminal-states.test.ts` already applies every numbered migration. Added a focused migration-tail regression that asserts the three 0227 trigger names and their SQL predicates/messages are installed. Code/test commit `a531863ec1f39a0750eb31b5f47a39a25d675166` passed CircleCI on exact SHA.
+- This closes only the trigger-installation evidence gap for 0227. It does not close source-family reversal readiness, actor authorization, source-time currency provenance, paired Association compensation, child-evidence compensation, destination conservation, exact replay/readback, or hosted D1 concurrency.
+
+### Current source-family disposition
+
+| Source family | Current disposition | Next required evidence |
+|---|---|---|
+| Referral reserve | Prototype only; production terminal reversal remains blocked | Exact reserve gross/net/pending source contract, owner-approved liability destination, authenticated requester/approver/executor, currency release provenance, source-scoped append-only compensation and atomic Worker/D1 readback |
+| Referral Tree | Status-only cancellation/reversal blocked by 0160/0179; 0072/0079 claim reversal is a separate TAHAWY-choice compensation | Aggregate reward plus every path-contribution child, settlement ancestry, reserve reclassification/destination and beneficiary conservation in one source-specific contract |
+| Transaction Referral | Terminal reversal blocked by 0156/0179 | Aggregate beneficiary amount plus exact route-role child set, fulfilled order snapshot, reserve/destination conservation; no per-hop amount inference |
+| Association minor-unit + TAHAWY | Paired reversal blocked by 0039/0157; 0227 explicitly blocks reversed TAHAWY insert | Paired minor-unit and TAHAWY source/claim/accrual projections, exact product eligibility and pool conservation in one atomic compensation contract |
+| TAHAWY component accruals | Held/non-payable and reversal insert/update blocked by 0156/0227 | Dependent projection mapping to source entitlement and TAHAWY surplus/destination; never reverse a component independently |
+| TAHAWY aggregation claim | Legacy exact full-reversal path only for allowed claim source families; test-only partial bridge is not production | Preserve 0072/0079 mutual exclusion and source provenance; separate claim-choice compensation from underlying source reversal |
+| Budget Surplus (both denominations) | Immutable destination ledgers, not generic source entitlements | Source-specific linked correction/destination protocol; keep live minor units and TAHAWY separate |
+
+**No production writer or migration is authorized by this refresh.** Owner-approved role policy and referral reserve exception-liability destination remain policy-level approvals only; they do not override the technical gates above.
