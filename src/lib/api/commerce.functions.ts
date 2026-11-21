@@ -2748,15 +2748,23 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
               (SELECT COUNT(*) FROM orders o
                WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
                  AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
+              COALESCE((SELECT MAX(re.restock_epoch)
+                        FROM product_inventory_restock_events re
+                        WHERE re.merchant_id=p.owner_id
+                          AND re.canonical_product_id=p.canonical_product_id),0) AS source_restock_epoch,
               (SELECT COUNT(*) FROM stockout_referral_routes r
-               WHERE r.original_product_id=p.id) AS route_count
+               WHERE r.original_product_id=p.id
+                 AND r.source_restock_epoch=COALESCE((SELECT MAX(re.restock_epoch)
+                   FROM product_inventory_restock_events re
+                   WHERE re.merchant_id=p.owner_id
+                     AND re.canonical_product_id=p.canonical_product_id),0)) AS route_count
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? AND p.owner_id=? LIMIT 1`,
     ).bind(data.originalProductId,actor.id).first<{
       id:string; canonical_product_id:string|null; stock:number; status:string;
       deleted_at:string|null; verification_status:string; manufacturing_year:string|null;
-      fulfilled_sales:number; route_count:number;
+      fulfilled_sales:number; source_restock_epoch:number; route_count:number;
     }>();
     if (!origin || !origin.canonical_product_id || origin.stock !== 0
       || origin.status !== "active" || origin.deleted_at !== null
@@ -2788,12 +2796,26 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     } else {
       const existingLineage = await db.prepare(
         `SELECT ch.id FROM stockout_route_chains ch
-         WHERE ch.root_product_id=?
-            OR EXISTS (SELECT 1 FROM stockout_route_hops h
-                       WHERE h.chain_id=ch.id
-                         AND (h.source_product_id=? OR h.receiving_product_id=?))
+         WHERE EXISTS (
+           SELECT 1 FROM stockout_route_hops source_hop
+           WHERE source_hop.chain_id=ch.id
+             AND source_hop.source_product_id=?
+             AND source_hop.source_restock_epoch=?
+         )
+         OR (
+           (SELECT COUNT(*) FROM stockout_route_hops active_hop
+            WHERE active_hop.chain_id=ch.id) < 3
+           AND (SELECT last_hop.receiving_product_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+           AND (SELECT last_hop.receiving_merchant_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+         )
          LIMIT 1`,
-      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      ).bind(origin.id,origin.source_restock_epoch,origin.id,actor.id).first<{id:string}>();
       if (existingLineage) {
         return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
       }
