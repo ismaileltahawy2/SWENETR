@@ -237,7 +237,7 @@ test("conserves an association pool at the largest accepted safe integer", () =>
 
 
 describe("owner-approved fixed 50/20/20/10 commission components", () => {
-  test("allocates a 1,000 EGP sale as project 5 EGP, tree 2 EGP, transaction referral 2 EGP, Association 1 EGP", () => {
+  test("allocates a 1,000 EGP sale at 2.5% as project 12.50 EGP, tree 5 EGP, transaction referral 5 EGP, Association 2.50 EGP", () => {
     const commissionMinor = calculateCurrentCommissionFee(100_000).commissionMinor;
     expect(calculateFixedCommissionComponents(commissionMinor)).toEqual({
       commissionMinor: 2_500,
