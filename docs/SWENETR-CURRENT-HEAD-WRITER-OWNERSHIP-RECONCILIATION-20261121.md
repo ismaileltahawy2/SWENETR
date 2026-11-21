@@ -648,3 +648,28 @@ A focused follow-up to the read-display review found that the shared formatter u
 Implementation commits: `a12222fde0dc34269e5dae6bd646ce340019301c` and `ee70eb99ded0382d71993c78eee9e7a453e7e234`. Test commits: `383633bbd623a4359d832d8ddc530c35fc85c6a6` and `2ff55ace2c83bb99a6755352fe73742cac1b3fae`. Evidence-map updates: `4a0240eb3188f03059f40abd6dbaffbc262489ec` and `1ab231fb4f7757483f69138bce7644e2295b9ea1`.
 
 No local Bun test was run in this session. CircleCI verification must be read from the exact latest PR head; earlier successful status on `9e92ad7` does not validate these subsequent commits. This is a presentation-helper correction only: no commission, order, reserve, ledger, FX settlement, currency policy, migration or persisted snapshot was changed. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
+
+
+## 28. Legacy P0-A UI lineage reconciliation after read-display review
+
+The focused section 27 review exposed stale earlier flow descriptions that had not been reconciled when the currency-aware read paths were introduced. The old flow records still described fixed two-digit storefront/dashboard formatting, one scalar merchant sales total, and owner Budget Surplus precision inferred from runtime metadata. Those descriptions no longer match the current source.
+
+### Corrected current-head paths
+
+- **Merchant sales KPI:** `getMerchantDashboard` authenticates the merchant and delegates at `src/lib/api/commerce.functions.ts:1317-1323`. `merchant-dashboard-queries.ts:85-181` pages fulfilled orders and accumulates exact decimal-text totals grouped by `(currency, currency_minor_digits)`. `dashboard.tsx:571-575` renders each group with `formatMinorCurrencyExact`. The two-digit `money()` helper at `dashboard.tsx:25-30` is used only for the hypothetical scenario calculator (e.g. lines 674-677), not for persisted sales KPIs. The remaining gap is the authenticated currency-definition release ID, not currency/precision grouping.
+- **Public storefront:** `listProducts` delegates to the public catalog query at `commerce.functions.ts:189-191`; `catalog-queries.ts:23-30` projects `price_minor`, `currency`, and `currency_minor_digits`. Product-card display is `index.tsx:752-755`; selected-product display is `index.tsx:987-992`. Both use the shared precision-aware formatter. The catalog source-contract test verifies projection and formatter wiring, but does not render the React route.
+- **Merchant inventory and orders:** the authenticated dashboard read model at `merchant-dashboard-queries.ts:85-128` projects product and order precision. The route uses the shared formatter for the receiving-product selector (`dashboard.tsx:613`), inventory price (`785`), and order total (`812`). The product-edit form remains explicitly EGP-only, matching the EGP-only create/update writer; it is not a multi-currency editor.
+- **Owner Budget Surplus:** the owner-only API at `commerce.functions.ts:1981-2051` joins ledger entries to source orders for `currency_minor_digits` and pages totals grouped by currency, bucket and precision. The UI displays precision and formats totals at `developer.tsx:292-294`, with individual entries at `328`. This is original-currency ledger display, not FX conversion or payout authorization. The release-ID provenance gap remains open.
+
+### PDSE corrections
+
+The four legacy P0-A flows were corrected to use current source line ranges and actual query/formatter consumers:
+
+- `P0A-MERCHANT-SALES-KPI`: removed the false fixed-two-digit sales formatter edge, added the currency-aware read query and exact grouped-total tests, and narrowed the gap to missing release identity.
+- `P0A-PUBLIC-STOREFRONT-PRICE`: replaced stale fixed-two-digit display nodes with the actual card/modal formatter calls and linked the public-catalog precision contract test.
+- `P0A-MERCHANT-INVENTORY-AND-ORDER-LIST`: mapped product/order precision projections and all three live UI consumers; added read-model test evidence.
+- `P0A-OWNER-BUDGET-SURPLUS`: corrected the API/UI line ranges and recorded source-order precision grouping; the missing release identity remains explicit.
+
+The source-evidence map remains at 59 file records and pins source snapshot `2ff55ace2c83bb99a6755352fe73742cac1b3fae`. The P0-A map now has 10 flows, 91 nodes and 73 edges. A model-side structural reconciliation confirmed reciprocal layer/file membership and valid source-file, node and edge references for all four corrected flows and the section 27 read-display flow. This is not a substitute for repository-local Bun validators.
+
+No route, read-model, database, writer, money policy or persisted record was changed in this reconciliation. The remaining financial provenance gap is the same: product/order/allocation/reward/reserve/surplus and FX records do not yet carry a verified currency-definition release identity. No registry seed, activation, historical backfill or settlement permission is inferred or authorized.
