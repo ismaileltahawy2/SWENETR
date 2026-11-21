@@ -431,7 +431,7 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
 
     // Preserve the total while shifting one minor unit away from the protected project share.
     expect(() => db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "fixed-split-invalid-allocation",
       "fixed-split-invalid-order",
