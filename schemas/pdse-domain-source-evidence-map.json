@@ -145,7 +145,9 @@
         "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
         "SRC-ISO4217-LIST-ONE-VALIDATOR",
         "TEST-ISO4217-LIST-ONE-VALIDATOR",
-        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER"
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+        "SRC-AI-TASK-CURRENCY-FORMATTER",
+        "TEST-AI-TASK-CURRENCY"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -281,7 +283,10 @@
         "SRC-CURRENCY-FORMATTER",
         "TEST-FORMAT-MINOR-CURRENCY",
         "TEST-PUBLIC-CATALOG-CURRENCY",
-        "UI-CUSTOMER-ORDERS"
+        "UI-CUSTOMER-ORDERS",
+        "UI-AI-WORKSPACE",
+        "SRC-AI-TASK-CURRENCY-FORMATTER",
+        "TEST-AI-TASK-CURRENCY"
       ],
       "limitations": [
         "These are inspected route consumers, not a complete route, component, localization, accessibility or design-token inventory."
@@ -311,7 +316,8 @@
         "TEST-CURRENCY-DEFINITION-CANDIDATE",
         "TEST-ISO4217-LIST-ONE-VALIDATOR",
         "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
-        "TEST-CUSTOMER-ORDER-QUERIES"
+        "TEST-CUSTOMER-ORDER-QUERIES",
+        "TEST-AI-TASK-CURRENCY"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -1257,6 +1263,48 @@
         "src/lib/commerce/format-minor-currency.ts"
       ],
       "scope": "Authenticated customer order history displays unit and total amounts using stored order currency and currency_minor_digits through the shared fail-closed formatter."
+    },
+    {
+      "file_id": "UI-AI-WORKSPACE",
+      "path": "src/routes/ai.tsx",
+      "git_blob_sha": "66121a6fc9d3976b3f252c5d0ec27b76782b32ef",
+      "evidence_kind": "ui_consumer",
+      "layer_ids": [
+        "L10"
+      ],
+      "evidence_refs": [
+        "src/lib/ai/format-task-minor-currency.ts"
+      ],
+      "scope": "AI task-result records display price/order amounts using the exact currency code and precision snapshot returned with each record."
+    },
+    {
+      "file_id": "SRC-AI-TASK-CURRENCY-FORMATTER",
+      "path": "src/lib/ai/format-task-minor-currency.ts",
+      "git_blob_sha": "20f872b61bbc04ed56ce2524eef0a81b7abc5d52",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L3",
+        "L10"
+      ],
+      "evidence_refs": [
+        "src/lib/commerce/format-minor-currency.ts"
+      ],
+      "scope": "AI task currency formatter delegates to the shared exact 0..4 minor-unit presentation formatter and fails closed for unknown/invalid precision; no runtime precision inference."
+    },
+    {
+      "file_id": "TEST-AI-TASK-CURRENCY",
+      "path": "tests/ai-task-result-currency-precision.test.ts",
+      "git_blob_sha": "2bbfa381fae713e64dc5f3f49a2590763e0ab521",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L10",
+        "L11"
+      ],
+      "evidence_refs": [
+        "src/lib/ai/format-task-minor-currency.ts"
+      ],
+      "scope": "AI currency formatting tests cover zero/two/three/four digits, unknown/out-of-contract precision, exact shared formatter delegation and unsafe integer rejection."
     }
   ]
 }
