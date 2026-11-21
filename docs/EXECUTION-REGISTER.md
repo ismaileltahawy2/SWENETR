@@ -7680,3 +7680,12 @@ A read-only comparison of draft PRs 36, 38, 39, 40, and 41 against the active br
 ## 2026-11-21 — Active integration branch versus main
 
 GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c641aa775cc1046ad7e139d58` and `main` `0214b93d5c1311b72c0d97c5f629c8df5416187e` reports a **diverged** history: active branch is 9,112 commits ahead of main and 62 commits behind main, with common ancestor `b1e08979cee61f11e893c2d81a5cc980ea30956b`. This is a commit-graph comparison, not a merge-readiness verdict. The file diff is broad across CI, architecture documentation, API/runtime, tests, migrations, and UI. Do not merge or rebase the active branch onto main as a bulk action. Reconcile the 62 main-only commits by subsystem and dependency, then re-run exact-head CI and inspect financial/schema diffs before any owner-approved integration.
+
+
+## 2026-11-21 — Settlement/Association guard port exact-head CI acceptance
+
+- [x] Exact branch head `f23a5179876e20fb8a43b17878c9e80966363871`: `ci/circleci: verify = success`.
+- [x] This exact-head verify includes the new 0269 migration and test, 0122 settlement timestamp guard and regression tests, maximum-safe-integer referral pool test, and local D1 effective-trigger assertion.
+- [x] Migration inventory confirmed at **258 SQL migration files / 250 unique numeric prefixes**; repeated-prefix groups remain unchanged, with 0269 as the new final migration.
+- **Status:** CI VERIFIED for exact head. This establishes repository Bun and local Wrangler D1 test success only; no remote/production migration, restore, deployment, reserve release, or payout was performed.
+- **CircleCI job:** https://app.circleci.com/workflow/e43424b1-6325-4b0f-bdf5-7b5a9653bf64/job/c72d7119-9b06-431e-b253-5ab21623b7f1
