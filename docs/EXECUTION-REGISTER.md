@@ -1947,3 +1947,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - The cycles may be valid context interactions; the current untyped `dependencies` arrays do not distinguish interaction/fact consumption/authorization/coordination from strict implementation prerequisites. Therefore they must not be treated as a DAG or passed directly to a topological execution scheduler.
 - Required G-02 follow-up: classify dependency edge semantics, direction and authoritative fact owner, then derive an acyclic prerequisite view only from edges explicitly marked as strict implementation prerequisites. Keep the 16 candidates and unfrozen count pending owner review; do not merge/delete contexts to eliminate cycles.
 - Static JSON analysis only. No registry/schema/runtime change, test, module extraction, owner decision or deployment occurred.
+
+
+## 2026-11-21 — G-03 server export authorization inventory refreshed
+
+- Counted the exact current `export const … = createServerFn` declarations in `src/lib/api/commerce.functions.ts`: **48 exports** (39 commerce/core + 9 AI-support), source blob `07bf497d50ce585fd26f5fa4baf5b52198598e23`, 4,064 lines.
+- Refreshed the actor/authorization matrix to 48 entries with current line numbers, including the merchant product update and nine canonical-identity reviewer/admin endpoints. The older 38-row table is retained as a historical baseline; the current 48-row matrix supersedes its current-pointer role.
+- Added a direct SQL/delegated-writer addendum for the ten exports absent from the original 38-export map.
+- Confirmed the privileged identity boundary remains split: exact configured `SWENETR_ADMIN_USER_ID` for owner/admin lifecycle, reviewer roster, candidate intake and reviewer grant/revoke; active independent-reviewer authorization for adjudication, evidence, impact queue and separate disposition. The submitter, adjudicator and disposition actor are required to be distinct where applicable.
+- Route-source scan recorded in the matrix found no route/component consumer for the nine canonical-identity review endpoints. API declaration is not a completed reviewer UI journey.
+- Evidence is static source mapping. It does not establish all SQL/trigger/DTO authorization predicates, generated route reachability, deployed D1 behavior or cross-tenant adversarial acceptance. No role/membership schema, route/UI, production migration, identity merge or financial action was added.
