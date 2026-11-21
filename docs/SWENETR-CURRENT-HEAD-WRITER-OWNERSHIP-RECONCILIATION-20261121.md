@@ -176,3 +176,44 @@ Proceed with a bounded table family rather than a repository-wide extraction:
 4. Only after that, map each initiating application command to its final effective trigger set and existing tests.
 
 This ordering minimizes the risk of extracting a writer while hidden trigger side effects still mutate another context's tables.
+
+
+## 11. Order / inventory / route slice — statement-to-trigger-to-test trace
+
+This bounded slice was inspected at current head, including the shared restock SQL helper and relevant test sources.
+
+### Inventory replenishment command
+
+- Application SQL source: `src/lib/commerce/restock-event-sql.ts`, blob `bd6bb26a4b0ecf4d15dafbe12afa4e07a33a093c`.
+- It inserts `product_inventory_restock_events` from a merchant-owned active product row, snapshots previous stock, quantity and resulting stock, and calculates epoch from the maximum event for the same merchant + canonical product identity.
+- Migration `0172_product_inventory_restock_events.sql` validates current stock, owner/actor, canonical identity and next epoch before insert.
+- Its AFTER INSERT trigger applies `resulting_stock` to `products.stock`; immutable/no-delete triggers protect the event.
+- A zero→positive replenishment starts the next epoch. A positive→higher-positive replenishment stays within the current epoch. Cancellation restoration is intentionally not a replenishment event and must not increment the epoch.
+- Owning contexts: Inventory & Availability owns replenishment event/epoch and stock mutation semantics; Product & Catalog owns product listing identity; Route & Fulfillment consumes the epoch as route eligibility evidence.
+
+### Order placement and cancellation
+
+- Primary application composition: `src/lib/api/commerce.functions.ts` lines 640–667 (conditional stock decrement, order insert, creation event, route intent/snapshot/hops, guard evidence).
+- Cancellation composition: same file lines 1362–1365 (guarded order transition, stock restore only when the state transition succeeds, exact audit event and guard).
+- Migration `0010_order_state_machine.sql` guards legal order transitions; `0011_order_merchant_product_consistency.sql` guards merchant/product relationship.
+- Existing test sources:
+  - `tests/order-placement-idempotency.test.ts`: exact request identity, creation evidence, routed snapshot completeness, replay after ambiguous acknowledgement, cancellation/acceptance audit readback.
+  - `tests/order-stock-concurrency.test.ts`: conditional stock claim behavior and final-unit protection.
+  - `tests/product-inventory-restock-events.test.ts`: explicit restock epochs, stale snapshots, idempotency, cancellation exclusion, reservation/cancellation concurrency, and atomic order creation/cancellation batch behavior.
+
+### Test-to-invariant status
+
+| Invariant | Test evidence present in source | Execution claim |
+|---|---|---|
+| Replenishment starts epoch only from zero | `product-inventory-restock-events.test.ts` cases for first and later zero→positive transitions | Test source inspected; not separately executed in this review. |
+| Positive stock addition does not advance epoch | Same test file's positive-stock case | Test source inspected; not separately executed in this review. |
+| Caller cannot forge previous stock or skip epoch | Same test file's stale/forged snapshot case | Test source inspected; not separately executed in this review. |
+| Restock event append-only and idempotent | Same test file's update/delete and idempotency-key cases | Test source inspected; not separately executed in this review. |
+| Reservation/cancellation do not create restock epochs | Same test file's explicit cancellation-exclusion case | Test source inspected; not separately executed in this review. |
+| Order creation stock/order/event commit is atomic | Same test file's success and forced-event-failure rollback cases | Test source inspected; not separately executed in this review. |
+| Cancellation restores stock once and rolls back if restoration suppressed | Same test file's duplicate transition and suppressed-trigger rollback cases | Test source inspected; not separately executed in this review. |
+| Exact idempotent replay requires full creation evidence | `order-placement-idempotency.test.ts` cases for missing event, missing route hops, ambiguous duplicate events and lost acknowledgement | Test source inspected; not separately executed in this review. |
+
+### Boundary conclusion
+
+The inventory writer is already a narrow helper, but it is not an isolated bounded context: the database trigger mutates the product row and route eligibility depends on the resulting epoch. Order placement and cancellation remain coordinated cross-context batches. The tests cover important failure cases in source, but this pass did not run them. No extraction is authorized or proposed yet.
