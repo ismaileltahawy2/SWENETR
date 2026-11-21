@@ -1,9 +1,9 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-18  
+**Last reconciled:** 2026-11-21  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Current review branch:** `docs/core-architecture-boundary-map-20261114`. The comprehensive inventory and current priority reset are recorded in `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md`. Historical branch, PR and CI references below remain dated snapshots and are not current execution pointers.  
+**Current documentation branch:** `docs/execution-control-index-20261120` (PR #77). The comprehensive inventory and current priority reset are recorded in `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md`. Implementation branches remain isolated; historical branch, PR and CI references below are dated snapshots only.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
 ## Current execution checkpoint — 2026-11-21
