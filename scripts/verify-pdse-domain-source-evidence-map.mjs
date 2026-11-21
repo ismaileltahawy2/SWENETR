@@ -12,7 +12,7 @@ const MANIFEST_DOMAINS = new Set([
 ]);
 const EVIDENCE_KINDS = new Set([
   "implementation_source", "legacy_precision_helper", "pure_validator",
-  "migration_guard", "ui_consumer", "test_source", "verification_pipeline",
+  "migration_guard", "ui_consumer", "test_source", "verification_pipeline", "reference_artifact_candidate",
 ]);
 
 function isRecord(value) {
