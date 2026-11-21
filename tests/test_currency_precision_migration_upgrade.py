@@ -60,6 +60,16 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
               currency TEXT NOT NULL,
               status TEXT NOT NULL
             );
+            CREATE TABLE commission_allocations (
+              id TEXT PRIMARY KEY,
+              order_id TEXT NOT NULL,
+              commission_basis_minor INTEGER NOT NULL,
+              commission_amount_minor INTEGER NOT NULL,
+              commission_rate_basis_points INTEGER NOT NULL,
+              commission_rate_version TEXT NOT NULL,
+              rule_version TEXT NOT NULL,
+              status TEXT NOT NULL
+            );
 
             INSERT INTO products VALUES
               ('p-egp', 'EGP', 12345, 7, '2026-01-01T00:00:00Z'),
@@ -77,6 +87,9 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
               ('at-old', 'alloc-a', 'o-egp', 'merchant-a', 'EGP', '12500000000', 'held');
             INSERT INTO referral_tree_rewards VALUES
               ('r-old', 'merchant-b', 50, '5000000000', 'EGP', 'held');
+            INSERT INTO commission_allocations VALUES
+              ('ca-egp', 'o-egp', 100000, 2500, 250,
+               'commission-rate-v2-250bp', 'commission-split-v2-50-20-20-10', 'held');
             """
         )
 
@@ -95,6 +108,10 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
             "SELECT id, product_id, currency, amount_minor, status, created_at FROM orders ORDER BY id"
         ).fetchall()
 
+        before_commissions = self.db.execute(
+            "SELECT id, order_id, commission_basis_minor, commission_amount_minor, commission_rate_basis_points, commission_rate_version, rule_version, status FROM commission_allocations ORDER BY id"
+        ).fetchall()
+
         self.apply_precision_migrations()
 
         after_products = self.db.execute(
@@ -104,8 +121,18 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
             "SELECT id, product_id, currency, amount_minor, status, created_at FROM orders ORDER BY id"
         ).fetchall()
 
+        after_commissions = self.db.execute(
+            "SELECT id, order_id, commission_basis_minor, commission_amount_minor, commission_rate_basis_points, commission_rate_version, rule_version, status FROM commission_allocations ORDER BY id"
+        ).fetchall()
+
         self.assertEqual(after_products, before_products)
         self.assertEqual(after_orders, before_orders)
+        self.assertEqual(after_commissions, before_commissions)
+        self.assertEqual(after_commissions[0][4:7], (
+            250,
+            "commission-rate-v2-250bp",
+            "commission-split-v2-50-20-20-10",
+        ))
         self.assertEqual(
             self.db.execute(
                 "SELECT id, currency_minor_digits FROM products ORDER BY id"
