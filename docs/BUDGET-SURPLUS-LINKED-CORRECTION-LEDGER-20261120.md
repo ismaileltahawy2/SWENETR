@@ -93,3 +93,7 @@ The code and regression test are committed in `e7c43da5151fda58d6f707681c4369203
 ## Approval idempotency-key scope — 2026-11-21
 
 A review identified that a globally unique approval key reused against a different correction request would fail at the database constraint, but the workflow classified the resulting empty request-specific readback as `unverified`. The owner decision workflow now resolves an existing approval by key before attempting a new write and returns `idempotency_conflict` when the saved receipt belongs to another request or differs in actor/decision/reason. A regression test creates two eligible source entries, commits an approval for the first, then proves the same key cannot approve the second and leaves the second request pending. Test is authored; exact-head CI is the next verification gate.
+
+## Credential revocation chronology guard — 2026-11-21
+
+The service-principal review found that credential revocation rows were append-only and unique per credential, but their timestamp was not bound to the credential's persisted creation time. A backdated revocation could therefore be accepted as audit evidence even though it predates issuance. Migration 0210 now rejects a revocation whose `revoked_at` precedes the referenced credential's `created_at`. A regression test verifies rejection and confirms no revocation row is persisted. The change is fail-closed and does not activate credential issuance, rotation, or financial execution. Exact-head CI verification is pending.
