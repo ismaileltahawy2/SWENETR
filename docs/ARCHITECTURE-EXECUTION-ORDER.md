@@ -1596,3 +1596,21 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 The consolidated owner-approved / superseded / proposed / blocked decision index is `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md`. It is a navigation and status register only; it does not freeze baseline contracts or replace explicit owner approval.
 The consolidated P0 gap-to-source-to-contract-to-test-to-journey map is now recorded in [SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md](./SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md). Use it as the navigation index for G-01 through G-11 while retaining the 2026-11-18 comprehensive inventory as the controlling dependency order. The matrix is a static evidence consolidation; it does not freeze contracts or claim current runtime/test acceptance. Refresh source evidence before implementation.
+
+
+## Live architecture execution pointer — 2026-11-21 (supersedes current-pointer fields only)
+
+This section is the live navigation pointer. Earlier PR numbers, branch heads, CI states and phase checkpoints remain dated historical evidence and must not be reused as current status.
+
+- **Controlling inventory and dependency order:** `SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md` (G-01 through G-14; Phase A–G).
+- **P0 evidence map:** `SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md` (G-01 through G-11).
+- **Decision status:** `SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md`.
+- **Current execution/CI evidence:** `SWENETR-EXECUTION-CONTROL-INDEX-20261120.md` and `EXECUTION-REGISTER.md`.
+- **Active control branch:** `docs/execution-control-index-20261120`, PR #77, Draft/open/unmerged, base `docs/core-architecture-boundary-map-20261114`. At the reconciliation checkpoint, exact HEAD `29c1177d71d09f67dfbbc368887f3b414d6a1225` had CircleCI verify success.
+- **Stack dependency:** PR #76 is the base branch `docs/core-architecture-boundary-map-20261114`, Draft/open/unmerged, exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`, CircleCI verify failure. The failure's exact job detail is not available from the status response. PR #77's own green check does not clear this base-branch failure.
+- **Separate focused PR:** PR #81 remains Draft/open/unmerged against `main`, exact HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`, CircleCI verify success. Its populated stockout migration test still has a documented source-tree/test-bootstrap contradiction; do not count that specific fixture as proven executed until test discovery and migration source are reconciled.
+- **Active queue:** G-01 current-pointer/decision reconciliation; G-02 bounded-context and aggregate ownership; G-03 identity/authorization; G-04 product/offer/inventory; G-05 order/route/fulfillment lifecycle; G-06 currency provenance; G-07 financial source-family contracts; G-08–G-11 migrations, Worker/D1, recovery/security and read-model/UI mapping. Follow the comprehensive inventory's Phase A→G order; do not expand Mission DAG, autonomous AI, supplier operations or paid integrations ahead of these dependencies.
+- **Owner decision incorporated:** vertical registration referral uses the approved two-stage route-source split followed by independent merchant ancestry allocation (1:2:4:8…). The vertical cohort is independent of the horizontal three-entitlement cap; no-route sales use the fulfilled seller; terminal executor is excluded unless it sourced an earlier hop; unallocated ancestry shares and indivisible remainders go to referral Budget Surplus. See ADR-009 in the decision index and the Master Plan.
+- **Release/financial boundary:** commission remains 2.5% from the first post-launch transaction; no sales have occurred; no historical adjustment is applicable. No registry release activation, settlement, payout, production migration/write, merge, deployment or public publication is authorized.
+
+Only the live branch/PR/CI pointer should be refreshed as commits advance. Do not rewrite dated historical checkpoints or infer hosted/production acceptance from CircleCI.
