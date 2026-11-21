@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { submitPublicMessage } from "@/lib/api/commerce.functions";
+import { submitPublicMessage } from "@/lib/api/public-message.functions";
 
 type PublicPageKind = "about" | "contact" | "suggestions" | "policies";
 const pageCopy = {
