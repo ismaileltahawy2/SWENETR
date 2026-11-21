@@ -2,65 +2,95 @@ import { expect, test } from "bun:test";
 import { acceptMerchantOrderAtomically } from "../src/lib/api/order-acceptance.functions";
 import { cancelMerchantOrderAtomically } from "../src/lib/api/order-cancellation.functions";
 
-function replayDatabase(expectedOrderId: string, expectedMerchantId: string) {
+function replayDatabase(
+  expectedOrderId: string,
+  expectedMerchantId: string,
+  replayReads: boolean[],
+  batchMode: "success" | "no-change" | "throw" = "no-change",
+) {
+  let readIndex = 0;
   return {
-    batch: async () => [{ meta: { changes: 0 } }],
+    batch: async () => {
+      if (batchMode === "throw") throw new Error("injected competing request");
+      return [{ meta: { changes: batchMode === "success" ? 1 : 0 } }];
+    },
     prepare: (sql: string) => ({
       bind: (...values: unknown[]) => ({
         first: async () => {
           if (!sql.includes("JOIN order_events")
-            || !sql.includes("o.status='accepted'") && !sql.includes("o.status='cancelled'")
+            || (!sql.includes("o.status='accepted'") && !sql.includes("o.status='cancelled'"))
             || !sql.includes("e.actor_user_id=?")) {
-            throw new Error("Replay query must bind the terminal status and original actor event");
+            throw new Error("Replay query must bind terminal state and original actor event");
           }
           const [orderId, merchantId, actorId] = values;
-          return orderId === expectedOrderId
+          const identityMatches = orderId === expectedOrderId
             && merchantId === expectedMerchantId
-            && actorId === expectedMerchantId
-            ? { matched: 1 }
-            : null;
+            && actorId === expectedMerchantId;
+          const matched = identityMatches && replayReads[readIndex] === true;
+          readIndex += 1;
+          return matched ? { matched: 1 } : null;
         },
       }),
     }),
   };
 }
 
-test("acceptance retry succeeds only when the same merchant has a persisted accepted event", async () => {
-  const sameActor = replayDatabase("order-1", "merchant-1");
-  const differentOrMissingActor = replayDatabase("order-1", "merchant-2");
-
+test("acceptance retry succeeds only for the persisted original merchant event", async () => {
   await expect(
-    acceptMerchantOrderAtomically(sameActor as never, "order-1", "merchant-1", "retry"),
+    acceptMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-1", [true]) as never,
+      "order-1", "merchant-1", "retry",
+    ),
   ).resolves.toBe(true);
   await expect(
-    acceptMerchantOrderAtomically(differentOrMissingActor as never, "order-1", "merchant-1", "retry"),
+    acceptMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-2", [false, false]) as never,
+      "order-1", "merchant-1", "retry",
+    ),
   ).resolves.toBe(false);
 });
 
-test("cancellation retry succeeds only when the same merchant has a persisted cancelled event", async () => {
-  const sameActor = replayDatabase("order-1", "merchant-1");
-  const differentOrMissingActor = replayDatabase("order-1", "merchant-2");
-
+test("cancellation retry succeeds only for the persisted original merchant event", async () => {
   await expect(
-    cancelMerchantOrderAtomically(sameActor as never, "order-1", "merchant-1", "retry"),
+    cancelMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-1", [true]) as never,
+      "order-1", "merchant-1", "retry",
+    ),
   ).resolves.toBe(true);
   await expect(
-    cancelMerchantOrderAtomically(differentOrMissingActor as never, "order-1", "merchant-1", "retry"),
+    cancelMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-2", [false, false]) as never,
+      "order-1", "merchant-1", "retry",
+    ),
   ).resolves.toBe(false);
 });
 
-test("a successful first transition returns without running the replay lookup", async () => {
-  const db = {
-    batch: async () => [{ meta: { changes: 1 } }],
-    prepare: () => {
-      throw new Error("Replay lookup must not run after a successful transition");
-    },
-  };
-
+test("first acceptance and cancellation transitions return without a replay event", async () => {
   await expect(
-    acceptMerchantOrderAtomically(db as never, "order-1", "merchant-1", "first attempt"),
+    acceptMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-1", [false], "success") as never,
+      "order-1", "merchant-1", "first attempt",
+    ),
   ).resolves.toBe(true);
   await expect(
-    cancelMerchantOrderAtomically(db as never, "order-1", "merchant-1", "first attempt"),
+    cancelMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-1", [false], "success") as never,
+      "order-1", "merchant-1", "first attempt",
+    ),
+  ).resolves.toBe(true);
+});
+
+test("a competing identical request committed during the batch is recognized after rollback", async () => {
+  await expect(
+    acceptMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-1", [false, true], "throw") as never,
+      "order-1", "merchant-1", "concurrent retry",
+    ),
+  ).resolves.toBe(true);
+  await expect(
+    cancelMerchantOrderAtomically(
+      replayDatabase("order-1", "merchant-1", [false, true], "throw") as never,
+      "order-1", "merchant-1", "concurrent retry",
+    ),
   ).resolves.toBe(true);
 });
