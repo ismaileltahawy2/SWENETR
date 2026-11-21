@@ -25,8 +25,8 @@ jobs:
       - run:
           name: Validate pinned ISO 4217 List One source artifact (offline, no database writes)
           command: |
-            python3 scripts/validate-iso4217-list-one.py data/reference/iso-4217/list-one.xml \\
-              --expected-sha256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff \\
+            python3 scripts/validate-iso4217-list-one.py data/reference/iso-4217/list-one.xml \
+              --expected-sha256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff \
               --expected-publication-date 2026-09-17
       - run:
           name: Lint
