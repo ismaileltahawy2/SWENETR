@@ -465,14 +465,24 @@ export function resolveHistoricalCurrencyDefinition(
     (event) => event.releaseId === releaseId && event.eventType === "review_approved",
   );
   if (!wasApproved) throw new RangeError("persisted currency-definition release has no approval evidence");
-  const wasActivatedForPurpose = snapshot.activationEvents.some(
-    (event) =>
-      event.releaseId === releaseId &&
-      event.purpose === purpose &&
-      event.action === "activate",
-  );
-  if (!wasActivatedForPurpose) {
-    throw new RangeError("persisted currency-definition release was never activated for this purpose");
+  const hasMatchingApprovedActivation = snapshot.activationEvents.some((activation) => {
+    if (
+      activation.releaseId !== releaseId ||
+      activation.purpose !== purpose ||
+      activation.action !== "activate" ||
+      activation.approvalEventSequence === null
+    ) {
+      return false;
+    }
+    return snapshot.releaseEvents.some(
+      (event) =>
+        event.sequence === activation.approvalEventSequence &&
+        event.releaseId === releaseId &&
+        event.eventType === "review_approved",
+    );
+  });
+  if (!hasMatchingApprovedActivation) {
+    throw new RangeError("persisted currency-definition release has no matching approved activation evidence");
   }
 
   const definition = snapshot.definitions.find(
