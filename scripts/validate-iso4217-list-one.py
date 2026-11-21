@@ -207,7 +207,7 @@ def main() -> int:
         "manifest_status": "candidate_review_only_not_operational",
         "source": {
             "registry_key": "ISO4217_LIST_ONE",
-            "artifact_path": "data/reference/iso-4217/list-one.xml",
+            "artifact_path": args.xml_file.as_posix(),
             "artifact_sha256": digest,
             "artifact_byte_length": len(raw),
             "publication_date": publication_date,
