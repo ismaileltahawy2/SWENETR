@@ -450,3 +450,14 @@ A reverse compare from PR #69 to PR #68 confirms the 40-commit side on #68 is su
 - `src/lib/commerce/referral-settlement-readback.ts` (14,000 bytes on #68)
 
 PR #68 also advances `referral-settlement-atomic-batch.ts`, its tests, the API, and the versioned 250bp migration. PR #69/#70 instead carry the older atomic-batch file plus the separate end-to-end `referral-settlement-writer.ts` implementation (same blob in #67/#69/#70), and layer automatic post-fulfillment invocation / recovery around that writer. Consequently #70's green CI proves its own branch, not the missing #68 modular readback/materializer/orchestrator implementation. These are two different settlement execution designs that require behavior-level reconciliation before selection.
+
+
+### Commission-rate snapshot schema conflict in PR68–PR70
+
+The active branch and PR68–PR70 use different versioned rate representations:
+
+- Active branch: migration `0133_versioned_commission_rate_rebuild.sql` stores `commission_rate_rule_version`; it preserves any pre-existing source rows as v1/100bp, but blocks new allocations from using the old split and requires the active 50/20/20/10 split to use v2/250bp. `commission-allocation.ts` computes new commission at 250bp.
+- Active branch: migration `0134_commission_rate_restatement_preview.sql` and owner-only endpoints calculate and record a restatement *preview* from a source v1 row to v2/250bp. The preview explicitly creates no receivable, collection, payable, settlement, or balance movement. This is not an active 1% rate for new orders.
+- PR68–PR70: migration `0151_commission_rate_250bp_versioned.sql` instead adds `commission_rate_basis_points` and `commission_rate_version`, defaults existing rows to 100bp/v1, and allows 100/250bp. Its v2 split trigger requires 250bp for new v2 allocations. The PR70 calculation module also retains a deprecated 1% helper for historical compatibility while the current calculation uses 250bp.
+
+**Integration constraint:** do not apply PR68–PR70 migration 0151 directly on top of active migration 0133 as if they were additive independent fields. They represent overlapping commission-rate snapshots with different column names and constraints. First reconcile the canonical schema and preserve the owner requirement: future launched sales use 2.5%; no current buyer charge, project receivable, collection, payable, or settlement is created by the policy change or a preview. Any historical restatement remains preview-only unless a separate explicit financial authorization is given.
