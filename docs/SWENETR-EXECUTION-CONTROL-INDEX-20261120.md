@@ -1163,3 +1163,12 @@ No schema or application code was changed for this finding. Do not describe rest
 - Design evidence updated at `eb46b8ded15708ee6dd1181c99a6834ddba04189`.
 - This confirms route renewal cannot be enabled by API-only changes or by changing only candidate discovery. The legacy route table constraints and full dependent evidence graph require a coordinated migration.
 - Test authored; exact-SHA CI pending. No production schema/API change, D1 hosted replay, merge, or deployment.
+
+## 95. Legacy attempt-trigger dependency inventory (2026-11-21)
+
+- Reviewed migrations 0113, 0115, 0123, 0146, and 0202 in addition to the previously inventoried route/evidence schema.
+- Migration 0113 requires the preceding global attempt number to be notified; renewal requires epoch-scoped predecessor lookup while retaining legacy history.
+- Migration 0115 interprets attempt 3 as terminal for the legacy route path; migration 0146 supersedes new-chain behavior with hop sequence but retains legacy compatibility behavior for unlinked rows.
+- Migration 0146's immutable chain, hop, snapshot, snapshot-hop, and fulfillment-evidence tables/triggers must retain IDs and full DDL during any rebuild. CREATE TABLE AS SELECT is insufficient because it drops constraints/indexes/triggers.
+- Design detail updated at `87adf1479f299c21785d0161904ed18302e16058`.
+- No production schema/API changes. The cross-epoch regression and dependency inventory await exact-head CI.
