@@ -997,4 +997,4 @@ Refined the duplicate-case history read model to return the **latest 100** adjud
 - Refreshed 48-export source/line map for source blob `ffe42ff3c5a36f2854548d0ae73f2cbb47f19e70`: `4a2b98cbf296a123aa3c75fa5168dfb54926b126`.
 - Refreshed decision index, core matrix and execution register source pointers: `9cfe9a0872795fd3070479b51b5a805c86efd902`, `91dbf9e0289ccbff0fc9cb3dc17f19560a286714`, `688615807392ec0352537a1707ea3ff6291425ab`.
 
-The current history implementation and regression tests are authored. CircleCI verification is still required for the exact latest PR #77 HEAD; the earlier successful route-only SHA does not cover these later history changes.
+The current history implementation and regression tests are included in PR #77 HEAD `479ba31afae0786d9918899c70fa7e6a59c07a7e`; CircleCI `ci/circleci: verify` reports **success** for that exact SHA, and GitHub reports the PR open and mergeable at the time of verification. This verifies the configured CI job only; it does not establish hosted D1 migration replay, production deployment or manual browser acceptance.
