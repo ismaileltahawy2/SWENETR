@@ -15,6 +15,7 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 
 - Storefront commission preview is hidden. The UI obtains the status from a cache-disabled server function; request failure also results in a hidden preview.
 - The order-creation server function independently evaluates the protected switch. Hiding the UI is not treated as authorization.
+- Each new order request also carries the launch state observed by the page. The server compares it with the protected switch and rejects a new submission if the setting changed after the page loaded; this prevents an unseen fee or stale preview. Existing idempotent retries are reconciled first and retain their original immutable terms.
 - Orders may retain their merchant-listed gross price, but the order insert writes `commission_snapshot_required=0` and NULL for every commission policy, payer, rate, split, and amount snapshot field.
 - The database's existing snapshot insert guard accepts this snapshotless form. The order-creation audit sentinel checks the expected OFF state and still verifies the creation event and any stockout-route evidence.
 - The existing fulfillment database guard continues to prevent fulfillment of an order without a complete buyer-paid snapshot. This invariant is intentionally unchanged; snapshotless pre-launch orders cannot enter commission allocation or fulfillment until separately reconciled under an approved process.
