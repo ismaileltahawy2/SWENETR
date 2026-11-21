@@ -306,3 +306,38 @@ test("buyer-paid commission snapshot fields are immutable after order creation",
     db.close();
   }
 });
+
+test("pre-launch order rows keep every commission snapshot field NULL", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "prelaunch-order-without-commission", { commission_snapshot_required: 0 });
+    expect(db.query(
+      `SELECT commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+        commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+        seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+       FROM orders WHERE id='prelaunch-order-without-commission'`,
+    ).get()).toEqual({
+      commission_snapshot_required: 0,
+      commission_policy_version: null,
+      commission_transaction_kind: null,
+      commission_rate_rule_version: null,
+      commission_rate_basis_points: null,
+      commission_payer_rule_version: null,
+      commission_payer: null,
+      commission_split_rule_version: null,
+      commission_total_minor: null,
+      buyer_commission_minor: null,
+      seller_commission_minor: null,
+      buyer_payable_total_minor: null,
+      seller_net_minor: null,
+    });
+    db.query("UPDATE orders SET status='accepted' WHERE id='prelaunch-order-without-commission'").run();
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='prelaunch-order-without-commission'").run())
+      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+    expect(db.query("SELECT status FROM orders WHERE id='prelaunch-order-without-commission'").get())
+      .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
