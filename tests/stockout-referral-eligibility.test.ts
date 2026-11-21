@@ -559,7 +559,7 @@ test("candidate discovery scopes the three-route limit to the current source res
     "utf8",
   );
   const start = source.indexOf("export const listStockoutReferralCandidates");
-  const end = source.indexOf("\\nexport const listMyStockoutReferrals", start);
+  const end = source.indexOf("\nexport const listMyStockoutReferrals", start);
   const endpoint = source.slice(start, end);
 
   expect(endpoint).toContain("AS source_restock_epoch");
