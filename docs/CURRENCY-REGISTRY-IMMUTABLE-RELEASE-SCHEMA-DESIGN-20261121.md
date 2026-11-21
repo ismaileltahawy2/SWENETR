@@ -203,3 +203,8 @@ CircleCI runs this fixture with Python unittest discovery. Exact commit `0606523
 ### Commission snapshot preservation added to populated upgrade fixture — 2026-11-21
 
 The 0183/0184 populated migration fixture now also includes a pre-existing commission allocation snapshot and asserts that its gross commission basis, commission amount, 250-basis-point rate, `commission-rate-v2-250bp` rate version, `commission-split-v2-50-20-20-10` rule version and status remain byte-for-byte/value-for-value unchanged across the precision migrations. Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` passed CircleCI verify at 2026-11-21T05:08:53Z. This guards the required separation between currency precision work and the sole active 2.5% commission policy.
+
+
+### FX and TAHAWY aggregation snapshot preservation — 2026-11-21
+
+The populated 0183/0184 fixture now also carries an existing immutable exchange-rate snapshot, a reporting conversion with both currency exponents and a TAHAWY aggregation claim with source amount/currency/precision. It asserts that all these rows remain unchanged across the precision migrations, alongside the product/order/reward and 250bp commission snapshots. Exact commit `11cd672fcfb8938cc678988d9c3b6b39b7ed4df2` passed CircleCI verify at 2026-11-21T05:11:45Z. The test is intentionally a preservation guard: it does not rewrite FX or aggregation precision, add release IDs, or authorize settlement.
