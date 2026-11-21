@@ -590,3 +590,9 @@ Implemented on the isolated control branch:
 - Corrected the previous route-limit regression's endpoint boundary string so the test isolates the intended server handler rather than scanning the remainder of the source file.
 
 **Verification boundary:** changes are committed; CI for the latest two commits is pending at the time of this note. The prior commit `1481e7b` had a successful CircleCI check. No production inventory, route history, orders, commissions or wallet balances were changed. New eligibility still requires the source product to be active, out of stock, verified, exactly identified and backed by at least three fulfilled sales; the receiver must remain a different eligible merchant with matching identity, available stock and three prior fulfilled sales.
+
+
+### Restock route-chain renewal — exact-head CI verification — 2026-11-21
+- CircleCI `ci/circleci: verify` completed successfully for code + regression-test commit `c6d2a33db299c4aa9713567780da45f190c2d6a0`.
+- Verified the branch head matched PR #77's head at the time of the status read.
+- This is CI evidence for that exact SHA only. No deployment, production migration, route mutation, financial settlement, or PR merge is implied.
