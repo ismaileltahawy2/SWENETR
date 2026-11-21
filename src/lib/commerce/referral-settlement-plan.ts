@@ -83,15 +83,17 @@ export type ReferralSettlementPlan = {
 /**
  * Build a pure, deterministic plan for a fully held referral pool.
  *
- * The vertical 20% is merchant-only. First split it equally across eligible
- * source/referring merchants in the verified horizontal route; then distribute
- * each merchant's own slice inside that merchant's independent registration
- * ancestry using root-to-leaf weights 1:2:4:8... .
+ * The vertical 20% is merchant-only. First split it equally across distinct
+ * source/referring merchants in the verified horizontal route (or the fulfilled
+ * seller alone when no stockout route exists); then distribute each merchant's
+ * own slice inside that merchant's independent registration ancestry using
+ * root-to-leaf weights 1:2:4:8... .
  *
- * A merchant with no active ancestry keeps its first-stage slice unallocated
+ * The vertical cohort is independent of the horizontal three-entitlement reward
+ * cap. A merchant with no active ancestry keeps its first-stage slice unallocated
  * to Budget Surplus; it is not redistributed to another merchant's tree.
- * The terminal executor is excluded unless independently eligible as a source.
- * Customer accounts are never referral beneficiaries. All indivisible
+ * The terminal executor is excluded unless independently a source on an earlier
+ * hop. Customer accounts are never referral beneficiaries. All indivisible
  * remainders remain in Budget Surplus.
  * Inputs must already be resolved and verified by the server. No database
  * writes, eligibility resolution, settlement commit, reserve release, or payout.
@@ -104,6 +106,7 @@ export function buildReferralSettlementPlan(
     referralTreeShareMinor,
     transactionReferralShareMinor,
     verifiedMerchantAncestries,
+    verifiedVerticalMerchantIds,
     verifiedEligibleMerchantIds,
   } = input;
 
@@ -137,6 +140,15 @@ export function buildReferralSettlementPlan(
       throw new RangeError("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
     }
   }
+  if (!Array.isArray(verifiedVerticalMerchantIds)) {
+    throw new TypeError("verifiedVerticalMerchantIds must be an array");
+  }
+  if (verifiedVerticalMerchantIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())) {
+    throw new TypeError("vertical merchant ids must be non-empty trimmed strings");
+  }
+  if (new Set(verifiedVerticalMerchantIds).size !== verifiedVerticalMerchantIds.length) {
+    throw new TypeError("vertical merchant ids must be distinct");
+  }
   if (!Array.isArray(verifiedEligibleMerchantIds)) {
     throw new TypeError("verifiedEligibleMerchantIds must be an array");
   }
@@ -150,33 +162,36 @@ export function buildReferralSettlementPlan(
   const ancestryByMerchantId = new Map(
     verifiedMerchantAncestries.map((ancestry) => [ancestry.merchantId, ancestry] as const),
   );
+  if (verifiedVerticalMerchantIds.some((merchantId) => !ancestryByMerchantId.has(merchantId))) {
+    throw new TypeError("every vertical merchant must have verified ancestry evidence");
+  }
   if (verifiedEligibleMerchantIds.some((merchantId) => !ancestryByMerchantId.has(merchantId))) {
     throw new TypeError("every eligible merchant must have verified ancestry evidence");
   }
 
-  const eligibleMerchantAncestries = [...verifiedEligibleMerchantIds]
+  const verticalMerchantAncestries = [...verifiedVerticalMerchantIds]
     .sort((a, b) => a.localeCompare(b))
     .map((merchantId) => ancestryByMerchantId.get(merchantId)!);
-  const activeMerchantAncestries = eligibleMerchantAncestries
+  const activeMerchantAncestries = verticalMerchantAncestries
     .filter((item) => item.rootToLeafUserIds.length > 0);
 
   const hasMerchantPath = activeMerchantAncestries.length > 0;
   const customerTreeShareMinor = 0;
   // The first-stage pool belongs only to verified horizontal source/referrers.
-  const merchantTreeShareMinor = eligibleMerchantAncestries.length > 0 ? referralTreeShareMinor : 0;
+  const merchantTreeShareMinor = verticalMerchantAncestries.length > 0 ? referralTreeShareMinor : 0;
   const sideRemainderMinor = 0;
 
   const customerTreeDistribution = { shares: [] as TreeReferralShare[], undistributedMinor: 0 };
 
   // Split before inspecting ancestry depth. A merchant without ancestry keeps
   // its own share in surplus; it cannot dilute or donate to another merchant's tree.
-  const merchantPathShareMinor = eligibleMerchantAncestries.length > 0
-    ? Math.floor(merchantTreeShareMinor / eligibleMerchantAncestries.length)
+  const merchantPathShareMinor = verticalMerchantAncestries.length > 0
+    ? Math.floor(merchantTreeShareMinor / verticalMerchantAncestries.length)
     : 0;
   const merchantChainRemainderMinor = merchantTreeShareMinor
-    - merchantPathShareMinor * eligibleMerchantAncestries.length;
+    - merchantPathShareMinor * verticalMerchantAncestries.length;
   const merchantNoAttributionShareMinor = merchantPathShareMinor
-    * (eligibleMerchantAncestries.length - activeMerchantAncestries.length);
+    * (verticalMerchantAncestries.length - activeMerchantAncestries.length);
   const merchantTreePaths: MerchantTreePathAllocation[] = activeMerchantAncestries.map((ancestry) => {
     const distribution = distributeReferralTreePool(
       merchantPathShareMinor,
