@@ -1,9 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   calculateCurrentCommissionFee,
   calculateFixedCommissionComponents,
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
+
+test("operational commission arithmetic exposes no legacy 1 percent or 50/40/10 calculator", () => {
+  const source = readFileSync(
+    new URL("../src/lib/commerce/commission-allocation.ts", import.meta.url),
+    "utf8",
+  );
+  expect(source).not.toContain("calculateCommissionAllocation");
+  expect(source).not.toContain("COMMISSION_RATE_BASIS_POINTS = 100");
+  expect(source).not.toContain("commission-split-v1-50-40-10");
+});
 
 describe("current 2.5% gross-sale commission fee", () => {
   test("calculates 250 basis points from eligible gross minor units", () => {
