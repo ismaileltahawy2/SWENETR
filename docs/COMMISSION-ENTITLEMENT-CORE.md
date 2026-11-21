@@ -1,3 +1,5 @@
+> **Owner clarification — 2026-11-21 (controls over this dated audit/design):** No sales or completed transactions have occurred. The only active commission policy is **2.5% (250bp) of eligible gross sale value**, applied prospectively from SWENETR public launch beginning with the first transaction, with the existing **50/20/20/10** allocation. No retroactive 1.5% difference, historical buyer receivable, project liability, ledger correction, reserve adjustment, or collection is required or authorized. Any 1% / 100bp / 50-40-10 content below is historical policy, schema-migration compatibility, or synthetic test evidence only; it is not an active procedure and must not be used for new transactions.
+
 # SWENETR Commission Policy — Owner Approved
 Initial policy date: 2026-10-26  
 Current commission amendments through: 2026-11-11
@@ -274,7 +276,7 @@ This dated decision supersedes the 2026-10-30 "Commission-rate activation gate" 
 - Implementation evidence currently present on the 2026-11-03 atomic-writer branch: `calculateCurrentCommissionFee`, `calculateFixedCommissionComponents`, `commission_rate_basis_points`, `commission_rate_version`, migration `0151_commission_rate_250bp_versioned.sql`, and the fulfillment allocation call site. This is source-level evidence only; verify exact-head CI and runtime/database acceptance separately before declaring the rate fully released.
 
 
-## Owner-approved retroactive 2.5% commission clarification — 2026-11-11
+## Superseded historical retroactive proposal — 2026-11-11
 
 This clarification supersedes the 2026-11-03 statement that historical allocations are never recalculated **only to the extent that it could be read as excluding historical transactions from the 2.5% policy target**. The 2.5% rate replaces the prior 1% procedures retroactively for eligible historical transactions as well as new transactions.
 
