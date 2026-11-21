@@ -7787,3 +7787,17 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Exact-head CircleCI `ci/circleci: verify = success` for documentation/policy correction head `422108a4574c5e8e358bcb64178cfe3e03a3ba9a`.
 - **Scope:** Documentation/policy alignment only. No rate calculation helper, order/checkout architecture, migration, transaction, reserve, receivable, wallet, payout, or production record was changed in this correction. No launch/deployment occurred.
 - **CI job:** https://app.circleci.com/workflow/fb4643c7-175f-472c-868b-db0969aafca0/job/b74bf9e9-b464-4985-8235-5a3678adf03b
+
+
+## 2026-11-21 — Full commission-rate-only policy reconciliation and legacy test labeling
+
+- [x] Reconciled the 2.5% forward-launch-only instruction across Master Plan, Commission Entitlement Core, Merchant-Listed Price policy, Buyer-Paid Order Snapshot contract, Universal Pricing policy, Owner Policy Reconciliation Addendum, Financial Flow/Ledger Architecture, and the dated audit/progress records.
+- [x] Corrected the prior 2026-11-05 retroactive-restatement direction. No qualifying sales/completed transactions have occurred and no commission has been collected; no restatement, correction, receivable, reserve, price difference, or backdated entitlement is due or authorized.
+- [x] Marked the historical restatement design SUPERSEDED / NOT TO BE EXECUTED. Migration 0134 preview tables and owner-only preview endpoints are preserved as historical compatibility/audit artifacts only; do not invoke them or create preview rows for the superseded scenario.
+- [x] Confirmed the buyer-pays-separate-commission choice remains a dormant post-launch payer rule. No pre-launch fee line, charge, or price difference is authorized. The merchant-listed gross basis remains unchanged.
+- [x] Preserved the existing 50/20/20/10 component-split implementation and versioned snapshots without architectural changes. The separate referral-pool conflict documented in the 2026-11-17 owner-policy addendum remains open and fail-closed; this rate-only update does not resolve or reallocate it.
+- [x] Updated the commission acceptance example to 1,000 EGP gross → 25 EGP commission (2.5%), with 12.50 / 5 / 5 / 2.50 EGP component amounts as the post-launch example.
+- [x] Relabeled the pre-0133 1% / 50-40-10 test cases as historical migration-compatibility tests. Current production helper remains 250bp / `commission-rate-v2-250bp`; no legacy helper was added to production code.
+- [x] Exact-head CircleCI `ci/circleci: verify = success` on `ed15fad10afdef674107ea25b9a39183249ba7d3`, including the test-label change and all preceding policy-document corrections.
+- **Boundary:** no commission calculation algorithm, order/checkout architecture, allocation schema, referral allocation, reserve, ledger, buyer charge, project charge, production data, deployment, or launch state was changed by this policy reconciliation.
+- **CircleCI job:** https://app.circleci.com/workflow/a11fa50e-bb9a-4aed-828a-a02bdbe9a5e4/job/32bd9866-c9d6-42f6-a10e-e8842c2663c5
