@@ -1,3 +1,5 @@
+> **Owner clarification (2026-11-21):** No real sales or completed transactions have occurred. The 2.5% policy is prospective from public launch and applies to the first transaction. Historical 1% references/fixtures/version compatibility are software-history artifacts, not evidence of customer transactions. No retrospective buyer liability, project liability, or ledger adjustment is in scope. This clarification supersedes any implication in this audit that populated real historical 1% transactions exist.
+
 # Commission Policy Version Compatibility and Retroactive Boundary
 
 Date: 2026-11-14
