@@ -63,8 +63,18 @@ export function formatMinorCurrencyExact(
       }).format(Number(digit)))
       .join("");
 
-    return formatter.formatToParts(isNegative ? -whole : whole)
-      .map((part) => part.type === "fraction" ? localizedFraction : part.value)
+    // BigInt has no negative zero. Use a negative one-unit template when the
+    // absolute amount is below one major unit, then replace its integer part.
+    const parts = formatter.formatToParts(isNegative ? -(whole === 0n ? 1n : whole) : whole);
+    const localizedZero = whole === 0n && isNegative
+      ? formatter.formatToParts(0n).find((part) => part.type === "integer")?.value ?? "0"
+      : null;
+    return parts
+      .map((part) => part.type === "fraction"
+        ? localizedFraction
+        : part.type === "integer" && localizedZero !== null
+          ? localizedZero
+          : part.value)
       .join("");
   } catch {
     // Invalid locale/currency metadata must not crash a read-only UI surface.
