@@ -7747,3 +7747,15 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [ ] Reconcile the intended route data model and migration ownership before porting any test or schema change.
 - **Status:** MAIN CI RED / CAUSE NOT YET CONFIRMED. Active code/test checkpoint `507fc63f6e55cbdcd3cbac9e4feed1d060493452` remains CircleCI-verified. No merge, rebase, retarget, deployment, or production mutation.
 - **Main CircleCI job:** https://app.circleci.com/workflow/b70248d5-09e7-4bf4-b9a0-593a2d74da65/job/39cca75a-404b-49ac-967c-75e9d90c0410
+
+
+## 2026-11-21 — Referral settlement PR stack refresh (PRs 65–70)
+
+- [x] Refreshed PR metadata, changed-file lists, current-head CircleCI statuses, and branch comparisons. All six PRs remain open Draft; no PR state or branch ref was changed.
+- [x] #65 CI success; #66 CI failure; #67 CI success; #68 CI success; #69 CI success; #70 CI success.
+- [x] #66 vs #65: diverged 33 ahead / 43 behind. #66 vs #67: diverged 22 ahead / 5 behind. #66 vs #68: #68 is a clean descendant, 68 ahead / 0 behind. #68 vs #69: diverged 11 ahead / 40 behind. #69 vs #70: #70 is a clean descendant, 65 ahead / 0 behind.
+- [x] Confirmed migration-slot conflict: #65's alternative participant-evidence migration 0150 conflicts with #66's route-role migration 0150; #65's route-hop guard migration 0151 conflicts with #68's 250bp migration 0151. The #70 path uses 0152 for the route-hop guard.
+- [x] Confirmed the writer implementation and its SQLite test have identical blob SHAs in #67/#69/#70; the API/RPC integration differs, with #69 adding automatic post-fulfillment settlement and #70 adding ambiguous-batch recovery.
+- [x] Confirmed the active integration branch has a distinct same-name materialization helper and lacks the 0148–0152 route-target/path-contribution stack; direct copy by filename is unsafe.
+- [ ] Reconcile #69/#70's 40-commit drift from current #68, especially overlapping atomic batch/materializer/orchestrator/readback/API/RPC files, before considering any integration.
+- **Status:** STACK MAPPED / NO MERGE AUTHORIZED. #67 is a partial-port candidate, not a proven duplicate PR. Keep all drafts open pending one canonical integrated writer path and exact-head verification.
