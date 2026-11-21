@@ -155,6 +155,33 @@ test("TAHAWY component accruals reject direct and first-update reversal", () => 
 });
 
 
+test("0227 installs explicit fail-closed Association and component reversal guards", () => {
+  const db = createMigratedDatabase();
+  try {
+    const rows = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (?,?,?) ORDER BY name",
+    ).all(
+      "trg_association_reward_tahawy_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_update",
+    ) as Array<{ name: string; sql: string }>;
+
+    expect(rows.map((row) => row.name)).toEqual([
+      "trg_association_reward_tahawy_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_update",
+    ]);
+    expect(rows[0].sql).toContain("NEW.status = 'reversed'");
+    expect(rows[0].sql).toContain("paired compensation workflow exists");
+    expect(rows[1].sql).toContain("NEW.status = 'reversed'");
+    expect(rows[1].sql).toContain("paired compensation workflow exists");
+    expect(rows[2].sql).toContain("NEW.status = 'reversed'");
+    expect(rows[2].sql).toContain("reviewed paired compensation controls");
+  } finally {
+    db.close();
+  }
+});
+
 test("commission allocation rejects gross and currency mismatches with accepted orders", () => {
   const db = createMigratedDatabase();
   try {
