@@ -484,3 +484,8 @@ Bun tests were added for active release resolution, purpose-scoped supersession,
 ### Exact-head verification — 2026-11-21
 
 CircleCI `ci/circleci: verify` succeeded on `d6a65bbfcb91f1be3bfe64d83f7dfd784d204b35` at 2026-11-21T04:46:57Z. This verifies the pinned XML validator, its Python regression suite, Bun tests, lint/typecheck, and the repository's configured local migration/build checks on that exact commit. It does not prove hosted/deployed D1 behavior, production registry activation, or external deployment. PR #77 remains open, draft and unmerged.
+
+
+### Latest resolver regression verification — 2026-11-21
+
+The same-code/same-exponent/different-release grouping regression is included in `tests/currency-definition-registry.test.ts`. CircleCI `ci/circleci: verify` succeeded on exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` at 2026-11-21T04:48:22Z. No production resolver call site or registry data activation exists.
