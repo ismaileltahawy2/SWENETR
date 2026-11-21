@@ -478,9 +478,12 @@
         "L3"
       ],
       "evidence_refs": [
-        "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
+        "src/lib/api/commerce.functions.ts:224-230",
+        "src/lib/api/commerce.functions.ts:352-380",
+        "src/lib/api/commerce.functions.ts:1837-1840",
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#35-precision-producer-and-fx-target-boundary--follow-through"
       ],
-      "scope": "Legacy currency minor-unit helper; explicitly not an authoritative versioned currency-definition source."
+      "scope": "Legacy runtime precision helper used by EGP-only product creation/update and FX reporting-conversion target precision. Uses Intl/ICU; not a versioned authoritative registry and cannot provide a currency-definition release ID."
     },
     {
       "file_id": "SRC-REFERRAL-ATTRIBUTION",
