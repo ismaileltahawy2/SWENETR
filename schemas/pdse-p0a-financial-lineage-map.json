@@ -1889,7 +1889,10 @@
         "UI-OWNER-DEVELOPER",
         "TEST-FORMAT-MINOR-CURRENCY",
         "TEST-MERCHANT-DASHBOARD-QUERIES",
-        "TEST-PUBLIC-CATALOG-CURRENCY"
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "SRC-CUSTOMER-ORDER-QUERIES",
+        "TEST-CUSTOMER-ORDER-QUERIES",
+        "UI-CUSTOMER-ORDERS"
       ],
       "nodes": [
         {
@@ -2125,6 +2128,69 @@
           "evidence_refs": [
             "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
           ]
+        },
+        {
+          "node_id": "customer-orders-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMyCustomerOrders authenticates customer on first-primary session and delegates to customer-owned order query",
+          "line_start": 747,
+          "line_end": 755,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "customer-orders-query",
+          "kind": "api_projection",
+          "file_id": "SRC-CUSTOMER-ORDER-QUERIES",
+          "symbol": "customer-owned order history returns unit/total minor amount, currency and immutable precision snapshot; no release ID",
+          "line_start": 1,
+          "line_end": 55,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/customer-order-queries.ts"
+          ]
+        },
+        {
+          "node_id": "customer-orders-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-CUSTOMER-ORDERS",
+          "symbol": "customer order cards format unit and total amounts with stored currency and precision; unknown precision displays explicit unavailable state",
+          "line_start": 1,
+          "line_end": 104,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/orders.tsx"
+          ]
+        },
+        {
+          "node_id": "customer-orders-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CUSTOMER-ORDER-QUERIES",
+          "symbol": "customer-owned order query tests cover ownership, snapshot projection and customer-visible timeline events",
+          "line_start": 1,
+          "line_end": 181,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/customer-order-queries.test.ts"
+          ]
         }
       ],
       "edges": [
@@ -2211,6 +2277,30 @@
           "to": "storefront-currency-contract-tests",
           "relation": "catalog_precision_projection_and_formatter_wiring_source_contract_tested_not_rendered",
           "status": "partial_coverage"
+        },
+        {
+          "from": "customer-orders-api",
+          "to": "customer-orders-query",
+          "relation": "authenticated_customer_orders_API_delegates_to_customer_owned_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "customer-orders-query",
+          "to": "customer-orders-currency-display",
+          "relation": "order_currency_and_precision_snapshot_feed_customer_order_amount_display",
+          "status": "source_verified"
+        },
+        {
+          "from": "customer-orders-query",
+          "to": "customer-orders-query-tests",
+          "relation": "customer_ownership_and_order_snapshot_projection_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "customer-orders-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_tested_but_customer_route_rendering_not_integration_tested",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
@@ -2221,7 +2311,8 @@
         "The merchant product edit form is explicitly EGP-only in the current create/update API and converts major units at two digits; this is consistent with the current EGP-only product writer contract, not a generic multi-currency edit form.",
         "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
         "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
-        "Coverage includes shared formatter unit tests, public catalog precision/source-contract tests, and merchant dashboard read-model tests for exact currency/precision grouping. No React route render/integration test was verified for the storefront, merchant dashboard or owner Budget Surplus display; the owner UI precision rendering remains untested."
+        "Coverage includes shared formatter unit tests, public catalog precision/source-contract tests, and merchant dashboard read-model tests for exact currency/precision grouping. No React route render/integration test was verified for the storefront, merchant dashboard or owner Budget Surplus display; the owner UI precision rendering remains untested.",
+        "Customer order history is an additional verified currency display consumer; its DTO also lacks currency_definition_release_id, and no rendered-route integration test is mapped."
       ]
     },
     {
