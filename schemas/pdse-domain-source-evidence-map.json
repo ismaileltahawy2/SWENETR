@@ -1006,7 +1006,7 @@
       "file_id": "SRC-CURRENCY-FORMATTER",
       "path": "src/lib/commerce/format-minor-currency.ts",
       "git_blob_sha": "61b08083bfea4f6289d9ffe2c6263d04fe8ebd5f",
-      "evidence_kind": "presentation_helper",
+      "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3",
         "L10"
@@ -1020,7 +1020,7 @@
       "file_id": "SRC-PUBLIC-CATALOG-QUERIES",
       "path": "src/lib/commerce/catalog-queries.ts",
       "git_blob_sha": "8688f91b4997b5d88abb226c875ca7d9006f2998",
-      "evidence_kind": "read_model_query",
+      "evidence_kind": "implementation_source",
       "layer_ids": [
         "L2",
         "L9"
@@ -1034,7 +1034,7 @@
       "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
       "path": "src/lib/commerce/merchant-dashboard-queries.ts",
       "git_blob_sha": "116f4811ff3bb571b9f968ef886fc0f5c012cfe4",
-      "evidence_kind": "read_model_query",
+      "evidence_kind": "implementation_source",
       "layer_ids": [
         "L2",
         "L9"
@@ -1093,7 +1093,7 @@
       "file_id": "SRC-CURRENCY-REGISTRY-RESOLVER",
       "path": "src/lib/commerce/currency-definition-registry.ts",
       "git_blob_sha": "232d9537811cf53d4058f5ff8966b619800fb5cf",
-      "evidence_kind": "pure_resolver",
+      "evidence_kind": "pure_validator",
       "layer_ids": [
         "L3"
       ],
@@ -1106,7 +1106,7 @@
       "file_id": "SRC-CURRENCY-DEFINITION-CANDIDATE",
       "path": "src/lib/commerce/currency-definition-candidate.ts",
       "git_blob_sha": "d62c857aaf439612bcc2593e5b819ff0b942b83e",
-      "evidence_kind": "review_candidate_parser",
+      "evidence_kind": "pure_validator",
       "layer_ids": [
         "L3"
       ],
