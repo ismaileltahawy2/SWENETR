@@ -63,3 +63,19 @@ All source maps referenced below were inspected on historical architecture refs 
 - No schema/runtime code, financial logic, role model, UI behavior or business policy was changed by this document.
 - No merge, rebase, cherry-pick, deployment, production migration, public publication, AI dispatch, payout, reserve release or settlement was performed.
 - The official founding milestone remains **2026-10-01 — «ولادة الفكرة واختيار الاسم»**.
+
+
+## 6. Current-branch source refresh addendum — 2026-11-21
+
+A direct scan of the current documentation branch's `src/lib/api/commerce.functions.ts` (blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`) found 46 exported server functions. The older actor/write maps cover 38 exports from a different source blob and are now explicitly historical. The refreshed 46-export actor map and write-scope addendum are recorded in:
+- `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md` (current-branch refresh addendum).
+- `SWENETR-38-SERVER-EXPORT-DIRECT-SQL-AND-DELEGATED-WRITE-MAP-20261118.md` (current-branch export-count and closure addendum).
+
+The eight additional exports are `updateMerchantProduct`, `getCanonicalProductIdentityLifecycle`, `submitCanonicalIdentityDuplicateCandidate`, `setCanonicalIdentityReviewerAuthorization`, `adjudicateCanonicalProductIdentityDuplicate`, `getCanonicalIdentityAssociationLedgerEvidence`, `getCanonicalProductIdentityDuplicateImpactQueue`, and `recordCanonicalIdentityDuplicateDisposition`.
+
+This changes the current G-03/G-10 evidence status:
+- G-03 now has a known 46-export static declaration count and a first-pass classification for the eight added handlers, but is **not closed**: route reachability, every authorization predicate, helper/trigger closure and adversarial acceptance remain open.
+- G-10 has a concrete UI gap: the newly added canonical-identity reviewer endpoints were not found imported by the inspected `src/routes/developer.tsx` or `src/routes/dashboard.tsx`. The only one of the eight additions found in the inspected product routes is `updateMerchantProduct` in `dashboard.tsx`. Reviewer APIs therefore do not yet establish an end-to-end reviewer journey.
+- Product mutation pins EGP and server-derived minor-unit precision in the handler; confirm this policy and historical order snapshot isolation before changing or broadening the mutation contract.
+
+The 46 count is a static scan of the exact source blob above, not proof of generated route reachability or complete SQL writer coverage. The remaining 38-export inventory is not to be relabeled as current without a complete row-by-row refresh.
