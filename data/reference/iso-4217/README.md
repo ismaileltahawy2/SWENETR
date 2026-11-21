@@ -21,3 +21,13 @@ The committed Git blob hash was checked against a Git blob hash recomputed from 
 This file is source evidence for the future immutable SWENETR currency-definition registry. Its presence does not itself create or activate a registry release, seed production currency definitions, enable additional transaction currencies, change existing EGP product/order snapshots, or authorize FX settlement, payouts, TAHAWY cash settlement, or other money movement. Those are separate technical and owner-controlled release decisions.
 
 Do not edit or normalize this source file. A newer upstream publication must be added as a separate immutable artifact with its own retrieval metadata and checksum.
+
+## Offline validation
+
+Run the repository's inspection-only validator:
+
+```bash
+python scripts/validate-iso4217-list-one.py data/reference/iso-4217/list-one.xml --expected-sha256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff --expected-publication-date 2026-09-17
+```
+
+The validator rejects DTD/entity declarations, malformed XML/rows, duplicate field names, conflicting repeated currency definitions, and an unexpected EGP definition. It reports candidate rows for review while excluding funds, precious-metal/special-purpose codes, N.A. precision, and missing metadata. A candidate is not an enabled transaction currency. The tool performs no database writes or registry activation.
