@@ -7717,3 +7717,12 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [ ] Exact-head CircleCI must pass before this rehearsal is marked runtime-verified. The script is newly authored and has not yet been executed in this environment.
 - **Safety boundary:** this is a disposable local Wrangler D1 emulator test only. It is not a hosted D1 concurrency test, production backup/restore rehearsal, deployment, or authorization to access shared/production databases.
 - **Source basis:** Cloudflare's current D1 Wrangler command reference documents `--persist-to` for local commands and states that a failed migration is rolled back while prior successful migrations remain applied: https://developers.cloudflare.com/d1/wrangler-commands/
+
+
+## 2026-11-21 — Disposable Wrangler D1 interruption rehearsal exact-head result
+
+- [x] Exact code/test head `507fc63f6e55cbdcd3cbac9e4feed1d060493452`: CircleCI `ci/circleci: verify = success`.
+- [x] The successful verify includes the new `test:d1:interrupted` step, the full Bun suite, existing full-chain local D1 migration smoke test, and the configured Worker/production build steps for this branch.
+- [x] This is evidence that the scripted disposable Wrangler local D1 failure/rollback/forward-retry scenario passed in CI on the exact code/test head.
+- **Scope limit:** no hosted D1, shared preview/production database, backup/restore operation, deployment, reserve release, payout, or money movement was involved.
+- **CircleCI job:** https://app.circleci.com/workflow/97ac66a6-f769-46e4-b0f5-8d1286f61bdc/job/bacaaf2d-e15f-4abe-b23e-3540a8a805b3
