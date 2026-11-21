@@ -2948,3 +2948,26 @@ test("legacy route attempt uniqueness still blocks a legitimate new restock epoc
     db.close();
   }
 });
+
+test("route-chain schema exposes the remaining cross-epoch blockers explicitly", () => {
+  const db = createDatabase();
+  try {
+    const chainColumns = db.query("PRAGMA table_info(stockout_route_chains)").all() as Array<{ name: string }>;
+    const hopColumns = db.query("PRAGMA table_info(stockout_route_hops)").all() as Array<{ name: string }>;
+    expect(chainColumns.map((column) => column.name)).not.toContain("root_restock_epoch");
+    expect(hopColumns.map((column) => column.name)).toContain("source_restock_epoch");
+    expect(hopColumns.map((column) => column.name)).not.toContain("receiving_restock_epoch");
+
+    const globalRootIndex = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='index' AND name='idx_stockout_route_chains_one_root_product'",
+    ).get() as { sql: string } | null;
+    expect(globalRootIndex?.sql).toContain("ON stockout_route_chains(root_product_id)");
+
+    const globalRootConstraint = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='stockout_referral_routes'",
+    ).get() as { sql: string };
+    expect(globalRootConstraint.sql).toContain("UNIQUE (original_product_id, attempt_no)");
+  } finally {
+    db.close();
+  }
+});
