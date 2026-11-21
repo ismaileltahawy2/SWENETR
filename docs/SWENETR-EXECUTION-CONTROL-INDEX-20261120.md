@@ -911,3 +911,13 @@ Added Section 5 to the server-export actor/authorization matrix with the current
 - This replaces stale line-number navigation for the exact current source blob only.
 - The matrix explicitly warns that line numbers and actor classes do not prove transitive helper authorization, generated route reachability, DTO privacy or runtime acceptance.
 - No code, route, schema, role, financial or AI execution behavior changed.
+
+
+## 74. Duplicate-review hold predicate/message reconciliation — 2026-11-21
+
+Cross-checked migrations 0219/0220 against the current test source. The shared listing-admission view blocks new listing/reassignment and stockout-route inserts for unadjudicated candidates, latest `duplicate_confirmed`, and latest `insufficient_evidence`; a latest `not_duplicate` adjudication releases the hold. Historical listings/orders/routes/financial snapshots are not automatically rewritten.
+
+Found a wording mismatch: migration 0220 comments and abort messages say “confirmed duplicate hold,” while its shared-view predicate also blocks unadjudicated and insufficient-evidence cases. The test names this correctly as an unresolved-review hold. Recorded in the core matrix. Existing migration 0220 was not rewritten; any message correction requires a separate forward migration and regression test.
+
+- Matrix note commit: `3e3c4392d184d9e5ad78084e7b1191aa9f61c4b5`.
+- Static SQL/test-source inspection only; no D1 replay or test execution.
