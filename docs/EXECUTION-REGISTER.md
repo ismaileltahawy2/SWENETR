@@ -7697,3 +7697,12 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] The test retries with a corrected forward-only migration, verifies exact text preservation for an arbitrary-precision amount, and requires `PRAGMA foreign_key_check` to return no rows.
 - [ ] Exact-head CI is pending. This is an isolated Bun SQLite helper-level rehearsal, not a Wrangler D1 migration interruption test, not a backup/restore rehearsal, and not a hosted/production recovery test.
 - **Status:** CODED / RUNTIME NOT VERIFIED.
+
+
+## 2026-11-21 — Exact-head CI acceptance for canonical TAHAWY and interrupted-migration tests
+
+- [x] Exact branch head `d65278bc9330ca91a103ec7dfd81ed6e315ca8df`: `ci/circleci: verify = success`.
+- [x] Full Bun suite includes the deterministic interrupted-migration rollback unit, canonical TAHAWY Association amount cases, timestamp validity/immutability checks, and maximum-safe-integer referral conservation.
+- [x] Local Wrangler D1 migration smoke test includes the effective 0269 canonical TAHAWY trigger assertion and full migration-ledger/FK checks.
+- **Status:** CI VERIFIED for exact head. The interruption test is isolated Bun SQLite, not an interrupted Wrangler migration; no backup restore, remote/production D1, or money movement was performed.
+- **CircleCI job:** https://app.circleci.com/workflow/88ef5836-9296-48bf-a2f7-5b3a42cb1105/job/46c50d7d-0389-4f19-8cdf-6ec8c80f0ecb
