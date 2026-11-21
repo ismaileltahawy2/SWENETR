@@ -1218,3 +1218,10 @@ No schema or application code was changed for this finding. Do not describe rest
 - CircleCI status for the corrected SHA: **pending** at time of this entry. The prior failure remains recorded; the corrected test is not yet declared passing.
 
 - Follow-up verification: CircleCI `ci/circleci: verify` returned **success** for the corrected test commit `8dfd430d99746b306c68a635d4819dbc0eba62ea`. The subsequent documentation-only commit `48fd412ce93c9eb5165ca07d987a021b2187fc28` was still pending at the latest poll.
+
+## 102. Epoch rebuild protocol documented; chain-root blocker regression verified (2026-11-21)
+
+- Added `docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-REBUILD-PROTOCOL-20261121.md` with the current FK dependency order, candidate epoch-scoped constraints, legacy NULL preservation, and populated-data acceptance gates.
+- The document explicitly treats the proposed constraint changes as candidates only. No production migration, API update, financial change, or hosted D1 operation was made.
+- CircleCI `ci/circleci: verify` returned **success** for commit `668676aa69f3dfbe1aeac591b31ee7b367048420`, which includes the corrected populated epoch-1 chain-renewal regression and its execution-log evidence.
+- New protocol document commit: `fc705deb7c95bcacbd677be6352e6b1ea0e82614`. Exact-SHA CI status for this documentation addition is pending/not yet reported.
