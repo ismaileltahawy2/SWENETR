@@ -216,9 +216,9 @@ test("0227 installs explicit fail-closed Association and component reversal guar
       "trg_commission_component_accrual_no_unreviewed_reversed_update",
     ]);
     expect(rows[0].sql).toContain("NEW.status = 'reversed'");
-    expect(rows[0].sql).toContain("paired compensation workflow exists");
+    expect(rows[0].sql).toContain("paired reconciliation controls exist");
     expect(rows[1].sql).toContain("NEW.status = 'reversed'");
-    expect(rows[1].sql).toContain("paired compensation workflow exists");
+    expect(rows[1].sql).toContain("paired reconciliation controls exist");
     expect(rows[2].sql).toContain("NEW.status = 'reversed'");
     expect(rows[2].sql).toContain("reviewed paired compensation controls");
   } finally {
