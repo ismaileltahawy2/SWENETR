@@ -428,3 +428,21 @@ Retried the exact official SIX List One XML target:
 - The failed network lookup does not alter the previously established official source URL, legal uncertainty, or source authority assessment.
 
 **Disposition:** the raw-artifact integrity gate remains open. Do not use extracted text, mirrors, or an assumed checksum as a substitute for official-origin bytes. Do not vendor, seed, activate, publish, or integrate the full List One dataset until byte integrity and dataset-specific reuse rights are both resolved. No project code, schema, registry release, or financial data changed.
+
+## 2026-11-21 — user-supplied List One XML artifact inspected
+
+A file named `list-one.xml` was supplied in the project conversation and inspected locally. This is **user-supplied artifact evidence**, not an independently captured or authenticated SIX-origin download.
+
+- XML parser: valid; root element: `ISO_4217`; declared encoding: UTF-8.
+- Embedded publication attribute: `Pblshd="2026-09-17"`.
+- File size: 47,491 bytes.
+- SHA-256 of the exact supplied bytes: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- Parsed 280 country/territory entries, 277 entries carrying a currency code, 178 distinct currency codes, and 3 entries without a currency code. Repeated codes are expected in country-level rows; do not treat row count as unique currency count.
+- EGP entry: Egyptian Pound, numeric code `818`, minor-unit exponent `2`.
+- Parsed minor-unit values: `0` (31 rows), `2` (224), `3` (7), `4` (2), `N.A.` (13), and missing (3).
+
+**Integrity disposition:** the local file's bytes and checksum are now known and reproducible, but the checksum has not been matched against a SIX-hosted response or a separately authenticated official checksum. The original failed DNS retrieval remains an independent fact. Record provenance as user-supplied; do not label this a verified official-origin capture or claim chain of custody from SIX.
+
+**Rights disposition:** unchanged. This inspection grants no redistribution, commercial embedding, database seeding, or digital integration rights. The dataset-specific written rights clarification remains outstanding. Do not vendor, seed, activate, publish, or integrate the full dataset until both source authenticity/integrity and reuse-rights gates are closed.
+
+No production code, schema, migration, registry release, currency precision behavior, product/order snapshot, FX behavior, commission calculation, or financial record was changed.
