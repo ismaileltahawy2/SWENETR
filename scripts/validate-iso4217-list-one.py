@@ -97,7 +97,7 @@ def main() -> int:
         reason = None
         if not currency_name:
             reason = "missing_currency_name"
-        if not code or not numeric:
+        elif not code or not numeric:
             reason = "missing_currency_or_numeric_code"
         elif is_fund:
             reason = "fund"
