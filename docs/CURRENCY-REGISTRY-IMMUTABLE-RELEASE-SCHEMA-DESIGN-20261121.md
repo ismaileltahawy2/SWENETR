@@ -165,3 +165,8 @@ The resolver, validator, Python validator tests, CircleCI wiring, schema design 
 ### Release-isolation test confirmation — 2026-11-21
 
 The pure resolver regression suite now explicitly verifies that identical currency/exponent values from different release IDs remain separate under the existing money-group key. CircleCI verify succeeded on `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a`. This is a pure contract test; it does not activate a registry or change production readers.
+
+
+### Historical resolver boundary
+
+The pure resolver module also exposes `resolveHistoricalCurrencyDefinition` for a persisted source tuple. It requires the exact release ID, a prior approval event, a prior activation event for the requested purpose, the exact immutable definition and an eligible purpose policy. It deliberately ignores the current activation pointer and current suspension/retirement state so superseded definitions continue to interpret existing records. It is read-only and must only receive release IDs loaded from trusted persisted source rows; it is not an authority for new writes.
