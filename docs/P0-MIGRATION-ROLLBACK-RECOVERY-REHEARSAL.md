@@ -113,6 +113,8 @@ The deterministic scenario:
 4. Replaces the not-yet-applied fixture migration with a corrected forward version and retries.
 5. Requires the child row to preserve the exact text amount, both migrations to be recorded, and `PRAGMA foreign_key_check` to be empty.
 
-**Status:** CODED / CI PENDING. The script has not yet been executed locally in this authoring session. Do not mark this as verified until CircleCI passes on the exact code/test head. This is still not a backup/restore rehearsal or hosted D1 concurrency/Worker-handler test.
+**Status:** CI VERIFIED on exact code/test head `507fc63f6e55cbdcd3cbac9e4feed1d060493452`; CircleCI `ci/circleci: verify = success`. The isolated Wrangler D1 interruption/rollback/forward-retry scenario passed as part of the exact-head CI job. This is still not a backup/restore rehearsal or hosted D1 concurrency/Worker-handler test.
+
+**CircleCI job:** https://app.circleci.com/workflow/97ac66a6-f769-46e4-b0f5-8d1286f61bdc/job/bacaaf2d-e15f-4abe-b23e-3540a8a805b3
 
 Cloudflare's D1 Wrangler reference documents `--persist-to` for local D1 commands and specifies that a failed migration is rolled back while earlier successful migrations remain applied: https://developers.cloudflare.com/d1/wrangler-commands/
