@@ -1937,3 +1937,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - **Regression evidence:** added pure replay-contract tests, API source-contract assertions, and a full ordered-migration SQLite test proving receipt immutability, mutable listing/stock behavior, incomplete-pair rejection and legacy NULL compatibility.
 - **Exact code/test head:** `6d2a2966edf0988ed8e90acfc35335889286d046`; GitHub combined status reported `ci/circleci: verify = success`. The checked-in CircleCI job includes the complete `bun run test` suite, local D1 migration smoke, lint, typecheck and production build. No local Bun execution is claimed.
 - **Boundaries:** no existing order, stock balance, commission allocation, referral, Association, TAHAWY or Budget Surplus row was changed. No commission-policy change, payout, settlement, production migration, merge or deployment occurred. This closes the product-creation replay defect for the tested source/SQLite/CI path; hosted D1 and browser end-to-end acceptance remain separate.
+
+
+## 2026-11-21 — G-02 provisional bounded-context dependency graph audit
+
+- Parsed `schemas/swenetr-core-bounded-context-registry-v1.json`: 16 provisional context candidates, no dangling dependency IDs, and two strongly connected components.
+- Component 1 contains ten contexts: Identity & Access, Merchant & Business Workspace, Supplier Workspace, Product & Catalog, Inventory & Availability, Order Management, Route & Fulfillment, Pricing & Currency, Attribution & Commission, and Financial Ledger. Demand & Customer is not in that component.
+- Component 2 is Governance & Trust ↔ Independent Assurance.
+- The cycles may be valid context interactions; the current untyped `dependencies` arrays do not distinguish interaction/fact consumption/authorization/coordination from strict implementation prerequisites. Therefore they must not be treated as a DAG or passed directly to a topological execution scheduler.
+- Required G-02 follow-up: classify dependency edge semantics, direction and authoritative fact owner, then derive an acyclic prerequisite view only from edges explicitly marked as strict implementation prerequisites. Keep the 16 candidates and unfrozen count pending owner review; do not merge/delete contexts to eliminate cycles.
+- Static JSON analysis only. No registry/schema/runtime change, test, module extraction, owner decision or deployment occurred.
