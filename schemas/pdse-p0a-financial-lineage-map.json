@@ -1962,7 +1962,7 @@
           "file_id": "TEST-FORMAT-MINOR-CURRENCY",
           "symbol": "zero/two/three-digit formatting, 0..4 precision bound, null/invalid inputs, Intl failure and BigInt exact total tests",
           "line_start": 1,
-          "line_end": 46,
+          "line_end": 48,
           "layer_ids": [
             "L3",
             "L10",
