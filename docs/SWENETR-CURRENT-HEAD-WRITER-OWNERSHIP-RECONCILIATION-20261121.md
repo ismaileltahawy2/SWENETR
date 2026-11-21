@@ -274,3 +274,29 @@ Bulk insert SQL is generated only for an allowlisted table/column map by `src/li
 ### Boundary conclusion
 
 The settlement writer is a single coordinated financial command spanning multiple bounded contexts and several database-generated evidence rows. It must not be split into independent writes or interpreted as a cash payout. A future extraction must preserve the ordered atomic batch, exact readback contract, trigger-generated entitlement, no-replace protections, reserve conservation and retry/recovery semantics as one behaviorally equivalent unit.
+
+
+## 13. Approved vertical referral split — implementation alignment check
+
+The current-head implementation was checked against the approved two-stage vertical allocation rule (equal first-stage split across distinct route source merchants, then independent 1:2:4:8… registration ancestry allocation per merchant).
+
+**Source implementation found:**
+- `src/lib/commerce/referral-settlement-plan.ts` blob `edae15ecdf364c0a3fe197106acbe77804fecbf9` explicitly splits the vertical 20% across distinct verified route source merchants before evaluating each merchant's ancestry.
+- `src/lib/commerce/referral-settlement-writer.ts` supplies distinct `originalMerchantId` route sources as `verifiedVerticalMerchantIds`; with no stockout route, it supplies only the fulfilled seller.
+- The terminal executor is not included unless it independently appears as a source merchant on an earlier hop.
+- Empty ancestry is retained in the verified merchant cohort; that merchant's equal first-stage slice is sent to `no_referral_attribution` surplus, not redistributed to another merchant.
+- The vertical cohort is passed independently from `verifiedEligibleMerchantIds`, which controls horizontal reward beneficiaries and the horizontal entitlement cap.
+- `referral-distribution.ts` uses geometric weights `1,2,4,8...` from root to leaf with deterministic largest-remainder allocation. This is consistent with the approved root-to-down weighting.
+
+**Regression-test source found:**
+- `tests/referral-settlement-plan.test.ts` includes:
+  - `vertical pool is split across route source merchants before each independent ancestry`;
+  - `the same referrer remains independently attributable across multiple merchant ancestry paths`;
+  - `vertical pool excludes the terminal executor and splits only across distinct route sources`;
+  - no ancestry → Budget Surplus;
+  - customer ancestry exclusion;
+  - seller-only ancestry receives the full vertical pool.
+- The route-source split test uses three route sources, one with no ancestry; it expects equal first-stage slices, the missing ancestry slice to remain in no-attribution surplus, and the geometric distribution to run independently for the other merchants.
+- The terminal-executor test uses an empty horizontal-eligible cohort while still allocating the vertical pool to source merchants. This provides source-level evidence that the horizontal three-entitlement eligibility list is not reused as the vertical cohort.
+
+**Assessment:** Source and test definitions are aligned with the approved rule. This is a static source/test review only; the tests were not executed in this pass, and no claim is made that the latest branch CI has verified this implementation. No code change was required for this specific decision in this pass.
