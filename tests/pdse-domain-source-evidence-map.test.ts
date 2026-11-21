@@ -8,6 +8,11 @@ describe("PDSE domain source evidence map", () => {
   test("verifies the checked-in 13-layer map against exact repository blob snapshots", () => {
     expect(map.layers).toHaveLength(13);
     expect(map.files.length).toBeGreaterThanOrEqual(20);
+    expect(map.files.find((file) => file.file_id === "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE")).toMatchObject({
+      path: "data/reference/iso-4217/list-one.xml",
+      git_blob_sha: "1b8df1bec436592b955286d4e39c72518be9e444",
+      evidence_kind: "reference_artifact_candidate",
+    });
     expect(verifyPdseDomainSourceEvidenceMap(map)).toEqual([]);
   });
 
