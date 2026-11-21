@@ -1537,3 +1537,10 @@ After identity registration moved to `identity.functions.ts`, reduced `commerce.
 Exact code head `e58d0e2b3e215ed92854ca3348c3fa748dcfc6a8` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/6dda027d-d29a-402f-a70e-f1afa143dfeb/job/78077b66-58da-42b8-8059-583b55a0d70f.
 
 **Disposition:** COMPATIBILITY FACADE NOW EXPORT-ONLY / EXACT-HEAD CI SUCCESS. Next, map remaining consumers and confirm no direct imports bypass the intended domain modules before choosing the next vertical slice.
+
+### Domain API consumer migration checkpoint — 2026-11-21
+
+- Commit `f7c41b0c0cc5e817544c74b607b3b97dabf7b81d` moved the six previously identified UI consumers to their domain modules directly; a subsequent exact-SHA check reports CircleCI `ci/circleci: verify` **success**.
+- Branch read-back confirms `src/lib/api/commerce.functions.ts` is now a re-export compatibility facade, not the implementation owner. The checked route/component files import domain modules directly: `src/routes/index.tsx`, `src/routes/login.tsx`, `src/routes/dashboard.tsx`, `src/routes/account.tsx`, `src/routes/developer.tsx`, and `src/components/public-page.tsx` (the last file is included in commit `f7c41b0`).
+- This is a bounded consumer check, **not** a repository-wide proof that no other imports remain. Keep the facade until every consumer and any intentional test/adaptation references are inventoried on this feature branch. Do not remove it based on default-branch code search.
+- No commission, referral, order, inventory, migration, production binding, or release policy was changed by this extraction.
