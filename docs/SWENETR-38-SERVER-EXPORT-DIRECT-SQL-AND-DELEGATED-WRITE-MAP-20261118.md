@@ -89,3 +89,12 @@ This is why an inline DML scan alone is not a complete writer inventory.
 ## 5. Non-authorization
 
 No runtime or source code was changed. No new test suite was authored or executed. No schema/migration, financial writer, AI dispatch, branch integration, merge, deployment or public release was authorized or performed. This artifact is a static source trace only.
+
+
+## 6. Current documentation-branch export-count refresh — 2026-11-21
+
+The current `docs/execution-control-index-20261120` source blob for `src/lib/api/commerce.functions.ts` is `4f6d42f077bdc379474f989b5b65cc43b5ee8303` and contains 46 exported `createServerFn` declarations. The 38-row table in Section 2 is historical and tied to source blob `2d787526d320582e9b404977b825fc8c76ab94d2`; it is not a complete map for the current source.
+
+Newly observed write/read surfaces include merchant product mutation and canonical-identity lifecycle, duplicate candidate intake, reviewer authorization, independent adjudication, Association ledger evidence, duplicate impact queue and disposition. The corresponding handler-level classifications and test/UI pointers are recorded in the current refresh addendum to `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`.
+
+The helper/trigger/DTO closure gap remains unchanged and is now wider: the 46 export declarations still do not include all delegated SQL, migration-trigger effects, re-exported functions, dynamic SQL, or read-model internals. Do not use this 46-count refresh as proof of a complete writer inventory. No runtime test, D1 replay, migration, financial action, UI exposure or dispatch is implied.
