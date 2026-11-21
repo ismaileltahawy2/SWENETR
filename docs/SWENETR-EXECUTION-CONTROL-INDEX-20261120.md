@@ -1049,3 +1049,14 @@ Added a regression contract in `tests/stockout-referral-eligibility.test.ts` to 
 CircleCI `ci/circleci: verify` reports **success** for PR #77 exact HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`. This SHA includes sections 81–83: merchant restock-epoch dashboard visibility, isolation of unlinked listing restock histories, and stockout candidate discovery aligned to the current restock epoch. GitHub reports PR #77 open and mergeable at this check.
 
 This is evidence for the configured CI job only. Hosted D1 migration replay and browser-level acceptance remain unverified. No merge, deployment, or financial execution was performed.
+
+
+## 85. Active stockout lineage now checks the receiving merchant as well as product — 2026-11-21
+
+The create-route guard and candidate-discovery guard now use the same active-incoming-chain identity: both the last receiving product ID and receiving merchant ID must match the current actor. This is a defensive consistency check around the immutable product-owner relationship and prevents a malformed or inconsistent hop from being treated as the current merchant's continuation point.
+
+Updated the lineage SQLite regression fixture to include receiving merchant IDs and an explicit active two-hop incoming chain, alongside historical source epochs and a completed chain. The regression now exercises the merchant-bound guard rather than relying on an incomplete fixture.
+
+- Create-route guard: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`.
+- Test guard and SQLite fixture: `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`.
+- CI on the exact latest PR #77 HEAD is pending; no financial or route write semantics changed.
