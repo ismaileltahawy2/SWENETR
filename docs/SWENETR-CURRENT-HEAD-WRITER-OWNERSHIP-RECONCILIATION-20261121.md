@@ -405,3 +405,28 @@ The next work item is now **P0-A evidence-map refresh**, not another parallel ha
 4. Recompute exact Git blob SHAs and pin the current source revision only after the content review.
 5. Run `bun run pdse:verify-source-map` and `bun run pdse:verify-p0a-lineage` in CI; record the exact commit and result.
 6. Keep all authorization flags false. This refresh is evidence maintenance only and does not authorize writes, migrations, ownership transfer, production, merge or release.
+
+
+## 20. PDSE source-map freshness reconciliation — reviewed and refreshed
+
+All 28 source paths referenced by `schemas/pdse-domain-source-evidence-map.json` were fetched from the reviewed branch snapshot and compared against the map's pinned Git blob SHA values.
+
+- **28/28 referenced paths were present.**
+- **19/28 blob hashes were unchanged.**
+- **9/28 blob hashes had changed** and were re-read before refreshing their evidence hashes:
+  - `.circleci/config.yml`
+  - `src/lib/api/commerce.functions.ts`
+  - `src/lib/commerce/commission-tahawy.ts`
+  - `src/lib/commerce/referral-settlement-writer.ts`
+  - `tests/migration-historical-backfill.test.ts`
+  - `tests/order-placement-idempotency.test.ts`
+  - `src/routes/dashboard.tsx`
+  - `src/routes/developer.tsx`
+  - `src/routes/index.tsx`
+- The changed source review confirmed the current 250bp TAHAWY arithmetic/split helper, the current order and settlement writer references, the historical migration-tail test coverage, current UI consumers, and the CircleCI verification steps.
+- The nine current Git blob SHAs were written back to the source evidence map. Its `source_revision` now pins the exact reviewed parent commit `72b54f2b2936b36ba611f38104409348529e352c`.
+- No source implementation, UI, migration, policy or test file was modified by this refresh.
+
+**Validation boundary:** the source map's Git blob hashes were reconciled by direct GitHub file fetch. The repository-local validators `bun run pdse:verify-source-map` and `bun run pdse:verify-p0a-lineage` have not yet been executed locally in this session. The updated source map and P0-A map are queued for the current CircleCI run; only that exact-head CI result can establish validator execution success.
+
+The source map remains `audited_partial`, and the P0-A financial lineage map remains `audited_partial`. Refreshing hashes does not turn partial coverage into complete ownership or financial-lineage proof.
