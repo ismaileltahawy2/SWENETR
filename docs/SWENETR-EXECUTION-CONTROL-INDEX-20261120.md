@@ -1130,3 +1130,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - Reframed the renewal model around root epoch, source epoch, receiver epoch, exact epoch handoff between consecutive hops, three-hop chain limit, and unchanged epoch-scoped financial entitlement proof.
 - Status: documentation and disposable SQLite experiment only. No production schema/API changes, no D1 migration replay, no CI claim, no merge/deploy.
 - Next: prove D1 migration transaction/foreign-key behavior or build a full dependency-aware disposable graph rebuild prototype before authoring the production migration.
+
+## 92. Route rebuild FK safety regression guard (2026-11-21)
+
+- Added `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `c0bcc617a67d5cfd1ef59bdbbf479aefbfe00578`.
+- The Bun SQLite regression codifies that a referenced-parent drop/recreate/rename does not commit with dependent child rows even under deferred FK checking; it also verifies that `PRAGMA foreign_keys=OFF` cannot be applied inside an active transaction.
+- The test asserts rollback preserves original parent/child rows and leaves `PRAGMA foreign_key_check` clean.
+- Design note updated at `9828587acbb15467e7150fe681eadadc1dc0b566`.
+- Status: test authored, not yet executed; no production schema/API migration. Await exact-SHA CI before calling this guard verified.
