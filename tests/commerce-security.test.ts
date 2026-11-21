@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { calculateBuyerPaidCommissionOrderPrice } from "../src/lib/commerce/buyer-paid-commission-pricing";
 
