@@ -41,3 +41,13 @@ Recursive tree inspection at the audited head found:
 - Do not renumber or rewrite historical migrations to address the observed duplicate prefixes; the migration runner uses full filenames and the existing historical order must remain intact unless a specific migration-ledger defect is demonstrated.
 - Next Phase 0 action: reconcile the remaining open draft PR heads against the current active branch by file-level overlap and exact commit ancestry; classify each as already superseded, independently applicable, conflicting, or blocked. Only after that inventory should a specific PR be retargeted or closed.
 - Continue the ordered Phase 2 schema audit only when the PR inventory identifies a concrete, unblocked schema defect. Keep all commission policy and release gates unchanged.
+
+### Additional stale draft PR checks
+
+The remaining direct-child draft PRs #38 and #41 were compared against the active branch:
+
+- PR #38 proposes tests proving that a `preparing` referral-settlement row cannot have its attribution snapshot or idempotency key rewritten. The active `tests/referral-reserve-reclassification-migration.test.ts` already contains both mutation-rejection assertions.
+- PR #41 proposes a maximum-safe-integer conservation test for the referral settlement planner. The active `tests/referral-settlement-plan.test.ts` already contains the maximum-safe-integer pool test and checks exact conservation of tree and transaction components.
+- Disposition: both proposed test changes are **already present on the active branch**. Do not merge these stale draft PR heads into the active branch. Keep the drafts open pending owner review/administrative cleanup.
+
+PR #37 is documentation-only and its active-branch document has since grown beyond the PR branch version. Treat it as a historical documentation proposal, not as a merge candidate; review any genuinely missing semantic correction by comparing the current full document, not by merging the old PR wholesale.
