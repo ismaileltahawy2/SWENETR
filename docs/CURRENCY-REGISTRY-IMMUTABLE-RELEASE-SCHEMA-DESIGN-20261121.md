@@ -191,3 +191,10 @@ The adapter, integration command and regression suite passed CircleCI `ci/circle
 ### Pinned-source manifest adapter verification — 2026-11-21
 
 The actual-manifest integration script now asserts the exact repository-relative artifact path, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, byte length 47,491 and publication date 2026-09-17 before accepting the candidate. CircleCI verify succeeded on exact commit `1098720135e9602f8ce4860e320b9999460af14c` at 2026-11-21T05:04:55Z.
+
+
+## 11. Populated precision-snapshot migration fixture — 2026-11-21
+
+Added `tests/test_currency_precision_migration_upgrade.py`, a bounded populated pre-0183 fixture that executes the actual checked-in migrations 0183 and 0184 against legacy products, orders, Association minor/TAHAWY rewards and Referral Tree rewards. It asserts preservation of all pre-existing amount, currency, status, timestamp, product and stock fields; only the documented EGP precision snapshots are backfilled to 2. Non-EGP and mismatched order precision remain NULL; existing reward source precision remains NULL; new snapshots are immutable; unsupported non-EGP precision writes and orders lacking a source precision are rejected.
+
+CircleCI runs this fixture with Python unittest discovery. Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` passed `ci/circleci: verify` at 2026-11-21T05:06:54Z. This is a focused 0183/0184 populated migration contract test, not yet the complete all-migrations pre-registry upgrade fixture or hosted D1 evidence.
