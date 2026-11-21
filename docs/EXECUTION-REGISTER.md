@@ -7675,3 +7675,8 @@ A read-only comparison of draft PRs 36, 38, 39, 40, and 41 against the active br
 - PR 37 contains a design-document change that records an unresolved owner policy choice; it was not ported or treated as policy approval.
 - Original draft PRs remain open and untouched. No merge, close, rebase, retarget, or branch deletion was performed.
 - **Status:** CODED / EXACT-HEAD CI PENDING at the time of this entry. No production database or financial records were changed.
+
+
+## 2026-11-21 — Active integration branch versus main
+
+GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c641aa775cc1046ad7e139d58` and `main` `0214b93d5c1311b72c0d97c5f629c8df5416187e` reports a **diverged** history: active branch is 9,112 commits ahead of main and 62 commits behind main, with common ancestor `b1e08979cee61f11e893c2d81a5cc980ea30956b`. This is a commit-graph comparison, not a merge-readiness verdict. The file diff is broad across CI, architecture documentation, API/runtime, tests, migrations, and UI. Do not merge or rebase the active branch onto main as a bulk action. Reconcile the 62 main-only commits by subsystem and dependency, then re-run exact-head CI and inspect financial/schema diffs before any owner-approved integration.
