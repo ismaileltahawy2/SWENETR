@@ -329,6 +329,46 @@ describe("resolveActiveCurrencyDefinition", () => {
     ).toThrow("no approval evidence");
   });
 
+  test("requires a historical activation to reference the exact approval event for the same release", () => {
+    expect(() =>
+      resolveHistoricalCurrencyDefinition(
+        snapshot({
+          activationEvents: [{
+            sequence: 1,
+            purpose: "commerce_transaction",
+            releaseId: "release-2026-09",
+            action: "activate",
+            approvalEventSequence: 11,
+          }],
+        }),
+        "release-2026-09",
+        "commerce_transaction",
+        "EGP",
+      ),
+    ).toThrow("no matching approved activation evidence");
+
+    expect(() =>
+      resolveHistoricalCurrencyDefinition(
+        snapshot({
+          releaseEvents: [
+            { sequence: 10, releaseId: "release-2026-09", eventType: "review_approved" },
+            { sequence: 11, releaseId: "release-2026-09", eventType: "suspended" },
+          ],
+          activationEvents: [{
+            sequence: 1,
+            purpose: "commerce_transaction",
+            releaseId: "release-2026-09",
+            action: "activate",
+            approvalEventSequence: 11,
+          }],
+        }),
+        "release-2026-09",
+        "commerce_transaction",
+        "EGP",
+      ),
+    ).toThrow("no matching approved activation evidence");
+  });
+
   test("rejects a latest deactivation event", () => {
     const deactivated = snapshot({
       activationEvents: [
