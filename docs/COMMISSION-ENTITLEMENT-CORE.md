@@ -13,6 +13,8 @@ The active total commission rate is **2.5% of gross sale value**, replacing the 
 
 This is a launch-time policy setting, not a current collection event. No qualifying sales or completed transactions have occurred, no commission has been collected, and no historical restatement/correction entry is due. Do not add commission to merchant-listed prices, charge a buyer, create reserves/receivables, or move money before explicit launch. At launch, apply 2.5% to qualifying transactions under the already-approved architecture and split; do not redesign or mutate unrelated workflows.
 
+This is a rate-only change. It does not change the existing component-split, referral, Association, reserve, TAHAWY, or ledger architecture. Preserve the current 50/20/20/10 implementation/versioned snapshots without reallocation. The separate referral-pool conflict recorded in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` remains open and is not resolved by this rate update; keep its fail-closed gate intact.
+
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
 - 20% referral-code registration/login tree.
