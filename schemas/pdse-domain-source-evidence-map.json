@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "54affecbcbf85746c0f51195b845f01d71766610",
+  "source_revision": "72b54f2b2936b36ba611f38104409348529e352c",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -255,7 +255,7 @@
     {
       "file_id": "CI-CIRCLECI",
       "path": ".circleci/config.yml",
-      "git_blob_sha": "b42eccc38834d6376a9904ccdff2ece7088f9eb1",
+      "git_blob_sha": "47a11b97dcbf6fdcb0b3670a3d2e49f74e794ed7",
       "evidence_kind": "verification_pipeline",
       "layer_ids": [
         "L11",
@@ -350,7 +350,7 @@
     {
       "file_id": "SRC-COMMERCE-API",
       "path": "src/lib/api/commerce.functions.ts",
-      "git_blob_sha": "d0264047f36b0bb4c5119354e6b9b29fdff79912",
+      "git_blob_sha": "07bf497d50ce585fd26f5fa4baf5b52198598e23",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L1",
@@ -369,7 +369,7 @@
     {
       "file_id": "SRC-COMMISSION-TAHAWY",
       "path": "src/lib/commerce/commission-tahawy.ts",
-      "git_blob_sha": "a06407c08f54293d41d3a674ce2ef33e8dc6a62e",
+      "git_blob_sha": "1892beaac7fe9e93ec9a64c4811744ac576c817d",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L4",
@@ -436,7 +436,7 @@
     {
       "file_id": "SRC-REFERRAL-WRITER",
       "path": "src/lib/commerce/referral-settlement-writer.ts",
-      "git_blob_sha": "6e44d764b20c11b3fa6ba58dcdfed209bbb009e3",
+      "git_blob_sha": "82f77707c9b0ddcb144f5fc6691efd93a8f15353",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L5",
@@ -548,7 +548,7 @@
     {
       "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
       "path": "tests/migration-historical-backfill.test.ts",
-      "git_blob_sha": "ef3c0d6948f826af7f6d5ea7242f63fc932522da",
+      "git_blob_sha": "348ab4e2437bed9c68032c0b6502ac5a4f8e7541",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L2",
@@ -570,7 +570,7 @@
         "L3",
         "L11"
       ],
-      "git_blob_sha": "4223956d21a53d8ec33ceb2c377942748127a983",
+      "git_blob_sha": "f663ef3cabbec20c3ec89f9fd06248883a6bfecd",
       "scope": "Order placement replay identity, currency minor-digit presence, route snapshot completeness and lost-ack recovery; does not prove immutable currency-definition release propagation.",
       "evidence_refs": [
         "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
@@ -608,7 +608,7 @@
     {
       "file_id": "UI-MERCHANT-DASHBOARD",
       "path": "src/routes/dashboard.tsx",
-      "git_blob_sha": "a1a34b244c0603ca62a6fdba558dc4e162e66627",
+      "git_blob_sha": "dfe01884584b46014b15a8eb4e2daed829b138d8",
       "evidence_kind": "ui_consumer",
       "layer_ids": [
         "L10"
@@ -621,7 +621,7 @@
     {
       "file_id": "UI-OWNER-DEVELOPER",
       "path": "src/routes/developer.tsx",
-      "git_blob_sha": "ed1f521c1cdc04cc732ac854070569385e1e105b",
+      "git_blob_sha": "d844791317b4c52ee5108b8b89987f8222e73ca8",
       "evidence_kind": "ui_consumer",
       "layer_ids": [
         "L10"
@@ -634,7 +634,7 @@
     {
       "file_id": "UI-STOREFRONT",
       "path": "src/routes/index.tsx",
-      "git_blob_sha": "729425974b47caf53c024cd7c46db94d9a87bbb2",
+      "git_blob_sha": "badb695ecdf896cd892565cca4e98d0bfdffceaf",
       "evidence_kind": "ui_consumer",
       "layer_ids": [
         "L10"
