@@ -3017,3 +3017,143 @@ test("a new durable root restock epoch is still blocked from starting a fresh ro
     db.close();
   }
 });
+
+
+test("populated route, hop, legacy link, order intent and order snapshot survive a child-first DDL rebuild", () => {
+  const db = createDatabase();
+  const graphTables = [
+    "stockout_referral_routes",
+    "stockout_route_chains",
+    "stockout_route_hops",
+    "stockout_route_legacy_hop_links",
+    "stockout_route_order_intents",
+    "stockout_route_fulfilled_evidence",
+    "stockout_route_order_snapshots",
+    "stockout_route_order_snapshot_hops",
+    "stockout_route_order_fulfillment_evidence",
+    "stockout_horizontal_entitlements",
+  ] as const;
+  const dropOrder = [
+    "stockout_horizontal_entitlements",
+    "stockout_route_order_fulfillment_evidence",
+    "stockout_route_fulfilled_evidence",
+    "stockout_route_order_snapshot_hops",
+    "stockout_route_order_snapshots",
+    "stockout_route_order_intents",
+    "stockout_route_legacy_hop_links",
+    "stockout_route_hops",
+    "stockout_route_chains",
+    "stockout_referral_routes",
+  ] as const;
+
+  try {
+    insertRoute(db);
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('rebuild-chain','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','rebuild-chain-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch)
+      VALUES ('rebuild-hop','rebuild-chain',1,NULL,'origin-product','merchant-a',
+              'receiver-product','merchant-b','canonical-1','2025',
+              'merchant-a','manual','rebuild-hop-key',0)
+    `).run();
+    markRouteNotified(db, "route-1");
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('route-1','rebuild-chain','rebuild-hop')
+    `).run();
+
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES ('rebuild-order','receiver-product','merchant-b','Test Customer',
+              '01000000000','Test Address',1,10000,10000,10000,'EGP',
+              'canonical-1','rebuild-order-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+      VALUES ('rebuild-intent','route-1','rebuild-order','rebuild-order-key',
+              'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('rebuild-snapshot','rebuild-order','rebuild-chain','rebuild-hop',1,
+              'origin-product','merchant-a','canonical-1','2025',
+              'order-route-snapshot:rebuild-order-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('rebuild-order',1,'rebuild-snapshot','rebuild-chain','rebuild-hop')
+    `).run();
+
+    const before = new Map<string, Array<Record<string, unknown>>>();
+    const ddl = new Map<string, string>();
+    for (const table of graphTables) {
+      before.set(table, db.query(`SELECT * FROM "${table}" ORDER BY rowid`).all() as Array<Record<string, unknown>>);
+      const definition = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+      ).get(table) as { sql: string } | null;
+      expect(definition?.sql, table).toBeTruthy();
+      ddl.set(table, definition!.sql);
+    }
+    const schemaObjects = db.query(
+      `SELECT type,name,tbl_name,sql FROM sqlite_master
+       WHERE type IN ('index','trigger') AND sql IS NOT NULL
+         AND tbl_name IN (${graphTables.map(() => "?").join(",")})
+       ORDER BY type,name`,
+    ).all(...graphTables);
+
+    db.exec("BEGIN");
+    try {
+      for (const table of dropOrder) db.exec(`DROP TABLE "${table}"`);
+      for (const table of [...dropOrder].reverse()) db.exec(ddl.get(table)!);
+      for (const table of [...dropOrder].reverse()) {
+        for (const row of before.get(table)!) {
+          const columns = Object.keys(row);
+          db.query(
+            `INSERT INTO "${table}" (${columns.map((column) => `"${column}"`).join(",")})
+             VALUES (${columns.map(() => "?").join(",")})`,
+          ).run(...columns.map((column) => row[column]) as Array<string | number | bigint | boolean | Uint8Array | null>);
+        }
+      }
+      for (const object of schemaObjects as Array<{ sql: string }>) db.exec(object.sql);
+      expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+
+    for (const table of graphTables) {
+      expect(db.query(`SELECT * FROM "${table}" ORDER BY rowid`).all()).toEqual(before.get(table));
+    }
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(db.query(
+      "SELECT chain_id,hop_id FROM stockout_route_legacy_hop_links WHERE route_id='route-1'",
+    ).get()).toEqual({ chain_id: "rebuild-chain", hop_id: "rebuild-hop" });
+    expect(db.query(
+      "SELECT id,order_id,chain_id,terminal_hop_id FROM stockout_route_order_snapshots WHERE id='rebuild-snapshot'",
+    ).get()).toEqual({
+      id: "rebuild-snapshot",
+      order_id: "rebuild-order",
+      chain_id: "rebuild-chain",
+      terminal_hop_id: "rebuild-hop",
+    });
+  } finally {
+    db.close();
+  }
+});
