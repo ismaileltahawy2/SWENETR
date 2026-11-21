@@ -102,10 +102,10 @@ export function distributeAssociationPool(
 
 
 /**
- * Owner-approved four-component commission split. This is the authoritative
- * 50/20/20/10 target for new commission paths; legacy 50/40/10 allocation
- * remains available only for existing persisted schema until its migration
- * and all consumers are switched atomically.
+ * Owner-approved four-component commission split. This is the sole active
+ * 50/20/20/10 allocation for new commission paths. Historical 50/40/10 rows
+ * remain immutable audit evidence only; no legacy calculator or new-allocation
+ * path may create them.
  *
  * Amounts are integer minor units. Largest-remainder apportionment conserves
  * every unit; ties are resolved in the fixed order project, referral tree,
