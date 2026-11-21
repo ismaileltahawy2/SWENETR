@@ -224,3 +224,6 @@ Association reviewer delegation now has actual Worker RPC grant/revoke coverage:
 ### Financial reversal guard refresh — 2026-11-21
 
 Current-branch review found no production partial-reversal API/writer or production persistence table for the generic validator. Migration 0227 explicitly installs three fail-closed guards for reversed Association TAHAWY inserts and reversed TAHAWY component-accrual inserts/updates. Added a full-migration-chain test asserting these three trigger names and predicates; exact code/test SHA `a531863ec1f39a0750eb31b5f47a39a25d675166` passed CircleCI. This confirms guard installation, not reversal readiness. See `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md` current-branch refresh and `docs/SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md`.
+### Official currency source artifact retry — 2026-11-21
+
+The exact SIX List One XML URL was retried for byte-preserving capture. Direct download failed; `curl` exited 6 (`Could not resolve host: www.six-group.com`). No headers, original bytes or SHA-256 were obtained. Rights and artifact-integrity gates remain open; no registry source or release was seeded. See `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` and `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md`.
