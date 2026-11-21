@@ -1840,3 +1840,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - The repository tree at this SHA contains 163 `tests/*.test.ts` files matched by the complete Bun test script. The pipeline explicitly includes a no-selective-skipping full-suite step.
 - The populated stockout route rebuild test's post-rebuild immutability assertions are included in this successful exact-SHA run.
 - Remaining unverified boundaries: populated horizontal entitlement/reward preservation, post-rebuild settlement-guard acceptance, hosted D1, browser acceptance, and restock-epoch renewal. No merge, deployment, payout, or production financial operation.
+
+
+### Populated horizontal entitlement and settlement-guard rebuild proof — 2026-11-21
+- Extended the populated SQLite child-first rebuild fixture with a fully conserved held referral reserve and its two exact reward destinations (50 tree + 50 transaction against 100 total).
+- Added a horizontal transaction reward with exact route-participant snapshot evidence. Its automatically created entitlement row is included in the graph row/DDL/index/trigger capture and restore.
+- Verified entitlement identity and values after rebuild, foreign-key integrity, immutable/append-only entitlement behavior, fail-closed settlement rejection when the entitlement is absent, and successful settlement commit after restoring the exact entitlement.
+- Exact code/test SHA `7af04af6d8543cd21589d59e298876016e1beecb`: CircleCI `ci/circleci: verify` **success**.
+- This is synthetic SQLite migration-chain evidence only; hosted D1, payouts, deployment, and cross-epoch renewal acceptance remain unverified/not authorized. PR #77 remains draft and unmerged.
