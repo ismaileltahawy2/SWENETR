@@ -673,3 +673,23 @@ The four legacy P0-A flows were corrected to use current source line ranges and 
 The source-evidence map remains at 59 file records and pins source snapshot `2ff55ace2c83bb99a6755352fe73742cac1b3fae`. The P0-A map now has 10 flows, 91 nodes and 73 edges. A model-side structural reconciliation confirmed reciprocal layer/file membership and valid source-file, node and edge references for all four corrected flows and the section 27 read-display flow. This is not a substitute for repository-local Bun validators.
 
 No route, read-model, database, writer, money policy or persisted record was changed in this reconciliation. The remaining financial provenance gap is the same: product/order/allocation/reward/reserve/surplus and FX records do not yet carry a verified currency-definition release identity. No registry seed, activation, historical backfill or settlement permission is inferred or authorized.
+
+
+## 29. Currency registry source-rights gate — official ISO/SIX review (2026-11-21)
+
+The official source pages were rechecked to refine the open data-rights gate documented in `docs/CURRENCY-PRECISION-CONTRACT.md`:
+
+- ISO's current ISO 4217 page identifies SIX Financial Information AG as Maintenance Agency and states that ISO permits free-of-charge use of its currency codes. The same page separately states that ISO publications/materials are copyright-protected: https://www.iso.org/iso-4217-currency-codes.html
+- SIX's current standards page identifies SIX as the official Maintenance Agency and authoritative source for currency-code designations, says the current/historical lists are available online and free of charge, and links List One and List Three XML/XLS: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- DataHub's PDDL statement applies to its maintainers' own selection/formatting, while it explicitly leaves the underlying ISO 4217 lists' reuse licence unclear: https://datahub.io/core/currency-codes
+
+The evidence supports free use of ISO currency-code values and identifies SIX as the authoritative maintenance source. It does not independently establish a right to reproduce or commercially redistribute the full SIX XML/XLS artifacts or every associated field/derived compilation. The technical review therefore does not claim that the full data licence is resolved. The exact field-level reuse basis, official-byte capture, SHA-256, parser validation, and owner review/activation remain distinct gates.
+
+### Ordered consequence
+
+1. Retain SIX List One as the authoritative source candidate; do not replace it with a secondary mirror.
+2. Seek/record a field-level reuse basis for the intended commercial use, or have a narrower ISO-code-only approach plus a separately evidenced minor-unit precision source reviewed.
+3. Capture and hash the exact official artifact bytes before generating a candidate manifest.
+4. Only after those gates may the registry schema/seed/release workflow advance to owner review. No operational release ID, activation, extra transaction currency, legacy backfill or settlement conversion is authorized by this research.
+
+The currency contract was updated with this source-rights checkpoint. The exact-head CircleCI result for the current documentation head must be checked independently; the preceding successful result on `474c7fa` does not validate the later PDSE and source-rights documentation commits.
