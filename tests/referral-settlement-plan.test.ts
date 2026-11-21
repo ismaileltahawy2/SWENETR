@@ -49,7 +49,7 @@ test("missing verified beneficiaries send each component to the same truthful su
     transactionReferralShareMinor: 20,
     verifiedMerchantAncestries: [],
     verifiedVerticalMerchantIds: [],
-        verifiedEligibleMerchantIds: [],
+    verifiedEligibleMerchantIds: [],
   });
 
   expect(plan.customerTreeRewards).toEqual([]);
@@ -287,7 +287,7 @@ test("customer ancestry cannot dilute the merchant-only vertical pool", () => {
 });
 
 
-test("seller-side 20% fallback is split equally across active merchant ancestries only", () => {
+test("vertical pool is split across route source merchants before each independent ancestry", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
