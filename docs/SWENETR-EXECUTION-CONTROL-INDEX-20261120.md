@@ -1814,3 +1814,12 @@ No historical order, inventory balance, commission, referral, Association, TAHAW
 A static parse of the provisional 16-record bounded-context registry found no dangling dependency IDs but did find two strongly connected components: a ten-context commerce/financial component (Identity & Access, Merchant & Business Workspace, Supplier Workspace, Product & Catalog, Inventory & Availability, Order Management, Route & Fulfillment, Pricing & Currency, Attribution & Commission, Financial Ledger) and a two-context Governance & Trust ↔ Independent Assurance component. Demand & Customer is not in the ten-context cycle.
 
 These cycles may describe legitimate interactions, not implementation prerequisites. Because the registry's dependency edges are currently untyped, they must not be interpreted as an acyclic execution graph or passed to a topological scheduler. G-02 remains open for owner review of context boundaries and explicit edge semantics (interaction/fact consumption, authorization, command coordination, strict implementation prerequisite). No candidate context was deleted/merged, and no registry/schema/runtime or module boundary changed.
+
+
+## 2026-11-21 — G-03 current 48-export authorization source map
+
+Current source scan of `src/lib/api/commerce.functions.ts` found 48 server-function declarations (39 commerce/core + 9 AI-support) at blob `07bf497d50ce585fd26f5fa4baf5b52198598e23`. The actor/authorization matrix now has 48 rows with current line numbers, and the direct-SQL map adds the ten exports absent from its historical 38-export baseline.
+
+The nine canonical-identity reviewer/admin endpoints preserve separate trust anchors: configured `SWENETR_ADMIN_USER_ID` for owner/admin lifecycle and reviewer authority administration; active independent-reviewer grants for adjudication, case evidence, impact review and disposition. Submitter, adjudicator and disposition actor separation remains explicit. No route source imports/calls those nine endpoints in the reviewed route set; a reviewer backend API is not a completed UI journey.
+
+This is static source mapping only. G-03 remains open for full SQL predicate/helper/trigger/DTO closure, generated route reachability, cross-tenant adversarial tests and Worker/D1 acceptance. No role schema, route/UI, identity merge, financial correction, payout or production change was made.
