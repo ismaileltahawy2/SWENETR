@@ -439,3 +439,14 @@ A fresh GitHub read-only snapshot shows all six PRs remain open Draft and unmerg
 ### Reconciliation decision
 
 Do not merge, rebase, retarget, close, or delete any of these drafts in this pass. The selected route-target migration family appears to be #66's `0150` route-role model, followed by #68's `0151` 250bp migration and #70's `0152` explicit hop-identity guard. However, #69/#70 must first be reconciled against the 40 commits now present on #68, with file-level review of the overlapping atomic batch, materializer, orchestrator, readback, API, writer, and RPC harness. PR #67 should be treated as a partial port candidate because its core writer/test blobs are reused, not as a merge candidate. Keep all PRs Draft until one integrated stack has exact-head CI success and finance/legal acceptance.
+
+
+### PR68 / PR69 / PR70 overlap drill-down
+
+A reverse compare from PR #69 to PR #68 confirms the 40-commit side on #68 is substantive, not merely documentation drift. PR #68 adds the following modular settlement components and their dedicated tests; direct file lookups return 404 for these three modules on both #69 and #70:
+
+- `src/lib/commerce/referral-settlement-materializer.ts` (20,972 bytes on #68)
+- `src/lib/commerce/referral-settlement-orchestrator.ts` (7,062 bytes on #68)
+- `src/lib/commerce/referral-settlement-readback.ts` (14,000 bytes on #68)
+
+PR #68 also advances `referral-settlement-atomic-batch.ts`, its tests, the API, and the versioned 250bp migration. PR #69/#70 instead carry the older atomic-batch file plus the separate end-to-end `referral-settlement-writer.ts` implementation (same blob in #67/#69/#70), and layer automatic post-fulfillment invocation / recovery around that writer. Consequently #70's green CI proves its own branch, not the missing #68 modular readback/materializer/orchestrator implementation. These are two different settlement execution designs that require behavior-level reconciliation before selection.
