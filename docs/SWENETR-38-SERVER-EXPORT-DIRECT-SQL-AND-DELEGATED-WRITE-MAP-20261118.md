@@ -91,10 +91,47 @@ This is why an inline DML scan alone is not a complete writer inventory.
 No runtime or source code was changed. No new test suite was authored or executed. No schema/migration, financial writer, AI dispatch, branch integration, merge, deployment or public release was authorized or performed. This artifact is a static source trace only.
 
 
-## 6. Current documentation-branch export-count refresh — 2026-11-21
+## 6. Current documentation-branch export-count refresh — 2026-11-21 (superseded count corrected)
 
-The current `docs/execution-control-index-20261120` source blob for `src/lib/api/commerce.functions.ts` is `4f6d42f077bdc379474f989b5b65cc43b5ee8303` and contains 46 exported `createServerFn` declarations. The 38-row table in Section 2 is historical and tied to source blob `2d787526d320582e9b404977b825fc8c76ab94d2`; it is not a complete map for the current source.
+The current `docs/execution-control-index-20261120` source blob for `src/lib/api/commerce.functions.ts` is `1f3f1183a977af5bffef12e2ee4ffed69090e117` and contains **48** exported `createServerFn` declarations. The 38-row table in Section 2 is historical and tied to source blob `2d787526d320582e9b404977b825fc8c76ab94d2`; it is not a complete map for the current source. The 46-export and earlier 38-export inventories are dated snapshots only.
 
-Newly observed write/read surfaces include merchant product mutation and canonical-identity lifecycle, duplicate candidate intake, reviewer authorization, independent adjudication, Association ledger evidence, duplicate impact queue and disposition. The corresponding handler-level classifications and test/UI pointers are recorded in the current refresh addendum to `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`.
+The ten additional surfaces relative to the historical 38-export inventory are `updateMerchantProduct`, `getCanonicalProductIdentityLifecycle`, `getCanonicalIdentityReviewerRoster`, `getCanonicalProductIdentityDuplicateCaseHistory`, `submitCanonicalIdentityDuplicateCandidate`, `setCanonicalIdentityReviewerAuthorization`, `adjudicateCanonicalProductIdentityDuplicate`, `getCanonicalIdentityAssociationLedgerEvidence`, `getCanonicalProductIdentityDuplicateImpactQueue`, and `recordCanonicalIdentityDuplicateDisposition`. The current actor classes, line index and test/UI crosswalk are in the current-branch addendum to `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`.
 
-The helper/trigger/DTO closure gap remains unchanged and is now wider: the 46 export declarations still do not include all delegated SQL, migration-trigger effects, re-exported functions, dynamic SQL, or read-model internals. Do not use this 46-count refresh as proof of a complete writer inventory. No runtime test, D1 replay, migration, financial action, UI exposure or dispatch is implied.
+The helper/trigger/DTO closure gap remains open: export declarations do not include all delegated SQL, migration-trigger effects, re-exported functions, dynamic SQL, or read-model internals. Do not treat 48 declarations as a complete writer inventory.
+
+## 7. Delegated helper source trace — 2026-11-21
+
+This pass inspected the current branch source for the two high-impact delegated write paths below. It is static source evidence, not a claim that the current branch HEAD has completed CI or hosted D1 acceptance.
+
+### 7.1 Held referral-reserve reclassification
+
+**Source:** `src/lib/commerce/referral-settlement-writer.ts` (blob `6e44d764b20c11b3fa6ba58dcdfed209bbb009e3`), called by `settleMyFulfilledReferralReserve` in `src/lib/api/commerce.functions.ts`.
+
+- Actor boundary: authenticated merchant only; the writer receives the server-derived actor and allocation ID, not caller-supplied amounts, beneficiaries, currency, status or attribution snapshot.
+- Source eligibility: reloads verified attribution and requires the fulfilled order to belong to the actor, currency and immutable precision to match, and the allocation referral share to equal the persisted attribution amount.
+- Determinism: derives stable settlement/reward/path/reclassification identities from the allocation and immutable attribution; snapshots registration ancestry and transaction route participants.
+- Write set: one D1 batch creates the preparing settlement header, exact reserve reclassifications, held Budget Surplus destinations, held tree/transaction rewards, tree path contributions, transaction route-role evidence and audit event, then commits the header.
+- Recovery: `executeD1BatchWithReadback` plus exact primary readback validates the header and every expected child row. Same-allocation replay returns the original receipt; after a failed batch it rebuilds attribution only after a primary read confirms no settlement header exists. Ambiguous/unavailable readback fails closed.
+- Boundary: reserve reclassification creates held destinations; it does not pay out, release reserves externally, or move money out of the platform.
+
+**Test source:** `tests/referral-settlement-writer-sqlite.test.ts` (blob `763fe1370ace3d3b0ea0c214e2dd1e16f208ad9e`) replays the full migration chain and covers exact destination conservation, no-attribution Budget Surplus, same-key replay, pre-commit race retry, concurrent same-allocation attempts, and injected failure/rollback. Treat the test as source evidence unless the exact SHA/workflow is cited separately.
+
+### 7.2 Merchant inventory restock event writer
+
+**Sources:** `src/lib/commerce/restock-event-sql.ts` (blob `bd6bb26a4b0ecf4d15dafbe12afa4e07a33a093c`), `replenishMerchantProductStock` in `src/lib/api/commerce.functions.ts`, and migration `0172_product_inventory_restock_events.sql`.
+
+- Actor boundary: authenticated merchant; product ownership, active/non-deleted state and stock ceiling are part of the insert predicate.
+- Idempotency/recovery: caller UUID key is unique; exact same-key replay must match product, merchant and quantity. Ambiguous insert acknowledgement is reconciled by primary readback; if readback is unavailable, the handler does not claim success or blindly repeat the stock mutation.
+- Write ownership: the application inserts one append-only restock event; the migration trigger validates prior stock/next epoch and applies the resulting stock to `products.stock`. The handler does not issue a direct stock update.
+- Epoch grain: merchant + canonical product identity, shared across duplicate listings. A zero-to-positive transition starts the next durable epoch; positive-stock replenishment stays in the current epoch. Order cancellation restoration is a separate audited order transition and never increments the restock epoch.
+
+**Test source:** `tests/product-inventory-restock-events.test.ts` (blob `7beda7d6ade8499c1032009aa27a872edfc7be8d`) replays the full migration chain and covers epoch start/increment, shared identity epoch across duplicate listings, caller-forged stock/epoch rejection, immutable append-only events, idempotency-key uniqueness, and separation from order cancellation/restoration.
+
+### 7.3 Remaining helper-closure sequence
+
+1. Inspect `persistCurrencyConversion` and its order-bound caller: source snapshot ownership, reporting/comparison-only purpose, integer range, precision provenance, uniqueness and ambiguous insert readback. The current source pass observed that it accepts only fulfilled-order references and rejects settlement purpose; target precision remains runtime-derived pending the currency-definition release gate.
+2. Trace the AI approval delegated writer and every authorization/consumption helper, including task binding, one-time consumption, revocation and audit evidence.
+3. Close read-model query adapters and DTO field-purpose/tenant mapping for customer orders/timeline, merchant dashboard, public projections, notifications and AI operations.
+4. Reconcile each helper's triggers, migration dependencies and exact test invariant; then refresh the source blob and exact-head CI/runtime status.
+
+No source, schema, migration, policy, route, UI or financial behavior was changed by this documentation trace. No tests were executed in this pass; no hosted D1, production migration, payout, reserve release, merge or deployment is claimed or authorized.
