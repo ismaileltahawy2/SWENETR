@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { COMMISSION_RATE_RULE_VERSION, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
+// Historical compatibility oracle only: this helper models the pre-0133 100bp / 50-40-10 schema.
+// It must never be imported by production code or used for new allocation expectations.
 function calculateLegacyCommissionAllocation(grossMinor: number) {
   const commissionMinor = Number((BigInt(grossMinor) + 50n) / 100n);
   const weights = [50n, 40n, 10n];
@@ -88,7 +90,7 @@ function insertAllocation(
   );
 }
 
-test("commission allocation database checks conserve the fee and enforce the 1% basis", () => {
+test("pre-0133 legacy schema preserves the historical 1% commission basis", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     expect(() => insertAllocation(db, "bad-split", {
@@ -148,7 +150,7 @@ test("an allocated order cannot change its commission basis or payable total", (
   }
 });
 
-test("merchant-listed order allocates commission from the exact customer payable total", () => {
+test("pre-0133 historical allocation uses the immutable merchant gross basis", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     // The customer pays the merchant-listed price directly; commission uses that same sale basis.
@@ -234,7 +236,7 @@ test("commission basis must remain positive and cannot exceed the customer payab
 });
 
 
-test("database 50/40/10 split trigger agrees with the accounting helper across every minor-unit remainder", () => {
+test("pre-0133 historical 50/40/10 trigger agrees with the legacy oracle across minor-unit remainders", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
@@ -282,7 +284,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
 });
 
 
-test("database 50/40/10 split remains exact at the largest safe application gross amount", () => {
+test("pre-0133 historical 50/40/10 split remains exact at the largest safe gross amount", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     const grossMinor = Number.MAX_SAFE_INTEGER;
@@ -333,7 +335,7 @@ test("database 50/40/10 split remains exact at the largest safe application gros
 });
 
 
-test("database rejects policy-invalid 50/40/10 splits even when the fee total is conserved", () => {
+test("pre-0133 historical schema rejects malformed 50/40/10 splits even when the fee is conserved", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
