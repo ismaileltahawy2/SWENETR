@@ -154,3 +154,15 @@ Source review also found an asymmetry in request-level idempotency:
 - Added local D1 SQL-body assertions for both terminal branches: cancellation is pre-allocation only; fulfillment requires the fulfilled order, allocation, and matching journey/terminal-hop/path-hash evidence. Added cycle-prevention checks for repeated product/merchant nodes and manufacturing-year continuity.
 - Harness change commit: 66a1de556299b77c957a3d99e5390d38f4d67f7a.
 - This is a static source/harness review only. No runtime test or database execution is claimed.
+
+## 2026-11-21 — Status-command replay gap implementation
+
+The P1 lost-response gap is now addressed without adding a new idempotency table or changing the order schema:
+
+- Acceptance replay requires the order to remain `accepted` and a persisted `accepted` audit event whose `actor_user_id` matches the authenticated merchant.
+- Cancellation replay requires the order to remain `cancelled` and a persisted `cancelled` audit event whose `actor_user_id` matches the authenticated merchant.
+- The replay path is read-only and only follows a zero-row guarded transition. It does not restore inventory, append another event, or touch commission/reserve state.
+- A matching terminal/current state by itself is never sufficient proof.
+- Focused mocked-helper tests cover matching actor, different actor, and first-attempt success. API-level integration and concurrent lost-response behavior remain subject to exact-head CI and further Worker/D1 acceptance.
+- Code/test commits: `5cc26e51c811d276c42084b549c9a37cec149cb6`, `9a71e4a44c7d918fd5e9e896b689aae81a735f2d`, `c7f01da19d3d089ff51a3b69c59a71e4717646bf`, `2f20d49d1e65b7523269b1a9e203d3d4bc5edf5e`.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No migration or financial writer changed.
