@@ -3,7 +3,6 @@ set -euo pipefail
 
 # This rehearsal creates its own temporary Wrangler config, migration directory,
 # and persistence directory. It never reads the project's deploy config.
-ROOT="$(pwd)"
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/swenetr-d1-interruption.XXXXXX")"
 CONFIG="$TMP_ROOT/wrangler.jsonc"
 MIGRATIONS="$TMP_ROOT/migrations"
@@ -20,7 +19,7 @@ mkdir -p "$MIGRATIONS" "$PERSIST"
 # Fail closed: this test database has a synthetic name and all-zero local-only ID.
 cat > "$CONFIG" <<JSON
 {
-  "$schema": "https://json.schemastore.org/wrangler",
+  "\$schema": "https://json.schemastore.org/wrangler",
   "name": "$DATABASE",
   "compatibility_date": "2026-11-21",
   "d1_databases": [
