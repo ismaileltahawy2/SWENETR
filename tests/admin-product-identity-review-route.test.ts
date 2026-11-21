@@ -71,3 +71,8 @@ test("owner reviewer roster reports the latest immutable authorization event onl
   expect(route).toContain("سجل صلاحيات المراجعين");
   expect(route).toContain('reviewer.action === "grant"');
 });
+
+test("a completed disposition permits a later append-only follow-up adjudication", () => {
+  expect(route).toContain("!selectedCase.latest_adjudication_id || Boolean(selectedCase.latest_disposition_id)");
+  expect(route).toContain("قرار تحكيم متابعة جديد");
+});
