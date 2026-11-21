@@ -79,12 +79,13 @@ This policy does not authorize changing the approved 1% commission rate or the e
 
 The following amendments supersede conflicting earlier statements in this document. The original sections are retained as historical design context and must not be used as the current implementation authority where they conflict with these amendments or the controlling documents listed below.
 
-### Current commission rule
+### Current commission rule — launch-only activation (2026-11-21 clarification)
 
-- The active commission rate is **2.5% (250 basis points)** of eligible gross sale value, not 1%.
-- The active split is **50% project / 20% registration referral tree / 20% merchant transaction referral / 10% Association**, not 50/40/10.
-- The buyer bears the separate commission under the current buyer-paid policy. The merchant-listed price remains the primary listed price; the commission is disclosed separately and is not hidden in the merchant price.
-- Controlling implementation/policy references: `docs/MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md` and `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`.
+- The owner-approved rate for future qualifying transactions is **2.5% (250 basis points)** of eligible gross sale value, replacing the former 1% rate.
+- The component split is **50% project / 20% registration referral tree / 20% merchant transaction referral / 10% Association**, applied to the 2.5% total.
+- This is a policy/configuration replacement only. SWENETR is not launched; no qualifying sales/completed transactions have occurred and no commission has been collected. No historical restatement, correction entry, receivable, reserve, buyer price difference, project charge, or backdated entitlement is due or authorized.
+- The buyer-pays-separate-commission choice is dormant until explicit launch. Before launch, do not add a commission to checkout or merchant-listed price, charge the buyer, or create any commission-related financial entry. After launch, the buyer-pays rule may be applied through the already-approved order snapshot architecture.
+- Controlling implementation/policy references: `docs/MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md`, `docs/COMMISSION-ENTITLEMENT-CORE.md`, and `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`.
 
 ### FX is display-only
 
