@@ -1601,3 +1601,11 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - CircleCI `ci/circleci: verify` succeeded on that exact SHA at 2026-11-21T04:51:53Z. This includes the validator/manifest generation, Python regression suite, Bun tests for active and historical resolver behavior, lint, typecheck and configured local migration/build checks.
 - Historical resolver tests prove a retired/deactivated release remains interpretable for an existing persisted tuple while the active resolver rejects it for new writes.
 - No production database schema, release seed, activation writer, product/order integration, historical backfill, hosted D1 operation, merge or deployment.
+
+
+## 62. Runtime precision lookup call-site map — 2026-11-21
+
+- Traced direct `getCurrencyMinorDigits` production calls in the inspected commerce modules: product create, product price update, TAHAWY/reporting FX target precision in `commerce.functions.ts`, and reporting conversion target precision in `currency-conversion-writer.ts`.
+- Product/order source precision is currently EGP-only and is snapshotted by migrations 0183/0184; the target FX legs still use runtime Intl. Future replacement is purpose-scoped: `commerce_transaction` for product price writes and `fx_target_display` for target display legs. FX source precision must inherit the immutable source order tuple.
+- This is a focused call-site trace, not a claim that every repository import was exhaustively AST-searched. No runtime code or product currency policy changed.
+- Validator + resolver tests passed in CircleCI on exact code commit `82cbae254d104a1df10a7b5d999f507df91c044a` at 2026-11-21T04:53:22Z.
