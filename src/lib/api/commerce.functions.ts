@@ -2565,13 +2565,17 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               (SELECT COUNT(*) FROM orders prior
                WHERE prior.merchant_id=p.owner_id
                  AND prior.canonical_product_id=p.canonical_product_id
-                 AND prior.status='fulfilled') AS fulfilled_sales
+                 AND prior.status='fulfilled') AS fulfilled_sales,
+              COALESCE((SELECT MAX(re.restock_epoch)
+                        FROM product_inventory_restock_events re
+                        WHERE re.merchant_id=p.owner_id
+                          AND re.canonical_product_id IS p.canonical_product_id),0) AS receiving_restock_epoch
        FROM products p
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.id=? LIMIT 1`,
     ).bind(data.receivingProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string;
-      deleted_at:string|null; canonical_product_id:string|null; fulfilled_sales:number;
+      deleted_at:string|null; canonical_product_id:string|null; fulfilled_sales:number; receiving_restock_epoch:number;
     }>();
 
     if (!receiver || !receiver.owner_id || receiver.owner_id === actor.id
@@ -2613,20 +2617,20 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       ...(data.routeChainId ? [] : [db.prepare(
         `INSERT INTO stockout_route_chains
           (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
-           created_by_user_id,creation_source,idempotency_key)
-         VALUES (?,?,?,?,?,?,'manual',?)`,
+           root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+         VALUES (?,?,?,?,?,?,?,'manual',?)`,
       ).bind(routeChainId,rootProductId,rootMerchantId,origin.canonical_product_id,
-        origin.manufacturing_year,actor.id,"route-chain:"+data.idempotencyKey)]),
+        origin.manufacturing_year,origin.source_restock_epoch,actor.id,"route-chain:"+data.idempotencyKey)]),
       db.prepare(
         `INSERT INTO stockout_route_hops
           (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,
            manufacturing_year,actor_user_id,creation_source,idempotency_key,
-           source_restock_epoch)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?,?)`,
+           source_restock_epoch,receiving_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?,?,?)`,
       ).bind(hopId,routeChainId,chainSequenceNo,parentHopId,origin.id,actor.id,
         receiver.id,receiver.owner_id,origin.canonical_product_id,origin.manufacturing_year,
-        actor.id,"route-hop:"+data.idempotencyKey,origin.source_restock_epoch),
+        actor.id,"route-hop:"+data.idempotencyKey,origin.source_restock_epoch,receiver.receiving_restock_epoch),
       db.prepare(
         `INSERT INTO stockout_referral_routes
           (id,original_product_id,original_merchant_id,receiving_product_id,
@@ -2837,8 +2841,39 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
                 AND prior.canonical_product_id=p.canonical_product_id
                 AND prior.status='fulfilled') >= 3
          AND NOT EXISTS (
-           SELECT 1 FROM stockout_referral_routes r
-           WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
+           SELECT 1
+           FROM stockout_referral_routes r
+           LEFT JOIN stockout_route_legacy_hop_links legacy_link ON legacy_link.route_id=r.id
+           LEFT JOIN stockout_route_hops prior_hop ON prior_hop.id=legacy_link.hop_id
+           WHERE r.original_product_id=?
+             AND r.receiving_merchant_id=p.owner_id
+             AND (prior_hop.id IS NULL OR prior_hop.receiving_restock_epoch IS NULL
+               OR prior_hop.receiving_restock_epoch=COALESCE((
+                 SELECT MAX(re.restock_epoch) FROM product_inventory_restock_events re
+                 WHERE re.merchant_id=p.owner_id
+                   AND re.canonical_product_id IS p.canonical_product_id
+               ),0))
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM stockout_route_hops prior_membership
+           WHERE prior_membership.canonical_product_id=p.canonical_product_id
+             AND (
+               (prior_membership.source_merchant_id=p.owner_id
+                 AND (prior_membership.source_restock_epoch IS NULL
+                   OR prior_membership.source_restock_epoch=COALESCE((
+                     SELECT MAX(re.restock_epoch) FROM product_inventory_restock_events re
+                     WHERE re.merchant_id=p.owner_id
+                       AND re.canonical_product_id IS p.canonical_product_id
+                   ),0)))
+               OR
+               (prior_membership.receiving_merchant_id=p.owner_id
+                 AND (prior_membership.receiving_restock_epoch IS NULL
+                   OR prior_membership.receiving_restock_epoch=COALESCE((
+                     SELECT MAX(re.restock_epoch) FROM product_inventory_restock_events re
+                     WHERE re.merchant_id=p.owner_id
+                       AND re.canonical_product_id IS p.canonical_product_id
+                   ),0)))
+             )
          )
          AND (? IS NULL OR NOT EXISTS (
            SELECT 1 FROM stockout_route_hops h
