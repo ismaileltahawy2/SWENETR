@@ -1474,3 +1474,12 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Exact source/test branch HEAD `0ff04a831abe9c8afd3df78402c1d971e70139de` reports CircleCI `ci/circleci: verify = success` at 2026-11-21T04:21:57Z. This is actual built Worker + isolated local D1 CI evidence, not hosted D1 or production acceptance.
 - The active documentation branch's commerce API does not export historical rate-restatement preview endpoints, and the old standalone commission API module is absent on this branch. No historical 1% adjustment, buyer charge, project receivable/liability, or collection flow is applicable because no pre-launch sales exist.
 - This evidence confirms the current commission calculation path without changing order lifecycle, reserve ownership, ledger schema, referral architecture, or production settings. PR #77 remains draft/open/unmerged; no merge, deployment, public launch, payout, or settlement was performed.
+
+
+## 48. Owner-authorized raw ISO 4217 List One artifact committed — 2026-11-21
+
+- Per the owner's explicit instruction and acceptance of legal responsibility, added the original raw `list-one.xml` to `data/reference/iso-4217/list-one.xml` on this branch. The owner states it was downloaded from the specialist official site, offered free of charge, and that republication/use/commercial integration is permitted under applicable intellectual-property law. Record this as owner authorization/attestation, not as an independent legal opinion.
+- Exact artifact: 47,491 bytes; embedded publication date `2026-09-17`; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 `1b8df1bec436592b955286d4e39c72518be9e444`.
+- Byte-preservation verified: the committed Git blob SHA-1 was compared with a Git blob hash recomputed from the original materialized uploaded file bytes; they match exactly. No XML normalization or content edit was introduced.
+- This supersedes the previous project-level no-vendoring disposition for this owner-authorized repository inclusion. It does not activate a currency registry release, production seed, migration, runtime currency-definition writer, or FX behavior. Historical order snapshots and existing architecture remain unchanged.
+- File commit: `c260f15ba3888b2b72d1b28cfae3e0fed329d8bc`. Exact-head CI must be checked after this and subsequent documentation commits. PR #77 remains draft/open/unmerged; no merge or deployment.
