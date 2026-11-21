@@ -40,7 +40,7 @@ jobs:
           command: bun scripts/test-currency-review-manifest-adapter.ts artifacts/currency/list-one-review-manifest.json
       - run:
           name: Test populated pre-registry currency precision migration compatibility
-          command: python3 -m unittest tests.test_currency_precision_migration_upgrade -v
+          command: python3 -m unittest discover -s tests -p 'test_currency_precision_migration_upgrade.py' -v
       - run:
           name: Lint
           command: bun run lint
