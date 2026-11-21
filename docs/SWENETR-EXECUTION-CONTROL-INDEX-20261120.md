@@ -1252,3 +1252,12 @@ No schema or application code was changed for this finding. Do not describe rest
 - Exact code/test commit: `b4bbd8ae35c7c9dc8d7609e8b76f96dce2cf9d68`; CircleCI `ci/circleci: verify` reported success for this exact SHA.
 - Scope limit: the fixture does not populate `stockout_horizontal_entitlements` or its linked reward rows. It therefore proves preservation for the populated route/order/fulfillment evidence subset only; it does not yet prove entitlement/reward preservation, settlement guard execution after rebuild, or epoch-renewal migration acceptance.
 - No production migration, API behavior, hosted D1, merge, deployment, payout, or financial operation was changed or performed.
+
+
+## 106. Sequential full-suite CI verification for populated rebuild immutability guards (2026-11-21)
+
+- Exact PR #77 head: `6e3f4826bf2087459fa465e651d778df32ba4a2d`.
+- CircleCI combined status `ci/circleci: verify`: **success** on this exact SHA. The configured single-job pipeline runs the checks in sequence: dependency install; UI and adaptation contracts; ESLint; TypeScript typecheck; CircleCI test selection; the complete `bun run test` suite; local D1 migration smoke test; PDSE inventory/source-map/financial-lineage and plan/synchronization checks; production build; server transport verification; and AI client/server boundary verification.
+- Repository tree at this SHA contains 163 files matching `tests/*.test.ts`; `bun run test` expands to that complete glob, with no selective test skipping in the pipeline's explicit full-suite step.
+- The populated stockout route rebuild regression now also asserts that rebuilt chain, hop, order-intent, snapshot, snapshot-hop, route-fulfillment, and order-fulfillment immutability triggers still reject updates. The successful exact-head CI run verifies the configured test and build pipeline including these assertions.
+- Scope remains bounded: this does not establish populated horizontal-entitlement/reward preservation, successful post-rebuild settlement-guard acceptance, hosted D1 acceptance, browser acceptance, or restock-epoch renewal. No merge, deployment, payout, or production financial operation was performed.
