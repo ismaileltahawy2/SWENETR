@@ -3556,3 +3556,21 @@ A direct source inspection confirms the currency registry is still a pure, disco
 4. Runtime/ICU version differences cannot change a persisted tuple or alter a conversion retry.
 5. A missing/inactive/suspended release, missing purpose policy, fund/metal/special-purpose classification, or NULL/out-of-policy exponent blocks new writes.
 6. Existing NULL release lineage remains explicitly unknown; no silent fallback to the active release.
+
+
+## Commerce API source-writer trace — 2026-11-21
+
+Direct inspection of `src/lib/api/commerce.functions.ts` establishes these active writer boundaries:
+
+- Product creation inserts `currency_minor_digits` and current product pricing is guarded to EGP. The writer still uses the existing EGP precision contract; it does not resolve or persist a registry release ID.
+- Order placement reads product currency and precision, checks the precision range, includes both in the stock compare-and-swap predicate, and copies them into the order insert. Its early idempotency readback returns currency and precision but has no release identity.
+- Commission allocation creation validates the order's precision snapshot before allocation. The allocation row stores currency and financial amounts, but no explicit precision/release tuple; downstream writers must retain an immutable join to the exact order/allocation.
+- Association minor-unit and Association TAHAWY reward inserts copy `order.currency_minor_digits` into `source_minor_digits`. This proves the exponent source but not the currency-definition release.
+- Commission component accrual and commission reserve inserts carry allocation linkage and amounts; the inspected writer does not persist an independent precision/release tuple on those rows.
+- Association residual Budget Surplus entries persist currency and amount with allocation linkage; they do not persist a release ID. Read models currently join back to the order to obtain precision.
+- TAHAWY claim/retry/readback paths load source reward currency and precision, compare the Association paired projections, and persist source currency/digits in the claim book. The claim payload has no release ID, so it cannot distinguish two approved definitions with equal code/exponent.
+- Owner Budget Surplus read models join entries back to orders and group by currency, bucket and precision. The key must eventually include release identity, and legacy NULL release context must remain separate.
+
+### Consequence for coordinated migration design
+
+The order is the current precision source for the active commerce path, but it is not yet a release-proven source. A complete migration must make the product/order tuple authoritative first, then either copy or provably inherit it through commission allocation, Association, reserves, referral/transaction referral, Budget Surplus, TAHAWY and every readback. It must not resolve a new active release at fulfillment, settlement, claim, or dashboard-read time for an old order. Existing commission policy and the 2.5% rate are outside this change and remain untouched.
