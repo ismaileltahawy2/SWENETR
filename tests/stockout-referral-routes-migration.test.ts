@@ -768,6 +768,13 @@ test("stockout route ledger preserves route identity and forbids deletion", () =
         .run(),
     ).toThrow();
 
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET source_restock_epoch=1 WHERE id='route-1'",
+    ).run()).toThrow(/restock epochs are immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET receiving_restock_epoch=1 WHERE id='route-1'",
+    ).run()).toThrow(/restock epochs are immutable/);
+
     expect(() =>
       db
         .query(
