@@ -1550,3 +1550,13 @@ The offline validator now also validates the publication date as a real calendar
 ## 55. Superseded unsent dataset-rights inquiry draft — 2026-11-21
 
 Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` as an unsent historical draft. The owner's explicit repository/use authorization supersedes it as a prerequisite for retaining or integrating the artifact within SWENETR. Do not send or reopen the same inquiry without a new owner instruction or materially contradictory evidence. This is not an independent legal opinion or a SIX-issued licence. Technical release and activation controls remain separate.
+
+
+## 56. Pure immutable currency-release resolver implemented — 2026-11-21
+
+- Added `src/lib/commerce/currency-definition-registry.ts`. This pure TypeScript domain module resolves a purpose-scoped active currency definition from a trusted server-loaded snapshot; no database adapter or production call site exists yet.
+- It validates release hash/date, canonical code shapes, definition uniqueness, numeric-code uniqueness, purpose eligibility, event sequence uniqueness and complete precision. It has no Intl/ICU fallback and no client-supplied release ID input.
+- Activation events require an exact approval-event reference. A later suspension/re-approval makes the old activation stale; a new explicit activation event is required. Deactivation is a terminal latest event for that purpose until a later explicit activation.
+- Added `tests/currency-definition-registry.test.ts` for active resolution, release supersession, suspension/re-approval, deactivation, fund/N.A. exclusion, zero-digit currency, invalid calendar date, numeric collision and accessor safety.
+- No DB schema, migration, seed, activation writer, product/order integration, historical backfill, FX settlement, TAHAWY cash settlement, payout, commission change, deployment or merge occurred. Existing EGP-only behavior and 2.5% commission remain unchanged.
+- Exact-head CircleCI must pass before treating the new Bun tests and resolver as verified. Local Bun execution is unavailable in this environment.
