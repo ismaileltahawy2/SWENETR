@@ -3352,6 +3352,20 @@ The helper itself is `src/lib/commerce/currency-minor-units.ts`; its tests exerc
 **Required future replacement:** product create/update use `commerce_transaction`; reporting FX target legs use `fx_target_display`; any source leg must inherit the exact order tuple rather than re-resolve current metadata. No code path may use runtime Intl to reconstruct a historical tuple. Preserve the current EGP-only product restriction and keep reporting FX non-settling. No runtime code changed in this audit.
 
 
+### TAHAWY claim precision source correction — 2026-11-21
+
+A fresh read of `recordMyTahawyAggregationChoice` at exact PR #77 head `ad67ba391c888fb15655a2a49f20a3ec1ffde6ef` corrects an older source-audit statement in this inventory that said the claim writer calls `getCurrencyMinorDigits(source.currency)` at claim time.
+
+Current source behavior:
+- The claim writer reads `source_minor_digits` directly from the held Referral Tree reward or paired Association TAHAWY reward.
+- It rejects a missing, non-integer, or out-of-range saved exponent before inserting a claim.
+- The claim row stores that same source exponent; exact replay/readback compares it with the original source row. The Association path also checks equality with its paired live-currency reward.
+- The current handler does not call `getCurrencyMinorDigits` to reconstruct the claim's source exponent. The direct runtime Intl call sites listed above remain product create/update and reporting FX target precision.
+
+This is a meaningful improvement over the older claim-time lookup and should be reflected in any future source map. It does **not** close the currency-definition provenance gap: reward and claim rows still lack an immutable `currency_definition_release_id`, and the source exponent alone cannot distinguish two releases with the same currency code/exponent. The coordinated registry tuple, legacy-unknown behavior, aggregation release key and reversal equality remain open. No runtime change was made in this documentation correction.
+
+
+
 ## Typed review-candidate adapter — 2026-11-21
 
 Added `src/lib/commerce/currency-definition-candidate.ts` to validate and normalize the pinned offline review manifest into a typed candidate object. This closes the manifest-to-domain-review-candidate boundary without minting an operational release ID or purpose policy. The adapter preserves source precision exactly (including zero, N.A./missing as NULL, and values above the operational precision range), verifies row-count reconciliation and EGP 818/2 provenance, and fails closed on activation claims or malformed source metadata. Tests are in `tests/currency-definition-candidate.test.ts`.
