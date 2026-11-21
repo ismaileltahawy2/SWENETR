@@ -591,3 +591,55 @@ test("an exception audit remains immutable and a later independent re-audit cont
     db.close();
   }
 });
+
+test("approval idempotency keys cannot be reused across different correction requests", async () => {
+  const db = createDatabase();
+  try {
+    db.query(`INSERT INTO budget_surplus_entries
+      (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES ('correction-original-second','correction-allocation','referral',200,'EGP',
+        'second eligible source entry','budget-surplus:correction-original-second')`).run();
+    const adapter = d1Adapter(db);
+    const firstRequest = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    const secondRequest = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      { ...requestInput, originalEntryId: "correction-original-second",
+        idempotencyKey: "budget-surplus-request-key-0002" },
+    );
+    expect(firstRequest.ok).toBe(true);
+    expect(secondRequest.ok).toBe(true);
+    if (!firstRequest.ok || !secondRequest.ok) throw new Error("expected both correction requests");
+
+    const sharedApproval = {
+      decision: "approved" as const,
+      decisionReason: "Reviewed source and evidence; approve the linked correction request.",
+      idempotencyKey: "budget-surplus-shared-approval-key",
+    };
+    const firstApproval = await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      { ...sharedApproval, requestId: firstRequest.requestId },
+    );
+    expect(firstApproval).toMatchObject({ ok: true, repeated: false });
+
+    const conflictingReuse = await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      { ...sharedApproval, requestId: secondRequest.requestId },
+    );
+    expect(conflictingReuse).toEqual({ ok: false, reason: "idempotency_conflict" });
+    expect(db.query("SELECT status FROM budget_surplus_correction_requests WHERE id=?")
+      .get(secondRequest.requestId)).toEqual({ status: "pending" });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_approvals")
+      .get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
