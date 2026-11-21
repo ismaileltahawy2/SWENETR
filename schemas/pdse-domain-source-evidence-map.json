@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "47bcbbdf16f19747430673a56c78a5f0376b41e1",
+  "source_revision": "e7cfd134061295f55d66cbc6869b7978bed3c895",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -1005,7 +1005,7 @@
     {
       "file_id": "SRC-CURRENCY-FORMATTER",
       "path": "src/lib/commerce/format-minor-currency.ts",
-      "git_blob_sha": "61b08083bfea4f6289d9ffe2c6263d04fe8ebd5f",
+      "git_blob_sha": "d5819836cfb22479259463c38de988a2db68b1c8",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3",
@@ -1047,7 +1047,7 @@
     {
       "file_id": "TEST-FORMAT-MINOR-CURRENCY",
       "path": "tests/format-minor-currency.test.ts",
-      "git_blob_sha": "d1ce819fd02a029abb98cd636a39ed2e509ce14e",
+      "git_blob_sha": "2406e325e279bcb37ef994dac0bdc6a686fa513d",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L3",
