@@ -2401,7 +2401,10 @@
         "TEST-CURRENCY-DEFINITION-CANDIDATE",
         "SRC-CURRENCY-REGISTRY-RESOLVER",
         "TEST-CURRENCY-DEFINITION-REGISTRY",
-        "CI-CIRCLECI"
+        "CI-CIRCLECI",
+        "ARTIFACT-CLDR49-CURRENCY-DATA",
+        "SRC-CLDR49-CURRENCY-VALIDATOR",
+        "TEST-CLDR49-CURRENCY-VALIDATOR"
       ],
       "nodes": [
         {
@@ -2500,7 +2503,7 @@
           "node_id": "currency-source-reuse-rights-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "Field-level commercial reuse/redistribution basis for SIX XML and derived currency table remains unresolved",
+          "symbol": "Commercial reuse of the full SIX List One XML and non-code fields (names, numeric codes, compilation) remains unclear; ISO code values are free-use, and the CLDR 49 minor-digit field has a separate Unicode License v3 basis.",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -2607,9 +2610,9 @@
           "node_id": "currency-artifact-ci-pipeline",
           "kind": "verification_pipeline",
           "file_id": "CI-CIRCLECI",
-          "symbol": "CircleCI runs pinned XML validation, stores review manifest, tests validator, invokes adapter with both input/output paths and stores candidate JSON",
+          "symbol": "CircleCI validates pinned SIX/ISO List One XML and licensed CLDR 49 precision JSON, stores separate review-only manifests and runs their regression suites",
           "line_start": 26,
-          "line_end": 44,
+          "line_end": 51,
           "layer_ids": [
             "L3",
             "L11"
@@ -2617,6 +2620,54 @@
           "status": "source_verified",
           "evidence_refs": [
             ".circleci/config.yml"
+          ]
+        },
+        {
+          "node_id": "cldr49-currency-precision-candidate",
+          "kind": "reference_artifact",
+          "file_id": "ARTIFACT-CLDR49-CURRENCY-DATA",
+          "symbol": "CLDR 49 stable currencyData.json; use only fractions._digits under Unicode License v3, not as ISO code authority or transaction eligibility",
+          "line_start": 1,
+          "line_end": 3652,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "candidate_only",
+          "evidence_refs": [
+            "data/reference/cldr-49/currencyData.json",
+            "data/reference/cldr-49/LICENSE",
+            "data/reference/cldr-49/README.md"
+          ]
+        },
+        {
+          "node_id": "cldr49-currency-precision-validator",
+          "kind": "pure_validator",
+          "file_id": "SRC-CLDR49-CURRENCY-VALIDATOR",
+          "symbol": "offline validator pins SHA-256/byte length, CLDR/Unicode version, unique JSON keys and 0..4 precision values; outputs non-operational manifest",
+          "line_start": 1,
+          "line_end": 172,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "scripts/validate-cldr49-currency-data.py"
+          ]
+        },
+        {
+          "node_id": "cldr49-currency-precision-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CLDR49-CURRENCY-VALIDATOR",
+          "symbol": "tests digest/version/default/code/precision/duplicate-key guards and review-only manifest flags",
+          "line_start": 1,
+          "line_end": 122,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/test_cldr49_currency_data_validator.py"
           ]
         }
       ],
@@ -2698,6 +2749,24 @@
           "to": "currency-writer-release-propagation-gap",
           "relation": "no_authenticated_release_identity_available_to_money_writers",
           "status": "coverage_gap"
+        },
+        {
+          "from": "cldr49-currency-precision-candidate",
+          "to": "cldr49-currency-precision-validator",
+          "relation": "licensed_CLDR49_artifact_bytes_pinned_and_precision_fields_validated_offline",
+          "status": "source_verified"
+        },
+        {
+          "from": "cldr49-currency-precision-validator",
+          "to": "cldr49-currency-precision-tests",
+          "relation": "CLDR_precision_source_integrity_and_candidate_manifest_guards_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-artifact-ci-pipeline",
+          "to": "cldr49-currency-precision-validator",
+          "relation": "CircleCI_runs_CLDR49_artifact_validator_and_stores_review_only_manifest",
+          "status": "source_verified"
         }
       ],
       "limitations": [
@@ -2706,7 +2775,9 @@
         "The candidate parser unit-test fixture uses a placeholder SHA, but the actual CI path separately validates the real generated manifest against the pinned artifact SHA-256, byte length and publication date.",
         "The pure resolver is not backed by persisted registry tables, a trusted primary-database loader, owner approval audit or purpose activation writer.",
         "No product/order/allocation/reward/reserve/surplus/FX/TAHAWY writer yet propagates an authenticated currency-definition release ID.",
-        "No registry release, seed, activation, additional transaction currency, legacy release-ID backfill or settlement conversion is authorized."
+        "No registry release, seed, activation, additional transaction currency, legacy release-ID backfill or settlement conversion is authorized.",
+        "CLDR 49 is a stable Unicode-licensed precision dataset, not the ISO 4217 Maintenance Agency; it is a candidate source for minor digits only and must be intersected with the separately verified ISO/SIX code set.",
+        "The CLDR validator pins the repository artifact and creates a review-only precision manifest; no code eligibility, registry release, owner approval, database seed or activation follows."
       ]
     }
   ]
