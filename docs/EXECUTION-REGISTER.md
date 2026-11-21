@@ -1832,3 +1832,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Exact code/test SHA: `b4bbd8ae35c7c9dc8d7609e8b76f96dce2cf9d68`; CircleCI verify succeeded on that exact SHA.
 - Entitlements/reward rows remain unpopulated in this fixture; post-rebuild settlement-guard execution and restock-epoch renewal are not established. This is a populated evidence-preservation regression, not production migration acceptance.
 - No hosted D1, merge, deployment, payout, or financial operation.
+
+
+### Sequential full-suite CI verification — 2026-11-21
+- Exact code/test SHA `6e3f4826bf2087459fa465e651d778df32ba4a2d`: CircleCI `ci/circleci: verify` combined status **success**.
+- The configured pipeline executes checks sequentially, including UI/adaptation contracts, lint, typecheck, CircleCI test selection, the complete `bun run test` command, local D1 migration smoke test, PDSE source/lineage/plan/synchronization checks, production build, server transport verification, and AI client/server boundary verification.
+- The repository tree at this SHA contains 163 `tests/*.test.ts` files matched by the complete Bun test script. The pipeline explicitly includes a no-selective-skipping full-suite step.
+- The populated stockout route rebuild test's post-rebuild immutability assertions are included in this successful exact-SHA run.
+- Remaining unverified boundaries: populated horizontal entitlement/reward preservation, post-rebuild settlement-guard acceptance, hosted D1, browser acceptance, and restock-epoch renewal. No merge, deployment, payout, or production financial operation.
