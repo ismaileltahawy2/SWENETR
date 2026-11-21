@@ -98,7 +98,7 @@ The line numbers below refer to the exact source blob above. They must be refres
 1. The table is based on direct handler inspection and the existing boundary inventory. It does not enumerate every SQL statement, trigger, nested helper, D1 binding choice or return DTO for all 48 exports.
 2. No single typed principal model distinguishes human account, business membership, owner, reviewer/admin, service principal and agent principal across every handler.
 3. The current role model cannot represent multiple businesses, staff delegation, location scopes, verification level, membership revocation or step-up.
-4. Direct RPC/HTTP transport coverage is six functions, not all 38. Build output has not been inspected on the current head.
+4. The 2026-11-18 baseline directly exercised six RPC/HTTP functions, not the complete export set. Refresh the exact transport-test list against all 48 current declarations and inspect canonical build output before treating route reachability as accepted.
 5. The checked-in generated route tree is known to omit four route source modules in the inspected snapshot; canonical route generation/build is required before treating those pages as reachable.
 6. Several sensitive functions have no direct route caller in the bounded route scan: reporting conversion, canonical identity review, TAHAWY status/choice and held referral reserve reclassification.
 7. No cross-tenant/cross-business/cross-customer adversarial acceptance suite has been run on the exact current head.
