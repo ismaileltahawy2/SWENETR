@@ -20,6 +20,23 @@ test("merchant product creation authenticates and writes on the same first-prima
   expect(handler).toContain("لا تعاود الإضافة قبل مراجعة قائمة المنتجات");
 });
 
+test("creation replay uses the immutable request receipt rather than mutable listing state", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const updateMerchantProduct", start);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain("isExactMerchantProductCreationReplay(prior");
+  expect(handler).toContain("isExactMerchantProductCreationReplay(product");
+  expect(handler).toContain("creation_payload_hash");
+  expect(handler).not.toContain("prior.stock === data.stock");
+  expect(handler).not.toContain("product.stock === data.stock");
+  expect(handler).not.toContain("prior.price_minor === priceMinor");
+  expect(handler).not.toContain("product.price_minor === priceMinor");
+  expect(handler).not.toContain("prior.title === data.title");
+  expect(handler).not.toContain("product.title === data.title");
+});
+
 test("merchant product deletion authorizes ownership and mutates on the same first-primary session", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
   const start = api.indexOf("export const deleteMerchantProduct");
