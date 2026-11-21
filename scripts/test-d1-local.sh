@@ -1197,7 +1197,7 @@ for TRIGGER in \
   trg_association_pool_reward_positive_stock_insert \
   trg_association_reward_tahawy_positive_stock_insert; do
   ASSOCIATION_STOCK_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ASSOCIATION_STOCK_GUARD_SQL"
+  printf '%s\n' "$ASSOCIATION_STOCK_GUARD_SQL"
   for REQUIRED_SQL in 'p.owner_id=NEW.merchant_id' 'p.stock>0'; do
     printf '%s' "$ASSOCIATION_STOCK_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: Association stock guard $TRIGGER is missing $REQUIRED_SQL" >&2
@@ -1210,7 +1210,7 @@ for TRIGGER in \
   trg_association_pool_reward_verified_timestamp_insert \
   trg_association_reward_tahawy_verified_timestamp_insert; do
   ASSOCIATION_IDENTITY_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ASSOCIATION_IDENTITY_GUARD_SQL"
+  printf '%s\n' "$ASSOCIATION_IDENTITY_GUARD_SQL"
   for REQUIRED_SQL in \
     "m.status='active'" \
     'p.canonical_product_id=o.canonical_product_id' \
@@ -1232,7 +1232,7 @@ for TRIGGER in \
 done
 
 ASSOCIATION_MINOR_AMOUNT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_pool_reward_positive_amount_insert';")"
-printf '%s\\n' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL"
+printf '%s\n' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL"
 for REQUIRED_SQL in 'NEW.amount_minor<=0' 'Association minor-unit reward must be positive'; do
   printf '%s' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Association positive minor-unit amount guard is missing $REQUIRED_SQL" >&2
@@ -1241,7 +1241,7 @@ for REQUIRED_SQL in 'NEW.amount_minor<=0' 'Association minor-unit reward must be
 done
 
 ASSOCIATION_REVIEW_HOLD_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('association_tahawy_review_holds');")"
-printf '%s\\n' "$ASSOCIATION_REVIEW_HOLD_COLUMNS"
+printf '%s\n' "$ASSOCIATION_REVIEW_HOLD_COLUMNS"
 for REQUIRED_COLUMN in allocation_id order_id canonical_product_id amount_tahawy currency rule_version identity_verification_status identity_verified_at reason status idempotency_key; do
   printf '%s' "$ASSOCIATION_REVIEW_HOLD_COLUMNS" | grep -Fq "$REQUIRED_COLUMN" || {
     echo "D1 smoke check failed: Association TAHAWY review-hold table is missing $REQUIRED_COLUMN" >&2
@@ -1257,7 +1257,7 @@ for TRIGGER in \
   trg_association_tahawy_reward_no_review_hold \
   trg_association_tahawy_surplus_no_review_hold; do
   ASSOCIATION_REVIEW_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ASSOCIATION_REVIEW_TRIGGER_SQL"
+  printf '%s\n' "$ASSOCIATION_REVIEW_TRIGGER_SQL"
   printf '%s' "$ASSOCIATION_REVIEW_TRIGGER_SQL" | grep -Fq 'association_tahawy_review_holds' || {
     echo "D1 smoke check failed: Association review-hold guard $TRIGGER is missing its evidence-table binding" >&2
     exit 1
