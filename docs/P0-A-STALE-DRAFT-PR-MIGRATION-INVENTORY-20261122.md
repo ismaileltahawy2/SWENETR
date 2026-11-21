@@ -141,3 +141,24 @@ Disposition is upgraded from **test-provenance blocked** to **fixture structural
 - The first 155 lines, including the entire `createDatabase()` migration loader and fixture setup, are byte-identical between base and head. The test file already existed at 3,160 lines on base; PR #81 only adds 34 net lines to the rebuild test.
 - Both base and head have the same `bun test tests/*.test.ts` script and the same four numbered migrations.
 - Therefore the structural schema/fixture mismatch is a **pre-existing main-branch test-suite integrity issue exposed by PR #81**, not a regression introduced by its 34-line change. Do not assign blame to PR #81 for the baseline mismatch. The correct remediation is to reconcile the main-branch test/migration source of truth (or select the correct architecture base) before treating any test green on that base as reliable.
+
+## Referral settlement / partial-reversal stack audit — 2026-11-22
+
+### PR #72 — partial reversal foundation
+- Head: `ecf899708af53f78ceb8d01b1d982aa6977102fe`; base: `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4`; Draft/open; GitHub reports `mergeable=false`, `mergeable_state=dirty`.
+- Exact-head CircleCI `ci/circleci: verify` = **failure**. GitHub status description points to CircleCI failure report `0d0795b8-2851-45b9-aac3-085421d30801`; detailed job output is not available through the connected GitHub status response, so the failing step is not inferred.
+- The new `src/lib/commerce/partial-ledger-reversal.ts` is a pure exact-decimal/BigInt validator. Its own module contract states it does not persist, authorize or settle reversals. The SQL prototype uses synthetic `reserve_sources` tables, not production `commission_reserves`.
+- The branch's own reserve audit records the production blockers: `commission_reserves` lacks source-time currency precision/definition provenance, and gross referral reserves may already be consumed by committed or pending 0122/0123 reclassification. A generic reversal cannot safely be layered over the gross source without a unified source-consumption contract.
+- Migration 0157 adds a fail-closed guard against reversing only the TAHAWY half of Association while its minor-unit projection remains uncompensated. Migration 0156 likewise blocks unreviewed terminal transitions for referral and component-accrual sources. These are protective constraints, not an executable reversal workflow.
+- Migration 0150 rebuilds `transaction_referral_rewards` to allow a NULL terminal target. Static inspection found its seven temporarily dropped cross-table guards/views recreated later in the same migration. This source inspection does not replace a full migration replay or D1 proof.
+- Migration 0005's old fixed 1% CHECK is removed in the branch and replaced by versioned-rate enforcement; migration 0151 binds new 50/20/20/10 allocations to 250bp. The retained 100bp identity is historical-source compatibility only, not the new-sale writer path. The active launch-policy document also states the 1%→2.5% change is forward-only because no qualifying historical sales occurred; the old restatement scenario is superseded and must not be executed.
+- Disposition: **keep PR #72 blocked**. Resolve the exact CircleCI failure, reconcile the dirty base, and complete source-family provenance/net-consumption/authorization/readback before considering any production reversal. No live reserve, Association reward, TAHAWY balance or payout may be changed.
+
+### PR #71 — superseded predecessor
+- PR #71 is explicitly titled `[Superseded Draft]` and proposes the earlier partial-reversal validation foundation. PR #72 is the later integration candidate. Do not merge PR #71 independently or revive its older base.
+
+### PRs #67–#70 — referral settlement writer chain
+- Exact-head CircleCI statuses currently reported: PR #67 **success**, #68 **success**, #69 **success**, #70 **success**. These are isolated branch checks, not approval to merge the stack or release held funds.
+- The branches form a dependency chain: #67 writer foundation → #68 atomic execution boundary → #69 250bp writer integration → #70 fulfillment-triggered settlement. PR #72 is based on the #70 workstream, not on the active `fix/commission-reserve-terminal-states` branch.
+- Keep settlement execution held/fail-closed until the complete chain is reconciled against the active branch and its owner-approved role, attribution, source, idempotency, lost-ack, and independent-audit gates. Green checks on isolated heads do not prove the full stack or hosted D1 behavior.
+- No settlement, reserve release, payout, commission-policy change, merge, rebase, retarget or deployment was performed by this audit.
