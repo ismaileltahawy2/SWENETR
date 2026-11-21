@@ -7773,3 +7773,17 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Confirmed active migration 0134 and owner-only endpoints create/read restatement previews only; their financial boundary explicitly disables receivables, collections, payables, settlement, and balance movement.
 - [x] Identified PR68–PR70 migration 0151 as a second schema using `commission_rate_basis_points` / `commission_rate_version`, with 100bp legacy defaults and 250bp current version. It must not be layered onto active migration 0133 without schema normalization.
 - **Status:** New-sale 2.5% calculation is the active policy. Historical 1% source compatibility is separate from new-sale pricing; restatement preview is non-financial. No current commission collection or buyer/project charge was initiated.
+
+
+## 2026-11-21 — Commission policy correction: 2.5% is forward launch-only; no restatement
+
+- [x] Corrected the controlling Master Project Plan: 2.5% replaces 1% as a policy/configuration change only; no qualifying sales/completed transactions or collected commission exist; no historical restatement, correction, receivable, reserve, price adjustment, or backdated entitlement is due.
+- [x] Updated `COMMISSION-ENTITLEMENT-CORE.md` to state the 2.5% gross-sale rate, preserve the 50/20/20/10 split, clarify launch-only activation, and correct the 1,000 EGP acceptance example from 10 EGP to 25 EGP commission.
+- [x] Updated `MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md`: buyer-pays-separate-fee remains a dormant post-launch payer choice; no pre-launch charge or price difference; no retroactive restatement.
+- [x] Updated `BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` to label its code path as prepared for post-launch use and remove the historical-restatement instruction.
+- [x] Marked `COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md` SUPERSEDED / NOT TO BE EXECUTED. Historical preview schema/calculator/endpoints remain preserved as inert compatibility/audit artifacts; do not invoke them or create preview rows.
+- [x] Added supersession notices to the dated Comprehensive Audit and Daily Progress Report without rewriting their historical entries.
+- [x] Corrected the Execution Register's former retroactive-restatement direction and retained dated 1% calculations/migrations as historical evidence only.
+- [x] Exact-head CircleCI `ci/circleci: verify = success` for documentation/policy correction head `422108a4574c5e8e358bcb64178cfe3e03a3ba9a`.
+- **Scope:** Documentation/policy alignment only. No rate calculation helper, order/checkout architecture, migration, transaction, reserve, receivable, wallet, payout, or production record was changed in this correction. No launch/deployment occurred.
+- **CI job:** https://app.circleci.com/workflow/fb4643c7-175f-472c-868b-db0969aafca0/job/b74bf9e9-b464-4985-8235-5a3678adf03b
