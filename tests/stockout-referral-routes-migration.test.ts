@@ -3140,6 +3140,16 @@ test("a new durable root restock epoch can start a fresh route chain without reu
          root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
       VALUES ('epoch-one-chain','origin-product','merchant-a','canonical-1','2025',1,'merchant-a','manual','epoch-one-chain-key')
     `).run();
+    expect(() => db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch,receiving_restock_epoch)
+      VALUES ('epoch-one-hop-reused-receiver','epoch-one-chain',1,NULL,'origin-product','merchant-a',
+              'receiver-product','merchant-b','canonical-1','2025',
+              'merchant-a','manual','epoch-one-hop-reused-receiver-key',1,0)
+    `).run()).toThrow(/stockout route products cannot fork across chains in the same or unknown restock epoch/);
+
     db.query(`
       INSERT INTO stockout_route_hops
         (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
