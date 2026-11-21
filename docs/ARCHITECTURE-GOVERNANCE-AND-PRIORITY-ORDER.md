@@ -403,3 +403,13 @@ A focused comparison of `tests/stockout-referral-routes-migration.test.ts` found
 - Main's separate `stockout-route-epoch-rebuild-ddl-prototype.test.ts` explicitly starts with an empty route graph; its populated-data proof is a later test that assumes the legacy table family.
 
 **Decision for safe reconciliation:** do not copy the whole main test file or the prototype test onto the active branch, and do not replace the active journey-session model with the legacy chain/snapshot model. These are not text-only test deltas: they encode different persistence contracts. First map the actual main and active migration definitions, restock event writers, route resolver, fulfillment evidence, and order snapshot readers; then port only behavior that is compatible with the owner-approved active model, using additive migrations and exact-head CI. No merge, rebase, retarget, or branch deletion was performed.
+
+
+## 2026-11-21 — Main route-test checkpoint is failing and has unresolved schema prerequisites
+
+- Main head inspected: `0214b93d5c1311b72c0d97c5f629c8df5416187e`; GitHub reports `ci/circleci: verify = failure` (job: https://app.circleci.com/workflow/b70248d5-09e7-4bf4-b9a0-593a2d74da65/job/39cca75a-404b-49ac-967c-75e9d90c0410).
+- The main `package.json` runs `bun test tests/*.test.ts`, so the new stockout migration tests are included in the full test command.
+- Main-branch code search for `CREATE TABLE stockout_route_chains`, `CREATE TABLE product_inventory_restock_events`, and `CREATE TABLE stockout_route_order_snapshots` returned test references but no migration/schema-definition file. The direct main-ref lookup for `migrations/0136_stockout_route_journey_sessions.sql` also returned 404; that migration exists on the active branch.
+- The main-only tests insert into the legacy route-chain, order-snapshot, and inventory-restock-event tables. The active branch instead has the separate 0136 journey-session/hop model and corresponding tests.
+- **Do not infer the exact CircleCI failure cause** from the status alone; the job log has not been independently inspected. The missing schema-definition evidence is a concrete prerequisite mismatch that must be resolved before considering those tests portable.
+- Active branch code/test head `507fc63f6e55cbdcd3cbac9e4feed1d060493452` has `ci/circleci: verify = success`, including the disposable local D1 interruption rehearsal. This is not a comparison of identical test suites or a claim that main's failure is fully diagnosed.
