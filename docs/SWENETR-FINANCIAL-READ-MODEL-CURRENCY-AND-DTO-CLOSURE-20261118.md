@@ -105,3 +105,20 @@ The remaining gap is not numeric overflow: neither the Budget Surplus source lin
 ### 4. Verification boundary
 
 The exact-total/read-model implementation and tests are recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` under the 2026-11-21 Owner Budget Surplus reconciliation checkpoint. This addendum is a source/test reconciliation, not a new test run. No local Bun execution, hosted D1 rehearsal, production data change, currency activation, merge or deployment is claimed.
+
+
+### 5. Merchant lifetime sales total — overflow-safe aggregation added (2026-11-21)
+
+A further current-source audit found that the merchant dashboard's fulfilled-sales summary still used SQLite `SUM(total_minor)` and returned a JavaScript number. Individual order amounts are safe integers, but the lifetime sum can exceed `Number.MAX_SAFE_INTEGER` and lose exactness.
+
+The current implementation now:
+- Captures the current maximum order rowid for the authenticated merchant's fulfilled orders, then pages the bounded row set in batches of 500.
+- Reads each `total_minor` as decimal text and aggregates with BigInt by `(currency,currency_minor_digits)`; it does not use SQLite `SUM` for lifetime totals.
+- Returns `salesMinorExact` as the authoritative decimal string and exposes `salesMinor` only when the total is within the JavaScript safe-integer range; otherwise it is NULL.
+- Formats the decimal-string total through `formatMinorCurrencyExact`, which does not convert the amount through Number and preserves zero-digit currencies and locale-specific currency formatting.
+
+Regression coverage now includes an SQLite-backed merchant dashboard fixture with two fulfilled orders at `Number.MAX_SAFE_INTEGER` plus an additional fulfilled order, requiring the exact combined total `18014398509511982` and a NULL numeric projection. Pure aggregation tests cover separate currency/precision groups, unknown precision, overflow and malformed source values; formatter tests cover large exact values and fail-closed inputs.
+
+Exact head `ba0c4775df7b5e74be7996cff0ff076d65605439` has two CircleCI-app `ci/circleci: verify` success statuses. A separate same-context failure status was posted by the repository owner account, not by the CircleCI app; its CircleCI job page requires login, so its failure report could not be inspected. Do not describe the combined status as unconditionally green. No local Bun execution is claimed.
+
+The release-ID grouping gap remains: current merchant sales groups are keyed by currency code and minor digits, because the persisted order/commission lineage still has no immutable `currency_definition_release_id`. This exact-arithmetic change does not activate new currencies or alter commission policy. No production data, schema, migration, financial ledger, merge or deployment changed.
