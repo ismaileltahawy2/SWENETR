@@ -122,10 +122,25 @@ These cases are source-inspected but not executed. The remaining test-design que
 
 ## Owner-policy grain gate — vertical registration tree vs horizontal route (2026-11-21)
 
-**BLOCKED pending owner confirmation; do not treat the current per-route-merchant vertical split as an approved business rule.**
+**RESOLVED by explicit owner approval on 2026-11-21.** The owner approved model 3: first divide the vertical registration-tree pool equally among the eligible merchants participating as source/referring merchants in the verified horizontal transaction route; then distribute each merchant's own slice only within that merchant's independently verified registration ancestry, using root-to-leaf geometric weights 1:2:4:8….
 
-The owner-approved distinction is that vertical referral is the registration/referral-code ancestry and horizontal referral is the actual merchant transaction route after stockout rerouting. The two are independent: horizontal route order must not change the vertical ancestry weights. The approved vertical geometric order is root-to-deepest `1:2:4:8…`, with one eligible merchant referrer per level; customers do not earn referral commission.
+Policy boundaries:
+- Horizontal route evidence determines the eligible merchant cohort for the first split. It does not determine or rewrite the registration ancestry inside any merchant's tree.
+- The terminal receiving/executing merchant is excluded from the vertical split when it is only the executor. It is included only if it independently appears as an eligible source/referring merchant in the verified route evidence.
+- Each eligible route merchant receives an equal first-stage share. Its second-stage share is distributed only among that merchant's verified merchant-role upstream referrers using 1:2:4:8… weights.
+- A participating merchant with no verified active merchant ancestry does not donate its first-stage share to another merchant's tree; that share goes to referral Budget Surplus with reason `no_referral_attribution`.
+- Any indivisible remainder from the equal first-stage split or a merchant's geometric distribution goes to referral Budget Surplus with reason `referral_minor_unit_remainder`.
+- If the verified horizontal route has no eligible source/referring merchant, the vertical pool has no eligible merchant path and goes wholly to referral Budget Surplus. Customer ancestry remains excluded and customer rewards remain zero.
+- The 20% vertical and 20% horizontal referral components remain separate and conserved. This decision changes only the vertical allocation grain; it does not alter the overall commission rate, pool percentages, horizontal equal-share rule, eligibility caps, reserve state, payout status, or ledger immutability.
 
-The current implementation resolves registration ancestry for every merchant appearing in the route, then splits the 20% vertical pool equally across every active merchant ancestry path before applying geometric weights within each path. This means the vertical allocation can change when the horizontal route contains a different number of merchants. The code and its tests currently encode this per-route-merchant path grain, but the owner decision record does not explicitly authorize that coupling.
+The earlier proposal to use only the final executing merchant's registration ancestry is rejected. The earlier implementation that divided the vertical pool across every active route-merchant ancestry regardless of horizontal eligibility is superseded. Implementation and regression coverage must be updated to this approved two-stage split before the referral settlement writer is treated as policy-aligned.
 
-Do not alter the financial writer or migration contract until the owner confirms the vertical subject/path grain. Candidate interpretation most consistent with route independence is the final executing merchant's own registration ancestry only, while all route participants remain exclusively in the horizontal transaction-referral evidence. This is a proposal for confirmation, not an implemented rule.
+## Implementation acceptance checklist
+
+1. Planner input must use the verified eligible horizontal source/referring merchant IDs as the first-stage split cohort.
+2. Each eligible merchant's ancestry remains a distinct path. Shared referrer identities across different merchant trees retain separate path contributions and are aggregated only in the existing beneficiary projection.
+3. A route merchant without active ancestry keeps its equal first-stage slice unallocated; do not redistribute that slice to other trees.
+4. The terminal executor is excluded unless it independently qualifies as a source/referring merchant in the verified route evidence.
+5. Add deterministic tests for two-stage equal split, independent 1:2:4 weighting, no-ancestry share to surplus, first-stage remainder, terminal-executor exclusion, and no eligible cohort.
+6. Run focused plan/writer tests and the full exact-head CI suite before marking runtime verification complete.
+
