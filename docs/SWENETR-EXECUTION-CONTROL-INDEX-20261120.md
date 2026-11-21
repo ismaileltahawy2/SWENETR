@@ -1242,3 +1242,13 @@ No schema or application code was changed for this finding. Do not describe rest
 - Split the comment and declaration into actual source lines in commit `71a3885b3cf0adacf2168462060f018d336324c6`.
 - Exact-head CircleCI for `71a3885b3cf0adacf2168462060f018d336324c6` is pending at this entry. The corrected test remains unverified until this exact SHA completes successfully.
 - This correction does not add populated route/evidence fixtures. The prototype still covers an empty migration-created graph and schema/DDL round-tripping only. Do not claim populated data preservation, settlement-guard execution, or restock-epoch renewal acceptance.
+
+
+## 105. Populated stockout route evidence rebuild regression (2026-11-21)
+
+- Added a populated child-first DDL rebuild regression in `tests/stockout-referral-routes-migration.test.ts`.
+- The fixture persists a legacy route, normalized chain, hop, compatibility link, order intent, fulfilled order, commission allocation, route-fulfillment evidence, immutable order snapshot, ordered snapshot-hop row, and order-fulfillment evidence before rebuilding the ten-table dependency group.
+- The test captures each table's rows and DDL plus explicit index/trigger SQL, drops the graph child-first, recreates tables parent-first, restores rows and schema objects, and checks row equality and `PRAGMA foreign_key_check`.
+- Exact code/test commit: `b4bbd8ae35c7c9dc8d7609e8b76f96dce2cf9d68`; CircleCI `ci/circleci: verify` reported success for this exact SHA.
+- Scope limit: the fixture does not populate `stockout_horizontal_entitlements` or its linked reward rows. It therefore proves preservation for the populated route/order/fulfillment evidence subset only; it does not yet prove entitlement/reward preservation, settlement guard execution after rebuild, or epoch-renewal migration acceptance.
+- No production migration, API behavior, hosted D1, merge, deployment, payout, or financial operation was changed or performed.
