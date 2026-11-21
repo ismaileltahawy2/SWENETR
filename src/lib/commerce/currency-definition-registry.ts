@@ -315,7 +315,8 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     assertSequence(row.sequence, "release event sequence");
     assertReleaseId(row.releaseId);
     if (!releaseIds.has(row.releaseId)) throw new TypeError("release event references an unknown release");
-    if (!["submitted", "review_approved", "review_rejected", "suspended", "retired"].includes(String(row.eventType))) {
+    const releaseEventTypes = ["submitted", "review_approved", "review_rejected", "suspended", "retired"];
+    if (typeof row.eventType !== "string" || !releaseEventTypes.includes(row.eventType)) {
       throw new TypeError("release event type is unsupported");
     }
     return row as CurrencyRegistryReleaseEvent;
