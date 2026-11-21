@@ -742,3 +742,40 @@ The corrected CircleCI config commit is `7380c101df9d3933dcb9c5a28387f33fd68c4cf
 GitHub PR #77 currently points to head `d83845b5b369e8a723b37478861092bd9039b647`. The combined commit status for that exact SHA reports `ci/circleci: verify = success` (job: https://app.circleci.com/workflow/cc397c04-fb67-4e07-a9d7-a5e8d9aae68d/job/724197b4-712a-478f-920e-73805ce83171). This is the first exact-head success recorded after the ISO artifact-adapter invocation correction and the subsequent PDSE schema/test updates. It validates the configured CircleCI verify workflow on this head; it does not establish official SIX response provenance, commercial redistribution rights, registry persistence/owner authorization, or a production currency release.
 
 PR #77 remains Draft and unmerged. No release, deployment or production data change is authorized.
+
+
+## 34. Storefront, merchant and owner currency read-side reconciliation
+
+The current read-side chain was re-fetched at the exact branch head and checked from API/query DTO through formatter to rendered route:
+
+### Public storefront
+
+- `listProducts` delegates to the public catalog query; `src/lib/commerce/catalog-queries.ts` selects product `price_minor`, `currency` and `currency_minor_digits` from active products.
+- `src/routes/index.tsx` uses the shared `formatMinorCurrency` helper for both the product card (lines 752–755) and selected-product order modal (lines 987–990). Unknown/null precision renders an explicit “price unavailable — currency precision unknown” state; no two-digit fallback is applied.
+- This is display of the merchant's stored product price. It does not add the SWENETR commission or perform FX conversion.
+
+### Merchant dashboard
+
+- The authenticated `getMerchantDashboard` endpoint delegates to `getMerchantDashboardReadModel`; product and order DTOs return the stored precision snapshot.
+- The read model accumulates completed sales as exact decimal-text minor units and groups by `(currency, currency_minor_digits)`; the UI renders each group with `formatMinorCurrencyExact` (dashboard lines 573–575). Product inventory, referral candidates and order totals use the same stored precision and fail closed to an explicit unknown-precision label.
+- The decision calculator is a separate explicitly EGP-labelled scenario, not a persisted multi-currency report. Its local `money` helper assumes 2 digits only within that EGP-only hypothetical calculator; it is not used to render stored product/order/ledger data.
+
+### Owner/developer ledger
+
+- `getOwnerBudgetSurplusLedger` is first-primary and owner-authorized. It joins each Budget Surplus entry to its originating allocation/order and obtains `currency_minor_digits` from that order; lifetime totals are accumulated from decimal text by `(currency, bucket_key, currency_minor_digits)`.
+- `src/routes/developer.tsx` displays the precision column and formats totals/detail rows using the shared formatter. Missing precision is explicitly labelled unknown. TAHAWY entries remain exact decimal text and are not passed through the live-currency formatter.
+
+### Shared formatter and precision authority boundary
+
+- `formatMinorCurrency` / `formatMinorCurrencyExact` accept only integer minor-unit values with explicit 0..4 digits and a three-letter currency code; invalid/null precision returns null. BigInt handles exact integer amounts; Intl is used only for locale/currency presentation and localized digits/symbols.
+- `getCurrencyMinorDigits` in `currency-minor-units.ts` obtains digits from the runtime ICU/Intl currency registry. It is not a versioned SWENETR currency-definition registry and cannot supply a release ID. It must not be treated as the future authoritative source for newly admitted transaction currencies.
+
+### Concrete remaining limitation
+
+None of the inspected product/order/merchant-sales/owner-surplus read DTOs exposes `currency_definition_release_id`; the current merchant and owner aggregate keys therefore use currency plus numeric precision (and bucket for owner totals). This is consistent with the current schema, which has no persisted release identity. Once release IDs are introduced, every source row and aggregate must carry and group by the exact release ID as well; equal currency codes and digit counts from different definition releases must not be merged. No read model may infer a release ID from ISO code, precision digits, Intl/ICU or an FX rate snapshot.
+
+### FX display consumer status
+
+The `createOrderReportingConversion` API action delegates to the immutable conversion writer, but the inspected storefront, merchant dashboard and owner/developer routes do not render an FX conversion result. Therefore the FX UI consumer mapping remains open; the presence of a conversion API is not evidence of an active UI consumer. The current product-price displays are not FX comparisons. Commission reports remain outside FX conversion, and the settlement conversion guard remains unchanged.
+
+No route or financial writer was changed in this read-side review. The PDSE P0-A read-display flow already contains the core storefront, merchant and owner chain; its release-ID gap and rendered-route integration-test gap remain explicit. The FX reporting flow's UI gap remains open.
