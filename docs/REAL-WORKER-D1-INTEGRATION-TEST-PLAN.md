@@ -154,3 +154,9 @@ Any new or revised integration fixture must derive expected values from the curr
 **Safety:** the trigger alteration and epoch mutation occur only in the fresh temporary D1 created by this test invocation. The exact route facts and trigger are restored before the test proceeds. A positive-stock receiver precondition is asserted before either mismatch request so unrelated stockout rejection cannot create a false positive. No production migration or schema change is introduced. No remote/preview D1 is accessed.
 
 **Verification:** CircleCI `ci/circleci: verify` was pending for the branch head when this section was written. Do not treat these Worker cases as passed until the exact branch HEAD containing both regressions reports success. The local harness remains the supported acceptance layer; hosted D1/production behavior remains unverified.
+
+### Association evidence reviewer boundary — 2026-11-21
+
+The same isolated Worker/RPC harness now inserts a disposable duplicate-candidate evidence row linking two existing test canonical identities and calls `getCanonicalIdentityAssociationLedgerEvidence` through the real GET transport. It verifies: unauthenticated denial; ordinary merchant denial without active reviewer delegation; configured admin denial when the requested canonical identity is not a member of the candidate pair; and configured admin success for the exact candidate/identity pair with the PII-exclusion, monetary-unit separation and correction-ledger-scope metadata present. The response must include allocation-grain `live_pool_snapshot` evidence.
+
+All candidate and ledger rows belong to the fresh disposable local D1 test database. The test does not merge identities, mutate products/orders, or perform any settlement. Exact-head CI remains the verification gate.
