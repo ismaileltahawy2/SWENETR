@@ -3574,3 +3574,23 @@ Direct inspection of `src/lib/api/commerce.functions.ts` establishes these activ
 ### Consequence for coordinated migration design
 
 The order is the current precision source for the active commerce path, but it is not yet a release-proven source. A complete migration must make the product/order tuple authoritative first, then either copy or provably inherit it through commission allocation, Association, reserves, referral/transaction referral, Budget Surplus, TAHAWY and every readback. It must not resolve a new active release at fulfillment, settlement, claim, or dashboard-read time for an old order. Existing commission policy and the 2.5% rate are outside this change and remain untouched.
+
+
+## Read-model and UI formatter trace — 2026-11-21
+
+Direct inspection of the current dashboard and monetary helpers identifies these exact consumer boundaries:
+
+- `exact-minor-totals.ts` aggregates Budget Surplus-style rows using `(currency, bucket_key, currency_minor_digits)` and other monetary totals using `(currency, currency_minor_digits)`. The use of `BigInt` for exact accumulation is correct for integer preservation, but the grouping key is incomplete once more than one definition release exists.
+- `merchant-dashboard-queries.ts` returns sales grouped by currency and precision. It must expose release identity and verification state in both SQL grouping and result DTO; changing only the formatter would leave merged totals.
+- `dashboard.tsx` keys displayed sales by currency plus precision and formats values with `formatMinorCurrencyExact`. The key and money formatter currently have no release ID. This is a presentation reflection of the upstream aggregation gap, not an independent source of truth.
+- `format-minor-currency.ts` accepts an amount, currency and precision and uses `Intl.NumberFormat` for display. It does not resolve or validate an immutable definition release. It should remain a presentation formatter only; callers must provide a verified context or an explicit legacy-unknown display state.
+- `orders.tsx` formats order unit price and total from saved currency/precision. Its displayed snapshot currently cannot expose whether the tuple is release-verified because the order schema has no release ID.
+- Product/dashboard and order views already show an unavailable/unknown precision message when precision is NULL. The release-aware equivalent must distinguish known precision with unknown release from a fully verified tuple; do not conflate these states.
+
+### Read-model acceptance criteria
+
+1. SQL sums/grouping, TypeScript aggregation helpers, DTO contracts, UI React keys and exports all include the same release identity.
+2. Equal currency and precision with different release IDs are separate rows/totals.
+3. A NULL release ID is surfaced as `legacy_unknown`, even when code and digits are known; it is never merged with a verified release group.
+4. Formatters do not choose precision or release identity. They format only a validated caller-supplied tuple; unknown provenance is labelled rather than silently upgraded.
+5. Exact BigInt accumulation, safe-integer output behavior, current locale display, and all existing commission/accounting totals remain unchanged.
