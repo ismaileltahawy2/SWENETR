@@ -853,3 +853,28 @@ The consolidated migration-to-endpoint/acceptance map is in Section 6 of `SWENET
 - Matrix migration-linkage update: `2cda414278436213ad0ca5cae810872845863eee`.
 - Static SQL inspection only; no migration replay, local D1, hosted D1, or runtime test was performed.
 - No product merge, listing reassignment, financial backfill, reserve movement, payout, or deployment was performed.
+
+
+## 70. Architecture decision index established — 2026-11-21
+
+Created `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` (SWN-GOV-ADR-001). It distinguishes:
+- explicit owner-approved decisions;
+- designed architecture baselines that still require owner review before contract freeze;
+- unresolved decisions that must not be inferred or implemented;
+- superseded historical rules; and
+- blocked/not-authorized implementation or activation.
+
+The index preserves the official 2026-10-01 milestone, 2.5% gross-sale commission and 50/20/20/10 split, separate financial books, TAHAWY restrictions and explicit no-public-release guard. It records unresolved choices for business membership, supplier operating model, multi-seller orders, Route/Fulfillment aggregate boundaries, retention and in-flight revocation semantics.
+
+Linked from:
+- `docs/ARCHITECTURE-EXECUTION-ORDER.md`
+- `docs/SWENETR-MASTER-PLAN.md`
+- `docs/EXECUTION-REGISTER.md`
+
+Commit SHAs:
+- Decision index: `cca543f0ecc5eebe1b4978d6a6847d46b611810c`.
+- Architecture execution plan link: `e93d16369a1e6dfe063e927a0c72ca56d9f888e0`.
+- Master plan link: `bba85c24db73579b180ecc9d7008496fc37ee0e1`.
+- Execution register link: `45b64d26b370e246cc86deae5a0a9965f60ee524`.
+
+This is a governance consolidation only. It does not approve the baseline contracts, resolve open owner decisions, or authorize code, schema, financial, AI execution, deployment or release changes.
