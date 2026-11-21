@@ -113,6 +113,8 @@ The key safety boundary in this schema family is that duplicate adjudication/dis
 
 ### Identity-review administration UI implementation — 2026-11-21
 
+**Verification update:** CircleCI `ci/circleci: verify` passed on exact PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`. The route is therefore CI-verified on that SHA. Hosted D1 migration replay, production deployment, live account-role interaction and browser acceptance remain unverified.
+
 Added the file-based route `src/routes/admin.product-identity-review.tsx` at `/admin/product-identity-review`. It connects the existing candidate, reviewer authorization, adjudication, disposition, impact-queue and Association evidence APIs. It also adds an owner-admin-only latest reviewer authorization roster read model (`getCanonicalIdentityReviewerRoster`) sourced from append-only grant/revoke events, and links the route from the AI task center and approval page.
 
 Regression source: `tests/admin-product-identity-review-route.test.ts`. The page gates candidate intake, reviewer grants and roster behind the owner-only lifecycle/read authorization response; independent reviewer actions remain protected by server-side endpoint checks. Grant/adjudication retries retain their caller idempotency key after ambiguous acknowledgements. Association evidence is bounded and explicitly labeled as gross source evidence, not a settlement balance.
