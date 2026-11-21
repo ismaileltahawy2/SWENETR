@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   adjudicateCanonicalProductIdentityDuplicate,
   getCanonicalIdentityAssociationLedgerEvidence,
+  getCanonicalIdentityReviewerRoster,
   getCanonicalProductIdentityDuplicateImpactQueue,
   getCanonicalProductIdentityLifecycle,
   recordCanonicalIdentityDuplicateDisposition,
@@ -20,10 +21,13 @@ type ImpactResult = Awaited<ReturnType<typeof getCanonicalProductIdentityDuplica
 type Impact = Extract<ImpactResult, { ok: true }>;
 type EvidenceResult = Awaited<ReturnType<typeof getCanonicalIdentityAssociationLedgerEvidence>>;
 type Evidence = Extract<EvidenceResult, { ok: true }>;
+type ReviewerRosterResult = Awaited<ReturnType<typeof getCanonicalIdentityReviewerRoster>>;
+type ReviewerRoster = Extract<ReviewerRosterResult, { ok: true }>;
 
 function AdminProductIdentityReviewPage() {
   const [lifecycle, setLifecycle] = useState<Lifecycle | null>(null);
   const [impact, setImpact] = useState<Impact | null>(null);
+  const [reviewerRoster, setReviewerRoster] = useState<ReviewerRoster | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
   const [evidenceIdentityId, setEvidenceIdentityId] = useState("");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
@@ -45,12 +49,14 @@ function AdminProductIdentityReviewPage() {
   const refresh = useCallback(async () => {
     setMessage("جارٍ تحديث سجل الهوية وقائمة الحالات…");
     try {
-      const [lifecycleResult, impactResult] = await Promise.all([
+      const [lifecycleResult, impactResult, reviewerResult] = await Promise.all([
         getCanonicalProductIdentityLifecycle(),
         getCanonicalProductIdentityDuplicateImpactQueue(),
+        getCanonicalIdentityReviewerRoster(),
       ]);
       setLifecycle(lifecycleResult.ok ? lifecycleResult : null);
       setImpact(impactResult.ok ? impactResult : null);
+      setReviewerRoster(reviewerResult.ok ? reviewerResult : null);
       if (impactResult.ok) {
         setSelectedCandidateId((current) =>
           current && impactResult.rows.some((row) => row.candidate_id === current)
@@ -276,6 +282,28 @@ function AdminProductIdentityReviewPage() {
               <textarea value={reviewerReason} onChange={(event) => { setReviewerReason(event.target.value); setReviewerKey(null); }} minLength={10} maxLength={1000} rows={3} style={fieldStyle} />
             </label>
             <button type="button" disabled={busy || !reviewerUserId.trim() || reviewerReason.trim().length < 10} onClick={() => void changeReviewerAuthorization()}>تسجيل حدث الصلاحية</button>
+          </section>
+        )}
+
+        {reviewerRoster && (
+          <section style={panelStyle}>
+            <h2>سجل صلاحيات المراجعين</h2>
+            <p>آخر حدث محفوظ لكل حساب؛ المنح والإلغاء محفوظان كسجل تاريخي غير قابل للتعديل.</p>
+            {reviewerRoster.rows.length === 0 ? <p>لم تُسجل صلاحيات مراجعين بعد.</p> : (
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 680 }}>
+                  <thead><tr>{["الحساب","الحالة الحالية","السبب","آخر تحديث"].map((label) => <th key={label} scope="col" style={{ textAlign: "right", padding: 8 }}>{label}</th>)}</tr></thead>
+                  <tbody>{reviewerRoster.rows.map((reviewer) => (
+                    <tr key={reviewer.reviewer_user_id}>
+                      <td style={{ padding: 8, borderTop: "1px solid currentColor" }}>{reviewer.reviewer_user_id}</td>
+                      <td style={{ padding: 8, borderTop: "1px solid currentColor" }}>{reviewer.action === "grant" ? "مفوّض" : "ملغاة"}</td>
+                      <td style={{ padding: 8, borderTop: "1px solid currentColor" }}>{reviewer.reason}</td>
+                      <td style={{ padding: 8, borderTop: "1px solid currentColor" }}>{new Date(reviewer.created_at).toLocaleString("ar-EG")}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
           </section>
         )}
 
