@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   TAHAWY_PER_MINOR_UNIT,
-  calculateCommissionTahawy,
   calculateCurrentCommissionTahawy,
   minorUnitsToTahawy,
   settleTahawy,
@@ -15,19 +14,6 @@ describe("TAHAWY commission arithmetic", () => {
     expect(minorUnitsToTahawy(1n)).toBe(100_000_000n);
     expect(minorUnitsToTahawy(0n)).toBe(0n);
     expect(() => minorUnitsToTahawy(-1n)).toThrow(RangeError);
-  });
-
-  test("retains the deprecated 1% TAHAWY calculation for historical compatibility only", () => {
-    // EGP 1,000 = 100,000 piastres; 1% = 1,000 piastres.
-    const commission = calculateCommissionTahawy(100_000n);
-    expect(commission).toBe(1_000n * TAHAWY_PER_MINOR_UNIT);
-    expect(splitCommissionTahawy(commission)).toMatchObject({
-      commissionTahawy: 100_000_000_000n,
-      projectTahawy: 50_000_000_000n,
-      referralTreeTahawy: 20_000_000_000n,
-      transactionReferralTahawy: 20_000_000_000n,
-      associationTahawy: 10_000_000_000n,
-    });
   });
 
   test("calculates the owner-approved 2.5% rate exactly in TAHAWY", () => {
@@ -58,11 +44,11 @@ describe("TAHAWY commission arithmetic", () => {
 
   test("conserves TAHAWY for many sale amounts and rejects negative values", () => {
     for (let grossMinor = 0n; grossMinor <= 10_000n; grossMinor += 1n) {
-      const commission = calculateCommissionTahawy(grossMinor);
+      const commission = calculateCurrentCommissionTahawy(grossMinor);
       const split = splitCommissionTahawy(commission);
       expect(split.projectTahawy + split.referralTreeTahawy + split.transactionReferralTahawy + split.associationTahawy).toBe(commission);
     }
-    expect(() => calculateCommissionTahawy(-1n)).toThrow(RangeError);
+    expect(() => calculateCurrentCommissionTahawy(-1n)).toThrow(RangeError);
     expect(() => splitCommissionTahawy(-1n)).toThrow(RangeError);
     expect(() => settleTahawy(-1n)).toThrow(RangeError);
   });
