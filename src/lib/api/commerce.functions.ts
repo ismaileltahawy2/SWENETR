@@ -6,6 +6,7 @@ import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, dist
 import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { aggregateBudgetSurplusMinorTotals } from "../commerce/exact-minor-totals";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
@@ -2008,15 +2009,17 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     currency: string; currency_minor_digits: number | null; reason: string;
     idempotency_key: string; created_at: string;
   }>();
-  const totals = await db.prepare(
+  const totalSourceRows = await db.prepare(
     `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
-            SUM(e.amount_minor) AS amount_minor,COUNT(*) AS entries
+            CAST(e.amount_minor AS TEXT) AS amount_minor_text
      FROM budget_surplus_entries e
      JOIN commission_allocations a ON a.id=e.allocation_id
      JOIN orders o ON o.id=a.order_id
-     GROUP BY e.currency,e.bucket_key,o.currency_minor_digits
-     ORDER BY e.currency,e.bucket_key,o.currency_minor_digits`
-  ).all<{currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;entries:number}>();
+     ORDER BY e.currency,e.bucket_key,o.currency_minor_digits,e.id`
+  ).all<{
+    currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor_text:string;
+  }>();
+  const totals = aggregateBudgetSurplusMinorTotals(totalSourceRows.results ?? []);
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -2040,7 +2043,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   return {
     ok: true as const,
     entries: rows.results ?? [],
-    totals: totals.results ?? [],
+    totals,
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     projectShareException: projectSharePolicy
