@@ -1824,3 +1824,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Result: post-restock API eligibility can conflict with D1 admission. This is documented as an unresolved database-boundary gap; it is not reported as a reproduced hosted-D1 failure.
 - Evidence blobs: API acf25cc3d7aa6186d7aa1574d55b2f0f3426a91c; migrations 0108 28d2269a9e87a42cb5f46a650054216fddedaff8, 0109 3e26154e77bf21da03765bcef29db3895808a55a, 0147 8522fb9161f5966833c9e1af15a8a6e5f81e7cdd, 0173 97365bb4241bd0cfaec996c8ef624900fd49a5d7, 0174 b063208608067a0a0b2c1a6334e7cff4903f7f95.
 - Next: prepare a forward-only, history-preserving migration and SQLite migration-chain regressions before claiming end-to-end restock renewal. No D1 replay, merge or deployment.
+
+
+### Populated stockout route evidence rebuild regression — 2026-11-21
+- Added a real populated fixture spanning legacy route → normalized chain/hop → compatibility link → order intent → fulfilled order/allocation → route fulfillment evidence → immutable order snapshot/snapshot hop → order fulfillment evidence.
+- Rebuild regression captures rows, table DDL, explicit indexes and triggers; drops the ten-table graph child-first; recreates parent-first; restores rows/schema objects; and verifies exact row equality plus an empty foreign-key check.
+- Exact code/test SHA: `b4bbd8ae35c7c9dc8d7609e8b76f96dce2cf9d68`; CircleCI verify succeeded on that exact SHA.
+- Entitlements/reward rows remain unpopulated in this fixture; post-rebuild settlement-guard execution and restock-epoch renewal are not established. This is a populated evidence-preservation regression, not production migration acceptance.
+- No hosted D1, merge, deployment, payout, or financial operation.
