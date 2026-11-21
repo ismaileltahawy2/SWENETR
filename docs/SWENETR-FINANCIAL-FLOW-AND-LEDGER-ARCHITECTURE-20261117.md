@@ -103,7 +103,7 @@ It uses integer minor units, largest-remainder apportionment and a fixed tie ord
 | TAHAWY Budget Surplus | `budget_surplus_tahawy_entries` | Exact precision remainder/unearned entry | Ordinary Budget Surplus cash or user wallet |
 | Cash Budget Surplus | `budget_surplus_entries` | Confirmed unearned cash commission/remainder with reason | User wallet or beneficiary payable |
 | TAHAWY aggregation book | `tahawy_aggregation_book_entries` | Account-scoped source claim/reversal evidence | SWENETR issuance or fiat settlement |
-| Historical rate restatement preview | `commission_rate_restatement_*` tables/views | Read-only/append-only preview of 1% historical source to 2.5% target | Buyer receivable, collection or cash |
+| Historical rate restatement preview | `commission_rate_restatement_*` tables/views | Historical inert compatibility artifacts only; no current preview/restatement is due or to be created | Buyer receivable, collection or cash
 
 The exact schema/trigger owner must be preserved in every future migration. Do not collapse these ledgers for convenience.
 
@@ -158,16 +158,11 @@ The CBE official-rate provider and arithmetic helpers exist as isolated read-onl
 
 Permitted future scope is indicative display only, with explicit customer selection and freshness/source checks. Unsupported/stale quote falls back to the original merchant price. FX must not rewrite order currency/price snapshots or feed commissions, reports, TAHAWY, reserves, wallets or settlements.
 
-## 8. Retroactive 1% → 2.5% restatement
+## 8. Historical 1% → 2.5% restatement proposal — superseded 2026-11-21
 
-The approved rate change is retroactive as a policy decision, but the restatement design correctly separates:
-- immutable historical 1% source rows;
-- target 2.5% preview/delta;
-- aggregate referral source versus new tree/transaction target details;
-- buyer candidate receivable versus actual collected cash;
-- beneficiary distribution only when historical attribution is proven.
+The earlier retroactive-restatement proposal is withdrawn for the current project state. No qualifying sales/completed transactions have occurred and no commission has been collected, so no historical delta, buyer/project receivable, reserve, backdated beneficiary entitlement, or correction entry is due or authorized. The 2.5% rate is a forward launch-policy replacement only.
 
-Migration 0134 provides a preview schema/reconciliation layer; the restatement design explicitly does not authorize receivable posting, collection, payout or production data mutation. No historical amount may be recomputed from current product price or treated as cash received.
+Migration 0134 and the preview calculator/endpoints remain preserved as historical compatibility/audit artifacts; do not invoke them or create preview rows for this superseded scenario. This rate-only correction does not change the existing order, commission, referral, reserve, or ledger architecture.
 
 ## 9. Critical finance decision gates
 
@@ -179,7 +174,7 @@ Migration 0134 provides a preview schema/reconciliation layer; the restatement d
 | V3 activation | Conditional code exists; tracked non-test configs omit feature flag; isolated test config enables it | No activation without separate owner authorization and acceptance |
 | Referral settlement | V3 plan/owner preparation exists; reserve remains held | Design and approve a separate reward/reclassification executor, legal/accounting and acceptance |
 | TAHAWY compensation | Design specifies exact source-line return; no claim of production implementation | Complete schema/API/populated Worker/D1 tests before any activation |
-| Retroactive restatement | Preview exists; no receivable/collection writer | Require order-specific buyer terms evidence, legal review and separate authorization |
+| Historical restatement | Preview artifacts exist but are inert; no restatement is due or authorized | No action unless genuine qualifying historical sales are later evidenced and the owner separately reopens the decision |
 | FX display | CBE adapter exists; no active quote serving/storefront path established | Finish source/freshness/selection/UI gates; display-only |
 | Hosted D1 | No hosted D1 acceptance evidence | Use isolated, explicitly authorized staging; never production for destructive tests |
 
@@ -203,7 +198,7 @@ For a TAHAWY claim reversal, returned source-line legs plus still-active source 
 2. Map every commission/reserve/reward/TAHAWY table, trigger and writer to one owning context.
 3. Reconcile V2 live writer, V3 opt-in fulfillment, V3 plan/hold, and owner preparation into one current state diagram.
 4. Complete source-line compensation design and identify the exact source destination projections.
-5. Complete historical restatement preview reconciliation without receivable/collection.
+5. Keep historical restatement preview tooling inert; no preview reconciliation or financial entry is required for the current zero-sales project state.
 6. Trace finance read models and user-facing displays; keep held/planned/eligible/committed states distinct.
 7. Only after policy and migration gates, plan populated disposable-D1 and authenticated Worker/RPC acceptance. Hosted D1 and production remain separate.
 
