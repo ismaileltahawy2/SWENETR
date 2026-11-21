@@ -672,7 +672,7 @@ Implemented only on PR #78:
 - Migration commit: `38a3a71b9eb167c0aaea8c7980f7123d973bd0a1`.
 - Test commit: `7b7ef46bdeccf7af20eff7f856ee6a815777ef1d`.
 - Implementation note: `5aab871d1ca5c6ca223b375917865ada7414e877`.
-- Exact-head CircleCI for PR #78 is pending at the time of this entry; do not treat the new guard/test as verified until that SHA reports success.
+- Exact-head CircleCI `ci/circleci: verify` passed for PR #78 HEAD `5aab871d1ca5c6ca223b375917865ada7414e877`.
 - PR #77 execution-index HEAD `073041bd151f039d3f0ae22067a90db51c2f06fe` has CircleCI success.
 
 No branch integration, rebase, cherry-pick, merge, deployment, production migration, service-principal execution or financial operation was performed.
