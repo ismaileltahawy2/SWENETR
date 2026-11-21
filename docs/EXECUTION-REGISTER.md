@@ -7616,3 +7616,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Inspect the exact-head CircleCI verify result before marking this gate tested.
 - **Status:** CODED / RUNTIME NOT VERIFIED. The change is limited to the test harness; no application behavior, migration SQL, live ledger, reserve, wallet, balance, or production database was changed.
 - **Code commit:** `73e26a01df447a4af2d7e9fe89b4009be642a168`. Its combined GitHub status was observed as `ci/circleci: verify = pending` at the time of this entry.
+
+
+## 2026-11-21 — Exact-head CI acceptance for Association D1 guard assertions
+
+- [x] GitHub combined status for code commit `73e26a01df447a4af2d7e9fe89b4009be642a168`: `ci/circleci: verify = success`.
+- [x] GitHub combined status for documentation/inventory head `423695cb864013395ffd68038065aa2500bd2359`: `ci/circleci: verify = success`.
+- [x] Confirmed the branch's CircleCI `verify` job executes the complete `bun run test` suite and `bun run test:d1:local`; this branch also runs the Cloudflare Worker build, server-transport check, currency-precision runtime test, HTTP-RPC security test, and production bundle build.
+- **Status:** CI VERIFIED for the exact code commit and the recorded head. The D1 check is the local Wrangler emulator only; this does not establish hosted/production D1 state, production financial activation, payout, or deployment acceptance.
+- **CircleCI job:** https://app.circleci.com/workflow/3876463b-475a-45f5-8d0e-9254caac655d/job/5d04520c-0bdb-4299-8327-67a31053c307
