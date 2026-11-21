@@ -510,3 +510,38 @@ The canonical PDSE source evidence map and P0-A financial lineage map were expan
 A separate structural reconciliation was performed against the fetched JSON artifacts: 37 source-file records, 13 reciprocal layers, 9 P0-A flows, 62 nodes and 46 edges; no structural reference, source-file-set, layer-reciprocity or required migration-to-test-edge inconsistencies were found in that check. This is a model-side structural check, not a substitute for the repository's own Bun validators.
 
 The exact-head CircleCI result for `cd8e307` is successful (section 23). The newer map-expansion commit `ed85bb737c3c20878baf7bd3281da9c851558ecf` has its own CircleCI verification pending; do not transfer the prior success to this newer commit.
+
+
+## 25. Currency and FX migration lineage — current-head findings
+
+The FX and currency-related migration bodies `0018`, `0019`, `0021`, `0022`, `0023`, `0025`, `0027`, `0050`, `0052`, `0074`, `0170`, `0183` and `0184` were fetched and inspected.
+
+- `0018` creates immutable `exchange_rate_snapshots` and `currency_conversions`, with source/target currency, amount, minor digits, rate snapshot, rounding rule and conversion-rule version. Its triggers protect snapshot/conversion mutation and check conversion-to-rate consistency.
+- `0021` validates FX/gold timestamp ordering and same-currency identity-rate snapshots; `0022` rejects duplicate logical conversion identity and requires identity-rate evidence; `0023` admits only the supported conversion rule version.
+- `0019` creates gold-reference price/conversion snapshots as a valuation bridge. It is not proof of physical-gold settlement. `0025` enforces same-currency identity; `0027` caps gold timestamp precision at milliseconds.
+- `0050` validates only uppercase three-letter currency-code shape for product/order/allocation writes. It does not establish that a currency is supported by an authoritative definition registry.
+- `0052` blocks settlement-purpose FX conversion rows. `0169` independently blocks gold-reference settlement conversions. These remain fail-closed.
+- `0074` requires TAHAWY claim FX metadata to match the exact source currency, rate source and effective timestamp of the referenced rate snapshot.
+- `0170` caps FX timestamps at millisecond precision.
+- `0183` adds nullable immutable `source_minor_digits` to selected reward ledgers; historical rows remain NULL when their creation-time precision was not persisted.
+- `0184` adds nullable `currency_minor_digits` to products/orders and immutable precision snapshots. Its migration comments and guards explicitly leave non-EGP currencies NULL until a reviewed currency-definition registry can establish precision and release provenance. EGP backfill to 2 digits is based on the existing EGP-only product writer contract.
+
+### Confirmed gap, not an implementation request
+
+The current schema carries currency codes, some source/target minor-digit snapshots, exchange-rate snapshot IDs, conversion-rule versions and TAHAWY source-context fields. The reviewed migration set does **not** establish a persisted, authenticated currency-definition release ID from product creation through order snapshot, commission allocation, referral/Association reward, reserve/surplus, FX conversion and TAHAWY aggregation.
+
+The pure partial-reversal helper's `currencyDefinitionReleaseId` equality check is not a registry lookup or proof of trusted release membership. Do not infer a release identity from ISO code, minor digits, or an FX rate snapshot ID.
+
+### Migration and test harness evidence
+
+`scripts/test-d1-local.sh` was added to the source evidence map as a test-source record. It applies every checked-in migration twice to a fresh local-only D1 database, checks the local migration ledger contains every migration filename, and smoke-checks product/order precision columns and selected triggers. It is not a production database check and does not assert every FX/gold trigger body.
+
+## 26. P0-A FX lineage expansion
+
+The canonical source map now contains 49 file records, including 11 currency/FX migration records and the local D1 migration harness. The P0-A `P0A-FX-REPORTING-CONVERSION` flow now includes 17 nodes and 13 edges, mapping the reporting API/writer, FX and gold migration families, settlement fail-closed guard, TAHAWY FX snapshot consistency guard, and local D1 harness evidence.
+
+The flow retains explicit unverified gaps for independent source/target currency-definition release IDs and a verified FX UI consumer. Migration-to-harness edges are `partial_coverage`: the harness proves migration application and selected schema assertions, not every trigger's full semantics.
+
+A model-side structural check after the expansion found 49 source records, 9 flows, 74 nodes and 57 edges, with no source-set, layer-reciprocity, node-layer or edge-reference inconsistencies. The maps remain `audited_partial`; this structural check is not the repository Bun validator.
+
+The latest map commit is `e84a7b31cf98098d301fb2b67cbeb0554bc025f1`; its CircleCI result must be checked independently. Earlier success for `cd8e307` does not certify the expanded maps.
