@@ -7,6 +7,7 @@ registry release, seed a database, or decide which currencies SWENETR enables.
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import hashlib
 import json
 import re
@@ -50,6 +51,10 @@ def main() -> int:
         fail(f"unexpected root element: {root.tag!r}")
     publication_date = root.attrib.get("Pblshd")
     if not publication_date or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", publication_date):
+    try:
+        date.fromisoformat(publication_date)
+    except ValueError:
+        fail("publication date is not a valid calendar date")
         fail("missing or malformed ISO_4217 publication date")
     if args.expected_publication_date and publication_date != args.expected_publication_date:
         fail("publication date does not match the expected value")
