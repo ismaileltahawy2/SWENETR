@@ -491,7 +491,7 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 
 ## 18. Owner-approved feature — جمعية SWENETR Merchant Association Pool (2026-10-20)
 
-> **Current policy supersession (2026-11-12):** The 1% gross-sale commission and 50/40/10 split described in the historical bullets below are superseded. Current owner-approved policy is **2.5% of gross sale value**, split **50% project / 20% vertical referral tree / 20% transaction referral / 10% Association**. The buyer bears the commission separately from the merchant-listed price. The 2.5% policy was approved retroactively; however, historical ledger recalculation/compensating entries have **not** been executed and remain blocked pending a complete, reviewed, idempotent retroactive adjustment contract, source-time currency precision provenance, legal/accounting approval and explicit release authorization. Historical order snapshots remain immutable. Preserve the following 2026-10-20 text as a record of the former policy only; do not use its 1%/50-40-10 arithmetic for current calculations.
+> **Current policy supersession (2026-11-12):** The 1% gross-sale commission and 50/40/10 split described in the historical bullets below are superseded. Current owner-approved policy is **2.5% of gross sale value**, split **50% project / 20% vertical referral tree / 20% transaction referral / 10% Association**. The buyer bears the commission separately from the merchant-listed price. The owner clarified on 2026-11-21 that no sales or completed transactions have occurred. Accordingly, the 2.5% policy is prospective from public launch and applies from the first transaction; no retroactive ledger recalculation, buyer/project liability, compensating entry, or historical collection is required or authorized. Historical order snapshots remain immutable. Preserve the following 2026-10-20 text as a record of the former policy only; do not use its 1%/50-40-10 arithmetic for current calculations.
 
 
 - **Approved by owner at 2026-10-20 05:43:58 UTC.** Official split of the total 1% transaction commission: **50% SWENETR project / 40% valid referral-user share / 10% Merchant Association Pool**. This supersedes the previous 60/40 split for the commission policy going forward; it does not change the 1% gross-sale commission basis.
@@ -683,7 +683,7 @@ This section orders implementation by dependency and risk. It does not claim pla
 
 ### Layer 0 — Source of truth and invariant preservation (P0)
 1. Keep the master plan, execution register, error triage, and dated decision records aligned; retain older records as history while explicitly marking superseded rules.
-2. Preserve immutable historical order/commission source facts and the 2026-10-01 project milestone. The retroactive 2.5% policy applies to eligible historical transactions, but original rows are never rewritten; any approved correction must be a separately linked, append-only adjustment.
+2. Preserve immutable historical order/commission source facts and the 2026-10-01 project milestone. The 2.5% policy applies from public launch to the first and all subsequent eligible transactions. No historical sales exist to correct; do not create retrospective adjustments or liabilities.
 3. Keep CI results tied to exact commit SHAs; a pending check is not a pass and unit tests are not production acceptance.
 
 ### Layer 1 — Financial primitives and immutable source entitlements (P0)
@@ -803,7 +803,7 @@ The `packages/fnf` profile wallet/credits API is a separate FNF service billing 
 
 ## Commission policy supersession — 2026-11-12
 
-For current implementation, architecture, UI, reports, and new-order calculations, use only the 2.5% gross-sale commission and 50/20/20/10 allocation documented above and in the PDSE commission contracts. The dated 2026-10-20 1% / 50-40-10 material is retained solely as historical context. Retroactive approval is a policy decision, not proof that old rows have been rewritten: historical financial adjustment remains unimplemented and unauthorized for production execution until the separate retroactive adjustment acceptance and release gates pass.
+For current implementation, architecture, UI, reports, and order calculations, use only the 2.5% gross-sale commission and 50/20/20/10 allocation documented above. The dated 2026-10-20 1% / 50-40-10 material is retained solely as historical software/policy context. The owner confirms that no sales have occurred; apply 2.5% prospectively from public launch and do not create retroactive adjustments, buyer/project liabilities, or collections.
 
 
 ## 2026-11-12 — PDSE source-evidence and module-reachability stage
