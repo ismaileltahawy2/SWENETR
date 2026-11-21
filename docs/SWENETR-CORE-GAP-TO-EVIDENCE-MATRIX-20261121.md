@@ -111,6 +111,14 @@ The key safety boundary in this schema family is that duplicate adjudication/dis
 
 ### Current identity-review test-source mapping — 2026-11-21
 
+### Identity-review administration UI implementation — 2026-11-21
+
+Added the file-based route `src/routes/admin.product-identity-review.tsx` at `/admin/product-identity-review`. It connects the existing candidate, reviewer authorization, adjudication, disposition, impact-queue and Association evidence APIs. It also adds an owner-admin-only latest reviewer authorization roster read model (`getCanonicalIdentityReviewerRoster`) sourced from append-only grant/revoke events, and links the route from the AI task center and approval page.
+
+Regression source: `tests/admin-product-identity-review-route.test.ts`. The page gates candidate intake, reviewer grants and roster behind the owner-only lifecycle/read authorization response; independent reviewer actions remain protected by server-side endpoint checks. Grant/adjudication retries retain their caller idempotency key after ambiguous acknowledgements. Association evidence is bounded and explicitly labeled as gross source evidence, not a settlement balance.
+
+The route and test are authored but not yet CI-verified. Build-generated route registration, browser interaction, server transport and live D1 authorization remain unverified until the exact current HEAD passes CI and the runtime-specific acceptance suites.
+
 The following test-source coverage was confirmed by reading the current documentation-branch test files, not merely by filename inference:
 
 | Surface | Test source | Confirmed test-source themes |
