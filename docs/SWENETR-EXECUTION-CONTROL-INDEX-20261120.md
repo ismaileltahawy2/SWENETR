@@ -737,3 +737,16 @@ Added a PR #78 regression test for the existing delegation-revocation database g
 - Exact-head CircleCI status when recorded: pending; success is not claimed.
 - This is database guard regression coverage only. It does not create a dispatcher, atomic execution lease, revocation/dispatch serialization protocol, or financial execution path.
 - No merge, rebase, cherry-pick, deployment, production migration, correction execution, payout, reserve release or settlement was performed.
+
+
+## 61. Revocation-versus-dispatch race boundary — 2026-11-21
+
+Reviewed the current delegation persistence boundary for the time-of-check/time-of-use race between reading ai_active_delegation_grants and performing an external side effect. The current active-grant view correctly filters revoked/expired grants, inactive principals, stale parent versions and terminal task states, but a read from that view is not an execution lock and cannot by itself serialize a later external action against a concurrent revocation.
+
+Required invariant before any future dispatcher is enabled: an execution claim/lease must be acquired through a single database write transaction that revalidates the full ancestor grant chain, current principal status, task identity/version/state, expiry, revocation evidence, tenant, capability and resource scope. Revocation and claim acquisition must contend on the same serialized write boundary. A dispatcher must revalidate/consume the claim immediately before side effects, use a stable idempotency key for downstream operations, and fail closed on uncertain transaction/acknowledgement outcomes. The exact crash/recovery semantics and treatment of already-claimed work require a separately reviewed policy decision; this note does not silently choose whether revocation cancels an in-flight external action.
+
+Current state: no dispatcher, execution-lease schema, external side-effect adapter, or authenticated execute mode is implemented by this change set. No code path is authorized to infer execution permission from the active-grant view alone. This is an explicit safety boundary, not a completed execution feature.
+
+Verification snapshot: PR #78 exact HEAD a30a5021a938006b887ca25f0bc4c817930a60c4 has CircleCI ci/circleci: verify success. PR #77 exact HEAD df7fa0b8f1384cbd0f27891787f36ffaf3f218df has CircleCI success and GitHub reported mergeable=true at inspection. PR #78 remains mergeable=false. The documentation update itself requires a new exact-head CI check.
+
+No merge, rebase, cherry-pick, deployment, production migration, dispatcher activation, correction execution, payout, reserve release or settlement was performed.
