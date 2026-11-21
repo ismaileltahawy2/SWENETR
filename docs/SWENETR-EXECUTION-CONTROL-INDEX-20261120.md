@@ -1704,3 +1704,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Integrated this helper into the owner-only `getOwnerBudgetSurplusLedger` read path. Source rows are fetched in deterministic 500-row pages until exhaustion, avoiding silent truncation at D1 result limits. It remains read-only and primary-session/owner-authorized; no ledger writes, settlement, payout or policy changes.
 - Added `tests/exact-minor-totals.test.ts` and strengthened `tests/owner-financial-read-model-contract.test.ts` for grouped exact totals, values above Number.MAX_SAFE_INTEGER, invalid inputs, and removal of SQL SUM.
 - The initial exact aggregation implementation passed CircleCI on its then-current head; the later pagination correction requires separate exact-HEAD verification.
+
+
+## 74. Budget Surplus lifetime aggregation is paginated and exact — 2026-11-21
+
+- Corrected a completeness issue in the first exact-total implementation: D1 `.all()` without pagination could be subject to result-size limits and silently omit later ledger rows.
+- `getOwnerBudgetSurplusLedger` now fetches all matching source rows in deterministic 500-row pages (`LIMIT ? OFFSET ?`) until a short page is returned, then aggregates the full set with the BigInt helper. The visible recent-entry list remains intentionally capped at 500; the lifetime totals are not.
+- Strengthened the owner read-model contract test to require pagination and reject SQL `SUM(e.amount_minor)`. The helper separately tests grouping by currency/bucket/precision, exact totals beyond JS safe integer, and invalid values.
+- Exact HEAD `0a76fc7f86e300c5b6851e78e46f2c0d5a153e3a` passed CircleCI `ci/circleci: verify` at 2026-11-21T05:43:54Z.
+- No financial writes, settlement, payout, policy change, merge or deployment. PR #77 remains draft/open/unmerged.
