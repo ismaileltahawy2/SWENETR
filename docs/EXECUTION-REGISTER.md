@@ -1759,6 +1759,8 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 ## Canonical identity review workspace — 2026-11-21
 
+- Exact-HEAD verification: CircleCI `ci/circleci: verify` success on PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`; PR remained open and GitHub reported mergeable=true at the check. This is CI evidence only, not deployment or hosted D1 acceptance.
+
 - Added `/admin/product-identity-review` with lifecycle inventory, duplicate candidate intake, impact queue, independent adjudication, separate disposition, Association source-evidence inspection and owner-admin reviewer grant/revoke controls.
 - Added `getCanonicalIdentityReviewerRoster`, which exposes only the latest immutable grant/revoke event per reviewer account to the configured owner admin.
 - Linked the workspace from the AI task center and admin approval page.
