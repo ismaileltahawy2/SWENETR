@@ -2566,9 +2566,11 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، مطابق الهوية، وللتاجر 3 مبيعات مكتملة سابقة على الأقل من المنتج نفسه." };
     }
 
+    // The three-route ceiling applies within the current source restock epoch.
+    // A verified restock starts a new eligibility window without rewriting prior routes.
     const previous = await db.prepare(
-      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=?",
-    ).bind(origin.id).first<{count:number}>();
+      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=? AND source_restock_epoch=?",
+    ).bind(origin.id,origin.source_restock_epoch).first<{count:number}>();
     const attemptNo = (previous?.count ?? 0) + 1;
     if (attemptNo < 1 || attemptNo > 3) {
       return { ok: false as const, message: "تم بلوغ الحد الأقصى وهو 3 إحالات لهذا المنتج." };
