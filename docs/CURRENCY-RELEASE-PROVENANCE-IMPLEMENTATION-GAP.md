@@ -248,3 +248,12 @@ The project owner explicitly instructed repository inclusion of the raw List One
 Committed exact source bytes at `data/reference/iso-4217/list-one.xml` (47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 `1b8df1bec436592b955286d4e39c72518be9e444`; embedded publication date `2026-09-17`). The Git blob SHA-1 matches a recomputation over the original uploaded bytes, confirming byte-for-byte preservation. This closes the project artifact-availability and exact-byte-preservation gaps for the supplied snapshot. It does not independently authenticate the acquisition channel; the official-site provenance is recorded as owner-attested.
 
 The previous project-level no-vendoring disposition is superseded by this explicit owner authorization. Registry release, seed, migration, and runtime activation remain separate technical gates; no production registry or financial behavior changed in this commit.
+
+
+## 2026-11-21 — owner-authorized raw artifact inclusion
+
+The project owner explicitly authorized and accepted legal responsibility for adding the supplied raw List One XML to the SWENETR repository, stating that it was downloaded from the specialist official site, freely available, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact source bytes are now committed at `data/reference/iso-4217/list-one.xml`; see `data/reference/iso-4217/README.md` for the owner's statement and integrity identifiers.
+
+This supersedes earlier project-level no-vendoring dispositions. Historical licensing-risk analysis remains as dated evidence, not as a continuing project prohibition. This records the owner's authorization and is not an independent legal opinion or a representation that SIX separately licensed SWENETR. No further repetitive licensing inquiry is a prerequisite to retaining or using this owner-authorized artifact within the project unless contradictory new evidence appears.
+
+The technical release gate remains: deterministic XML parsing, classification/exclusion, canonical normalization, immutable release schema, complete source-time tuple propagation, read-model adoption, migration compatibility, and explicit owner activation. No registry release, production seed, currency enablement, or runtime behavior is implied by raw-file inclusion.
