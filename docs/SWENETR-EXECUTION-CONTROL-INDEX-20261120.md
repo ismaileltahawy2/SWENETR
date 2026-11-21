@@ -750,3 +750,13 @@ Current state: no dispatcher, execution-lease schema, external side-effect adapt
 Verification snapshot: PR #78 exact HEAD a30a5021a938006b887ca25f0bc4c817930a60c4 has CircleCI ci/circleci: verify success. PR #77 exact HEAD df7fa0b8f1384cbd0f27891787f36ffaf3f218df has CircleCI success and GitHub reported mergeable=true at inspection. PR #78 remains mergeable=false. The documentation update itself requires a new exact-head CI check.
 
 No merge, rebase, cherry-pick, deployment, production migration, dispatcher activation, correction execution, payout, reserve release or settlement was performed.
+
+
+## 62. Delegated-principal revocation regression — 2026-11-21
+
+Added PR #78 regression coverage for revoking the workload principal at a nested delegation edge. The test builds a valid root and nested grant, confirms both are active, then appends a terminal revoked status event for the nested delegate principal. The active-grant view must retain the still-valid ancestor grant while excluding the nested grant. This verifies revocation is applied at the affected delegation edge without deleting historical grants or incorrectly removing an unaffected ancestor.
+
+- Test commit on PR #78: ec21994d98d46d41bee28e0307a76e7c0fbe1428.
+- Exact-head CircleCI status is pending until checked; no test pass is claimed in this entry.
+- No dispatcher, execution lease, authenticated execute mode or external side-effect capability is introduced.
+- No merge, deployment, production migration, correction execution, payout, reserve release or settlement was performed.
