@@ -300,3 +300,17 @@ The current-head implementation was checked against the approved two-stage verti
 - The terminal-executor test uses an empty horizontal-eligible cohort while still allocating the vertical pool to source merchants. This provides source-level evidence that the horizontal three-entitlement eligibility list is not reused as the vertical cohort.
 
 **Assessment:** Source and test definitions are aligned with the approved rule. This is a static source/test review only; the tests were not executed in this pass, and no claim is made that the latest branch CI has verified this implementation. No code change was required for this specific decision in this pass.
+
+
+## 14. Currency / FX read-side writer boundary
+
+The current-head FX writer and tests were rechecked as part of the ownership review.
+
+- `src/lib/commerce/currency-conversion-writer.ts` persists immutable conversions only for `reporting` or `comparison`; it rejects `settlement` at runtime and currently requires a fulfilled order as the source snapshot.
+- The writer verifies source amount, source currency and source minor digits against the fulfilled order row; it verifies the stored exchange-rate snapshot pair; it validates idempotent retries by exact immutable identity and re-reads after ambiguous insert acknowledgement.
+- Source precision comes from the order snapshot. Target precision still comes from `getCurrencyMinorDigits` in `src/lib/commerce/currency-minor-units.ts`, which derives metadata from runtime `Intl.supportedValuesOf("currency")` / `Intl.NumberFormat`.
+- `src/lib/commerce/format-minor-currency.ts` is a presentation formatter; it must not become the authority for source precision or currency release identity.
+- Relevant test source exists in `tests/currency-conversion-writer.test.ts` and `tests/currency-conversion-idempotency-sqlite.test.ts`: exact retry, concurrent conflict, lost acknowledgement/readback, source precision mismatch, target precision mismatch, immutable rate snapshot, reporting-vs-settlement purpose, and no-replace behavior.
+- These tests were not executed in this review. The source shows strong immutability/idempotency boundaries, but does not close the missing `currency_release_id` lineage from product/order to allocation, reward, reserve, FX and TAHAWY/read-model rows.
+
+**Decision boundary:** keep this FX writer reporting/comparison-only. Do not enable settlement conversion, do not infer release identity from ISO currency code or minor digits, and do not replace runtime target precision until immutable release storage, activation authorization/writer, and end-to-end lineage propagation are implemented and verified together.
