@@ -49,7 +49,7 @@ def main() -> int:
     if root.tag != "ISO_4217":
         fail(f"unexpected root element: {root.tag!r}")
     publication_date = root.attrib.get("Pblshd")
-    if not publication_date or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", publication_date):
+    if not publication_date or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", publication_date):
         fail("missing or malformed ISO_4217 publication date")
     if args.expected_publication_date and publication_date != args.expected_publication_date:
         fail("publication date does not match the expected value")
@@ -91,10 +91,12 @@ def main() -> int:
             definitions[code].add((numeric, minor_units, is_fund))
         if numeric and not NUMERIC_CODE.fullmatch(numeric):
             fail(f"row {index} has malformed numeric code {numeric!r}")
-        if minor_units and minor_units != "N.A." and not re.fullmatch(r"\\d+", minor_units):
+        if minor_units and minor_units != "N.A." and not re.fullmatch(r"\d+", minor_units):
             fail(f"row {index} has malformed minor-unit value {minor_units!r}")
 
         reason = None
+        if not currency_name:
+            reason = "missing_currency_name"
         if not code or not numeric:
             reason = "missing_currency_or_numeric_code"
         elif is_fund:
