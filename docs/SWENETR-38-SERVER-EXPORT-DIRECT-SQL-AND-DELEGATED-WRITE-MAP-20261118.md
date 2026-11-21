@@ -127,11 +127,22 @@ This pass inspected the current branch source for the two high-impact delegated 
 
 **Test source:** `tests/product-inventory-restock-events.test.ts` (blob `7beda7d6ade8499c1032009aa27a872edfc7be8d`) replays the full migration chain and covers epoch start/increment, shared identity epoch across duplicate listings, caller-forged stock/epoch rejection, immutable append-only events, idempotency-key uniqueness, and separation from order cancellation/restoration.
 
-### 7.3 Remaining helper-closure sequence
+### 7.3 Customer and merchant read-model source trace
 
-1. Inspect `persistCurrencyConversion` and its order-bound caller: source snapshot ownership, reporting/comparison-only purpose, integer range, precision provenance, uniqueness and ambiguous insert readback. The current source pass observed that it accepts only fulfilled-order references and rejects settlement purpose; target precision remains runtime-derived pending the currency-definition release gate.
-2. Trace the AI approval delegated writer and every authorization/consumption helper, including task binding, one-time consumption, revocation and audit evidence.
-3. Close read-model query adapters and DTO field-purpose/tenant mapping for customer orders/timeline, merchant dashboard, public projections, notifications and AI operations.
+**Sources:** `src/lib/commerce/customer-order-queries.ts` (blob `adb3d4b10a513927020f7482cff5add6c54b01bf`) and `src/lib/commerce/merchant-dashboard-queries.ts` (blob `3b744c4676d7bf47ba2618e993e45e261a804d42`).
+
+- Customer order history requires a non-empty customer ID, repeats `orders.customer_user_id = ?` in SQL, returns a bounded newest-first projection with persisted currency precision, and excludes customer phone/delivery address. Customer timeline repeats both customer and order ownership and exposes only `created/accepted/fulfilled/cancelled`; internal notes and financial/guard event types are excluded.
+- Merchant dashboard queries require a non-empty merchant ID and scope product, order, KPI and currency-grouped sales queries to that merchant. The order projection intentionally includes customer name only; phone and delivery address are not selected. Order timeline repeats merchant + order ownership and uses the same customer-visible lifecycle event whitelist.
+- Fulfilled sales are grouped by currency and `currency_minor_digits`, not collapsed into one cross-currency scalar. The aggregate still lacks immutable currency-definition release identity; that remains G-06 and must not be inferred from the numeric precision snapshot.
+- Product dashboard projection exposes latest restock epoch/event/time at merchant + canonical identity grain, with unlinked listings scoped to their own product ID. This is a read model only; restock event insertion and stock mutation remain owned by the append-only event + migration trigger path above.
+
+**Test sources:** `tests/customer-order-queries.test.ts` (blob `c16a50d49b8baf301a300add8a5d58e31f4da92b`) and `tests/merchant-dashboard-queries.test.ts` (blob `1f371d2476872bb022d8fed7819c45b1e5273a88`) contain SQL-scope, field-minimization, event-whitelist, currency/precision grouping, and SQLite fixture assertions. These are test-source observations; no new test execution is claimed in this documentation pass.
+
+### 7.4 Remaining helper-closure sequence
+
+1. Refresh and close `persistCurrencyConversion` and its order-bound caller against the current exact source blob: source snapshot ownership, reporting/comparison-only purpose, integer range, precision provenance, uniqueness and ambiguous insert readback. The inspected source accepts only fulfilled-order references and rejects settlement purpose; target precision remains runtime-derived pending the currency-definition release gate.
+2. Trace the AI approval delegated writer and every authorization/consumption helper, including task binding, one-time consumption, revocation and audit evidence. Keep this subordinate to Phase A–E commerce/financial gates; do not expand AI dispatch or execution capabilities.
+3. Complete public merchant/catalog, notification and remaining AI operations read-model DTO purpose/tenant mapping; preserve current bounded projections and fail-closed boundaries.
 4. Reconcile each helper's triggers, migration dependencies and exact test invariant; then refresh the source blob and exact-head CI/runtime status.
 
 No source, schema, migration, policy, route, UI or financial behavior was changed by this documentation trace. No tests were executed in this pass; no hosted D1, production migration, payout, reserve release, merge or deployment is claimed or authorized.
