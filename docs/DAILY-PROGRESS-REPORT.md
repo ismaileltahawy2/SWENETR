@@ -1968,3 +1968,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - The test is committed in the current architecture branch. CircleCI status at this checkpoint is pending; local Bun tests were not run.
 - No migration, production data, commission policy, settlement behavior, deployment, or publication changed.
 - Progress hours: no new measured hours recorded.
+
+
+### Exact-head CI result — restock-event regression (2026-11-21)
+
+- The new SQLite migration-level restock-event guard regression is included in PR #77 head `3f0d67fe2261a82e59937fbea10988d7ab114ab7`.
+- Exact current-head GitHub status: `ci/circleci: verify = success`. The configured verify job runs the full `bun run test` suite, local D1 migration smoke, lint, typecheck, UI/adaptation checks and build.
+- This supersedes the earlier pending-status note for the test checkpoint. No local Bun execution is claimed; CircleCI's local D1 emulator is not hosted/production D1 acceptance.
+- PR #77 remains Draft/Open/Unmerged. No production migration, ledger write, reserve release, payout, merge, deployment or publication occurred.
