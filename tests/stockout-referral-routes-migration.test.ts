@@ -2373,6 +2373,7 @@ test("legacy route compatibility link binds only the exact verified sequential h
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('legacy-route-match','chain-legacy-link','legacy-link-hop')
     `).run();
+    markRouteNotified(db, "legacy-route-match");
 
     insertRoute(db, {
       id: "legacy-route-mismatch",
