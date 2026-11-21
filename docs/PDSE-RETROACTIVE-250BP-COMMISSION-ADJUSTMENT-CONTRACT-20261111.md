@@ -1,3 +1,7 @@
+> **Superseding owner clarification (2026-11-21):** No sales or completed transactions have occurred. The approved 2.5% rate is to apply prospectively from SWENETR public launch, beginning with the first transaction. There is no historical 1% customer/project difference to calculate, collect, fund, adjust, or post. This document's historical-transaction population scan, payer/funding decision, and retroactive adjustment workflow are not an active implementation requirement. Do not implement or execute them unless the owner later explicitly changes this decision.
+
+**Status:** SUPERSEDED for live business application; retained as historical design research only.
+
 # PDSE Retroactive 2.5% Commission Adjustment Contract — 2026-11-11
 
 ## 1. Status and authority
