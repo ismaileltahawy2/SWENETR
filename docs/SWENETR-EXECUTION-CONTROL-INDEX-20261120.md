@@ -985,3 +985,16 @@ Connected the endpoint to `/admin/product-identity-review` with a full-history p
 - Updated execution register: `2f51e3116877513134bac5be746157e6538c6aed`.
 
 These new source/test commits have not yet been verified by CircleCI on their exact HEAD. The previously successful route-containing SHA remains `2e93f358fcbb28628fc71363fda22912b6259979`; this newer history feature must not be described as CI-passed until its exact current PR #77 HEAD reports success.
+
+
+## 80. Case-history window and source-map refresh — 2026-11-21
+
+Refined the duplicate-case history read model to return the **latest 100** adjudications and latest 100 dispositions per case, presented in chronological order within each returned window. This avoids a bounded history panel silently showing only the oldest records when a case grows beyond the cap; the total counts and `truncated` flag remain explicit. The original candidate submission is always returned separately.
+
+- Latest-window SQL change: `47153459267260b11ab77ab5a538be56d4b24ce4`.
+- Latest-window regression assertion: `687e388ddb7f3814e2618586bfee4c073f713e1c`.
+- History panel now displays both canonical identity IDs: `d7c81ab82654b4e45a22779485ee065de0714e87`.
+- Refreshed 48-export source/line map for source blob `ffe42ff3c5a36f2854548d0ae73f2cbb47f19e70`: `4a2b98cbf296a123aa3c75fa5168dfb54926b126`.
+- Refreshed decision index, core matrix and execution register source pointers: `9cfe9a0872795fd3070479b51b5a805c86efd902`, `91dbf9e0289ccbff0fc9cb3dc17f19560a286714`, `688615807392ec0352537a1707ea3ff6291425ab`.
+
+The current history implementation and regression tests are authored. CircleCI verification is still required for the exact latest PR #77 HEAD; the earlier successful route-only SHA does not cover these later history changes.
