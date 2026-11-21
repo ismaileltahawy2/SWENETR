@@ -389,3 +389,17 @@ The small unmerged deltas from draft PRs 36 and 38–41 were compared against th
 ## 2026-11-21 — Active integration branch versus main
 
 GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c641aa775cc1046ad7e139d58` and `main` `0214b93d5c1311b72c0d97c5f629c8df5416187e` reports a **diverged** history: active branch is 9,112 commits ahead of main and 62 commits behind main, with common ancestor `b1e08979cee61f11e893c2d81a5cc980ea30956b`. This is a commit-graph comparison, not a merge-readiness verdict. The file diff is broad across CI, architecture documentation, API/runtime, tests, migrations, and UI. Do not merge or rebase the active branch onto main as a bulk action. Reconcile the 62 main-only commits by subsystem and dependency, then re-run exact-head CI and inspect financial/schema diffs before any owner-approved integration.
+
+
+## 2026-11-21 — Main-only stockout route test delta: schema reconciliation required
+
+A focused comparison of `tests/stockout-referral-routes-migration.test.ts` found materially different route-model assumptions between the active integration branch and `main`:
+
+- Main file snapshot: blob `1560155da99b3b762d17519a08e7cf78f316db87` (3,160 lines).
+- Active-branch file snapshot: blob `5895ee49aeb3992893b8a350f429dedddac02f41` (2,512 lines).
+- The active branch carries `migrations/0136_stockout_route_journey_sessions.sql` (blob `c3d3e67c63f90a94ec607e85e8cfce3582de0cb2`) and tests the separate `stockout_route_chain_sessions` / `stockout_route_chain_hops` journey model.
+- The main-only populated DDL-rebuild test instead constructs the legacy `stockout_route_chains`, `stockout_route_hops`, `stockout_route_legacy_hop_links`, `stockout_route_order_snapshots`, and related graph. The main ref does not contain the active branch's migration 0136 at the inspected ref.
+- Main also adds a durable restock-epoch test using `product_inventory_restock_events` and checks that a route cannot be created from a stale source epoch. The active branch's current route test fixture does not exercise that event/epoch contract.
+- Main's separate `stockout-route-epoch-rebuild-ddl-prototype.test.ts` explicitly starts with an empty route graph; its populated-data proof is a later test that assumes the legacy table family.
+
+**Decision for safe reconciliation:** do not copy the whole main test file or the prototype test onto the active branch, and do not replace the active journey-session model with the legacy chain/snapshot model. These are not text-only test deltas: they encode different persistence contracts. First map the actual main and active migration definitions, restock event writers, route resolver, fulfillment evidence, and order snapshot readers; then port only behavior that is compatible with the owner-approved active model, using additive migrations and exact-head CI. No merge, rebase, retarget, or branch deletion was performed.
