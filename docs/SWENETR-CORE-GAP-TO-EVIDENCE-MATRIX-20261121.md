@@ -113,7 +113,7 @@ The key safety boundary in this schema family is that duplicate adjudication/dis
 
 ### Identity-review administration UI implementation — 2026-11-21
 
-The workspace now also exposes the full append-only case history through `getCanonicalProductIdentityDuplicateCaseHistory`: original candidate, all adjudications and all dispositions, bounded to 100 rows per ledger with an explicit truncation flag. The endpoint is restricted to the configured owner admin or an active reviewer and is read-only. Test coverage is in `tests/admin-product-identity-review-route.test.ts`; the latest history additions await exact-HEAD CI.
+The workspace now also exposes the full append-only case history through `getCanonicalProductIdentityDuplicateCaseHistory`: original candidate, all adjudications and all dispositions, bounded to 100 rows per ledger with an explicit truncation flag. The endpoint is restricted to the configured owner admin or an active reviewer and is read-only. Test coverage is in `tests/admin-product-identity-review-route.test.ts`; the history additions are included in PR #77 HEAD `479ba31afae0786d9918899c70fa7e6a59c07a7e`, for which CircleCI `verify` passed. Browser-level and hosted D1 acceptance remain open.
 The bounded query selects the latest 100 rows from each event ledger and reorders that window chronologically; the total counts and truncation flag prevent the latest-window excerpt from being misrepresented as the entire history.
 
 **Verification update:** CircleCI `ci/circleci: verify` passed on exact PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`. The route is therefore CI-verified on that SHA. Hosted D1 migration replay, production deployment, live account-role interaction and browser acceptance remain unverified.
