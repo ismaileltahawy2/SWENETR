@@ -91,3 +91,10 @@ This workstream is not complete until all of the following are evidenced:
 - [ ] No payout, reserve release, production migration, merge, deployment, or money movement is inferred from successful local/CI rehearsal.
 
 **Current status:** DESIGN RECORDED. No rollback/recovery rehearsal has been executed. No remote or production D1 operation has been performed.
+
+
+## 2026-11-21 — Isolated SQLite migration interruption unit added
+
+Added a deterministic helper-level regression that fails a migration after its first DDL/DML statements, verifies transaction rollback removes the partial table and preserves the pre-existing legacy row byte-for-byte as text, then retries a corrected additive migration and verifies the foreign-key graph.
+
+**Scope limit:** this exercises the Bun SQLite `applyTestMigration` transaction wrapper only. It does not close the separate disposable Wrangler D1 interruption or restore/recovery rehearsal gates below. No production or shared database was accessed.
