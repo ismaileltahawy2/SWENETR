@@ -501,7 +501,7 @@
           "node_id": "fx-ui-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "verified FX reporting UI consumer mapping",
+          "symbol": "createOrderReportingConversion API exists, but no verified rendered storefront, merchant dashboard or owner route consumes an FX conversion result",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -509,7 +509,8 @@
           ],
           "status": "not_mapped",
           "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#fx-reporting-conversion-consumers"
+            "src/lib/api/commerce.functions.ts",
+            "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#34-storefront-merchant-and-owner-currency-read-side-reconciliation"
           ]
         },
         {
@@ -1925,7 +1926,7 @@
           "node_id": "merchant-dashboard-query",
           "kind": "api_projection",
           "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
-          "symbol": "product/order precision projection and exact sales aggregation grouped by currency and precision",
+          "symbol": "Authenticated read model returns stored product/order precision; lifetime completed sales use exact decimal-text accumulation grouped by currency plus currency_minor_digits (no release ID exists in current schema)",
           "line_start": 87,
           "line_end": 181,
           "layer_ids": [
@@ -1941,7 +1942,7 @@
           "node_id": "merchant-sales-currency-display",
           "kind": "ui_consumer",
           "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "salesMinorExact formatted per currency and currency_minor_digits",
+          "symbol": "Exact salesMinorExact formatted by formatMinorCurrencyExact per currency and numeric precision; no currency-definition release identity in DTO",
           "line_start": 573,
           "line_end": 575,
           "layer_ids": [
@@ -1971,9 +1972,9 @@
           "node_id": "owner-budget-ledger-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "owner-only Budget Surplus query joins source order currency_minor_digits",
+          "symbol": "First-primary owner-authorized query joins surplus entries to allocation/order for precision; lifetime totals grouped by currency, bucket and order precision",
           "line_start": 1981,
-          "line_end": 1998,
+          "line_end": 2028,
           "layer_ids": [
             "L9"
           ],
@@ -1986,9 +1987,9 @@
           "node_id": "owner-budget-currency-display",
           "kind": "ui_consumer",
           "file_id": "UI-OWNER-DEVELOPER",
-          "symbol": "Budget Surplus total formatted from amount_minor, currency and currency_minor_digits",
+          "symbol": "Owner view displays currency and precision columns and formats total/detail rows; TAHAWY stays decimal text",
           "line_start": 292,
-          "line_end": 294,
+          "line_end": 328,
           "layer_ids": [
             "L10"
           ],
@@ -2001,7 +2002,7 @@
           "node_id": "currency-release-read-display-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "No authenticated currency-definition release identity is present in these product/order/ledger read DTOs; display precision is a numeric snapshot only",
+          "symbol": "Product/order/sales/owner-surplus DTOs do not expose currency_definition_release_id; aggregates group by currency and numeric digits (plus bucket), so future release-aware readers must propagate and group by release ID",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
