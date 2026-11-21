@@ -1,0 +1,147 @@
+# Currency Registry — Immutable Release Schema Design
+
+Date: 2026-11-21  
+Branch: `docs/execution-control-index-20261120`  
+Status: detailed additive schema proposal; no migration or runtime activation authorized by this document.
+
+## 1. Design objective
+
+Introduce a reproducible, versioned source of currency-definition facts without changing existing commerce or financial behavior until a separately approved release is activated. The accounting context remains the immutable tuple:
+
+`(currency_code, currency_minor_digits, currency_definition_release_id)`
+
+A code and exponent alone are insufficient because the same pair can occur in more than one reviewed release. A parsed file, imported release, or reviewed row is not automatically active.
+
+## 2. Existing-state constraints
+
+- Migration 0184 already adds `products.currency_minor_digits` and `orders.currency_minor_digits`, backfills the current EGP-only legacy path, and enforces product/order precision matching and immutability.
+- Migration 0183 adds source exponent snapshots to Association minor-unit rewards, Association TAHAWY rewards and Referral Tree rewards. Migrations 0181/0182 preserve paired/source exponent equality.
+- Those migrations do not add a release ID. Do not add a second exponent migration or weaken their guards.
+- Current product creation remains EGP-only and still relies on its current two-digit writer contract. It must not be silently converted to a made-up release ID.
+- Historical products, orders, allocations, claims, FX snapshots, gold quotes, reserves and descendants without a source-time release remain legacy-unknown. No current-release backfill.
+- Commission policy is independent of currency-definition release identity. The sole active commission policy remains 2.5% of gross sale value with its approved 50/20/20/10 allocation. Currency work must not alter that logic.
+
+## 3. Proposed immutable tables
+
+Names below are proposals, not checked-in schema.
+
+### 3.1 `currency_definition_releases`
+
+One immutable header per reviewed source snapshot.
+
+Required fields:
+- `id TEXT PRIMARY KEY`: generated internal immutable release identity; never derived from display labels or reused.
+- `registry_key TEXT NOT NULL`: e.g. `ISO4217_LIST_ONE`.
+- `source_published_on TEXT NOT NULL`: date stated by source, distinct from retrieval and activation timestamps.
+- `source_artifact_path TEXT NOT NULL`: repository-relative immutable artifact path.
+- `source_artifact_sha256 TEXT NOT NULL`: 64 lowercase hex characters.
+- `source_artifact_byte_length INTEGER NOT NULL CHECK (> 0)`.
+- `parser_name TEXT NOT NULL`, `parser_version TEXT NOT NULL`.
+- `normalization_version TEXT NOT NULL`: pins deterministic row interpretation.
+- `created_at TEXT NOT NULL`: repository/database creation time, not source effective time.
+
+The release row must not carry a mutable `active`, `enabled`, or `current` flag. A release header cannot be updated or deleted after insertion.
+
+### 3.2 `currency_definitions`
+
+One canonical definition per alphabetic code within a release.
+
+Required fields:
+- `release_id TEXT NOT NULL REFERENCES currency_definition_releases(id)`.
+- `currency_code TEXT NOT NULL CHECK (currency_code GLOB '[A-Z][A-Z][A-Z]')`.
+- `numeric_code TEXT NOT NULL CHECK (numeric_code GLOB '[0-9][0-9][0-9]')`.
+- `currency_name TEXT NOT NULL`.
+- `minor_digits INTEGER NULL CHECK (minor_digits IS NULL OR minor_digits BETWEEN 0 AND 4)`.
+- `classification TEXT NOT NULL`: `ordinary_currency`, `fund`, `precious_metal`, `special_purpose`, `non_currency`, `precision_not_applicable`, or `precision_missing`.
+- `source_row_count INTEGER NOT NULL CHECK (source_row_count > 0)`: number of source country/territory rows normalized into this code.
+- `source_country_names_json TEXT NOT NULL`: deterministic sorted unique source names for traceability.
+
+Primary/unique key: `(release_id, currency_code)`. Also enforce unique `(release_id, numeric_code)` unless a source-version review documents a justified exception. Release ID and all definition fields are immutable.
+
+Important: `N.A.` and missing minor-unit values map to SQL NULL with different classification values. They must never be coerced to zero. A currency with zero minor digits is stored as integer 0 and remains distinguishable from NULL.
+
+### 3.3 `currency_definition_purpose_policies`
+
+Purpose-specific eligibility is separate from source classification.
+
+Fields:
+- `release_id`, `currency_code`, `purpose`.
+- `eligibility` constrained to `eligible` or `excluded`.
+- `reason_code` and `review_evidence_ref`.
+- immutable creation metadata.
+
+Primary key: `(release_id, currency_code, purpose)`. Purposes are a closed server-side enum, initially distinguishing at least `commerce_transaction`, `reporting_display`, `fx_source_display`, and `fx_target_display`. This table does not itself activate the release. A currency can be valid source data and still be excluded from a given SWENETR purpose.
+
+No all-currency auto-enable. The first operational transaction allowlist remains explicitly reviewed and owner-approved; current product creation remains EGP-only until activation is separately authorized.
+
+## 4. Append-only review and activation events
+
+Use append-only event tables rather than mutable status columns.
+
+### 4.1 `currency_definition_release_events`
+
+- `event_id INTEGER PRIMARY KEY AUTOINCREMENT` to provide database ordering.
+- `release_id` foreign key.
+- `event_type`: `submitted`, `review_approved`, `review_rejected`, `suspended`, `retired`.
+- `actor_user_id`, `reason_code`, `evidence_ref`, `idempotency_key`, `created_at`.
+- unique idempotency key; no update/delete.
+
+A release is review-approved only if the latest valid review event says so. Event insertion must validate actor authorization server-side; client-supplied actor IDs are never authoritative.
+
+### 4.2 `currency_definition_activation_events`
+
+- `event_id INTEGER PRIMARY KEY AUTOINCREMENT`.
+- `purpose`: closed server-side enum.
+- `release_id` foreign key.
+- `action`: `activate` or `deactivate`.
+- `actor_user_id`, `reason_code`, `evidence_ref`, `idempotency_key`, `created_at`.
+- unique idempotency key; no update/delete.
+
+The current active release for a purpose is derived from the latest event for that purpose, and is valid only if it is an `activate` event and the referenced release has a valid review approval. The event writer must serialize activation per purpose, reject stale expected-sequence values (CAS), reject unapproved releases, and atomically append the event. A later release supersedes the prior active release for new writes only. Existing products/orders keep their pinned tuple.
+
+Suspension/retirement must be represented as an event and affect new writes only; it must not invalidate historical tuple interpretation or rewrite old records. Whether an explicit deactivate event is required before a new activation is a release-policy decision to finalize before migration.
+
+## 5. Resolver contract
+
+The server-only resolver accepts a purpose and currency code; it does not accept a client-supplied release ID as authority.
+
+It must:
+1. Read the latest activation event for the requested purpose.
+2. Require action `activate`, a valid approved release, and a non-suspended/non-retired state under the event policy.
+3. Load the exact `(release_id, currency_code)` definition and purpose policy.
+4. Require `classification = ordinary_currency`, `eligibility = eligible`, and a non-NULL exponent in the supported storage range.
+5. Return the exact three-field tuple plus source provenance; otherwise fail closed.
+6. Never fall back to `Intl`, ICU, hard-coded 2, the latest imported file, or a client-supplied release ID.
+
+Historical read paths do not call the active resolver. They read the tuple stored on the original source or return explicit `legacy_unknown` context.
+
+## 6. Migration order — do not collapse into one migration
+
+1. **Registry schema only:** create immutable release, definition, purpose-policy, review-event and activation-event tables/triggers. No seed and no active event.
+2. **Root tuple:** add nullable release IDs to product and order, extend 0184's current guards additively, and make new writes require a complete active tuple only after activation. Preserve legacy NULL rows.
+3. **Allocation and descendants:** extend fulfillment/referral/Association/Transaction Referral/reserve/Surplus lineage; prefer exact immutable FK ancestry where provable, duplicate fields only where required for readback and trigger enforcement.
+4. **FX and gold:** add separate source/target release identities to each immutable quote/conversion leg and exact retry payload.
+5. **TAHAWY:** add source release to claims and source-family reversal equality; preserve arbitrary-precision TAHAWY units separately.
+6. **Read models:** add release to every monetary grouping key, owner/merchant reports, exports and UI formatter context. Unknown legacy contexts remain explicit and cannot merge with verified values.
+7. **Historical upgrade proof:** populated pre-registry fixtures and clean-install migration chain; assert every existing amount, currency, precision snapshot, status, timestamp, idempotency key and source link remains unchanged.
+8. **Activation review:** only after all above, submit one exact release ID + purpose scope + tested SHA for explicit owner authorization. No merge/deploy/public enablement by implication.
+
+## 7. Mandatory invariants
+
+- Product → order → allocation → every descendant preserves one exact source tuple.
+- Equal currency/exponent but different release IDs never merge in aggregate or replay equality.
+- FX source and target releases are independent and never collapsed.
+- Association paired minor/TAHAWY projections retain identical source tuple.
+- TAHAWY claims and reversals inherit release identity from trusted source ancestry, not request payload.
+- Existing immutable order snapshots and commission basis remain unchanged.
+- Legacy NULL release IDs remain legacy-unknown; never backfill from current metadata.
+- No currency-definition migration changes the 2.5% commission policy or the order lifecycle.
+- Reporting FX remains display/comparison only; no settlement, payout, wallet credit, TAHAWY conversion or money movement is introduced.
+- No migration weakens no-replace, append-only, conservation, idempotency, stock compare-and-swap, or terminal-state guards.
+
+## 8. Current implementation status
+
+- Raw source artifact and owner authorization are recorded in `data/reference/iso-4217/`.
+- Offline validator is implemented and wired into CircleCI with pinned artifact hash/date; exact-head CI must pass before treating CI validation as proven.
+- Current runtime registry resolver, registry tables, seed, release review/activation writer, and release-ID propagation are **not implemented**.
+- No schema or production behavior is changed by this design document.
