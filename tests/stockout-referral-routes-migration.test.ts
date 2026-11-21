@@ -173,6 +173,7 @@ function insertRoute(
     attemptNo: 1,
     idempotencyKey: "route-idempotency-1",
     sourceRestockEpoch: 0,
+    receivingRestockEpoch: 0,
     ...overrides,
   };
 
@@ -198,6 +199,7 @@ function insertRoute(
     route.attemptNo,
     route.idempotencyKey,
     route.sourceRestockEpoch,
+    route.receivingRestockEpoch,
   );
 }
 
