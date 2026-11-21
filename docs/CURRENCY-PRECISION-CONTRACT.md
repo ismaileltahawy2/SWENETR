@@ -201,3 +201,22 @@ For every new precision-dependent source record, the invariant is:
 Existing EGP rows with evidence-backed numeric precision from migration 0184 may keep `currency_minor_digits=2` while their release ID remains NULL/provenance-unknown. Existing non-EGP precision-null rows remain unchanged. No migration may infer a release ID from EGP, ISO code, two digits, runtime Intl, ICU version, or an FX rate snapshot. New writer admission must not be switched to a registry release until an exact source artifact, field-level reuse basis, populated registry, owner approval/activation, and complete source-to-descendant migration/test evidence are all present.
 
 This design refinement preserves the current no-settlement-conversion rule and does not alter the 2.5% commission policy or any existing financial allocation.
+
+
+## Repository candidate artifact provenance audit — 2026-11-21
+
+A repository check found that the candidate XML is already present at `data/reference/iso-4217/list-one.xml`; the earlier statement that no artifact file existed in the repository would be inaccurate. The current evidence is:
+
+- The file was added in commit `c260f15ba3888b2b72d1b28cfae3e0fed329d8bc` with message `data(currency): add supplied ISO 4217 List One XML source`.
+- Its current Git blob SHA-1 is `1b8df1bec436592b955286d4e39c72518be9e444`; the decoded text contains 47,475 characters and 47,491 UTF-8 bytes, with XML publication attribute `2026-09-17`.
+- At review time, the repository file matched byte-for-byte at the decoded-text level with `unitsml/iso4217`'s `raw/list-one.xml` mirror. This confirms the repository copy's relationship to that secondary mirror, **not** that it is a direct capture of the official SIX response.
+- The direct SIX XML endpoint could not be retrieved through the current web reader because it serves `application/xml`; no official response headers, raw-body digest or byte-for-byte comparison were obtained.
+- The candidate-parser unit-test fixture uses `artifact_sha256 = "a" repeated 64 times` and byte length 47,491 as test data. No persisted review manifest with a verified digest was found. `parseCurrencyDefinitionReviewCandidate` validates the supplied metadata and normalized rows; it does not open the artifact path or independently hash/parse the XML bytes.
+
+### Correct evidence classification
+
+The repository XML is a **supplied secondary-mirror-matching candidate artifact**. Its Git blob SHA-1 is repository integrity evidence only; it is not the SHA-256 required by a currency-definition release and is not proof of official endpoint origin. Keep the artifact non-operational and do not treat the placeholder test digest as provenance.
+
+### Required next artifact-verification step
+
+Before owner review, add a deterministic artifact-verification step that reads the exact repository file bytes, computes SHA-256 and byte length, verifies the XML publication date and normalized row accounting, and binds the resulting manifest to the exact path and content digest. Separately capture the official SIX response bytes (or obtain an authoritative signed/hash-published artifact) and compare them to the repository copy. If direct official capture remains unavailable, retain the source as an unverified candidate and do not seed or activate the registry. The field-level commercial reuse review remains independent and open.
