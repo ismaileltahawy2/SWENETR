@@ -1766,6 +1766,293 @@
         "The Association evidence view is an inventory/reconciliation projection, not a production reconciliation job or proof that the underlying duplicate identity cases have been adjudicated.",
         "Currency-definition release identity remains absent from the commission allocation and full descendant ledger lineage; TAHAWY source context alone does not close that gap."
       ]
+    },
+    {
+      "flow_id": "P0A-CURRENCY-PRECISION-READ-DISPLAY",
+      "title": "Currency precision read models and display-only consumers",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L9",
+        "L10"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "SRC-CURRENCY-FORMATTER",
+        "SRC-PUBLIC-CATALOG-QUERIES",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "UI-STOREFRONT",
+        "UI-MERCHANT-DASHBOARD",
+        "UI-OWNER-DEVELOPER"
+      ],
+      "nodes": [
+        {
+          "node_id": "catalog-products-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "listProducts delegates to listPublicCatalogOffers",
+          "line_start": 189,
+          "line_end": 191,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "catalog-products-query",
+          "kind": "read_model_query",
+          "file_id": "SRC-PUBLIC-CATALOG-QUERIES",
+          "symbol": "listPublicCatalogOffers selects price_minor, currency and currency_minor_digits from active products",
+          "line_start": 1,
+          "line_end": 33,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/catalog-queries.ts"
+          ]
+        },
+        {
+          "node_id": "storefront-product-card-price",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits)",
+          "line_start": 752,
+          "line_end": 755,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/index.tsx"
+          ]
+        },
+        {
+          "node_id": "storefront-selected-product-price",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "selectedProduct price display before order request",
+          "line_start": 987,
+          "line_end": 990,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/index.tsx"
+          ]
+        },
+        {
+          "node_id": "merchant-dashboard-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMerchantDashboard delegates to getMerchantDashboardReadModel for authenticated merchant",
+          "line_start": 1317,
+          "line_end": 1323,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-dashboard-query",
+          "kind": "read_model_query",
+          "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "product/order precision projection and exact sales aggregation grouped by currency and precision",
+          "line_start": 87,
+          "line_end": 181,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/merchant-dashboard-queries.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-sales-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "salesMinorExact formatted per currency and currency_minor_digits",
+          "line_start": 573,
+          "line_end": 575,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/dashboard.tsx"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "inventory product price uses stored currency precision; edit form remains EGP-specific",
+          "line_start": 785,
+          "line_end": 790,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/dashboard.tsx"
+          ]
+        },
+        {
+          "node_id": "owner-budget-ledger-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "owner-only Budget Surplus query joins source order currency_minor_digits",
+          "line_start": 1981,
+          "line_end": 1998,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "owner-budget-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-OWNER-DEVELOPER",
+          "symbol": "Budget Surplus total formatted from amount_minor, currency and currency_minor_digits",
+          "line_start": 292,
+          "line_end": 294,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/developer.tsx"
+          ]
+        },
+        {
+          "node_id": "minor-currency-presentation-helper",
+          "kind": "implementation_source",
+          "file_id": "SRC-CURRENCY-FORMATTER",
+          "symbol": "formatMinorCurrency and formatMinorCurrencyExact; presentation only, null for unknown precision",
+          "line_start": 1,
+          "line_end": 61,
+          "layer_ids": [
+            "L3",
+            "L10"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/format-minor-currency.ts"
+          ]
+        },
+        {
+          "node_id": "currency-release-read-display-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No authenticated currency-definition release identity is present in these product/order/ledger read DTOs; display precision is a numeric snapshot only",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "catalog-products-api",
+          "to": "catalog-products-query",
+          "relation": "public_catalog_api_delegates_to_currency_precision_read_query",
+          "status": "source_verified"
+        },
+        {
+          "from": "catalog-products-query",
+          "to": "storefront-product-card-price",
+          "relation": "product_currency_and_minor_digits_projected_to_storefront_card",
+          "status": "source_verified"
+        },
+        {
+          "from": "catalog-products-query",
+          "to": "storefront-selected-product-price",
+          "relation": "selected_product_snapshot_fields_used_for_checkout_display",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-dashboard-api",
+          "to": "merchant-dashboard-query",
+          "relation": "authenticated_merchant_dashboard_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-dashboard-query",
+          "to": "merchant-sales-currency-display",
+          "relation": "sales_aggregate_keeps_currency_and_precision_groups_separate",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-dashboard-query",
+          "to": "merchant-inventory-currency-display",
+          "relation": "inventory_price_and_precision_fields_feed_dashboard",
+          "status": "source_verified"
+        },
+        {
+          "from": "owner-budget-ledger-api",
+          "to": "owner-budget-currency-display",
+          "relation": "owner_only_budget_surplus_read_rows_and_totals_include_currency_precision",
+          "status": "source_verified"
+        },
+        {
+          "from": "storefront-product-card-price",
+          "to": "minor-currency-presentation-helper",
+          "relation": "formats_amount_using_supplied_numeric_precision_only",
+          "status": "source_verified"
+        },
+        {
+          "from": "storefront-selected-product-price",
+          "to": "minor-currency-presentation-helper",
+          "relation": "formats_selected_product_amount_using_supplied_precision",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-sales-currency-display",
+          "to": "minor-currency-presentation-helper",
+          "relation": "exact_minor_total_presentation_uses_supplied_precision",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-inventory-currency-display",
+          "to": "minor-currency-presentation-helper",
+          "relation": "inventory_price_presentation_uses_supplied_precision",
+          "status": "source_verified"
+        },
+        {
+          "from": "owner-budget-currency-display",
+          "to": "minor-currency-presentation-helper",
+          "relation": "budget_surplus_amount_presentation_uses_supplied_precision",
+          "status": "source_verified"
+        }
+      ],
+      "limitations": [
+        "These are currency-code and minor-unit display consumers, not FX-converted home-currency UI consumers.",
+        "The storefront displays the listed transaction currency; no home-currency comparison is wired into the inspected storefront route.",
+        "Merchant sales totals remain grouped by currency and precision; the owner Budget Surplus view likewise displays original ledger currency and precision.",
+        "The formatter is presentation-only and trusts the numeric precision supplied by read models; it does not authenticate a currency-definition release.",
+        "The merchant product edit form is explicitly EGP-only in the current create/update API and converts major units at two digits; this is consistent with the current EGP-only product writer contract, not a generic multi-currency edit form.",
+        "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
+        "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open."
+      ]
     }
   ]
 }
