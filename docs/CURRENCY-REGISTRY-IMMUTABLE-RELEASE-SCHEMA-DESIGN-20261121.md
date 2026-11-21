@@ -155,3 +155,8 @@ The proposed server-loaded snapshot contract is implemented as a pure TypeScript
 Activation rows now carry an `approvalEventSequence` reference to the exact release `review_approved` event (required for activate, NULL for deactivate). The resolver also checks that the referenced approval is still the latest release event; this prevents a prior activation from becoming effective again merely because a suspended release was re-approved later.
 
 The module is a pure domain primitive only. It is not a registry storage adapter or activation writer. Bun tests are added separately and must pass in exact-head CircleCI before the module is considered verified.
+
+
+### Exact-head verification — 2026-11-21
+
+The resolver, validator, Python validator tests, CircleCI wiring, schema design and project index are included in commit `d6a65bbfcb91f1be3bfe64d83f7dfd784d204b35`. CircleCI `ci/circleci: verify` reports **success** on that exact SHA (2026-11-21T04:46:57Z). This is repository CI evidence only; no hosted D1 or production activation is claimed.
