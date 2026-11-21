@@ -19,7 +19,6 @@ mkdir -p "$MIGRATIONS" "$PERSIST"
 # Fail closed: this test database has a synthetic name and all-zero local-only ID.
 cat > "$CONFIG" <<JSON
 {
-  "\$schema": "https://json.schemastore.org/wrangler",
   "name": "$DATABASE",
   "compatibility_date": "2026-11-21",
   "d1_databases": [
