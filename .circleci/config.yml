@@ -33,7 +33,7 @@ jobs:
           path: artifacts/currency/list-one-review-manifest.json
           destination: currency/list-one-review-manifest.json
       - run:
-          name: Validate pinned licensed CLDR 49 currency precision artifact (offline, candidate only)
+          name: Validate pinned licensed CLDR 49 currency display-digit artifact (offline, candidate only)
           command: python3 scripts/validate-cldr49-currency-data.py data/reference/cldr-49/currencyData.json --manifest-output artifacts/currency/cldr-49-precision-review-manifest.json
       - store_artifacts:
           path: artifacts/currency/cldr-49-precision-review-manifest.json
