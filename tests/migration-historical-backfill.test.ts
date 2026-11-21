@@ -627,6 +627,37 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
       if (name > "0078_association_tahawy_aggregate_pool_cap.sql") applyMigration(db, name);
     }
 
+    // The full historical tail must preserve the current 2.5% allocation facts
+    // while applying only the documented EGP precision snapshots. Legacy reward
+    // precision remains unknown because its source-time exponent was not stored.
+    expect(db.query(
+      "SELECT commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version FROM commission_allocations WHERE id='association-history-allocation'",
+    ).get()).toEqual({
+      commission_basis_minor: 10000,
+      commission_minor: 250,
+      project_share_minor: 125,
+      referral_share_minor: 100,
+      association_pool_minor: 25,
+      referral_tree_share_minor: 50,
+      transaction_referral_share_minor: 50,
+      rule_version: "commission-split-v2-50-20-20-10",
+    });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM products WHERE id='association-history-sold-product'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM orders WHERE id='association-history-order'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+    expect(db.query(
+      "SELECT source_minor_digits FROM association_pool_rewards WHERE id='association-history-minor-reward'",
+    ).get()).toEqual({ source_minor_digits: null });
+    expect(db.query(
+      "SELECT source_minor_digits FROM association_reward_tahawy WHERE id='association-history-tahawy-reward'",
+    ).get()).toEqual({ source_minor_digits: null });
+    expect(db.query(
+      "SELECT source_currency,source_minor_digits FROM tahawy_aggregation_book_entries WHERE id='association-history-claim'",
+    ).get()).toEqual({ source_currency: "EGP", source_minor_digits: 2 });
+
     expect(db.query(\`
       SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
              currency,status,eligibility_snapshot
