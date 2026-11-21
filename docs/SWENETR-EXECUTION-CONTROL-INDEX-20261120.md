@@ -1042,3 +1042,10 @@ Added a regression contract in `tests/stockout-referral-eligibility.test.ts` to 
 - Candidate query/guard correction: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`.
 - Regression contract and boundary correction: `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`.
 - Exact latest PR #77 HEAD CI remains pending at the time of this entry; no route write, financial, or payout behavior was changed.
+
+
+## 84. Exact-head CI verification for inventory and stockout epoch corrections — 2026-11-21
+
+CircleCI `ci/circleci: verify` reports **success** for PR #77 exact HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`. This SHA includes sections 81–83: merchant restock-epoch dashboard visibility, isolation of unlinked listing restock histories, and stockout candidate discovery aligned to the current restock epoch. GitHub reports PR #77 open and mergeable at this check.
+
+This is evidence for the configured CI job only. Hosted D1 migration replay and browser-level acceptance remain unverified. No merge, deployment, or financial execution was performed.
