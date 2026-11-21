@@ -1172,3 +1172,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - Migration 0146's immutable chain, hop, snapshot, snapshot-hop, and fulfillment-evidence tables/triggers must retain IDs and full DDL during any rebuild. CREATE TABLE AS SELECT is insufficient because it drops constraints/indexes/triggers.
 - Design detail updated at `87adf1479f299c21785d0161904ed18302e16058`.
 - No production schema/API changes. The cross-epoch regression and dependency inventory await exact-head CI.
+
+## 96. Exact route evidence-child DDL and settlement proof graph inventoried (2026-11-21)
+
+- Confirmed the complete direct legacy-route child definitions: legacy hop links (0146), order intents (0120), fulfilled evidence (0120), and horizontal entitlements (0174/0176).
+- Confirmed their immutable/no-delete/no-replace triggers, unique constraints, and FK dependencies. The 0178 settlement guard traverses the complete entitlement → fulfillment evidence → order snapshot → snapshot hops → hop → legacy link → legacy route proof graph and cross-checks the route participant snapshot.
+- A route rebuild must preserve all identifiers, FKs, indexes, and triggers without weakening entitlement or settlement proof guards.
+- Full detail recorded at `8c8ea28af257d59c0a9d569a56670f981de5d1d6`.
+- No production migration or API behavior changed.
