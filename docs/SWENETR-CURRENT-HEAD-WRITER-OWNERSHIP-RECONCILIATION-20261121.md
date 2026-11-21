@@ -779,3 +779,14 @@ None of the inspected product/order/merchant-sales/owner-surplus read DTOs expos
 The `createOrderReportingConversion` API action delegates to the immutable conversion writer, but the inspected storefront, merchant dashboard and owner/developer routes do not render an FX conversion result. Therefore the FX UI consumer mapping remains open; the presence of a conversion API is not evidence of an active UI consumer. The current product-price displays are not FX comparisons. Commission reports remain outside FX conversion, and the settlement conversion guard remains unchanged.
 
 No route or financial writer was changed in this read-side review. The PDSE P0-A read-display flow already contains the core storefront, merchant and owner chain; its release-ID gap and rendered-route integration-test gap remain explicit. The FX reporting flow's UI gap remains open.
+
+
+## 35. Precision producer and FX target boundary — follow-through
+
+The server-side precision producer was traced as well as the display consumers:
+
+- Product creation and product update call `getCurrencyMinorDigits("EGP")` and convert the entered EGP major-unit price to minor units. The current commerce write path is explicitly EGP-only; this does not admit other transaction currencies.
+- `getCurrencyMinorDigits` resolves EGP precision from the deployed runtime's Intl/ICU currency registry and fails closed if the runtime cannot provide it. It is not a versioned SWENETR currency-definition release and cannot populate a release identity. For the currently fixed EGP-only writer path this is the existing precision source, but it is not a valid admission mechanism for future non-EGP currencies.
+- `createOrderReportingConversion` reads the fulfilled order's stored source `currency_minor_digits` and resolves target digits using `getCurrencyMinorDigits(snapshot.target_currency)`, then delegates to the immutable conversion writer. Thus the conversion source precision is the order snapshot; target precision is runtime ICU/Intl. The conversion record currently lacks independent source and target currency-definition release IDs. This is reporting/display conversion only; the database guard against settlement-purpose conversion remains in force.
+
+The future registry cutover must replace runtime precision resolution at the product writer and FX target boundary with purpose-scoped, owner-approved release resolution. Existing order precision remains immutable; historical rows with unknown release identity must not be retroactively assigned a release ID.
