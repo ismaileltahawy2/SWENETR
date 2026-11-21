@@ -1,10 +1,10 @@
 # SWENETR Retroactive Commission Rate Restatement — Design Gate
 
-**Status:** Design only. No restatement writer, migration, receivable posting, cash collection, payout, or production data mutation is enabled by this document.
+**Status:** SUPERSEDED / NOT TO BE EXECUTED. This document preserves an earlier contingency design only. The owner clarified on 2026-11-21 that no qualifying sales/completed transactions have occurred, no commission has been collected, and the 1%→2.5% change is a forward launch-policy replacement. No historical restatement, correction entry, buyer/project receivable, reserve, or backdated entitlement is due or authorized. Do not invoke preview endpoints or create preview/restatement records for this superseded scenario.
 
-## 1. Objective
+## 1. Historical objective — superseded, not an active requirement
 
-Apply the owner-approved 2.5% gross eligible sale commission retroactively to eligible historical completed orders while preserving the original financial source records. Historical 1% allocations remain immutable evidence. The difference is represented only through separate append-only restatement records.
+The following sections document an earlier contingency proposal to apply the 2.5% rate to hypothetical eligible historical completed orders. That proposal is withdrawn for the current project state because there are no qualifying historical sales to restate. The mathematical and ledger controls below are retained only as historical design material; they are not implementation instructions, launch requirements, or authorization to create financial records.
 
 The source rate and target rate are distinct from component split versions:
 
