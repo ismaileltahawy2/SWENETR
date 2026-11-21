@@ -146,6 +146,15 @@ CREATE TRIGGER IF NOT EXISTS trg_ai_service_credential_no_delete
 BEFORE DELETE ON ai_service_principal_credentials
 BEGIN SELECT RAISE(ABORT, 'service principal credentials are retained for audit'); END;
 
+CREATE TRIGGER IF NOT EXISTS trg_ai_service_credential_revocation_binding
+BEFORE INSERT ON ai_service_credential_revocations
+WHEN NOT EXISTS (
+  SELECT 1 FROM ai_service_principal_credentials credential
+  WHERE credential.credential_id=NEW.credential_id
+    AND julianday(NEW.revoked_at)>=julianday(credential.created_at)
+)
+BEGIN SELECT RAISE(ABORT, 'credential revocation must not predate credential creation'); END;
+
 CREATE TRIGGER IF NOT EXISTS trg_ai_service_credential_revocation_no_update
 BEFORE UPDATE ON ai_service_credential_revocations
 BEGIN SELECT RAISE(ABORT, 'credential revocations are append-only'); END;
