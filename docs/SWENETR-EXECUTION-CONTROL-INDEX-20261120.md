@@ -1677,3 +1677,13 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Existing assertions continue to preserve product/order and reward rows and the sole active 250bp commission snapshot.
 - Exact commit `11cd672fcfb8938cc678988d9c3b6b39b7ed4df2` reports CircleCI verify **success** at 2026-11-21T05:11:45Z.
 - Scope remains the targeted 0183/0184 migrations on a populated fixture, not a full historical migration-chain replay or hosted D1 test. No release ID is inferred and no runtime currency/FX/settlement or commission behavior is changed.
+
+
+## 71. Sole 2.5% commission rate enforced for all new database allocations — 2026-11-21
+
+- Added migration \`0235_commission_current_250bp_insert_guard.sql\`. The INSERT-only trigger requires \`commission_rate_basis_points=250\`, \`commission_rate_version='commission-rate-v2-250bp'\`, exact 2.5% gross-basis amount, and \`rule_version='commission-split-v2-50-20-20-10'\`.
+- New inserts omitting rate fields are rejected despite migration 0151's historical 100bp/v1 defaults. Explicit 100bp/v1, mismatched rate/version pairs, wrong 250bp amount, old split version and \`INSERT OR REPLACE\` legacy attempts are rejected.
+- Existing allocation rows are not rewritten. \`tests/commission-current-policy-guard.test.ts\` seeds a synthetic historical 100bp row before 0151, applies the full migration tail including 0235, and asserts exact preservation plus all rejection/acceptance cases.
+- Removed the synthetic post-migration 1% fixture from the current commission-basis invariant suite. Updated current v2 migration-tail test allocations from 1% amounts to exact 2.5% amounts, and the full migration-tail fixture asserts the 250bp amount and 50/20/20/10 components survive 0183/0184 unchanged.
+- Exact commit \`270c1a12b785e19311c0a974acec3f091ef00752\` reports CircleCI verify **success** at 2026-11-21T05:22:15Z.
+- Owner clarification remains controlling: no actual pre-launch sales exist; 2.5% applies from first transaction after launch. No historical adjustment, receivable, liability, buyer charge, reserve change, payout, merge or deployment occurred. PR #77 remains draft/open/unmerged.
