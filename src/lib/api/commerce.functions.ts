@@ -3451,16 +3451,22 @@ export const getCanonicalProductIdentityDuplicateCaseHistory = createServerFn({ 
           .bind(data.candidateId).first<{total:number}>(),
         db.prepare(
           `SELECT id,candidate_id,reviewer_user_id,outcome,rationale,created_at
-           FROM canonical_product_identity_duplicate_adjudications
-           WHERE candidate_id=? ORDER BY rowid ASC LIMIT 100`,
+           FROM (
+             SELECT rowid AS sequence,id,candidate_id,reviewer_user_id,outcome,rationale,created_at
+             FROM canonical_product_identity_duplicate_adjudications
+             WHERE candidate_id=? ORDER BY rowid DESC LIMIT 100
+           ) ORDER BY sequence ASC`,
         ).bind(data.candidateId).all<{
           id:string;candidate_id:string;reviewer_user_id:string;
           outcome:string;rationale:string;created_at:string;
         }>(),
         db.prepare(
           `SELECT id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale,created_at
-           FROM canonical_product_identity_duplicate_dispositions
-           WHERE candidate_id=? ORDER BY rowid ASC LIMIT 100`,
+           FROM (
+             SELECT rowid AS sequence,id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale,created_at
+             FROM canonical_product_identity_duplicate_dispositions
+             WHERE candidate_id=? ORDER BY rowid DESC LIMIT 100
+           ) ORDER BY sequence ASC`,
         ).bind(data.candidateId).all<{
           id:string;candidate_id:string;adjudication_id:string;reviewer_user_id:string;
           disposition:string;rationale:string;created_at:string;
