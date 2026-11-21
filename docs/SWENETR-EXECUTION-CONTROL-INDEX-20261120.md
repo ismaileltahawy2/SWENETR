@@ -1448,3 +1448,10 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Added a focused full-chain SQLite regression that removes only the overlapping 0156 guards in a disposable database and independently verifies that 0179 blocks both direct `reversed` insertion and the first `held → reversed` transition. The rejected insert creates no row; the held source remains unchanged.
 - Exact code/test SHA `3a04ef65f5fe55ad8af4a5e46fbaab78973e6496` passed CircleCI at 2026-11-21T04:07:12Z. Run: https://app.circleci.com/workflow/87bdc606-4c90-4241-b07c-60aa087e8bd6/job/6c81d927-1fad-4741-90da-b5d41bb7a52c
 - This closes a source-family guard regression gap only. Transaction Referral remains non-reversible in production pending its aggregate reward, route-role child, reserve/destination, authorization and exact readback compensation contract.
+
+## 33. User-supplied List One XML artifact inspection (2026-11-21)
+
+- Received and parsed the user-supplied `list-one.xml` as valid UTF-8 XML. Embedded `Pblshd`: 2026-09-17; size: 47,491 bytes; SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- Parsed 280 country/territory entries, 277 currency-bearing rows, 178 distinct currency codes and 3 rows without currency codes. EGP is present as numeric 818 with minor-unit exponent 2.
+- This closes the local artifact-availability/inspection gap only. The file is user-supplied; no independently authenticated SIX response or official checksum has established byte identity or chain of custody. Dataset-specific reuse rights remain unconfirmed.
+- Updated `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md`, `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md`, and the core gap matrix. No production registry, seed, schema, precision behavior, product/order snapshot, FX, commission, financial record, or deployment changed. Keep release and integration blocked pending official-source authenticity/integrity and written rights clearance.
