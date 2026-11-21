@@ -170,3 +170,12 @@ The pure resolver regression suite now explicitly verifies that identical curren
 ### Historical resolver boundary
 
 The pure resolver module also exposes `resolveHistoricalCurrencyDefinition` for a persisted source tuple. It requires the exact release ID, a prior approval event, a prior activation event for the requested purpose, the exact immutable definition and an eligible purpose policy. It deliberately ignores the current activation pointer and current suspension/retirement state so superseded definitions continue to interpret existing records. It is read-only and must only receive release IDs loaded from trusted persisted source rows; it is not an authority for new writes.
+
+
+## 10. Review-manifest candidate adapter — 2026-11-21
+
+Added `src/lib/commerce/currency-definition-candidate.ts` with `parseCurrencyDefinitionReviewCandidate`. It validates the offline validator's manifest contract and normalizes the source fields into a typed review candidate. The candidate contains source artifact hash/length/publication date, normalization version, canonical code/name/numeric code, source precision, source classification, and row/country provenance.
+
+The adapter deliberately does not return a registry release, a purpose policy, a release event, or an activation event. It has no DB dependency or production call site. It preserves zero precision distinctly from NULL, preserves out-of-policy source exponents without coercing them into the operational 0–4 range, and rejects any manifest that claims activation, seeding, release creation, count drift, duplicate codes, duplicate numeric mappings, malformed EGP provenance, invalid paths or accessor-backed properties.
+
+Regression tests are in `tests/currency-definition-candidate.test.ts`. This closes the offline manifest-to-typed-review-candidate boundary only; it does not close registry storage, owner review, activation writer, migration, seed or production integration.
