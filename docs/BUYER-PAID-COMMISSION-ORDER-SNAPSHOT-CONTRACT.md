@@ -158,3 +158,12 @@ The migration-0183 regression was extended to cover both identity cases: changin
 ## Corrupted-snapshot idempotent retry Worker regression — 2026-11-09
 
 Extended `scripts/test-http-rpc-security.mjs` to exercise the actual `placeOrder` Worker RPC against disposable local D1: after creating a valid same-key order, the test deliberately drops only the commission-snapshot immutability trigger and tampers with `buyer_commission_minor`; replaying the original idempotency key must fail closed and leave stock/order/event counts unchanged. This tests the new retry validator at the real server-function boundary rather than only its pure helper. Commit `ede708072de3a30f5b60040c665630b02f379cf3`; CircleCI `ci/circleci: verify` passed on exact branch head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402`, including this Worker/D1 regression. The deliberate trigger removal occurs only in the disposable local test database.
+
+
+## Pre-launch activation audit — open discrepancy, 2026-11-21
+
+The controlling owner instruction is that no commission or buyer/project price difference is to be applied before explicit launch. A source read of the current working branch found that the checkout currently renders the 2.5% buyer-fee preview in `src/routes/index.tsx`, and `placeOrder` currently calculates and persists the buyer-paid 250bp snapshot in `src/lib/api/order.functions.ts` for new branch orders. The branch has not been publicly deployed and no qualifying real transactions or collections have occurred, so this is not evidence of a live customer charge.
+
+**Implementation gap:** the current branch does not yet contain a launch-state feature gate around that preview/snapshot path. The policy documents now say the fee is dormant before launch, but the branch code would show/calculate it if this checkout path were exposed or used in a pre-launch environment.
+
+No code change was made in this audit because adding a launch gate would change checkout/order activation behavior beyond the requested rate-only policy replacement. Before any preview/public exposure or launch, obtain the owner's explicit decision whether to add a default-off launch gate that hides the fee and prevents commission snapshot creation until activation. Until then, do not deploy or expose this branch checkout as a live ordering surface.
