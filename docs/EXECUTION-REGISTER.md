@@ -7759,3 +7759,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Confirmed the active integration branch has a distinct same-name materialization helper and lacks the 0148–0152 route-target/path-contribution stack; direct copy by filename is unsafe.
 - [ ] Reconcile #69/#70's 40-commit drift from current #68, especially overlapping atomic batch/materializer/orchestrator/readback/API/RPC files, before considering any integration.
 - **Status:** STACK MAPPED / NO MERGE AUTHORIZED. #67 is a partial-port candidate, not a proven duplicate PR. Keep all drafts open pending one canonical integrated writer path and exact-head verification.
+
+
+### PR68/69/70 settlement-module reconciliation detail
+
+- [x] Reverse compare confirms the 40-commit PR68-only side adds the dedicated `referral-settlement-materializer.ts`, `referral-settlement-orchestrator.ts`, and `referral-settlement-readback.ts` modules plus tests and changes to the atomic batch/API/250bp migration.
+- [x] Direct lookup confirms those three modules exist on PR68 but are absent (404) from PR69 and PR70.
+- [x] PR69/70 instead carry the older atomic-batch revision and the full `referral-settlement-writer.ts` file; PR70 adds the automatic fulfillment/recovery path around that implementation.
+- **Implication:** PR70's green status cannot be treated as validation of PR68's newer modular settlement design, and PR68's green status cannot be treated as validation of PR70's automatic fulfillment recovery. No code was copied or merged in this comparison.
