@@ -12,6 +12,7 @@ describe("formatMinorCurrency", () => {
     expect(formatMinorCurrency(Number.MAX_SAFE_INTEGER, "USD", 2, "en-US"))
       .toBe("USD 90,071,992,547,409.91");
     expect(formatMinorCurrency(-12345, "EGP", 2, "en-US")).toBe("-EGP 123.45");
+    expect(formatMinorCurrency(-1, "EGP", 2, "en-US")).toBe("-EGP 0.01");
     expect(formatMinorCurrency(-12345, "JPY", 0, "en-US")).toBe("-¥12,345");
   });
 
@@ -40,6 +41,7 @@ describe("formatMinorCurrencyExact", () => {
     expect(formatMinorCurrencyExact("12345", "JPY", 0, "en-US")).toBe("¥12,345");
     expect(formatMinorCurrencyExact("12345", "EGP", 2, "en-US")).toBe("EGP 123.45");
     expect(formatMinorCurrencyExact("-1", "EGP", 2, "en-US")).toBe("-EGP 0.01");
+    expect(formatMinorCurrencyExact("-1", "KWD", 3, "en-US")).toBe("-KWD 0.001");
     expect(formatMinorCurrencyExact("-900719925474099312345", "KWD", 3, "en-US"))
       .toBe("-KWD 900,719,925,474,099,312.345");
     expect(formatMinorCurrencyExact("-0", "EGP", 2, "en-US")).toBeNull();
