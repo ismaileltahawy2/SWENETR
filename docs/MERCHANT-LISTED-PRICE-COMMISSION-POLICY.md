@@ -1,6 +1,6 @@
 # Merchant-Listed Price and Separate Commission Policy
 
-**Status:** Accepted product and financial rule. The owner-approved 2.5% rate supersedes the former 1% rate retroactively; the merchant-listed price remains separate from commission.
+**Status:** Accepted product and financial rule. The owner-approved 2.5% rate replaces the former 1% rate for future qualifying transactions at launch. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement is due. The merchant-listed price remains separate from commission.
 
 ## Customer-facing price
 
@@ -11,7 +11,7 @@
 
 ## Commission accounting
 
-- The SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value, including historical eligible sales under the approved retroactive restatement policy.
+- At launch, the SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value. Before explicit launch, no commission is calculated for collection, charged, accrued, reserved, or added as a price difference.
 - The approved allocation of the calculated commission is 50% SWENETR project, 20% registration/referral tree, 20% transaction referral, and 10% Association (جمعية التجار).
 - All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
@@ -27,10 +27,9 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 - Keep `src/lib/commerce/merchant-listed-price.ts` as the single price/commission-basis helper for new orders.
 - Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 2.5% gross-rate calculator. Keep gross-rate versioning separate from component-split versioning; the current component split is 50/20/20/10.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
-- Historical source allocations and order snapshots are immutable evidence and must not be overwritten or deleted. Apply the retroactive 2.5% policy through idempotent append-only restatement entries linked to each eligible source order/allocation.
-- Restatement must separately identify additional buyer receivables, cash actually collected, beneficiary entitlements, held reserves, amounts already paid, Association eligibility, referral-tree versus transaction-referral attribution, and TAHAWY precision. Never count an uncollected retrospective receivable as cash received.
-- Where legacy records do not contain sufficient evidence to assign the revised referral channels or beneficiaries, quarantine the affected delta for review rather than inventing attribution.
-- Production restatement requires a verified backup, full dry-run reconciliation, duplicate/replay protection, exact-SHA CI success, and explicit operational authorization.
+- Preserve historical source allocations and order snapshots as immutable evidence; do not overwrite or delete them. Because no qualifying historical sales/completed transactions exist, no 1%→2.5% restatement, correction entry, buyer receivable, project receivable, reserve, or backdated entitlement is due or authorized.
+- Do not create synthetic historical orders or financial adjustments to simulate retroactive application. The 2.5% rate applies to qualifying transactions only after explicit project launch.
+- If a genuine pre-launch qualifying transaction is later discovered, stop and request owner review; do not infer that it should be repriced or restated.
 
 
 ## Database rate provenance
@@ -54,7 +53,7 @@ The production TypeScript helper for the old 50/40/10 split has been removed. Cu
 - The final database guard must reject a missing or duplicate commission audit event, incomplete component accruals, or any mismatch in the minor-unit referral/Association pools. Failure must roll back the entire batch.
 - Association TAHAWY child rows must either be absent while the parent component remains held, or conserve the exact parent amount through equal floor shares and the exact fractional remainder in `budget_surplus_tahawy_entries`. Partial distribution is not an accepted terminal state.
 - A retry after the order is fulfilled is verification-only. It checks immutable allocation/rate/split facts, all four exact held component accruals and their idempotency identities, reserve/reward/surplus conservation, Association TAHAWY child distribution, audit uniqueness, and stockout-route evidence. It must not write or repair financial facts during replay.
-- CI success does not authorize production deployment, settlement, payout, reserve release, or historical restatement. Live D1 concurrency remains a separate acceptance gate.
+- CI success does not authorize production deployment, settlement, payout, reserve release, commission collection, or price adjustment. Live D1 concurrency remains a separate acceptance gate.
 
 
 ## Owner clarification — buyer pays the separate commission (2026-11-05)
@@ -62,10 +61,10 @@ The production TypeScript helper for the old 50/40/10 split has been removed. Cu
 This dated clarification supersedes the earlier Customer-facing price bullets that said SWENETR commission is not added to the checkout total or that the customer pays only the merchant-listed amount. Those statements describe the earlier payer proposal and are no longer the active ordinary-sale rule.
 
 - The merchant-listed unit price and gross subtotal remain unchanged and must be displayed separately.
-- The buyer bears the **entire 2.50% commission** as a separate, explicit checkout fee. The seller's commission contribution is zero.
-- Buyer payable total = merchant gross subtotal + the separately calculated buyer commission. Do not hide the fee in the listed price or calculate it from seller profit.
+- After explicit launch and activation of the approved checkout flow, the buyer bears the **entire 2.50% commission** as a separate, explicit checkout fee. The seller's commission contribution is zero. This payer rule is dormant before launch; it does not authorize a current charge.
+- After launch, buyer payable total = merchant gross subtotal + the separately calculated buyer commission. Do not hide the fee in the listed price or calculate it from seller profit. Before launch, buyer payable total contains no SWENETR commission.
 - Calculate the fee once against the complete gross order basis using integer minor units and half-up rounding.
 - Preserve `orders.total_minor = unit_price_minor * quantity` as the merchant gross subtotal. Store buyer commission and buyer payable total in separate immutable order snapshot fields; do not repurpose `total_minor`.
 - The internal 50/20/20/10 allocation applies to the total commission and is independent of payer responsibility.
 - The current `merchant-listed-price.ts` helper is only the gross/basis calculator; its existing `payable*` property names are legacy naming and do not mean that the buyer's final fee-inclusive payable total has been calculated. Use `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` for the coordinated integration contract.
-- No payment collection or payout is enabled. The approved historical 1.00% → 2.50% adjustment remains append-only and separately gated; do not rewrite old order or allocation facts.
+- No payment collection or payout is enabled. The 1.00% → 2.50% change is a forward launch-policy replacement only; there are no completed sales to restate. Do not create an append-only restatement or rewrite historical order/allocation facts.
