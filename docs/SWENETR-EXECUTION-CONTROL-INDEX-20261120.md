@@ -771,3 +771,13 @@ The service-principal/delegation persistence work on PR #78 is an isolated exper
 - Architecture-plan update commit: `c34b16925d7fba82c26cbfae592f01458725a97c`.
 - Exact-head CI for the documentation branch must be checked after this commit.
 - No merge, rebase, cherry-pick, deployment, production migration or runtime activation was performed.
+
+
+## 64. Architecture-plan pointer and branch metadata reconciliation — 2026-11-21
+
+Updated the architecture execution plan's document header to identify `docs/execution-control-index-20261120` (PR #77) as the current documentation branch, and advanced its reconciliation date to 2026-11-21. The plan's opening checkpoint now explicitly directs work to Phase A/B closure and treats the prior review-branch SHA/compare data as historical evidence rather than current instructions.
+
+- Metadata/checkpoint commit: `ab6a7add04019f93f6701849508ee4e70e902107`.
+- PR #77 exact head at verification: `5aabe89cef5e2c71f3327d5065361f0bb560507a` before this metadata commit; current head must be checked separately.
+- CI was pending on the immediately preceding SHA; no pass is claimed for this update.
+- No implementation/runtime or schema changes were made.
