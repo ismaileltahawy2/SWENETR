@@ -133,3 +133,8 @@ Eight current exports were absent from the historical inventory:
 5. The current export count is a static declaration count, not route reachability, generated route-tree proof, complete authorization proof, or runtime acceptance. The current API source differs from the historical architecture baseline; all 46 entries require a current full matrix before endpoint extraction or policy-engine design.
 
 This refresh is static inspection only. It does not authorize role expansion, migration, reviewer grants, duplicate merging, listing reassignment, financial correction, UI exposure, deployment or publication.
+
+
+### Route-consumer scan refinement — 2026-11-21
+
+Expanded the initial developer/dashboard check to every route source listed by the checked-in `src/routeTree.gen.ts` (13 paths) plus `src/routes/developer.tsx`. No route source imports or calls the seven canonical-identity reviewer endpoints. The `build` and `typecheck` scripts run `tsr generate`, so the checked-in generated route tree is not treated as final reachability proof; the route-source consumer scan is the basis of this finding. The reviewer API surface therefore has no inspected end-to-end UI journey yet. `updateMerchantProduct` is imported by `src/routes/dashboard.tsx`.
