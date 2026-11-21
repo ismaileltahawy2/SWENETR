@@ -1146,3 +1146,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - Design updated at `541095cbc2df59b034a71d8d4538e9f73cda70d2`.
 - This validates a generic SQLite dependency-ordered rebuild pattern only. It does not prove the complete production dependency graph, trigger/index recreation, or D1 migration-runner acceptance.
 - Test status: authored, awaiting exact-SHA CI. No production migration or API behavior changed.
+
+## 94. Exact-SHA CI verification — route rebuild safety tests (2026-11-21)
+
+- CircleCI `ci/circleci: verify = success` on exact code SHA `81d675d3f36105874f67b78014094848f3f828c5`.
+- Run: https://app.circleci.com/workflow/b6b8b735-1951-41eb-b6d2-9c7f464a1eee/job/ec416b16-7821-4e57-b47b-f2f5306ed8de
+- The successful verify job includes `bun run test` and `bun run test:d1:local`; the new SQLite parent-rebuild rejection, in-transaction FK pragma, and dependency-ordered generic rebuild cases are therefore verified on that exact SHA.
+- This verifies only the disposable test patterns and full local migration smoke. No production route-graph migration was implemented; hosted/remote D1 behavior remains unverified.
+- Design evidence updated at `5b8e1a984b8e491c13c5e8a83ebd13d41e9a8b9e`.
