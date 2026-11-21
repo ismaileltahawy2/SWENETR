@@ -551,3 +551,23 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
     db.close();
   }
 });
+
+
+test("candidate discovery scopes the three-route limit to the current source restock epoch", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const listStockoutReferralCandidates");
+  const end = source.indexOf("\\nexport const listMyStockoutReferrals", start);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain("AS source_restock_epoch");
+  expect(endpoint).toContain("r.source_restock_epoch=COALESCE((SELECT MAX(re.restock_epoch)");
+  expect(endpoint).toContain("source_hop.source_restock_epoch=?");
+  expect(endpoint).toContain("active_hop.chain_id=ch.id) < 3");
+  expect(endpoint).toContain("last_hop.receiving_product_id");
+  expect(endpoint).toContain("last_hop.receiving_merchant_id");
+  expect(endpoint).not.toContain("ch.root_product_id=?");
+  expect(endpoint).not.toContain("(h.source_product_id=? OR h.receiving_product_id=?)");
+});
