@@ -714,3 +714,16 @@ Changes remain isolated to PR #78:
 - Exact-head CircleCI verification is pending.
 
 No merge, production migration, dispatcher activation, financial execution, payout, or settlement was performed.
+
+
+## 59. Terminal task-state invalidation regression coverage for delegation — 2026-11-21
+
+Extended the isolated PR #78 delegation lifecycle test coverage for the existing ai_active_delegation_grants read model. The new tests create a valid persisted grant, confirm it is active, then transition (a) the parent task to cancelled and (b) the child task to succeeded; each transition must immediately remove the grant from the active view. This verifies both ends of the task relationship fail closed when a task reaches a terminal state.
+
+- Test-only commit on PR #78: 9fe257c71acf6599c0382c8afd9004187478bdea.
+- Exact-head CircleCI status at the time of recording: pending; no pass is claimed.
+- PR #78 remains open/draft and GitHub reports mergeable=false.
+- PR #77 was open/draft at ea2b04ae70aa7c4bf94ea00f73ed92e4b250a68e; CircleCI ci/circleci: verify passed for that exact SHA before this documentation update.
+- The tests do not add a dispatcher, lease, execution endpoint or financial capability. Runtime/D1 acceptance and authenticated dispatch remain unimplemented/unverified.
+
+No branch integration, rebase, cherry-pick, merge, deployment, production migration, correction execution, payout, reserve release or settlement was performed.
