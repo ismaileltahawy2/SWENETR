@@ -118,3 +118,38 @@ The candidate query excludes any receiver merchant appearing in any historical r
 ### Implementation decision
 
 Do not implement the rebuild yet. The repository test file confirms an in-memory Bun SQLite migration harness with foreign keys enabled and sequential application of all migration files, but no test has yet proven the D1 migration transaction semantics or a parent-table rebuild with populated dependent FKs. The next concrete engineering action is a disposable migration prototype and full-chain regression, not a production migration or API switch.
+
+## 2026-11-21 — transactional rebuild spike and expanded chain-level blockers
+
+### SQLite behavior verified in a disposable in-memory experiment
+
+A minimal SQLite reproduction was executed with foreign keys enabled and a child row referencing a parent row. The sequence `CREATE replacement parent → copy rows → DROP original parent → RENAME replacement to original name` fails at commit even after `PRAGMA defer_foreign_keys=ON`. The child table SQL still names the original parent table, and `PRAGMA foreign_key_check` inside the transaction can appear clean, but the deferred constraint still prevents commit. Therefore, a migration that simply rebuilds `stockout_referral_routes` in place while retaining its child tables is not a proven-safe approach.
+
+This experiment is SQLite-level evidence, not a D1 migration-runner acceptance test. Do not assume that toggling `PRAGMA foreign_keys=OFF` is available inside the D1 migration transaction. A future prototype must establish the actual D1 behavior before relying on it.
+
+### The renewal boundary is larger than the legacy route table
+
+The complete schema review confirms that rebuilding only `stockout_referral_routes` would still leave chain-level global exclusivity preventing renewal:
+
+- `stockout_route_chains` has a global unique index on `root_product_id` (0147), so the same root listing cannot seed a later restock epoch chain.
+- `trg_stockout_route_chain_product_not_already_routed` and `trg_stockout_route_hop_product_chain_exclusive` (0147) reject products already used in any other chain, without epoch scoping.
+- `stockout_route_hops` has `source_restock_epoch` but no receiver epoch. A later hop therefore cannot prove that its source epoch equals the exact receiver epoch observed by the previous hop.
+- The legacy route ledger still has `attempt_no BETWEEN 1 AND 3`, global `UNIQUE(original_product_id, attempt_no)`, and 0109 counts all historical attempts. The 0113 next-attempt notification guard also searches the preceding attempt globally.
+- Candidate discovery still has an all-time receiver-merchant exclusion, so the application would continue to hide a receiver after database constraints were corrected.
+
+### Revised implementation boundary
+
+The next prototype must test the full route graph, not only the legacy table. The target epoch identity must be explicit at each stage:
+
+1. Chain root: root merchant + canonical product identity + root restock epoch.
+2. Hop source: source merchant + canonical identity + source restock epoch.
+3. Hop receiver: receiving merchant + canonical identity + receiver restock epoch captured at route creation.
+4. Following hop: its source epoch must equal the immediately preceding hop's receiver epoch.
+5. Chain length: maximum three sequential hops remains invariant, independent of how many historical epochs exist.
+6. Entitlement: retain the existing beneficiary + canonical identity + source epoch cap of three, and preserve the exact reward/order/allocation/snapshot/evidence proof.
+
+A new restock epoch may permit a new chain only when the root/source epoch has advanced. Historical NULL epochs remain legacy and non-renewable; no inferred receiver epoch is allowed for old hops. The same receiving merchant may be considered again in a new epoch only if the merchant is not already a participant in the current chain and satisfies the existing three-fulfilled-sales rule.
+
+### Migration strategy status
+
+The simple in-place parent rebuild is rejected as an unproven migration strategy. The preferred next experiment is to determine whether D1 can safely run a migration with foreign-key enforcement disabled outside a transaction; if not, prototype a complete dependency-aware rebuild of the route graph and its direct evidence children in a disposable database. No production migration should be authored until this experiment proves that existing route, order, notification, snapshot, fulfillment, and entitlement evidence survives with zero FK violations and unchanged IDs.
