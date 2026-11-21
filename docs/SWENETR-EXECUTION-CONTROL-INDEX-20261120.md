@@ -1091,3 +1091,14 @@ Evidence inspected on PR #77 branch docs/execution-control-index-20261120:
 - Existing stockout regression test blob: af9877d4569f1ab6158f40fa00d6ef6059673da8.
 
 No schema or application code was changed for this finding. Do not describe restock-based route-chain renewal as end-to-end implemented until a forward-only migration and regression suite reconcile the legacy route uniqueness, sequential attempt, receiver reuse, and chain-product exclusivity constraints with the intended epoch model. Historical route/hop/entitlement evidence must remain immutable; no migration replay, D1 runtime acceptance, merge, or deployment was performed.
+
+## 88. Stockout route restock-epoch renewal — implementation gate (2026-11-21)
+
+- Added `docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-RENEWAL-DESIGN-20261121.md` on this branch at commit `4a4750d7be5d8ab6be1570b5347802b6adc9d545`.
+- Confirmed the mismatch between source-epoch-scoped API counting and global legacy route uniqueness/sequential/receiver constraints in migrations 0108, 0109, and 0147.
+- Confirmed migration 0173 stores source epoch only; receiver epoch is not captured by the current `createStockoutReferral` write path.
+- Confirmed migration 0174's entitlement proof depends on immutable route/hop/legacy-link evidence and must remain intact.
+- The design specifies both-side epoch snapshots, epoch-aware chain/attempt/receiver admission, preservation of all historical references, and a full migration-chain SQLite regression matrix.
+- **No schema or API implementation was changed.** The exact migration dependency inventory (including the chain-foundation migration and all downstream FK/trigger/view references) is still required before selecting a safe rebuild/v2 strategy.
+- Tested: prior CircleCI success was observed on parent SHA `461727fe6f5a095f6366e29d1d9696b934f6458c`; this is not a CI result for the new design commit. Untested: design commit CI, migration replay, D1 runtime, typecheck, lint, build, and browser acceptance.
+- No merge, deployment, hosted D1 replay, or financial operation.
