@@ -1110,3 +1110,15 @@ The Association financial hold applies to `duplicate_confirmed` and `insufficien
 
 
 - Association reward guard alignment: both the live-currency reward ledger and TAHAWY reward ledger now reject a missing canonical identity, a non-`verified` identity, an unadjudicated duplicate candidate, or a latest `duplicate_confirmed` / `insufficient_evidence` outcome. The fulfillment SQL predicates were aligned with the same unresolved-outcome policy; database triggers remain the final write boundary. Existing reward rows remain immutable and payout remains disabled.
+
+
+## 2026-11-21 — Product creation transaction and replay evidence refresh
+
+This addendum supersedes the earlier createProduct retry/readback description where it states that exact replay compares current listing fields.
+
+- The current `createProduct` command authenticates and performs identity creation (when a canonical key exists) plus merchant listing insertion in one first-primary D1 batch. These are separate SQL statements in one atomic batch, not separate commits. The product row stores a merchant-scoped idempotency key and a fingerprint of the complete normalized original creation payload.
+- A replay now validates the authenticated merchant, immutable original payload fingerprint, and exact canonical identity binding. It deliberately does not compare mutable current title/description/category/price/stock/status/deletion state. Therefore later edits, sales, restocks and soft deletion do not rewrite the original creation request identity.
+- Migration `0235_product_creation_receipt_immutability.sql` enforces key/fingerprint pair completeness on insert, validates the fingerprint length used by the application, and prevents either receipt field from being changed. Legacy rows retain NULL/NULL. The migration does not make listing fields immutable.
+- Regression coverage is in `tests/merchant-product-creation-idempotency.test.ts`, `tests/merchant-product-primary-write.test.ts`, and `tests/schema.test.ts`. It covers exact payload replay, changed payload, wrong merchant, canonical identity mismatch, missing legacy receipt, mutable listing/stock fields, receipt mutation rejection and legacy NULL compatibility.
+- Exact code/test head `6d2a2966edf0988ed8e90acfc35335889286d046` reports CircleCI `ci/circleci: verify = success`, including full Bun tests, local D1 migration smoke, lint, typecheck and build. This is configured CI/SQLite evidence; no local Bun, hosted D1 or browser end-to-end run is claimed.
+- This closes the narrow createProduct retry identity defect and the createProduct identity/listing atomic-batch clarification. It does not close the full G-04 inventory writer/read ownership map, canonical identity adjudication lifecycle, inventory aggregate separation, or all product/route concurrency acceptance. No production data or financial facts changed.
