@@ -1,6 +1,6 @@
 # Currency Precision Registry — Draft Implementation Plan
 
-**Status:** Owner-authorized source artifact; offline validator, regression tests and pure resolver implemented and passing exact-head CircleCI; registry storage, import, activation writer and production wiring remain unimplemented, unseeded and inactive.  
+**Status:** Owner-authorized source artifact; offline validator, regression tests and pure resolver are implemented. Registry storage, import, activation writer and production wiring remain unimplemented, unseeded and inactive. Exact-head CI status must be checked against the current commit; historical success is not evidence for later commits.  
 **Branch:** `docs/execution-control-index-20261120` (PR #77 Draft)  
 **Updated:** 2026-11-21
 
@@ -494,3 +494,12 @@ The same-code/same-exponent/different-release grouping regression is included in
 ### Historical release resolver added — 2026-11-21
 
 Added `resolveHistoricalCurrencyDefinition` alongside the active-write resolver. It resolves only from a persisted release ID and requires prior release approval, prior activation for the purpose, exact definition and immutable purpose eligibility. It intentionally ignores current suspension/retirement/deactivation so historical records retain their original interpretation. It is read-only and has no production call sites. Tests cover a retired/deactivated release remaining interpretable while the active resolver correctly rejects new writes.
+
+
+## 2026-11-21 control-branch reconciliation
+
+The 2026-11-05 access checkpoint below is historical and has been superseded for the List One artifact. The original XML was subsequently supplied by the owner, committed byte-for-byte, and its embedded publication date, byte length, SHA-256, Git blob identity and owner responsibility statement were recorded in `data/reference/iso-4217/README.md`. The owner also explicitly accepted its inclusion and use within SWENETR. Do not treat the old failed-download checkpoint or the unsent clarification email as an open prerequisite for internal repository integration.
+
+This supersession is narrow: it does not represent an independent legal opinion or a SIX-issued licence, and it does not authorize public redistribution of the dataset, an active internal release, new transaction currencies, production seeding, registry activation, or money movement.
+
+The remaining work is technical: finish table/writer/read/trigger coverage, finalize immutable registry schema and event semantics, coordinate complete lineage migration, preserve legacy unknowns, and verify all tests on the exact resulting commit. No production migration or activation has been performed.
