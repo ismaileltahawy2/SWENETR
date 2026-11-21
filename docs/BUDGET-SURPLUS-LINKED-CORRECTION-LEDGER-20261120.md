@@ -105,3 +105,7 @@ The status-event sequence was contiguous, but the database did not require `occu
 ## Strict timestamp validity for workload identity and delegation — 2026-11-21
 
 A further review found that SQLite's `julianday()` returns NULL for malformed timestamp strings. Comparisons such as `julianday(new_time) < julianday(previous_time)` then evaluate to NULL rather than true, so the monotonic chronology trigger alone did not reject malformed values. Migration 0210 now adds explicit `julianday(column) IS NOT NULL` checks to service-principal status event times, credential validity/creation times, credential revocation times, delegation issue/expiry times, and delegation revocation times. A regression test attempts malformed status, credential, and grant timestamps and verifies that none of those rows persist. Exact-head CI verification is pending.
+
+## Delegation scope JSON shape validation — 2026-11-21
+
+The V2 grant insert guard now rejects malformed scope members even when the enclosing JSON arrays are syntactically valid. Every capability identifier must be a non-empty text value. Every resource member must be an object with non-empty text `type`, `id`, and `tenantId` fields; the tenant must still match the grant tenant, and duplicate resource identities remain rejected. Explicit `IS NOT` checks ensure missing JSON properties (which produce SQL NULL) fail closed rather than bypassing a `<>` comparison. Regression tests cover a missing tenant field, a scalar resource member, and an empty capability identifier. Exact-head CI verification is pending.
