@@ -663,3 +663,16 @@ Implemented only on PR #78 branch:
 - The guard does not implement credential provisioning/rotation, a dispatcher, delegation execution, or any financial capability.
 
 No changes were transferred between PR branches; no rebase, cherry-pick, merge, deployment, production migration or financial operation was performed.
+
+## 56. Service-principal status chronology guard — isolated PR #78 — 2026-11-21
+
+Extended the append-only workload identity review: contiguous status sequence numbers did not prevent a later status event from carrying an earlier `occurred_at` timestamp. Migration 0210 now enforces nondecreasing event timestamps per principal. A regression test appends a suspended event one second before the existing active event and verifies rejection with no additional status row.
+
+Implemented only on PR #78:
+- Migration commit: `38a3a71b9eb167c0aaea8c7980f7123d973bd0a1`.
+- Test commit: `7b7ef46bdeccf7af20eff7f856ee6a815777ef1d`.
+- Implementation note: `5aab871d1ca5c6ca223b375917865ada7414e877`.
+- Exact-head CircleCI for PR #78 is pending at the time of this entry; do not treat the new guard/test as verified until that SHA reports success.
+- PR #77 execution-index HEAD `073041bd151f039d3f0ae22067a90db51c2f06fe` has CircleCI success.
+
+No branch integration, rebase, cherry-pick, merge, deployment, production migration, service-principal execution or financial operation was performed.
