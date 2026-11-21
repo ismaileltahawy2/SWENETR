@@ -153,3 +153,7 @@ The test `tests/canonical-identity-confirmed-duplicate-listing-hold.test.ts` exp
 ### Restock history scope correction — 2026-11-21
 
 The dashboard restock-event subqueries now avoid treating all NULL canonical identity values as one group. Canonical identity listings share events only within the same merchant + canonical identity; unlinked listings are scoped to their own product ID. The SQLite regression fixture verifies two unlinked listings do not inherit each other's event or epoch and that both active listings count in dashboard stats. Implementation/test commits: `be0a9da04c35e0d7d67b2c3d3c8148be27ca1f41`, `57fc55363a0a748745c6b75906bb204e58a587fe`, `fa3ac874b8b27d4bb7ae1e8fe4bc70f71db008fa`. Exact-head CI is pending.
+
+### Stockout candidate epoch consistency — 2026-11-21
+
+Candidate discovery now uses the current durable source restock epoch for the three-route cap and lineage guard. A product that is a source in the current epoch cannot start a parallel chain; a product at the end of an active chain must continue that chain; historical source epochs and completed chains do not permanently block renewed eligibility. Receiver eligibility remains gated by three fulfilled sales. Implementation/test evidence: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`, `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`. CI on latest PR head is pending.
