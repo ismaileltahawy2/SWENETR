@@ -220,3 +220,14 @@ The repository XML is a **supplied secondary-mirror-matching candidate artifact*
 ### Required next artifact-verification step
 
 Before owner review, add a deterministic artifact-verification step that reads the exact repository file bytes, computes SHA-256 and byte length, verifies the XML publication date and normalized row accounting, and binds the resulting manifest to the exact path and content digest. Separately capture the official SIX response bytes (or obtain an authoritative signed/hash-published artifact) and compare them to the repository copy. If direct official capture remains unavailable, retain the source as an unverified candidate and do not seed or activate the registry. The field-level commercial reuse review remains independent and open.
+
+
+## CI artifact verification path — 2026-11-21 correction
+
+The repository's current CircleCI workflow already has a stronger artifact-verification path than the earlier review recorded. It runs `scripts/validate-iso4217-list-one.py` against the repository XML with the pinned expected SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff` and publication date `2026-09-17`. The validator reads the exact file bytes, computes SHA-256 and byte length, parses XML with DTD/entity declarations rejected, checks source rows and repeated-code consistency, and writes a review-only manifest. CircleCI then runs the Python validator regression tests and passes the generated manifest through `scripts/test-currency-review-manifest-adapter.ts`, which checks the same artifact path/hash/length/date and EGP numeric code 818/minor exponent 2 before writing a normalized non-operational candidate JSON.
+
+The candidate parser's own unit-test fixture still uses a placeholder digest; that fixture is not the live source-of-truth evidence. The separate CircleCI validator/adapter path performs the real pinned artifact check. The generated manifest and normalized candidate are CI artifacts, not checked-in registry releases or database seed records.
+
+A concrete CI invocation defect was also corrected: the adapter requires both an input manifest and an output candidate path, but CircleCI supplied only the input path. The command now supplies `artifacts/currency/list-one-review-candidate.json` as the second argument and stores that normalized candidate as a separate CI artifact. This fixes the invocation contract without creating a release, seeding the database or activating any currency.
+
+This closes the **repository-byte fingerprint and normalized candidate pipeline** gap. It does not close direct official SIX endpoint provenance, commercial reuse rights, persisted registry tables/loader, owner approval/activation, or writer release-ID propagation.
