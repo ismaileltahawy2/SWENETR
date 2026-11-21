@@ -4,6 +4,7 @@ import {
   adjudicateCanonicalProductIdentityDuplicate,
   getCanonicalIdentityAssociationLedgerEvidence,
   getCanonicalIdentityReviewerRoster,
+  getCanonicalProductIdentityDuplicateCaseHistory,
   getCanonicalProductIdentityDuplicateImpactQueue,
   getCanonicalProductIdentityLifecycle,
   recordCanonicalIdentityDuplicateDisposition,
@@ -23,11 +24,14 @@ type EvidenceResult = Awaited<ReturnType<typeof getCanonicalIdentityAssociationL
 type Evidence = Extract<EvidenceResult, { ok: true }>;
 type ReviewerRosterResult = Awaited<ReturnType<typeof getCanonicalIdentityReviewerRoster>>;
 type ReviewerRoster = Extract<ReviewerRosterResult, { ok: true }>;
+type CaseHistoryResult = Awaited<ReturnType<typeof getCanonicalProductIdentityDuplicateCaseHistory>>;
+type CaseHistory = Extract<CaseHistoryResult, { ok: true }>;
 
 function AdminProductIdentityReviewPage() {
   const [lifecycle, setLifecycle] = useState<Lifecycle | null>(null);
   const [impact, setImpact] = useState<Impact | null>(null);
   const [reviewerRoster, setReviewerRoster] = useState<ReviewerRoster | null>(null);
+  const [caseHistory, setCaseHistory] = useState<CaseHistory | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
   const [evidenceIdentityId, setEvidenceIdentityId] = useState("");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
@@ -188,6 +192,22 @@ function AdminProductIdentityReviewPage() {
     }
   }
 
+  async function loadCaseHistory(candidateId: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await getCanonicalProductIdentityDuplicateCaseHistory({ data: { candidateId } });
+      setCaseHistory(result.ok ? result : null);
+      setMessage(result.ok ? "تم تحميل السجل التاريخي append-only للبلاغ." : result.message);
+    } catch {
+      setCaseHistory(null);
+      setMessage("تعذر تحميل السجل التاريخي للبلاغ.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function loadAssociationEvidence(canonicalProductId: string) {
     if (!selectedCase || busy) return;
     setEvidenceIdentityId(canonicalProductId);
@@ -317,7 +337,7 @@ function AdminProductIdentityReviewPage() {
             {impact.rows.length === 0 ? <p>لا توجد بلاغات مسجلة.</p> : (
               <>
                 <label>الحالة
-                  <select value={selectedCandidateId} onChange={(event) => { setSelectedCandidateId(event.target.value); setEvidence(null); }} style={fieldStyle}>
+                  <select value={selectedCandidateId} onChange={(event) => { setSelectedCandidateId(event.target.value); setEvidence(null); setCaseHistory(null); }} style={fieldStyle}>
                     {impact.rows.map((row) => (
                       <option key={row.candidate_id} value={row.candidate_id}>
                         {row.identity_a_canonical_key} ↔ {row.identity_b_canonical_key} · {row.latest_outcome ?? "بانتظار التحكيم"}
@@ -371,6 +391,7 @@ function AdminProductIdentityReviewPage() {
                     )}
 
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", borderTop: "1px solid currentColor", paddingTop: 12 }}>
+                      <button type="button" disabled={busy} onClick={() => void loadCaseHistory(selectedCase.candidate_id)}>عرض السجل التاريخي الكامل</button>
                       <button type="button" disabled={busy} onClick={() => void loadAssociationEvidence(selectedCase.identity_a_id)}>أدلة Association للهوية A</button>
                       <button type="button" disabled={busy} onClick={() => void loadAssociationEvidence(selectedCase.identity_b_id)}>أدلة Association للهوية B</button>
                     </div>
@@ -378,6 +399,36 @@ function AdminProductIdentityReviewPage() {
                 )}
               </>
             )}
+          </section>
+        )}
+
+        {caseHistory && (
+          <section style={panelStyle}>
+            <h2>السجل التاريخي الكامل للبلاغ</h2>
+            <p>البلاغ: {caseHistory.candidate.id} · مقدم البلاغ: {caseHistory.candidate.submitted_by_user_id} · {new Date(caseHistory.candidate.created_at).toLocaleString("ar-EG")}</p>
+            <p>السبب الأصلي: {caseHistory.candidate.reason}</p>
+            <p>قرارات التحكيم: {caseHistory.adjudicationTotal} · مسارات المعالجة: {caseHistory.dispositionTotal} · حد كل دفتر: {caseHistory.limitPerLedger}</p>
+            {caseHistory.truncated && <p role="status">السجل التاريخي مقتطع عند الحد الأقصى؛ لا يُعرض على أنه كامل.</p>}
+            <h3>قرارات التحكيم</h3>
+            {caseHistory.adjudications.map((event) => (
+              <article key={event.id} style={{ borderTop: "1px solid currentColor", padding: "10px 0" }}>
+                <strong>{event.outcome}</strong>
+                <div>المراجع: {event.reviewer_user_id} · {new Date(event.created_at).toLocaleString("ar-EG")}</div>
+                <p>{event.rationale}</p>
+                <small>{event.id}</small>
+              </article>
+            ))}
+            <h3>مسارات المعالجة</h3>
+            {caseHistory.dispositions.map((event) => (
+              <article key={event.id} style={{ borderTop: "1px solid currentColor", padding: "10px 0" }}>
+                <strong>{event.disposition}</strong>
+                <div>المراجع: {event.reviewer_user_id} · {new Date(event.created_at).toLocaleString("ar-EG")}</div>
+                <div>قرار التحكيم المرتبط: {event.adjudication_id}</div>
+                <p>{event.rationale}</p>
+                <small>{event.id}</small>
+              </article>
+            ))}
+            <p>هذا سجل أدلة غير قابل للتعديل؛ لا ينفذ دمجًا ولا تعديلًا للمنتجات أو الطلبات أو الأرصدة.</p>
           </section>
         )}
 
