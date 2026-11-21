@@ -457,7 +457,7 @@ test("the three-route limit is counted within the current restock epoch, not acr
     "utf8",
   );
   const start = source.indexOf("export const createStockoutReferral");
-  const end = source.indexOf("\\nexport const ", start + 40);
+  const end = source.indexOf("\nexport const ", start + 40);
   const endpoint = source.slice(start, end);
 
   expect(endpoint).toContain(
