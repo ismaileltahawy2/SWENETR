@@ -1,98 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  calculateCommissionAllocation,
   calculateCurrentCommissionFee,
   calculateFixedCommissionComponents,
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
-
-describe("SWENETR 1% commission allocation", () => {
-  test("splits a 1,000 EGP sale into 5 EGP project, 4 EGP referral and 1 EGP association", () => {
-    // EGP uses piastres: gross 100,000 piastres; 1% commission = 1,000 piastres.
-    expect(calculateCommissionAllocation(100_000)).toEqual({
-      grossMinor: 100_000,
-      commissionMinor: 1_000,
-      projectShareMinor: 500,
-      referralShareMinor: 400,
-      associationPoolMinor: 100,
-      ruleVersion: "commission-split-v1-50-40-10",
-    });
-  });
-
-  test("uses integer minor units and conserves odd commission amounts", () => {
-    for (let grossMinor = 0; grossMinor <= 100_000; grossMinor += 1) {
-      const allocation = calculateCommissionAllocation(grossMinor);
-      expect(
-        allocation.projectShareMinor +
-          allocation.referralShareMinor +
-          allocation.associationPoolMinor,
-      ).toBe(allocation.commissionMinor);
-      for (const amount of [
-        allocation.commissionMinor,
-        allocation.projectShareMinor,
-        allocation.referralShareMinor,
-        allocation.associationPoolMinor,
-      ]) {
-        expect(Number.isSafeInteger(amount)).toBe(true);
-        expect(amount).toBeGreaterThanOrEqual(0);
-      }
-    }
-  });
-
-
-  test("rounds the 1% fee to the nearest piastre with half-up ties", () => {
-    expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
-    expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
-    expect(calculateCommissionAllocation(149).commissionMinor).toBe(1);
-    expect(calculateCommissionAllocation(150).commissionMinor).toBe(2);
-  });
-
-
-  test("rejects non-finite gross amounts", () => {
-    expect(() => calculateCommissionAllocation(Number.NaN)).toThrow(RangeError);
-    expect(() => calculateCommissionAllocation(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(() => calculateCommissionAllocation(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
-  });
-
-  test("rejects negative, fractional and unsafe monetary inputs", () => {
-    expect(() => calculateCommissionAllocation(-1)).toThrow(RangeError);
-    expect(() => calculateCommissionAllocation(1.5)).toThrow(RangeError);
-    expect(() => calculateCommissionAllocation(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
-    expect(() => calculateCommissionAllocation(Number.NaN)).toThrow(RangeError);
-    expect(() => calculateCommissionAllocation(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-  });
-
-  test("conserves the commission at the largest accepted gross amount", () => {
-    const allocation = calculateCommissionAllocation(Number.MAX_SAFE_INTEGER);
-    expect(Number.isSafeInteger(allocation.commissionMinor)).toBe(true);
-    expect(
-      allocation.projectShareMinor +
-        allocation.referralShareMinor +
-        allocation.associationPoolMinor,
-    ).toBe(allocation.commissionMinor);
-  });
-
-  test("allocates indivisible commission minor units deterministically by largest remainder", () => {
-    // A 1-piastre commission has equal fractional remainders; stable share order breaks ties.
-    expect(calculateCommissionAllocation(50)).toEqual({
-      grossMinor: 50,
-      commissionMinor: 1,
-      projectShareMinor: 1,
-      referralShareMinor: 0,
-      associationPoolMinor: 0,
-      ruleVersion: "commission-split-v1-50-40-10",
-    });
-    // A 3-piastre commission distributes remainder units without losing any value.
-    expect(calculateCommissionAllocation(250)).toEqual({
-      grossMinor: 250,
-      commissionMinor: 3,
-      projectShareMinor: 2,
-      referralShareMinor: 1,
-      associationPoolMinor: 0,
-      ruleVersion: "commission-split-v1-50-40-10",
-    });
-  });
-});
 
 describe("current 2.5% gross-sale commission fee", () => {
   test("calculates 250 basis points from eligible gross minor units", () => {
@@ -297,32 +208,6 @@ describe("equal merchant association distribution", () => {
 });
 
 
-test("uses exact largest-remainder arithmetic at the largest accepted gross amount", () => {
-  const grossMinor = Number.MAX_SAFE_INTEGER;
-  const allocation = calculateCommissionAllocation(grossMinor);
-  const commissionMinor = Number(
-    (BigInt(grossMinor) * 100n + 5_000n) / 10_000n,
-  );
-  const weights = [50n, 40n, 10n];
-  const exact = weights.map((weight) => {
-    const numerator = BigInt(commissionMinor) * weight;
-    return { amount: Number(numerator / 100n), remainder: Number(numerator % 100n) };
-  });
-  let remaining = commissionMinor - exact.reduce((sum, share) => sum + share.amount, 0);
-  const priority = exact.map((share, index) => ({ ...share, index }))
-    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
-  for (let i = 0; remaining > 0; i += 1, remaining -= 1) {
-    exact[priority[i % priority.length].index].amount += 1;
-  }
-
-  expect([
-    allocation.projectShareMinor,
-    allocation.referralShareMinor,
-    allocation.associationPoolMinor,
-  ]).toEqual(exact.map((share) => share.amount));
-});
-
-
 test("conserves an association pool at the largest accepted safe integer", () => {
   const poolMinor = Number.MAX_SAFE_INTEGER;
   const distribution = distributeAssociationPool(poolMinor, "seller", [
@@ -342,13 +227,13 @@ test("conserves an association pool at the largest accepted safe integer", () =>
 
 describe("owner-approved fixed 50/20/20/10 commission components", () => {
   test("allocates a 1,000 EGP sale as project 5 EGP, tree 2 EGP, transaction referral 2 EGP, Association 1 EGP", () => {
-    const commissionMinor = calculateCommissionAllocation(100_000).commissionMinor;
+    const commissionMinor = calculateCurrentCommissionFee(100_000).commissionMinor;
     expect(calculateFixedCommissionComponents(commissionMinor)).toEqual({
-      commissionMinor: 1_000,
-      projectShareMinor: 500,
-      referralTreeShareMinor: 200,
-      transactionReferralShareMinor: 200,
-      associationPoolMinor: 100,
+      commissionMinor: 2_500,
+      projectShareMinor: 1_250,
+      referralTreeShareMinor: 500,
+      transactionReferralShareMinor: 500,
+      associationPoolMinor: 250,
       ruleVersion: "commission-split-v2-50-20-20-10",
     });
   });
