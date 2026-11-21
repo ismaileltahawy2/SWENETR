@@ -888,3 +888,16 @@ Added a complete ordered 46-export/method/high-level actor-class inventory to Se
 - The inventory explicitly labels public, session, merchant, customer, supplier, owner/admin, active-reviewer and AI-preflight access classes.
 - It is not proof of route registration, full SQL/trigger/helper coverage, DTO privacy or runtime authorization acceptance.
 - No code, route, schema, policy, reviewer grant or financial behavior changed.
+
+
+## 72. Identity-review test-source mapping completed — 2026-11-21
+
+Read the current identity-review test sources and linked them to the new endpoint/migration surfaces in the core gap matrix:
+- lifecycle API protection/read minimization;
+- duplicate candidate append-only evidence and ambiguous-ack readback;
+- owner-admin reviewer grants/revocations and active-reviewer DB enforcement;
+- independent adjudication and latest-case projection;
+- bounded PII-free impact queue and allocation-grain Association evidence, including exact live/TAHAWY arithmetic and multi-currency suppression;
+- separate disposition reviewer, latest-adjudication scope and one disposition per adjudication.
+
+The exact test-source names and covered invariants are recorded in Section 6 of `SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md`. Test source exists; no separate local execution is claimed. Exact PR #77 CI must be checked against the final HEAD.
