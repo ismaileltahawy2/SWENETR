@@ -282,6 +282,7 @@ describe("resolveActiveCurrencyDefinition", () => {
       resolveHistoricalCurrencyDefinition(
         snapshot({
           releaseEvents: [{ sequence: 10, releaseId: "release-2026-09", eventType: "submitted" }],
+          activationEvents: [],
         }),
         "release-2026-09",
         "commerce_transaction",
