@@ -137,3 +137,25 @@ The P0-A lineage inventory now follows the validated order precision into fulfil
 - Transaction-referral reward materialization stores amount and currency without an explicit precision/release tuple. Its provenance must remain anchored to the immutable order/allocation rather than a fresh runtime lookup.
 
 This establishes numeric precision inheritance on selected descendants, not complete currency-definition provenance. The remaining allocation/descendant release identity is represented as an explicit gap in the executable lineage map. No allocation schema, reward writer, referral writer, reserve, surplus or settlement behavior was changed.
+
+
+## Official ISO/SIX source-rights checkpoint — 2026-11-21
+
+A fresh review of the current official pages narrows, but does not fully close, the source-rights question:
+
+- ISO's current ISO 4217 page identifies SIX Financial Information AG as the Maintenance Agency and states that ISO allows free-of-charge use of its currency codes. It also distinguishes ISO publications/materials as copyright-protected. Source: https://www.iso.org/iso-4217-currency-codes.html
+- SIX's current standards page identifies itself as the official ISO 4217 Maintenance Agency, describes itself as the authoritative source for currency-code designations, and says List One/List Three are made available online and free of charge. It exposes current List One XML/XLS and historical List Three XML/XLS. Source: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- The DataHub currency-codes dataset explicitly limits its PDDL notice to its maintainers' own selection/formatting and says the underlying ISO 4217 lists' reuse licence remains unclear. It is not a licensing workaround for copying the source lists. Source: https://datahub.io/core/currency-codes
+
+### Rights boundary
+
+The official ISO statement supports free use of ISO currency-code values. It does **not**, by itself, establish that SWENETR may republish or commercially redistribute the complete SIX XML/XLS artifact, or every associated field and derived compilation (including currency names, numeric-code presentation, minor-unit values, entity/territory associations and historical metadata). SIX's free online availability is not stated here as an express commercial redistribution licence. No legal conclusion is made by this technical review.
+
+### Implementation consequence
+
+1. Keep SIX as the authoritative source candidate for the ISO 4217 maintenance record; do not substitute a secondary mirror as the source of truth.
+2. Before embedding a full source artifact or derived table in the repository, obtain a clear reuse/redistribution basis for the exact fields and intended commercial use, or document a legally reviewed narrower use of permitted ISO code values with a separately evidenced precision source.
+3. Continue to require official-byte capture, exact byte length and SHA-256, parser validation, and a distinct owner review/approval/activation event. The public page's current content is not a substitute for a captured immutable artifact.
+4. Do not create an operational release ID, seed/activate the registry, enable additional transaction currencies, or backfill legacy rows from current Intl/ICU output as a result of this source research.
+
+This checkpoint improves the evidence record only. The initial registry's exact field-level source/reuse basis, official artifact bytes and hash, and owner activation remain separate open gates.
