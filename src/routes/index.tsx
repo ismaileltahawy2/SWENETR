@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockoutRouteJourney, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
+import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockoutRouteJourney, getPublicStats, listPublicMerchants, getCommissionLaunchStatus } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
@@ -118,11 +118,12 @@ const COPY: Record<string, Record<string, string>> = {
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [catalogResult, statsResult, merchantsResult, stockoutRoutesResult] = await Promise.allSettled([
+    const [catalogResult, statsResult, merchantsResult, stockoutRoutesResult, commissionStatusResult] = await Promise.allSettled([
       listProducts(),
       getPublicStats(),
       listPublicMerchants(),
       listPublicStockoutRouteOptions(),
+      getCommissionLaunchStatus(),
     ]);
     return {
       products:
@@ -131,6 +132,7 @@ export const Route = createFileRoute("/")({
       publicStats: statsResult.status === "fulfilled" ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
       stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
+      commissionPreviewEnabled: commissionStatusResult.status === "fulfilled" && commissionStatusResult.value.enabled === true,
     };
   },
   component: HomePage,
@@ -222,6 +224,7 @@ function HomePage() {
     publicStats,
     merchants: initialMerchants,
     stockoutRoutes: initialStockoutRoutes,
+    commissionPreviewEnabled,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
@@ -290,13 +293,13 @@ function HomePage() {
   const copy = COPY[language] || COPY.en;
   const t = (arabic: string, english: string) => (language === "ar" ? arabic : english);
   const buyerFeePreview = useMemo(() => {
-    if (!selectedProduct || selectedProduct.currency !== "EGP") return null;
+    if (!commissionPreviewEnabled || !selectedProduct || selectedProduct.currency !== "EGP") return null;
     try {
       return calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity);
     } catch {
       return null;
     }
-  }, [selectedProduct, orderQuantity]);
+  }, [commissionPreviewEnabled, selectedProduct, orderQuantity]);
   const languageNames = useMemo(
     () => new Intl.DisplayNames([language], { type: "language" }),
     [language],
@@ -1114,11 +1117,13 @@ function HomePage() {
                   </div>
                 </div>
               ) : (
-                <p className="sw-form-foot">{selectedProduct.currency !== "EGP"
-                  ? t("عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقتها.", "Order commission is not enabled for this currency until its precision is approved.")
-                  : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
+                <p className="sw-form-foot">{!commissionPreviewEnabled
+                  ? t("عمولة SWENETR غير مفعّلة قبل الإطلاق؛ لن تُضاف رسوم أو تُحفظ لقطة عمولة لهذا الطلب.", "SWENETR commission is disabled before launch; no fee will be added or commission snapshot stored.")
+                  : selectedProduct.currency !== "EGP"
+                    ? t("عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقتها.", "Order commission is not enabled for this currency until its precision is approved.")
+                    : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
               )}
-              <button className="sw-button sw-button-gold sw-submit" disabled={busy || !buyerFeePreview}>
+              <button className="sw-button sw-button-gold sw-submit" disabled={busy || (commissionPreviewEnabled && !buyerFeePreview)}>
                 {busy
                   ? t("جارٍ تسجيل الطلب...", "Submitting request...")
                   : t("تأكيد طلب غير مدفوع", "Submit unpaid order request")}
