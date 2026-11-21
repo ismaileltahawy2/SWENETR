@@ -1796,3 +1796,14 @@ Implementation checkpoint: src/lib/commerce/referral-settlement-plan.ts now acce
 The exact PR #77 head `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`. The checked-in `.circleci/config.yml` at that ref runs dependency installation, UI contract checks, lint, typecheck, CircleCI Smarter Testing, the complete `bun run test` suite without selective skipping, `bun run test:d1:local`, and production build. The new planner/writer cohort and regression changes are therefore included in the successful exact-head verification workflow.
 
 This is CI evidence for the configured checks at that exact commit. No local Bun run is claimed; the D1 smoke test is local-emulator CI evidence, not hosted/production D1 acceptance. No production migration, financial settlement, reserve release, payout, merge, deployment or public release occurred. PR #77 remains draft/open/unmerged.
+
+
+## 2026-11-21 — Product creation idempotency replay correction
+
+A current-source review of `createProduct` found that exact retry reconciliation compared the stored creation payload with mutable live product fields, including current stock and price. This could reject a valid retry after the creation had committed and the listing was subsequently edited, sold from, replenished or soft-deleted.
+
+The correction introduces a dedicated pure replay contract: same merchant, same immutable creation payload fingerprint, and exact expected canonical-identity binding. Mutable listing/inventory state is excluded from replay equality. Migration `0235_product_creation_receipt_immutability.sql` requires the idempotency key and SHA-256 fingerprint to be inserted together and prevents either receipt field from changing; legacy products retain NULL/NULL and ordinary product edits/restocks remain allowed.
+
+Regression coverage includes the pure helper, API source-contract checks, and a full ordered-migration SQLite test for receipt immutability, mutable listing/stock behavior, incomplete receipt rejection and legacy compatibility. Exact code/test head `6d2a2966edf0988ed8e90acfc35335889286d046` reports CircleCI `ci/circleci: verify = success`, including the complete Bun test suite, local D1 migration smoke, lint, typecheck and build. No local Bun run or hosted D1/browser acceptance is claimed.
+
+No historical order, inventory balance, commission, referral, Association, TAHAWY or Budget Surplus fact was changed. Commission remains 2.5% from public launch. No payout, settlement, production migration/write, merge or deployment occurred.
