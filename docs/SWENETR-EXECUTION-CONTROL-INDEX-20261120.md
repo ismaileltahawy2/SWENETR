@@ -1732,3 +1732,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Exact code HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136` passed CircleCI `ci/circleci: verify` at 2026-11-21T17:18:39Z.
 - Remaining populated-fixture gaps are horizontal entitlement and transaction-referral reward rows, explicit post-rebuild settlement-guard replay, and hosted D1 migration-runner acceptance. The current work remains test-only; no production route schema/API change is authorized or implemented.
 - No commission policy, production ledger, financial balance, payout, settlement, merge or deployment changed.
+
+
+## 107. CI/test-harness provenance discrepancy discovered — 2026-11-21
+
+- A separate source audit found a mismatch that prevents treating the green CircleCI status as conclusive proof that the stockout migration fixture executed: the tracked repository tree on `test/populated-stockout-rebuild-20261121` contains only four SQL files under `migrations/` (`0001`–`0004`), and none defines `stockout_referral_routes`, `stockout_route_chains`, or the dependent evidence tables.
+- `tests/stockout-referral-routes-migration.test.ts` builds its database exclusively by enumerating `../migrations/`, then immediately inserts the stockout route graph. The source tree and test setup therefore do not reconcile with the observed green CircleCI status.
+- Exact-head statuses remain recorded as CircleCI success for `e16e6006607c4f5dcbc6762d0e95830abdd4abd2` and `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`; however, without the job's test-discovery/log evidence or an identified migration source, do not claim this specific test file was executed.
+- PR #81 remains Draft. Next gate: inspect CircleCI test-discovery output and reconcile the migration source/path before extending or accepting this fixture. Do not merge or rely on this test as migration-preservation proof until resolved.
+- No production schema/API, financial record, commission policy, payout, settlement or deployment changed.
