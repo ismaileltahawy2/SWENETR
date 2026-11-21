@@ -12,7 +12,7 @@
 ## Commission accounting
 
 - At launch, the SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value. Before explicit launch, no commission is calculated for collection, charged, accrued, reserved, or added as a price difference.
-- The approved allocation of the calculated commission is 50% SWENETR project, 20% registration/referral tree, 20% transaction referral, and 10% Association (جمعية التجار).
+- The approved allocation of the calculated commission is 50% SWENETR project, 20% registration/referral tree, 20% transaction referral, and 10% Association (جمعية التجار). This rate-only update preserves the existing implementation and versioned snapshots; it does not resolve the separate referral-pool conflict documented in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` or authorize a change to component allocation.
 - All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
 - Allocation shares must conserve the commission amount exactly. Any rounding remainder is assigned deterministically using the documented largest-remainder rule in the accounting helper.
