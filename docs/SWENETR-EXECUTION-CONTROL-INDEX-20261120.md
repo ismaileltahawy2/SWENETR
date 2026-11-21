@@ -1154,3 +1154,12 @@ No schema or application code was changed for this finding. Do not describe rest
 - The successful verify job includes `bun run test` and `bun run test:d1:local`; the new SQLite parent-rebuild rejection, in-transaction FK pragma, and dependency-ordered generic rebuild cases are therefore verified on that exact SHA.
 - This verifies only the disposable test patterns and full local migration smoke. No production route-graph migration was implemented; hosted/remote D1 behavior remains unverified.
 - Design evidence updated at `5b8e1a984b8e491c13c5e8a83ebd13d41e9a8b9e`.
+
+## 94. Reproduced legacy cross-epoch route uniqueness blocker (2026-11-21)
+
+- Added a full-migration-chain regression in `tests/stockout-referral-routes-migration.test.ts` at commit `ac6402a4e66ab533b77ddb24eb34636dc4d55291`.
+- The test inserts a route at source epoch 0, records a valid restock epoch 1, then attempts attempt 1 in epoch 1 for the same origin product.
+- The real repository schema rejects the new route due to migration 0108's global `UNIQUE(original_product_id, attempt_no)`, despite epoch-scoped API attempt numbering.
+- Design evidence updated at `eb46b8ded15708ee6dd1181c99a6834ddba04189`.
+- This confirms route renewal cannot be enabled by API-only changes or by changing only candidate discovery. The legacy route table constraints and full dependent evidence graph require a coordinated migration.
+- Test authored; exact-SHA CI pending. No production schema/API change, D1 hosted replay, merge, or deployment.
