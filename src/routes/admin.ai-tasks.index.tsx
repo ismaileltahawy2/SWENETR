@@ -39,6 +39,7 @@ function AdminAiTaskIndexPage() {
           <nav style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             <a href="/admin/approvals">الموافقات المعلقة</a>
             <a href="/admin/ai-tasks">تحديث القائمة</a>
+            <a href="/admin/product-identity-review">مراجعة هوية المنتجات</a>
           </nav>
         </header>
 
