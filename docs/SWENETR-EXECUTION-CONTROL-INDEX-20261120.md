@@ -1311,3 +1311,13 @@ No schema or application code was changed for this finding. Do not describe rest
 - It also verifies the four rebuilt direct child tables retain exactly one `route_id` foreign key to `stockout_referral_routes`: order intents, fulfilled route evidence, legacy hop links, and horizontal entitlements.
 - Exact code/test SHA `af7b556b082963ecd8ad5de9734b569329451c76`: CircleCI `ci/circleci: verify` **success**. This includes the repository's isolated clean local-D1 migration replay and schema smoke script; it does not establish hosted D1 or production acceptance.
 - No remote migration, merge, deployment, settlement, or payout was performed.
+
+
+## 111. Restock-epoch identity exclusivity and snapshot immutability regressions (2026-11-21)
+
+- Added explicit assertions that `stockout_route_chains.root_restock_epoch` and both `stockout_route_hops.source_restock_epoch` / `receiving_restock_epoch` remain immutable after insertion.
+- Added a cross-chain receiver-reuse regression: a receiving merchant already used in canonical identity epoch 0 cannot be reused by a different chain in that same epoch, while a different eligible receiver remains available.
+- Added a root identity-grain regression: two separate product listings owned by one merchant cannot start parallel chains for the same canonical identity in the same epoch; the same merchant/canonical identity may start a new chain after its durable epoch advances.
+- Extended the isolated local-D1 smoke harness to assert the original source-epoch guards are still installed alongside the new receiving/root epoch guards.
+- Exact code/test SHA `8cda9a02dbf7a1be32e47d9fb27f47a1d0b874a0`: CircleCI `ci/circleci: verify` **success**, including full Bun tests and isolated local-D1 migration replay/smoke.
+- Hosted D1, production migration, merge, and deployment remain unperformed.
