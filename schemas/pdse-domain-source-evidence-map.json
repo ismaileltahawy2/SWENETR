@@ -108,7 +108,8 @@
         "SRC-PUBLIC-CATALOG-QUERIES",
         "SRC-MERCHANT-DASHBOARD-QUERIES",
         "TEST-MERCHANT-DASHBOARD-QUERIES",
-        "TEST-PUBLIC-CATALOG-CURRENCY"
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "SRC-CUSTOMER-ORDER-QUERIES"
       ],
       "limitations": [
         "Product/order/stock handlers are present in the API module; this index does not prove every commerce writer or invariant."
@@ -261,7 +262,9 @@
         "TEST-BUDGET-SURPLUS",
         "SRC-PUBLIC-CATALOG-QUERIES",
         "SRC-MERCHANT-DASHBOARD-QUERIES",
-        "TEST-MERCHANT-DASHBOARD-QUERIES"
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "SRC-CUSTOMER-ORDER-QUERIES",
+        "TEST-CUSTOMER-ORDER-QUERIES"
       ],
       "limitations": [
         "Selected API read handlers and tests are indexed; complete DTO/query/role-tenant/currency-release read-model coverage is not established."
@@ -277,7 +280,8 @@
         "UI-OWNER-DEVELOPER",
         "SRC-CURRENCY-FORMATTER",
         "TEST-FORMAT-MINOR-CURRENCY",
-        "TEST-PUBLIC-CATALOG-CURRENCY"
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "UI-CUSTOMER-ORDERS"
       ],
       "limitations": [
         "These are inspected route consumers, not a complete route, component, localization, accessibility or design-token inventory."
@@ -306,7 +310,8 @@
         "TEST-CURRENCY-DEFINITION-REGISTRY",
         "TEST-CURRENCY-DEFINITION-CANDIDATE",
         "TEST-ISO4217-LIST-ONE-VALIDATOR",
-        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER"
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+        "TEST-CUSTOMER-ORDER-QUERIES"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -1210,6 +1215,48 @@
         "src/lib/commerce/currency-definition-candidate.ts"
       ],
       "scope": "Bun CI adapter reads the generated review manifest, applies the typed candidate parser, checks pinned artifact metadata and EGP 818/2, and writes a normalized non-operational candidate JSON; no DB write or activation."
+    },
+    {
+      "file_id": "SRC-CUSTOMER-ORDER-QUERIES",
+      "path": "src/lib/commerce/customer-order-queries.ts",
+      "git_blob_sha": "adb3d4b10a513927020f7482cff5add6c54b01bf",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L2",
+        "L9"
+      ],
+      "evidence_refs": [
+        "src/lib/api/commerce.functions.ts:747-755"
+      ],
+      "scope": "Customer-owned order history read model returns immutable order price/currency/precision snapshot fields, scoped by customer_user_id; no currency-definition release ID."
+    },
+    {
+      "file_id": "TEST-CUSTOMER-ORDER-QUERIES",
+      "path": "tests/customer-order-queries.test.ts",
+      "git_blob_sha": "c16a50d49b8baf301a300add8a5d58e31f4da92b",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L9",
+        "L11"
+      ],
+      "evidence_refs": [
+        "src/lib/commerce/customer-order-queries.ts"
+      ],
+      "scope": "Customer order query tests cover customer ownership, returned order snapshot fields and customer-visible lifecycle-event filtering."
+    },
+    {
+      "file_id": "UI-CUSTOMER-ORDERS",
+      "path": "src/routes/orders.tsx",
+      "git_blob_sha": "2c700abe363537dc567f508cc1a21bcdb00ed27b",
+      "evidence_kind": "ui_consumer",
+      "layer_ids": [
+        "L10"
+      ],
+      "evidence_refs": [
+        "src/lib/commerce/format-minor-currency.ts"
+      ],
+      "scope": "Authenticated customer order history displays unit and total amounts using stored order currency and currency_minor_digits through the shared fail-closed formatter."
     }
   ]
 }
