@@ -161,3 +161,7 @@ Candidate discovery now uses the current durable source restock epoch for the th
 ### Exact-head CI evidence — 2026-11-21
 
 CircleCI `ci/circleci: verify` succeeded on PR #77 exact HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`, which includes the restock epoch and candidate-discovery changes above. Hosted D1 and browser acceptance remain open; no merge or deployment occurred.
+
+### Merchant-bound stockout lineage guard — 2026-11-21
+
+Create-route and candidate-discovery guards now both require the last receiving product and receiving merchant to match the current merchant context. The SQLite fixture explicitly models a two-hop active incoming chain and merchant handoff. Evidence: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`, `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`. Exact latest-head CI is pending.
