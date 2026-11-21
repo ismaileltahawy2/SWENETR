@@ -633,3 +633,18 @@ The correct architectural state is therefore: **pure release resolver and offlin
 ### 27.5 Currency-definition source and test inventory reconciliation
 
 The source-evidence map now indexes the pure registry resolver and review-candidate parser plus their test files. This closes a documentation/indexing omission, not the operational lineage gap: the resolver has no database loader or persisted registry tables, the candidate parser remains explicitly review-only, and the commerce product/order/FX writers do not carry or resolve release IDs. The source map contains 59 records; its layer/source reciprocity and P0-A flow source-reference checks were reconciled after these additions. The repository's own Bun validators and full test suite are validated only by CircleCI on the exact current PR head, not by this model-side structural check.
+
+
+### 27.6 Signed minor-unit formatting — exact negative path
+
+A focused follow-up to the read-display review found that the shared formatter used the BigInt exact path only for nonnegative amounts. Negative amounts were divided through JavaScript Number before Intl formatting, creating an avoidable floating-point boundary in a financial display helper. The exact decimal-text formatter also rejected all signed values, so aggregate-style negative text could not use the same exact path.
+
+- `formatMinorCurrency` now routes every safe-integer amount, positive or negative, through the exact BigInt formatter; no Number division is used for minor-unit conversion.
+- `formatMinorCurrencyExact` accepts canonical signed integer text, rejects negative zero and malformed/leading-zero forms, formats the absolute BigInt amount, and preserves locale-specific negative sign/currency placement.
+- BigInt has no negative-zero representation. For negative amounts smaller than one major unit, the formatter uses a negative one-unit Intl template and replaces its integer part with localized zero, preserving values such as -1 minor unit as a negative 0.01 / 0.001 amount.
+- Unit tests now cover negative EGP minor units, negative JPY whole units, negative KWD subunit values, negative amounts beyond JavaScript's safe-integer range, and rejection of negative zero.
+- Updated source blobs are recorded in the PDSE source map; the read-display P0-A formatter-test node now covers the expanded 54-line test file. The source map's reviewed source revision is `2ff55ace2c83bb99a6755352fe73742cac1b3fae`.
+
+Implementation commits: `a12222fde0dc34269e5dae6bd646ce340019301c` and `ee70eb99ded0382d71993c78eee9e7a453e7e234`. Test commits: `383633bbd623a4359d832d8ddc530c35fc85c6a6` and `2ff55ace2c83bb99a6755352fe73742cac1b3fae`. Evidence-map updates: `4a0240eb3188f03059f40abd6dbaffbc262489ec` and `1ab231fb4f7757483f69138bce7644e2295b9ea1`.
+
+No local Bun test was run in this session. CircleCI verification must be read from the exact latest PR head; earlier successful status on `9e92ad7` does not validate these subsequent commits. This is a presentation-helper correction only: no commission, order, reserve, ledger, FX settlement, currency policy, migration or persisted snapshot was changed. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
