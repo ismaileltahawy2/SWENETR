@@ -7732,7 +7732,7 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 
 - [x] Compared the main and active versions of `tests/stockout-referral-routes-migration.test.ts` and the main-only DDL prototype.
 - [x] Identified the model split: active branch uses migration 0136's order-scoped journey sessions/hops; main-only populated rebuild test uses the legacy route-chain/hop/link/order-snapshot table family.
-- [x] Identified main-only durable restock-epoch test coverage through `product_inventory_restock_events`; the active route fixture does not currently exercise that event contract.
+- [x] Identified the main-only test's alternate `product_inventory_restock_events` / `source_restock_epoch` contract. Active implementation instead uses migration 0162's `merchant_product_restock_events` and `merchant_product_stockout_episodes`, authenticated `restockMerchantProduct`, and migration/Worker RPC coverage for restock replay and episode reset.
 - [x] Recorded the exact file blobs, schema names, and no-bulk-port decision in `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`.
 - [ ] Map both branches' migration definitions, route creation/restock event writers, route resolver, fulfillment evidence, and order snapshot readers before deciding whether any main-only behavior is compatible with the active architecture.
 - **Status:** DIFFERENCE IDENTIFIED / IMPLEMENTATION NOT PORTED. No schema replacement, merge, rebase, PR retarget, branch deletion, deployment, or production data change.
