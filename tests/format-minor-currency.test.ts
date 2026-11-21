@@ -1,30 +1,45 @@
-import { expect, test } from "bun:test";
-import { formatMinorCurrency, formatMinorCurrencyExact } from "../src/lib/commerce/format-minor-currency";
+import { describe, expect, test } from "bun:test";
+import {
+  formatMinorCurrency,
+  formatMinorCurrencyExact,
+} from "../src/lib/commerce/format-minor-currency";
 
-test("formats minor units using the recorded currency precision", () => {
-  expect(formatMinorCurrency(12345, "EGP", 2, "en-US")).toContain("123.45");
-  expect(formatMinorCurrency(12345, "JPY", 0)).not.toBeNull();
+describe("formatMinorCurrency", () => {
+  test("formats zero-, two- and three-digit currency snapshots without guessing", () => {
+    expect(formatMinorCurrency(12345, "EGP", 2, "en-US")).toBe("EGP 123.45");
+    expect(formatMinorCurrency(12345, "JPY", 0, "en-US")).toBe("¥12,345");
+    expect(formatMinorCurrency(12345, "KWD", 3, "en-US")).toBe("KWD 12.345");
+  });
+
+  test("fails closed for unknown precision, unsupported precision range, unsafe amounts and invalid codes", () => {
+    expect(formatMinorCurrency(12345, "EGP", null, "en-US")).toBeNull();
+    expect(formatMinorCurrency(12345, "EGP", undefined, "en-US")).toBeNull();
+    expect(formatMinorCurrency(12345, "EGP", 5, "en-US")).toBeNull();
+    expect(formatMinorCurrency(Number.MAX_SAFE_INTEGER + 1, "EGP", 2, "en-US")).toBeNull();
+    expect(formatMinorCurrency(1.5, "EGP", 2, "en-US")).toBeNull();
+    expect(formatMinorCurrency(12345, "egp", 2, "en-US")).toBeNull();
+    expect(formatMinorCurrency(12345, "EGP", 2, "not_a_locale")).toBeNull();
+  });
 });
 
-test("does not invent precision for legacy-unknown or invalid currency values", () => {
-  expect(formatMinorCurrency(12345, "EGP", null)).toBeNull();
-  expect(formatMinorCurrency(12345, "EGP", undefined)).toBeNull();
-  expect(formatMinorCurrency(12345, "EGP", 7)).toBeNull();
-  expect(formatMinorCurrency(1.5, "EGP", 2)).toBeNull();
-  expect(formatMinorCurrency(100, "EG", 2)).toBeNull();
-});
+describe("formatMinorCurrencyExact", () => {
+  test("preserves aggregate digits beyond JavaScript's safe integer range", () => {
+    expect(formatMinorCurrencyExact(
+      "900719925474099312345",
+      "KWD",
+      3,
+      "en-US",
+    )).toBe("KWD 900,719,925,474,099,312.345");
+  });
 
-
-test("formats exact decimal-text minor totals without Number precision loss", () => {
-  expect(formatMinorCurrencyExact("12345", "EGP", 2, "en-US")).toContain("123.45");
-  expect(formatMinorCurrencyExact("12345", "JPY", 0, "en-US")).not.toBeNull();
-  expect(formatMinorCurrencyExact("9007199254740993", "EGP", 2, "en-US"))
-    .toContain("90,071,992,547,409.93");
-});
-
-test("exact minor formatter fails closed on unknown precision and malformed values", () => {
-  expect(formatMinorCurrencyExact("123", "EGP", null)).toBeNull();
-  expect(formatMinorCurrencyExact("-1", "EGP", 2)).toBeNull();
-  expect(formatMinorCurrencyExact("1.5", "EGP", 2)).toBeNull();
-  expect(formatMinorCurrencyExact("1", "EG", 2)).toBeNull();
+  test("formats zero-digit currencies and rejects invalid decimal text or precision", () => {
+    expect(formatMinorCurrencyExact("12345", "JPY", 0, "en-US")).toBe("¥12,345");
+    expect(formatMinorCurrencyExact("12345", "EGP", 2, "en-US")).toBe("EGP 123.45");
+    expect(formatMinorCurrencyExact("-1", "EGP", 2, "en-US")).toBeNull();
+    expect(formatMinorCurrencyExact("01", "EGP", 2, "en-US")).toBeNull();
+    expect(formatMinorCurrencyExact("1.5", "EGP", 2, "en-US")).toBeNull();
+    expect(formatMinorCurrencyExact("12345", "EGP", null, "en-US")).toBeNull();
+    expect(formatMinorCurrencyExact("12345", "EGP", 5, "en-US")).toBeNull();
+    expect(formatMinorCurrencyExact("12345", "EGP", 2, "not_a_locale")).toBeNull();
+  });
 });
