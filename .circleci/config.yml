@@ -45,6 +45,9 @@ jobs:
           name: Local D1 migration smoke test (local emulator only)
           command: bun run test:d1:local
       - run:
+          name: Disposable Wrangler D1 interrupted-migration rollback rehearsal
+          command: bun run test:d1:interrupted
+      - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             mkdir -p test-results
