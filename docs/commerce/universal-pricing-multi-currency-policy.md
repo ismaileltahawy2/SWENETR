@@ -1,8 +1,10 @@
+> **Owner clarification — 2026-11-21 (controls over this dated audit/design):** No sales or completed transactions have occurred. The only active commission policy is **2.5% (250bp) of eligible gross sale value**, applied prospectively from SWENETR public launch beginning with the first transaction, with the existing **50/20/20/10** allocation. No retroactive 1.5% difference, historical buyer receivable, project liability, ledger correction, reserve adjustment, or collection is required or authorized. Any 1% / 100bp / 50-40-10 content below is historical policy, schema-migration compatibility, or synthetic test evidence only; it is not an active procedure and must not be used for new transactions.
+
 # SWENETR Universal Pricing, Commission and Currency Policy
 
 **Status:** Current owner-approved policy baseline; supersedes the earlier 1% / 50-40-10 wording in this document.  
 **Policy checkpoint:** 2026-11-11  
-**Implementation status:** Partially implemented. New commission accrual calculation is 2.5% with 50/20/20/10 allocation; retroactive reconciliation and buyer-fee collection are not yet implemented. This policy is not a deployment or payment-collection authorization.
+**Implementation status:** The new commission accrual calculation is 2.5% with 50/20/20/10 allocation. The owner confirms no sales have occurred; the rate applies from public launch beginning with the first transaction. Retroactive reconciliation is not applicable. Buyer-fee collection remains a separate future checkout/payment workflow and is not enabled by this policy.
 
 ## 1. Merchant-listed price and buyer-paid commission are separate
 
@@ -21,9 +23,9 @@ The commission must be visible as a separate line item and attributable to SWENE
 
 SWENETR commission is **2.5% (250 basis points) of gross eligible sale value**, not profit. Calculate it from the original transaction amount in integer minor units using deterministic rounding. The gross basis is the merchant-listed sale subtotal recorded for the order; the commission is not a percentage of merchant profit.
 
-The 2.5% policy supersedes all former 1% calculations, approvals, defaults and active procedures. The rate change is intended to apply retroactively to eligible historical transactions as well as new transactions.
+The 2.5% policy supersedes all former 1% calculations, approvals, defaults and active procedures. It applies prospectively from public launch beginning with the first transaction; no historical sales exist to correct.
 
-Historical source facts must remain auditable and immutable. Do not overwrite an original order, allocation, payout, reserve or reward row to simulate retroactivity. The retroactive requirement must be delivered through an owner-approved, idempotent reconciliation/compensating-entry workflow that:
+Historical source facts must remain auditable and immutable. Do not overwrite an original order, allocation, payout, reserve or reward row to simulate retroactivity. The historical retroactive proposal below is superseded and is not an active implementation requirement. through an owner-approved, idempotent reconciliation/compensating-entry workflow that:
 - identifies eligible historical transactions and their original gross basis/currency;
 - calculates the 2.5% target and explicit delta against amounts already accrued/settled/reversed;
 - reconciles the delta across the applicable component ledgers without double counting;
@@ -86,7 +88,7 @@ Conversion recording is not money movement. A conversion row with a settlement p
 2. Buyer-paid commission is separately disclosed and charged only through an approved, enabled collection workflow.
 3. Commission rate is 2.5% of gross eligible sale value, not profit.
 4. New commission allocation uses 50/20/20/10 and exact minor-unit arithmetic.
-5. The 2.5% retroactive requirement is handled by separately auditable compensating entries; original source facts are not overwritten.
+5. The 2.5% rate applies from launch; no compensating entries or retrospective collection are required or authorized.
 6. Vertical referral is merchant ancestry only; customer referral entitlements are excluded.
 7. Horizontal referral is based on verified transaction-route sources; terminal executor is excluded.
 8. Association eligibility requires three fulfilled sales of the exact verified canonical product and excludes the seller.
@@ -99,7 +101,7 @@ Conversion recording is not money movement. A conversion row with a settlement p
 ## 8. Implementation sequence and release gates
 
 1. Reconcile all stale 1% / 50-40-10 policy references, defaults, helpers, tests, UI copy and active consumers. Preserve clearly marked historical evidence where required, but prevent old rules from being selected for new transactions.
-2. Design and approve the retroactive 2.5% delta/reconciliation workflow before any historical financial write.
+2. Do not build a retroactive 2.5% delta/reconciliation workflow unless the owner later changes the confirmed no-sales fact.
 3. Complete the buyer-paid fee checkout/payment workflow, disclosure, payment-provider controls, idempotency, refunds, chargebacks, reconciliation and legal review before collecting commission.
 4. Keep the current EGP-only product/order path bounded until the currency-definition provenance registry and product-to-order precision snapshot contract are approved and implemented.
 5. Complete the USD↔EGP display-rate source/freshness policy and immutable conversion read model; do not enable settlement conversion.
