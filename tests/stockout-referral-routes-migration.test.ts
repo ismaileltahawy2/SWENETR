@@ -3447,7 +3447,7 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
 
     // Capture the external order and financial evidence that the route-graph
     // rebuild references. These rows are not part of the rebuilt table set, but
-    // must remain byte-for-byte equivalent across the DDL round-trip.
+    // must remain exactly unchanged across the DDL round-trip.
     const orderBefore = db.query("SELECT * FROM orders WHERE id='rebuild-order'").get();
     const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id='rebuild-allocation'").get();
     const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id='rebuild-referral-reserve'").get();
