@@ -596,3 +596,10 @@ Implemented on the isolated control branch:
 - CircleCI `ci/circleci: verify` completed successfully for code + regression-test commit `c6d2a33db299c4aa9713567780da45f190c2d6a0`.
 - Verified the branch head matched PR #77's head at the time of the status read.
 - This is CI evidence for that exact SHA only. No deployment, production migration, route mutation, financial settlement, or PR merge is implied.
+
+
+### Restock lineage query SQLite regression — 2026-11-21
+- Added a SQLite-backed regression that extracts and executes the exact lineage SQL from `createStockoutReferral`.
+- It distinguishes an old source epoch from a renewed source epoch, confirms an active incoming chain blocks a parallel route independent of the receiver's next source epoch, and confirms a completed three-hop chain does not block future route creation.
+- CircleCI `ci/circleci: verify` passed for test commit `1608a7e9e511818b0238e7a42321c8da8eb9043f`.
+- This verifies the exact query fixture and repository CI at that SHA; it does not constitute a production migration or live inventory test.
