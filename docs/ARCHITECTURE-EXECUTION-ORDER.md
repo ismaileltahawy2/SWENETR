@@ -1529,3 +1529,11 @@ Preserved the original transaction boundary and SQL contract: user row, 30-day s
 Added `tests/registration-referral-command.test.ts` covering no-code registration, invalid/inactive code rejection, verified-edge statement construction, and the atomic rollback guard. Exact code/test head `371082bd46e653ab9e7eea28a3211d43ba37e762` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/3766a633-f66b-4494-8ae1-077d4156b33e/job/8f033b12-cab7-46f7-bc5f-6f0a81be4cd3.
 
 **Disposition:** IDENTITY REGISTRATION EXTRACTION CODED / TARGETED REGRESSION INCLUDED / EXACT-HEAD CI SUCCESS. No referral policy, registration eligibility, role, rate-limit threshold, session lifetime, commission rule, database migration, or financial behavior was changed. Continue with the next identity-owned operation only after checking its authorization and atomicity boundary.
+
+### Phase 1 — commerce compatibility façade cleanup — 2026-11-21
+
+After identity registration moved to `identity.functions.ts`, reduced `commerce.functions.ts` to re-exports only. Removed stale server-function, database, identity, password/rate-limit, commission/referral helper imports and obsolete local account/product/order types from the façade. All existing exported operation names and their module destinations remain unchanged; the facade continues to provide the legacy import surface.
+
+Exact code head `e58d0e2b3e215ed92854ca3348c3fa748dcfc6a8` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/6dda027d-d29a-402f-a70e-f1afa143dfeb/job/78077b66-58da-42b8-8059-583b55a0d70f.
+
+**Disposition:** COMPATIBILITY FACADE NOW EXPORT-ONLY / EXACT-HEAD CI SUCCESS. Next, map remaining consumers and confirm no direct imports bypass the intended domain modules before choosing the next vertical slice.
