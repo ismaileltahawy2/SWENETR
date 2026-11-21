@@ -173,3 +173,12 @@ CircleCI reports `ci/circleci: verify = success` on exact code commit `81d675d3f
 Added a regression to `tests/stockout-referral-routes-migration.test.ts` at commit `ac6402a4e66ab533b77ddb24eb34636dc4d55291`. It applies the repository's complete migration chain, inserts a route in source epoch 0, records a legitimate origin restock epoch 1, then attempts the first route in epoch 1 with attempt number 1. The insert is rejected by migration 0108's global `UNIQUE(original_product_id, attempt_no)`, even though the API correctly computes attempt numbering within the current epoch.
 
 This is a direct reproduction against the repository schema and actual migration harness, not a generic toy schema. It confirms that application-level epoch counting cannot deliver renewal until the parent-table uniqueness/check constraints and the dependent route/evidence graph are migrated together. The regression is authored; exact-SHA CI is pending. No production migration or API change was made.
+
+### Additional legacy attempt-number consumers inventoried
+
+The migration scan also found two consumers that must be changed in the same coordinated migration, not merely the table constraint:
+
+- Migration 0113, `trg_stockout_route_next_attempt_requires_notification`, requires the immediately preceding global `attempt_no - 1` route to be notified. After epoch renewal, this must resolve the preceding attempt within the same source epoch while preserving old historical rows as legacy evidence.
+- Migration 0115, `trg_stockout_final_route_hides_origin_product`, interprets `attempt_no = 3` as the terminal attempt. Migration 0146 later replaces the primary chain behavior with hop-sequence-based hiding but retains a compatibility path for unlinked legacy rows. Renewal must keep terminal behavior scoped to chain sequence for new routes and preserve the legacy fallback only for pre-chain rows.
+
+Migration 0146 also has immutable chain/hop/order snapshot/fulfillment evidence tables and triggers. Any graph rebuild must preserve their existing identifiers and trigger contracts; do not use `CREATE TABLE AS SELECT` as a schema-copy mechanism because it omits constraints, indexes, and triggers.
