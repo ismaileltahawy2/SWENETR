@@ -2,6 +2,64 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { cookieValue, currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
 import { digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
+import { prepareRegistrationReferral } from "../commerce/registration-referral-command";
+
+const registrationInput = z.object({
+  fullName: z.string().trim().min(2).max(90),
+  email: z.string().trim().email().max(180),
+  password: z.string().min(10).max(128),
+  role: z.enum(["customer", "merchant"]),
+  referralCode: z.string().trim().max(40).optional().default(""),
+});
+
+function randomSalt() {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  return btoa(String.fromCharCode(...salt));
+}
+
+export const registerAccount = createServerFn({ method: "POST" }).validator(registrationInput).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+
+  const db = requireDb();
+  const ipKey = await digestKey("register:" + ip);
+  if (await incrementRateLimit(db, ipKey) > 5) {
+    return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  }
+
+  const email = data.email.toLowerCase();
+  const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{ id: string }>();
+  if (exists) {
+    return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  }
+
+  const id = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  const referral = await prepareRegistrationReferral(db, {
+    userId: id,
+    sessionId: token,
+    referralCode: data.referralCode,
+  });
+  if (!referral.ok) {
+    return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
+  }
+
+  const salt = randomSalt();
+  const hash = await passwordHash(data.password, salt);
+  // Account, initial session, and referral ancestry commit or roll back together.
+  const statements = [
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .bind(id, data.fullName, email, hash, salt, data.role),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))")
+      .bind(token, id),
+    ...referral.statements,
+  ];
+  await db.batch(statements);
+
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+});
 
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const ip = requestIp();
