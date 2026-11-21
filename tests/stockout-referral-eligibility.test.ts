@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import {
 canOriginMerchantMutateStockoutReferral,
 hasExactProductMatch,
@@ -489,4 +490,55 @@ test("a prior source chain blocks only its current restock epoch, while an activ
     ".bind(origin.id,origin.source_restock_epoch,origin.id)",
   );
   expect(lineageGuard).not.toContain("ch.root_product_id=?");
+});
+
+
+test("restock lineage SQL distinguishes renewed epochs, active incoming chains, and completed chains", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("const existingLineage = await db.prepare(");
+  const end = source.indexOf(".bind(origin.id,origin.source_restock_epoch,origin.id)", start);
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  const sqlStart = source.indexOf("`", start);
+  const sqlEnd = source.indexOf("`", sqlStart + 1);
+  const query = source.slice(sqlStart + 1, sqlEnd);
+
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE stockout_route_chains (id TEXT PRIMARY KEY);
+      CREATE TABLE stockout_route_hops (
+        chain_id TEXT NOT NULL,
+        source_product_id TEXT,
+        source_restock_epoch INTEGER,
+        sequence_no INTEGER NOT NULL,
+        receiving_product_id TEXT
+      );
+      INSERT INTO stockout_route_chains(id) VALUES
+        ('old-source'),('current-source'),('active-incoming'),('completed-incoming');
+      INSERT INTO stockout_route_hops VALUES
+        ('old-source','product-a',0,1,'product-b'),
+        ('current-source','product-a',1,1,'product-b'),
+        ('active-incoming','product-x',4,1,'product-a'),
+        ('active-incoming','product-a',1,2,'product-c'),
+        ('completed-incoming','product-x',4,1,'product-a'),
+        ('completed-incoming','product-a',1,2,'product-c'),
+        ('completed-incoming','product-c',2,3,'product-d');
+    `);
+
+    const findLineage = (epoch: number) => db.query(query).get(
+      "product-a", epoch, "product-a",
+    ) as { id: string } | null;
+
+    expect(findLineage(0)).toEqual({ id: "old-source" });
+    expect(findLineage(1)).toEqual({ id: "active-incoming" });
+    expect(findLineage(2)).toBeNull();
+    expect(findLineage(4)).toBeNull();
+    expect(findLineage(1)?.id).not.toBe("completed-incoming");
+  } finally {
+    db.close();
+  }
 });
