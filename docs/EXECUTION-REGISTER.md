@@ -7824,3 +7824,18 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - **Status:** OWNER DECISION REQUIRED BEFORE ANY PRE-LAUNCH CHECKOUT EXPOSURE. No code was changed because a default-off launch gate would change checkout/order activation behavior beyond the requested rate-only policy replacement.
 - **Question to resolve:** Should a default-off launch gate hide the 2.5% fee preview and prevent buyer commission snapshot creation until explicit launch, or should the prepared checkout path remain as-is but unpublished/unexposed until launch?
 - **Safety:** do not deploy, publish, or expose the branch checkout as a live ordering surface before this discrepancy is resolved. No transaction, commission, reserve, receivable, collection, payout, or production data was changed.
+
+
+## 2026-11-21 — Pre-launch commission gate source confirmation, isolated RPC alignment, and CircleCI acceptance
+
+- [x] Superseded the earlier owner-decision blocker recorded above: the current branch contains a default-off, server-controlled `SWENETR_COMMISSION_LAUNCH_ENABLED` gate. The storefront hides the commission preview while disabled; the order RPC independently derives the protected server state and leaves the commission snapshot absent before launch.
+- [x] Confirmed the launch gate fails closed for missing/malformed values and accepts only the exact string `true`. The deployment binding remains unverified and must remain unset/false until explicit owner launch authorization.
+- [x] Corrected the isolated HTTP/RPC Worker harness: all 22 order-placement RPC calls now supply the required boolean launch-state input, and `wrangler.http-rpc-test.jsonc` explicitly enables the protected switch only for its disposable local test Worker/D1 fixture. Production/default configuration is unchanged.
+- [x] Exact code/test commit `dcb21054e04b3e9510ea9794a444949667493f71`: CircleCI `ci/circleci: verify = success`. The configured job includes the full Bun suite, local D1 migration smoke test, interrupted-migration rollback rehearsal, local backup/restore rehearsal, Cloudflare Worker build, server-transport check, currency-precision runtime test, HTTP/RPC security integration test, and production bundle build.
+- [x] Confirmed the Worker/RPC test is selected for this branch by the explicit `CIRCLE_BRANCH` filter; it is not skipped on `fix/commission-reserve-terminal-states`.
+- [x] Preserved the 2.5% rate-only policy boundary: no pre-launch fee line, buyer charge, merchant-price uplift, project charge, retroactive restatement, reserve, payout, deployment, or launch was activated.
+- [ ] The later documentation-only commits recording this evidence have their own CircleCI run pending; do not conflate that pending run with the successful exact code/test commit above.
+- [ ] Branch-lineage reconciliation remains blocked: GitHub compare reports `main` vs this working branch as diverged (`ahead_by=9206`, `behind_by=62`). No merge, rebase, force-push, reset, or mass PR integration is authorized by this audit. Resolve canonical ancestry/branch intent before any integration operation.
+- **Status:** LAUNCH GATE SOURCE-CONFIRMED / ISOLATED WORKER TEST HARNESS ALIGNED / EXACT CODE-HEAD CIRCLECI SUCCESS / DOC-ONLY HEAD CI PENDING / BRANCH LINEAGE RECONCILIATION OPEN.
+- **Evidence commit:** `dcb21054e04b3e9510ea9794a444949667493f71` — https://github.com/ismaileltahawy2/SWENETR/commit/dcb21054e04b3e9510ea9794a444949667493f71
+- **Safety:** no production binding, database, order, financial ledger, reserve, payout, deployment, public release, or branch history was changed.
