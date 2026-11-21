@@ -534,9 +534,9 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
 
     expect(findLineage(0)).toEqual({ id: "old-source" });
     expect(findLineage(1)).toEqual({ id: "current-source" });
-    expect(findLineage(2)).toBeNull();
     // An incoming active chain blocks a parallel new chain regardless of
     // the receiver product's newly advanced source epoch.
+    expect(findLineage(2)).toEqual({ id: "active-incoming" });
     expect(findLineage(4)).toEqual({ id: "active-incoming" });
 
     db.query("DELETE FROM stockout_route_hops WHERE chain_id='current-source'").run();
