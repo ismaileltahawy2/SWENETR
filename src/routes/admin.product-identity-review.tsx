@@ -96,6 +96,7 @@ function AdminProductIdentityReviewPage() {
         setSecondIdentityId("");
         setCandidateReason("");
         await refresh();
+        setMessage(result.message);
       }
     } catch {
       setMessage("تعذر تأكيد تسجيل البلاغ. حدّث القائمة قبل إعادة المحاولة لتجنب تكرار الطلب.");
@@ -121,6 +122,7 @@ function AdminProductIdentityReviewPage() {
         setReviewerKey(null);
         setReviewerReason("");
         await refresh();
+        setMessage(result.replayed ? "تم تأكيد العملية السابقة بنفس مفتاح التكرار." : "تم تسجيل حدث صلاحية المراجع.");
       }
     } catch {
       setMessage("لم يصل تأكيد العملية. أعد المحاولة بالبيانات نفسها حتى يُحسم المفتاح المحفوظ.");
@@ -151,6 +153,7 @@ function AdminProductIdentityReviewPage() {
         setAdjudicationKey(null);
         setAdjudicationReason("");
         await refresh();
+        setMessage(result.replayed ? "تم تأكيد قرار التحكيم السابق." : "تم حفظ قرار التحكيم كدليل مستقل.");
       }
     } catch {
       setMessage("لم يصل تأكيد قرار التحكيم. أعد المحاولة بالمفتاح نفسه ولا تنشئ قرارًا جديدًا.");
@@ -176,6 +179,7 @@ function AdminProductIdentityReviewPage() {
       if (result.ok) {
         setDispositionReason("");
         await refresh();
+        setMessage(result.message);
       }
     } catch {
       setMessage("تعذر تأكيد مسار المعالجة. حدّث القائمة قبل أي محاولة أخرى.");
