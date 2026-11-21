@@ -62,7 +62,7 @@ test("Association evidence is explicitly bounded and never presented as a settle
 
 test("owner reviewer roster reports the latest immutable authorization event only", () => {
   const start = api.indexOf("export const getCanonicalIdentityReviewerRoster");
-  const end = api.indexOf("\\nexport const ", start + 1);
+  const end = api.indexOf("\nexport const ", start + 1);
   const handler = api.slice(start, end < 0 ? api.length : end);
   expect(handler).toContain("SWENETR_ADMIN_USER_ID");
   expect(handler).toContain("canonical_identity_reviewer_authorization_events");
