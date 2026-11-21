@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { aggregateBudgetSurplusMinorTotals, aggregateCurrencyMinorTotals } from "../src/lib/commerce/exact-minor-totals";
+import { aggregateBudgetSurplusMinorTotals, aggregateCurrencyMinorTotals, CurrencyMinorTotalAccumulator } from "../src/lib/commerce/exact-minor-totals";
 
 test("Budget Surplus totals group by currency, bucket and precision", () => {
   expect(aggregateBudgetSurplusMinorTotals([
@@ -64,4 +64,21 @@ test("merchant sales aggregation rejects malformed source amounts and precision"
   expect(() => aggregateCurrencyMinorTotals([
     { currency: "EGP", currency_minor_digits: 5, amount_minor_text: "1" },
   ])).toThrow(/precision/);
+});
+
+
+test("currency total accumulator combines bounded pages without retaining source rows", () => {
+  const accumulator = new CurrencyMinorTotalAccumulator();
+  accumulator.addRows([
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_text: "9007199254740991" },
+    { currency: "JPY", currency_minor_digits: 0, amount_minor_text: "10" },
+  ]);
+  accumulator.addRows([
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_text: "9007199254740991" },
+    { currency: "JPY", currency_minor_digits: 0, amount_minor_text: "5" },
+  ]);
+  expect(accumulator.totals()).toEqual([
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_exact: "18014398509481982", amount_minor: null, entries: 2 },
+    { currency: "JPY", currency_minor_digits: 0, amount_minor_exact: "15", amount_minor: 15, entries: 2 },
+  ]);
 });
