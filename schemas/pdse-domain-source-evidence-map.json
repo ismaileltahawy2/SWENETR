@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "2ff55ace2c83bb99a6755352fe73742cac1b3fae",
+  "source_revision": "7380c101df9d3933dcb9c5a28387f33fd68c4cf4",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -141,7 +141,10 @@
         "SRC-CURRENCY-DEFINITION-CANDIDATE",
         "TEST-CURRENCY-DEFINITION-REGISTRY",
         "TEST-CURRENCY-DEFINITION-CANDIDATE",
-        "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE"
+        "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+        "SRC-ISO4217-LIST-ONE-VALIDATOR",
+        "TEST-ISO4217-LIST-ONE-VALIDATOR",
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -301,7 +304,9 @@
         "TEST-MERCHANT-DASHBOARD-QUERIES",
         "TEST-PUBLIC-CATALOG-CURRENCY",
         "TEST-CURRENCY-DEFINITION-REGISTRY",
-        "TEST-CURRENCY-DEFINITION-CANDIDATE"
+        "TEST-CURRENCY-DEFINITION-CANDIDATE",
+        "TEST-ISO4217-LIST-ONE-VALIDATOR",
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -323,7 +328,7 @@
     {
       "file_id": "CI-CIRCLECI",
       "path": ".circleci/config.yml",
-      "git_blob_sha": "47a11b97dcbf6fdcb0b3670a3d2e49f74e794ed7",
+      "git_blob_sha": "72b54b706e6f440392fed23951bb1dfc31919f7b",
       "evidence_kind": "verification_pipeline",
       "layer_ids": [
         "L11",
@@ -332,7 +337,7 @@
       "evidence_refs": [
         "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix"
       ],
-      "scope": "CircleCI verification and read-only PDSE inventory/plan/ledger generation steps; blob SHA not captured in this audit."
+      "scope": "CircleCI verify runs pinned ISO List One SHA-256/XML validation, stores review-only manifest, runs Python validator tests, passes input and output paths to the typed candidate adapter, and tests populated precision-migration compatibility; still no registry activation."
     },
     {
       "file_id": "MIG-ASSOCIATION-PAIRED-GUARD",
@@ -1157,6 +1162,49 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#31-iso-list-one-repository-artifact-provenance-audit"
       ],
       "scope": "Repository-held supplied ISO 4217 List One XML candidate (publication attribute 2026-09-17); exact-matches the unitsml secondary mirror, but direct official SIX response provenance and field-level commercial reuse rights remain unverified. Git blob SHA-1 is repository integrity evidence only; not a release SHA-256."
+    },
+    {
+      "file_id": "SRC-ISO4217-LIST-ONE-VALIDATOR",
+      "path": "scripts/validate-iso4217-list-one.py",
+      "git_blob_sha": "b7de556207f14f737133651378e96b337b363294",
+      "evidence_kind": "pure_validator",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        ".circleci/config.yml:26-34",
+        "tests/test_iso4217_list_one_validator.py"
+      ],
+      "scope": "Offline XML validator computes SHA-256 and byte length, checks expected publication date, secure XML structure, row/code consistency and candidate classification, and emits a review-only manifest; no release or activation."
+    },
+    {
+      "file_id": "TEST-ISO4217-LIST-ONE-VALIDATOR",
+      "path": "tests/test_iso4217_list_one_validator.py",
+      "git_blob_sha": "f26489135dc67149f0f81de968e4d6865acd876d",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "scripts/validate-iso4217-list-one.py"
+      ],
+      "scope": "Python regression tests cover XML normalization, repeated code consistency, numeric-code conflicts, DTD/entity rejection and expected SHA-256 mismatch."
+    },
+    {
+      "file_id": "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+      "path": "scripts/test-currency-review-manifest-adapter.ts",
+      "git_blob_sha": "acaf7b4d548b99a5de6eff65d9a81eb7a739dd43",
+      "evidence_kind": "verification_pipeline",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        ".circleci/config.yml:38-44",
+        "src/lib/commerce/currency-definition-candidate.ts"
+      ],
+      "scope": "Bun CI adapter reads the generated review manifest, applies the typed candidate parser, checks pinned artifact metadata and EGP 818/2, and writes a normalized non-operational candidate JSON; no DB write or activation."
     }
   ]
 }
