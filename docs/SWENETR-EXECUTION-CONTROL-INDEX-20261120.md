@@ -1401,3 +1401,10 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - This exact SHA includes the direct stockout route-intent null-safe source/receiver restock-epoch predicates and regression; the notification inbox ownership regression; the AI result API terminal-state test alignment; the owner financial/TAHAWY DTO contract test; and the corresponding documentation/matrix/index updates.
 - This confirms the repository CI pipeline on that exact SHA. It does not establish hosted D1 or production migration acceptance, browser/manual acceptance, payout or settlement readiness, or deployment authorization.
 - PR #77 remains draft/open/unmerged. No merge, deploy, public launch, financial posting, reserve release, TAHAWY issuance or external licence inquiry was performed.
+## 25. Real Worker RPC coverage for route epoch rejection and TAHAWY status (2026-11-21)
+
+- Expanded scripts/test-http-rpc-security.mjs to exercise two critical boundaries through the actual built Worker and isolated local D1.
+- Stockout route: after a valid route/hop is established, test-only D1 mutation temporarily bypasses the route-row immutability trigger, independently changes source and receiver epoch snapshots, and submits fresh direct placeOrder RPC requests. Both must fail as invalid route before order/stock/intent mutation. The harness restores original route epoch values and recreates the exact trigger definition extracted from migration 0222 before continuing.
+- TAHAWY status: actual GET RPC denies unauthenticated access, returns planning-only/disabled operational flags for an empty authenticated account, and refuses to display a non-empty legacy book pending trusted currency-definition provenance.
+- Test implementation is committed in scripts/test-http-rpc-security.mjs at commit 615af636e314caadbfa422030763a017e87d5b25; integration-plan and gap-matrix crosswalks were updated. No production source, migration or schema changed.
+- Exact branch head when these changes were first pushed had CircleCI pending; final exact-head status must be checked after documentation commits. No hosted D1, merge or deployment.
