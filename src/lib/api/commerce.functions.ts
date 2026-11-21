@@ -1,9 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
-import { bindings } from "../bindings.server";
-import { currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
-import { digestHex, digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
+import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
@@ -32,50 +30,7 @@ type Product = { id: string; owner_id: string | null; title: string; description
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: string; created_at: string };
 type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
 const uuid = () => crypto.randomUUID();
-const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
-function randomSalt() { const salt = new Uint8Array(16); crypto.getRandomValues(salt); return base64(salt); }
-const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant"]), referralCode: z.string().trim().max(40).optional().default("") });
-export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
-  const ip = requestIp();
-  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
-  const db = requireDb();
-  const ipKey = await digestKey("register:" + ip);
-  if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const email = data.email.toLowerCase();
-  const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
-  if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
-  const suppliedReferralCode = data.referralCode.trim();
-  let referrerUserId: string | null = null;
-  if (suppliedReferralCode) {
-    const referrer = await db.prepare("SELECT user_id FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active' LIMIT 1")
-      .bind(suppliedReferralCode).first<{user_id:string}>();
-    if (!referrer) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
-    referrerUserId = referrer.user_id;
-  }
-  const salt = randomSalt();
-  const hash = await passwordHash(data.password, salt);
-  const id = uuid();
-  const token = uuid();
-  // Keep account creation, its initial session, and verified registration-code ancestry atomic.
-  const statements = [
-    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
-    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
-  ];
-  if (referrerUserId) {
-    const edgeId = uuid();
-    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at,parent_role_at_creation,child_role_at_creation) SELECT ?,user_referral_codes.user_id,?,user_referral_codes.referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now'),parent.role,child.role FROM user_referral_codes JOIN users parent ON parent.id=user_referral_codes.user_id JOIN users child ON child.id=? WHERE user_referral_codes.user_id=? AND upper(user_referral_codes.referral_code)=upper(?) AND user_referral_codes.status='active' AND user_referral_codes.user_id<>?")
-      .bind(edgeId,id,token,id,referrerUserId,suppliedReferralCode,id));
-    // If the code was disabled or the edge could not be recorded during the batch,
-    // force a NOT NULL failure so account, session and ancestry all roll back together.
-    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard' WHERE NOT EXISTS (SELECT 1 FROM referral_tree_edges WHERE child_user_id=?)")
-      .bind(uuid(),id,id));
-  }
-  await db.batch(statements);
-  setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
-});
-export { loginAccount, logoutAccount, getAccount } from "./identity.functions";
+export { registerAccount, loginAccount, logoutAccount, getAccount } from "./identity.functions";
 export { placeOrder } from "./order.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
 export { getMyOrders, getMyOrderDetails } from "./customer-orders.functions";
