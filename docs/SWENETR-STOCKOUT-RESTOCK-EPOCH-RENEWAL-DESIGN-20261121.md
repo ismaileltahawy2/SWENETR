@@ -182,3 +182,14 @@ The migration scan also found two consumers that must be changed in the same coo
 - Migration 0115, `trg_stockout_final_route_hides_origin_product`, interprets `attempt_no = 3` as the terminal attempt. Migration 0146 later replaces the primary chain behavior with hop-sequence-based hiding but retains a compatibility path for unlinked legacy rows. Renewal must keep terminal behavior scoped to chain sequence for new routes and preserve the legacy fallback only for pre-chain rows.
 
 Migration 0146 also has immutable chain/hop/order snapshot/fulfillment evidence tables and triggers. Any graph rebuild must preserve their existing identifiers and trigger contracts; do not use `CREATE TABLE AS SELECT` as a schema-copy mechanism because it omits constraints, indexes, and triggers.
+
+### Direct evidence-child DDL and entitlement proof dependencies confirmed
+
+The exact DDL review confirms the four direct legacy-route dependents are not interchangeable generic children:
+
+- `stockout_route_legacy_hop_links`: route primary key plus composite chain/hop identity, with immutable/no-delete guards and a route/hop consistency trigger (0146).
+- `stockout_route_order_intents`: route and order FKs, unique order and idempotency key, full route/product/merchant/canonical snapshot, pending-order validation, immutable/no-delete guards (0120).
+- `stockout_route_fulfilled_evidence`: route/order/allocation/intent FKs, unique order/allocation/intent, exact fulfilled-order and allocation validation, immutable/no-delete guards (0120).
+- `stockout_horizontal_entitlements`: route, chain, hop, order, allocation, reward, snapshot and fulfillment-evidence FKs; immutable/no-delete/no-replace guards; per-beneficiary/canonical/epoch cap and exact proof joins (0174/0176).
+
+The settlement commit guard in 0178 traverses entitlement → fulfillment evidence → snapshot → snapshot hops → hop → legacy link → legacy route and cross-checks the route participant snapshot. A route-table rebuild must therefore preserve both direct FKs and the transitive proof graph, including every trigger and unique index. It is unsafe to temporarily weaken entitlement or settlement triggers to make the migration pass.
