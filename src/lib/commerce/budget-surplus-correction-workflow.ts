@@ -187,6 +187,36 @@ export async function decideBudgetSurplusCorrection(
     return { ok: false, reason: "unverified" };
   }
   if (!current) return { ok: false, reason: "request_not_pending" };
+
+  // Resolve a globally reused approval key before attempting a write. A key
+  // already committed for another request is a payload conflict, not an
+  // unverifiable database failure.
+  let priorApproval: {
+    id: string; request_id: string; approver_user_id: string;
+    decision: "approved" | "rejected"; decision_reason: string;
+  } | null;
+  try {
+    priorApproval = await db.prepare(
+      `SELECT id,request_id,approver_user_id,decision,decision_reason
+       FROM budget_surplus_correction_approvals WHERE idempotency_key=? LIMIT 1`,
+    ).bind(input.idempotencyKey).first<{
+      id: string; request_id: string; approver_user_id: string;
+      decision: "approved" | "rejected"; decision_reason: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
+  if (priorApproval) {
+    const exact = priorApproval.request_id === current.id
+      && priorApproval.approver_user_id === actor.id
+      && priorApproval.decision === input.decision
+      && priorApproval.decision_reason === input.decisionReason.trim()
+      && current.status === input.decision;
+    return exact
+      ? { ok: true, repeated: true, requestId: current.id, approvalId: priorApproval.id, decision: input.decision }
+      : { ok: false, reason: "idempotency_conflict" };
+  }
+
   if (current.requester_user_id === actor.id) return { ok: false, reason: "self_approval" };
   if (current.approval_id) {
     if (current.approver_user_id === actor.id && current.decision === input.decision
