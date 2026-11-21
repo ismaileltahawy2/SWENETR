@@ -131,7 +131,9 @@
         "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
         "MIG-0170-FX-TIMESTAMP-PRECISION",
         "TEST-D1-LOCAL-MIGRATION-HARNESS",
-        "SRC-CURRENCY-FORMATTER"
+        "SRC-CURRENCY-FORMATTER",
+        "TEST-CURRENCY-MINOR",
+        "TEST-TAHAWY-CURRENCY"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -144,7 +146,8 @@
       "source_file_ids": [
         "SRC-COMMISSION-TAHAWY",
         "SRC-COMMERCE-API",
-        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE"
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "TEST-FULFILLMENT-RECOVERY"
       ],
       "limitations": [
         "The TAHAWY calculation module and fulfillment API are indexed; complete source-family writer and reversal parity is not established."
@@ -177,7 +180,9 @@
         "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
         "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
         "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
-        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS"
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+        "TEST-FULFILLMENT-RECOVERY",
+        "TEST-PARTIAL-REVERSAL"
       ],
       "limitations": [
         "The indexed reversal module is a pure validator, not a persistence writer. No general owner reversal writer is established by this index."
@@ -205,7 +210,8 @@
         "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
         "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
         "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
-        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY"
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "TEST-TAHAWY-CURRENCY"
       ],
       "limitations": [
         "The paired-reversal migration is a fail-closed guard, not proof of a paired compensation writer. Association writer/readback completeness remains open."
@@ -278,7 +284,8 @@
         "TEST-ORDER-PLACEMENT",
         "TEST-PARTIAL-REVERSAL",
         "TEST-TAHAWY-CURRENCY",
-        "TEST-D1-LOCAL-MIGRATION-HARNESS"
+        "TEST-D1-LOCAL-MIGRATION-HARNESS",
+        "CI-CIRCLECI"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
