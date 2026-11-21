@@ -198,3 +198,8 @@ The actual-manifest integration script now asserts the exact repository-relative
 Added `tests/test_currency_precision_migration_upgrade.py`, a bounded populated pre-0183 fixture that executes the actual checked-in migrations 0183 and 0184 against legacy products, orders, Association minor/TAHAWY rewards and Referral Tree rewards. It asserts preservation of all pre-existing amount, currency, status, timestamp, product and stock fields; only the documented EGP precision snapshots are backfilled to 2. Non-EGP and mismatched order precision remain NULL; existing reward source precision remains NULL; new snapshots are immutable; unsupported non-EGP precision writes and orders lacking a source precision are rejected.
 
 CircleCI runs this fixture with Python unittest discovery. Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` passed `ci/circleci: verify` at 2026-11-21T05:06:54Z. This is a focused 0183/0184 populated migration contract test, not yet the complete all-migrations pre-registry upgrade fixture or hosted D1 evidence.
+
+
+### Commission snapshot preservation added to populated upgrade fixture — 2026-11-21
+
+The 0183/0184 populated migration fixture now also includes a pre-existing commission allocation snapshot and asserts that its gross commission basis, commission amount, 250-basis-point rate, `commission-rate-v2-250bp` rate version, `commission-split-v2-50-20-20-10` rule version and status remain byte-for-byte/value-for-value unchanged across the precision migrations. Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` passed CircleCI verify at 2026-11-21T05:08:53Z. This guards the required separation between currency precision work and the sole active 2.5% commission policy.
