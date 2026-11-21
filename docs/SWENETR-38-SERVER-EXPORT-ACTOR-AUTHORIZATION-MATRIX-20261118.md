@@ -105,3 +105,31 @@ The line numbers below refer to the exact source blob above. They must be refres
 ## 6. Explicit non-authorization
 
 This document authorizes no role/membership schema, permission evaluator, runtime handler refactor, financial action, D1 migration, production write, AI dispatch, branch merge, deployment or public release. Existing source behavior remains unchanged.
+
+
+## 3. Current documentation-branch refresh — 2026-11-21
+
+A fresh static scan of `src/lib/api/commerce.functions.ts` on `docs/execution-control-index-20261120` found **46** exported `createServerFn` declarations, not 38. Current source blob: `4f6d42f077bdc379474f989b5b65cc43b5ee8303` (246,682 characters). The historical 38-export inventory above remains valid only for its recorded source blob `2d787526d320582e9b404977b825fc8c76ab94d2` and must not be used as a complete current endpoint list.
+
+Eight current exports were absent from the historical inventory:
+
+| Export | Method | Observed principal / boundary | Read/write classification | Test-source evidence | UI/route evidence |
+|---|---|---|---|---|---|
+| `updateMerchantProduct` | POST | `first-primary` current session; merchant role; update predicate binds product ID + `owner_id`; mutation event binds merchant + idempotency key + request hash | Product listing write plus immutable mutation evidence; batch then exact primary readback | `tests/merchant-product-primary-write.test.ts`; product mutation/schema tests must be linked to exact invariants | Imported and called by `src/routes/dashboard.tsx` |
+| `getCanonicalProductIdentityLifecycle` | GET | `first-primary`; exact configured `SWENETR_ADMIN_USER_ID` match | Bounded read-only lifecycle inventory, max 250 | `tests/canonical-product-identity-lifecycle-api.test.ts` | No route/component consumer found in inspected `src/routes/developer.tsx` or `dashboard.tsx` |
+| `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity; both canonical identities must exist; self-pair rejected | Append-only suspicion evidence; canonical pair sorted; exact pair readback; no merge | `tests/canonical-identity-duplicate-candidate.test.ts` | No route/component consumer found in inspected route files |
+| `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin; cannot grant/revoke self; caller-supplied idempotency key | Append-only reviewer grant/revoke event; exact readback | `tests/canonical-identity-reviewer-authorization.test.ts` | No route/component consumer found in inspected route files |
+| `adjudicateCanonicalProductIdentityDuplicate` | POST | Active reviewer view; reviewer must differ from candidate submitter | Append-only adjudication; idempotency key; exact readback | `tests/canonical-identity-reviewer-authorization.test.ts`; `tests/canonical-identity-duplicate-adjudication.test.ts` | No route/component consumer found in inspected route files |
+| `getCanonicalIdentityAssociationLedgerEvidence` | GET | Owner admin or active reviewer; candidate membership must include selected canonical identity | Bounded read-only evidence, max 500; PII excluded; live-currency and TAHAWY units kept separate | Association evidence tests must be mapped to per-allocation conservation and truncation behavior | No route/component consumer found in inspected route files |
+| `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Owner admin or active reviewer | Bounded reviewer queue, max 100; combines listing, order, allocation and currency-scope impact evidence | `tests/canonical-identity-duplicate-impact-inventory.test.ts`; listing/financial impact guard tests | No route/component consumer found in inspected route files |
+| `recordCanonicalIdentityDuplicateDisposition` | POST | Active reviewer; disposition actor must differ from both submitter and adjudicator; separate migration requires confirmed duplicate | Append-only disposition; one disposition per adjudication; exact primary readback | `tests/canonical-identity-duplicate-disposition.test.ts` | No route/component consumer found in inspected route files |
+
+### Refresh findings and unresolved risks
+
+1. The new canonical-identity review endpoints expand the privileged surface beyond the prior 38-export matrix. The source uses two distinct trust anchors: the configured owner/admin identity for candidate intake and reviewer-authority administration, and an append-only active-reviewer grant for independent adjudication/evidence/disposition. The separation is intentional and must be retained in any refactor.
+2. The review sequence is submitter → independent adjudicator → separate disposition actor. Source checks and migration triggers are intended to enforce separation of duties; acceptance still requires adversarial tests for self-review, revoked reviewer, stale/latest adjudication, duplicate submissions, ambiguous acknowledgements and cross-case evidence access.
+3. These new reviewer endpoints are not wired into the inspected `developer.tsx` or `dashboard.tsx` routes. Backend endpoint existence is not a completed owner/reviewer UI journey. No new UI authorization or navigation is implied.
+4. `updateMerchantProduct` is merchant-owned and idempotent, but its current handler pins `EGP` and precision from server configuration. Verify that this is an explicit product policy and that updates cannot silently rewrite historical order snapshots; tests must cover immutable order snapshots and exact mutation replay.
+5. The current export count is a static declaration count, not route reachability, generated route-tree proof, complete authorization proof, or runtime acceptance. The current API source differs from the historical architecture baseline; all 46 entries require a current full matrix before endpoint extraction or policy-engine design.
+
+This refresh is static inspection only. It does not authorize role expansion, migration, reviewer grants, duplicate merging, listing reassignment, financial correction, UI exposure, deployment or publication.
