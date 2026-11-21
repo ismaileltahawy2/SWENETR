@@ -70,6 +70,46 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
               rule_version TEXT NOT NULL,
               status TEXT NOT NULL
             );
+            CREATE TABLE exchange_rate_snapshots (
+              id TEXT PRIMARY KEY,
+              source_currency TEXT NOT NULL,
+              target_currency TEXT NOT NULL,
+              rate_scaled INTEGER NOT NULL,
+              rate_source TEXT NOT NULL,
+              effective_at TEXT NOT NULL,
+              captured_at TEXT NOT NULL
+            );
+            CREATE TABLE currency_conversions (
+              id TEXT PRIMARY KEY,
+              rate_snapshot_id TEXT NOT NULL,
+              purpose TEXT NOT NULL,
+              reference_type TEXT NOT NULL,
+              reference_id TEXT NOT NULL,
+              source_amount_minor INTEGER NOT NULL,
+              source_currency TEXT NOT NULL,
+              target_amount_minor INTEGER NOT NULL,
+              target_currency TEXT NOT NULL,
+              source_minor_digits INTEGER NOT NULL,
+              target_minor_digits INTEGER NOT NULL,
+              rounding_rule TEXT NOT NULL,
+              conversion_rule_version TEXT NOT NULL
+            );
+            CREATE TABLE tahawy_aggregation_book_entries (
+              id TEXT PRIMARY KEY,
+              account_user_id TEXT NOT NULL,
+              entry_kind TEXT NOT NULL,
+              route_choice TEXT NOT NULL,
+              source_entitlement_type TEXT NOT NULL,
+              source_entitlement_id TEXT NOT NULL,
+              amount_tahawy TEXT NOT NULL,
+              source_amount_minor TEXT,
+              source_currency TEXT NOT NULL,
+              source_minor_digits INTEGER NOT NULL,
+              choice_confirmed_at TEXT NOT NULL,
+              choice_policy_version TEXT NOT NULL,
+              idempotency_key TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
 
             INSERT INTO products VALUES
               ('p-egp', 'EGP', 12345, 7, '2026-01-01T00:00:00Z'),
@@ -90,6 +130,13 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
             INSERT INTO commission_allocations VALUES
               ('ca-egp', 'o-egp', 100000, 2500, 250,
                'commission-rate-v2-250bp', 'commission-split-v2-50-20-20-10', 'held');
+            INSERT INTO exchange_rate_snapshots VALUES
+              ('fx-usd-egp', 'USD', 'EGP', 5000000000, 'test-source', '2026-02-01T00:00:00Z', '2026-02-01T00:01:00Z');
+            INSERT INTO currency_conversions VALUES
+              ('conv-1', 'fx-usd-egp', 'reporting', 'product', 'p-usd', 100, 'USD', 5000, 'EGP', 2, 2, 'half_up', 'fx-v1');
+            INSERT INTO tahawy_aggregation_book_entries VALUES
+              ('agg-1', 'user-a', 'claim', 'swenetr_threshold', 'referral_tree_reward',
+               'r-old', '5000000000', '50', 'EGP', 2, '2026-02-04T00:00:00Z', 'choice-v1', 'idem-1', '2026-02-04T00:00:00Z');
             """
         )
 
@@ -112,6 +159,16 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
             "SELECT id, order_id, commission_basis_minor, commission_amount_minor, commission_rate_basis_points, commission_rate_version, rule_version, status FROM commission_allocations ORDER BY id"
         ).fetchall()
 
+        before_fx = self.db.execute(
+            "SELECT * FROM exchange_rate_snapshots ORDER BY id"
+        ).fetchall()
+        before_conversions = self.db.execute(
+            "SELECT * FROM currency_conversions ORDER BY id"
+        ).fetchall()
+        before_aggregation = self.db.execute(
+            "SELECT * FROM tahawy_aggregation_book_entries ORDER BY id"
+        ).fetchall()
+
         self.apply_precision_migrations()
 
         after_products = self.db.execute(
@@ -125,9 +182,22 @@ class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
             "SELECT id, order_id, commission_basis_minor, commission_amount_minor, commission_rate_basis_points, commission_rate_version, rule_version, status FROM commission_allocations ORDER BY id"
         ).fetchall()
 
+        after_fx = self.db.execute(
+            "SELECT * FROM exchange_rate_snapshots ORDER BY id"
+        ).fetchall()
+        after_conversions = self.db.execute(
+            "SELECT * FROM currency_conversions ORDER BY id"
+        ).fetchall()
+        after_aggregation = self.db.execute(
+            "SELECT * FROM tahawy_aggregation_book_entries ORDER BY id"
+        ).fetchall()
+
         self.assertEqual(after_products, before_products)
         self.assertEqual(after_orders, before_orders)
         self.assertEqual(after_commissions, before_commissions)
+        self.assertEqual(after_fx, before_fx)
+        self.assertEqual(after_conversions, before_conversions)
+        self.assertEqual(after_aggregation, before_aggregation)
         self.assertEqual(after_commissions[0][4:7], (
             250,
             "commission-rate-v2-250bp",
