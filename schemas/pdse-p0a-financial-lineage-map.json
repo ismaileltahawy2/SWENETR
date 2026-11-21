@@ -1783,7 +1783,8 @@
         "SRC-MERCHANT-DASHBOARD-QUERIES",
         "UI-STOREFRONT",
         "UI-MERCHANT-DASHBOARD",
-        "UI-OWNER-DEVELOPER"
+        "UI-OWNER-DEVELOPER",
+        "TEST-FORMAT-MINOR-CURRENCY"
       ],
       "nodes": [
         {
@@ -1954,13 +1955,31 @@
           ]
         },
         {
+          "node_id": "currency-formatting-unit-tests",
+          "kind": "test_source",
+          "file_id": "TEST-FORMAT-MINOR-CURRENCY",
+          "symbol": "zero/two/three-digit formatting, 0..4 precision bound, null/invalid inputs, Intl failure and BigInt exact total tests",
+          "line_start": 1,
+          "line_end": 46,
+          "layer_ids": [
+            "L3",
+            "L10",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/format-minor-currency.test.ts"
+          ]
+        },
+        {
           "node_id": "currency-read-display-test-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "Dedicated test coverage for storefront/merchant/owner precision display, mixed-currency grouping and null-precision fallback",
+          "symbol": "Route-level integration tests for storefront, merchant dashboard currency grouping and owner Budget Surplus precision display",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
+            "L10",
             "L11"
           ],
           "status": "not_mapped",
@@ -2011,6 +2030,36 @@
           "to": "owner-budget-currency-display",
           "relation": "owner_only_budget_surplus_read_rows_and_totals_include_currency_precision",
           "status": "source_verified"
+        },
+        {
+          "from": "storefront-product-card-price",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "storefront-selected-product-price",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-sales-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-inventory-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "owner-budget-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
@@ -2021,7 +2070,7 @@
         "The merchant product edit form is explicitly EGP-only in the current create/update API and converts major units at two digits; this is consistent with the current EGP-only product writer contract, not a generic multi-currency edit form.",
         "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
         "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
-        "The indexed currency-minor-units tests cover runtime Intl metadata only; no dedicated test source was verified for the shared display formatter, storefront display, merchant currency/precision grouping, or owner Budget Surplus precision display."
+        "The shared formatter now has unit tests for precision handling and exact BigInt display, but those tests do not render the storefront, merchant dashboard or owner route; route-level integration and mixed-currency UI grouping remain untested."
       ]
     }
   ]
