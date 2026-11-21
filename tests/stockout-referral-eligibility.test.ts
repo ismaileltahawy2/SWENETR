@@ -523,10 +523,9 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
         ('old-source','product-a',0,1,'product-b'),
         ('current-source','product-a',1,1,'product-b'),
         ('active-incoming','product-x',4,1,'product-a'),
-        ('active-incoming','product-a',1,2,'product-c'),
-        ('completed-incoming','product-x',4,1,'product-a'),
-        ('completed-incoming','product-a',1,2,'product-c'),
-        ('completed-incoming','product-c',2,3,'product-d');
+        ('completed-incoming','product-x',4,1,'product-b'),
+        ('completed-incoming','product-b',4,2,'product-c'),
+        ('completed-incoming','product-c',4,3,'product-a');
     `);
 
     const findLineage = (epoch: number) => db.query(query).get(
@@ -534,10 +533,18 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
     ) as { id: string } | null;
 
     expect(findLineage(0)).toEqual({ id: "old-source" });
-    expect(findLineage(1)).toEqual({ id: "active-incoming" });
+    expect(findLineage(1)).toEqual({ id: "current-source" });
     expect(findLineage(2)).toBeNull();
     expect(findLineage(4)).toBeNull();
-    expect(findLineage(1)?.id).not.toBe("completed-incoming");
+
+    db.query("DELETE FROM stockout_route_hops WHERE chain_id='current-source'").run();
+    db.query("DELETE FROM stockout_route_chains WHERE id='current-source'").run();
+    expect(findLineage(1)).toEqual({ id: "active-incoming" });
+
+    db.query("DELETE FROM stockout_route_hops WHERE chain_id='active-incoming'").run();
+    db.query("DELETE FROM stockout_route_chains WHERE id='active-incoming'").run();
+    expect(findLineage(4)).toBeNull();
+    expect(findLineage(1)).toBeNull();
   } finally {
     db.close();
   }
