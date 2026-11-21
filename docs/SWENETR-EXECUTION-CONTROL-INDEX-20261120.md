@@ -1408,3 +1408,8 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - TAHAWY status: actual GET RPC denies unauthenticated access, returns planning-only/disabled operational flags for an empty authenticated account, and refuses to display a non-empty legacy book pending trusted currency-definition provenance.
 - Test implementation is committed in scripts/test-http-rpc-security.mjs at commit bafc0cce544ea304a3274db668082caf97614e80; integration-plan and gap-matrix crosswalks were updated. No production source, migration or schema changed.
 - Exact branch head when these changes were first pushed had CircleCI pending; final exact-head status must be checked after documentation commits. No hosted D1, merge or deployment.
+## 26. Association reviewer evidence Worker/RPC boundary (2026-11-21)
+
+- Added actual GET RPC coverage for getCanonicalIdentityAssociationLedgerEvidence in scripts/test-http-rpc-security.mjs (commit 2c1f321d3fffccd7966db3b2e7530be7ac703c33). The harness creates one disposable duplicate-candidate record linking the two existing test canonical identities, then verifies anonymous denial, ordinary merchant denial, configured-admin denial for a non-member identity, and configured-admin success for the exact pair.
+- Successful DTO must carry PII exclusion, separate monetary units, correction-ledger scope metadata, and allocation-grain live_pool_snapshot evidence. No identity merge, product/order mutation, correction posting, or settlement is performed.
+- Candidate row exists only in temporary local D1. Integration-plan and gap-matrix crosswalks are updated. Exact-head CI remains the acceptance gate; no hosted D1 or production access.
