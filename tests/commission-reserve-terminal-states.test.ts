@@ -190,9 +190,28 @@ test("0179 independently blocks the first Transaction Referral reversal transiti
       for (const sql of seedGuards) db.exec(sql);
     }
 
-    // Remove only the overlapping 0156 transition guard. Migration 0179 remains
-    // active, so this assertion proves the source-family-specific guard itself.
+    // Remove only the overlapping 0156 guards. Migration 0179 remains active,
+    // so both its direct-insert and first-transition protections are isolated here.
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_no_terminal_insert");
     db.exec("DROP TRIGGER trg_transaction_referral_reward_no_unreviewed_terminal_update");
+    expect(() => db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "transaction-referral-direct-reversed-0179",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "customer-reserve-test",
+      1,
+      "EGP",
+      "transaction-referral-test-v1",
+      "direct terminal insert for isolated 0179 guard",
+      "reversed",
+    )).toThrow(/approved compensating workflow; status-only reversal is blocked/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='transaction-referral-direct-reversed-0179'",
+    ).get()).toEqual({ count: 0 });
+
     expect(() => db.query(
       "UPDATE transaction_referral_rewards SET status='reversed' WHERE id='transaction-referral-held-0179'",
     ).run()).toThrow(/approved compensating workflow; status-only reversal is blocked/);
