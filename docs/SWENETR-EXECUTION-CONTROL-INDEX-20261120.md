@@ -727,3 +727,13 @@ Extended the isolated PR #78 delegation lifecycle test coverage for the existing
 - The tests do not add a dispatcher, lease, execution endpoint or financial capability. Runtime/D1 acceptance and authenticated dispatch remain unimplemented/unverified.
 
 No branch integration, rebase, cherry-pick, merge, deployment, production migration, correction execution, payout, reserve release or settlement was performed.
+
+
+## 60. Delegation revocation evidence binding regression — 2026-11-21
+
+Added a PR #78 regression test for the existing delegation-revocation database guard. It verifies that a revocation row is rejected when its revocation reference differs from the immutable reference reserved by the grant, and when its timestamp predates grant issuance. Both rejected attempts must leave the revocation ledger empty and the grant visible as active; no invalid revocation evidence is persisted.
+
+- Test commit on PR #78: a30a5021a938006b887ca25f0bc4c817930a60c4.
+- Exact-head CircleCI status when recorded: pending; success is not claimed.
+- This is database guard regression coverage only. It does not create a dispatcher, atomic execution lease, revocation/dispatch serialization protocol, or financial execution path.
+- No merge, rebase, cherry-pick, deployment, production migration, correction execution, payout, reserve release or settlement was performed.
