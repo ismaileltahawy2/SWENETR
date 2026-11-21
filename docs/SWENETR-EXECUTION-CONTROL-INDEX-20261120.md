@@ -1180,3 +1180,10 @@ No schema or application code was changed for this finding. Do not describe rest
 - A route rebuild must preserve all identifiers, FKs, indexes, and triggers without weakening entitlement or settlement proof guards.
 - Full detail recorded at `8c8ea28af257d59c0a9d569a56670f981de5d1d6`.
 - No production migration or API behavior changed.
+
+## 97. Full-migration evidence dependency regression added (2026-11-21)
+
+- Added `tests/stockout-route-epoch-rebuild-dependency.test.ts` to assert, against the complete repository migration chain, the four direct legacy-route dependent tables, transitive chain/hop/order-snapshot/fulfillment-evidence foreign keys, and immutable/append-only guards that a rebuild must preserve.
+- The initial test draft had an over-escaped migration filename regex; corrected it in commit `34ca28c76a5c63bba0f1c64c982723610038bb56` and verified the literal source now matches numbered SQL migration filenames.
+- The immediately preceding test commit `c4555b9f0d7ac7216d28c6b4f88cb449b38656a0` reported CircleCI failure. Its job output is not exposed through the connected GitHub interface, so the precise failing assertion is not yet established. The corrected head has no CI status reported yet.
+- This is a schema-dependency regression, not yet a populated graph rebuild prototype. No production migration/API change or financial-evidence mutation was made.
