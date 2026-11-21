@@ -799,3 +799,8 @@ A complete branch-tree route scan found another persisted-currency UI consumer o
 The PDSE source map now indexes the customer order query, its test source and the rendered route. The P0-A currency read-display flow now includes API → query → UI → formatter-test lineage. This customer DTO also lacks `currency_definition_release_id`; the release-identity gap therefore applies to customer history as well. Query ownership and projection tests are mapped, but a rendered customer-route integration test is not established.
 
 The same route-tree scan found no additional route rendering FX conversion results. `src/routes/ai.tsx` formats numeric currency fields in stored AI task results using the accompanying currency/precision values, but this remains a separate generic task-result projection rather than a verified reporting-FX consumer; do not treat it as evidence that a conversion screen exists.
+
+
+## 37. Exact-head CI verification after customer-order lineage update
+
+PR #77 head `c5dc33e41ca5e5d1767d5c7984777cd2874f223a` reports `ci/circleci: verify = success` on the exact current head (job: https://app.circleci.com/workflow/a0c4acce-dd72-490a-962b-6ca2ee3f577e/job/9e598369-ec5a-4b3f-ab32-340190f66132). This verifies the configured workflow after the customer-order currency consumer, source-map records, P0-A lineage nodes and associated structural test assertions were added. No local Bun run is claimed. PR #77 remains Draft and unmerged.
