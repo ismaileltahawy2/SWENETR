@@ -231,3 +231,11 @@ This closes the **pure aggregation helper's grouping collision**. It does not cr
 The exact SIX List One XML URL was retried through the current container environment. The direct download failed, and a separate `curl -L` request exited with code 6 (`Could not resolve host: www.six-group.com`). No response metadata or raw bytes were received; no SHA-256 or byte-length evidence exists from this attempt.
 
 This confirms only that the current execution environment cannot resolve the official host. It does not close or weaken the source-rights gate. Keep `currency_definition_release_id` unimplemented and unknown for legacy sources; do not infer a release from `Intl`, extracted text, or current product/order values. The registry remains blocked pending both official byte-preserving capture and written dataset-specific rights clarification.
+
+## 2026-11-21 — user-supplied List One artifact inspected
+
+The project conversation supplied `list-one.xml`. The exact uploaded bytes were parsed successfully as XML (root `ISO_4217`, UTF-8 declaration), with embedded publication date `2026-09-17`. Size: 47,491 bytes. SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. Parsing found 280 country/territory rows, 277 currency-bearing rows, 178 distinct currency codes, and 3 rows without a currency code. EGP is present with numeric code 818 and exponent 2.
+
+This closes the narrow gap of having no locally available XML artifact to inspect. It does **not** establish that the uploaded file is byte-identical to the SIX-hosted List One, since no independently authenticated official response, checksum, or chain-of-custody evidence accompanied it. Provenance must be recorded as user-supplied. The failed direct DNS retrieval remains true for the earlier environment attempt.
+
+No rights are inferred from possession of the file. Written dataset-specific permission for redistribution, commercial embedding and digital integration remains outstanding. Keep the currency-definition release gate closed; do not create a production registry seed or claim verified official-source provenance. No schema, code, runtime precision, financial record, or deployment changed.
