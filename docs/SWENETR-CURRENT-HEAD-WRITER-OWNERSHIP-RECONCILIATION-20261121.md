@@ -719,3 +719,19 @@ The repository already contains `data/reference/iso-4217/list-one.xml`; it is no
 At review time, the repository XML matched the `unitsml/iso4217` `raw/list-one.xml` mirror byte-for-byte at the decoded-text level. This confirms mirror equivalence, not direct official SIX response provenance. The official SIX XML endpoint could not be read by the current web reader because it serves `application/xml`; no official response headers/body hash or direct byte comparison was captured. The candidate parser's test fixture uses an all-`a` placeholder SHA-256 and does not independently open/hash the XML path. The parser is therefore a strict manifest-data validator, not yet a source-artifact verifier.
 
 The currency contract now distinguishes the repository candidate artifact from a verified official artifact and requires a deterministic byte-level verifier (actual SHA-256, byte length, publication date and row reconciliation), separate official-response capture/comparison, and field-level reuse review before owner approval. The artifact remains non-operational; no registry seed, activation or currency admission follows from this discovery. The contract update is commit `8c3630be2eafeacc55ec3dd1a2949bc7767dc0e8`.
+
+
+## 32. ISO candidate artifact verification pipeline and CI invocation correction
+
+A deeper read of the existing CircleCI workflow found that the repository already had an offline artifact-verification pipeline which was not represented accurately in section 31:
+
+- `scripts/validate-iso4217-list-one.py` reads the actual XML bytes, computes SHA-256 and byte length, validates the expected digest and publication date, rejects DTD/entity declarations, parses the XML, checks row structure and repeated-code/numeric-code conflicts, and generates a review-only manifest.
+- CircleCI pins SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, byte length 47,491 and publication date `2026-09-17` for `data/reference/iso-4217/list-one.xml`.
+- `scripts/test-currency-review-manifest-adapter.ts` consumes that generated manifest, runs the strict typed candidate parser, rechecks artifact path/hash/length/date and EGP numeric code 818/minor exponent 2, and writes a normalized non-operational candidate JSON. The generated manifest and normalized candidate are CI artifacts, not committed registry releases or DB seeds.
+- The placeholder SHA in `tests/currency-definition-candidate.test.ts` is only a unit-test fixture; it is not the live provenance check.
+
+**Concrete CI defect found and fixed:** the adapter requires two positional paths (input manifest and output candidate), but CircleCI passed only the input manifest. The command now passes `artifacts/currency/list-one-review-candidate.json` as the second argument and stores the normalized candidate as a distinct CI artifact. This fixes the existing command contract without creating or activating a currency release.
+
+The PDSE source map now indexes the XML as a `reference_artifact_candidate`, the Python validator and regression tests, the Bun manifest adapter, and the CircleCI verification path. The P0-A currency registry flow now distinguishes verified repository-byte hashing/normalization from the still-open direct SIX source-origin and field-level commercial reuse gates. The previous fingerprint-gap node was removed because that check already exists in CI; the official-origin, reuse-rights, DB persistence, owner approval and writer-propagation gaps remain.
+
+The corrected CircleCI config commit is `7380c101df9d3933dcb9c5a28387f33fd68c4cf4`. This current-head configuration still requires a fresh exact-head CircleCI result after the additional PDSE/test updates; no CI success is inferred from the earlier head.
