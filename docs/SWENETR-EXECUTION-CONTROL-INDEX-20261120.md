@@ -1668,3 +1668,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - This makes currency precision migrations explicitly prove they do not rewrite or reinterpret the active 2.5% commission policy or its allocation snapshot.
 - Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` reports CircleCI verify **success** at 2026-11-21T05:08:53Z.
 - No commission source code changed; no registry schema/seed/activation, historical release backfill, merge or deployment.
+
+
+## 70. FX and TAHAWY preservation added to populated precision fixture — 2026-11-21
+
+- Expanded the 0183/0184 populated upgrade fixture with pre-existing immutable exchange-rate snapshots, reporting currency conversions, and TAHAWY aggregation claim rows.
+- The fixture now asserts these FX and aggregation records are unchanged, including source/target currencies, amount minor units, both precision exponents, rate snapshot reference, rounding/conversion rule, TAHAWY source amount/currency/exponent and claim identity.
+- Existing assertions continue to preserve product/order and reward rows and the sole active 250bp commission snapshot.
+- Exact commit `11cd672fcfb8938cc678988d9c3b6b39b7ed4df2` reports CircleCI verify **success** at 2026-11-21T05:11:45Z.
+- Scope remains the targeted 0183/0184 migrations on a populated fixture, not a full historical migration-chain replay or hosted D1 test. No release ID is inferred and no runtime currency/FX/settlement or commission behavior is changed.
