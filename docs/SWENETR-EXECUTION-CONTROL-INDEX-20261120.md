@@ -1209,3 +1209,10 @@ No schema or application code was changed for this finding. Do not describe rest
 - The current schema rejects the second chain at the global unique index on `stockout_route_chains(root_product_id)`, despite the durable epoch advancing to 1. The test asserts the epoch event remains present and only the original chain exists.
 - New test commit: `2f204483d0120beec55d433caed9503f84b178b4`. CI status was not yet reported for this SHA at documentation time.
 - This confirms the chain-root global uniqueness blocker with populated migration-harness rows. It does not implement the fix or establish a safe multi-table rebuild. No production migration/API behavior was changed.
+
+## 101. Restock-chain regression fixture corrected and rerun (2026-11-21)
+
+- The first CI run after adding the populated epoch-1 chain renewal regression failed on commit `bfb406df309b3b180386bb78ea28e52c57472b4b`.
+- Inspection of migration 0172 identified a fixture-order mismatch: the restock event's `previous_stock` must equal the product's current stock, and the migration trigger applies `resulting_stock` itself. The test had prematurely set stock to 5 before inserting an event whose previous stock was 0.
+- Corrected the fixture to let the durable restock-event trigger apply stock 5. Correction commit: `8dfd430d99746b306c68a635d4819dbc0eba62ea`.
+- CircleCI status for the corrected SHA: **pending** at time of this entry. The prior failure remains recorded; the corrected test is not yet declared passing.
