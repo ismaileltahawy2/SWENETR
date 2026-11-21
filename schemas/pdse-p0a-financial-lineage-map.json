@@ -801,16 +801,18 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "UI-MERCHANT-DASHBOARD",
-        "TEST-MERCHANT-DASHBOARD"
+        "TEST-MERCHANT-DASHBOARD",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES"
       ],
       "nodes": [
         {
           "node_id": "merchant-inventory-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "getMerchantDashboard product and orders projections",
-          "line_start": 529,
-          "line_end": 540,
+          "symbol": "getMerchantDashboard authenticates merchant and delegates product/order currency precision projection to read model",
+          "line_start": 1317,
+          "line_end": 1323,
           "layer_ids": [
             "L2",
             "L9"
@@ -825,9 +827,9 @@
           "node_id": "merchant-inventory-ui",
           "kind": "ui_consumer",
           "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "product selector, inventory price and order total formatters",
-          "line_start": 438,
-          "line_end": 622,
+          "symbol": "product selector, inventory price and order total display use stored currency_minor_digits",
+          "line_start": 613,
+          "line_end": 812,
           "layer_ids": [
             "L10"
           ],
@@ -856,7 +858,7 @@
           "node_id": "merchant-inventory-release-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "product and order DTO source-time definition release tuple",
+          "symbol": "Product/order DTOs carry numeric precision snapshots but not an authenticated source-time currency-definition release tuple",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -866,26 +868,72 @@
           "evidence_refs": [
             "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
           ]
+        },
+        {
+          "node_id": "merchant-inventory-currency-read-query",
+          "kind": "api_projection",
+          "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "product and order projections include currency_minor_digits",
+          "line_start": 87,
+          "line_end": 128,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/merchant-dashboard-queries.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-currency-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "SQLite read-model tests verify merchant-scoped product/order currency precision projection",
+          "line_start": 250,
+          "line_end": 294,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/merchant-dashboard-queries.test.ts"
+          ]
         }
       ],
       "edges": [
         {
           "from": "merchant-inventory-api",
+          "to": "merchant-inventory-currency-read-query",
+          "relation": "authenticated_dashboard_delegates_to_precision_preserving_product_order_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-inventory-currency-read-query",
           "to": "merchant-inventory-ui",
-          "relation": "product_and_order_DTO_consumed_by_dashboard",
+          "relation": "stored currency precision projected to product selector inventory and order rows",
           "status": "source_verified"
         },
         {
           "from": "merchant-inventory-api",
           "to": "merchant-inventory-test",
-          "relation": "merchant_scope_and_order_list_contract_tested",
+          "relation": "merchant_scope_and_order_list_attribution_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-inventory-currency-read-query",
+          "to": "merchant-inventory-currency-query-tests",
+          "relation": "currency_precision_projection_and_merchant_scope_tested",
           "status": "partial_coverage"
         }
       ],
       "limitations": [
-        "Product and order rows do not carry the complete immutable currency precision tuple.",
-        "The dashboard uses the same fixed two-digit formatter for product and historical order amounts.",
-        "Existing tests establish merchant attribution boundaries, not source-time release preservation through product edits or historical order reads."
+        "Merchant product and order read models carry numeric currency precision snapshots; UI uses the shared formatter for selector, inventory price and order total.",
+        "The product edit form remains EGP-only, matching the current create/update writer contract; it is not a generic multi-currency editor.",
+        "No authenticated currency-definition release ID is propagated through product/order snapshots or the dashboard DTO.",
+        "Tests cover read-model currency/precision projection and merchant-scoped SQLite reads, but not React route rendering."
       ]
     },
     {
@@ -901,16 +949,18 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "UI-MERCHANT-DASHBOARD",
-        "TEST-MERCHANT-DASHBOARD"
+        "TEST-MERCHANT-DASHBOARD",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES"
       ],
       "nodes": [
         {
           "node_id": "merchant-kpi-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "getMerchantDashboard",
-          "line_start": 529,
-          "line_end": 543,
+          "symbol": "getMerchantDashboard delegates to authenticated currency-aware read model",
+          "line_start": 1317,
+          "line_end": 1323,
           "layer_ids": [
             "L2",
             "L9"
@@ -924,9 +974,9 @@
           "node_id": "merchant-kpi-ui",
           "kind": "ui_consumer",
           "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "money(data.stats.salesMinor)",
-          "line_start": 403,
-          "line_end": 403,
+          "symbol": "salesByCurrency maps separate currency/precision totals through formatMinorCurrencyExact",
+          "line_start": 571,
+          "line_end": 575,
           "layer_ids": [
             "L10"
           ],
@@ -954,7 +1004,7 @@
           "node_id": "merchant-kpi-tuple-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "currency + minor digits + definition release grouping",
+          "symbol": "The sales read model groups by currency and minor digits, but neither source orders nor read DTOs carry authenticated currency-definition release identity",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -966,45 +1016,70 @@
           ]
         },
         {
-          "node_id": "merchant-kpi-format",
-          "kind": "ui_consumer",
-          "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "money(minor, currency) fixed two-digit formatter",
-          "line_start": 21,
-          "line_end": 27,
+          "node_id": "merchant-kpi-read-query",
+          "kind": "api_projection",
+          "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "fulfilled sales paged and accumulated exactly by currency plus currency_minor_digits; no cross-currency SUM",
+          "line_start": 85,
+          "line_end": 181,
           "layer_ids": [
-            "L10"
+            "L2",
+            "L9"
           ],
-          "status": "consumer_verified",
+          "status": "source_verified",
           "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-sales-kpi"
+            "src/lib/commerce/merchant-dashboard-queries.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-kpi-currency-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "tests currency/precision partitioning, exact paged totals, and merchant-scoped SQLite read model",
+          "line_start": 250,
+          "line_end": 294,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/merchant-dashboard-queries.test.ts"
           ]
         }
       ],
       "edges": [
         {
           "from": "merchant-kpi-api",
+          "to": "merchant-kpi-read-query",
+          "relation": "authenticated_dashboard_delegates_to_currency_aware_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-kpi-read-query",
           "to": "merchant-kpi-ui",
-          "relation": "scalar_DTO_consumed_by_route",
+          "relation": "separate_currency_precision_totals_rendered_without_cross_currency_addition",
           "status": "source_verified"
         },
         {
           "from": "merchant-kpi-api",
           "to": "merchant-kpi-test",
-          "relation": "query_contract_tested",
+          "relation": "merchant_attribution_isolation_tested",
           "status": "partial_coverage"
         },
         {
-          "from": "merchant-kpi-api",
-          "to": "merchant-kpi-format",
-          "relation": "sales_minor_scalar_formatted",
-          "status": "source_verified"
+          "from": "merchant-kpi-read-query",
+          "to": "merchant-kpi-currency-query-tests",
+          "relation": "currency_precision_grouping_and_exact_paged_totals_tested",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
-        "The SQL aggregates fulfilled total_minor into one salesMinor scalar without grouping by currency or definition release.",
-        "The UI formats the scalar using the dashboard's fixed two-digit formatter.",
-        "Existing test proves merchant attribution isolation, not mixed-currency/release grouping, safe integer bounds or SQLite SUM overflow handling."
+        "Completed merchant sales are accumulated in exact decimal text and grouped separately by currency and currency_minor_digits; unlike currency/precision groups are not added together.",
+        "The dashboard UI formats each sales group using the shared exact minor-unit formatter; the fixed two-digit money helper is used only by the hypothetical merchant scenario calculator, not persisted sales totals.",
+        "Product inventory and order rows carry numeric precision snapshots, but the order/source chain does not yet carry an authenticated currency-definition release ID.",
+        "Query tests cover currency/precision grouping, exact paged totals and merchant-scoped SQLite reads; no React dashboard render test was verified."
       ]
     },
     {
@@ -1026,9 +1101,9 @@
           "node_id": "surplus-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "getOwnerBudgetSurplusLedger",
-          "line_start": 1092,
-          "line_end": 1137,
+          "symbol": "owner-only Budget Surplus read query joins source order currency_minor_digits and groups totals by currency, bucket and precision",
+          "line_start": 1981,
+          "line_end": 2051,
           "layer_ids": [
             "L9"
           ],
@@ -1041,9 +1116,9 @@
           "node_id": "surplus-ui",
           "kind": "ui_consumer",
           "file_id": "UI-OWNER-DEVELOPER",
-          "symbol": "formatMinor; totals and entry tables",
-          "line_start": 49,
-          "line_end": 60,
+          "symbol": "shared formatMinorCurrency helper; owner totals and entries use source order precision",
+          "line_start": 50,
+          "line_end": 52,
           "layer_ids": [
             "L10"
           ],
@@ -1071,7 +1146,7 @@
           "node_id": "surplus-source-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "minor-unit row precision/release provenance and tuple-aware grouping",
+          "symbol": "Budget Surplus minor-unit rows and totals preserve currency and numeric precision, but no authenticated currency-definition release ID is propagated from the source order",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -1086,9 +1161,9 @@
           "node_id": "surplus-ui-rows",
           "kind": "ui_consumer",
           "file_id": "UI-OWNER-DEVELOPER",
-          "symbol": "totals.map and entries.map formatted with formatMinor",
-          "line_start": 295,
-          "line_end": 332,
+          "symbol": "totals and ledger entries formatted with currency_minor_digits",
+          "line_start": 292,
+          "line_end": 328,
           "layer_ids": [
             "L10"
           ],
@@ -1155,9 +1230,10 @@
         }
       ],
       "limitations": [
-        "Minor-unit rows and totals omit currency_minor_digits and currency_definition_release_id.",
-        "Totals group only by currency and bucket_key.",
-        "The UI derives precision from runtime Intl; TAHAWY amount strings remain exact text and must stay separate."
+        "Budget Surplus entry rows and lifetime totals include currency_minor_digits from the source order; totals are grouped by currency, bucket and precision and accumulated as exact decimal text.",
+        "The owner UI displays original ledger currency and precision; it does not convert balances or authorize payout, settlement or bank transfer.",
+        "The source order and Budget Surplus read DTO do not yet carry an authenticated currency-definition release ID.",
+        "TAHAWY amounts remain exact decimal text and are displayed separately from live-currency minor-unit rows."
       ]
     },
     {
@@ -1173,16 +1249,16 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "UI-STOREFRONT",
-        "TEST-CURRENCY-MINOR"
+        "TEST-PUBLIC-CATALOG-CURRENCY"
       ],
       "nodes": [
         {
           "node_id": "storefront-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "listProducts",
-          "line_start": 161,
-          "line_end": 165,
+          "symbol": "listProducts delegates to listPublicCatalogOffers",
+          "line_start": 189,
+          "line_end": 191,
           "layer_ids": [
             "L2",
             "L9"
@@ -1193,33 +1269,18 @@
           ]
         },
         {
-          "node_id": "storefront-ui",
-          "kind": "ui_consumer",
-          "file_id": "UI-STOREFRONT",
-          "symbol": "money; selectedProduct price panel",
-          "line_start": 132,
-          "line_end": 132,
-          "layer_ids": [
-            "L10"
-          ],
-          "status": "consumer_verified",
-          "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
-          ]
-        },
-        {
           "node_id": "storefront-test",
           "kind": "test_source",
-          "file_id": "TEST-CURRENCY-MINOR",
-          "symbol": "uses runtime ISO currency metadata for currencies with different precision",
-          "line_start": 5,
-          "line_end": 11,
+          "file_id": "TEST-PUBLIC-CATALOG-CURRENCY",
+          "symbol": "source-contract test verifies currency_minor_digits projection and shared formatter wiring; not a rendered route test",
+          "line_start": 1,
+          "line_end": 21,
           "layer_ids": [
             "L11"
           ],
           "status": "partial_test_only",
           "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+            "tests/public-catalog-currency-precision-contract.test.ts"
           ]
         },
         {
@@ -1241,9 +1302,9 @@
           "node_id": "storefront-card-render",
           "kind": "ui_consumer",
           "file_id": "UI-STOREFRONT",
-          "symbol": "product card money(price_minor, currency)",
-          "line_start": 740,
-          "line_end": 740,
+          "symbol": "formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits)",
+          "line_start": 752,
+          "line_end": 755,
           "layer_ids": [
             "L10"
           ],
@@ -1256,9 +1317,9 @@
           "node_id": "storefront-selected-render",
           "kind": "ui_consumer",
           "file_id": "UI-STOREFRONT",
-          "symbol": "selected product price money(price_minor, currency)",
-          "line_start": 974,
-          "line_end": 976,
+          "symbol": "formatMinorCurrency(selectedProduct.price_minor, selectedProduct.currency, selectedProduct.currency_minor_digits)",
+          "line_start": 987,
+          "line_end": 992,
           "layer_ids": [
             "L10"
           ],
@@ -1271,33 +1332,22 @@
       "edges": [
         {
           "from": "storefront-api",
-          "to": "storefront-ui",
-          "relation": "DTO_consumed_by_route",
-          "status": "source_verified"
-        },
-        {
-          "from": "storefront-ui",
-          "to": "storefront-test",
-          "relation": "presentation_acceptance_coverage",
-          "status": "coverage_gap"
-        },
-        {
-          "from": "storefront-api",
           "to": "storefront-card-render",
-          "relation": "product_DTO_consumed_by_card",
+          "relation": "product currency and precision snapshot projected to storefront card",
           "status": "source_verified"
         },
         {
           "from": "storefront-api",
           "to": "storefront-selected-render",
-          "relation": "product_DTO_consumed_by_selected_product_panel",
+          "relation": "selected product currency and precision snapshot displayed before order request",
           "status": "source_verified"
         }
       ],
       "limitations": [
-        "The UI formatter divides by 100 and caps precision at two digits.",
-        "The existing test covers the Intl helper, not storefront tuple propagation or JPY/KWD/legacy-unknown rendering.",
-        "No verified currency-definition release tuple is returned by listProducts."
+        "The storefront displays the listed transaction currency and stored numeric precision; null precision is shown as unavailable rather than defaulted.",
+        "The shared formatter is presentation-only and does not authenticate a currency-definition release.",
+        "The source product snapshot and catalog DTO do not yet carry a verified currency-definition release ID.",
+        "The catalog source-contract test verifies precision projection and formatter wiring, but does not render the React route."
       ]
     },
     {
