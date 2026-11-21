@@ -103,7 +103,8 @@
         "MIG-PRODUCT-ORDER-PRECISION",
         "SRC-COMMERCE-API",
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
-        "TEST-ORDER-PLACEMENT"
+        "TEST-ORDER-PLACEMENT",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE"
       ],
       "limitations": [
         "Product/order/stock handlers are present in the API module; this index does not prove every commerce writer or invariant."
@@ -119,7 +120,14 @@
         "SRC-CURRENCY-CONVERSION",
         "SRC-CURRENCY-MINOR-UNITS",
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
-        "TEST-ORDER-PLACEMENT"
+        "TEST-ORDER-PLACEMENT",
+        "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+        "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+        "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+        "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "MIG-0170-FX-TIMESTAMP-PRECISION"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -131,7 +139,8 @@
       "coverage_status": "partial",
       "source_file_ids": [
         "SRC-COMMISSION-TAHAWY",
-        "SRC-COMMERCE-API"
+        "SRC-COMMERCE-API",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE"
       ],
       "limitations": [
         "The TAHAWY calculation module and fulfillment API are indexed; complete source-family writer and reversal parity is not established."
@@ -191,7 +200,8 @@
         "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
         "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
         "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
-        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY"
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY"
       ],
       "limitations": [
         "The paired-reversal migration is a fail-closed guard, not proof of a paired compensation writer. Association writer/readback completeness remains open."
@@ -203,7 +213,17 @@
       "coverage_status": "partial",
       "source_file_ids": [
         "SRC-CURRENCY-CONVERSION",
-        "TEST-CURRENCY-CONVERSION-WRITER"
+        "TEST-CURRENCY-CONVERSION-WRITER",
+        "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+        "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+        "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+        "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+        "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+        "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+        "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+        "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "MIG-0170-FX-TIMESTAMP-PRECISION"
       ],
       "limitations": [
         "Currency conversion persistence is indexed; no authoritative gold quote provider/ingestion source is verified in this slice."
@@ -783,6 +803,158 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
       ],
       "scope": "Database boundary requires TAHAWY aggregation claim beneficiary to have merchant role."
+    },
+    {
+      "file_id": "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+      "path": "migrations/0018_currency_conversion_snapshots.sql",
+      "git_blob_sha": "a639d830526f24895f334cb4490d385d63aea63d",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Immutable exchange-rate and currency-conversion snapshots with precision/rule identity."
+    },
+    {
+      "file_id": "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+      "path": "migrations/0019_gold_reference_fx_fallback.sql",
+      "git_blob_sha": "8986f95fb35aa4246d4defd9abd6f279e88fd669",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Gold reference valuation bridge snapshots and conversions; valuation is not cash settlement."
+    },
+    {
+      "file_id": "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+      "path": "migrations/0021_currency_snapshot_timestamp_integrity.sql",
+      "git_blob_sha": "ed960c88f7ec9eaa8f7d49710dd8a040b61203af",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "FX and gold snapshot timestamp integrity and same-currency identity-rate guards."
+    },
+    {
+      "file_id": "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+      "path": "migrations/0022_currency_conversion_idempotency_payload.sql",
+      "git_blob_sha": "c62c2ddfe02bac68e0e09c45ca6b736535d6cb54",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Rejects duplicate conversion identity and validates identity-rate snapshot."
+    },
+    {
+      "file_id": "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+      "path": "migrations/0023_currency_conversion_rule_version.sql",
+      "git_blob_sha": "85438920b15ee1510d0dc3af4f550b5460de5330",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Database guard admits only the explicitly supported conversion arithmetic version."
+    },
+    {
+      "file_id": "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+      "path": "migrations/0025_gold_same_currency_identity.sql",
+      "git_blob_sha": "20bd004a61984851f42cd7a27937b31d4569306f",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Gold-reference same-currency conversion must be an identity."
+    },
+    {
+      "file_id": "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+      "path": "migrations/0027_gold_timestamp_precision.sql",
+      "git_blob_sha": "4fd56be78e29ba394d8da67ac2f61973d69a5354",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Gold reference timestamps are bounded to millisecond precision."
+    },
+    {
+      "file_id": "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+      "path": "migrations/0050_commerce_currency_code_shape.sql",
+      "git_blob_sha": "c9d8d56f160ce14cb04bae7dd5393290175da94a",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Validates uppercase three-letter currency code shape only, not registry membership or precision."
+    },
+    {
+      "file_id": "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+      "path": "migrations/0052_currency_conversion_settlement_fail_closed.sql",
+      "git_blob_sha": "92579d66494a6ee019360c083cc0c5e60b23f758",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Blocks currency conversion rows with settlement purpose pending reviewed controls."
+    },
+    {
+      "file_id": "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+      "path": "migrations/0074_tahawy_aggregation_fx_snapshot_consistency.sql",
+      "git_blob_sha": "b52286063f86bbfd8f9528b4cc1a48cd9084f466",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L7",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Requires TAHAWY claim FX evidence to match source currency and exact rate snapshot metadata."
+    },
+    {
+      "file_id": "MIG-0170-FX-TIMESTAMP-PRECISION",
+      "path": "migrations/0170_fx_timestamp_precision.sql",
+      "git_blob_sha": "a476e777b2e988a0a69ac42382c1efc39e69ff10",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "FX snapshot timestamps are bounded to millisecond precision."
     }
   ]
 }
