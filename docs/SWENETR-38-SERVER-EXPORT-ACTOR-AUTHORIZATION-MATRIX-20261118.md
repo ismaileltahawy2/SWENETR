@@ -194,3 +194,59 @@ The following is the complete export-name/method inventory observed in current s
 | 46 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer; distinct from submitter/adjudicator |
 
 **Important scope limit:** this table is a declaration inventory and high-level actor classification. It does not prove route registration, complete ownership predicates, SQL helper/trigger closure, DTO privacy, exact D1 execution, or adversarial authorization acceptance. The seven reviewer endpoints have no consumer in the inspected route source set; the reviewer UI journey remains open.
+
+
+## 5. Current source line index — 46 exports — 2026-11-21
+
+Line numbers below were regenerated from current source blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`. They supersede the line numbers in the historical Section 2 only for this exact blob. Actor class is a concise manual classification; inspect the handler and its delegated helpers for the actual predicate before changing it.
+
+| # | Current line | Export | Method | Actor class |
+|---:|---:|---|---|---|
+| 1 | 114 | `registerAccount` | POST | Public registration; validated role selection |
+| 2 | 153 | `loginAccount` | POST | Public credential authentication; rate-limited |
+| 3 | 180 | `logoutAccount` | POST | Current cookie/session holder |
+| 4 | 186 | `getAccount` | GET | Current authenticated account |
+| 5 | 187 | `listProducts` | GET | Public catalog |
+| 6 | 191 | `listPublicStockoutRouteOptions` | GET | Public route discovery |
+| 7 | 196 | `createProduct` | POST | Authenticated merchant; own listing |
+| 8 | 346 | `updateMerchantProduct` | POST | Authenticated merchant; own listing + mutation idempotency |
+| 9 | 423 | `replenishMerchantProductStock` | POST | Authenticated merchant; own stock/listing |
+| 10 | 517 | `deleteMerchantProduct` | POST | Authenticated merchant; own listing |
+| 11 | 572 | `listPublicMerchants` | GET | Public merchant summary |
+| 12 | 575 | `placeOrder` | POST | Public checkout; optional customer-session binding |
+| 13 | 758 | `getMyCustomerOrders` | GET | Authenticated customer; own orders |
+| 14 | 768 | `getMyCustomerOrderTimeline` | GET | Authenticated customer; own order timeline |
+| 15 | 787 | `readAiCommerceResource` | POST | Authenticated human + AI task authorization preflight |
+| 16 | 1098 | `prepareAiSupplierWorkspace` | POST | Authenticated supplier + AI task preflight |
+| 17 | 1328 | `getMerchantDashboard` | GET | Authenticated merchant; merchant-scoped read model |
+| 18 | 1335 | `updateOrderStatus` | POST | Authenticated merchant; order ownership/state guard |
+| 19 | 1818 | `createOrderReportingConversion` | POST | Authenticated merchant; own fulfilled order; reporting-only FX |
+| 20 | 1884 | `reviewCanonicalProductIdentity` | POST | Configured privileged reviewer/admin |
+| 21 | 1971 | `submitPublicMessage` | POST | Public intake |
+| 22 | 1982 | `getPublicStats` | GET | Public aggregate read |
+| 23 | 1992 | `getOwnerBudgetSurplusLedger` | GET | Configured owner only |
+| 24 | 2057 | `updateOwnerProjectShareException` | POST | Configured owner only |
+| 25 | 2159 | `getMyTahawyAggregationLedgerStatus` | GET | Authenticated account-scoped read |
+| 26 | 2214 | `recordMyTahawyAggregationChoice` | POST | Authenticated merchant; source-beneficiary claim rules |
+| 27 | 2409 | `createStockoutReferral` | POST | Authenticated merchant; route eligibility/ownership |
+| 28 | 2733 | `listStockoutReferralCandidates` | POST | Authenticated merchant; candidate scope |
+| 29 | 2832 | `listMyStockoutReferrals` | GET | Authenticated merchant; participant-scoped history |
+| 30 | 2879 | `listMyNotifications` | GET | Authenticated account; own notifications |
+| 31 | 2896 | `markMyNotificationRead` | POST | Authenticated account; own notification |
+| 32 | 2915 | `settleMyFulfilledReferralReserve` | POST | Authenticated merchant; held reserve reclassification only |
+| 33 | 2931 | `approveAiTask` | POST | Configured privileged approver; approval evidence only |
+| 34 | 3012 | `listMyAiTaskRuns` | GET | Authenticated task owner |
+| 35 | 3048 | `listMyAiTaskStateEvents` | GET | Authenticated task owner |
+| 36 | 3064 | `getMyAiTaskResult` | GET | Authenticated task owner; result binding |
+| 37 | 3117 | `listPendingAiTaskApprovals` | GET | Configured privileged approver/admin |
+| 38 | 3175 | `getAiTaskAudit` | GET | Configured privileged audit actor |
+| 39 | 3296 | `listRecentAiTasks` | GET | Configured privileged operations actor |
+| 40 | 3351 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
+| 41 | 3395 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
+| 42 | 3450 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
+| 43 | 3508 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
+| 44 | 3573 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer |
+| 45 | 3707 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer |
+| 46 | 3832 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
+
+The current `commerce.functions.ts` file ends after these handlers. The line index is a navigation aid, not a proof of generated route registration or complete transitive authorization. The `build` and `typecheck` scripts run `tsr generate`; route reachability must be checked from the generated build output, not inferred from this server export list.
