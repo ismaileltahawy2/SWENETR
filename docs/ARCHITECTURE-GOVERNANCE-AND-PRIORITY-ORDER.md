@@ -413,3 +413,29 @@ A focused comparison of `tests/stockout-referral-routes-migration.test.ts` found
 - The main-only tests insert into the legacy route-chain, order-snapshot, and inventory-restock-event tables. The active branch instead has the separate 0136 journey-session/hop model and corresponding tests.
 - **Do not infer the exact CircleCI failure cause** from the status alone; the job log has not been independently inspected. The missing schema-definition evidence is a concrete prerequisite mismatch that must be resolved before considering those tests portable.
 - Active branch code/test head `507fc63f6e55cbdcd3cbac9e4feed1d060493452` has `ci/circleci: verify = success`, including the disposable local D1 interruption rehearsal. This is not a comparison of identical test suites or a claim that main's failure is fully diagnosed.
+
+
+## 2026-11-21 — Referral-settlement PR stack refreshed (65–70)
+
+A fresh GitHub read-only snapshot shows all six PRs remain open Draft and unmerged. Current exact head statuses and branch comparisons:
+
+| PR | Branch role | CI on current head | Comparison / finding |
+|---|---|---|---|
+| #65 | Tree path contributions + participant-evidence alternative | success | #66 vs #65 is diverged: 33 ahead / 43 behind; migration 0150 differs |
+| #66 | Next-hop route-role target alternative | failure | Competing migration 0150; not a clean continuation of current #65 head |
+| #67 | Manual held-referral writer | success | #66→#67 diverged: 22 ahead / 5 behind; its writer/test blobs are identical to the writer/test blobs later present in #69/#70 |
+| #68 | Atomic settlement writer/materializer + 250bp migration | success | Clean descendant of #66 current head: 68 ahead / 0 behind |
+| #69 | 250bp writer integration | success | #68→#69 diverged: 11 ahead / 40 behind; PR #69 was based at the older common commit `cdfc21e...`, not current #68 head `c0f68b7...` |
+| #70 | Automatic fulfillment settlement + ambiguous-batch recovery | success | Clean descendant of #69: 65 ahead / 0 behind; therefore it inherits #69's unresolved 40-commit drift from #68 |
+
+### Migration and implementation conflicts
+
+- PR #65 introduces `0148_referral_tree_path_contributions.sql` and `0149_referral_settlement_v2_route_snapshot_guard.sql`. Those two migration blobs and `referral-tree-path-contributions.ts` are present across the #66–#70 branch family.
+- PR #65's `0150_transaction_referral_target_and_participant_evidence.sql` is a different schema from PR #66's `0150_transaction_referral_target_and_route_roles.sql`. These definitions are not interchangeable.
+- PR #65's `0151_referral_settlement_explicit_route_hop_identity_guard.sql` cannot share the same numeric migration slot with PR #68's `0151_commission_rate_250bp_versioned.sql`. The #70 path places the route-hop identity guard at `0152`, after the selected #66 route-role migration and #68 250bp migration.
+- The `src/lib/commerce/referral-settlement-writer.ts` blob and `tests/referral-settlement-writer-sqlite.test.ts` blob in #67, #69 and #70 are byte-identical. #69/#70 extend the surrounding API/RPC integration; #70 additionally adds fulfillment-batch ambiguity recovery. #67's API/RPC changes are not byte-identical to the later branches, so the entire PR is not proven redundant.
+- The active integration branch's `src/lib/commerce/referral-settlement-writer.ts` is a different 5.5 KB materialization-batch helper, not the 29 KB end-to-end writer used by #67/#69/#70. The active branch also lacks migrations 0148–0152 and the associated route-target/path-contribution modules. A same-path filename match is not proof of compatible implementation.
+
+### Reconciliation decision
+
+Do not merge, rebase, retarget, close, or delete any of these drafts in this pass. The selected route-target migration family appears to be #66's `0150` route-role model, followed by #68's `0151` 250bp migration and #70's `0152` explicit hop-identity guard. However, #69/#70 must first be reconciled against the 40 commits now present on #68, with file-level review of the overlapping atomic batch, materializer, orchestrator, readback, API, writer, and RPC harness. PR #67 should be treated as a partial port candidate because its core writer/test blobs are reused, not as a merge candidate. Keep all PRs Draft until one integrated stack has exact-head CI success and finance/legal acceptance.
