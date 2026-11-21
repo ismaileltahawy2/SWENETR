@@ -1009,7 +1009,7 @@ Regression coverage was added to the existing SQLite-backed `tests/merchant-dash
 - Read-model implementation: `06d78c1fbf2e40e1c3d03a2746622cfebf8fc728`.
 - Inventory UI: `03dd013819abf446d32216957b5280acc1f6f624`.
 - SQLite read-model regression: `7c687d44f571ac469006442e676e8d44b0c2deff`.
-- UI regression: `01d41e92ca37636abe43225a17796c70e317c155`.
+- UI regression: `01d41e92ca37636abe43225a17796c70e317c155`; follow-up scope-label correction and linked/unlinked UI assertion: `5bd3025b36f82a15685b2251b98ebe80ddd1e8f9`, `2090baf2873d7531c274f7d080636c12d71f718a`.
 - Removed redundant static-only test after folding coverage into the existing SQLite suite: `b087b939f4fc8eded418b96e1ee161e31900f5cb`.
 
 At the time of this entry, CircleCI verification for the latest PR #77 HEAD is pending. No schema migration or write-path behavior was changed; this is a read-model/UI projection of existing append-only restock evidence. Hosted D1 and browser acceptance remain separate.
