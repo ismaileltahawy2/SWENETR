@@ -265,3 +265,25 @@ test("V2 holds the entire vertical pool when either role ancestry is unverified 
   expect(plan.totalReclassifiedMinor).toBe(20);
   expect(plan.treeHeldMinor + plan.totalReclassifiedMinor).toBe(40);
 });
+
+
+
+test("settlement planner conserves a maximum safe-integer pool without precision loss", () => {
+  const aggregate = Number.MAX_SAFE_INTEGER;
+  const treePool = Math.floor(aggregate / 2);
+  const transactionPool = aggregate - treePool;
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: aggregate,
+    referralTreeShareMinor: treePool,
+    transactionReferralShareMinor: transactionPool,
+    verifiedRootToLeafUserIds: ["root-user", "parent-user", "leaf-user"],
+    verifiedEligibleMerchantIds: ["merchant-c", "merchant-a", "merchant-b"],
+  });
+
+  const treeRewards = plan.treeRewards.reduce((sum, share) => sum + share.amountMinor, 0);
+  const transactionRewards = plan.transactionRewards.reduce((sum, share) => sum + share.amountMinor, 0);
+  expect(Number.isSafeInteger(plan.totalReclassifiedMinor)).toBe(true);
+  expect(plan.totalReclassifiedMinor).toBe(aggregate);
+  expect(treeRewards + plan.treeSurplusMinor).toBe(treePool);
+  expect(transactionRewards + plan.transactionSurplusMinor).toBe(transactionPool);
+});
