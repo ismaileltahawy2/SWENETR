@@ -267,6 +267,14 @@ test("referral settlement cannot commit before both referral components are full
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
+
+    // A preparing settlement's identity and attribution are immutable too.
+    expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='rewritten-snapshot' WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect(() => db.query("UPDATE commission_referral_settlements SET idempotency_key='rewritten-idempotency-key' WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect(db.query("SELECT attribution_snapshot,idempotency_key,status FROM commission_referral_settlements WHERE id='settlement-record'").get())
+      .toEqual({ attribution_snapshot: "verified-fixture-snapshot", idempotency_key: "settlement-idempotency", status: "preparing" });
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
@@ -697,7 +705,11 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
 
-    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get())
+      .toEqual({ status: "preparing" });
+        db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
     expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
       .toMatchObject({ status: "committed" });
     expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
@@ -710,6 +722,8 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(100);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='preparing', committed_at=NULL WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect(() => db.query("UPDATE commission_referral_settlements SET committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
       .toThrow(/header facts are immutable/);
     expect(() => db.query("UPDATE commission_referral_settlements SET committed_at='2026-10-29 00:00:00' WHERE id='settlement-record'").run())
       .toThrow(/header facts are immutable/);
