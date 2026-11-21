@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "383633bbd623a4359d832d8ddc530c35fc85c6a6",
+  "source_revision": "2ff55ace2c83bb99a6755352fe73742cac1b3fae",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -1005,7 +1005,7 @@
     {
       "file_id": "SRC-CURRENCY-FORMATTER",
       "path": "src/lib/commerce/format-minor-currency.ts",
-      "git_blob_sha": "a1d9122d17d9f84b84a3ed510ee429a776284236",
+      "git_blob_sha": "9d18d9317dcd5b29e498345ddd5da52856fb4c1e",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3",
@@ -1047,7 +1047,7 @@
     {
       "file_id": "TEST-FORMAT-MINOR-CURRENCY",
       "path": "tests/format-minor-currency.test.ts",
-      "git_blob_sha": "ef30825c6014cd078e039373e0300f1676cdce81",
+      "git_blob_sha": "a360e4cc5026781d2359c219f0a07a484b1cf1d3",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L3",
@@ -1057,7 +1057,7 @@
       "evidence_refs": [
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
       ],
-      "scope": "Shared minor-unit formatter unit tests: zero/two/three-digit currency formatting, signed positive/negative exact BigInt formatting (including beyond safe integer range), precision bounds, canonical decimal text, null/invalid inputs and Intl failure handling; does not test route integration."
+      "scope": "Shared minor-unit formatter unit tests: zero/two/three-digit currency formatting, signed exact BigInt formatting including negative subunit values and amounts beyond safe integer range, precision bounds, canonical decimal text, null/invalid inputs and Intl failure handling; does not test route integration."
     },
     {
       "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
