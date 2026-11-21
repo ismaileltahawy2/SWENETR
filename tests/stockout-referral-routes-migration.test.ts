@@ -2917,17 +2917,29 @@ test("route attempts restart at one only after both source and receiver restock 
     `).run();
     db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
 
-    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
     db.query(`
       INSERT INTO product_inventory_restock_events
         (id,product_id,merchant_id,actor_user_id,canonical_product_id,
          previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
-      VALUES ('receiver-restock-epoch-one','receiver-product','merchant-b','merchant-b','canonical-1',
+      VALUES ('receiver-restock-epoch-one','receiver-product-c','merchant-c','merchant-c','canonical-1',
               0,5,5,'restock_epoch_started',1,'receiver-restock-epoch-one-key')
     `).run();
 
+    expect(() => insertRoute(db, {
+      id: "route-epoch-one-stale-receiver",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 1,
+      sourceRestockEpoch: 1,
+      receivingRestockEpoch: 0,
+      idempotencyKey: "route-epoch-one-stale-receiver-key",
+    })).toThrow(/current durable source and receiving merchant restock epochs/);
+
     insertRoute(db, {
       id: "route-epoch-one",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
       attemptNo: 1,
       sourceRestockEpoch: 1,
       receivingRestockEpoch: 1,
@@ -2940,6 +2952,55 @@ test("route attempts restart at one only after both source and receiver restock 
       { id: "route-epoch-one", source_restock_epoch: 1, receiving_restock_epoch: 1, attempt_no: 1 },
       { id: "route-epoch-zero", source_restock_epoch: 0, receiving_restock_epoch: 0, attempt_no: 1 },
     ]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+test("a historical NULL route epoch remains non-renewable after the epoch-scoped route rebuild", () => {
+  const db = createDatabase(221);
+  try {
+    db.exec("DROP TRIGGER trg_stockout_route_legacy_restock_epoch_valid");
+    db.query(`
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+         attempt_no,idempotency_key,source_restock_epoch)
+      VALUES ('legacy-null-epoch-route','origin-product','merchant-a','receiver-product',
+              'merchant-b','canonical-1','2025',3,1,0,1,'legacy-null-epoch-route-key',NULL)
+    `).run();
+
+    const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+    db.exec(readFileSync(join(migrationDir,
+      "0222_stockout_route_attempts_scoped_to_restock_epoch.sql"), "utf8"));
+
+    expect(db.query(
+      "SELECT source_restock_epoch,receiving_restock_epoch FROM stockout_referral_routes WHERE id='legacy-null-epoch-route'",
+    ).get()).toEqual({ source_restock_epoch: null, receiving_restock_epoch: null });
+
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('legacy-null-source-restock','origin-product','merchant-a','merchant-a','canonical-1',
+              0,5,5,'restock_epoch_started',1,'legacy-null-source-restock-key')
+    `).run();
+    db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
+
+    expect(() => insertRoute(db, {
+      id: "must-not-renew-legacy-route",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      sourceRestockEpoch: 1,
+      receivingRestockEpoch: 0,
+      attemptNo: 1,
+      idempotencyKey: "must-not-renew-legacy-route-key",
+    })).toThrow(/sequential within its restock epoch/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_referral_routes").get())
+      .toEqual({ count: 1 });
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
