@@ -446,3 +446,52 @@ The current-head `scripts/test-d1-local.sh` was directly inspected.
 The CircleCI configuration includes PDSE source inventory generation, source-map verification, P0-A lineage verification, plan generation and plan/ledger verification. These are executable CI steps, not evidence that they have passed on the current head. The current branch's latest commit is awaiting its own CircleCI result.
 
 **Migration-order evidence boundary:** the harness delegates application to Wrangler's D1 migration runner. The checked-in filenames and the test ledger are the evidence for applied migration identity; do not infer the effective trigger state from numeric prefixes alone. Duplicate prefixes require reviewing the actual runner ledger and the full CREATE/DROP/rebuild history. A complete current-head effective-trigger register still requires parsing all migration bodies in the runner's actual application order and reconciling every table/view rebuild and trigger replacement.
+
+
+## 22. Association and TAHAWY bounded financial-writer review
+
+The current-head Association/TAHAWY migration and test bodies were fetched and traced across both representations.
+
+### Database-side constraints
+
+- `0157_association_tahawy_reversal_requires_paired_controls.sql` blocks a first transition of an Association TAHAWY reward to `reversed` until a paired minor-unit + TAHAWY compensation workflow exists.
+- `0158_association_seller_exclusion_guards.sql` requires a fulfilled order, distinct seller/recipient, active Association membership, verified canonical identity, recipient-owned active product, exact canonical identity match and matching allocation/order/currency/rule snapshot for both live and TAHAWY rewards.
+- `0159_exact_association_tahawy_decimal_pool_sum.sql` replaces the aggregate cap triggers with digit-wise arbitrary-precision decimal summation. It avoids SQLite INTEGER/REAL coercion for TAHAWY values and checks both reward and Association-surplus inserts against the same allocation pool.
+- `0167_association_eligibility_evidence_no_replace.sql` adds REPLACE-resistant protection for Association membership and canonical identity evidence.
+- `0180_association_requires_in_stock_matching_product.sql` blocks both live and TAHAWY Association rewards unless the recipient's exact product is active, undeleted and in stock.
+- `0181_tahawy_association_claim_locks_paired_projection.sql` requires a TAHAWY aggregation claim to match the exact held live-currency Association projection (merchant, allocation, order, currency, precision and amount); while that claim is active, the paired live reward cannot transition out of held.
+- `0222_confirmed_duplicate_association_financial_hold.sql` blocks new Association rewards and surplus for missing/unverified canonical identity and duplicate-review cases that are unadjudicated, confirmed duplicate or insufficient evidence. Historical ledger facts are not rewritten.
+- `0225` / `0226` provide a read-only, allocation-grain financial evidence view; 0226 replaces the first view with state/provenance-aware rows and explicitly distinguishes pool ceilings, paired TAHAWY accruals and consumption. It does not sum unlike units or coerce TAHAWY text to SQLite numeric types.
+- `0227_tahawy_association_reversal_insert_guards.sql` also blocks inserting already-reversed Association TAHAWY rewards or component accruals and blocks unreviewed component-accrual reversal transitions.
+- `0234_tahawy_aggregation_claim_merchant_only.sql` enforces merchant-only TAHAWY aggregation claims at the database boundary.
+
+### Application and test evidence
+
+- `src/lib/commerce/commission-tahawy.ts` calculates the 250bp commission in exact BigInt TAHAWY units, applies the 50/20/20/10 component split with deterministic largest-remainder apportionment, and asserts exact conservation.
+- `src/lib/commerce/partial-ledger-reversal.ts` is a pure exact-decimal validation helper. Its own header explicitly says it does not persist, authorize or settle reversals; its release-ID field is provenance/equality context, not proof of registry membership.
+- `tests/association-tahawy-pool-guard.test.ts` rebuilds an in-memory database by applying every migration filename in sorted order and exercises exact-product three-sale eligibility, in-stock matching, individual and aggregate pool caps, duplicate claims, and exact decimal arithmetic. The source was inspected; the test was not run manually in this review.
+- `tests/partial-ledger-reversal.test.ts` exercises cumulative partial/full reversal limits, currency/precision/release-context mismatch, canonical decimal formatting and large BigInt values. Source inspected; no separate manual execution.
+
+### Important fail-closed states
+
+- `0169_gold_reference_settlement_fail_closed.sql` explicitly blocks gold-reference settlement conversions. Reporting/comparison does not imply settlement authorization.
+- `0179_block_unverified_referral_reward_reversals.sql` blocks status-only referral reward cancellation/reversal until a reviewed compensating workflow exists.
+- `0157` and `0227` similarly keep Association TAHAWY reversal fail-closed.
+- These guards are intentional boundaries, not evidence that payout, bank transfer, or reversal settlement is implemented.
+
+### Remaining precision-lineage gap
+
+The partial reversal helper expects a currency-definition release identity, and TAHAWY aggregation summaries partition by source currency, minor digits and release identity. However, this does not close the previously identified end-to-end `currency_release_id` lineage gap from product/order through commission allocation, reward, reserve, FX and TAHAWY source rows. The helper's equality token must not be misrepresented as an authenticated currency-registry release.
+
+## 23. Exact-head CI result for the evidence refresh
+
+GitHub's combined commit status was re-read after CircleCI completed:
+
+- Commit: `cd8e307f5cba6233c2e19e6fdb6c4ff679b01bab`
+- Context: `ci/circleci: verify`
+- Result: **success**
+- CircleCI job: `https://app.circleci.com/workflow/42cca64d-4892-481c-904a-314aae37d1df/job/9bd9a3c1-1687-4ef9-80bf-d0c709fbab65`
+
+The current `.circleci/config.yml` explicitly runs `bun run test`, `bun run test:d1:local`, `bun run pdse:inventory`, `bun run pdse:verify-source-map`, `bun run pdse:verify-p0a-lineage`, PDSE plan artifact verification, dispatch readiness, synchronization and synchronization verification. The successful status on this exact commit therefore confirms that the configured CircleCI verify job completed successfully, including those configured commands.
+
+This is CI evidence for commit `cd8e307`, not a claim that every unexecuted local manual review step or every production database migration state has been independently inspected. PR #77 remains Draft and unmerged.
