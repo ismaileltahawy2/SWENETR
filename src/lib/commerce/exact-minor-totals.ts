@@ -54,8 +54,8 @@ export function aggregateBudgetSurplusMinorTotals(
   }
 
   return [...groups.values()]
-    .sort((a, b) => a.currency.localeCompare(b.currency)
-      || a.bucket_key.localeCompare(b.bucket_key)
+    .sort((a, b) => (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0)
+      || (a.bucket_key < b.bucket_key ? -1 : a.bucket_key > b.bucket_key ? 1 : 0)
       || (a.currency_minor_digits ?? -1) - (b.currency_minor_digits ?? -1))
     .map((group) => ({
       currency: group.currency,
