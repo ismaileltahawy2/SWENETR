@@ -7850,3 +7850,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Exact code/test commit `371082bd46e653ab9e7eea28a3211d43ba37e762`: CircleCI `ci/circleci: verify = success` — https://app.circleci.com/workflow/3766a633-f66b-4494-8ae1-077d4156b33e/job/8f033b12-cab7-46f7-bc5f-6f0a81be4cd3.
 - **Boundary:** structural decomposition only. No referral eligibility/weighting, commission rate or allocation, account role, session duration, migration, payment, ledger, reserve, payout, deployment, or launch behavior changed.
 - **Next:** inspect and extract the next identity-owned operation only where its existing authorization, session, rate-limit, and write-atomicity semantics can be preserved.
+
+## 2026-11-21 — Commerce compatibility façade cleanup
+
+- [x] Reduced `src/lib/api/commerce.functions.ts` to compatibility re-exports only after moving account registration into the identity API.
+- [x] Removed stale server-function/database/identity/security/commission/referral imports and obsolete local account/product/order declarations from the façade.
+- [x] Preserved all existing named exports and their destinations; existing consumers can continue importing through the legacy façade.
+- [x] Exact code head `e58d0e2b3e215ed92854ca3348c3fa748dcfc6a8`: CircleCI `ci/circleci: verify = success` — https://app.circleci.com/workflow/6dda027d-d29a-402f-a70e-f1afa143dfeb/job/78077b66-58da-42b8-8059-583b55a0d70f.
+- **Next:** inspect consumers for direct imports that bypass domain API modules; do not change public import paths until the consumer graph is verified.
