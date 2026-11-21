@@ -51,3 +51,37 @@ Do not claim that a merchant/product can renew stockout-route eligibility after 
 ## Implementation gate
 
 Proceed to schema/API changes only after the full downstream dependency inventory is complete and the migration strategy demonstrably preserves existing FK targets and append-only financial evidence. If that cannot be established from repository artifacts, keep the change blocked and document the precise missing evidence rather than shipping a partial migration.
+
+## Expanded dependency inventory — 2026-11-21
+
+### Direct foreign-key dependencies on the legacy route table
+
+- `stockout_route_legacy_hop_links.route_id` → `stockout_referral_routes(id)` (migration 0146). The link is the explicit compatibility bridge from legacy route evidence to one immutable chain hop.
+- `stockout_route_order_intents.route_id` → `stockout_referral_routes(id)` (migration 0120). The intent also independently snapshots original/receiving product and merchant IDs, canonical identity, order ID, and idempotency key.
+- `stockout_route_fulfilled_evidence.route_id` → `stockout_referral_routes(id)` (migration 0120). This is immutable fulfilled-order/allocation evidence.
+- `stockout_horizontal_entitlements.route_id` → `stockout_referral_routes(id)` (migration 0174). This is financial eligibility evidence and is validated against reward, allocation, order, chain, hop, snapshot, fulfillment evidence, and the legacy route's exact source epoch.
+- The route table also has immutable identity/no-delete guards and status-transition guards. Its table-level `UNIQUE(original_product_id, attempt_no)` cannot be relaxed by adding an index; a true epoch-scoped attempt number requires a table rebuild or a compatibility redesign that keeps every dependent reference valid.
+
+### Chain, hop, and order-snapshot dependency graph
+
+- `stockout_route_hops.chain_id` → `stockout_route_chains(id)`; `parent_hop_id` self-references another hop.
+- `stockout_route_legacy_hop_links` references both legacy route IDs and the composite hop key `(chain_id, id)`; each hop is linked at most once.
+- `stockout_route_order_snapshots` references orders, chains, terminal hops, root products/merchants, and the composite chain identity `(id, canonical_product_id, manufacturing_year)`.
+- `stockout_route_order_snapshot_hops` references the snapshot composite `(snapshot_id, order_id, chain_id)` and hop composite `(chain_id, hop_id)`; it preserves exact sequence.
+- `stockout_route_order_fulfillment_evidence` references the snapshot, order, allocation, chain, terminal hop, and snapshot composite.
+- The 0174 entitlement trigger additionally joins fulfillment evidence → order snapshot → ordered snapshot hops → immutable hop → legacy hop link → legacy route. The 0176 and 0178 guards repeat and strengthen this exact evidence chain.
+
+### Existing epoch grain and implication
+
+Migration 0172 defines a restock epoch by **merchant + canonical_product_id** (with NULL-safe identity matching), not by an individual product listing. A receiver epoch snapshot must therefore be derived using the receiving merchant and the same canonical identity, and subsequent source-hop epoch must match the receiver epoch previously captured for that hop. Do not derive it from the root merchant, the root product's epoch, or the current listing's stock alone.
+
+### Revised migration design constraints
+
+- Add `root_restock_epoch` to new chain rows and `receiving_restock_epoch` to new hop and legacy route rows; preserve NULL for legacy rows where no durable receiver-epoch proof exists.
+- On hop N+1, require its `source_restock_epoch` to equal hop N's `receiving_restock_epoch`. This proves the same merchant/canonical-identity epoch continued across the handoff.
+- Chain-level root uniqueness must be scoped to root merchant + canonical identity + root epoch. Cross-chain product participation must compare the exact merchant/canonical-identity epoch snapshot, not just product ID globally.
+- The legacy route attempt number is currently globally constrained by both a table-level UNIQUE and global-count trigger. Epoch-scoped attempt numbers cannot ship until that table constraint is safely redesigned. A v2 ledger must preserve legacy route IDs as stable compatibility keys for every FK above; otherwise a controlled rebuild must preserve all FK targets and triggers.
+- Keep the current 0174 entitlement cap keyed by beneficiary merchant + canonical identity + the source epoch recorded on the earning hop. Receiver-epoch snapshots are routing lineage evidence; they must not silently change the entitlement grain or rewrite old entitlements.
+- Preserve the global three-hop maximum per chain, the exact parent-hop sequence, and append-only evidence. Epoch renewal permits a new chain only where the relevant merchant/canonical identity has a new durable epoch; it does not permit forks or reuse inside an unchanged epoch.
+
+This inventory is source-level evidence only. It does not prove a migration rebuild strategy is safe under the deployed D1 SQLite configuration. No schema or API code was changed.
