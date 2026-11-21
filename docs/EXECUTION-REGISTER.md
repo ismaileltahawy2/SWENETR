@@ -7736,3 +7736,14 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Recorded the exact file blobs, schema names, and no-bulk-port decision in `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`.
 - [ ] Map both branches' migration definitions, route creation/restock event writers, route resolver, fulfillment evidence, and order snapshot readers before deciding whether any main-only behavior is compatible with the active architecture.
 - **Status:** DIFFERENCE IDENTIFIED / IMPLEMENTATION NOT PORTED. No schema replacement, merge, rebase, PR retarget, branch deletion, deployment, or production data change.
+
+
+## 2026-11-21 — Main route-test CI and schema prerequisite finding
+
+- [x] Main head `0214b93d5c1311b72c0d97c5f629c8df5416187e` reports CircleCI `ci/circleci: verify = failure`.
+- [x] Confirmed main's full test command includes `tests/*.test.ts`.
+- [x] Code-search and direct-file evidence show the main-only stockout tests assume legacy route-chain/order-snapshot/restock-event tables, while the active branch carries migration 0136's distinct journey-session model.
+- [ ] Inspect the failing CircleCI job log and establish the exact failure cause; do not attribute the red status to the schema mismatch without log evidence.
+- [ ] Reconcile the intended route data model and migration ownership before porting any test or schema change.
+- **Status:** MAIN CI RED / CAUSE NOT YET CONFIRMED. Active code/test checkpoint `507fc63f6e55cbdcd3cbac9e4feed1d060493452` remains CircleCI-verified. No merge, rebase, retarget, deployment, or production mutation.
+- **Main CircleCI job:** https://app.circleci.com/workflow/b70248d5-09e7-4bf4-b9a0-593a2d74da65/job/39cca75a-404b-49ac-967c-75e9d90c0410
