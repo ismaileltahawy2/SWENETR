@@ -358,3 +358,50 @@ A targeted second/third migration-body scan reviewed the order-state, early comm
 ## 16. Next bounded review
 
 Continue with the financial migration families after 0147, then the 016x–017x no-replace/restock/entitlement guards, and finally the 020x–0235 AI/canonical-identity/product-creation families. For each migration, record exact file identity, CREATE/DROP/rebuild operations, trigger body read/write tables, initiating command, test source, and whether the invariant is covered by an executed current-head CI run. Keep production-application status explicitly unknown unless the migration ledger is available.
+
+
+## 17. Append-only and entitlement trigger families — expanded current-head sample
+
+Current-head bodies were also fetched for migrations `0155`, `0161`–`0168`, `0171`, `0172`, `0174`, `0178`, `0202` and `0225`.
+
+Key findings:
+
+- `0155_transaction_referral_excludes_terminal_executor.sql` adds a settlement beneficiary guard excluding the terminal executor. This is a settlement-level attribution constraint and complements route participant snapshots.
+- `0161_referral_tree_path_contributions_no_replace.sql` and `0162_transaction_referral_route_participants_no_replace.sql` protect vertical path and horizontal route-role evidence from SQLite REPLACE semantics.
+- `0163_referral_settlement_ledger_no_replace.sql` protects settlement headers and reserve reclassification facts.
+- `0164_financial_ledgers_no_replace.sql` protects commission allocations, Association pool rewards, commission reserves, Budget Surplus, Association TAHAWY, TAHAWY aggregation book, settlement audit, vertical rewards and horizontal rewards.
+- `0165_tahawy_component_and_surplus_no_replace.sql` protects commission component accruals and TAHAWY Budget Surplus entries.
+- `0166_referral_and_stockout_evidence_no_replace.sql` protects referral codes/edges and stockout route, order-intent, fulfillment, chain, hop, legacy-link, snapshot and notification evidence, plus canonical identity events.
+- `0167_association_eligibility_evidence_no_replace.sql` protects merchant Association membership and canonical product identity.
+- `0168_fx_and_owner_policy_ledgers_no_replace.sql` protects FX rate/conversion, gold reference price/conversion and owner policy/audit ledgers.
+- `0171_commission_allocation_current_policy_admission.sql` guards new commission allocations against the current policy version. This does not rewrite historical allocations.
+- `0172_product_inventory_restock_events.sql` owns the restock event table and validates, applies, freezes and protects event rows.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` creates the entitlement table, applies the per-epoch cap, creates entitlement from transaction reward insertion, and protects entitlement immutability/no-replace.
+- `0178_horizontal_entitlement_required_for_settlement_commit.sql` requires exact horizontal entitlement evidence before settlement commit.
+- `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` enforces the three fulfilled-sales threshold at route-hop insertion.
+
+These guards span Attribution & Commission, Financial Ledger & Settlement, Route & Fulfillment, Inventory & Availability, Product & Catalog, Pricing & Currency and TAHAWY & Association. A future bounded-context extraction must preserve the cross-context trigger effects and the SQLite REPLACE protections.
+
+## 18. Existing PDSE lineage artifacts — freshness gate
+
+The branch already contains a more granular PDSE source-evidence system. Directly fetched current branch artifacts report:
+
+- `schemas/pdse-p0a-financial-lineage-map.json`: 8 flows, 49 nodes, 33 edges, 16 distinct source-file references; status `audited_partial`.
+- `schemas/pdse-domain-source-evidence-map.json`: 13 layers and 28 source-file records; status `audited_partial`.
+- The source-evidence map pins `source_revision = 54affecbcbf85746c0f51195b845f01d71766610`, not the reviewed PR head.
+- `scripts/verify-pdse-domain-source-evidence-map.mjs` validates every pinned source path and Git blob SHA against the repository snapshot. It will correctly report drift when mapped source files change.
+- `scripts/verify-pdse-p0a-financial-lineage-map.mjs` validates P0-A flow/node/edge structure, evidence references, source line ranges, and non-authorizing policy flags.
+- Package scripts expose `pdse:verify-source-map` and `pdse:verify-p0a-lineage`, but no execution of these scripts was performed in this review.
+
+**Consequence:** do not treat the 28-file source map or 16-file P0-A subset as current-head verified until it is reconciled to the current HEAD and both repository-local validators run successfully. Updating hashes/revision without re-reading the mapped source would be invalid evidence. The existing maps remain useful as a baseline and gap register, not as a current verified source inventory.
+
+## 19. Revised next action
+
+The next work item is now **P0-A evidence-map refresh**, not another parallel hand-maintained list:
+
+1. Compare each of the 28 pinned source files against current HEAD and classify unchanged, changed, removed or path-missing.
+2. Re-read changed sources and correct line ranges/symbol descriptions and related P0-A edges.
+3. Expand the map only where a newly confirmed writer, trigger, migration or consumer is absent.
+4. Recompute exact Git blob SHAs and pin the current source revision only after the content review.
+5. Run `bun run pdse:verify-source-map` and `bun run pdse:verify-p0a-lineage` in CI; record the exact commit and result.
+6. Keep all authorization flags false. This refresh is evidence maintenance only and does not authorize writes, migrations, ownership transfer, production, merge or release.
