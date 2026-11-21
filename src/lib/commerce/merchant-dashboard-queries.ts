@@ -93,13 +93,19 @@ export async function getMerchantDashboardReadModel(
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
         (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year,
         (SELECT r.restock_epoch FROM product_inventory_restock_events r
-         WHERE r.merchant_id=p.owner_id AND r.canonical_product_id IS p.canonical_product_id
+         WHERE r.merchant_id=p.owner_id
+           AND ((p.canonical_product_id IS NOT NULL AND r.canonical_product_id=p.canonical_product_id)
+             OR (p.canonical_product_id IS NULL AND r.product_id=p.id))
          ORDER BY r.rowid DESC LIMIT 1) AS latest_restock_epoch,
         (SELECT r.event_kind FROM product_inventory_restock_events r
-         WHERE r.merchant_id=p.owner_id AND r.canonical_product_id IS p.canonical_product_id
+         WHERE r.merchant_id=p.owner_id
+           AND ((p.canonical_product_id IS NOT NULL AND r.canonical_product_id=p.canonical_product_id)
+             OR (p.canonical_product_id IS NULL AND r.product_id=p.id))
          ORDER BY r.rowid DESC LIMIT 1) AS latest_restock_event_kind,
         (SELECT r.created_at FROM product_inventory_restock_events r
-         WHERE r.merchant_id=p.owner_id AND r.canonical_product_id IS p.canonical_product_id
+         WHERE r.merchant_id=p.owner_id
+           AND ((p.canonical_product_id IS NOT NULL AND r.canonical_product_id=p.canonical_product_id)
+             OR (p.canonical_product_id IS NULL AND r.product_id=p.id))
          ORDER BY r.rowid DESC LIMIT 1) AS latest_restock_at
         FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(merchantId).all<MerchantDashboardProduct>(),
     db.prepare(`SELECT
