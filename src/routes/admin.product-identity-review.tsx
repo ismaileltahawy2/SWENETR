@@ -407,6 +407,7 @@ function AdminProductIdentityReviewPage() {
             <h2>السجل التاريخي الكامل للبلاغ</h2>
             <p>البلاغ: {caseHistory.candidate.id} · مقدم البلاغ: {caseHistory.candidate.submitted_by_user_id} · {new Date(caseHistory.candidate.created_at).toLocaleString("ar-EG")}</p>
             <p>السبب الأصلي: {caseHistory.candidate.reason}</p>
+            <p>الهوية A: {caseHistory.candidate.identity_a_id} · الهوية B: {caseHistory.candidate.identity_b_id}</p>
             <p>قرارات التحكيم: {caseHistory.adjudicationTotal} · مسارات المعالجة: {caseHistory.dispositionTotal} · حد كل دفتر: {caseHistory.limitPerLedger}</p>
             {caseHistory.truncated && <p role="status">السجل التاريخي مقتطع عند الحد الأقصى؛ لا يُعرض على أنه كامل.</p>}
             <h3>قرارات التحكيم</h3>
