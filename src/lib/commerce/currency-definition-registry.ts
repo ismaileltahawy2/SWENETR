@@ -396,6 +396,9 @@ export function resolveActiveCurrencyDefinition(
   if (!latestReleaseEvent || latestReleaseEvent.eventType !== "review_approved") {
     throw new RangeError("currency-definition release is not currently review-approved");
   }
+  if (latestReleaseEvent.sequence !== latestActivation.approvalEventSequence) {
+    throw new RangeError("release approval changed after activation; explicit reactivation is required");
+  }
   if (releaseEvents.some((event) => event.eventType === "retired")) {
     throw new RangeError("retired currency-definition release cannot be activated");
   }
