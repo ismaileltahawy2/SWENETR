@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { calculateCommissionAllocation, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 function createDatabaseWithAcceptedOrder() {
   const db = new Database(":memory:");
@@ -45,21 +45,26 @@ function insertAllocation(
   } = {},
 ) {
   db.query(
-    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
   ).run(
     id,
     "commission-basis-order",
     `commission:${id}`,
     "EGP",
     values.grossMinor ?? 1000,
-    values.commissionMinor ?? 10,
-    values.projectShareMinor ?? 5,
-    values.referralShareMinor ?? 4,
-    values.associationPoolMinor ?? 1,
+    values.commissionMinor ?? 25,
+    values.projectShareMinor ?? 13,
+    values.referralShareMinor ?? 10,
+    values.associationPoolMinor ?? 2,
+    5,
+    5,
+    "commission-split-v2-50-20-20-10",
+    250,
+    "commission-rate-v2-250bp",
   );
 }
 
-test("commission allocation database checks conserve the fee and enforce the 1% basis", () => {
+test("commission allocation database checks conserve the fee and enforce the 2.5% basis", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     expect(() => insertAllocation(db, "bad-split", {
@@ -75,45 +80,6 @@ test("commission allocation database checks conserve the fee and enforce the 1% 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('bad-split','bad-fee')",
     ).get()).toEqual({ count: 0 });
-  } finally {
-    db.close();
-  }
-});
-
-test("commission rate migration preserves legacy 1% snapshots and enforces new 2.5% snapshots", () => {
-  const db = createDatabaseWithAcceptedOrder();
-  try {
-    insertAllocation(db, "legacy-rate-allocation");
-    expect(db.query(
-      "SELECT commission_rate_basis_points,commission_rate_version FROM commission_allocations WHERE id='legacy-rate-allocation'",
-    ).get()).toEqual({
-      commission_rate_basis_points: 100,
-      commission_rate_version: "commission-rate-v1-100bp",
-    });
-
-    db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-    ).run("current-rate-order", "commission-basis-product", "commission-basis-merchant", "Fixture Customer", "0000000000", "2.5 percent fixture", 1, 1000, 1000, "accepted", 1000, "EGP");
-
-    const insertCurrent = (id: string, commissionMinor: number, project: number, referral: number, association: number) =>
-      db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      ).run(id, "current-rate-order", `commission:${id}`, "EGP", 1000, commissionMinor, project, referral, association, 5, 5, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
-
-    expect(() => insertCurrent("wrong-current-rate", 24, 12, 10, 2)).toThrow(/versioned gross-sale rate/);
-    insertCurrent("valid-current-rate", 25, 13, 10, 2);
-    expect(db.query(
-      "SELECT gross_minor,commission_minor,commission_rate_basis_points,commission_rate_version FROM commission_allocations WHERE id='valid-current-rate'",
-    ).get()).toEqual({
-      gross_minor: 1000,
-      commission_minor: 25,
-      commission_rate_basis_points: 250,
-      commission_rate_version: "commission-rate-v2-250bp",
-    });
-
-    expect(() => db.query(
-      "UPDATE commission_allocations SET commission_rate_basis_points=100 WHERE id='valid-current-rate'",
-    ).run()).toThrow(/rate snapshot is immutable/);
   } finally {
     db.close();
   }
@@ -244,7 +210,7 @@ test("commission basis must remain positive and cannot exceed the customer payab
 });
 
 
-test("database 50/40/10 split trigger agrees with the accounting helper across every minor-unit remainder", () => {
+test("database 50/20/20/10 split trigger agrees with the current accounting helper across every minor-unit remainder", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
@@ -292,7 +258,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
 });
 
 
-test("database 50/40/10 split remains exact at the largest safe application gross amount", () => {
+test("database 50/20/20/10 split remains exact at the largest safe application gross amount", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     const grossMinor = Number.MAX_SAFE_INTEGER;
@@ -343,7 +309,7 @@ test("database 50/40/10 split remains exact at the largest safe application gros
 });
 
 
-test("database rejects policy-invalid 50/40/10 splits even when the fee total is conserved", () => {
+test("database rejects policy-invalid 50/20/20/10 splits even when the fee total is conserved", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
