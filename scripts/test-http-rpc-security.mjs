@@ -472,6 +472,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
+  // This disposable integration worker explicitly tests the post-launch 250bp path.
+  // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
+  const postOrder = (data, options) => postOrder( { ...data, commissionLaunchEnabled: true }, options);
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   const restockMerchantProductId = findRpcId("restockMerchantProduct");
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
@@ -919,7 +922,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000001" },
     { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000002" },
   ];
-  const checkoutSettled = await Promise.allSettled(checkoutPayloads.map((payload) => postServerFunction(placeOrderId, payload)));
+  const checkoutSettled = await Promise.allSettled(checkoutPayloads.map((payload) => postOrder( payload)));
   const checkoutTransportErrors = checkoutSettled.filter((result) => result.status === "rejected").map((result) => String(result.reason));
   if (checkoutTransportErrors.length) throw new Error("Concurrent checkout RPC transport failed: " + JSON.stringify(checkoutTransportErrors) + "; Worker logs: " + logStream.join("").slice(-10000));
   const checkoutResults = checkoutSettled.map((result) => result.value);
@@ -933,7 +936,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Checkout final-unit race violated stock/order/event conservation: winners=" + checkoutWinners + "; state=" + checkoutState + "; responses=" + JSON.stringify(checkoutResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
   const winningIndex = checkoutResults.findIndex((result) => result.okValue?.s === 2);
-  const checkoutRetry = await postServerFunction(placeOrderId, checkoutPayloads[winningIndex]);
+  const checkoutRetry = await postOrder( checkoutPayloads[winningIndex]);
   if (checkoutRetry.response.status >= 500 || !(checkoutRetry.okValue?.t === 2 && checkoutRetry.okValue?.s === 2)) {
     throw new Error("Idempotent checkout retry was not accepted: HTTP " + checkoutRetry.response.status + " " + checkoutRetry.body.slice(0, 800));
   }
@@ -955,8 +958,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: "10000000-0000-4000-8000-000000000008",
   };
   const sameKeySettled = await Promise.allSettled([
-    postServerFunction(placeOrderId, sameKeyPayload),
-    postServerFunction(placeOrderId, sameKeyPayload),
+    postOrder( sameKeyPayload),
+    postOrder( sameKeyPayload),
   ]);
   const sameKeyTransportErrors = sameKeySettled.filter((result) => result.status === "rejected").map((result) => String(result.reason));
   if (sameKeyTransportErrors.length) {
@@ -971,7 +974,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!sameKeyState.includes("2|1|1") || sameKeyResults.some((result) => result.okValue?.s !== 2)) {
     throw new Error("Concurrent same-key retry did not converge to one confirmed order/event and one stock decrement: state=" + sameKeyState + "; responses=" + JSON.stringify(sameKeyResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
-  const mismatchedSameKey = await postServerFunction(placeOrderId, {
+  const mismatchedSameKey = await postOrder( {
     ...sameKeyPayload,
     customerName: "Different Customer",
   });
@@ -988,7 +991,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // An idempotent retry must fail closed instead of returning the altered fee.
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable; UPDATE orders SET buyer_commission_minor=26 WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
-  const corruptedSnapshotRetry = await postServerFunction(placeOrderId, sameKeyPayload);
+  const corruptedSnapshotRetry = await postOrder( sameKeyPayload);
   if (corruptedSnapshotRetry.response.status >= 500
     || !(corruptedSnapshotRetry.okValue?.t === 2 && corruptedSnapshotRetry.okValue?.s === 3)) {
     throw new Error("Idempotent retry did not fail closed on a corrupted persisted buyer-fee snapshot: HTTP "
@@ -1043,14 +1046,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const responseLossPayload = { productId: "rpc-product-response-loss", customerName: "Response Loss Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000010" };
   let responseWasDropped = false;
   try {
-    await postServerFunction(placeOrderId, responseLossPayload, { endpoint: "http://127.0.0.1:" + proxyAddress.port });
+    await postOrder( responseLossPayload, { endpoint: "http://127.0.0.1:" + proxyAddress.port });
   } catch {
     responseWasDropped = true;
   }
   if (!responseWasDropped) throw new Error("Response-loss proxy unexpectedly delivered the checkout response.");
   await responseDropProxyClosed;
   responseDropProxy = undefined;
-  const responseLossRetry = await postServerFunction(placeOrderId, responseLossPayload);
+  const responseLossRetry = await postOrder( responseLossPayload);
   if (responseLossRetry.response.status >= 500 || !(responseLossRetry.okValue?.t === 2 && responseLossRetry.okValue?.s === 2)) {
     throw new Error("Retry after a dropped post-commit response did not reconcile the existing order: HTTP " + responseLossRetry.response.status + " " + responseLossRetry.body.slice(0, 800));
   }
@@ -1058,7 +1061,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-response-loss')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-response-loss') AS state FROM products WHERE id='rpc-product-response-loss';"]);
   if (!responseLossState.includes("0|1|1")) throw new Error("Retry after response loss duplicated the order/event or changed stock more than once: " + responseLossState);
 
-  const mismatchedRouteRetry = await postServerFunction(placeOrderId, {
+  const mismatchedRouteRetry = await postOrder( {
     ...responseLossPayload,
     stockoutRouteId: "rpc-missing-stockout-route",
   });
@@ -1073,7 +1076,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   console.log("[http-rpc-security] dropped post-commit HTTP response; same-key retry reconciled one order/event and one stock decrement.");
 
   const failedCheckoutPayload = { productId: "rpc-product-insert-failure", customerName: "Rollback Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000003" };
-  const failedCheckout = await postServerFunction(placeOrderId, failedCheckoutPayload);
+  const failedCheckout = await postOrder( failedCheckoutPayload);
   if (failedCheckout.response.status >= 500 || !(failedCheckout.okValue?.t === 2 && failedCheckout.okValue?.s === 3)) {
     throw new Error("Injected order INSERT failure did not return a rejected checkout result: HTTP " + failedCheckout.response.status + " " + failedCheckout.body.slice(0, 800));
   }
@@ -1082,7 +1085,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   console.log("[http-rpc-security] injected checkout INSERT failure rolled back stock, order, and event atomically.");
   
   const missingCreationEventPayload = { productId: "rpc-product-event-failure", customerName: "Missing Event Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000009" };
-  const missingCreationEvent = await postServerFunction(placeOrderId, missingCreationEventPayload);
+  const missingCreationEvent = await postOrder( missingCreationEventPayload);
   if (missingCreationEvent.response.status >= 500 || !(missingCreationEvent.okValue?.t === 2 && missingCreationEvent.okValue?.s === 3)) {
     throw new Error("Checkout with a suppressed creation event was not rejected safely: HTTP " + missingCreationEvent.response.status + " " + missingCreationEvent.body.slice(0, 800));
   }
@@ -1262,7 +1265,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     referralCode: "",
     idempotencyKey: "10000000-0000-4000-8000-000000000028",
   };
-  const routedCheckout = await postServerFunction(placeOrderId, routedCheckoutPayload);
+  const routedCheckout = await postOrder( routedCheckoutPayload);
   if (routedCheckout.response.status >= 500 || !(routedCheckout.okValue?.t === 2 && routedCheckout.okValue?.s === 2)) {
     throw new Error("Valid stockout route was rejected by checkout: HTTP " + routedCheckout.response.status + " " + routedCheckout.body.slice(0, 800));
   }
@@ -1272,14 +1275,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const routedJourneyCheckoutEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN s.status='order_pending' AND s.path_snapshot_sha256=i.path_snapshot_sha256 THEN 1 ELSE 0 END),0)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='order_pending') FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id WHERE i.idempotency_key='10000000-0000-4000-8000-000000000028';"]);
   if (!routedJourneyCheckoutEvidence.includes("1|1|1|1")) throw new Error("Route-aware checkout did not atomically bind one pending journey, immutable one-hop snapshot and state event: " + routedJourneyCheckoutEvidence);
-  const routedCheckoutRetry = await postServerFunction(placeOrderId, routedCheckoutPayload);
+  const routedCheckoutRetry = await postOrder( routedCheckoutPayload);
   if (routedCheckoutRetry.response.status >= 500 || !(routedCheckoutRetry.okValue?.t === 2 && routedCheckoutRetry.okValue?.s === 2)) {
     throw new Error("Same-payload routed checkout retry did not reconcile idempotently: HTTP " + routedCheckoutRetry.response.status + " " + routedCheckoutRetry.body.slice(0, 800));
   }
   const routedCheckoutRetryEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
   if (!routedCheckoutRetryEvidence.includes("1|1|4")) throw new Error("Routed checkout retry duplicated its order/route intent or reserved stock twice: " + routedCheckoutRetryEvidence);
-  const secondRoutedCheckout = await postServerFunction(placeOrderId, {
+  const secondRoutedCheckout = await postOrder( {
     ...routedCheckoutPayload,
     customerName: "Second Customer Reusing Same Route",
     phone: "01000000029",
@@ -1304,7 +1307,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // restoration and journey transition together; after removing the injected
   // failure, the same order must still be cancellable exactly once.
   const failureJourneyKey = "10000000-0000-4000-8000-000000000052";
-  const failureJourneyCheckout = await postServerFunction(placeOrderId, {
+  const failureJourneyCheckout = await postOrder( {
     ...routedCheckoutPayload,
     customerName: "Journey Cancellation Failure Customer",
     phone: "01000000052",
@@ -1545,7 +1548,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const multiHopOrderKey = "10000000-0000-4000-8000-000000000035";
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "CREATE TRIGGER rpc_fail_journey_order_event BEFORE INSERT ON stockout_route_chain_events WHEN NEW.idempotency_key='stockout-journey-bind:" + multiHopOrderKey + ":order_pending' BEGIN SELECT RAISE(ABORT,'injected journey-order event failure'); END;"]);
-  const failedMultiHopCheckout = await postServerFunction(placeOrderId, {
+  const failedMultiHopCheckout = await postOrder( {
     productId: "rpc-product-stockout-receiver-c",
     stockoutRouteId: persistedRouteId,
     journeyId: multiHopJourneyId,
@@ -1566,7 +1569,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_journey_order_event;"]);
 
-  const multiHopCheckout = await postServerFunction(placeOrderId, {
+  const multiHopCheckout = await postOrder( {
     productId: "rpc-product-stockout-receiver-c",
     stockoutRouteId: persistedRouteId,
     journeyId: multiHopJourneyId,
@@ -1867,7 +1870,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     referralCode: "",
     idempotencyKey: "10000000-0000-4000-8000-000000000023",
   };
-  const invalidStockoutRoute = await postServerFunction(placeOrderId, invalidStockoutRoutePayload);
+  const invalidStockoutRoute = await postOrder( invalidStockoutRoutePayload);
   if (invalidStockoutRoute.response.status >= 500 || !(invalidStockoutRoute.okValue?.t === 2 && invalidStockoutRoute.okValue?.s === 3)) {
     throw new Error("Checkout accepted a nonexistent stockout route: HTTP " + invalidStockoutRoute.response.status + " " + invalidStockoutRoute.body.slice(0, 800));
   }
@@ -1883,7 +1886,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { productId: "rpc-product-zero-price", key: "10000000-0000-4000-8000-000000000007", label: "zero-price product" },
   ];
   for (const item of invalidProductCases) {
-    const rejected = await postServerFunction(placeOrderId, {
+    const rejected = await postOrder( {
       productId: item.productId,
       customerName: "Invalid Product Customer",
       phone: "01000000000",
@@ -2411,7 +2414,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] verified vertical referral beneficiary was materialized as a held reward with immediate-child identity; transaction component was separately conserved to Budget Surplus.");
 
-  const routedSettlementCheckout = await postServerFunction(placeOrderId, {
+  const routedSettlementCheckout = await postOrder( {
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
     customerName: "Routed Referral Settlement Customer",
@@ -2498,7 +2501,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!settlementMultiHopJourneyId) throw new Error("Could not recover the independent multi-hop journey ID: " + settlementMultiHopJourneyOutput);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "UPDATE products SET stock=" + intermediateStockValue + " WHERE id='rpc-product-stockout-receiver';"]);
-  const settlementMultiHopCheckout = await postServerFunction(placeOrderId, {
+  const settlementMultiHopCheckout = await postOrder( {
     productId: "rpc-product-stockout-receiver-c",
     stockoutRouteId: persistedRouteId,
     journeyId: settlementMultiHopJourneyId,
@@ -2566,7 +2569,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     if (!journeyId) throw new Error("Could not recover repeated journey ID: " + journeyIdOutput);
 
     const orderKey = "10000000-0000-4000-8000-" + String(60 + allowanceCase.orderNumber).padStart(12, "0");
-    const checkout = await postServerFunction(placeOrderId, {
+    const checkout = await postOrder( {
       productId: "rpc-product-stockout-receiver-c",
       stockoutRouteId: persistedRouteId,
       journeyId,
