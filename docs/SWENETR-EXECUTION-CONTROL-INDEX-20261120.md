@@ -938,3 +938,15 @@ Found a wording mismatch: migration 0220 comments and abort messages say “conf
 
 - Matrix note commit: `3e3c4392d184d9e5ad78084e7b1191aa9f61c4b5`.
 - Static SQL/test-source inspection only; no D1 replay or test execution.
+
+
+## 76. Reviewer roster and follow-up adjudication hardening — 2026-11-21
+
+Added owner-admin reviewer roster readback from the latest immutable grant/revoke event per account and exposed it in the identity-review workspace. A completed disposition now permits a later append-only follow-up adjudication, while the current adjudication must receive its own separate disposition before the case can be closed again.
+
+- Reviewer roster endpoint: `cfe382b01e8bd1b54696e8ff6869d7e7385d386f`.
+- Reviewer roster UI: `b8572b2e8ddba77d3da269286af848c0c0649746`.
+- Follow-up adjudication UI: `789f6cf2fe2067236f7d6f564a7753bf85810973`.
+- Regression test additions: `d5fe2a6c5d2eab141124757434eb2ae7974fbf8f`, `02731eef14760d56af0cd2b7d939dd42515e0a9b`.
+
+The endpoint uses the same latest-event ordering as the active-reviewer view and returns at most 100 reviewer accounts. The current 47-export inventory is recorded in the authorization matrix. No authorization policy, historical evidence, product/order references or financial state was changed.
