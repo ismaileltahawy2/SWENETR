@@ -282,6 +282,70 @@ for TABLE in stockout_route_hops stockout_referral_routes; do
 done
 
 
+# Restock-epoch renewal smoke checks. Verify the final local D1 schema contains
+# both source and receiver snapshots, epoch-scoped uniqueness, and all rebuilt
+# legacy-route evidence foreign keys. Presence is necessary but not a substitute
+# for the dedicated SQLite invariant tests above.
+for TABLE_COLUMN in \
+  "stockout_route_chains|root_restock_epoch" \
+  "stockout_route_hops|source_restock_epoch" \
+  "stockout_route_hops|receiving_restock_epoch" \
+  "stockout_referral_routes|source_restock_epoch" \
+  "stockout_referral_routes|receiving_restock_epoch"; do
+  TABLE="${TABLE_COLUMN%%|*}"
+  COLUMN="${TABLE_COLUMN#*|}"
+  ROUTE_EPOCH_COLUMN_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$ROUTE_EPOCH_COLUMN_CHECK"
+  printf '%s' "$ROUTE_EPOCH_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: $TABLE.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for INDEX in \
+  idx_stockout_route_chains_one_legacy_root_product \
+  idx_stockout_route_chains_one_root_product_epoch \
+  idx_stockout_route_chains_one_root_identity_epoch \
+  idx_stockout_routes_product_epoch_attempt \
+  idx_stockout_routes_legacy_product_attempt \
+  idx_stockout_routes_receiver_epoch; do
+  ROUTE_EPOCH_INDEX_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
+  printf '%s\\n' "$ROUTE_EPOCH_INDEX_CHECK"
+  printf '%s' "$ROUTE_EPOCH_INDEX_CHECK" | grep -Fq "$INDEX" || {
+    echo "D1 smoke check failed: restock-epoch index $INDEX is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_stockout_route_chain_verified_insert \
+  trg_stockout_route_chain_product_not_already_routed \
+  trg_stockout_route_hop_receiver_restock_epoch_valid \
+  trg_stockout_route_hop_root_epoch_matches_chain \
+  trg_stockout_route_hop_product_chain_exclusive \
+  trg_stockout_route_restock_epochs_valid \
+  trg_stockout_route_sequential_attempt \
+  trg_stockout_route_next_attempt_requires_notification \
+  trg_stockout_route_legacy_hop_link_valid \
+  trg_stockout_horizontal_entitlement_cap \
+  trg_stockout_route_no_delete; do
+  ROUTE_EPOCH_TRIGGER_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ROUTE_EPOCH_TRIGGER_CHECK"
+  printf '%s' "$ROUTE_EPOCH_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: restock-epoch route guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TABLE in stockout_route_order_intents stockout_route_fulfilled_evidence stockout_route_legacy_hop_links stockout_horizontal_entitlements; do
+  ROUTE_PARENT_FK_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS count FROM pragma_foreign_key_list('$TABLE') WHERE \"table\"='stockout_referral_routes' AND \"from\"='route_id';")"
+  printf '%s\\n' "$ROUTE_PARENT_FK_CHECK"
+  printf '%s' "$ROUTE_PARENT_FK_CHECK" | grep -Eq 'count[^0-9]*1|[[:space:]]1[[:space:]]' || {
+    echo "D1 smoke check failed: $TABLE.route_id no longer references stockout_referral_routes" >&2
+    exit 1
+  }
+done
+
 # AI control-plane D1 smoke checks. These assert the complete local migration
 # result contains the task, result, approval, consumption, manifest and plan
 # ledgers plus the database guards that keep execution fail-closed.
