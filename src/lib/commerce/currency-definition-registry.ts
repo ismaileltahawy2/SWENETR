@@ -57,6 +57,7 @@ export type CurrencyRegistryActivationEvent = {
   purpose: CurrencyRegistryPurpose;
   releaseId: string;
   action: "activate" | "deactivate";
+  approvalEventSequence: number | null;
 };
 
 export type CurrencyRegistrySnapshot = {
@@ -182,9 +183,16 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     ["releases", "definitions", "purposePolicies", "releaseEvents", "activationEvents"],
     "currency registry snapshot",
   );
-  for (const key of ["releases", "definitions", "purposePolicies", "releaseEvents", "activationEvents"]) {
-    assertArray(record[key], key);
-  }
+  const rawReleases = record.releases;
+  const rawDefinitions = record.definitions;
+  const rawPurposePolicies = record.purposePolicies;
+  const rawReleaseEvents = record.releaseEvents;
+  const rawActivationEvents = record.activationEvents;
+  assertArray(rawReleases, "releases");
+  assertArray(rawDefinitions, "definitions");
+  assertArray(rawPurposePolicies, "purposePolicies");
+  assertArray(rawReleaseEvents, "releaseEvents");
+  assertArray(rawActivationEvents, "activationEvents");
 
   const releases = record.releases.map((item, index) => {
     const row = readDataRecord(
@@ -200,11 +208,15 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     }
     if (
       typeof row.sourcePublicationDate !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(row.sourcePublicationDate) ||
-      !Number.isFinite(Date.parse(`${row.sourcePublicationDate}T00:00:00Z`))
+      !/^\d{4}-\d{2}-\d{2}(?![\s\S])/.test(row.sourcePublicationDate)
     ) {
       throw new TypeError("sourcePublicationDate must be an ISO calendar date");
     }
+    const sourceDate = new Date(`${row.sourcePublicationDate}T00:00:00.000Z`);
+    if (!Number.isFinite(sourceDate.getTime()) || sourceDate.toISOString().slice(0, 10) !== row.sourcePublicationDate) {
+      throw new TypeError("sourcePublicationDate must be a real calendar date");
+    }
+    return row as CurrencyRegistryRelease;
     return row as CurrencyRegistryRelease;
   });
 
@@ -214,7 +226,7 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     releaseIds.add(release.id);
   }
 
-  const definitions = record.definitions.map((item, index) => {
+  const definitions = rawDefinitions.map((item, index) => {
     const row = readDataRecord(
       item,
       ["releaseId", "currencyCode", "numericCode", "currencyName", "minorDigits", "classification"],
@@ -239,17 +251,27 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
       throw new TypeError("currency definition classification is unsupported");
     }
     if (row.minorDigits !== null) assertMinorDigits(row.minorDigits);
+    if (row.classification === "ordinary_currency" && row.minorDigits === null) {
+      throw new TypeError("ordinary currency definition requires a minor-unit exponent");
+    }
     return row as CurrencyRegistryDefinition;
   });
 
   const definitionKeys = new Set<string>();
+  const numericCodesByRelease = new Map<string, string>();
   for (const definition of definitions) {
     const key = JSON.stringify([definition.releaseId, definition.currencyCode]);
     if (definitionKeys.has(key)) throw new TypeError("duplicate currency definition in one release");
     definitionKeys.add(key);
+    const numericKey = JSON.stringify([definition.releaseId, definition.numericCode]);
+    const priorCode = numericCodesByRelease.get(numericKey);
+    if (priorCode && priorCode !== definition.currencyCode) {
+      throw new TypeError("numeric code maps to multiple currencies in one release");
+    }
+    numericCodesByRelease.set(numericKey, definition.currencyCode);
   }
 
-  const purposePolicies = record.purposePolicies.map((item, index) => {
+  const purposePolicies = rawPurposePolicies.map((item, index) => {
     const row = readDataRecord(
       item,
       ["releaseId", "currencyCode", "purpose", "eligibility"],
@@ -266,6 +288,14 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     if (row.eligibility !== "eligible" && row.eligibility !== "excluded") {
       throw new TypeError("purpose policy eligibility is unsupported");
     }
+    if (row.eligibility === "eligible") {
+      const definition = definitions.find(
+        (item) => item.releaseId === row.releaseId && item.currencyCode === row.currencyCode,
+      );
+      if (!definition || definition.classification !== "ordinary_currency" || definition.minorDigits === null) {
+        throw new TypeError("only ordinary precision-bearing currencies can be purpose-eligible");
+      }
+    }
     return row as CurrencyRegistryPurposePolicy;
   });
 
@@ -276,7 +306,7 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     policyKeys.add(key);
   }
 
-  const releaseEvents = record.releaseEvents.map((item, index) => {
+  const releaseEvents = rawReleaseEvents.map((item, index) => {
     const row = readDataRecord(
       item,
       ["sequence", "releaseId", "eventType"],
@@ -298,10 +328,10 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     releaseEventSequences.add(event.sequence);
   }
 
-  const activationEvents = record.activationEvents.map((item, index) => {
+  const activationEvents = rawActivationEvents.map((item, index) => {
     const row = readDataRecord(
       item,
-      ["sequence", "purpose", "releaseId", "action"],
+      ["sequence", "purpose", "releaseId", "action", "approvalEventSequence"],
       ["sequence", "purpose", "releaseId", "action"],
       `activationEvents[${index}]`,
     );
@@ -311,6 +341,15 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     if (!releaseIds.has(row.releaseId)) throw new TypeError("activation event references an unknown release");
     if (row.action !== "activate" && row.action !== "deactivate") {
       throw new TypeError("activation event action is unsupported");
+    }
+    if (row.action === "activate") {
+      assertSequence(row.approvalEventSequence, "activation approval event sequence");
+      const approval = releaseEvents.find(
+        (event) => event.sequence === row.approvalEventSequence && event.releaseId === row.releaseId && event.eventType === "review_approved",
+      );
+      if (!approval) throw new TypeError("activation must reference its exact release approval event");
+    } else if (row.approvalEventSequence !== null) {
+      throw new TypeError("deactivation event must not reference an approval event");
     }
     return row as CurrencyRegistryActivationEvent;
   });
