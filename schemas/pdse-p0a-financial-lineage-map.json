@@ -1774,7 +1774,8 @@
         "L2",
         "L3",
         "L9",
-        "L10"
+        "L10",
+        "L11"
       ],
       "source_file_ids": [
         "SRC-COMMERCE-API",
@@ -1951,6 +1952,21 @@
           "evidence_refs": [
             "docs/CURRENCY-PRECISION-CONTRACT.md"
           ]
+        },
+        {
+          "node_id": "currency-read-display-test-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Dedicated test coverage for storefront/merchant/owner precision display, mixed-currency grouping and null-precision fallback",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "not_mapped",
+          "evidence_refs": [
+            "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+          ]
         }
       ],
       "edges": [
@@ -2004,7 +2020,8 @@
         "The formatter is presentation-only and trusts the numeric precision supplied by read models; it does not authenticate a currency-definition release.",
         "The merchant product edit form is explicitly EGP-only in the current create/update API and converts major units at two digits; this is consistent with the current EGP-only product writer contract, not a generic multi-currency edit form.",
         "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
-        "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open."
+        "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
+        "The indexed currency-minor-units tests cover runtime Intl metadata only; no dedicated test source was verified for the shared display formatter, storefront display, merchant currency/precision grouping, or owner Budget Surplus precision display."
       ]
     }
   ]
