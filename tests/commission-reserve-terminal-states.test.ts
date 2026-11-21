@@ -183,10 +183,10 @@ test("0157 and 0179 install source-family-specific reversal transition guards", 
       "status-only reversal is blocked",
     );
     expect(sqlByName.get("trg_referral_tree_reward_reversal_status_insert_guard")).toContain(
-      "terminal insertion is blocked",
+      "status-only reversal is blocked",
     );
     expect(sqlByName.get("trg_transaction_referral_reward_reversal_status_insert_guard")).toContain(
-      "terminal insertion is blocked",
+      "status-only reversal is blocked",
     );
     expect(sqlByName.get("trg_referral_tree_reward_reversal_terminal_state_immutable")).toContain(
       "terminal and immutable",
