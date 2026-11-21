@@ -439,7 +439,7 @@
         "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage",
         "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md"
       ],
-      "scope": "Account/session handlers, product/order/fulfillment, commission allocation, Association and TAHAWY accrual writers, and selected owner/merchant read handlers."
+      "scope": "Selected public catalog, authenticated merchant dashboard and owner Budget Surplus read handlers. Current DTOs expose currency code and numeric precision snapshots but no currency_definition_release_id."
     },
     {
       "file_id": "SRC-COMMISSION-TAHAWY",
@@ -691,7 +691,7 @@
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "Merchant dashboard, product inventory, sales KPI and referral surfaces."
+      "scope": "Merchant product/order price display and exact completed-sales totals; aggregates currently grouped by currency and numeric precision; scenario calculator is explicitly EGP-only."
     },
     {
       "file_id": "UI-OWNER-DEVELOPER",
@@ -704,7 +704,7 @@
       "evidence_refs": [
         "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage"
       ],
-      "scope": "Owner/developer Budget Surplus and private owner read surface."
+      "scope": "Owner-only Budget Surplus totals/details display with currency and precision columns; aggregate grouping includes currency, bucket and numeric precision; TAHAWY remains decimal text."
     },
     {
       "file_id": "UI-STOREFRONT",
@@ -717,7 +717,7 @@
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "Public storefront product-card and selected-product presentation."
+      "scope": "Public product-card and selected-product price presentation via shared fail-closed minor-unit formatter; no FX comparison or commission addition."
     },
     {
       "file_id": "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
@@ -1036,7 +1036,7 @@
       "evidence_refs": [
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
       ],
-      "scope": "Public catalog read query returns price_minor, currency and currency_minor_digits from active products for storefront display."
+      "scope": "Public catalog read query returns active product price_minor, currency and currency_minor_digits for storefront display; no currency-definition release ID is projected."
     },
     {
       "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
@@ -1050,7 +1050,7 @@
       "evidence_refs": [
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
       ],
-      "scope": "Merchant dashboard read model returns product/order currency precision snapshots and aggregates completed sales by currency plus precision using exact minor-unit accumulation."
+      "scope": "Merchant dashboard read model returns stored product/order precision snapshots and exact paged sales aggregates grouped by currency plus numeric precision; current DTO/schema has no currency-definition release ID."
     },
     {
       "file_id": "TEST-FORMAT-MINOR-CURRENCY",
