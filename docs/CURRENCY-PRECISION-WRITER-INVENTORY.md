@@ -3438,3 +3438,34 @@ A focused source re-check on the current control branch confirms the following d
 Do not add isolated release-ID columns to only the conversion writer, dashboard, or TAHAWY claim reader. First complete the table/trigger/writer/reader dependency inventory and close the authoritative-source licensing/review gate. Then implement the additive product → order → allocation → descendant lineage as a coordinated migration sequence, followed by FX/gold two-leg identity, TAHAWY claim/reversal identity, and full-tuple read models. Preserve existing idempotency, no-replace, terminal-state, exact-readback, and settlement fail-closed controls.
 
 Verification classification for this addendum: static source and test-file inspection only; no local Bun execution, hosted D1 rehearsal, production write, registry activation, financial conversion, claim, reversal, payout, merge, or deployment is claimed.
+
+
+## Migration-level source-time lineage audit — 2026-11-21
+
+This pass inspected migrations `0018`, `0072`, `0183`, and `0184` directly.
+
+### Confirmed persisted state
+
+- `products.currency_minor_digits` and `orders.currency_minor_digits` are introduced by migration `0184`. The migration backfills EGP to 2 digits under the documented EGP-only product writer contract, snapshots order precision from the exact product, and makes those precision/currency snapshots immutable.
+- `association_pool_rewards`, `association_reward_tahawy`, and `referral_tree_rewards` receive nullable `source_minor_digits` in migration `0183`. Existing rows remain NULL; the migration explicitly does not invent source-time precision for them.
+- `tahawy_aggregation_book_entries` in migration `0072` stores source currency, source amount, and source precision digits, with exact reversal matching. It does not store a currency-definition release ID.
+- `exchange_rate_snapshots` and `currency_conversions` in migration `0018` persist currency pair, rate snapshot, amount, digits, rounding and rule version, but no source/target currency-definition release IDs.
+- The current conversion writer confirms the source amount/currency/digits against a fulfilled order snapshot, but resolves target digits at runtime and does not persist either side's release identity. Retry equality likewise omits release identity.
+
+### Important consequence
+
+The missing release ID is not a single-column omission. It spans product price source, order snapshot, reward source, TAHAWY claim/reversal, FX snapshot, conversion payload/retry identity, and read-model grouping. Adding a field to only one table would create a partially authoritative lineage and could make the UI imply stronger provenance than the ledger can prove.
+
+### Safe implementation sequence
+
+1. Select and review the authoritative dataset, release cadence, source licensing, and change-control policy. Until then, no production registry seed or active release.
+2. Design immutable registry/release tables and a validated currency-definition binding (release ID + currency code + classification + minor digits).
+3. Add nullable source/target release references to product/order and reward/FX/conversion lineage with strict insert-time pair validation for newly sourced records. Keep historical NULLs explicitly unknown and non-convertible.
+4. Extend conversion payload, persisted row mapping, and idempotency equality together; do not let retries silently cross release boundaries.
+5. Extend TAHAWY claim/reversal source snapshots and exact compensation checks together; never infer a release for existing claims.
+6. Extend merchant, owner-surplus, and other monetary read-model grouping to include release identity, retaining separate `legacy_unknown` groups.
+7. Validate clean-install and populated-upgrade migration paths, trigger immutability, duplicate/concurrent writer races, exact readback, and full CI on the resulting head.
+
+### Scope and verification boundary
+
+This is a migration/code inspection and architecture inventory, not an implementation of release lineage. No migration was authored in this pass. No authoritative source was selected. No legacy row was backfilled. No conversion, TAHAWY claim/reversal, payout, reserve release, settlement, merge, or deployment was performed. Existing EGP two-digit snapshots remain as they are; no policy or commission rate changed.
