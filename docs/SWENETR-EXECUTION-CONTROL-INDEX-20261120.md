@@ -1302,3 +1302,12 @@ No schema or application code was changed for this finding. Do not describe rest
 ### Final route epoch compatibility test pass — 2026-11-21
 - Tightened the legacy route/hop link error wording without weakening exact source/receiver epoch equality. Updated the compatibility test to satisfy the existing predecessor-notification prerequisite before testing a mismatched route/hop link.
 - Exact PR #77 code/test head `bc874aaae89910d9186a2bc86d42d7043a05392d`: CircleCI `ci/circleci: verify` **success**, including the complete `bun run test` suite and local D1 migration smoke test.
+
+
+## 110. Restock-epoch renewal final D1 schema smoke coverage (2026-11-21)
+
+- Extended the isolated local-D1 smoke harness to assert the final migrated schema contains `root_restock_epoch`, source/receiver hop epochs, and source/receiver legacy-route epochs.
+- The harness now verifies all six epoch-scoped route/chain indexes and the critical root/receiver epoch, chain-membership, route-sequencing, predecessor-notification, compatibility-link, entitlement, and no-delete triggers.
+- It also verifies the four rebuilt direct child tables retain exactly one `route_id` foreign key to `stockout_referral_routes`: order intents, fulfilled route evidence, legacy hop links, and horizontal entitlements.
+- Exact code/test SHA `af7b556b082963ecd8ad5de9734b569329451c76`: CircleCI `ci/circleci: verify` **success**. This includes the repository's isolated clean local-D1 migration replay and schema smoke script; it does not establish hosted D1 or production acceptance.
+- No remote migration, merge, deployment, settlement, or payout was performed.
