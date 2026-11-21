@@ -160,3 +160,8 @@ The module is a pure domain primitive only. It is not a registry storage adapter
 ### Exact-head verification — 2026-11-21
 
 The resolver, validator, Python validator tests, CircleCI wiring, schema design and project index are included in commit `d6a65bbfcb91f1be3bfe64d83f7dfd784d204b35`. CircleCI `ci/circleci: verify` reports **success** on that exact SHA (2026-11-21T04:46:57Z). This is repository CI evidence only; no hosted D1 or production activation is claimed.
+
+
+### Release-isolation test confirmation — 2026-11-21
+
+The pure resolver regression suite now explicitly verifies that identical currency/exponent values from different release IDs remain separate under the existing money-group key. CircleCI verify succeeded on `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a`. This is a pure contract test; it does not activate a registry or change production readers.
