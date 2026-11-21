@@ -398,3 +398,30 @@ test("customer ancestry cannot add a customer path to a merchant referral aggreg
   expect(plan.treeBeneficiaryAggregates.reduce((sum, item) => sum + item.totalAmountMinor, 0)).toBe(20);
   expect(plan.totalReclassifiedMinor).toBe(20);
 });
+
+
+test("vertical pool excludes the terminal executor and splits only across distinct route sources", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 12,
+    referralTreeShareMinor: 12,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantAncestries: [
+      { merchantId: "source-a", rootToLeafUserIds: ["a-referrer"] },
+      { merchantId: "source-b", rootToLeafUserIds: ["b-referrer"] },
+      { merchantId: "terminal-executor", rootToLeafUserIds: ["executor-referrer"] },
+    ],
+    verifiedVerticalMerchantIds: ["source-a", "source-b"],
+    verifiedEligibleMerchantIds: [],
+  });
+
+  expect(plan.merchantTreePaths.map((path) => [path.merchantId, path.shareMinor])).toEqual([
+    ["source-a", 6],
+    ["source-b", 6],
+  ]);
+  expect(plan.merchantTreePaths.flatMap((path) => path.rewards.map((reward) => reward.userId))).toEqual([
+    "a-referrer",
+    "b-referrer",
+  ]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(12);
+});
