@@ -1067,3 +1067,27 @@ Updated the lineage SQLite regression fixture to include receiving merchant IDs 
 CircleCI `ci/circleci: verify` reports **success** on PR #77 exact HEAD `66da8f321da098bd29c44b990bed93a0c264ef2ad`. The verified SHA includes the current-restock-epoch candidate-discovery correction, merchant-bound active-lineage guard, updated SQLite lineage fixture, and execution documentation. GitHub reports PR #77 open and mergeable at this verification.
 
 An earlier CircleCI attempt on this same SHA reported failure; subsequent checks for the same SHA completed successfully and the combined status is now success. This is the current final CI state, not a claim that the failed attempt never occurred. Hosted D1 and browser acceptance remain unverified; no merge, deployment, or financial execution occurred.
+
+
+## 87. Database-level restock-epoch compatibility gap identified — 2026-11-21
+
+A cross-layer review of stockout routing found that the application-level current-epoch logic is not yet fully supported by the historical database constraints. The mismatch is concrete:
+
+- Migration 0108 defines UNIQUE (original_product_id, attempt_no) without a restock-epoch dimension.
+- Migration 0109's trg_stockout_route_sequential_attempt compares attempt_no with the count of all historical routes for the original product and rejects any receiving merchant already used by that product, also across all history.
+- Migration 0147 adds a unique index on stockout_route_chains(root_product_id) and rejects products that participated in any prior chain when creating a new chain or hop. These guards are not scoped to a restock epoch.
+- Migration 0173 adds source_restock_epoch snapshots and validates that new route rows use the current durable source epoch.
+- Migration 0174 adds the three-entitlement cap by beneficiary merchant + canonical product + restock epoch, but it does not replace the global route-attempt uniqueness, sequential-attempt trigger, receiver-history exclusion, or global product-chain exclusivity.
+
+The current createStockoutReferral preflight and listStockoutReferralCandidates count attempts within the current source restock epoch. Consequently, after a restock, the application can calculate a fresh attempt number and expose candidates while the older database constraints can still reject the route or chain. This is a correctness gap between the UI/API admission model and the authoritative D1 write boundary.
+
+Evidence inspected on PR #77 branch docs/execution-control-index-20261120:
+- API source blob: acf25cc3d7aa6186d7aa1574d55b2f0f3426a91c.
+- Migration 0108: 28d2269a9e87a42cb5f46a650054216fddedaff8.
+- Migration 0109: 3e26154e77bf21da03765bcef29db3895808a55a.
+- Migration 0147: 8522fb9161f5966833c9e1af15a8a6e5f81e7cdd.
+- Migration 0173: 97365bb4241bd0cfaec996c8ef624900fd49a5d7.
+- Migration 0174: b063208608067a0a0b2c1a6334e7cff4903f7f95.
+- Existing stockout regression test blob: af9877d4569f1ab6158f40fa00d6ef6059673da8.
+
+No schema or application code was changed for this finding. Do not describe restock-based route-chain renewal as end-to-end implemented until a forward-only migration and regression suite reconcile the legacy route uniqueness, sequential attempt, receiver reuse, and chain-product exclusivity constraints with the intended epoch model. Historical route/hop/entitlement evidence must remain immutable; no migration replay, D1 runtime acceptance, merge, or deployment was performed.
