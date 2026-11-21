@@ -1281,3 +1281,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - Regression coverage proves: new chain creation after source restock; rejection of a stale receiver epoch; route attempt 1 renewal only after both source and receiver epochs advance; rejection of renewal when a historical source epoch is NULL; route/evidence graph round-trip; and preservation of existing entitlement/settlement guard tests.
 - Exact PR #77 head `ab41aba809e7dc5f58c310fecface45bd6e16e31`: CircleCI `ci/circleci: verify` **success**. This is repository CI evidence on the exact SHA, including the sequential full test/build pipeline.
 - Boundaries: hosted D1 production acceptance, live browser acceptance, production data migration, merge, and deployment remain unperformed. PR #77 remains draft/open/unmerged.
+
+
+### Additional legacy NULL-epoch renewal fences (2026-11-21)
+
+- Added a migration-order regression that seeds a genuine pre-0173 route chain/hop, then applies migrations 0173–0221. It proves the historical chain root, source hop, and receiving hop retain NULL epoch snapshots and that a new root chain is rejected after a later restock because the legacy membership epoch is unknown.
+- Added a route-parent rebuild regression that seeds a pre-0222 legacy route with NULL source epoch, applies migration 0222, and proves a new-epoch attempt for that same original product remains rejected. The legacy row is preserved with both epoch snapshots NULL.
+- Added a receiver-epoch stale-snapshot assertion for legacy route insertion. The valid route is accepted only after the receiver's own durable epoch advances.
+- Exact code/test SHA `4d83a8b4d086af458057714c34b13cc787fef0c9`: CircleCI `ci/circleci: verify` **success**.
