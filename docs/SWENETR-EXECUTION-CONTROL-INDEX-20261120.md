@@ -1509,3 +1509,12 @@ The branch received documentation-only updates to the direct SQL/delegated write
 ### Validator hardening follow-up
 
 The offline validator now also validates the publication date as a real calendar date (not only a YYYY-MM-DD-shaped string). The corrected validator was re-run locally against the original uploaded XML with the expected SHA-256 and publication date; it returned the same 280-row / 178-code / 155-candidate summary and exact EGP 818/2 evidence. Latest validator commit: `cfd16ba04f253d9419e2c5fd01bc6fd743c00cdb`. No database import or runtime activation.
+
+
+## 51. ISO 4217 validator hardening and CircleCI integration — 2026-11-21
+
+- Hardened `scripts/validate-iso4217-list-one.py`: strict allowed XML row fields and `CcyNm` attributes; real calendar-date validation; repeated alpha-code definitions must agree on currency name, numeric code, precision and fund marker; numeric codes cannot map to multiple alpha codes; existing XML size/DTD/entity/code/precision/EGP checks remain.
+- Added the offline validator to `.circleci/config.yml` in the verify job, pinning the exact artifact SHA-256 and publication date. This step performs no database writes and does not seed or activate currencies.
+- Updated the active registry plan to remove stale no-vendoring/licensing prerequisites that were superseded by the owner's explicit authorization, while preserving the technical release gates and separate owner activation decision.
+- Exact-head CI is pending until the current commit status is queried. Do not claim the validator CI step passed before CircleCI completes.
+- No schema/migration, currency row seed, runtime resolver, product/order writer, historical record, FX behavior, TAHAWY behavior, commission calculation, payout, deployment, merge or production activation changed.
