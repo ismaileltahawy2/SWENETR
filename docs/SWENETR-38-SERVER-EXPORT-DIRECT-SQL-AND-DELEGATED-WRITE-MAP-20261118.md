@@ -259,6 +259,6 @@ The original 38-row direct-SQL map remains a historical source trace. A current 
 ### Current 48-export boundary
 
 - The actor/authorization matrix is refreshed to 48 declarations in `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`; its 48-row table carries current line numbers for the exact source blob above.
-- The nine canonical-identity reviewer/admin exports have no inspected route/component consumer. Backend declaration is not an owner/reviewer UI journey.
+- All nine canonical-identity reviewer/admin exports are imported/called by `src/routes/admin.product-identity-review.tsx`, with route-contract coverage in `tests/admin-product-identity-review-route.test.ts`. No navigation link from `developer.tsx` or `dashboard.tsx` was found. `build`/`typecheck` run `tsr generate` before compilation, but deployed browser role-session acceptance remains unverified.
 - The current 48 declaration count is 39 commerce/core exports + 9 AI-support exports. It is not a count of routes, independently authorized business capabilities, SQL writers, or deployable modules.
 - These ten endpoint traces are static direct-SQL inspection. Trigger semantics, every delegated helper, DTO field purpose, route transport reachability and cross-tenant adversarial acceptance remain separate closure tasks. No role expansion, UI exposure, migration, identity merge, financial correction, payout, settlement, deployment or publication is authorized.
