@@ -21,6 +21,18 @@ function foreignKeyParents(db: Database, table: string): string[] {
     .map((row) => row.table);
 }
 
+
+function uniqueIndexColumns(db: Database, table: string): string[][] {
+  const indexes = db.query(`PRAGMA index_list("${table}")`).all() as Array<{
+    name: string;
+    unique: number;
+  }>;
+  return indexes.filter((index) => index.unique === 1).map((index) =>
+    (db.query(`PRAGMA index_info("${index.name}")`).all() as Array<{ name: string }>)
+      .map((column) => column.name),
+  );
+}
+
 function triggerNames(db: Database, table: string): string[] {
   return (db.query(
     "SELECT name FROM sqlite_schema WHERE type='trigger' AND tbl_name=? ORDER BY name",
@@ -39,6 +51,40 @@ test("epoch rebuild inventory covers every direct legacy-route dependent", () =>
     for (const table of directChildren) {
       expect(foreignKeyParents(db, table), table).toContain("stockout_referral_routes");
     }
+
+
+    const allTables = (db.query(
+      "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    ).all() as Array<{ name: string }>).map((row) => row.name);
+    const actualDirectDependents = allTables.filter((table) =>
+      foreignKeyParents(db, table).includes("stockout_referral_routes"),
+    ).sort();
+    expect(actualDirectDependents).toEqual([
+      "stockout_horizontal_entitlements",
+      "stockout_route_fulfilled_evidence",
+      "stockout_route_legacy_hop_links",
+      "stockout_route_order_intents",
+    ]);
+
+    expect(uniqueIndexColumns(db, "stockout_route_chains"))
+      .toEqual(expect.arrayContaining([["id", "canonical_product_id", "manufacturing_year"]]));
+    expect(uniqueIndexColumns(db, "stockout_route_hops"))
+      .toEqual(expect.arrayContaining([
+        ["chain_id", "sequence_no"],
+        ["chain_id", "receiving_merchant_id"],
+        ["chain_id", "id"],
+      ]));
+    expect(uniqueIndexColumns(db, "stockout_route_order_snapshots"))
+      .toEqual(expect.arrayContaining([["id", "order_id", "chain_id"]]));
+    expect(uniqueIndexColumns(db, "stockout_route_order_snapshot_hops"))
+      .toEqual(expect.arrayContaining([
+        ["order_id", "sequence_no"],
+        ["order_id", "hop_id"],
+      ]));
+    expect(uniqueIndexColumns(db, "stockout_route_order_fulfillment_evidence"))
+      .toEqual(expect.arrayContaining([["snapshot_id"], ["order_id"], ["allocation_id"]]));
+    expect(uniqueIndexColumns(db, "stockout_horizontal_entitlements"))
+      .toEqual(expect.arrayContaining([["reward_id"]]));
 
     expect(foreignKeyParents(db, "stockout_route_legacy_hop_links"))
       .toContain("stockout_route_hops");
