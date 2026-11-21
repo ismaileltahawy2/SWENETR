@@ -101,3 +101,7 @@ The service-principal review found that credential revocation rows were append-o
 ## Service-principal status-event chronology guard — 2026-11-21
 
 The status-event sequence was contiguous, but the database did not require `occurred_at` to be nondecreasing across a principal's sequence. Migration 0210 now rejects a status event whose timestamp predates the latest persisted event for that principal. A regression test attempts to append a suspended event one second before the existing active event and verifies the insert is rejected without adding an event. This preserves append-only status history and prevents backdated status evidence; it does not change the ability to suspend/reactivate an identity or make revocation terminal.
+
+## Strict timestamp validity for workload identity and delegation — 2026-11-21
+
+A further review found that SQLite's `julianday()` returns NULL for malformed timestamp strings. Comparisons such as `julianday(new_time) < julianday(previous_time)` then evaluate to NULL rather than true, so the monotonic chronology trigger alone did not reject malformed values. Migration 0210 now adds explicit `julianday(column) IS NOT NULL` checks to service-principal status event times, credential validity/creation times, credential revocation times, delegation issue/expiry times, and delegation revocation times. A regression test attempts malformed status, credential, and grant timestamps and verifies that none of those rows persist. Exact-head CI verification is pending.
