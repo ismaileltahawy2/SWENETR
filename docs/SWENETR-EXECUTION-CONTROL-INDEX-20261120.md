@@ -1609,3 +1609,11 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Product/order source precision is currently EGP-only and is snapshotted by migrations 0183/0184; the target FX legs still use runtime Intl. Future replacement is purpose-scoped: `commerce_transaction` for product price writes and `fx_target_display` for target display legs. FX source precision must inherit the immutable source order tuple.
 - This is a focused call-site trace, not a claim that every repository import was exhaustively AST-searched. No runtime code or product currency policy changed.
 - Validator + resolver tests passed in CircleCI on exact code commit `82cbae254d104a1df10a7b5d999f507df91c044a` at 2026-11-21T04:53:22Z.
+
+
+## 63. Latest registry pipeline verification — 2026-11-21
+
+- Exact branch HEAD before this index note: `592180f31391613f8acbe9aebd56a159344d264d`.
+- CircleCI `ci/circleci: verify` reports **success** at 2026-11-21T04:54:17Z on that exact SHA. It includes offline List One XML validation, deterministic review-manifest artifact generation, Python validator regression tests, Bun active/historical currency resolver tests (including same-code/same-exponent/different-release grouping and historical supersession), full Bun tests, lint, typecheck and configured local migration/build checks.
+- No hosted D1 execution, production registry storage/seed/activation, additional currency enablement, historical backfill, FX settlement, TAHAWY cash settlement, payout, merge or deployment.
+- PR #77 remains open, draft and unmerged.
