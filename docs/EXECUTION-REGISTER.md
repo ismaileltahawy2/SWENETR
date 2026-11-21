@@ -7813,3 +7813,14 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Exact code/test head `32c267bdc3d39d4cb6b8e9eab40802550a0a4a4e`: CircleCI `ci/circleci: verify = success`, including the new local export/import restore rehearsal and the existing full test/build/Worker/D1 checks.
 - **Scope limit:** this is an isolated local SQL export/import rehearsal only. It is not a production/remote D1 backup, Cloudflare Time Travel restore, encrypted off-site backup, backup-retention process, hosted D1 concurrency test, or disaster-recovery approval. No shared/production database or deployment was accessed.
 - **CircleCI job:** https://app.circleci.com/workflow/61cd400c-b784-43ca-a232-543959c03cf1/job/2ecf01c1-70fe-4ab0-83ae-0f921b63f0b3
+
+
+## 2026-11-21 — Pre-launch checkout commission visibility gap found; owner decision required
+
+- [x] Read the actual home checkout and server order-placement implementation after the owner clarified that no buyer/project charge or price difference is to apply before launch.
+- [x] Confirmed `src/routes/index.tsx` currently renders a 2.5% buyer-fee preview, and `src/lib/api/order.functions.ts` calculates/persists the buyer-paid 250bp snapshot for new orders on this working branch.
+- [x] Confirmed this is branch code only: no public deployment or qualifying real transaction/commission collection has occurred.
+- [x] Recorded the discrepancy in `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`. The controlling policy says the fee is dormant before explicit launch; the current branch code does not yet enforce that with a launch-state gate.
+- **Status:** OWNER DECISION REQUIRED BEFORE ANY PRE-LAUNCH CHECKOUT EXPOSURE. No code was changed because a default-off launch gate would change checkout/order activation behavior beyond the requested rate-only policy replacement.
+- **Question to resolve:** Should a default-off launch gate hide the 2.5% fee preview and prevent buyer commission snapshot creation until explicit launch, or should the prepared checkout path remain as-is but unpublished/unexposed until launch?
+- **Safety:** do not deploy, publish, or expose the branch checkout as a live ordering surface before this discrepancy is resolved. No transaction, commission, reserve, receivable, collection, payout, or production data was changed.
