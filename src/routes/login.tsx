@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { getAccount, loginAccount, registerAccount } from "@/lib/api/commerce.functions";
+import { getAccount, loginAccount, registerAccount } from "@/lib/api/identity.functions";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>) => ({
