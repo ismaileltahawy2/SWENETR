@@ -1576,3 +1576,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Extended `tests/currency-definition-registry.test.ts` to prove that two verified EGP definitions with the same currency code and exponent but different immutable release IDs produce different `getVerifiedMoneyGroupKey` values.
 - Exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` reports `ci/circleci: verify = success` at 2026-11-21T04:48:22Z. This includes the validator + manifest generation, Python validator regression suite, Bun resolver/release-isolation tests, full Bun tests, lint, typecheck and configured local migration/build checks.
 - PR #77 remains open, draft and unmerged. No hosted D1 deployment, registry seed/activation, merge or public launch.
+
+
+## 59. Currency writer-inventory status reconciliation — 2026-11-21
+
+- Appended a current superseding status to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, distinguishing completed source artifact/validator/resolver evidence from the remaining full schema/writer/read-model/fixture work.
+- The current status closes the owner's artifact-inclusion/use authorization, exact byte preservation, offline parser/manifest pipeline, validator regression tests, pure resolver and same-code/same-exponent/different-release grouping test.
+- Remaining P0 work is explicit: complete semantic table/writer/read-model/trigger inventory; populated pre-registry migration-tail fixture; immutable registry tables and activation writer; tuple propagation through all financial descendants, FX/gold and TAHAWY; read-model and UI adoption; separate hosted D1 evidence.
+- Exact current HEAD `d35f32298400908f2933525a7c172ea2c6bb7884` reports CircleCI verify **success** at 2026-11-21T04:49:40Z. PR #77 remains draft/open/unmerged.
+- No production schema, currency seed, release activation, historical backfill, financial behavior, 2.5% commission logic, merge, deployment or public launch changed.
