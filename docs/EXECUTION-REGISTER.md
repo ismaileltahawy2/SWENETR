@@ -1870,3 +1870,8 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Public route listing and order-intent validation now compare linked route/hop source and receiver epoch snapshots using NULL-safe equality.
 - Added mismatch-hiding read-model regressions, route creation/candidate-discovery contract checks, and route source/receiver epoch immutability assertions.
 - Exact code/test SHA `d9b093c92f808d1c0d0695ffbceb0cc638d9b8ca`: CircleCI `ci/circleci: verify` **success**.
+
+
+### Final route epoch compatibility test pass — 2026-11-21
+- Preserved the exact sequential-hop error contract while requiring exact source/receiver epoch equality; corrected the legacy-link fixture to notify its preceding route before inserting attempt two.
+- Exact code/test SHA `bc874aaae89910d9186a2bc86d42d7043a05392d`: CircleCI `ci/circleci: verify` **success** with the complete Bun test suite and local D1 migration smoke test.
