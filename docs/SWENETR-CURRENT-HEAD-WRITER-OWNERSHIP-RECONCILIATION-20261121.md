@@ -430,3 +430,19 @@ All 28 source paths referenced by `schemas/pdse-domain-source-evidence-map.json`
 **Validation boundary:** the source map's Git blob hashes were reconciled by direct GitHub file fetch. The repository-local validators `bun run pdse:verify-source-map` and `bun run pdse:verify-p0a-lineage` have not yet been executed locally in this session. The updated source map and P0-A map are queued for the current CircleCI run; only that exact-head CI result can establish validator execution success.
 
 The source map remains `audited_partial`, and the P0-A financial lineage map remains `audited_partial`. Refreshing hashes does not turn partial coverage into complete ownership or financial-lineage proof.
+
+
+## 21. Migration execution harness and CI validation contract
+
+The current-head `scripts/test-d1-local.sh` was directly inspected.
+
+- It creates a fresh isolated temporary D1 persistence directory for each invocation and deletes only that directory on exit.
+- It hard-fails unless `wrangler.d1-test.jsonc` identifies `swenetr-d1-test-only`, uses the all-zero local placeholder database ID and points to `migrations/`.
+- Every Wrangler D1 command is checked to include `--local`, the isolated `--persist-to` directory and the test-only config; `--remote` and `--preview` are explicitly rejected.
+- It applies migrations twice to test idempotent migration-ledger behavior, lists applied migrations, queries `d1_migrations`, and checks every checked-in `migrations/[0-9]*_*.sql` filename is recorded.
+- It then smoke-checks the actual migrated schema and selected commission, currency precision, referral, Association, owner-policy and trigger invariants.
+- This is a local-only test harness; it does not inspect or mutate a production D1 database.
+
+The CircleCI configuration includes PDSE source inventory generation, source-map verification, P0-A lineage verification, plan generation and plan/ledger verification. These are executable CI steps, not evidence that they have passed on the current head. The current branch's latest commit is awaiting its own CircleCI result.
+
+**Migration-order evidence boundary:** the harness delegates application to Wrangler's D1 migration runner. The checked-in filenames and the test ledger are the evidence for applied migration identity; do not infer the effective trigger state from numeric prefixes alone. Duplicate prefixes require reviewing the actual runner ledger and the full CREATE/DROP/rebuild history. A complete current-head effective-trigger register still requires parsing all migration bodies in the runner's actual application order and reconciling every table/view rebuild and trigger replacement.
