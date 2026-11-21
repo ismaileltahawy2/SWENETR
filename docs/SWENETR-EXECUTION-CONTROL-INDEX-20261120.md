@@ -1413,3 +1413,9 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Added actual GET RPC coverage for getCanonicalIdentityAssociationLedgerEvidence in scripts/test-http-rpc-security.mjs (commit 2c1f321d3fffccd7966db3b2e7530be7ac703c33). The harness creates one disposable duplicate-candidate record linking the two existing test canonical identities, then verifies anonymous denial, ordinary merchant denial, configured-admin denial for a non-member identity, and configured-admin success for the exact pair.
 - Successful DTO must carry PII exclusion, separate monetary units, correction-ledger scope metadata, and allocation-grain live_pool_snapshot evidence. No identity merge, product/order mutation, correction posting, or settlement is performed.
 - Candidate row exists only in temporary local D1. Integration-plan and gap-matrix crosswalks are updated. Exact-head CI remains the acceptance gate; no hosted D1 or production access.
+## 27. Exact-head CI acceptance of Worker RPC expansion (2026-11-21)
+
+- CircleCI `ci/circleci: verify` reports **success** on exact commit `7985232898d6278f57712ed546c283bc9da77b71` at 2026-11-21T03:56:50Z. This SHA contains the source/receiver stockout epoch mismatch RPC regressions, TAHAWY status RPC empty/non-empty/unauthenticated cases, and Association evidence RPC reviewer/admin/candidate-membership cases.
+- CI run: https://app.circleci.com/workflow/a5c60a1a-332b-4991-a105-7210b6bdd96f/job/00215d08-e22e-4999-b2e2-c6d28dd2704a
+- Scope is actual built Worker RPC + isolated temporary local D1 in CI. It is not hosted Cloudflare D1 or production acceptance. No production migration, payout, reserve release, merge or deployment.
+- The exact-head result is recorded in REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md. This index-only follow-up does not alter the tested application code.
