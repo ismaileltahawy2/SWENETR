@@ -168,7 +168,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
          referral_tree_share_minor,transaction_referral_share_minor)
       VALUES
         ('legacy-referral-allocation','legacy-referral-order','legacy-referral-key','EGP',
-         10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)
+         10000,250,125,100,25,'commission-split-v2-50-20-20-10',50,50)
     `).run();
 
     db.query(`
@@ -227,7 +227,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       VALUES
         ('legacy-reserve-order','legacy-referral-product','legacy-referral-beneficiary',
          'Legacy reserve buyer','01000000001','Legacy reserve address',
-         1,100,100,100,'EGP','accepted')
+         1,10000,10000,10000,'EGP','accepted')
     `).run();
     db.query(`
       INSERT INTO commission_allocations
@@ -236,7 +236,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
          referral_tree_share_minor,transaction_referral_share_minor)
       VALUES
         ('legacy-reserve-allocation','legacy-reserve-order','legacy-reserve-key','EGP',
-         100,10,5,4,1,'commission-split-v2-50-20-20-10',2,2)
+         10000,250,125,100,25,'commission-split-v2-50-20-20-10',50,50)
     `).run();
     db.query(`
       INSERT INTO commission_reserves
@@ -276,7 +276,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       order_id: "legacy-referral-order",
       currency: "EGP",
       gross_minor: 10000,
-      commission_minor: 100,
+      commission_minor: 250,
       rule_version: "commission-split-v2-50-20-20-10",
     });
     expect(db.query(
@@ -498,8 +498,8 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          tahawy_rule_version,rule_version)
       VALUES
         ('association-history-allocation','association-history-order',
-         'association-history-allocation-key','EGP',10000,100,50,40,10,20,20,
-         '10000','5000','2000','2000','1000','tahawy-v1',
+         'association-history-allocation-key','EGP',10000,250,125,100,25,50,50,
+         '25000','12500','5000','5000','2500','tahawy-v1',
          'commission-split-v2-50-20-20-10')
     \`).run();
 
@@ -519,7 +519,7 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
         INSERT INTO commission_allocations
           (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
            project_share_minor,referral_share_minor,association_pool_minor)
-        VALUES (?, ?, ?, 'EGP',10000,100,50,40,10)
+        VALUES (?, ?, ?, 'EGP',10000,250,125,100,25)
       \`).run(\`association-history-sale-allocation-\${index}\`,orderId,
         \`association-history-sale-key-\${index}\`);
     }
