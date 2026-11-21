@@ -3177,6 +3177,27 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
       chain_id: "rebuild-chain",
       terminal_hop_id: "rebuild-hop",
     });
+    expect(() => db.query(
+      "UPDATE stockout_route_chains SET root_merchant_id='merchant-b' WHERE id='rebuild-chain'",
+    ).run()).toThrow(/stockout route chain identity is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_hops SET receiving_merchant_id='merchant-a' WHERE id='rebuild-hop'",
+    ).run()).toThrow(/stockout route hop identity is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_order_intents SET route_id='another-route' WHERE id='rebuild-intent'",
+    ).run()).toThrow(/stockout route order intent is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_order_snapshots SET hop_count=2 WHERE id='rebuild-snapshot'",
+    ).run()).toThrow(/stockout order route snapshot is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_order_snapshot_hops SET sequence_no=2 WHERE order_id='rebuild-order'",
+    ).run()).toThrow(/stockout order snapshot hop is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_fulfilled_evidence SET receiving_merchant_id='merchant-a' WHERE id='rebuild-route-fulfilled'",
+    ).run()).toThrow(/fulfilled route evidence is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_order_fulfillment_evidence SET hop_count=2 WHERE id='rebuild-order-fulfillment'",
+    ).run()).toThrow(/stockout route fulfillment evidence is immutable/);
   } finally {
     db.close();
   }
