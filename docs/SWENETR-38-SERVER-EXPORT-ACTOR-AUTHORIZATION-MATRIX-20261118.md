@@ -142,7 +142,7 @@ Expanded the initial developer/dashboard check to every route source listed by t
 
 ## 4. Complete current declaration inventory — 48 exports — 2026-11-21
 
-The following is the complete export-name/method inventory observed in current source blob `ae1f5db444dae53c3c1492215d76ced159b36071`. Actor labels are high-level classifications from handler inspection, not a substitute for row-level SQL/tenant/DTO review. The historical 38-row source-line matrix remains bound to its older source blob; current line numbers are in Section 5.
+The following is the complete export-name/method inventory observed in current source blob `ffe42ff3c5a36f2854548d0ae73f2cbb47f19e70`. Actor labels are high-level classifications from handler inspection, not a substitute for row-level SQL/tenant/DTO review. The historical 38-row source-line matrix remains bound to its older source blob; current line numbers are in Section 5.
 
 | # | Export | Method | Observed access class |
 |---:|---|---|---|
@@ -187,7 +187,7 @@ The following is the complete export-name/method inventory observed in current s
 | 39 | `listRecentAiTasks` | GET | Configured privileged operations actor |
 | 40 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
 | 41 | `getCanonicalIdentityReviewerRoster` | GET | Configured owner admin; latest immutable reviewer grant/revoke event per account |
-| 42 | `getCanonicalProductIdentityDuplicateCaseHistory` | GET | Configured owner admin or active reviewer; case-scoped append-only history, bounded |
+| 42 | `getCanonicalProductIdentityDuplicateCaseHistory` | GET | Configured owner admin or active reviewer; case-scoped append-only history, latest 100 per ledger |
 | 43 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
 | 44 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
 | 45 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
@@ -199,7 +199,7 @@ The following is the complete export-name/method inventory observed in current s
 
 ## 5. Current source line index — 48 exports — 2026-11-21
 
-Line numbers below were regenerated from current source blob `ae1f5db444dae53c3c1492215d76ced159b36071`. They supersede prior Section 5 line numbers only for this exact blob. Actor class is a concise manual classification; inspect the handler and delegated helpers for the actual predicate before changing it.
+Line numbers below were regenerated from current source blob `ffe42ff3c5a36f2854548d0ae73f2cbb47f19e70`. They supersede prior Section 5 line numbers only for this exact blob. Actor class is a concise manual classification; inspect the handler and delegated helpers for the actual predicate before changing it.
 
 | # | Current line | Export | Method | Actor class |
 |---:|---:|---|---|---|
@@ -244,13 +244,13 @@ Line numbers below were regenerated from current source blob `ae1f5db444dae53c3c
 | 39 | 3296 | `listRecentAiTasks` | GET | Configured privileged operations actor |
 | 40 | 3351 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
 | 41 | 3392 | `getCanonicalIdentityReviewerRoster` | GET | Configured owner admin; latest immutable reviewer grant/revoke event per account |
-| 42 | 3424 | `getCanonicalProductIdentityDuplicateCaseHistory` | GET | Configured owner admin or active reviewer; case-scoped append-only history, bounded |
-| 43 | 3493 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
-| 44 | 3548 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
-| 45 | 3606 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
-| 46 | 3671 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
-| 47 | 3805 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
-| 48 | 3930 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
+| 42 | 3424 | `getCanonicalProductIdentityDuplicateCaseHistory` | GET | Configured owner admin or active reviewer; case-scoped append-only history, latest 100 per ledger |
+| 43 | 3499 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
+| 44 | 3554 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
+| 45 | 3612 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
+| 46 | 3677 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
+| 47 | 3811 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
+| 48 | 3936 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
 
 The current `commerce.functions.ts` export inventory is limited to these 48 declarations. The line index is a navigation aid, not proof of generated route registration or complete transitive authorization. `build` and `typecheck` regenerate TanStack's route tree; route reachability must be checked from generated build output, not inferred from server exports.
 
