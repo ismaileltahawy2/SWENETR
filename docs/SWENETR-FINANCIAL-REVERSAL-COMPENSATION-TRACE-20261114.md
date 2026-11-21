@@ -174,3 +174,11 @@ The active fulfillment handler imports current 250bp and fixed 50/20/20/10 helpe
 The TAHAWY choice endpoint's schema accepts a direct_live_currency enum value but the handler rejects it before any write. The only accepted route currently records swenetr_threshold choice evidence; it does not issue, release, pay or convert. In addition, the account aggregation summary refuses to present a non-empty claim book because the persisted claim schema lacks a trusted currency-definition release identifier needed by the newer context summarizer. This is a fail-closed read limitation, not proof of missing source claims. A compatible, versioned currency-definition evidence model is a prerequisite to safely exposing a populated cross-context balance summary.
 
 No runtime/schema changes; tests were inspected but not run; production migration application state unknown.
+
+## Current branch migration-tail and writer recheck — 2026-11-21
+
+Current-branch source inspection confirms the production commerce API still has no call to `validatePartialLedgerReversal` and no partial-reversal command/endpoint. The pure validator does not persist, authorize, or settle. The generic TAHAWY and minor-unit reserve partial-reversal SQL prototypes remain isolated test schemas.
+
+Migration 0227 adds three explicit terminal-insert/update guards: Association TAHAWY reversed insert; TAHAWY component accrual reversed insert; and TAHAWY component accrual first transition to reversed. These complement the existing 0156/0157/0160/0179 protections. Added `tests/commission-reserve-terminal-states.test.ts` coverage asserts all three 0227 trigger names and SQL predicates exist after the complete migration chain. Exact code/test commit `a531863ec1f39a0750eb31b5f47a39a25d675166` passed CircleCI.
+
+This verifies the fail-closed database guard installation only. It does not prove a production reversal writer, requester/approver/executor enforcement, source-time currency-definition provenance, Association paired compensation, Referral Tree path-child compensation, Transaction Referral route-role compensation, component-to-surplus reconciliation, or hosted D1 concurrency. Preserve all existing guards; no source status transition or financial row was changed.
