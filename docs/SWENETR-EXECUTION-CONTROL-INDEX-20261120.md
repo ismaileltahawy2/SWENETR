@@ -676,3 +676,23 @@ Implemented only on PR #78:
 - PR #77 execution-index HEAD `073041bd151f039d3f0ae22067a90db51c2f06fe` has CircleCI success.
 
 No branch integration, rebase, cherry-pick, merge, deployment, production migration, service-principal execution or financial operation was performed.
+
+## 57. Strict timestamp validity for service-principal and delegation evidence — isolated PR #78 — 2026-11-21
+
+A SQLite-specific edge case was found in the chronology guards: `julianday(invalid_text)` returns NULL, and a comparison against NULL does not evaluate to true. Therefore monotonicity alone did not reject malformed timestamp strings. Migration 0210 now explicitly requires valid SQLite date/time values for:
+- service-principal status event `occurred_at`;
+- credential `not_before`, `expires_at`, and `created_at`;
+- credential revocation `revoked_at`;
+- delegation grant `issued_at` and `expires_at`;
+- delegation revocation `revoked_at`.
+
+A regression test attempts malformed status-event, credential, and delegation-grant timestamps and checks that no corresponding rows persist. Test fixture was corrected to seed a single root task/principal pair before the three negative cases.
+
+Implemented only on PR #78:
+- Migration: `30335e768e00b85aa84e5f837e96c05b275522bb`.
+- Test: `12b9dee333a6172d73ad335c734ecaeed8e0aa21`.
+- Implementation note: `00f62c4106562abeaf51682a7b6831c7dbf58185`.
+- Exact-head CI for this new test/migration change is pending; prior PR #78 HEAD `5aab871d1ca5c6ca223b375917865ada7414e877` passed CircleCI.
+- PR #77 prior execution-index HEAD `64f2b7032a30c709926fcd16ad1abe58fa8a7c02` passed CircleCI; its latest documentation update must be checked independently.
+
+No branch integration, production migration, service execution, correction execution, payout or settlement was performed.
