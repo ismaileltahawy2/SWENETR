@@ -101,7 +101,7 @@ jobs:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing|feat/stockout-route-chain-snapshots-prstack-20261101|feat/referral-tree-path-contributions-prstack-20261102|feat/transaction-referral-target-next-hop-20261103|feat/commission-250bp-referral-writer-integration-20261103|feat/automatic-referral-settlement-after-fulfillment-20261103|feat/partial-reversal-on-referral-settlement-stack-20261104|docs/parallel-development-engine-20261110|docs/core-architecture-boundary-map-20261114)
+              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing|feat/stockout-route-chain-snapshots-prstack-20261101|feat/referral-tree-path-contributions-prstack-20261102|feat/transaction-referral-target-next-hop-20261103|feat/commission-250bp-referral-writer-integration-20261103|feat/automatic-referral-settlement-after-fulfillment-20261103|feat/partial-reversal-on-referral-settlement-stack-20261104|docs/parallel-development-engine-20261110|docs/core-architecture-boundary-map-20261114|docs/execution-control-index-20261120)
                 bun run build:cloudflare
                 bun run check:server-transport
                 bun run test:http-rpc-security
