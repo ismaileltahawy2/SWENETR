@@ -610,3 +610,15 @@ Implemented on the isolated control branch:
 - The workstreams overlap in `src/lib/api/commerce.functions.ts`, `src/routes/dashboard.tsx`, `src/routes/developer.tsx`, and execution documentation. PR #78 currently reports `mergeable=false`.
 - No rebase, cherry-pick, merge, conflict resolution, or branch rewrite was attempted. Its correction workflow remains separate and fail-closed; do not treat its changes as integrated into this branch.
 - Current branch CI passed for documentation commit `9c2754bd559a05f508c964343c80d6e8f8a2d2f5`. PR #77 remains an open draft.
+
+## 52. Budget Surplus linked-correction review checkpoint — 2026-11-21
+
+Reviewed PR #78's migration 0209, correction workflow, server RPC boundaries, owner read model, and focused SQLite test source without changing the PR #78 branch.
+
+- The schema defines immutable original entries and append-only request, approval, full-amount correction, and sequential audit records. Database guards bind a request to the exact original entry/allocation/amount/currency and fulfilled merchant order; require owner approval before execution; separate requester, approver, executor and auditor; and prevent duplicate correction of the same original entry.
+- The effective-entry view offsets an original only when the latest audit decision is `verified`. An `exception` or missing audit leaves the original entry effective. The owner read model groups totals by currency, bucket and minor-unit precision rather than combining unlike currencies.
+- Request and owner-approval RPCs are present. Execution and audit RPCs deliberately return `execution_disabled`; the correction-operations route is a shell, not an operational accounting console. The AI service-principal/delegation migration is persistence groundwork only and does not itself enable authenticated execution.
+- Static review found no basis to enable execution or settlement. The workflow and migration have authored regression coverage, including exact request replay, approval lost-ack recovery, distinct actors, immutable audit history, exception/re-audit behavior and effective-view balance transitions. Those tests have NOT been executed in this session; D1 migration replay, typecheck, lint, build and browser acceptance remain NOT VERIFIED.
+- Audit sequence uniqueness is enforced at the database boundary. A concurrent different-key re-audit that loses the same sequence fails closed; the caller must retry with its original idempotency key after the winning audit becomes visible. No balance mutation or duplicate audit is authorized by this conflict.
+- PR #78 is still divergent: 130 commits ahead and 375 behind the current branch, with common base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`. Its exact head `1a2e537499435313fd7619257d9b9c687771878e` has CircleCI `pending`. PR #77's exact head `7ac107ce23622bfb9821bb1d273b9b5dcf6f9e90` has CircleCI `success`.
+- No rebase, cherry-pick, merge, production migration, execution, payout, reserve release or settlement was performed. PR #78 remains a separate draft until divergence is reconciled and the full integration boundary is reviewed.
