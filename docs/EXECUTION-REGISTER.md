@@ -1759,6 +1759,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 ## Canonical identity review workspace — 2026-11-21
 
+### Merchant inventory restock epoch visibility — 2026-11-21
+- Exposed the latest merchant + canonical identity restock epoch, event kind and timestamp in the merchant dashboard product read model.
+- Inventory UI distinguishes an epoch start (zero-to-positive stock) from ordinary replenishment and explicitly labels the epoch as shared by canonical identity.
+- SQLite regression covers a newer event on a deleted duplicate listing in the same identity group and excludes another merchant's newer event; UI regression covers the visible labels.
+- Implementation commits: `06d78c1fbf2e40e1c3d03a2746622cfebf8fc728`, `03dd013819abf446d32216957b5280acc1f6f624`, `7c687d44f571ac469006442e676e8d44b0c2deff`, `01d41e92ca37636abe43225a17796c70e317c155`, `b087b939f4fc8eded418b96e1ee161e31900f5cb`.
+- Exact-HEAD CI is pending; no schema or mutation behavior changed.
+
 - Added `getCanonicalProductIdentityDuplicateCaseHistory` and a UI panel exposing the append-only original candidate, all adjudications and all dispositions in chronological insertion order; each history ledger is capped at 100 and reports truncation. Endpoint is owner/active-reviewer-only and read-only.
 - Current server export count is now 48 on blob `ae1f5db444dae53c3c1492215d76ced159b36071`; 47/46/38 counts are dated snapshots.
 - History API/UI/test commits: `91fec1e2d9a367c6d1934dad52d66aa91dc12c33`, `20564ba7767643ad53bcc482aab3aa50059255d2`, `34a5615cf83860dd58e5f66cacf1f43fae7db05c`. Exact-HEAD CircleCI `ci/circleci: verify` success on PR #77 HEAD `479ba31afae0786d9918899c70fa7e6a59c07a7e`; GitHub reported mergeable=true at verification. This is CI evidence, not hosted D1 or production acceptance.
