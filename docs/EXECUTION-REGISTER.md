@@ -1864,3 +1864,9 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added a pre-0222 NULL-source-epoch route fixture and applied the route-parent rebuild. It verifies the route is preserved with unknown epochs and blocks a new source-epoch attempt for the same original product.
 - Added stale receiver epoch rejection before accepting a route at the receiver's current epoch.
 - Exact code/test SHA `4d83a8b4d086af458057714c34b13cc787fef0c9`: CircleCI `ci/circleci: verify` **success**.
+
+
+### Route read-model and epoch immutability verification — 2026-11-21
+- Public route listing and order-intent validation now compare linked route/hop source and receiver epoch snapshots using NULL-safe equality.
+- Added mismatch-hiding read-model regressions, route creation/candidate-discovery contract checks, and route source/receiver epoch immutability assertions.
+- Exact code/test SHA `d9b093c92f808d1c0d0695ffbceb0cc638d9b8ca`: CircleCI `ci/circleci: verify` **success**.
