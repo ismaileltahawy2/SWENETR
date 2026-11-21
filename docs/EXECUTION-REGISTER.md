@@ -7858,3 +7858,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Preserved all existing named exports and their destinations; existing consumers can continue importing through the legacy façade.
 - [x] Exact code head `e58d0e2b3e215ed92854ca3348c3fa748dcfc6a8`: CircleCI `ci/circleci: verify = success` — https://app.circleci.com/workflow/6dda027d-d29a-402f-a70e-f1afa143dfeb/job/78077b66-58da-42b8-8059-583b55a0d70f.
 - **Next:** inspect consumers for direct imports that bypass domain API modules; do not change public import paths until the consumer graph is verified.
+
+## 2026-11-21 — Domain API import migration verification
+
+- [x] Exact commit `f7c41b0c0cc5e817544c74b607b3b97dabf7b81d`: CircleCI `ci/circleci: verify` = **success** (exact-SHA status rechecked).
+- [x] Read back the feature-branch compatibility facade: `src/lib/api/commerce.functions.ts` contains re-exports only.
+- [x] Read back direct domain imports in the six migrated UI consumers: login, account, dashboard, public index, developer, and public information component.
+- [ ] Repository-wide remaining-import inventory is still open. Default-branch GitHub code search is not evidence for this feature branch; retain the facade until a feature-branch-wide scan is available.
+- **Status:** CODED / CI VERIFIED for commit `f7c41b0`; consumer migration scope is verified for the six named files only. No production behavior or financial state was changed.
