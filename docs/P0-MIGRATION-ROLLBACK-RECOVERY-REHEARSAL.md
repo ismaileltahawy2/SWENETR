@@ -134,6 +134,8 @@ The source fixture includes:
 
 The test runs Wrangler's documented local D1 export to a D1-compatible SQL file, imports it into the second local database using `d1 execute --file`, and verifies exact parent/child values, absence of the post-export row, schema objects, trigger enforcement, foreign-key integrity, and `PRAGMA integrity_check`.
 
-**Status:** CODED / EXACT-HEAD CI PENDING. The script has not been independently executed outside CircleCI. This is a disposable local export/import rehearsal only; it is not a production backup, Cloudflare Time Travel restore, remote D1 rehearsal, encrypted off-site backup, retention policy, or disaster-recovery approval.
+**Status:** CI VERIFIED on exact branch head `32c267bdc3d39d4cb6b8e9eab40802550a0a4a4e`; CircleCI `ci/circleci: verify = success`. The configured job ran the isolated local export/import scenario. The script has not been independently executed outside CircleCI. This is a disposable local export/import rehearsal only; it is not a production backup, Cloudflare Time Travel restore, remote D1 rehearsal, encrypted off-site backup, retention policy, or disaster-recovery approval.
+
+**CircleCI job:** https://app.circleci.com/workflow/61cd400c-b784-43ca-a232-543959c03cf1/job/2ecf01c1-70fe-4ab0-83ae-0f921b63f0b3
 
 Cloudflare documents `wrangler d1 export --local` and restoring a D1-compatible SQL export with `wrangler d1 execute --local --file`; export may block requests while running and is not supported for virtual tables. See https://developers.cloudflare.com/d1/best-practices/import-export-data/ and https://developers.cloudflare.com/d1/reference/time-travel/.
