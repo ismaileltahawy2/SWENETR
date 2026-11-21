@@ -116,6 +116,29 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects currencies outside the initially reviewed USD/EGP FX pair", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        "fx-writer-egp-afn", "EGP", "AFN", 1000000, 100000000,
+        "unapproved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+      );
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        rateSnapshotId: "fx-writer-egp-afn",
+        targetAmountMinor: 10n,
+        targetCurrency: "AFN",
+        targetMinorDigits: 0,
+      })).rejects.toThrow(/Only the initially reviewed USD\/EGP reporting conversion pair is supported/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("concurrent exact retries converge on one immutable row", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
