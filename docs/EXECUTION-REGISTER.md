@@ -1811,3 +1811,8 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Updated SQLite lineage fixture to model the active incoming chain and merchant handoff.
 - Commits: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`, `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`.
 - Exact latest-head CI is pending.
+
+### Final CI verification for stockout lineage hardening — 2026-11-21
+- CircleCI `ci/circleci: verify` combined status: **success** on code/test SHA `66da8f321da098bd29c44b990bed93a0c264ef2ad`; PR #77 was open and mergeable at verification.
+- One earlier attempt failed; subsequent runs on the same SHA succeeded and the combined status resolved to success.
+- This evidence covers configured CI only; hosted D1 and browser acceptance remain open. No merge/deployment.
