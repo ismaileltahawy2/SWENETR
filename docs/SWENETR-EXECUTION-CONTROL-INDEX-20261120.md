@@ -1289,3 +1289,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - Added a route-parent rebuild regression that seeds a pre-0222 legacy route with NULL source epoch, applies migration 0222, and proves a new-epoch attempt for that same original product remains rejected. The legacy row is preserved with both epoch snapshots NULL.
 - Added a receiver-epoch stale-snapshot assertion for legacy route insertion. The valid route is accepted only after the receiver's own durable epoch advances.
 - Exact code/test SHA `4d83a8b4d086af458057714c34b13cc787fef0c9`: CircleCI `ci/circleci: verify` **success**.
+
+
+## 109. Route read-model epoch identity and immutable epoch snapshots (2026-11-21)
+
+- Public route options and order-intent revalidation now require null-safe exact equality between each legacy route's source/receiving restock epoch snapshots and its linked hop snapshots. A mismatch hides the route from both read paths.
+- Route creation/candidate-discovery contract tests verify root/source/receiver epoch persistence, current-epoch receiver participation checks, and conservative blocking for unknown legacy epochs.
+- Route ledger tests now prove source and receiving epoch snapshots are immutable after insertion.
+- Exact code/test SHA `d9b093c92f808d1c0d0695ffbceb0cc638d9b8ca`: CircleCI `ci/circleci: verify` **success**.
