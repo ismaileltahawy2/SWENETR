@@ -1120,3 +1120,13 @@ No schema or application code was changed for this finding. Do not describe rest
 - Added a full-chain prototype matrix requiring pre-existing rows in every direct child, unchanged route IDs, `PRAGMA foreign_key_check`, append-only/no-replace regression, legacy NULL-epoch preservation, same-epoch duplicate rejection, cross-epoch renewal, and settlement-entitlement proof.
 - Found the candidate API has a second global receiver exclusion: it rejects a receiver appearing in any historical route for the origin product, regardless of source epoch. This must change together with the database guard.
 - Implementation remains blocked pending a disposable migration prototype that proves parent-table rebuild/FK behavior under the actual migration runner. No schema/API implementation, D1 replay, merge, or deployment.
+
+## 91. SQLite rebuild spike and full route-graph renewal boundary (2026-11-21)
+
+- Expanded the restock-epoch renewal design at commit `88c2bbc0e4429b0b705f5e4fff596f4e17529e67`.
+- Executed a disposable SQLite FK experiment: a parent-table replacement/drop/rename sequence does not commit with child FKs present, even with `PRAGMA defer_foreign_keys=ON`. A clean in-transaction `foreign_key_check` did not establish commit safety.
+- Rejected the simple legacy-parent-only rebuild as unproven.
+- Identified additional global chain blockers: 0147 root-product unique index and product-chain exclusivity triggers; missing receiver epoch on hops; global legacy attempt count/uniqueness and notification sequencing; global candidate receiver exclusion.
+- Reframed the renewal model around root epoch, source epoch, receiver epoch, exact epoch handoff between consecutive hops, three-hop chain limit, and unchanged epoch-scoped financial entitlement proof.
+- Status: documentation and disposable SQLite experiment only. No production schema/API changes, no D1 migration replay, no CI claim, no merge/deploy.
+- Next: prove D1 migration transaction/foreign-key behavior or build a full dependency-aware disposable graph rebuild prototype before authoring the production migration.
