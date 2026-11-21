@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { logoutAccount } from "@/lib/api/identity.functions";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   listMyNotifications,
   listMyStockoutReferrals,
   listStockoutReferralCandidates,
-  logoutAccount,
   markMyNotificationRead,
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
