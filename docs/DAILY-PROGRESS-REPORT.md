@@ -1928,3 +1928,16 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - **Release boundary:** no production D1 migration, live order, financial ledger mutation, reserve release, payout, merge, deployment or public release occurred. PR #81 remains isolated and was not retargeted.
 - **Hours:** no reliable elapsed-hours measurement is available for this checkpoint. Do not add an invented increment to the historical 312-hour baseline.
 - **Next dependency-ready work:** continue the currency-definition release provenance audit and read-model/DTO propagation review; recheck exact-head CircleCI; keep the vertical path-grain writer change blocked until the owner decision is explicit.
+
+
+## 2026-11-21 — Merchant dashboard lifetime sales exactness
+
+- **Branch:** `docs/execution-control-index-20261120` (PR #77 remains draft/open/unmerged).
+- **Code checkpoint:** `ba0c4775df7b5e74be7996cff0ff076d65605439`.
+- **Finding:** the merchant dashboard's lifetime fulfilled-sales summary still used SQLite `SUM(total_minor)` and returned a JavaScript number. A sum of individually safe order amounts can exceed `Number.MAX_SAFE_INTEGER` and lose exactness.
+- **Implemented:** the dashboard now captures a bounded maximum order rowid, pages fulfilled order amounts as decimal text, and aggregates with BigInt by currency and stored minor-unit precision. It returns an exact decimal string and only exposes a numeric projection when safe. The UI formats the exact amount without converting it through Number.
+- **Regression coverage added:** SQLite-backed fixture with two orders at `Number.MAX_SAFE_INTEGER` plus another fulfilled order; exact expected aggregate `18014398509511982`; tests for currency/precision separation, unknown precision, malformed values, and exact locale formatting.
+- **Documentation:** updated `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-AND-DTO-CLOSURE-20261118.md` to close the earlier merchant-dashboard contact-field over-return finding and record exact Budget Surplus aggregation plus the remaining release-ID grouping gap.
+- **CI:** exact code/test head `ba0c4775df7b5e74be7996cff0ff076d65605439` reports combined `ci/circleci: verify = success` and two CircleCI-app success statuses. A separate same-context failure status was posted by the repository owner account; the CircleCI job page requires login, so that separate report could not be inspected. Do not treat that manual status as a CircleCI-app test failure or describe the overall status without this caveat.
+- **Verification boundary:** no local Bun run is claimed. No production D1, order, commission, ledger, reserve, payout, migration, merge, deployment or public release occurred. Currency-definition release IDs remain absent from the sales grouping key.
+- **Hours:** no reliable elapsed-hours measurement is available; do not invent an increment over the historical 312-hour baseline.
