@@ -650,3 +650,16 @@ Implemented only on PR #78's separate branch:
 - Latest comparison: PR #78 is 136 commits ahead and 377 behind `docs/execution-control-index-20261120`, with common base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`; GitHub still reports `mergeable=false`. PR #77 remains open/draft at `83a519eb209b986d2c534ca28fa0a60cc9ccd5c7`, with CircleCI success for that exact SHA.
 
 No rebase, cherry-pick, merge, conflict resolution, production migration, correction execution, payout, reserve release or settlement was performed. Execution/audit RPCs remain fail-closed pending authenticated service-principal/delegation integration.
+
+## 55. Service-credential revocation chronology guard — isolated PR #78 — 2026-11-21
+
+Security review of migration 0210 found that credential revocation evidence was append-only and unique per credential, but the database did not prevent a revocation timestamp earlier than the referenced credential's creation time. Added `trg_ai_service_credential_revocation_binding`, which requires the revocation to reference an existing credential and `revoked_at >= created_at`. Added a regression test that attempts a timestamp strictly before credential creation and verifies the insert aborts without persisting a revocation row.
+
+Implemented only on PR #78 branch:
+- Migration commit: `24955b677b1d24e56301fcb31ecc4dfdf5706ea8`.
+- Test commit: `09b3a6d8bcdc0dc81525c9112522fe9714149188` (also corrected the test fixture to use a genuinely earlier timestamp).
+- Documentation commit: `c93fab47a2bbcfbf793a0a824f77d2d97f4eefc2`.
+- CircleCI `ci/circleci: verify` passed for exact PR #78 HEAD `09b3a6d8bcdc0dc81525c9112522fe9714149188`; the later documentation-only HEAD is subject to its own status check.
+- The guard does not implement credential provisioning/rotation, a dispatcher, delegation execution, or any financial capability.
+
+No changes were transferred between PR branches; no rebase, cherry-pick, merge, deployment, production migration or financial operation was performed.
