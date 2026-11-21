@@ -75,3 +75,16 @@ The new-allocation guard and retroactive historical adjustment are separate work
 **Not implemented:** new database-only 250bp guard; complete remaining test fixture inventory; migration; test refactor; local test run; Worker/D1 acceptance.
 
 **Do not claim:** all new 1% paths are eliminated, historical rows have been reconciled to 2.5%, or financial records have been changed.
+
+
+## 8. Implementation result — 2026-11-21
+
+The owner clarified that no pre-launch sales or completed transactions exist and that 2.5% is the sole rate to apply from the first public-launch transaction. Accordingly, the historical adjustment workstream is not applicable: no receivable, liability, reserve correction, backdated adjustment or financial write is authorized or needed.
+
+Implemented migration \`0235_commission_current_250bp_insert_guard.sql\`. Its INSERT-only trigger requires 250bp / \`commission-rate-v2-250bp\`, exact gross-basis arithmetic, and the current \`commission-split-v2-50-20-20-10\` rule version. It rejects omitted legacy-default fields and explicit 100bp/v1 inserts. Existing rows are untouched; no rate fields are updated or backfilled.
+
+Added \`tests/commission-current-policy-guard.test.ts\`: the fixture seeds a historical 100bp row before migration 0151, applies 0151 and the remaining migration chain including 0235, proves that historical row is preserved exactly, and exercises omitted/default legacy, explicit legacy, mismatched pair, wrong current fee, wrong split version, INSERT OR REPLACE, valid 250bp insert, and immutable rate update cases.
+
+Removed the synthetic pre-launch 1% allocation fixture from the current commission invariant suite. Active v2 fixtures in the populated currency migration-tail test were corrected to 2.5% amounts. Exact commit \`270c1a12b785e19311c0a974acec3f091ef00752\` passed CircleCI \`ci/circleci: verify\` at 2026-11-21T05:22:15Z.
+
+**Disposition:** the database insert bypass is closed at the schema level on this branch. The legacy column defaults and historical migration 0151 remain as immutable compatibility history, but the 0235 trigger prevents any new allocation from using them. This does not establish hosted D1 deployment or production rollout; PR #77 remains draft/open/unmerged.
