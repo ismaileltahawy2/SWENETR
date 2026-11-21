@@ -93,3 +93,17 @@ The V2 snapshot validator also rejects cyclic identity chains, not merely malfor
 ### Exact-HEAD CI gate
 
 At reviewed HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`, CircleCI verify reports failure. The connected status endpoint does not expose the failing step or job log; GitHub Actions and GitHub check-runs provide no alternative run details. The cause is unknown and is not assigned to migration 0248 or the new tests without evidence. Bun is not installed in the current execution environment. The code remains unaccepted until the CircleCI failure is inspected or an exact-HEAD run passes.
+
+
+## Exact-head verification update — 2026-11-21
+
+The earlier exact-head failure/pending statements above are historical checkpoints and are superseded for repository test execution by the later active-branch code/test head:
+
+- Exact code/test head: `507fc63f6e55cbdcd3cbac9e4feed1d060493452`.
+- CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/97ac66a6-f769-46e4-b0f5-8d1286f61bdc/job/bacaaf2d-e15f-4abe-b23e-3540a8a805b3
+- The exact head contains migration `0248_referral_v2_vertical_fulfillment_evidence.sql` and `tests/referral-v2-vertical-evidence.test.ts`. The full `bun run test` suite includes the 20 V2 vertical evidence tests, including full-chain migration 0248 application, append-only guards, digest binding, role/path checks, verified-absence semantics, cycle rejection, and replay binding.
+- The same verify job runs the local Wrangler D1 migration smoke suite. This is local emulator evidence only; it is not hosted D1 or production database acceptance.
+- The HTTP-RPC harness at that head exercises the opt-in V3 fulfillment/settlement branch and stockout journey path, but does not contain the dedicated V2 vertical-snapshot API lifecycle. Therefore the authenticated V2 fulfillment → owner preview → materialize → replay → audit lifecycle remains a separate integration test gate.
+- Hosted D1 concurrent-writer/isolation, post-materialization graph mutation through the authenticated V2 API, and deployed Worker configuration remain unverified. V3 remains opt-in and non-live; no reserve release, payout, collection, or production deployment is authorized.
+
+**Updated status:** MIGRATION / UNIT-LEVEL EVIDENCE TESTS CI-VERIFIED; AUTHENTICATED V2 API LIFECYCLE AND HOSTED D1 ACCEPTANCE STILL OPEN.
