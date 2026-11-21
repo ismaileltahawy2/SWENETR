@@ -80,7 +80,7 @@ def reconcile(iso: dict[str, Any], cldr: dict[str, Any]) -> dict[str, Any]:
 
     comparisons: list[dict[str, Any]] = []
     for code, row in sorted(iso_by_code.items()):
-        iso_digits = row.get("display_digits")
+        iso_digits = row.get("minor_digits")
         if type(iso_digits) is not int or not 0 <= iso_digits <= 4:
             fail(f"ISO precision for {code} is not a supported integer")
         explicit = code in cldr_by_code
