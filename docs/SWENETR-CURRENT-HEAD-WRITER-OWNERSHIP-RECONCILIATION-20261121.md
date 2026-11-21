@@ -586,7 +586,12 @@ The storefront, merchant dashboard and owner Budget Surplus screens are now mapp
 ### Evidence-map update and validation boundary
 
 - The source evidence map now contains 52 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
-- The P0-A map now contains 10 flows, 86 nodes and 69 edges. The new read-display flow contains 12 source-backed nodes and 12 edges, with the currency-definition release gap retained explicitly.
+- The P0-A map now contains 10 flows, 85 nodes and 64 edges. The new read-display flow contains 11 nodes and 7 edges, with the currency-definition release gap retained explicitly. Its node kinds and edge metadata were aligned to the repository validator's declared schema.
 - The map updates were committed as `ed6ba9e01e426d94d502b37593609da1079fdf28` and `c79d043b3db83e0d53e4a083c2507bf438bf97f9`. No application code, financial writer, migration, policy percentage, or runtime UI behavior was changed.
 - These counts and references are a model-side structural inventory. Repository-local Bun validators have not been run manually in this session; the exact current-head CircleCI verify result remains the authority for configured validation.
 - This work does not establish currency-definition release IDs, a registry authority, an FX quote provider, a home-currency UI consumer, or permission for settlement conversion. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
+
+
+### 27.1 Source-map reciprocity repair
+
+A follow-up structural reconciliation found seven pre-existing reciprocal layer-index omissions in the source evidence map. The file records already assigned these files to the following layers, but the corresponding layer `source_file_ids` lists did not include them: `CI-CIRCLECI/L11`, `TEST-CURRENCY-MINOR/L3`, `TEST-TAHAWY-CURRENCY/L3,L7`, `TEST-FULFILLMENT-RECOVERY/L4,L6`, and `TEST-PARTIAL-REVERSAL/L6`. The reciprocal lists have now been repaired without changing any file's layer assignment, source scope, or authorization status. The read-display P0-A flow was also adjusted to use only the node kinds accepted by the checked-in validator; the shared formatter remains indexed in the source map, while the UI nodes themselves record their direct formatter call sites.
