@@ -136,7 +136,11 @@
         "SRC-CURRENCY-FORMATTER",
         "TEST-CURRENCY-MINOR",
         "TEST-TAHAWY-CURRENCY",
-        "TEST-FORMAT-MINOR-CURRENCY"
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "SRC-CURRENCY-REGISTRY-RESOLVER",
+        "SRC-CURRENCY-DEFINITION-CANDIDATE",
+        "TEST-CURRENCY-DEFINITION-REGISTRY",
+        "TEST-CURRENCY-DEFINITION-CANDIDATE"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -294,7 +298,9 @@
         "CI-CIRCLECI",
         "TEST-FORMAT-MINOR-CURRENCY",
         "TEST-MERCHANT-DASHBOARD-QUERIES",
-        "TEST-PUBLIC-CATALOG-CURRENCY"
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "TEST-CURRENCY-DEFINITION-REGISTRY",
+        "TEST-CURRENCY-DEFINITION-CANDIDATE"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -1082,6 +1088,60 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
       ],
       "scope": "Static source-contract tests verify public catalog precision projection and storefront formatter wiring; no React route rendering test."
+    },
+    {
+      "file_id": "SRC-CURRENCY-REGISTRY-RESOLVER",
+      "path": "src/lib/commerce/currency-definition-registry.ts",
+      "git_blob_sha": "232d9537811cf53d4058f5ff8966b619800fb5cf",
+      "evidence_kind": "pure_resolver",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Pure active/historical currency-definition resolver over a caller-supplied immutable snapshot; explicitly has no DB loader, persistence, seed, activation side effect or writer integration."
+    },
+    {
+      "file_id": "SRC-CURRENCY-DEFINITION-CANDIDATE",
+      "path": "src/lib/commerce/currency-definition-candidate.ts",
+      "git_blob_sha": "d62c857aaf439612bcc2593e5b819ff0b942b83e",
+      "evidence_kind": "review_candidate_parser",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Strict parser for an offline ISO 4217 List One review manifest; output remains review-only and cannot create an operational release or enable commerce."
+    },
+    {
+      "file_id": "TEST-CURRENCY-DEFINITION-REGISTRY",
+      "path": "tests/currency-definition-registry.test.ts",
+      "git_blob_sha": "5455b174a4eeab812db8cf379ccbc67a808bdc98",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Pure resolver tests for active/historical releases, approvals, activation, purpose eligibility and distinct release identity; does not prove DB loading or product/order writer integration."
+    },
+    {
+      "file_id": "TEST-CURRENCY-DEFINITION-CANDIDATE",
+      "path": "tests/currency-definition-candidate.test.ts",
+      "git_blob_sha": "30c555caf4e7e737c796730d65b3f916a1093691",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Offline candidate manifest parsing tests; explicitly verifies release creation, DB seeding, activation and commercial currency enablement remain false."
     }
   ]
 }
