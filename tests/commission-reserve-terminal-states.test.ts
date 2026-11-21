@@ -155,6 +155,55 @@ test("TAHAWY component accruals reject direct and first-update reversal", () => 
 });
 
 
+test("0179 independently blocks the first Transaction Referral reversal transition", () => {
+  const db = createMigratedDatabase();
+  try {
+    const seedGuardNames = [
+      "trg_transaction_referral_reward_component_cap",
+      "trg_transaction_referral_reward_no_terminal_insert",
+      "trg_transaction_referral_reward_no_unreviewed_terminal_update",
+    ];
+    const seedGuards = seedGuardNames.map((name) => {
+      const row = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing Transaction Referral fixture guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of seedGuardNames) db.exec(`DROP TRIGGER "${name}"`);
+    try {
+      db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-referral-held-0179",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "merchant-reserve-test",
+        "customer-reserve-test",
+        1,
+        "EGP",
+        "transaction-referral-test-v1",
+        "held source for isolated 0179 transition guard",
+        "held",
+      );
+    } finally {
+      for (const sql of seedGuards) db.exec(sql);
+    }
+
+    // Remove only the overlapping 0156 transition guard. Migration 0179 remains
+    // active, so this assertion proves the source-family-specific guard itself.
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_no_unreviewed_terminal_update");
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='reversed' WHERE id='transaction-referral-held-0179'",
+    ).run()).toThrow(/approved compensating workflow; status-only reversal is blocked/);
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE id='transaction-referral-held-0179'",
+    ).get()).toEqual({ status: "held" });
+  } finally {
+    db.close();
+  }
+});
+
 test("0157 and 0179 install source-family-specific reversal transition guards", () => {
   const db = createMigratedDatabase();
   try {
