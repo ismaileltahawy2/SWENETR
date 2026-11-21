@@ -245,9 +245,10 @@ WHEN NEW.source_restock_epoch IS NULL
   )
   OR EXISTS (
     SELECT 1 FROM stockout_referral_routes existing
-    WHERE existing.original_product_id=NEW.original_product_id
-      AND existing.source_restock_epoch=NEW.source_restock_epoch
+    WHERE existing.canonical_product_id=NEW.canonical_product_id
       AND existing.receiving_merchant_id=NEW.receiving_merchant_id
+      AND (existing.receiving_restock_epoch IS NULL
+        OR existing.receiving_restock_epoch=NEW.receiving_restock_epoch)
   )
 BEGIN
   SELECT RAISE(ABORT, 'stockout route attempt must be sequential within its restock epoch and use a new receiving merchant');
