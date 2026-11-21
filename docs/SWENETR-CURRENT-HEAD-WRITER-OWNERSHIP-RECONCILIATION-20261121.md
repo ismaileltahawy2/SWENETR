@@ -843,3 +843,12 @@ The CLDR 49 validator now verifies both the pinned SHA-256/byte length and the u
 A cross-source review exposed a material semantic difference: CLDR `currencyData.fractions._digits` is a CLDR display-digit value, not a safe replacement for ISO 4217 List One `CcyMnrUnts`. The pinned snapshots compare 155 ISO ordinary-currency candidates: 140 match and 15 differ (AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP, YER). The CLDR display value is 0 for these while ISO specifies 2 or 3 minor-unit digits. The CLDR manifest fields have been renamed to `display_digits` and `default_display_digits`; the ISO manifest retains `minor_digits`.
 
 A new offline reconciliation script and regression suite consume only the two review-only manifests. CircleCI stores the discrepancy report. Mismatches produce `review_required_mismatches` in that artifact but do not get applied or silently substituted; all currency activation flags remain false. ISO remains the authoritative minor-unit source. CLDR is retained as a licensed display-data cross-check only. No registry release, database seed, non-EGP admission, or live financial writer change is made.
+
+
+## 42. FX reporting writer bounded to the initially reviewed USD/EGP pair
+
+The ISO/CLDR crosswalk makes unrestricted runtime-Intl target precision unsafe: CLDR display digits differ from ISO minor-unit exponents for 15 current ordinary-currency candidates. The authenticated reporting-conversion writer previously accepted any runtime-supported target code and persisted the runtime-derived target exponent. It now checks the stored rate snapshot's actual source/target pair and fails closed unless both are in the initially reviewed USD/EGP pair and are distinct. This guard runs before target precision resolution and before any conversion insert.
+
+A SQLite-backed regression test inserts an EGP→AFN rate snapshot and verifies that the writer rejects the pair and leaves `currency_conversions` empty. Existing EGP→USD test behavior is preserved. The restriction applies only to reporting/comparison conversion; it does not admit USD as a commerce transaction currency or change the EGP-only product/order writer. Runtime Intl remains bounded to the two-code initial pair and is not a general registry authority. Future expansion requires purpose-approved immutable ISO release provenance for both currencies.
+
+Rate-provider authenticity, CBE ingestion, FX UI consumption, and settlement remain unverified/separate gates. No payout, settlement or conversion UI is introduced.
