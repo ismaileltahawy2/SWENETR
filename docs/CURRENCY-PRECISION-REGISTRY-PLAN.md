@@ -48,7 +48,7 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 ## 6. Rollout gates
 
 1. Complete the source/import/write/read/consumer inventory, including every currency-bearing table, server function, route, test fixture, and migration.
-2. Approve source scope, licensing, effective-date semantics, rounding semantics, and current-vs-historical currency policy.
+2. Record the owner's source-artifact inclusion/use authorization (completed 2026-11-21); finalize effective-date semantics, accounting-versus-cash rounding boundaries, and current-vs-historical currency policy before release design.
 3. Define registry lookup API and immutable release contract; keep it pure and testable.
 4. Add unit tests for EGP (2 digits), JPY-like zero-digit, KWD-like three-digit, four-digit precision if supported, funds/precious-metal codes, unsupported codes, missing version, and code/digits mismatch.
 5. Add migration tests on a clean database and a populated pre-registry database. Assert old order totals, commission basis, ledger amounts, idempotency keys, and statuses remain unchanged; legacy rows receive explicit unknown provenance rather than fabricated versions.
@@ -68,12 +68,12 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 ## 8. Remaining decisions and evidence gates
 
 - External evidence authority is selected: SIX Group / ISO 4217 Maintenance Agency Secretariat. This does not authorize treating SIX as runtime authority; the operational source remains an immutable SWENETR registry release.
-- Obtain original SIX List One artifact bytes through a byte-preserving route; retain retrieval headers/time, source URL, published date, byte length, SHA-256, parser version, schema validation, selected/excluded rows, and licensing/reuse review.
-- Submit the initial release proposal and EGP row evidence for separate owner review. Existing EGP/2/egp-v1 remains unchanged; do not create egp-v2 or alter existing product/order snapshots by implication.
+- The owner-authorized List One artifact is committed byte-for-byte at `data/reference/iso-4217/list-one.xml`; its source URL, embedded publication date, byte length, SHA-256, Git blob identity and owner responsibility statement are recorded in the adjacent README. The owner authorization supersedes the earlier no-vendoring disposition; it is not an independent legal opinion or a SIX-issued licence.
+- Complete parser/importer tests and normalized row classification, then prepare an immutable initial-release proposal and EGP row evidence for separate owner review. Existing EGP/2/egp-v1 remains unchanged; do not create egp-v2 or alter existing product/order snapshots by implication.
 - The 155-migration source inventory and principal runtime writer audit are now recorded in CURRENCY-PRECISION-WRITER-INVENTORY.md. Remaining coverage includes every currency-bearing read model, export/UI formatter, fixture, and less-central writer, plus structured FK/trigger dependency analysis.
 - Replace runtime ICU/Intl as precision authority only after the registry contract and complete writer/reader impact review. Runtime metadata may remain diagnostic only; it must never infer legacy historical precision.
 - Legacy rows without verifiable provenance remain readable as legacy_unknown; precision-dependent FX/TAHAWY/settlement paths must fail closed until authoritative evidence or audited correction exists.
-- No migration, seed, backfill, currency activation, FX settlement, TAHAWY claim, payout, or money movement is authorized by this plan update.
+- No registry migration, seed, backfill, currency activation, FX settlement, TAHAWY claim, payout, or money movement is authorized by this plan update. The artifact validator is offline/read-only and now runs in the CircleCI verify job.
 
 
 ## SIX XML access checkpoint — 2026-11-05
@@ -464,3 +464,10 @@ The project owner explicitly instructed that the raw List One XML be committed t
 This owner direction supersedes the prior project-level instruction not to vendor the raw file. Earlier legal-risk notes in this document are retained as historical review records, not as an active prohibition against the owner's explicit instruction. This project record does not purport to be an independent legal opinion or a separate licence issued by SIX. No further repeated legal-clarification loop is required to retain/use the owner-authorized artifact within this project unless new contradictory evidence appears.
 
 The artifact's inclusion does not close the technical registry gates: XML parser/importer validation, deterministic row classification (ordinary currencies versus funds, precious metals, special-purpose and N.A. rows), duplicate-code normalization, immutable release schema, writer/reader propagation, migration compatibility, and explicit release activation remain to be completed. Existing EGP/2/egp-v1 and historical product/order snapshots remain unchanged. No production registry seed, additional currency enablement, FX settlement, or financial behavior is activated by this artifact commit.
+
+
+## 2026-11-21 — deterministic source validation added to CI
+
+Added `scripts/validate-iso4217-list-one.py` to the CircleCI verify job with the expected SHA-256 and embedded publication date pinned. The validator now checks XML root/table/row structure, allowed row fields and attributes, calendar-valid publication date, alphabetic and numeric code shapes, uniqueness of each numeric code, repeated-code definition consistency including currency name, fund markers, precision syntax, and the expected EGP 818/2 row. It rejects DTD/entity declarations and oversized artifacts. Candidate classification remains review-only; it does not enable currencies or write a database.
+
+The CI step is intentionally read-only and is executed before lint/typecheck/tests. Exact-head CircleCI evidence must be checked after this commit; until then, do not claim the new step passed. Existing product/order precision snapshots and all financial runtime paths remain unchanged.
