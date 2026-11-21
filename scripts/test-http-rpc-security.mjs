@@ -911,6 +911,7 @@ VALUES
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
+  const tahawyAggregationStatusId = findRpcId("getMyTahawyAggregationLedgerStatus");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
 
@@ -2457,6 +2458,34 @@ VALUES
   if (!protectedAggregationState.includes("held|" + associationSourceMatch[2])) {
     throw new Error("TAHAWY source or aggregation claim changed after rejected mutation: " + protectedAggregationState);
   }
+
+  const unauthenticatedTahawyStatus = await getServerFunction(tahawyAggregationStatusId);
+  if (unauthenticatedTahawyStatus.response.status >= 500 || unauthenticatedTahawyStatus.okValue?.s !== 3) {
+    throw new Error("Unauthenticated TAHAWY aggregation status read was not denied: " + unauthenticatedTahawyStatus.body.slice(0, 900));
+  }
+  const emptyOwnerTahawyStatus = await getServerFunction(tahawyAggregationStatusId, {
+    cookie: "swenetr_session=rpc-session-owner-policy",
+  });
+  if (emptyOwnerTahawyStatus.response.status >= 500 ||
+      emptyOwnerTahawyStatus.okValue?.s !== 2 ||
+      !emptyOwnerTahawyStatus.body.includes("issuanceEnabled") ||
+      !emptyOwnerTahawyStatus.body.includes("liveCurrencySettlementEnabled") ||
+      !emptyOwnerTahawyStatus.body.includes("marketTradingEnabled") ||
+      !emptyOwnerTahawyStatus.body.includes("planningOnly")) {
+    throw new Error("Empty owner account did not receive the planning-only, non-settleable TAHAWY status DTO: " +
+      emptyOwnerTahawyStatus.body.slice(0, 1200));
+  }
+  const nonEmptyMerchantTahawyStatus = await getServerFunction(tahawyAggregationStatusId, {
+    cookie: "swenetr_session=rpc-session-merchant-b",
+  });
+  if (nonEmptyMerchantTahawyStatus.response.status >= 500 ||
+      nonEmptyMerchantTahawyStatus.okValue?.s !== 3 ||
+      !nonEmptyMerchantTahawyStatus.body.includes("يلزم تدقيق السجل قبل عرض الرصيد")) {
+    throw new Error("Non-empty legacy TAHAWY book did not fail closed over Worker RPC pending currency-definition provenance: " +
+      nonEmptyMerchantTahawyStatus.body.slice(0, 1200));
+  }
+  console.log("[http-rpc-security] TAHAWY status RPC denied unauthenticated reads, returned planning-only disabled flags for an empty owner book, and failed closed for a non-empty legacy book.");
+
   console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, idempotency conflicts, source amount snapshot, Budget Surplus isolation, immutable claim history, compensation-before-reversal, and premature cash-route denial.");
 
 
