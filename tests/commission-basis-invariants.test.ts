@@ -378,7 +378,7 @@ test("database versioned split guard accepts helper-matched 50/20/20/10 allocati
       );
 
       db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         `fixed-split-allocation-${commissionMinor}`,
         orderId,
@@ -392,6 +392,8 @@ test("database versioned split guard accepts helper-matched 50/20/20/10 allocati
         components.referralTreeShareMinor,
         components.transactionReferralShareMinor,
         components.ruleVersion,
+        250,
+        "commission-rate-v2-250bp",
       );
     }
 
@@ -443,6 +445,8 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
       components.referralTreeShareMinor + 1,
       components.transactionReferralShareMinor,
       components.ruleVersion,
+      250,
+      "commission-rate-v2-250bp",
     )).toThrow(/does not match its versioned fixed split/);
 
     expect(db.query(
