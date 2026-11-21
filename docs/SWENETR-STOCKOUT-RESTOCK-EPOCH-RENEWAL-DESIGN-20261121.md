@@ -3,7 +3,7 @@
 **Date:** 2026-11-21  
 **Repository:** `ismaileltahawy2/SWENETR`  
 **Control branch:** `docs/execution-control-index-20261120`  
-**Status:** Design evidence only; no schema or runtime behavior changed.
+**Status:** Original design record; implementation status is superseded by the dated addendum below. No production migration or deployment is authorized.
 
 ## Decision
 
