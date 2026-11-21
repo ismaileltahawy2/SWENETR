@@ -33,6 +33,15 @@ jobs:
           path: artifacts/currency/list-one-review-manifest.json
           destination: currency/list-one-review-manifest.json
       - run:
+          name: Validate pinned licensed CLDR 49 currency precision artifact (offline, candidate only)
+          command: python3 scripts/validate-cldr49-currency-data.py data/reference/cldr-49/currencyData.json --manifest-output artifacts/currency/cldr-49-precision-review-manifest.json
+      - store_artifacts:
+          path: artifacts/currency/cldr-49-precision-review-manifest.json
+          destination: currency/cldr-49-precision-review-manifest.json
+      - run:
+          name: Test CLDR 49 precision validator and source-integrity guards
+          command: python3 -m unittest discover -s tests -p 'test_cldr49_currency_data_validator.py' -v
+      - run:
           name: Test ISO 4217 List One validator classification and integrity guards
           command: python3 -m unittest discover -s tests -p 'test_iso4217_list_one_validator.py' -v
       - run:
