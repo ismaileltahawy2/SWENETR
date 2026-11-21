@@ -1960,9 +1960,9 @@
           "node_id": "currency-formatting-unit-tests",
           "kind": "test_source",
           "file_id": "TEST-FORMAT-MINOR-CURRENCY",
-          "symbol": "zero/two/three-digit formatting, signed exact BigInt amounts, 0..4 precision bound, canonical decimal text, null/invalid inputs and Intl failure tests",
+          "symbol": "zero/two/three-digit formatting, signed exact BigInt amounts including negative subunit values, 0..4 precision bound, canonical decimal text, null/invalid inputs and Intl failure tests",
           "line_start": 1,
-          "line_end": 53,
+          "line_end": 54,
           "layer_ids": [
             "L3",
             "L10",
