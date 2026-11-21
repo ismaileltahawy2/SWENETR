@@ -7661,3 +7661,17 @@ Read-only GitHub inventory at target branch head `805848bde41b5cb3a249c49c7358cd
 - The graph has 22 roots against `main`, the active commission-reserve branch, or the Cloudflare staging branch; the remaining PRs form stacked dependency chains.
 - **No PR was merged, retargeted, rebased, closed, or deleted. No branch was deleted.** Do not bulk-merge or mass-clean the stack. Refresh one dependency chain at a time, inspect complete diffs and exact-head CI, then obtain explicit owner approval for integration.
 - **Status:** READ-ONLY INVENTORY COMPLETE / PR BASE RECONCILIATION PENDING.
+
+
+## 2026-11-21 — Ported stale settlement/Association guard work into the active branch
+
+A read-only comparison of draft PRs 36, 38, 39, 40, and 41 against the active branch found small, non-merged deltas. The following changes were reviewed and ported directly into the active branch instead of merging their stale bases:
+
+- PRs 39/40: added `datetime(NEW.committed_at) IS NULL` to the immutable referral settlement commit guard, with invalid-timestamp rejection tests before and after commit.
+- PR 38: added preparing-state settlement identity/attribution immutability assertions.
+- PR 41: added maximum-safe-integer referral pool conservation coverage.
+- PR 36: added canonical positive TAHAWY Association amount validation. Its proposed `0133_...` migration was **not** copied at its old sequence position; the equivalent guard is a new additive `0269_association_tahawy_amount_canonical_guard.sql`, preserving already-applied migration history.
+- Extended the local D1 smoke harness to inspect the effective 0269 trigger body after the full migration replay.
+- PR 37 contains a design-document change that records an unresolved owner policy choice; it was not ported or treated as policy approval.
+- Original draft PRs remain open and untouched. No merge, close, rebase, retarget, or branch deletion was performed.
+- **Status:** CODED / EXACT-HEAD CI PENDING at the time of this entry. No production database or financial records were changed.
