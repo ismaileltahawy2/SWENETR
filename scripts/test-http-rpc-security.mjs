@@ -474,7 +474,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const placeOrderId = findRpcId("placeOrder");
   // This disposable integration worker explicitly tests the post-launch 250bp path.
   // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
-  const postOrder = (data, options) => postOrder( { ...data, commissionLaunchEnabled: true }, options);
+  const postOrder = (data, options) => postServerFunction(placeOrderId, { ...data, commissionLaunchEnabled: true }, options);
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   const restockMerchantProductId = findRpcId("restockMerchantProduct");
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
