@@ -1504,3 +1504,8 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Ran an equivalent local validation against the original uploaded bytes: success; 47,491 bytes; SHA-256 matched; publication date 2026-09-17; 280 rows; 277 rows with a currency code; 178 distinct codes; 155 distinct candidate codes for review; no conflicting repeated definitions; EGP row 818/2. Exclusions reported: 10 fund rows, 3 missing code/numeric rows, 7 N.A. rows not already classified as special, and 6 special/precious-metal codes.
 - The validator was reviewed and corrected for regex escaping and exclusion precedence before recording. This local Python execution does not claim CircleCI execution of the Python utility; exact-head repository CI is checked separately.
 - No normalized dataset was generated, no currency row was seeded, no registry release/activation occurred, and no production code or financial record changed.
+
+
+### Validator hardening follow-up
+
+The offline validator now also validates the publication date as a real calendar date (not only a YYYY-MM-DD-shaped string). The corrected validator was re-run locally against the original uploaded XML with the expected SHA-256 and publication date; it returned the same 280-row / 178-code / 155-candidate summary and exact EGP 818/2 evidence. Latest validator commit: `cfd16ba04f253d9419e2c5fd01bc6fd743c00cdb`. No database import or runtime activation.
