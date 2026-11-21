@@ -3376,3 +3376,8 @@ The CircleCI actual-manifest adapter step additionally pins and checks the exact
 Added `tests/test_currency_precision_migration_upgrade.py` and wired it into CircleCI. The fixture applies the actual 0183 and 0184 SQL to a populated pre-0183 SQLite schema. It verifies old amounts, product price, stock, order status/currency/timestamps and reward records survive unchanged; the documented EGP-only precision snapshot is applied; non-EGP and mismatched order precision remain unknown; legacy Association/TAHAWY/Referral Tree precision remains NULL; and precision/currency immutability triggers reject later rewrites. Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` passed CircleCI at 2026-11-21T05:06:54Z.
 
 Scope limitation: this is a targeted fixture for migrations 0183/0184, not yet a full historical database replay through the complete migration chain. It does not authorize the registry DDL or infer release IDs for legacy records.
+
+
+### Commission-policy non-interference regression — 2026-11-21
+
+The populated 0183/0184 fixture now asserts that an existing commission allocation's basis, amount, 250bp rate, rate version `commission-rate-v2-250bp`, split version `commission-split-v2-50-20-20-10` and status are unchanged by currency precision migrations. Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` passed CircleCI at 2026-11-21T05:08:53Z. This is a regression guard only; the active commission logic itself was not modified.
