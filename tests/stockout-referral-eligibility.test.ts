@@ -467,3 +467,25 @@ test("the three-route limit is counted within the current restock epoch, not acr
     ".bind(origin.id,origin.source_restock_epoch)",
   );
 });
+
+
+test("a historical route chain does not permanently block a new source restock epoch", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const createStockoutReferral");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+  const lineageStart = endpoint.indexOf("const existingLineage");
+  const lineageEnd = endpoint.indexOf("if (existingLineage)", lineageStart);
+  const lineageGuard = endpoint.slice(lineageStart, lineageEnd);
+
+  expect(lineageGuard).toContain("h.source_product_id=?");
+  expect(lineageGuard).toContain("h.source_restock_epoch=?");
+  expect(lineageGuard).not.toContain("ch.root_product_id=?");
+  expect(lineageGuard).not.toContain("h.receiving_product_id=?");
+  expect(lineageGuard).toContain(
+    ".bind(origin.id,origin.source_restock_epoch)",
+  );
+});
