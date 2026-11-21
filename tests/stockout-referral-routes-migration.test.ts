@@ -3125,6 +3125,12 @@ test("populated route, hop, order, allocation and fulfillment evidence survive a
               'rebuild-allocation','rebuild-chain','rebuild-hop',1)
     `).run();
 
+    const orderBefore = db.query(
+      "SELECT * FROM orders WHERE id='rebuild-order'",
+    ).get();
+    const allocationBefore = db.query(
+      "SELECT * FROM commission_allocations WHERE id='rebuild-allocation'",
+    ).get();
     const before = new Map<string, Array<Record<string, unknown>>>();
     const ddl = new Map<string, string>();
     for (const table of graphTables) {
@@ -3178,6 +3184,9 @@ test("populated route, hop, order, allocation and fulfillment evidence survive a
       chain_id: "rebuild-chain",
       terminal_hop_id: "rebuild-hop",
     });
+    expect(db.query("SELECT * FROM orders WHERE id='rebuild-order'").get()).toEqual(orderBefore);
+    expect(db.query("SELECT * FROM commission_allocations WHERE id='rebuild-allocation'").get())
+      .toEqual(allocationBefore);
   } finally {
     db.close();
   }
