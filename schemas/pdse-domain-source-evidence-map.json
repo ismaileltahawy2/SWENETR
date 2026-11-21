@@ -88,7 +88,8 @@
       "domain": "identity_authorization",
       "coverage_status": "partial",
       "source_file_ids": [
-        "SRC-COMMERCE-API"
+        "SRC-COMMERCE-API",
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY"
       ],
       "limitations": [
         "The inspected API module contains account/session and role-gated handlers; a repository-wide identity/session call-site inventory is not complete."
@@ -157,7 +158,13 @@
         "MIG-LEDGER-NO-REPLACE",
         "SRC-COMMERCE-API",
         "SRC-REFERRAL-WRITER",
-        "SRC-REVERSAL-VALIDATOR"
+        "SRC-REVERSAL-VALIDATOR",
+        "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+        "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+        "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+        "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+        "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS"
       ],
       "limitations": [
         "The indexed reversal module is a pure validator, not a persistence writer. No general owner reversal writer is established by this index."
@@ -175,7 +182,16 @@
         "SRC-COMMERCE-API",
         "SRC-COMMISSION-TAHAWY",
         "TEST-ASSOCIATION-POOL",
-        "TEST-MIGRATION-HISTORICAL-BACKFILL"
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
+        "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+        "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+        "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+        "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+        "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+        "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+        "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY"
       ],
       "limitations": [
         "The paired-reversal migration is a fail-closed guard, not proof of a paired compensation writer. Association writer/readback completeness remains open."
@@ -643,6 +659,130 @@
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
       "scope": "Public storefront product-card and selected-product presentation."
+    },
+    {
+      "file_id": "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+      "path": "migrations/0159_exact_association_tahawy_decimal_pool_sum.sql",
+      "git_blob_sha": "9eed156f73f8fa93c51fd625f8b7c4ab00166ac0",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Exact arbitrary-precision TAHAWY Association reward plus surplus pool cap; no SQLite numeric coercion."
+    },
+    {
+      "file_id": "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+      "path": "migrations/0180_association_requires_in_stock_matching_product.sql",
+      "git_blob_sha": "119d9daec1f52bc2f61d191306cbe890c62ba7a8",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Both live and TAHAWY Association reward inserts require the recipient exact product to be active, undeleted and in stock."
+    },
+    {
+      "file_id": "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+      "path": "migrations/0181_tahawy_association_claim_locks_paired_projection.sql",
+      "git_blob_sha": "99d7a708657e4cc66d1489b2af1e28fd54b3d453",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "TAHAWY Association claims must match the exact held live-currency paired projection; claimed pair remains held."
+    },
+    {
+      "file_id": "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+      "path": "migrations/0221_canonical_identity_duplicate_financial_impact_inventory.sql",
+      "git_blob_sha": "f475dbcce1567536d4f835675b7a290bfcca1bb0",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Read-only PII-free duplicate canonical identity financial impact inventory view."
+    },
+    {
+      "file_id": "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+      "path": "migrations/0222_confirmed_duplicate_association_financial_hold.sql",
+      "git_blob_sha": "2093324e2e2ff1d597c6ca4aa774911b14187418",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Blocks new Association rewards and surplus while canonical identity review is unresolved or duplicate-confirmed."
+    },
+    {
+      "file_id": "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+      "path": "migrations/0225_association_allocation_grain_ledger_evidence.sql",
+      "git_blob_sha": "fba9b208bf50709687de64f370c25eaa3dc670df",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Initial allocation-grain evidence view for live and TAHAWY Association ledger projections."
+    },
+    {
+      "file_id": "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+      "path": "migrations/0226_association_ledger_evidence_state_and_provenance.sql",
+      "git_blob_sha": "5107e03ffc623e11b038a15c39976eff2ec91cf7",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Replaces Association evidence view with source status, reason and reconciliation-role provenance."
+    },
+    {
+      "file_id": "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+      "path": "migrations/0227_tahawy_association_reversal_insert_guards.sql",
+      "git_blob_sha": "d89a0a9719fdb06a0086f4a2884cd6258a34eb7f",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Blocks unreviewed reversed inserts and transitions for TAHAWY Association rewards and component accruals."
+    },
+    {
+      "file_id": "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+      "path": "migrations/0234_tahawy_aggregation_claim_merchant_only.sql",
+      "git_blob_sha": "ad42f4e981fcebb4c63a71640af8354669c0e915",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L1",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Database boundary requires TAHAWY aggregation claim beneficiary to have merchant role."
     }
   ]
 }
