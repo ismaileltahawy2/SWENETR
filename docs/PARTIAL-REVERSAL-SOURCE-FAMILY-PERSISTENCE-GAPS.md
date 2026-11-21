@@ -985,3 +985,6 @@ Re-read the current branch's migration tail, API module, pure validator, and rev
 | Budget Surplus (both denominations) | Immutable destination ledgers, not generic source entitlements | Source-specific linked correction/destination protocol; keep live minor units and TAHAWY separate |
 
 **No production writer or migration is authorized by this refresh.** Owner-approved role policy and referral reserve exception-liability destination remain policy-level approvals only; they do not override the technical gates above.
+### Transaction Referral 0179 behavior regression — 2026-11-21
+
+Added a full-chain SQLite regression that temporarily removes only the overlapping 0156 Transaction Referral terminal guards in a disposable database, then exercises the independent 0179 direct-terminal-insert and first held-to-reversed transition guards. The rejected insert leaves no row and the held source remains unchanged. Exact code/test SHA `3a04ef65f5fe55ad8af4a5e46fbaab78973e6496` passed CircleCI. This confirms the 0179 source-family guard behavior; it does not add a compensation writer or close the multi-row route-role/reward/reserve contract.
