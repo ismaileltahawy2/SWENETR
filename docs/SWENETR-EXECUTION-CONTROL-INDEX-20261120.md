@@ -781,3 +781,25 @@ Updated the architecture execution plan's document header to identify `docs/exec
 - PR #77 exact head at verification: `5aabe89cef5e2c71f3327d5065361f0bb560507a` before this metadata commit; current head must be checked separately.
 - CI was pending on the immediately preceding SHA; no pass is claimed for this update.
 - No implementation/runtime or schema changes were made.
+
+
+## 65. Core gap-to-evidence matrix consolidated — 2026-11-21
+
+Created `docs/SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md` (SWN-ARCH-CORE-014), mapping G-01 through G-11 to existing source artifacts, domain owners, architecture contracts, test-source references, route/read-model surfaces and remaining acceptance proof. It explicitly distinguishes static source inspection, test-source presence, exact-SHA CI, runtime acceptance and authorization.
+
+Updated:
+- `docs/ARCHITECTURE-EXECUTION-ORDER.md` to link the matrix while preserving the 2026-11-18 comprehensive inventory as the controlling dependency order.
+- `docs/EXECUTION-REGISTER.md` to identify the current documentation branch/PR separately from the historical architecture-source baseline and record the matrix.
+
+Key closure findings preserved:
+- The 38-export direct SQL/delegated-write inventory is not a complete repository writer closure; helper bodies, triggers, re-exports, dynamic SQL and DTO internals remain.
+- Existing tests are evidence sources only until mapped to named invariants and exact writer/reader paths and executed on a known SHA/environment.
+- The identity model remains primarily session + coarse account role + handler-specific ownership, not a completed multi-business membership/capability system.
+- Product/offer/inventory, order/route, currency/financial lineage and read-model/UI mappings remain partial and must close in Phase A–E order.
+
+Commits:
+- Matrix: `4aa944abd82dde8f9a3b59b58d01f7e2522cc971`.
+- Architecture-plan pointer: `dcb8b52cb8df1faffb504ee327c78559cf2a0c66`.
+- Execution-register reconciliation: `c82c0bd8e9ec4df25cc8f53b58174e1baed34e0b`.
+
+Documentation only. No runtime code, tests, schema, migrations, financial rules, UI behavior or role model changed. No merge, rebase, cherry-pick, deployment, production migration, AI dispatch, payout, reserve release or settlement was performed.
