@@ -2224,6 +2224,9 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
     }
+    if (actor.role !== "merchant") {
+      return { ok: false as const, message: "تجميع استحقاقات TAHAWY متاح للتجار المؤهلين فقط؛ حساب العميل لا يكتسب عمولة إحالة أو استحقاق تجميع." };
+    }
 
     // The current schema stores one route per source claim, but the approved
     // live-wallet option is a single threshold-level decision over the accumulated
