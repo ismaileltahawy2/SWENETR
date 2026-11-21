@@ -105,3 +105,45 @@ Until the rights question is resolved:
 ## 7. Decision boundary
 
 This memo is a bounded public-source review, not a legal opinion, licence grant, release approval, or operational implementation. The D5 owner authorization permits continued evidence gathering and obtaining a written review; it does not waive any gate. Currency registry schema, migrations, source import, seed, release creation/activation, currency expansion, production data writes, and financial behavior changes remain unauthorized.
+
+
+## 8. Official terms recheck — 2026-11-21 (material rights clarification)
+
+This section supersedes the 2026-11-12 public-terms summary where it is incomplete. It does not provide legal clearance.
+
+### 8.1 Current ISO licence agreement
+
+Official ISO End Customer Licence Agreement:
+https://www.iso.org/terms-conditions-licence-agreement.html
+
+The currently published page states **Updated on 2026-05-29**. The relevant clauses materially narrow what can safely be inferred from the currency-code page's free-of-charge statement:
+
+- §4 (lines 103–106 in the reviewed page) grants only the selected licence type; permitted use includes internal access/consultation/application, while reproduction, distribution, adaptation, incorporation, digital integration and derivative works are excluded unless separately authorized.
+- §5 (lines 123–126) permits use of currency codes subject to the selected licence type, but prohibits posting, publishing, reselling, distributing or otherwise making codes or collections available on the Internet/public platforms beyond that licence.
+- §6 (lines 129–149) specifically treats digital integration/embedding/structuring/transformation/operationalization in software, databases, data models, digital platforms and automated systems as requiring additional licence rights.
+- §7 (lines 152–173) restricts commercial exploitation and AI/ML-related processing absent separate authorization.
+
+The official ISO currency-code page still says free-of-charge use of ISO currency codes is allowed, while its footer says ISO publications/materials are copyright-protected and use/reproduction requires written permission, and links to the Open Data exception. These statements must be read together with the current licence agreement; they do **not** establish that the full List One XML, a derived structured table, or integration into SWENETR is automatically licensed.
+
+### 8.2 Current SIX terms of use
+
+Official SIX terms page:
+https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html
+
+The current page says its website content is for personal/information purposes, disclaims accuracy/completeness/currentness guarantees, and states that the entire website content is copyright-protected; presentations, brochures, graphics, texts, designs and charts may not be reproduced, reused or used commercially. The page does not expressly classify the separately linked List One XML/XLS download or provide a dataset-specific reuse grant. SIX's official data-standards page continues to identify SIX as the ISO 4217 Maintenance Agency and to offer List One XLS/XML online free of charge. Availability and authority remain established; unrestricted reuse rights do not.
+
+### 8.3 Current conclusion and stricter interim gate
+
+The rights issue is now more concrete, not resolved. In particular, the current ISO agreement expressly names database/software integration and public-platform distribution as uses that may require additional licence rights. It remains uncertain whether and to what extent the agreement's definition of an ISO Publication governs the separately hosted SIX List One download, and how the free-of-charge use of individual code facts interacts with restrictions on the full structured collection. This requires a written dataset-specific answer from SIX/ISO or qualified legal counsel.
+
+Until that answer exists, maintain the existing strict interim policy: no raw dataset vendoring, full-table seed, derived public API/client bundle, commercial redistribution, or registry activation. Do not process the source artifact through AI/ML systems under the ISO publication terms absent express permission. A future implementation should minimize its factual field set and document the legal basis for each field and use; minimization alone is not a substitute for permission.
+
+### 8.4 Updated evidence links
+
+- SIX authority and List One availability: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- SIX current Terms of Use: https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html
+- ISO 4217 code-use statement: https://www.iso.org/iso-4217-currency-codes.html
+- ISO End Customer Licence Agreement (updated 2026-05-29): https://www.iso.org/terms-conditions-licence-agreement.html
+- Official List One XML target (still rejected by the web retrieval interface as application/xml in this pass): https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+
+**Evidence status:** official web pages inspected on 2026-11-21; XML bytes still not captured; no SHA-256 or response metadata exists for the original XML; no legal clearance; no registry release, schema, seed, migration or currency activation.
