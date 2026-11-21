@@ -183,8 +183,8 @@ function insertRoute(
        receiving_product_id, receiving_merchant_id,
        canonical_product_id, manufacturing_year,
        confirmed_fulfilled_sales, identity_verified,
-       original_stock_at_route, attempt_no, idempotency_key, source_restock_epoch)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       original_stock_at_route, attempt_no, idempotency_key, source_restock_epoch, receiving_restock_epoch)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     route.id,
     route.originalProductId,
