@@ -1801,3 +1801,7 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Receiver three-fulfilled-sales and chain-participant exclusions remain intact.
 - Implementation: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`; regression: `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`; execution evidence: `1a4546806c3182343c0e093c752849be3abcaf23`.
 - Exact latest-head CI remains pending.
+
+### Exact-head CI result — 2026-11-21
+- CircleCI `ci/circleci: verify`: **success** on PR #77 HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`, including inventory restock read model, unlinked-listing isolation, and stockout current-epoch candidate discovery.
+- PR #77 remained open and GitHub reported mergeable=true at verification. No merge/deploy; hosted D1 and browser acceptance remain unverified.
