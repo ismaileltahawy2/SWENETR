@@ -55,6 +55,15 @@ describe("TAHAWY commission arithmetic", () => {
 });
 
 
+test("operational TAHAWY commission arithmetic exposes no legacy 1 percent calculator", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/lib/commerce/commission-tahawy.ts"),
+    "utf8",
+  );
+  expect(source).not.toContain("calculateCommissionTahawy");
+  expect(source).not.toContain("COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n");
+});
+
 test("current TAHAWY rate and split carry independently versioned 250bp and 50/20/20/10 rules", () => {
   const source = readFileSync(
     join(process.cwd(), "src/lib/commerce/commission-tahawy.ts"),
