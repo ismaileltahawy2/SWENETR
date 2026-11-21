@@ -1437,3 +1437,9 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Expanded `tests/commission-reserve-terminal-states.test.ts` to assert the 0157 Association paired-projection guard, 0179 Referral Tree/Transaction Referral status-only insert/update and terminal-immutability guards, and all three 0227 Association/component reversed-insert/update guards after the complete numbered migration chain.
 - Exact code/test SHA `8d7917e1e4c22abd981091acf4130afbaf582156` passed CircleCI `ci/circleci: verify` at 2026-11-21T04:03:30Z. Run: https://app.circleci.com/workflow/a82c4ab8-3a96-4d4c-bd67-e23707a4c46b/job/313c9078-f326-4d85-85c6-dbad78977536
 - This closes migration-guard installation evidence only. No production partial-reversal endpoint/writer exists. R0–R4 technical gates and source-family-specific compensation remain open; no source status, balance, reserve or destination was changed.
+## 31. Currency release provenance — official artifact acquisition retry (2026-11-21)
+
+- Retried byte-preserving capture of the exact official SIX List One XML URL. Direct download failed; `curl -L` exited 6 because the current execution environment could not resolve `www.six-group.com`.
+- No HTTP response headers, status, byte length, ETag/Last-Modified, original XML bytes or SHA-256 were obtained. No artifact-integrity evidence is claimed.
+- Updated the currency registry plan, release-provenance gap and core gap matrix. No extracted text, mirror, or guessed checksum was substituted.
+- Registry migration/seed/activation remains blocked by two separate gates: official byte-preserving source capture and written dataset-specific reuse-rights clarification. No source-code, schema, currency release or financial record changed.
