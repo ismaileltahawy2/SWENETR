@@ -760,3 +760,14 @@ Added PR #78 regression coverage for revoking the workload principal at a nested
 - Exact-head CircleCI status is pending until checked; no test pass is claimed in this entry.
 - No dispatcher, execution lease, authenticated execute mode or external side-effect capability is introduced.
 - No merge, deployment, production migration, correction execution, payout, reserve release or settlement was performed.
+
+
+## 63. Restore controlling architecture priority — 2026-11-21
+
+Reconciled the opening execution checkpoint in `docs/ARCHITECTURE-EXECUTION-ORDER.md` with the controlling comprehensive inventory dated 2026-11-18. The active queue is Phase A/B closure: canonical document/pointer and context/aggregate ownership reconciliation, followed by identity, authorization and commerce authority contracts. AI Mission DAG, policy-release, dispatcher, broad test-matrix, UI and integration expansion remain subordinate until those gates close.
+
+The service-principal/delegation persistence work on PR #78 is an isolated experimental foundation; it does not replace or reorder the controlling Phase A–G plan. Its existing commits and tests remain preserved; no rollback or branch rewrite was performed.
+
+- Architecture-plan update commit: `c34b16925d7fba82c26cbfae592f01458725a97c`.
+- Exact-head CI for the documentation branch must be checked after this commit.
+- No merge, rebase, cherry-pick, deployment, production migration or runtime activation was performed.
