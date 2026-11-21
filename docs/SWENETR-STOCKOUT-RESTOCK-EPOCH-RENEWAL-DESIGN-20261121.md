@@ -153,3 +153,7 @@ A new restock epoch may permit a new chain only when the root/source epoch has a
 ### Migration strategy status
 
 The simple in-place parent rebuild is rejected as an unproven migration strategy. The preferred next experiment is to determine whether D1 can safely run a migration with foreign-key enforcement disabled outside a transaction; if not, prototype a complete dependency-aware rebuild of the route graph and its direct evidence children in a disposable database. No production migration should be authored until this experiment proves that existing route, order, notification, snapshot, fulfillment, and entitlement evidence survives with zero FK violations and unchanged IDs.
+
+### Repository regression guard added
+
+Added `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `c0bcc617a67d5cfd1ef59bdbbf479aefbfe00578`. It codifies two SQLite constraints in the Bun test suite: (1) replacing a referenced parent table inside a transaction fails at commit even when deferred FK checking is enabled, despite an apparently clean in-transaction `foreign_key_check`; (2) `PRAGMA foreign_keys=OFF` is ignored inside an active transaction. The test also verifies rollback preserves the original parent and child rows. This is a safety regression guard, not proof of the full D1 migration runner and not a production schema change. It remains unexecuted until CI reports against the exact commit.
