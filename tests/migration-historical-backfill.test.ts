@@ -589,12 +589,12 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          tahawy_rule_version,rule_version)
       VALUES
         ('association-minor-only-allocation','association-minor-only-order',
-         'association-minor-only-key','EGP',10000,100,50,40,10,20,20,
-         '10000','5000','2000','2000','1000','tahawy-v1',
+         'association-minor-only-key','EGP',10000,250,125,100,25,50,50,
+         '25000','12500','5000','5000','2500','tahawy-v1',
          'commission-split-v2-50-20-20-10'),
         ('association-tahawy-only-allocation','association-tahawy-only-order',
-         'association-tahawy-only-key','EGP',10000,100,50,40,10,20,20,
-         '10000','5000','2000','2000','1000','tahawy-v1',
+         'association-tahawy-only-key','EGP',10000,250,125,100,25,50,50,
+         '25000','12500','5000','5000','2500','tahawy-v1',
          'commission-split-v2-50-20-20-10')
     `).run();
 
