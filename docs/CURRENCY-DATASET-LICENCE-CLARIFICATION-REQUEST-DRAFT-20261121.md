@@ -47,3 +47,10 @@ SWENETR Project Team
 ## Send gate
 
 This is a prepared draft only. Sending it, accepting licence terms, paying a fee, or making a legal representation requires explicit owner authorization. No response, licence, permission, or clearance is implied by storing this draft in the repository.
+
+
+## Superseding owner instruction — 2026-11-21
+
+The project owner subsequently directed repository inclusion of the supplied List One XML and explicitly accepted legal responsibility for its inclusion, stating that the file was downloaded from the specialist official site, offered free of charge, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact artifact and owner statement are now recorded in `data/reference/iso-4217/README.md`.
+
+Accordingly, this inquiry remains an **unsent historical draft** and is no longer a prerequisite or blocking gate for retaining or integrating the owner-authorized artifact within SWENETR. Do not send it or reopen the same clarification loop unless the owner explicitly asks to do so or contradictory new evidence materially changes the position. This does not represent an independent legal opinion or a separate licence issued by SIX. Technical review, immutable release controls and explicit owner activation remain separate requirements.
