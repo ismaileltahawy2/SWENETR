@@ -1660,3 +1660,11 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Verified invariants: existing price/amount, stock, currency, order status, timestamps and source records remain unchanged; the documented EGP product/order precision snapshot is 2; non-EGP and mismatched-order precision remain NULL; old reward source precision remains NULL; later precision/currency rewrites are blocked; unsupported non-EGP precision and orders without a source precision are rejected.
 - Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` reports CircleCI verify **success** at 2026-11-21T05:06:54Z.
 - Scope is deliberately bounded to actual migrations 0183/0184. Full pre-registry migration-chain replay and preservation of every historical table remain open. No registry DDL, release seed/activation, release-ID backfill, financial runtime behavior, commission logic, merge or deployment.
+
+
+## 69. Commission policy non-interference added to currency migration fixture — 2026-11-21
+
+- Extended the populated 0183/0184 fixture with a commission allocation record and exact preservation assertions for commission basis, amount, rate `250` bp, rate version `commission-rate-v2-250bp`, split version `commission-split-v2-50-20-20-10`, and status.
+- This makes currency precision migrations explicitly prove they do not rewrite or reinterpret the active 2.5% commission policy or its allocation snapshot.
+- Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` reports CircleCI verify **success** at 2026-11-21T05:08:53Z.
+- No commission source code changed; no registry schema/seed/activation, historical release backfill, merge or deployment.
