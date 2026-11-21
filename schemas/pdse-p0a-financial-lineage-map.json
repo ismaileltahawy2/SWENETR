@@ -1892,7 +1892,10 @@
         "TEST-PUBLIC-CATALOG-CURRENCY",
         "SRC-CUSTOMER-ORDER-QUERIES",
         "TEST-CUSTOMER-ORDER-QUERIES",
-        "UI-CUSTOMER-ORDERS"
+        "UI-CUSTOMER-ORDERS",
+        "UI-AI-WORKSPACE",
+        "SRC-AI-TASK-CURRENCY-FORMATTER",
+        "TEST-AI-TASK-CURRENCY"
       ],
       "nodes": [
         {
@@ -2191,6 +2194,54 @@
           "evidence_refs": [
             "tests/customer-order-queries.test.ts"
           ]
+        },
+        {
+          "node_id": "ai-task-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-AI-WORKSPACE",
+          "symbol": "AI task result presentation formats numeric price/order fields using the record's currency and precision snapshot",
+          "line_start": 121,
+          "line_end": 145,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/ai.tsx"
+          ]
+        },
+        {
+          "node_id": "ai-task-currency-formatter",
+          "kind": "presentation_formatter",
+          "file_id": "SRC-AI-TASK-CURRENCY-FORMATTER",
+          "symbol": "delegates to shared exact formatter; enforces persisted 0..4 digits and fails closed for invalid/unknown currency metadata",
+          "line_start": 1,
+          "line_end": 17,
+          "layer_ids": [
+            "L3",
+            "L10"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/ai/format-task-minor-currency.ts"
+          ]
+        },
+        {
+          "node_id": "ai-task-currency-tests",
+          "kind": "test_source",
+          "file_id": "TEST-AI-TASK-CURRENCY",
+          "symbol": "tests zero/two/three/four precision, invalid precision, unsafe integers and delegation to shared exact formatter",
+          "line_start": 1,
+          "line_end": 38,
+          "layer_ids": [
+            "L3",
+            "L10",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/ai-task-result-currency-precision.test.ts"
+          ]
         }
       ],
       "edges": [
@@ -2301,6 +2352,24 @@
           "to": "currency-formatting-unit-tests",
           "relation": "shared_formatter_tested_but_customer_route_rendering_not_integration_tested",
           "status": "partial_coverage"
+        },
+        {
+          "from": "ai-task-currency-display",
+          "to": "ai-task-currency-formatter",
+          "relation": "AI_task_result_money_fields_use_dedicated_shared-contract_adapter",
+          "status": "source_verified"
+        },
+        {
+          "from": "ai-task-currency-formatter",
+          "to": "ai-task-currency-tests",
+          "relation": "AI_task_currency_adapter_precision_and_fail_closed_behavior_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "ai-task-currency-formatter",
+          "to": "currency-formatting-unit-tests",
+          "relation": "AI_adapter_delegates_to_shared_exact_minor_currency_formatter",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
@@ -2312,7 +2381,8 @@
         "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
         "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
         "Coverage includes shared formatter unit tests, public catalog precision/source-contract tests, and merchant dashboard read-model tests for exact currency/precision grouping. No React route render/integration test was verified for the storefront, merchant dashboard or owner Budget Surplus display; the owner UI precision rendering remains untested.",
-        "Customer order history is an additional verified currency display consumer; its DTO also lacks currency_definition_release_id, and no rendered-route integration test is mapped."
+        "Customer order history is an additional verified currency display consumer; its DTO also lacks currency_definition_release_id, and no rendered-route integration test is mapped.",
+        "AI task-result currency fields are a generic read-result display consumer; they do not establish a rendered FX reporting consumer or carry currency-definition release IDs."
       ]
     },
     {
