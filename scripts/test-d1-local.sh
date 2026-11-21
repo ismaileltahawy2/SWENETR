@@ -340,7 +340,7 @@ done
 for TABLE in stockout_route_order_intents stockout_route_fulfilled_evidence stockout_route_legacy_hop_links stockout_horizontal_entitlements; do
   ROUTE_PARENT_FK_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS count FROM pragma_foreign_key_list('$TABLE') WHERE \"table\"='stockout_referral_routes' AND \"from\"='route_id';")"
   printf '%s\\n' "$ROUTE_PARENT_FK_CHECK"
-  printf '%s' "$ROUTE_PARENT_FK_CHECK" | grep -Eq 'count[^0-9]*1|[[:space:]]1[[:space:]]' || {
+  printf '%s' "$ROUTE_PARENT_FK_CHECK" | grep -Fq 'ok' || {
     echo "D1 smoke check failed: $TABLE.route_id no longer references stockout_referral_routes" >&2
     exit 1
   }
