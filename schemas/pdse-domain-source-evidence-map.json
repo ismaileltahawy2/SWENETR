@@ -593,8 +593,8 @@
         "L8",
         "L11"
       ],
-      "git_blob_sha": "00187eea15b378594ec4c4fb9154394dc5aab0bd",
-      "scope": "SQLite-backed reporting conversion tests cover immutable retry/readback, source snapshot matching, settlement exclusion, rejection of EGP-to-AFN outside the initial USD/EGP pair, and maximum signed-64-bit EGP identity conversion.",
+      "git_blob_sha": "e8c03686d22e092df118802e61d6d2a33aff0d04",
+      "scope": "SQLite-backed reporting conversion tests cover immutable retry/readback, source snapshot matching, settlement exclusion, rejection of EGP-to-AFN outside the initial USD/EGP pair, and exact persistence of a large USD target amount above JavaScript's safe-integer range.",
       "evidence_refs": [
         "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md"
       ]
