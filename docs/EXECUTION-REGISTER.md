@@ -1895,3 +1895,9 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Replaced the legacy calculator assertions with current 250bp / 50-20-20-10 tests and source guards against reintroduction.
 - Exact code/test SHA `d5a595dc8de5c28636350b6938d1ef5794d79533`: CircleCI `ci/circleci: verify` **success**.
 - Historical 1% allocation rows remain unchanged as source evidence. The retroactive analyzer remains read-only; no historical buyer liability, reward, reserve, or surplus ledger adjustment was posted. A separate correction workflow is still open.
+
+
+### Current 2.5% commission admission D1 smoke — 2026-11-21
+- Added a local-D1 assertion for the migration-0171 current-policy admission trigger and its exact 250bp / 50-20-20-10 version predicates.
+- Exact code/test SHA `624d641f21d5ea4a65a86c32bfca75269d16809b`: CircleCI `ci/circleci: verify` **success**, including isolated local D1 replay/smoke.
+- Historical 1% ledger rows remain unchanged as audit evidence; no retroactive ledger posting or collection has occurred.
