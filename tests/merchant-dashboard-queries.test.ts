@@ -35,6 +35,10 @@ test("merchant dashboard projection scopes all four read queries and separates f
   expect(statements[0]).toContain("o.merchant_id=p.owner_id AND o.canonical_product_id=p.canonical_product_id AND o.status='fulfilled'");
   expect(statements[0]).toContain("CASE WHEN p.canonical_product_id IS NOT NULL");
   expect(statements[1]).toContain("orders.merchant_id=?");
+  expect(statements[1]).toContain("orders.customer_name");
+  expect(statements[1]).not.toContain("orders.*");
+  expect(statements[1]).not.toContain("customer_phone");
+  expect(statements[1]).not.toContain("delivery_address");
   expect(statements[2]).toContain("products.owner_id=?");
   expect(statements[3]).toContain("GROUP BY currency,currency_minor_digits");
   expect(statements[2]).not.toContain("salesMinor");
@@ -164,6 +168,9 @@ test("SQLite merchant dashboard executes owner-scoped product, order and currenc
     });
     expect(result.orders).toHaveLength(2);
     expect(result.orders.every((order) => order.merchant_id === "merchant-1")).toBe(true);
+    expect(result.orders.every((order) =>
+      !("customer_phone" in order) && !("delivery_address" in order)
+    )).toBe(true);
     expect(result.stats).toEqual({
       products: 1,
       orders: 2,
