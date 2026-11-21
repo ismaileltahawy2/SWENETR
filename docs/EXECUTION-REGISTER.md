@@ -1754,6 +1754,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 ## Current server-export surface refresh — 2026-11-21
 
+
+## Architecture decision index — 2026-11-21
+
+- Added `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` to distinguish owner-approved decisions, designed baselines requiring owner review, open decisions, superseded history and blocked/not-authorized work.
+- The index preserves the 2026-10-01 founding milestone, current 2.5% gross-sale commission and 50/20/20/10 split, separate ledger families, TAHAWY restrictions and no-public-release guard as recorded decisions; it does not activate financial or release capabilities.
+- Multi-business membership, supplier operating model, multi-seller orders, Route/Fulfillment aggregate boundary, retention periods and in-flight revocation policy remain explicit open decisions. No implementation is to infer these.
+
 - Current documentation-branch `src/lib/api/commerce.functions.ts` blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303` contains 46 `createServerFn` exports, versus the historical 38-export source blob recorded in the November 18 static maps.
 - The eight additional handlers and their first-pass principal/write/read/test/UI classifications are recorded in the refreshed addenda to the 38-export actor-authorization and direct-SQL/delegated-write maps.
 - Reviewer APIs for canonical identity duplicate handling exist in the backend source, but no consumer was found in the inspected `developer.tsx` or `dashboard.tsx`; reviewer UI journey remains open.
