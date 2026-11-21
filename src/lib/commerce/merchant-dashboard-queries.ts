@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { aggregateCurrencyMinorTotals, type CurrencyMinorSourceRow } from "./exact-minor-totals";
+import { CurrencyMinorTotalAccumulator, type CurrencyMinorSourceRow } from "./exact-minor-totals";
 
 export type MerchantDashboardProduct = {
   id: string;
@@ -138,7 +138,7 @@ export async function getMerchantDashboardReadModel(
   if (!Number.isSafeInteger(maxRowId) || maxRowId < 0) {
     throw new Error("Invalid merchant dashboard order rowid ceiling");
   }
-  const salesSourceRows: CurrencyMinorSourceRow[] = [];
+  const salesAccumulator = new CurrencyMinorTotalAccumulator();
   const pageSize = 500;
   let afterRowId = 0;
   while (afterRowId < maxRowId) {
@@ -156,17 +156,15 @@ export async function getMerchantDashboardReadModel(
     }>();
     const pageRows = page.results ?? [];
     if (pageRows.length === 0) break;
-    for (const row of pageRows) {
-      salesSourceRows.push({
-        currency: row.currency,
-        currency_minor_digits: row.currency_minor_digits,
-        amount_minor_text: row.amount_minor_text,
-      });
-    }
+    salesAccumulator.addRows(pageRows.map((row) => ({
+      currency: row.currency,
+      currency_minor_digits: row.currency_minor_digits,
+      amount_minor_text: row.amount_minor_text,
+    })));
     afterRowId = pageRows[pageRows.length - 1].source_rowid;
     if (pageRows.length < pageSize) break;
   }
-  const salesByCurrency = aggregateCurrencyMinorTotals(salesSourceRows).map((total) => ({
+  const salesByCurrency = salesAccumulator.totals().map((total) => ({
     currency: total.currency,
     currency_minor_digits: total.currency_minor_digits,
     salesMinorExact: total.amount_minor_exact,
