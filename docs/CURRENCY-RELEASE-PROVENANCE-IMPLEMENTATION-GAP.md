@@ -239,3 +239,12 @@ The project conversation supplied `list-one.xml`. The exact uploaded bytes were 
 This closes the narrow gap of having no locally available XML artifact to inspect. It does **not** establish that the uploaded file is byte-identical to the SIX-hosted List One, since no independently authenticated official response, checksum, or chain-of-custody evidence accompanied it. Provenance must be recorded as user-supplied. The failed direct DNS retrieval remains true for the earlier environment attempt.
 
 No rights are inferred from possession of the file. Written dataset-specific permission for redistribution, commercial embedding and digital integration remains outstanding. Keep the currency-definition release gate closed; do not create a production registry seed or claim verified official-source provenance. No schema, code, runtime precision, financial record, or deployment changed.
+
+
+## 2026-11-21 — owner authorization and exact raw artifact committed
+
+The project owner explicitly instructed repository inclusion of the raw List One XML, accepted legal responsibility, and stated that the file was downloaded from the specialist official site, was freely available, and may be republished and commercially integrated under applicable intellectual-property law. Record this as the owner's authorization and responsibility statement, not as an independent legal conclusion.
+
+Committed exact source bytes at `data/reference/iso-4217/list-one.xml` (47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 `1b8df1bec436592b955286d4e39c72518be9e444`; embedded publication date `2026-09-17`). The Git blob SHA-1 matches a recomputation over the original uploaded bytes, confirming byte-for-byte preservation. This closes the project artifact-availability and exact-byte-preservation gaps for the supplied snapshot. It does not independently authenticate the acquisition channel; the official-site provenance is recorded as owner-attested.
+
+The previous project-level no-vendoring disposition is superseded by this explicit owner authorization. Registry release, seed, migration, and runtime activation remain separate technical gates; no production registry or financial behavior changed in this commit.
