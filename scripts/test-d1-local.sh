@@ -1188,3 +1188,93 @@ for TRIGGER in trg_association_reward_tahawy_aggregate_pool_cap trg_budget_surpl
     }
   done
 done
+
+
+# 0266–0268 Association eligibility and identity-review guards: verify the
+# effective D1 catalog after the complete lexical migration replay. The Bun
+# SQLite tests cover behavior; these checks catch missing/stale D1 trigger bodies.
+for TRIGGER in \
+  trg_association_pool_reward_positive_stock_insert \
+  trg_association_reward_tahawy_positive_stock_insert; do
+  ASSOCIATION_STOCK_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ASSOCIATION_STOCK_GUARD_SQL"
+  for REQUIRED_SQL in 'p.owner_id=NEW.merchant_id' 'p.stock>0'; do
+    printf '%s' "$ASSOCIATION_STOCK_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: Association stock guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
+for TRIGGER in \
+  trg_association_pool_reward_verified_timestamp_insert \
+  trg_association_reward_tahawy_verified_timestamp_insert; do
+  ASSOCIATION_IDENTITY_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ASSOCIATION_IDENTITY_GUARD_SQL"
+  for REQUIRED_SQL in \
+    "m.status='active'" \
+    'p.canonical_product_id=o.canonical_product_id' \
+    "p.status='active'" \
+    'p.deleted_at IS NULL' \
+    'p.stock>0' \
+    "c.verification_status='verified'" \
+    'c.verified_at IS NOT NULL' \
+    'length(trim(c.verified_at))>0' \
+    "o.status='fulfilled'" \
+    'o.merchant_id<>NEW.merchant_id' \
+    "completed.status='fulfilled'" \
+    '>=3'; do
+    printf '%s' "$ASSOCIATION_IDENTITY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: Association identity guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
+ASSOCIATION_MINOR_AMOUNT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_pool_reward_positive_amount_insert';")"
+printf '%s\\n' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL"
+for REQUIRED_SQL in 'NEW.amount_minor<=0' 'Association minor-unit reward must be positive'; do
+  printf '%s' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: Association positive minor-unit amount guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ASSOCIATION_REVIEW_HOLD_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('association_tahawy_review_holds');")"
+printf '%s\\n' "$ASSOCIATION_REVIEW_HOLD_COLUMNS"
+for REQUIRED_COLUMN in allocation_id order_id canonical_product_id amount_tahawy currency rule_version identity_verification_status identity_verified_at reason status idempotency_key; do
+  printf '%s' "$ASSOCIATION_REVIEW_HOLD_COLUMNS" | grep -Fq "$REQUIRED_COLUMN" || {
+    echo "D1 smoke check failed: Association TAHAWY review-hold table is missing $REQUIRED_COLUMN" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_association_tahawy_review_hold_insert_guard \
+  trg_association_tahawy_review_hold_immutable \
+  trg_association_tahawy_review_hold_no_delete \
+  trg_association_pool_reward_no_review_hold \
+  trg_association_tahawy_reward_no_review_hold \
+  trg_association_tahawy_surplus_no_review_hold; do
+  ASSOCIATION_REVIEW_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ASSOCIATION_REVIEW_TRIGGER_SQL"
+  printf '%s' "$ASSOCIATION_REVIEW_TRIGGER_SQL" | grep -Fq 'association_tahawy_review_holds' || {
+    echo "D1 smoke check failed: Association review-hold guard $TRIGGER is missing its evidence-table binding" >&2
+    exit 1
+  }
+done
+
+ASSOCIATION_REVIEW_INSERT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_tahawy_review_hold_insert_guard';")"
+for REQUIRED_SQL in \
+  'a.association_share_tahawy=NEW.amount_tahawy' \
+  "o.status='fulfilled'" \
+  "NEW.reason='canonical_identity_needs_review'" \
+  'length(trim(c.verified_at))=0' \
+  'association_reward_tahawy' \
+  'association_pool_rewards' \
+  'budget_surplus_tahawy_entries'; do
+  printf '%s' "$ASSOCIATION_REVIEW_INSERT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: Association review-hold insert guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
