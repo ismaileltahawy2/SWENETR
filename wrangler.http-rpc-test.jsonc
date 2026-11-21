@@ -20,6 +20,7 @@
     }
   ],
   "vars": {
-    "SWENETR_OWNER_USER_ID": "rpc-owner-policy"
+    "SWENETR_OWNER_USER_ID": "rpc-owner-policy",
+    "SWENETR_COMMISSION_LAUNCH_ENABLED": "true"
   }
 }
