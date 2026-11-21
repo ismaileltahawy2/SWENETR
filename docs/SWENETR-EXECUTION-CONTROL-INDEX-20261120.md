@@ -575,3 +575,17 @@ Implemented on the isolated control branch:
 - Added a regression contract test proving the count uses the current restock epoch and binds the source epoch read from the primary session.
 
 **Verification boundary:** code and regression test are committed; Bun tests and full CI for these latest commits have not yet been confirmed. No stock, order, route, commission, reward or wallet data was changed. This enables a fresh three-route window only when the existing restock-epoch mechanism advances; it does not weaken the three-prior-sales, exact-identity, in-stock receiver or three-route-per-epoch requirements.
+
+
+## 51. Historical route lineage no longer blocks a renewed source restock epoch — 2026-11-21
+
+A second lifecycle defect remained after scoping the three-route counter: the initial-chain guard rejected any product that had ever appeared as a root, source, or receiving product in any historical route chain. Consequently, a merchant could restock and later qualify again, but could still be blocked forever by the old lineage record.
+
+Implemented on the isolated control branch:
+- Replaced the all-history lineage lookup with a source-hop lookup scoped to the product's current `source_restock_epoch`.
+- Historical source/receiver participation remains immutable and auditable.
+- A product may begin a new route chain after its verified restock epoch advances; a second parallel chain in the same source epoch remains blocked.
+- Added a regression contract asserting the guard is tied to the current source epoch and does not reject solely because the product was a historical root or receiver.
+- Corrected the previous route-limit regression's endpoint boundary string so the test isolates the intended server handler rather than scanning the remainder of the source file.
+
+**Verification boundary:** changes are committed; CI for the latest two commits is pending at the time of this note. The prior commit `1481e7b` had a successful CircleCI check. No production inventory, route history, orders, commissions or wallet balances were changed. New eligibility still requires the source product to be active, out of stock, verified, exactly identified and backed by at least three fulfilled sales; the receiver must remain a different eligible merchant with matching identity, available stock and three prior fulfilled sales.
