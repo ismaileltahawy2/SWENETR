@@ -314,3 +314,15 @@ The owner approved the second option: **complete an otherwise valid sale even wh
 - Source work: migration 0251 captures unverified V2 fulfillment evidence; migration 0252 and the V2 writer/read-back/audit path account for the vertical hold independently from horizontal settlement. Tests are authored but not executed; CircleCI remains pending and GitHub Actions currently fails before job steps. V3 remains gated.
 
 This section supersedes the unresolved held/non-verified ancestry question in section 16. The separate horizontal minor-unit residual question in section 16 remains unchanged.
+
+
+## 9. Commission rate activation clarification — 2026-11-21
+
+The owner clarified that the 1%→2.5% change is a **rate-only policy replacement for launch**, not a retroactive financial operation.
+
+- The rate for qualifying ordinary sales after explicit SWENETR launch is 2.5% of gross sale value, not profit.
+- No qualifying sales/completed transactions have occurred and no commission has been collected. No historical restatement, correction entry, buyer/project receivable, reserve, backdated entitlement, or price difference is due or authorized.
+- Do not add a commission to merchant-listed prices or charge a buyer/project before launch. The buyer-pays-separate-commission choice remains dormant until the approved checkout is activated after launch.
+- This clarification does **not** change the order, commission, referral, Association, reserve, TAHAWY, or ledger architecture. It changes only the rate used by the existing approved future commission calculation.
+- The referral-pool/component conflict documented in sections 2, 6, 7 and 8 remains a separate unresolved policy issue. This rate-only update does not resolve it, reallocate percentages, or authorize a new allocation model. Preserve existing snapshots and fail-closed gates until that issue is separately reconciled.
+- Historical 1% implementation notes remain historical evidence only; they are not current calculation instructions.
