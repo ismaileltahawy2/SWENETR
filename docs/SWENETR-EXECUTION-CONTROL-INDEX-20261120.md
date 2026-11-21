@@ -1617,3 +1617,10 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - CircleCI `ci/circleci: verify` reports **success** at 2026-11-21T04:54:17Z on that exact SHA. It includes offline List One XML validation, deterministic review-manifest artifact generation, Python validator regression tests, Bun active/historical currency resolver tests (including same-code/same-exponent/different-release grouping and historical supersession), full Bun tests, lint, typecheck and configured local migration/build checks.
 - No hosted D1 execution, production registry storage/seed/activation, additional currency enablement, historical backfill, FX settlement, TAHAWY cash settlement, payout, merge or deployment.
 - PR #77 remains open, draft and unmerged.
+
+
+## 64. Exact current HEAD CI confirmation — 2026-11-21
+
+- Commit `930dca60ef431ffbd981624a4d3ffb4353d9f705` reports `ci/circleci: verify = success` at 2026-11-21T04:54:44Z.
+- This exact commit includes all current List One artifact, validator, review-manifest, Python regression, immutable-release resolver, historical resolver, resolver tests and documentation updates.
+- PR #77 remains open, draft and unmerged. No production registry seed/activation, hosted D1 deployment, merge or public launch.
