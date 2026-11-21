@@ -311,3 +311,13 @@ This document began as a design-only schema contract. Its current status is supe
 - V3 preparation and held settlement evidence do not release reserves or pay beneficiaries. No live currency or SWENETR units are moved.
 
 Do not use the earlier design-only statements in this file as a current inventory of missing tables or writers. Use the acceptance matrix and live fulfillment integration audit for current implementation/test status. Hosted Cloudflare D1 isolation/concurrency and deployed Worker configuration remain unverified; V3 remains non-live.
+
+
+## Exact-head implementation verification — 2026-11-21
+
+- Exact code/test head `507fc63f6e55cbdcd3cbac9e4feed1d060493452` passed CircleCI `ci/circleci: verify`.
+- The exact head includes the V3 plan/persistence writer, owner preparation boundary, V3 fulfillment branch, replay readers, and V3 migration/test files present in the active branch tree.
+- The local HTTP-RPC harness at that head exercises the opt-in V3 path, checks source-pool conservation and V2/V3 ledger isolation, and verifies that the V3 branch remains gated by the test-only local configuration. The tracked production/default configurations remain off.
+- This verifies the repository's Bun suite, local Wrangler D1 migration smoke suite, Worker build, and local Worker RPC harness on that exact head. It does not verify hosted D1 concurrency/isolation, a deployed Worker binding, production feature activation, reserve release, cash payout, or SWENETR issuance.
+- **Status:** CODE / LOCAL TESTS CI-VERIFIED; V3 REMAINS OPT-IN AND NON-LIVE. No production financial state or configuration was changed.
+- **CircleCI job:** https://app.circleci.com/workflow/97ac66a6-f769-46e4-b0f5-8d1286f61bdc/job/bacaaf2d-e15f-4abe-b23e-3540a8a805b3
