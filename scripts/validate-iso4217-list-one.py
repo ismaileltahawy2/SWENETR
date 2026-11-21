@@ -67,13 +67,17 @@ def main() -> int:
         fail("unexpected element inside CcyTbl")
 
     rows = []
-    definitions: dict[str, set[tuple[str, str, bool]]] = defaultdict(set)
+    definitions: dict[str, set[tuple[str, str, str, bool]]] = defaultdict(set)
+    numeric_to_codes: dict[str, set[str]] = defaultdict(set)
     candidate_codes: set[str] = set()
     excluded_counts: dict[str, int] = defaultdict(int)
 
     for index, entry in enumerate(table, start=1):
         fields: dict[str, str] = {}
+        allowed_fields = {"CtryNm", "CcyNm", "Ccy", "CcyNbr", "CcyMnrUnts"}
         for child in entry:
+            if child.tag not in allowed_fields:
+                fail(f"row {index} contains unexpected field {child.tag}")
             if child.tag in fields:
                 fail(f"row {index} repeats field {child.tag}")
             fields[child.tag] = (child.text or "").strip()
@@ -84,7 +88,11 @@ def main() -> int:
         code = fields.get("Ccy", "")
         numeric = fields.get("CcyNbr", "")
         minor_units = fields.get("CcyMnrUnts", "")
+        if currency_name_element is not None and set(currency_name_element.attrib) - {"IsFund"}:
+            fail(f"row {index} contains an unexpected CcyNm attribute")
         is_fund = currency_name_element is not None and currency_name_element.attrib.get("IsFund") == "true"
+        if currency_name_element is not None and currency_name_element.attrib.get("IsFund") not in (None, "true"):
+            fail(f"row {index} has an unsupported IsFund value")
 
         if not country:
             fail(f"row {index} has no country/territory name")
@@ -93,9 +101,13 @@ def main() -> int:
         if code:
             if not CURRENCY_CODE.fullmatch(code):
                 fail(f"row {index} has malformed currency code {code!r}")
-            definitions[code].add((numeric, minor_units, is_fund))
+            if not currency_name:
+                fail(f"row {index} has a currency code but no currency name")
+            definitions[code].add((currency_name, numeric, minor_units, is_fund))
         if numeric and not NUMERIC_CODE.fullmatch(numeric):
             fail(f"row {index} has malformed numeric code {numeric!r}")
+        if numeric and code:
+            numeric_to_codes[numeric].add(code)
         if minor_units and minor_units != "N.A." and not re.fullmatch(r"\d+", minor_units):
             fail(f"row {index} has malformed minor-unit value {minor_units!r}")
 
@@ -138,6 +150,13 @@ def main() -> int:
     }
     if conflicts:
         fail("conflicting definitions for a repeated currency code: " + json.dumps(conflicts, ensure_ascii=False))
+    numeric_conflicts = {
+        numeric: sorted(codes)
+        for numeric, codes in numeric_to_codes.items()
+        if len(codes) > 1
+    }
+    if numeric_conflicts:
+        fail("one numeric code maps to multiple alphabetic codes: " + json.dumps(numeric_conflicts))
 
     egp_rows = [row for row in rows if row["currency_code"] == "EGP"]
     if len(egp_rows) != 1 or egp_rows[0]["numeric_code"] != "818" or egp_rows[0]["minor_units"] != "2":
