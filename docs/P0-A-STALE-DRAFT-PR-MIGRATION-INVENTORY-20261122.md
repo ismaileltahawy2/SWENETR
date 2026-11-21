@@ -71,3 +71,39 @@ PR #37 is documentation-only and its active-branch document has since grown beyo
 - PR #77 → #78 is a newer isolated architecture/finance stack; PR #81 targets `main`. None is automatically part of `fix/commission-reserve-terminal-states`.
 - Do not merge or rebase these stacks into the working branch merely to make branch counts converge. First reconcile their base commits, file overlap, migration ordering and owner-approved policy dependencies.
 - The current commission rule remains 2.5% of gross sale value. This review makes no commission, historical order snapshot, reserve, payout or production-policy change.
+
+## PR #77 / #78 dependency and migration reconciliation — 2026-11-22
+
+### Exact-head CI observations
+- PR #77 head `2791095be13d2f94994018b1346568a402388fed`: CircleCI `ci/circleci: verify` = **success**.
+- PR #78 head `ec21994d98d46d41bee28e0307a76e7c0fbe1428`: CircleCI `ci/circleci: verify` = **success**.
+- PR #76 head `ae23c314d8c64e82fe089fff0dd3b480ca22121f`, which is PR #77's base branch/head: CircleCI `ci/circleci: verify` = **failure**. PR #77's own green check does not erase the base-stack failure or establish that the whole dependency stack is mergeable.
+- The active branch's inventory update commit `41b89d0a73af37f619ffb7626b036e91eeb7edc8` also reached CircleCI **success** on its exact SHA.
+
+### PR #77 and PR #78 are divergent, overlapping branches
+- PR #77 head and PR #78 head have common merge base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`; they are not ancestor/descendant of one another.
+- Relative to that merge base, the PR #77 line has 1,143 commits and the PR #78 line has 155 commits. The current heads are divergent.
+- Five changed paths overlap: `docs/ARCHITECTURE-EXECUTION-ORDER.md`, `docs/EXECUTION-REGISTER.md`, `scripts/test-d1-local.sh`, `src/lib/api/commerce.functions.ts`, and `src/routes/dashboard.tsx`.
+- The versions of `src/lib/api/commerce.functions.ts` and `src/routes/dashboard.tsx` differ materially. PR #78's copies are based on the older common ancestor and do not contain the later PR #77 changes. This is a real integration/reconciliation requirement, not proof that either isolated head is defective.
+- Disposition: keep both drafts unmerged. A future integration must replay/reconcile the #78 feature against the current #77 source, resolve all five overlaps, preserve the #77 identity/admission and financial read-model changes, then rerun exact-head CI on the resulting candidate. Do not bulk-copy files or merge the stale #78 branch as-is.
+
+### Migration inventory delta and prefix collisions
+- PR #77 exact-head tree contains **241** numbered SQL migrations. PR #78 exact-head tree contains **217**.
+- PR #78 contains migrations `0209_budget_surplus_linked_correction_ledger.sql` and `0210_ai_service_principal_delegation_foundation.sql`; these two files are absent from PR #77's current tree. PR #77 instead contains migrations `0211` through `0235` (with gaps in that range). This makes the migration sequence and intended dependency chain a required explicit integration check.
+- PR #77 adds two new duplicate-prefix groups:
+  - `0221_canonical_identity_duplicate_financial_impact_inventory.sql` and `0221_stockout_route_chain_membership_restock_epochs.sql`
+  - `0222_confirmed_duplicate_association_financial_hold.sql` and `0222_stockout_route_attempts_scoped_to_restock_epoch.sql`
+- The branch's migration-order contract test compares lexical SQLite fixture order to Wrangler's numeric-prefix-plus-lexical-tie order. That protects ordering equivalence, but it does not by itself prove semantic independence, foreign-key readiness, trigger composition or full D1 replay success for each newly paired migration.
+- The earlier duplicate-prefix groups remain present. Do not renumber historical migrations. The two new groups require a targeted DDL interaction review and exact full-chain D1 evidence before integration.
+
+### Budget Surplus correction boundary — PR #78
+- Exact-head CircleCI is green, but this is not authorization to use the correction workflow on live entries.
+- The SQL guards enforce source matching, independent approver/requester, separate executor, and separate auditor. The server workflow additionally checks the configured owner identity for approval and configured executor identity for execution.
+- The draft itself states that public execution/audit RPCs remain fail-closed pending an authenticated accounting service principal and persisted revocable delegation. Keep that boundary intact. No actual Budget Surplus entry is to be corrected, offset or transferred.
+- Before any activation: reconcile the service-principal foundation with the current #77 branch, prove owner-only credential issuance/revocation and mission/requester binding, and bind executor/auditor operations to separately authenticated principals with revocation/expiry and lost-ack tests.
+
+### Current disposition
+- PR #77: isolated architecture/identity workstream; exact-head CI success; base PR #76 still failing; migration semantic review remains open.
+- PR #78: isolated finance/identity workstream; exact-head CI success; divergent and overlapping with #77; execution remains deliberately disabled.
+- PR #81: separate stockout rebuild test-provenance gate remains open as recorded above.
+- No PR was merged, closed, retargeted, rebased or cherry-picked. No production schema/data, commission policy, ledger, reserve, payout, deployment or public release was changed.
