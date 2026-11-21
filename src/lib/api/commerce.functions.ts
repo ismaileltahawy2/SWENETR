@@ -2488,17 +2488,17 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     }
 
     if (!data.routeChainId) {
+      // A product may start a new route chain after its own verified
+      // restock epoch advances. Only a source hop from the current epoch
+      // blocks a parallel chain; historical source/receiver participation
+      // must remain auditable without permanently disabling future eligibility.
       const existingLineage = await db.prepare(
-        `SELECT ch.id
-         FROM stockout_route_chains ch
-         WHERE ch.root_product_id=?
-            OR EXISTS (
-              SELECT 1 FROM stockout_route_hops h
-              WHERE h.chain_id=ch.id
-                AND (h.source_product_id=? OR h.receiving_product_id=?)
-            )
+        `SELECT h.chain_id AS id
+         FROM stockout_route_hops h
+         WHERE h.source_product_id=?
+           AND h.source_restock_epoch=?
          LIMIT 1`,
-      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      ).bind(origin.id,origin.source_restock_epoch).first<{id:string}>();
       if (existingLineage) {
         return { ok: false as const, message: "هذا المنتج مرتبط بالفعل بسلسلة إحالة موثقة. يجب متابعة السلسلة نفسها من آخر تاجر مستقبِل؛ لا يمكن بدء مسار بديل أو تغيير المسار الأصلي." };
       }
