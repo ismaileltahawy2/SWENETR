@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockoutRouteJourney, getPublicStats, listPublicMerchants, getCommissionLaunchStatus } from "@/lib/api/commerce.functions";
+import { listProducts, listPublicMerchants, getCommissionLaunchStatus } from "@/lib/api/product.functions";
+import { listPublicStockoutRouteOptions, startStockoutRouteJourney } from "@/lib/api/route.functions";
+import { placeOrder } from "@/lib/api/order.functions";
+import { getPublicStats } from "@/lib/api/public-stats.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
