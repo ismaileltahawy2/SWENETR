@@ -123,3 +123,10 @@ The following test-source coverage was confirmed by reading the current document
 | Process disposition | `tests/canonical-identity-duplicate-disposition.test.ts` | Latest adjudication scope, independent active disposition reviewer, confirmed-duplicate requirement for separate migration, append-only evidence, no commerce-history mutation, ambiguous acknowledgement readback and one disposition per adjudication |
 
 These tests provide meaningful authored coverage for the new endpoint/migration family. They do not prove the tests ran on a specific SHA, a clean D1 replay, Worker/RPC transport, generated route reachability, or a complete reviewer UI journey. The exact current PR #77 CI check remains the authoritative repository workflow evidence for its exact HEAD only.
+
+
+### Duplicate-review hold semantics — source/test cross-check
+
+The source and test cross-check confirms that `canonical_product_identity_listing_admission` blocks a canonical identity when a duplicate candidate has no adjudication yet, or when the latest outcome is `duplicate_confirmed` or `insufficient_evidence`. A latest `not_duplicate` adjudication removes that hold. The same admission view is consumed by the new-listing/reassignment triggers and by the stockout-route insert triggers. Existing listings, orders, route history and financial snapshots are not automatically rewritten.
+
+The test `tests/canonical-identity-confirmed-duplicate-listing-hold.test.ts` explicitly labels the route behavior as an unresolved-review hold. However, the comments and abort messages in migration 0220 say “confirmed duplicate hold” even though its predicate also blocks unadjudicated and insufficient-evidence cases. This is a wording/operational-diagnostic mismatch, not evidence that the hold predicate is weaker. Preserve the existing migration; if the message is changed, do so only with a forward migration and regression test, not by rewriting 0220.
