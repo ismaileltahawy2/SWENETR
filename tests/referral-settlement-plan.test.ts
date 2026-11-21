@@ -11,6 +11,7 @@ test("settlement plan conserves tree and transaction pools and books equal-share
       { merchantId: "merchant-b", rootToLeafUserIds: ["seller-root"] },
       { merchantId: "merchant-c", rootToLeafUserIds: [] },
     ],
+    verifiedVerticalMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
     verifiedEligibleMerchantIds: ["merchant-c", "merchant-a", "merchant-b"],
   });
 
@@ -47,7 +48,8 @@ test("missing verified beneficiaries send each component to the same truthful su
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
     verifiedMerchantAncestries: [],
-    verifiedEligibleMerchantIds: [],
+    verifiedVerticalMerchantIds: [],
+        verifiedEligibleMerchantIds: [],
   });
 
   expect(plan.customerTreeRewards).toEqual([]);
@@ -74,6 +76,7 @@ test("an exhausted horizontal cohort redirects only the transaction pool to Budg
     }],
     // The route remains auditable, but all source merchants have consumed
     // their three entitlements for this restock epoch.
+    verifiedVerticalMerchantIds: ["seller-merchant"],
     verifiedEligibleMerchantIds: [],
   });
 
@@ -100,6 +103,7 @@ test("tree attribution failure and transaction fractional remainder stay separat
       { merchantId: "merchant-b", rootToLeafUserIds: [] },
       { merchantId: "merchant-c", rootToLeafUserIds: [] },
     ],
+    verifiedVerticalMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
   });
 
@@ -116,6 +120,7 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
     verifiedMerchantAncestries: [{ merchantId: "merchant-a", rootToLeafUserIds: [] }],
+    verifiedVerticalMerchantIds: ["merchant-a"],
     verifiedEligibleMerchantIds: ["merchant-a"],
   };
 
@@ -123,7 +128,8 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
     .toThrow(/subcomponents must exactly equal/);
   expect(() => buildReferralSettlementPlan({ ...base, referralTreeShareMinor: Number.MAX_SAFE_INTEGER }))
     .toThrow(/subcomponents must exactly equal|non-negative safe integer/);
-  expect(() => buildReferralSettlementPlan({ ...base, verifiedEligibleMerchantIds: ["merchant-a", "merchant-a"] }))
+  expect(() => buildReferralSettlementPlan({ ...base, verifiedVerticalMerchantIds: [],
+    verifiedEligibleMerchantIds: ["merchant-a", "merchant-a"] }))
     .toThrow(/participant ids must be distinct/);
   expect(() => buildReferralSettlementPlan({
     ...base,
@@ -138,6 +144,7 @@ test("settlement planner supports all 53 persisted beneficiary positions without
     referralTreeShareMinor: Number.MAX_SAFE_INTEGER,
     transactionReferralShareMinor: 0,
     verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ancestry }],
+    verifiedVerticalMerchantIds: ["seller-merchant"],
     verifiedEligibleMerchantIds: ["seller-merchant"],
   });
   const rewards = plan.merchantTreePaths[0].rewards;
@@ -155,6 +162,7 @@ test("settlement planner rejects ancestry beyond the persisted 53-position depth
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
     verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ancestry }],
+    verifiedVerticalMerchantIds: ["seller-merchant"],
     verifiedEligibleMerchantIds: [],
   })).toThrow("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
 });
@@ -169,6 +177,7 @@ test("settlement planner conserves small aggregate referral pools across missing
           referralTreeShareMinor: treePool,
           transactionReferralShareMinor: transactionPool,
           verifiedMerchantAncestries: Array.from({ length: merchantCount }, (_, index) => ({ merchantId: `merchant-${index}`, rootToLeafUserIds: [`seller-ancestor-${index}`] })),
+          verifiedVerticalMerchantIds: Array.from({ length: merchantCount }, (_, index) => `merchant-${index}`),
           verifiedEligibleMerchantIds: Array.from({ length: merchantCount }, (_, index) => `merchant-${index}`),
         });
 
@@ -191,6 +200,7 @@ test("transaction-referral equal split excludes the final executing merchant", (
       { merchantId: "origin-merchant", rootToLeafUserIds: [] },
       { merchantId: "receiving-a", rootToLeafUserIds: [] },
     ],
+    verifiedVerticalMerchantIds: [],
     verifiedEligibleMerchantIds: ["origin-merchant", "receiving-a"],
   });
 
@@ -208,6 +218,7 @@ test("no eligible merchant ancestry sends the vertical pool to surplus with no c
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
     verifiedMerchantAncestries: [],
+    verifiedVerticalMerchantIds: [],
     verifiedEligibleMerchantIds: [],
   });
   expect(plan.customerTreeShareMinor).toBe(0);
@@ -227,6 +238,7 @@ test("seller-only ancestry receives the full vertical 20% pool", () => {
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
     verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ["seller-root", "seller-leaf"] }],
+    verifiedVerticalMerchantIds: ["seller-merchant"],
     verifiedEligibleMerchantIds: ["seller-merchant"],
   });
   expect(plan.customerTreeShareMinor).toBe(0);
@@ -243,6 +255,7 @@ test("both absent ancestries send the entire vertical 20% to no-attribution surp
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
     verifiedMerchantAncestries: [],
+    verifiedVerticalMerchantIds: [],
     verifiedEligibleMerchantIds: [],
   });
   expect(plan.customerTreeShareMinor).toBe(0);
@@ -260,6 +273,7 @@ test("customer ancestry cannot dilute the merchant-only vertical pool", () => {
     referralTreeShareMinor: 21,
     transactionReferralShareMinor: 0,
     verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ["seller"] }],
+    verifiedVerticalMerchantIds: ["seller-merchant"],
     verifiedEligibleMerchantIds: ["seller-merchant"],
   });
   expect(plan.customerTreeShareMinor).toBe(0);
@@ -282,6 +296,7 @@ test("seller-side 20% fallback is split equally across active merchant ancestrie
       { merchantId: "merchant-b", rootToLeafUserIds: [] },
       { merchantId: "merchant-c", rootToLeafUserIds: ["c-root"] },
     ],
+    verifiedVerticalMerchantIds: ["merchant-a", "merchant-b"],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
   });
   expect(plan.merchantTreePaths.map((path) => [path.merchantId, path.shareMinor])).toEqual([
@@ -307,6 +322,7 @@ test("the same referrer remains independently attributable across multiple merch
       { merchantId: "merchant-a", rootToLeafUserIds: ["shared-referrer", "a-parent"] },
       { merchantId: "merchant-b", rootToLeafUserIds: ["shared-referrer", "b-parent"] },
     ],
+    verifiedVerticalMerchantIds: ["merchant-a", "merchant-b"],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
   });
 
@@ -362,6 +378,7 @@ test("customer ancestry cannot add a customer path to a merchant referral aggreg
     verifiedMerchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: ["shared-referrer", "merchant-parent"] },
     ],
+    verifiedVerticalMerchantIds: ["merchant-a"],
     verifiedEligibleMerchantIds: ["merchant-a"],
   });
 
