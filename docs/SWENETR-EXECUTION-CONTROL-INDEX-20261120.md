@@ -1545,3 +1545,8 @@ The offline validator now also validates the publication date as a real calendar
 - Corrected the fixture to preserve the validator's EGP singleton assertion while using repeated JPY country rows for the normalization test.
 - Added the unittest discovery command to CircleCI immediately after generating/storing the review manifest.
 - The suite is committed but not yet claimed passed; exact-head CircleCI must finish. No Bun tests, application DB, registry schema, runtime currency writer or financial state were changed by this test addition.
+
+
+## 55. Superseded unsent dataset-rights inquiry draft — 2026-11-21
+
+Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` as an unsent historical draft. The owner's explicit repository/use authorization supersedes it as a prerequisite for retaining or integrating the artifact within SWENETR. Do not send or reopen the same inquiry without a new owner instruction or materially contradictory evidence. This is not an independent legal opinion or a SIX-issued licence. Technical release and activation controls remain separate.
