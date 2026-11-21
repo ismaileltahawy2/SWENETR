@@ -3124,6 +3124,66 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
               'rebuild-allocation','rebuild-chain','rebuild-hop',1)
     `).run();
 
+    db.query(`
+      INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('rebuild-referral-reserve','rebuild-allocation','referral',50,'held_for_review')
+    `).run();
+    db.query(`
+      INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+      VALUES ('rebuild-referral-settlement','rebuild-allocation','rebuild-order',
+              'rebuild-referral-reserve','rebuild-referral-settlement-key','EGP',
+              '{"source":"populated-stockout-rebuild-fixture"}')
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+      VALUES ('rebuild-referral-reclass','rebuild-referral-settlement','rebuild-allocation',
+              'rebuild-referral-reserve','transaction_referral','transaction_referral_reward',
+              'rebuild-horizontal-reward',50,'EGP','rebuild-referral-reclass-key')
+    `).run();
+    const horizontalEligibility = JSON.stringify({
+      horizontalEntitlementRequired: 1,
+      routeParticipants: [{
+        originalMerchantId: "merchant-a",
+        orderId: "rebuild-order",
+        allocationId: "rebuild-allocation",
+        legacyRouteId: "route-1",
+        sourceProductId: "origin-product",
+        canonicalProductId: "canonical-1",
+        sourceRestockEpoch: 0,
+        chainId: "rebuild-chain",
+        hopId: "rebuild-hop",
+        sequenceNo: 1,
+        orderSnapshotId: "rebuild-snapshot",
+        fulfillmentEvidenceId: "rebuild-order-fulfillment",
+      }],
+    });
+    db.query(`
+      INSERT INTO transaction_referral_rewards
+        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+         amount_minor,currency,rule_version,eligibility_snapshot)
+      VALUES ('rebuild-horizontal-reward','rebuild-allocation','rebuild-order',
+              'merchant-a','merchant-b',50,'EGP','transaction-referral-v1',?)
+    `).run(horizontalEligibility);
+    expect(db.query(
+      "SELECT reward_id,allocation_id,order_id,beneficiary_merchant_id,source_product_id,canonical_product_id,restock_epoch,route_id,chain_id,hop_id,order_snapshot_id,fulfillment_evidence_id FROM stockout_horizontal_entitlements WHERE reward_id='rebuild-horizontal-reward'",
+    ).get()).toEqual({
+      reward_id: "rebuild-horizontal-reward",
+      allocation_id: "rebuild-allocation",
+      order_id: "rebuild-order",
+      beneficiary_merchant_id: "merchant-a",
+      source_product_id: "origin-product",
+      canonical_product_id: "canonical-1",
+      restock_epoch: 0,
+      route_id: "route-1",
+      chain_id: "rebuild-chain",
+      hop_id: "rebuild-hop",
+      order_snapshot_id: "rebuild-snapshot",
+      fulfillment_evidence_id: "rebuild-order-fulfillment",
+    });
+
     const before = new Map<string, Array<Record<string, unknown>>>();
     const ddl = new Map<string, string>();
     for (const table of graphTables) {
@@ -3166,6 +3226,55 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
       expect(db.query(`SELECT * FROM "${table}" ORDER BY rowid`).all()).toEqual(before.get(table));
     }
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(db.query(
+      "SELECT reward_id,allocation_id,order_id,beneficiary_merchant_id,source_product_id,canonical_product_id,restock_epoch,route_id,chain_id,hop_id,order_snapshot_id,fulfillment_evidence_id FROM stockout_horizontal_entitlements WHERE reward_id='rebuild-horizontal-reward'",
+    ).get()).toEqual({
+      reward_id: "rebuild-horizontal-reward",
+      allocation_id: "rebuild-allocation",
+      order_id: "rebuild-order",
+      beneficiary_merchant_id: "merchant-a",
+      source_product_id: "origin-product",
+      canonical_product_id: "canonical-1",
+      restock_epoch: 0,
+      route_id: "route-1",
+      chain_id: "rebuild-chain",
+      hop_id: "rebuild-hop",
+      order_snapshot_id: "rebuild-snapshot",
+      fulfillment_evidence_id: "rebuild-order-fulfillment",
+    });
+    const entitlementDeleteGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_horizontal_entitlement_no_delete'",
+    ).get() as { sql: string };
+    db.exec("DROP TRIGGER trg_stockout_horizontal_entitlement_no_delete");
+    db.query("DELETE FROM stockout_horizontal_entitlements WHERE reward_id='rebuild-horizontal-reward'").run();
+    expect(() => db.query(
+      "UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='rebuild-referral-settlement'",
+    ).run()).toThrow(/referral settlement cannot commit without the exact horizontal restock-epoch entitlement/);
+    expect(db.query(
+      "SELECT status FROM commission_referral_settlements WHERE id='rebuild-referral-settlement'",
+    ).get()).toEqual({ status: "preparing" });
+    db.query(`
+      INSERT INTO stockout_horizontal_entitlements
+        (id,reward_id,allocation_id,order_id,beneficiary_merchant_id,
+         source_product_id,canonical_product_id,restock_epoch,route_id,
+         chain_id,hop_id,order_snapshot_id,fulfillment_evidence_id)
+      VALUES ('horizontal-entitlement:rebuild-horizontal-reward','rebuild-horizontal-reward',
+        'rebuild-allocation','rebuild-order','merchant-a','origin-product','canonical-1',0,
+        'route-1','rebuild-chain','rebuild-hop','rebuild-snapshot','rebuild-order-fulfillment')
+    `).run();
+    db.exec(entitlementDeleteGuard.sql);
+    db.query(
+      "UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='rebuild-referral-settlement'",
+    ).run();
+    expect(db.query(
+      "SELECT status FROM commission_referral_settlements WHERE id='rebuild-referral-settlement'",
+    ).get()).toEqual({ status: "committed" });
+    expect(() => db.query(
+      "UPDATE stockout_horizontal_entitlements SET restock_epoch=1 WHERE reward_id='rebuild-horizontal-reward'",
+    ).run()).toThrow(/horizontal referral entitlement evidence is immutable/);
+    expect(() => db.query(
+      "DELETE FROM stockout_horizontal_entitlements WHERE reward_id='rebuild-horizontal-reward'",
+    ).run()).toThrow(/horizontal referral entitlement evidence is append-only/);
     expect(db.query(
       "SELECT chain_id,hop_id FROM stockout_route_legacy_hop_links WHERE route_id='route-1'",
     ).get()).toEqual({ chain_id: "rebuild-chain", hop_id: "rebuild-hop" });
