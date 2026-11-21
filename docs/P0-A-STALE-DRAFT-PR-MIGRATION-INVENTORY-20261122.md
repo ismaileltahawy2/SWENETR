@@ -191,3 +191,7 @@ Compared the numbered migration filenames at the exact heads of PR #75, #77, #78
 - PR #75 is a large workstream (233 numbered migrations at its exact head) and is not a safe independent cherry-pick into the active branch.
 - These are migration namespace conflicts across divergent branches. They do not prove each migration is individually defective, and they do not justify renumbering historical migrations in place. Any future consolidation requires a single ordered migration plan, full SQL dependency review, deterministic lexical replay, duplicate-prefix object/trigger review, and exact-head D1/CI evidence.
 - Disposition: PR #74/#75 remain isolated Draft architecture/AI work; do not merge, rebase, cherry-pick, or combine their migration files into the active branch in bulk. Preserve all branch heads until the owner-approved integration plan is prepared.
+
+### Exact-head verification after the cross-workstream collision audit
+- Commit `a6ec75f5ecf264abc0bf2179de99dae0ae99172d` is the current head of `fix/commission-reserve-terminal-states`.
+- CircleCI `ci/circleci: verify` completed **success** on that exact SHA. This verifies the documentation-only audit update on the active branch; it does not validate the isolated PR #72/#74/#75/#77/#78 feature stacks or resolve their migration collisions.
