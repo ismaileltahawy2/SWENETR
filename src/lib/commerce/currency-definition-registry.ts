@@ -434,3 +434,64 @@ export function resolveActiveCurrencyDefinition(
     sourcePublicationDate: release.sourcePublicationDate,
   };
 }
+
+
+/**
+ * Resolve a definition for a persisted historical source tuple.
+ *
+ * This deliberately ignores the current activation pointer: suspension,
+ * retirement or supersession must not change the interpretation of an
+ * already-created record. The release must have immutable approval evidence,
+ * and the exact release/currency/purpose policy must remain present.
+ */
+export function resolveHistoricalCurrencyDefinition(
+  snapshotValue: unknown,
+  releaseIdValue: unknown,
+  purposeValue: unknown,
+  currencyCodeValue: unknown,
+): ResolvedCurrencyDefinition {
+  const snapshot = assertSnapshot(snapshotValue);
+  assertReleaseId(releaseIdValue);
+  assertPurpose(purposeValue);
+  assertCurrencyCode(currencyCodeValue);
+
+  const releaseId = releaseIdValue;
+  const purpose = purposeValue;
+  const currencyCode = currencyCodeValue;
+  const release = snapshot.releases.find((item) => item.id === releaseId);
+  if (!release) throw new RangeError("persisted currency-definition release is unknown");
+
+  const wasApproved = snapshot.releaseEvents.some(
+    (event) => event.releaseId === releaseId && event.eventType === "review_approved",
+  );
+  if (!wasApproved) throw new RangeError("persisted currency-definition release has no approval evidence");
+
+  const definition = snapshot.definitions.find(
+    (item) => item.releaseId === releaseId && item.currencyCode === currencyCode,
+  );
+  if (!definition || definition.minorDigits === null) {
+    throw new RangeError("persisted currency definition is missing or has no applicable precision");
+  }
+
+  const policy = snapshot.purposePolicies.find(
+    (item) =>
+      item.releaseId === releaseId &&
+      item.currencyCode === currencyCode &&
+      item.purpose === purpose,
+  );
+  if (!policy || policy.eligibility !== "eligible") {
+    throw new RangeError("persisted currency definition was not eligible for the requested purpose");
+  }
+
+  return {
+    state: "verified",
+    currency: definition.currencyCode,
+    numericCode: definition.numericCode,
+    currencyName: definition.currencyName,
+    minorDigits: definition.minorDigits,
+    definitionReleaseId: release.id,
+    purpose,
+    sourceArtifactSha256: release.sourceArtifactSha256,
+    sourcePublicationDate: release.sourcePublicationDate,
+  };
+}
