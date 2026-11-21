@@ -3445,6 +3445,21 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
       fulfillment_evidence_id: "rebuild-order-fulfillment",
     });
 
+    // Capture the external order and financial evidence that the route-graph
+    // rebuild references. These rows are not part of the rebuilt table set, but
+    // must remain byte-for-byte equivalent across the DDL round-trip.
+    const orderBefore = db.query("SELECT * FROM orders WHERE id='rebuild-order'").get();
+    const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id='rebuild-allocation'").get();
+    const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id='rebuild-referral-reserve'").get();
+    const settlementBefore = db.query("SELECT * FROM commission_referral_settlements WHERE id='rebuild-referral-settlement'").get();
+    const reclassificationsBefore = db.query(
+      "SELECT * FROM commission_reserve_reclassifications WHERE settlement_id='rebuild-referral-settlement' ORDER BY id",
+    ).all();
+    const treeRewardBefore = db.query("SELECT * FROM referral_tree_rewards WHERE id='rebuild-tree-reward'").get();
+    const transactionRewardBefore = db.query(
+      "SELECT * FROM transaction_referral_rewards WHERE id='rebuild-horizontal-reward'",
+    ).get();
+
     const before = new Map<string, Array<Record<string, unknown>>>();
     const ddl = new Map<string, string>();
     for (const table of graphTables) {
@@ -3486,6 +3501,17 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
     for (const table of graphTables) {
       expect(db.query(`SELECT * FROM "${table}" ORDER BY rowid`).all()).toEqual(before.get(table));
     }
+    expect(db.query("SELECT * FROM orders WHERE id='rebuild-order'").get()).toEqual(orderBefore);
+    expect(db.query("SELECT * FROM commission_allocations WHERE id='rebuild-allocation'").get()).toEqual(allocationBefore);
+    expect(db.query("SELECT * FROM commission_reserves WHERE id='rebuild-referral-reserve'").get()).toEqual(reserveBefore);
+    expect(db.query("SELECT * FROM commission_referral_settlements WHERE id='rebuild-referral-settlement'").get())
+      .toEqual(settlementBefore);
+    expect(db.query(
+      "SELECT * FROM commission_reserve_reclassifications WHERE settlement_id='rebuild-referral-settlement' ORDER BY id",
+    ).all()).toEqual(reclassificationsBefore);
+    expect(db.query("SELECT * FROM referral_tree_rewards WHERE id='rebuild-tree-reward'").get()).toEqual(treeRewardBefore);
+    expect(db.query("SELECT * FROM transaction_referral_rewards WHERE id='rebuild-horizontal-reward'").get())
+      .toEqual(transactionRewardBefore);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.query(
       "SELECT reward_id,allocation_id,order_id,beneficiary_merchant_id,source_product_id,canonical_product_id,restock_epoch,route_id,chain_id,hop_id,order_snapshot_id,fulfillment_evidence_id FROM stockout_horizontal_entitlements WHERE reward_id='rebuild-horizontal-reward'",
