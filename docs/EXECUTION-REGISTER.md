@@ -1757,6 +1757,16 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 ## Architecture decision index — 2026-11-21
 
+## Canonical identity review workspace — 2026-11-21
+
+- Added `/admin/product-identity-review` with lifecycle inventory, duplicate candidate intake, impact queue, independent adjudication, separate disposition, Association source-evidence inspection and owner-admin reviewer grant/revoke controls.
+- Added `getCanonicalIdentityReviewerRoster`, which exposes only the latest immutable grant/revoke event per reviewer account to the configured owner admin.
+- Linked the workspace from the AI task center and admin approval page.
+- Added `tests/admin-product-identity-review-route.test.ts` for route/API wiring, owner-only UI gates, no merge/financial action surface, idempotency-key retention and bounded evidence labeling.
+- Refreshed the server-export inventory from 46 to 47 declarations; current source blob: `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`.
+- Source files are committed; build, typecheck, tests, generated route tree, browser behavior and D1 integration are not yet verified on this exact source SHA.
+- No product merge, order reassignment, financial correction, reserve movement, payout or deployment was performed.
+
 - Added `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` to distinguish owner-approved decisions, designed baselines requiring owner review, open decisions, superseded history and blocked/not-authorized work.
 - The index preserves the 2026-10-01 founding milestone, current 2.5% gross-sale commission and 50/20/20/10 split, separate ledger families, TAHAWY restrictions and no-public-release guard as recorded decisions; it does not activate financial or release capabilities.
 - Multi-business membership, supplier operating model, multi-seller orders, Route/Fulfillment aggregate boundary, retention periods and in-flight revocation policy remain explicit open decisions. No implementation is to infer these.
