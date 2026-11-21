@@ -696,3 +696,21 @@ Implemented only on PR #78:
 - PR #77 prior execution-index HEAD `64f2b7032a30c709926fcd16ad1abe58fa8a7c02` passed CircleCI; its latest documentation update must be checked independently.
 
 No branch integration, production migration, service execution, correction execution, payout or settlement was performed.
+
+## 58. Delegation scope JSON shape validation — isolated PR #78 — 2026-11-21
+
+The V2 delegation-grant database guard now requires every capability identifier to be non-empty text and every resource scope member to be an object containing non-empty text `type`, `id`, and `tenantId` fields. Resource tenant binding and duplicate-resource rejection remain enforced. Missing JSON properties are rejected explicitly with `IS NOT` checks because SQLite JSON extraction returns NULL for absent properties and a `<>` comparison against NULL does not evaluate true.
+
+Regression coverage attempts:
+- resource object missing `tenantId`;
+- scalar value in the resource array;
+- whitespace-only capability identifier;
+and verifies no grant row is persisted.
+
+Changes remain isolated to PR #78:
+- Migration guard: `014cb99110a9ac55ada4f1eb56b2fcb03234d286`, tightened missing-field handling in `3beb89bd9a4396c457ebdfa274e0221e2e84c6d6`.
+- Regression test: `43c32a3567f54f7db817ebb8ff672b2170ddc41b`.
+- PR #78 documentation: `b33ee1ef5d5c1faaf6b29eae9560a6f1506ede05`.
+- Exact-head CircleCI verification is pending.
+
+No merge, production migration, dispatcher activation, financial execution, payout, or settlement was performed.
