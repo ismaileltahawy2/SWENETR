@@ -48,10 +48,13 @@ export type ReferralSettlementPlanInput = {
    */
   verifiedMerchantAncestries: readonly VerifiedMerchantReferralAncestry[];
   /**
-   * Distinct eligible source/referring merchants from server-verified route
-   * evidence. The terminal executor is excluded unless it also sourced an
-   * earlier eligible hop. This is the first-stage vertical-pool split cohort.
+   * Distinct source/referring merchants in the verified route, regardless of
+   * the separate horizontal entitlement cap. With no route, the fulfilled
+   * seller is the sole vertical subject. The terminal executor is excluded
+   * unless it also sourced an earlier hop.
    */
+  verifiedVerticalMerchantIds: readonly string[];
+  /** Horizontal reward beneficiaries, subject to the three-per-epoch cap. */
   verifiedEligibleMerchantIds: readonly string[];
 };
 
