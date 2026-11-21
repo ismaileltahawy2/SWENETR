@@ -8,6 +8,7 @@ import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "..
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { aggregateBudgetSurplusMinorTotals } from "../commerce/exact-minor-totals";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { isExactMerchantProductCreationReplay } from "../commerce/merchant-product-creation-idempotency";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { assessOrderPlacementReplay, isCompleteOrderAcceptanceReadback, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
@@ -233,23 +234,20 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   // acknowledges the already-created product; it never creates a second listing.
   try {
     const prior = await db.prepare(
-      `SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,
-              p.currency_minor_digits,p.stock,p.canonical_product_id,p.creation_payload_hash,
+      `SELECT p.id,p.owner_id,p.canonical_product_id,p.creation_payload_hash,
               (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
               (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
        FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
     ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
-      id:string;owner_id:string;title:string;description:string;category:string;
-      price_minor:number;currency:string;currency_minor_digits:number;stock:number;
-      canonical_product_id:string|null;creation_payload_hash:string|null;expected_canonical_product_id:string|null;
+      id:string;owner_id:string;canonical_product_id:string|null;creation_payload_hash:string|null;
+      expected_canonical_product_id:string|null;
       identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
     }>();
     if (prior) {
-      const exact = prior.title === data.title && prior.description === data.description
-        && prior.category === data.category && prior.price_minor === priceMinor
-        && prior.currency === "EGP" && prior.currency_minor_digits === currencyMinorDigits
-        && prior.stock === data.stock && prior.creation_payload_hash === creationPayloadHash
-        && prior.canonical_product_id === prior.expected_canonical_product_id;
+      const exact = isExactMerchantProductCreationReplay(prior, {
+        ownerId: user.id,
+        payloadHash: creationPayloadHash,
+      });
       return exact
         ? { ok: true as const, id: prior.id, canonicalProductId: prior.canonical_product_id,
             identityStatus: prior.canonical_product_id ? (prior.identity_verification_status ?? "unverified") : "missing",
@@ -295,39 +293,29 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   }
 
   let product: {
-    id:string;owner_id:string;title:string;description:string;category:string;
-    price_minor:number;currency:string;currency_minor_digits:number;stock:number;
-    canonical_product_id:string|null;expected_canonical_product_id:string|null;
+    id:string;owner_id:string;canonical_product_id:string|null;creation_payload_hash:string|null;
+    expected_canonical_product_id:string|null;
     identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
   } | null;
   try {
     product = await db.prepare(
-      `SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,
-              p.currency_minor_digits,p.stock,p.canonical_product_id,p.creation_payload_hash,
+      `SELECT p.id,p.owner_id,p.canonical_product_id,p.creation_payload_hash,
               (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
               (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
        FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
     ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
-      id:string;owner_id:string;title:string;description:string;category:string;
-      price_minor:number;currency:string;currency_minor_digits:number;stock:number;
-      canonical_product_id:string|null;expected_canonical_product_id:string|null;
+      id:string;owner_id:string;canonical_product_id:string|null;creation_payload_hash:string|null;
+      expected_canonical_product_id:string|null;
       identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
     }>();
   } catch {
     return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. أعد المحاولة بالمفتاح نفسه فقط." };
   }
 
-  const exact = !!product
-    && product.owner_id === user.id
-    && product.title === data.title
-    && product.description === data.description
-    && product.category === data.category
-    && product.price_minor === priceMinor
-    && product.currency === "EGP"
-    && product.currency_minor_digits === currencyMinorDigits
-    && product.stock === data.stock
-    && product.creation_payload_hash === creationPayloadHash
-    && product.canonical_product_id === product.expected_canonical_product_id;
+  const exact = isExactMerchantProductCreationReplay(product, {
+    ownerId: user.id,
+    payloadHash: creationPayloadHash,
+  });
   if (!exact || !product) {
     return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا؛ أعد المحاولة بالمفتاح نفسه فقط بعد مراجعة قائمة المنتجات." };
   }
