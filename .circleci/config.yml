@@ -45,6 +45,15 @@ jobs:
           name: Test ISO 4217 List One validator classification and integrity guards
           command: python3 -m unittest discover -s tests -p 'test_iso4217_list_one_validator.py' -v
       - run:
+          name: Reconcile ISO minor-unit exponents against CLDR 49 display precision (review only)
+          command: python3 scripts/reconcile-iso4217-cldr49-currency-precision.py artifacts/currency/list-one-review-manifest.json artifacts/currency/cldr-49-precision-review-manifest.json --output artifacts/currency/iso-cldr49-precision-reconciliation.json
+      - run:
+          name: Test ISO and CLDR precision reconciliation discrepancy handling
+          command: python3 -m unittest discover -s tests -p 'test_iso_cldr49_currency_precision_reconciliation.py' -v
+      - store_artifacts:
+          path: artifacts/currency/iso-cldr49-precision-reconciliation.json
+          destination: currency/iso-cldr49-precision-reconciliation.json
+      - run:
           name: Validate generated ISO 4217 review manifest through typed candidate adapter
           command: bun scripts/test-currency-review-manifest-adapter.ts artifacts/currency/list-one-review-manifest.json artifacts/currency/list-one-review-candidate.json
       - store_artifacts:
