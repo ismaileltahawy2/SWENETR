@@ -228,6 +228,20 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
     } finally { db.close(); }
   });
 
+  test("rejects backdated service-principal status events", () => {
+    const db = createDatabase();
+    try {
+      insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
+      expect(() => db.query(`INSERT INTO ai_service_principal_status_events
+        (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
+        VALUES ('status-backdated','workload-orchestrator',1,'suspended','security_hold','human','owner-1',?)`)
+        .run("2099-11-20T17:59:59.000Z"))
+        .toThrow("service principal status timestamp must be monotonic");
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_service_principal_status_events")
+        .get()).toEqual({ count: 1 });
+    } finally { db.close(); }
+  });
+
   test("makes service-principal revocation terminal and invalidates its grants", () => {
     const db = createDatabase();
     try {
