@@ -178,9 +178,8 @@ export function buildReferralSettlementPlan(
   const activeMerchantAncestries = verticalMerchantAncestries
     .filter((item) => item.rootToLeafUserIds.length > 0);
 
-  const hasMerchantPath = activeMerchantAncestries.length > 0;
   const customerTreeShareMinor = 0;
-  // The first-stage pool belongs only to verified horizontal source/referrers.
+  // The first-stage pool belongs only to the verified vertical participant cohort.
   const merchantTreeShareMinor = verticalMerchantAncestries.length > 0 ? referralTreeShareMinor : 0;
   const sideRemainderMinor = 0;
 
