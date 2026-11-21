@@ -135,3 +135,9 @@ A second, line-level pass confirms the test-provenance issue is structural, not 
 5. Run the full migration replay against the intended D1-compatible SQLite engine; Bun's in-memory SQLite rebuild test alone is not hosted D1 evidence.
 
 Disposition is upgraded from **test-provenance blocked** to **fixture structurally invalid on the PR's declared base**. PR #81 remains Draft and must not be merged or cited as proof of populated route/evidence preservation. No source or PR branch was changed during this review.
+
+### Attribution correction — the mismatch predates PR #81
+- Compared the exact PR #81 base `0214b93d5c1311b72c0d97c5f629c8df5416187e` with head `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`.
+- The first 155 lines, including the entire `createDatabase()` migration loader and fixture setup, are byte-identical between base and head. The test file already existed at 3,160 lines on base; PR #81 only adds 34 net lines to the rebuild test.
+- Both base and head have the same `bun test tests/*.test.ts` script and the same four numbered migrations.
+- Therefore the structural schema/fixture mismatch is a **pre-existing main-branch test-suite integrity issue exposed by PR #81**, not a regression introduced by its 34-line change. Do not assign blame to PR #81 for the baseline mismatch. The correct remediation is to reconcile the main-branch test/migration source of truth (or select the correct architecture base) before treating any test green on that base as reliable.
