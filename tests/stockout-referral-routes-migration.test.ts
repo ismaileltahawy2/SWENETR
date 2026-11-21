@@ -3491,7 +3491,16 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
       "UPDATE stockout_route_chains SET root_merchant_id='merchant-b' WHERE id='rebuild-chain'",
     ).run()).toThrow(/stockout route chain identity is immutable/);
     expect(() => db.query(
+      "UPDATE stockout_route_chains SET root_restock_epoch=1 WHERE id='rebuild-chain'",
+    ).run()).toThrow(/stockout route chain identity is immutable/);
+    expect(() => db.query(
       "UPDATE stockout_route_hops SET receiving_merchant_id='merchant-a' WHERE id='rebuild-hop'",
+    ).run()).toThrow(/stockout route hop identity is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_hops SET receiving_restock_epoch=1 WHERE id='rebuild-hop'",
+    ).run()).toThrow(/stockout route hop identity is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_route_hops SET source_restock_epoch=1 WHERE id='rebuild-hop'",
     ).run()).toThrow(/stockout route hop identity is immutable/);
     expect(() => db.query(
       "UPDATE stockout_route_order_intents SET route_id='another-route' WHERE id='rebuild-intent'",
