@@ -1781,13 +1781,9 @@ A deeper call-site trace of `src/lib/api/commerce.functions.ts` corrects the sco
 The narrower unresolved gap is beneficiary-level referral settlement/reclassification after attribution verification: repository searches for `commission_referral_settlements` and `commission_reserve_reclassifications` found no application-source matches, and `buildReferralSettlementPlan` remains a pure calculator. The combined referral reserve is intentionally held; this audit does not find a runtime writer that converts its two referral sub-pools into verified beneficiary rewards and reconciled surplus/reclassification destinations. Do not describe referral settlement/payout as implemented. Static inspection only; no application code, migration, live ledger, or payout behavior changed.
 
 
-## Owner decision amendment — 2026-11-05
+## Historical owner decision note — 2026-11-05 (superseded 2026-11-21)
 
-- The 2.5% gross-sale commission rate supersedes the former 1% rate retroactively for every eligible historical transaction.
-- All earlier 1% entries above remain historical implementation evidence only; they are not an active policy or calculation target.
-- Preserve source order/allocation/ledger rows. Retroactive changes must be represented by separate append-only, idempotent adjustment entries, with cash receivables separated from collected amounts and TAHAWY kept at exact precision.
-- Legacy combined referral allocations must not be split into tree and transaction beneficiaries without verifiable evidence; unresolved cases remain held for review.
-- No production adjustment is authorized by this documentation change alone. Require backup, full preview reconciliation, duplicate/replay tests, correction/reversal controls, exception review and successful CI first.
+The 2026-11-05 note originally described a retroactive 1%→2.5% restatement. The owner clarified on 2026-11-21 that no qualifying sales/completed transactions have occurred and no commission has been collected. The active instruction is therefore a forward launch-policy replacement only: apply 2.5% to qualifying transactions after explicit launch. No historical adjustment, preview, receivable, reserve, backdated entitlement, or correction entry is due or authorized. Preserve historical source records and the earlier note as dated history, but do not execute its restatement workflow.
 
 
 ## 2.5% database-rate compatibility implementation — 2026-11-05
@@ -1800,20 +1796,19 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - **Verification state:** exact-head CircleCI `ci/circleci: verify` succeeded on `262e9acc3dd63fb044803c3fc5d1457c63f5e2a1`, including the configured full tests, local D1 migration smoke test, Worker build checks, and production build. This verifies the branch at that SHA only. No production database was connected or modified; no historical financial restatement has been executed. Treat the migration as CI-verified in branch source, but do not call the historical restatement complete or production balances adjusted.
 
 
-## Retroactive 2.5% commission restatement — design recorded, implementation gated
+## Historical 2.5% restatement design — superseded / do not execute
 
-- Design document: `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md`.
-- The restatement calculates a 2.5% target against immutable historical gross minor-unit basis and records only the delta in a separate ledger. Source allocations remain immutable 1% evidence.
-- The design keeps historical 40% referral as one aggregate source pool. It does not fabricate a split into new referral-tree and transaction-referral beneficiaries.
-- Buyer receivables are not cash collected. Association eligibility, paid/held states, TAHAWY precision and currency-registry provenance remain explicit review gates.
-- **Status:** design only. The restatement schema/writer, receivable posting, cash collection, beneficiary distribution, and production reconciliation are not implemented. No historical financial rows or production balances were changed.
+- Design archive: `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md` (now explicitly marked SUPERSEDED / NOT TO BE EXECUTED).
+- The former proposal described a 2.5% target against hypothetical historical 1% allocations. The owner confirmed there are no qualifying historical sales to restate.
+- The preview schema/calculator/endpoints are retained as historical compatibility/audit artifacts only. Do not invoke them or create preview/restatement rows for the superseded scenario.
+- **Status:** INERT / NO RESTATEMENT REQUIRED. No historical financial rows, receivables, reserves, or production balances are to be created or changed.
 
 ## New commission writes restricted to current policy — 2026-11-05
 
 - Migration 0133 now rejects every new allocation that does not use the approved 50/20/20/10 split. Its independent rate guard requires 250bp for that split. The former 1%/50-40-10 policy remains only as immutable historical source data.
 - Historical 1% invariant fixtures were isolated to the pre-0133 schema. The dedicated migration tests now cover the upgrade boundary, preservation of source facts and dependent reserve references, acceptance of 2.5% current allocations, and rejection of new legacy-policy inserts.
 - CI for the latest branch head is pending. Production balances and historical financial rows remain untouched.
-## 2.5% retroactive restatement preview schema — 2026-11-05
+## Historical restatement preview schema — 2026-11-05 (inert; superseded 2026-11-21)
 
 - Added migration `0134_commission_rate_restatement_preview.sql`: append-only header and component tables linked to immutable historical v1 allocations, plus a reconciliation view.
 - Header checks enforce the 100bp source amount, 250bp target amount, non-negative delta, and separate v1/v2 split identities. Source-lineage trigger requires exact source allocation/order/currency/gross/commission/rule-version agreement.
@@ -2224,7 +2219,7 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Full-project totals require walking every page; current response aggregates are page-scoped only.
 
 
-## 2026-11-05 — Persisted preview-only historical restatement records
+## 2026-11-05 — Historical preview-only restatement records (preserved; do not invoke)
 
 - Added owner-only POST `createOwnerCommissionRateRestatementPreview`. It validates a fulfilled order and non-terminal immutable v1 source allocation, calculates the exact 1% → 2.5% delta, and persists the preview header plus five source/target component snapshots in one D1 batch.
 - Deterministic source/target idempotency plus unique constraints protect duplicate/concurrent calls. Success requires the reconciliation view to report five components and `balanced`; incomplete existing previews are never overwritten.
