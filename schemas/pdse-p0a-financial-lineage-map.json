@@ -422,7 +422,19 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "SRC-CURRENCY-CONVERSION",
-        "TEST-CURRENCY-CONVERSION-WRITER"
+        "TEST-CURRENCY-CONVERSION-WRITER",
+        "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+        "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+        "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+        "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+        "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+        "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+        "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "MIG-0170-FX-TIMESTAMP-PRECISION",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS"
       ],
       "nodes": [
         {
@@ -499,6 +511,194 @@
           "evidence_refs": [
             "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#fx-reporting-conversion-consumers"
           ]
+        },
+        {
+          "node_id": "fx-snapshot-tables",
+          "kind": "schema_migration",
+          "file_id": "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+          "symbol": "Exchange-rate and currency-conversion immutable snapshot tables and consistency guards",
+          "line_start": 1,
+          "line_end": 92,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0018_currency_conversion_snapshots.sql"
+          ]
+        },
+        {
+          "node_id": "gold-reference-bridge",
+          "kind": "schema_migration",
+          "file_id": "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+          "symbol": "Gold reference valuation snapshots and conversion records; not cash settlement",
+          "line_start": 1,
+          "line_end": 88,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0019_gold_reference_fx_fallback.sql"
+          ]
+        },
+        {
+          "node_id": "fx-timestamp-guards",
+          "kind": "schema_migration",
+          "file_id": "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+          "symbol": "FX and gold timestamp integrity and identity-rate guards",
+          "line_start": 1,
+          "line_end": 32,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0021_currency_snapshot_timestamp_integrity.sql"
+          ]
+        },
+        {
+          "node_id": "fx-idempotency-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+          "symbol": "Conversion duplicate-identity rejection and identity-rate consistency",
+          "line_start": 1,
+          "line_end": 35,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0022_currency_conversion_idempotency_payload.sql"
+          ]
+        },
+        {
+          "node_id": "fx-rule-version-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+          "symbol": "Supported currency conversion arithmetic rule version guard",
+          "line_start": 1,
+          "line_end": 10,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0023_currency_conversion_rule_version.sql"
+          ]
+        },
+        {
+          "node_id": "gold-identity-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+          "symbol": "Gold-reference same-currency conversion identity guard",
+          "line_start": 1,
+          "line_end": 23,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0025_gold_same_currency_identity.sql"
+          ]
+        },
+        {
+          "node_id": "gold-time-precision-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+          "symbol": "Gold-reference timestamp millisecond precision guard",
+          "line_start": 1,
+          "line_end": 11,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0027_gold_timestamp_precision.sql"
+          ]
+        },
+        {
+          "node_id": "currency-code-shape-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+          "symbol": "Three-letter uppercase code shape checks on product, order and allocation writes",
+          "line_start": 1,
+          "line_end": 38,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0050_commerce_currency_code_shape.sql"
+          ]
+        },
+        {
+          "node_id": "fx-settlement-block",
+          "kind": "schema_migration",
+          "file_id": "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+          "symbol": "Database guard blocks settlement-purpose currency conversion",
+          "line_start": 1,
+          "line_end": 10,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0052_currency_conversion_settlement_fail_closed.sql"
+          ]
+        },
+        {
+          "node_id": "tahawy-fx-snapshot-match",
+          "kind": "schema_migration",
+          "file_id": "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+          "symbol": "TAHAWY claim FX metadata must match the exact source-currency rate snapshot",
+          "line_start": 1,
+          "line_end": 17,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0074_tahawy_aggregation_fx_snapshot_consistency.sql"
+          ]
+        },
+        {
+          "node_id": "fx-millisecond-precision",
+          "kind": "schema_migration",
+          "file_id": "MIG-0170-FX-TIMESTAMP-PRECISION",
+          "symbol": "FX snapshot timestamps are bounded to millisecond precision",
+          "line_start": 1,
+          "line_end": 11,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0170_fx_timestamp_precision.sql"
+          ]
+        },
+        {
+          "node_id": "fx-d1-migration-harness",
+          "kind": "test_source",
+          "file_id": "TEST-D1-LOCAL-MIGRATION-HARNESS",
+          "symbol": "isolated local D1 migration replay, complete migration ledger check and product/order precision smoke assertions",
+          "line_start": 1,
+          "line_end": 130,
+          "layer_ids": [
+            "L3",
+            "L8",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "scripts/test-d1-local.sh#local-migration-and-currency-precision-smoke-checks"
+          ]
         }
       ],
       "edges": [
@@ -513,12 +713,79 @@
           "to": "fx-reporting-test",
           "relation": "conversion_writer_idempotency_and_source_precision_tested",
           "status": "partial_coverage"
+        },
+        {
+          "from": "fx-snapshot-tables",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "gold-reference-bridge",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-timestamp-guards",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-idempotency-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-rule-version-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "gold-identity-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "gold-time-precision-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-code-shape-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-settlement-block",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "tahawy-fx-snapshot-match",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-millisecond-precision",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
         "The API derives the source amount from an authenticated merchant-owned fulfilled order and rejects settlement purpose.",
         "The writer verifies currency and minor digits but does not persist immutable source/target currency-definition release IDs.",
-        "No verified route/UI consumer for the reporting conversion endpoint is established by this source slice."
+        "No verified route/UI consumer for the reporting conversion endpoint is established by this source slice.",
+        "The local D1 harness proves every checked-in migration is recorded in the local test ledger and checks selected product/order precision schema; it does not assert every FX/gold trigger body or currency-definition release lineage."
       ]
     },
     {
