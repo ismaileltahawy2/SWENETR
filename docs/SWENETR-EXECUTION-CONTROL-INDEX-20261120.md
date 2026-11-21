@@ -1651,3 +1651,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Extended the real-manifest adapter check to pin the exact source path, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, byte length 47,491 and publication date 2026-09-17.
 - Exact commit `1098720135e9602f8ce4860e320b9999460af14c` reports CircleCI `ci/circleci: verify = success` at 2026-11-21T05:04:55Z. This validates the full chain: pinned raw XML → offline validator → generated review manifest → strict typed review candidate.
 - No operational release, purpose eligibility, approval/activation, DB migration/seed, runtime currency behavior, commission behavior, merge or deployment.
+
+
+## 68. Populated currency precision migration compatibility test — 2026-11-21
+
+- Added `tests/test_currency_precision_migration_upgrade.py` and a CircleCI step using Python unittest discovery.
+- The test executes the actual migration SQL from 0183 and 0184 against populated pre-migration tables for products, orders, Association minor rewards, Association TAHAWY rewards and Referral Tree rewards.
+- Verified invariants: existing price/amount, stock, currency, order status, timestamps and source records remain unchanged; the documented EGP product/order precision snapshot is 2; non-EGP and mismatched-order precision remain NULL; old reward source precision remains NULL; later precision/currency rewrites are blocked; unsupported non-EGP precision and orders without a source precision are rejected.
+- Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` reports CircleCI verify **success** at 2026-11-21T05:06:54Z.
+- Scope is deliberately bounded to actual migrations 0183/0184. Full pre-registry migration-chain replay and preservation of every historical table remain open. No registry DDL, release seed/activation, release-ID backfill, financial runtime behavior, commission logic, merge or deployment.
