@@ -2009,17 +2009,28 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     currency: string; currency_minor_digits: number | null; reason: string;
     idempotency_key: string; created_at: string;
   }>();
-  const totalSourceRows = await db.prepare(
-    `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
-            CAST(e.amount_minor AS TEXT) AS amount_minor_text
-     FROM budget_surplus_entries e
-     JOIN commission_allocations a ON a.id=e.allocation_id
-     JOIN orders o ON o.id=a.order_id
-     ORDER BY e.currency,e.bucket_key,o.currency_minor_digits,e.id`
-  ).all<{
+  const totalSourceRows: Array<{
     currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor_text:string;
-  }>();
-  const totals = aggregateBudgetSurplusMinorTotals(totalSourceRows.results ?? []);
+  }> = [];
+  // Page every source row: D1 result limits must not silently truncate lifetime totals.
+  const totalPageSize = 500;
+  for (let offset = 0; ; offset += totalPageSize) {
+    const page = await db.prepare(
+      `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
+              CAST(e.amount_minor AS TEXT) AS amount_minor_text
+       FROM budget_surplus_entries e
+       JOIN commission_allocations a ON a.id=e.allocation_id
+       JOIN orders o ON o.id=a.order_id
+       ORDER BY e.currency,e.bucket_key,o.currency_minor_digits,e.id
+       LIMIT ? OFFSET ?`
+    ).bind(totalPageSize, offset).all<{
+      currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor_text:string;
+    }>();
+    const pageRows = page.results ?? [];
+    totalSourceRows.push(...pageRows);
+    if (pageRows.length < totalPageSize) break;
+  }
+  const totals = aggregateBudgetSurplusMinorTotals(totalSourceRows);
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
