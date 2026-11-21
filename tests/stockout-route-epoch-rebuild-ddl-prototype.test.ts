@@ -78,7 +78,7 @@ test("the complete stockout route graph can round-trip its real SQLite DDL in FK
       ))).toEqual([]);
     }
 
-    const tableDdl = new Map<string, string>();
+    // This first prototype validates schema/FK/index/trigger round-tripping with the\n    // migration-created graph still empty. Populated evidence preservation is a separate gate.\n    const tableDdl = new Map<string, string>();
     const rowSnapshots = new Map<string, Array<Record<string, unknown>>>();
     for (const table of ROUTE_GRAPH_TABLES) {
       const definition = db.query(
@@ -117,7 +117,7 @@ test("the complete stockout route graph can round-trip its real SQLite DDL in FK
           db.query(
             `INSERT INTO "${table}" (${columns.map((column) => `"${column}"`).join(",")})
              VALUES (${placeholders})`,
-          ).run(...columns.map((column) => row[column]));
+          ).run(...columns.map((column) => row[column]) as Array<string | number | bigint | boolean | Uint8Array | null>);
         }
       }
 
