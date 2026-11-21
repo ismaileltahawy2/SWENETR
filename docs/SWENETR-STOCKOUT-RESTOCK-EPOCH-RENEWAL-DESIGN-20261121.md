@@ -163,3 +163,7 @@ Added `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `c0bcc61
 Extended `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `895e2dc2b1623b11d1ef439b57bd53737987998a` with a positive disposable SQLite prototype. It preserves copies of a route parent, its direct dependents, and a dependent-of-dependent fulfillment evidence row; drops FK leaves before parents; recreates the parent; restores dependents in FK order; and asserts every ID/link survives with zero `foreign_key_check` rows before and after commit.
 
 This establishes a viable SQLite *pattern* when all dependent tables are included and restored in dependency order. It does not yet prove that the full production graph has been exhaustively enumerated, that every existing trigger/index/check/unique constraint has been faithfully recreated, or that Wrangler D1 accepts the same migration. The test remains pending exact-SHA CI.
+
+### Exact-SHA CI result
+
+CircleCI reports `ci/circleci: verify = success` on exact code commit `81d675d3f36105874f67b78014094848f3f828c5` ([run](https://app.circleci.com/workflow/b6b8b735-1951-41eb-b6d2-9c7f464a1eee/job/ec416b16-7821-4e57-b47b-f2f5306ed8de)). The full configured verify job includes the Bun test suite and local-only D1 migration smoke harness. Therefore the new disposable SQLite rebuild-safety tests are execution-verified on that exact SHA. This is not evidence that a production route-graph migration exists or that hosted/remote D1 has been tested.
