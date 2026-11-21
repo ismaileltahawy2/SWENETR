@@ -710,3 +710,12 @@ The currency precision contract now records the corresponding DB design requirem
 - preservation of legacy numeric precision with NULL release identity rather than fabricated historical backfill.
 
 This remains a design contract only. No registry migration, seed, owner activation, writer cutover, new transaction-currency admission or settlement conversion was introduced. The exact source artifact and field-level commercial reuse basis remain upstream gates. The currency contract document was updated at commit `b89f59e9f2478eea768c8d6ccb9a780e395c4fcf`.
+
+
+## 31. ISO List One repository artifact provenance audit
+
+The repository already contains `data/reference/iso-4217/list-one.xml`; it is not accurate to describe the repository as having no candidate XML file. The file was added by commit `c260f15ba3888b2b72d1b28cfae3e0fed329d8bc` (`data(currency): add supplied ISO 4217 List One XML source`). Its Git blob SHA-1 is `1b8df1bec436592b955286d4e39c72518be9e444`, decoded text length is 47,475 characters, UTF-8 byte length is 47,491, and its XML publication attribute is `2026-09-17`.
+
+At review time, the repository XML matched the `unitsml/iso4217` `raw/list-one.xml` mirror byte-for-byte at the decoded-text level. This confirms mirror equivalence, not direct official SIX response provenance. The official SIX XML endpoint could not be read by the current web reader because it serves `application/xml`; no official response headers/body hash or direct byte comparison was captured. The candidate parser's test fixture uses an all-`a` placeholder SHA-256 and does not independently open/hash the XML path. The parser is therefore a strict manifest-data validator, not yet a source-artifact verifier.
+
+The currency contract now distinguishes the repository candidate artifact from a verified official artifact and requires a deterministic byte-level verifier (actual SHA-256, byte length, publication date and row reconciliation), separate official-response capture/comparison, and field-level reuse review before owner approval. The artifact remains non-operational; no registry seed, activation or currency admission follows from this discovery. The contract update is commit `8c3630be2eafeacc55ec3dd1a2949bc7767dc0e8`.
