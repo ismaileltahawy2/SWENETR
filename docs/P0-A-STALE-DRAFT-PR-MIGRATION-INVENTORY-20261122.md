@@ -1,0 +1,43 @@
+# SWENETR — Stale Draft PR and Migration Inventory Audit
+**Date:** 2026-11-22  
+**Repository:** `ismaileltahawy2/SWENETR`  
+**Audited branch:** `fix/commission-reserve-terminal-states`  
+**Audited head:** `cbf1fb7d6abe11fc4ce811c32a4187eac3bbf08b`
+
+## Exact-head CI evidence
+- CircleCI context `ci/circleci: verify` is **success** for the audited head.
+- Exact workflow job: https://app.circleci.com/workflow/54c67012-cc0c-460f-9044-865b6a6f68db/job/8080ff5a-b23e-4d1b-871e-9163110ec14b
+- GitHub Actions runs #3895–#3902 are failures on earlier commits; their inspected jobs have no assigned runner and stop before test execution. They are not evidence of test assertion failures.
+- The configured CircleCI job is the active verification source. A green status applies only to the exact SHA and configured checks; it does not prove hosted D1 or production behavior.
+
+## Migration inventory refresh
+Recursive tree inspection at the audited head found:
+- 258 numbered SQL migration files.
+- 250 unique numeric prefixes.
+- Highest prefix: 0269.
+- Seven duplicate-prefix groups: 0116, 0117, 0118, 0119, 0122, 0123, and 0268.
+- Prefix 0268 currently contains:
+  - `0268_association_minor_reward_positive_amount_guard.sql`
+  - `0268_association_tahawy_identity_review_holds.sql`
+- Prefix 0269 currently contains `0269_association_tahawy_amount_canonical_guard.sql`.
+- The next unused prefix after the current maximum is 0270. This is an inventory observation, not authorization to create a migration.
+
+## Draft PR reconciliation — do not merge stale heads
+### PR #36 — TAHAWY Association canonical amount guard
+- Draft head: `1db4daf3b52ea085d74f35494758633a84c343c4`; recorded base: `548fb0a9d059466dfa5164fda0733959ba87bf4d`.
+- Its proposed migration path is `migrations/0133_association_tahawy_amount_canonical_guard.sql`, which conflicts by numeric prefix with the already-existing `0133_versioned_commission_rate_rebuild.sql`.
+- The active branch already contains the equivalent canonical-positive-string trigger in `migrations/0269_association_tahawy_amount_canonical_guard.sql`, and the active `tests/association-tahawy-pool-guard.test.ts` includes noncanonical amount rejection coverage.
+- Disposition: **superseded on the active branch**. Do not merge PR #36 or reintroduce its 0133 migration. Keep the draft open pending owner review/administrative cleanup.
+
+### PR #39 and PR #40 — referral settlement timestamp guard
+- Both draft PRs are based on the old recorded base `548fb0a9d059466dfa5164fda0733959ba87bf4d`.
+- The active `migrations/0122_referral_reserve_reclassification_ledger.sql` already rejects a null or unparsable `committed_at` on the preparing-to-committed transition using `datetime(NEW.committed_at) IS NULL`.
+- The active `tests/referral-reserve-reclassification-migration.test.ts` contains the malformed timestamp rejection assertion and verifies the settlement remains in `preparing`.
+- Disposition: **the relevant migration and regression coverage are already present on the active branch**. Do not merge either stale draft PR into the active branch. Keep both drafts open pending owner review/administrative cleanup.
+
+## Safety and remaining work
+- No branch ref, PR state, migration, source file, database, financial record, or deployment was changed by this audit.
+- No settlement, payout, reserve release, or money movement was performed.
+- Do not renumber or rewrite historical migrations to address the observed duplicate prefixes; the migration runner uses full filenames and the existing historical order must remain intact unless a specific migration-ledger defect is demonstrated.
+- Next Phase 0 action: reconcile the remaining open draft PR heads against the current active branch by file-level overlap and exact commit ancestry; classify each as already superseded, independently applicable, conflicting, or blocked. Only after that inventory should a specific PR be retargeted or closed.
+- Continue the ordered Phase 2 schema audit only when the PR inventory identifies a concrete, unblocked schema defect. Keep all commission policy and release gates unchanged.
