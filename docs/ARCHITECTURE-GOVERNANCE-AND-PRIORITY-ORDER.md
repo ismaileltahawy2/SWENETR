@@ -379,3 +379,8 @@ Integration acceptance order:
 2. Identify superseded branches and duplicate work by content comparison, not by branch name or age alone.
 3. Re-run exact-head CI after any base refresh/rebase.
 4. Integrate only the dependency-ready chain, preserving the active target branch as the validated integration baseline until an explicit owner-approved integration decision.
+
+
+## 2026-11-21 — Stale PR delta porting rule applied
+
+The small unmerged deltas from draft PRs 36 and 38–41 were compared against the active branch. The applicable database guard/test changes were ported as additive current-branch work; the late-added Association amount guard was assigned migration 0269 rather than backfilled at 0133. PR 37's policy/design text remains unapproved and was not treated as an owner decision. The original draft PRs remain open and unmodified pending explicit integration cleanup.
