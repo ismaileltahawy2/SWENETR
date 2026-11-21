@@ -1330,3 +1330,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - Replaced the old 1% arithmetic test suite with current-policy assertions and source guards that fail if either legacy calculator/rate constant is reintroduced.
 - Exact code/test SHA `d5a595dc8de5c28636350b6938d1ef5794d79533`: CircleCI `ci/circleci: verify` **success**.
 - Boundary: persisted historical 1% allocation rows and their old rule/rate metadata remain intact as historical source evidence; no financial rows were rewritten. The existing retroactive analyzer is explicitly read-only (`financialActionAuthorized: false`). Applying retroactive differences to buyer liabilities, rewards, reserves, or surplus remains a separate financial-correction workflow and has not been executed. This does not change the user's approved 2.5% policy; it records that no retrospective ledger posting has yet occurred.
+
+
+### Current commission policy D1 admission verification — 2026-11-21
+
+- Extended the isolated D1 smoke harness to require the migration-0171 `trg_commission_allocations_current_policy_admission` trigger and inspect its SQL for the exact 250bp rate version and 50/20/20/10 split version.
+- The harness also continues to verify the independent rate arithmetic and split triggers, so a present-but-stale admission trigger is not sufficient evidence.
+- Exact code/test SHA `624d641f21d5ea4a65a86c32bfca75269d16809b`: CircleCI `ci/circleci: verify` **success**, including the isolated clean local-D1 migration replay and schema smoke.
+- No historical ledger correction was executed; the read-only analyzer is not exposed as an API command and does not authorize financial action.
