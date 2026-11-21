@@ -1102,3 +1102,12 @@ No schema or application code was changed for this finding. Do not describe rest
 - **No schema or API implementation was changed.** The exact migration dependency inventory (including the chain-foundation migration and all downstream FK/trigger/view references) is still required before selecting a safe rebuild/v2 strategy.
 - Tested: prior CircleCI success was observed on parent SHA `461727fe6f5a095f6366e29d1d9696b934f6458c`; this is not a CI result for the new design commit. Untested: design commit CI, migration replay, D1 runtime, typecheck, lint, build, and browser acceptance.
 - No merge, deployment, hosted D1 replay, or financial operation.
+
+## 89. Stockout route dependency inventory and epoch grain (2026-11-21)
+
+- Expanded `docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-RENEWAL-DESIGN-20261121.md` at commit `7c2f36eb9727027f6f7bb8069e2c9d997bb5ebfd`.
+- Enumerated direct route-table FK dependents: legacy hop links, route order intents, fulfilled route evidence, and horizontal entitlements.
+- Enumerated chain/hop/order snapshot/fulfillment composite-FK graph and the 0174/0176/0178 exact entitlement proof joins.
+- Corrected the epoch model: migration 0172 defines epoch by merchant + canonical identity, not individual product listing. New receiver epoch must be captured at that same grain, and the next source hop must match the prior hop's receiver epoch.
+- Confirmed that table-level `UNIQUE(original_product_id, attempt_no)` requires a safe rebuild or compatibility redesign before epoch-scoped attempt numbers can work; additive indexes alone cannot solve it.
+- No schema/API changes. Migration strategy remains gated on preserving stable legacy route IDs and all FK targets. No D1 replay, typecheck, lint, build, browser acceptance, merge, or deployment.
