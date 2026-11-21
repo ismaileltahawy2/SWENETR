@@ -35,6 +35,8 @@ type AppEnv = {
   SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS?: { get(): Promise<string> };
   // Explicit opt-in for the V3 atomic fulfillment writer; absent/false keeps V2 live.
   SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED?: string;
+  // Explicit owner-controlled opt-in for buyer-paid commission preview and order snapshots.
+  SWENETR_COMMISSION_LAUNCH_ENABLED?: string;
 };
 
 export function bindings(): AppEnv {
