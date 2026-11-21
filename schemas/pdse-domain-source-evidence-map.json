@@ -150,7 +150,8 @@
         "TEST-AI-TASK-CURRENCY",
         "ARTIFACT-CLDR49-CURRENCY-DATA",
         "SRC-CLDR49-CURRENCY-VALIDATOR",
-        "TEST-CLDR49-CURRENCY-VALIDATOR"
+        "TEST-CLDR49-CURRENCY-VALIDATOR",
+        "SRC-ISO-CLDR49-PRECISION-RECONCILIATION"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -321,7 +322,8 @@
         "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
         "TEST-CUSTOMER-ORDER-QUERIES",
         "TEST-AI-TASK-CURRENCY",
-        "TEST-CLDR49-CURRENCY-VALIDATOR"
+        "TEST-CLDR49-CURRENCY-VALIDATOR",
+        "TEST-ISO-CLDR49-PRECISION-RECONCILIATION"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -1324,26 +1326,27 @@
         "data/reference/cldr-49/README.md",
         "docs/CURRENCY-PRECISION-CONTRACT.md#alternative-licensed-precision-source-candidate--unicode-cldr-49-2026-11-21"
       ],
-      "scope": "Pinned CLDR 49 supplemental currencyData JSON, Unicode License v3. Intended candidate use is fractions._digits only; region and cash rounding data do not authorize SWENETR commerce currencies."
+      "scope": "Pinned CLDR 49 supplemental currencyData JSON under Unicode License v3. Its fractions._digits values are CLDR display digits only, not ISO minor-unit exponents; ISO 4217 List One CcyMnrUnts remains authoritative. Region and cash-rounding data do not authorize commerce currencies."
     },
     {
       "file_id": "SRC-CLDR49-CURRENCY-VALIDATOR",
       "path": "scripts/validate-cldr49-currency-data.py",
-      "git_blob_sha": "1f8e2d00abe5949e570d0571d83b0454dd8bd266",
+      "git_blob_sha": "a69672e73bbfbcb904ecd7ceff1317e54011bb66",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3"
       ],
       "evidence_refs": [
         "data/reference/cldr-49/currencyData.json",
-        "data/reference/cldr-49/LICENSE"
+        "data/reference/cldr-49/LICENSE",
+        "tests/test_cldr49_currency_data_validator.py"
       ],
-      "scope": "Offline pinned CLDR 49 JSON validator checks exact bytes/SHA-256, release metadata, unique JSON keys, currency-code keys and 0..4 minor digits; emits a non-operational precision-only review manifest."
+      "scope": "Offline pinned CLDR 49 validator verifies exact byte length, SHA-256, canonical upstream Git blob SHA-1, release metadata, duplicate JSON keys, code keys and display-digit bounds; emits a non-operational display-only manifest."
     },
     {
       "file_id": "TEST-CLDR49-CURRENCY-VALIDATOR",
       "path": "tests/test_cldr49_currency_data_validator.py",
-      "git_blob_sha": "19b979673e395078ba43dc6b64d71c198970ea7e",
+      "git_blob_sha": "4456c31e940df2e8d45fa3fb05f02f10820cea66",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L3",
@@ -1352,7 +1355,35 @@
       "evidence_refs": [
         "scripts/validate-cldr49-currency-data.py"
       ],
-      "scope": "Python regression tests cover candidate manifest fields, version/digest/byte length, duplicate keys, default precision, malformed codes, 0..4 bounds and cash-rounding increments."
+      "scope": "Python regression tests cover pinned source hashes, wrong SHA-256/Git blob SHA-1, exact checked-in artifact verification, release metadata, duplicate keys, malformed codes, display-digit bounds and cash-rounding increments."
+    },
+    {
+      "file_id": "SRC-ISO-CLDR49-PRECISION-RECONCILIATION",
+      "path": "scripts/reconcile-iso4217-cldr49-currency-precision.py",
+      "git_blob_sha": "9f69757b39cb5f5865db300d27594a99278a37b1",
+      "evidence_kind": "pure_validator",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        ".circleci/config.yml:48-55",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#cldr-49-versus-iso-4217-field-semantics-correction--2026-11-21"
+      ],
+      "scope": "Offline comparison of review-only ISO CcyMnrUnts against CLDR display digits; only ISO ordinary-currency candidates are compared, mismatches are surfaced, CLDR-only codes excluded and all activation flags remain false."
+    },
+    {
+      "file_id": "TEST-ISO-CLDR49-PRECISION-RECONCILIATION",
+      "path": "tests/test_iso_cldr49_currency_precision_reconciliation.py",
+      "git_blob_sha": "5b74658e3644efc75b5c0c78194219c8ce0db50e",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "scripts/reconcile-iso4217-cldr49-currency-precision.py"
+      ],
+      "scope": "Python tests cover source mismatch reporting, ISO authority preservation, CLDR default cross-check, non-operational activation gates, duplicate codes and rejection of commerce-eligible source inputs."
     }
   ]
 }
