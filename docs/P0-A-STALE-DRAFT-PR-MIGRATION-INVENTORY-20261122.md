@@ -162,3 +162,32 @@ Disposition is upgraded from **test-provenance blocked** to **fixture structural
 - The branches form a dependency chain: #67 writer foundation → #68 atomic execution boundary → #69 250bp writer integration → #70 fulfillment-triggered settlement. PR #72 is based on the #70 workstream, not on the active `fix/commission-reserve-terminal-states` branch.
 - Keep settlement execution held/fail-closed until the complete chain is reconciled against the active branch and its owner-approved role, attribution, source, idempotency, lost-ack, and independent-audit gates. Green checks on isolated heads do not prove the full stack or hosted D1 behavior.
 - No settlement, reserve release, payout, commission-policy change, merge, rebase, retarget or deployment was performed by this audit.
+
+## Cross-workstream migration namespace collision matrix — 2026-11-22
+
+Compared the numbered migration filenames at the exact heads of PR #75, #77, #78 and the active branch. Counts below include only prefixes where the branches use different migration filenames; shared identical historical files are excluded.
+
+| Branch pair | Distinct conflicting prefixes |
+|---|---:|
+| PR #75 AI ecosystem ↔ PR #77 architecture/identity | 18 |
+| PR #75 AI ecosystem ↔ PR #78 Budget Surplus correction | 4 |
+| PR #75 AI ecosystem ↔ active execution branch | 75 |
+| PR #77 architecture/identity ↔ active execution branch | 81 |
+| PR #78 Budget Surplus correction ↔ active execution branch | 59 |
+| PR #77 ↔ PR #78 | 0 |
+
+### Exact collision groups
+- PR #75 ↔ PR #77: `0207`, `0208`, and `0211`–`0226`. These are different SQL files for AI mission runtime versus canonical product identity/duplicate review/stockout/Association evidence.
+- PR #75 ↔ PR #78: `0207`–`0210`. The AI mission branch uses these for policy/mission persistence; the #78 branch uses them for execution-plan controls, Budget Surplus correction and AI service-principal delegation.
+- PR #75 ↔ active branch: 75 distinct prefixes, including `0134`–`0136`, `0153`–`0168`, `0170`–`0185`, and much of `0186`–`0226`.
+- PR #77 ↔ active branch: 81 distinct prefixes, including `0134`–`0136`, `0153`–`0184`, and `0185`–`0235`.
+- PR #78 ↔ active branch: 59 distinct prefixes, including `0134`–`0136`, `0153`–`0184`, and `0185`–`0210`.
+- PR #77 and #78 use the same migration filenames at shared numbered prefixes; #78 adds its 0209/0210 work after the #77 line, so no distinct prefix collision was found between those two exact heads.
+
+### Stack and CI gate
+- PR #74 (PDSE parent) is based on PR #72 and has exact-head CircleCI **failure**.
+- PR #75 (AI ecosystem child) is based on PR #74 and has exact-head CircleCI **success**. The green child status does not establish that the failing parent stack is healthy.
+- PR #72 is itself CircleCI **failure** and reports a dirty/non-mergeable state.
+- PR #75 is a large workstream (233 numbered migrations at its exact head) and is not a safe independent cherry-pick into the active branch.
+- These are migration namespace conflicts across divergent branches. They do not prove each migration is individually defective, and they do not justify renumbering historical migrations in place. Any future consolidation requires a single ordered migration plan, full SQL dependency review, deterministic lexical replay, duplicate-prefix object/trigger review, and exact-head D1/CI evidence.
+- Disposition: PR #74/#75 remain isolated Draft architecture/AI work; do not merge, rebase, cherry-pick, or combine their migration files into the active branch in bulk. Preserve all branch heads until the owner-approved integration plan is prepared.
