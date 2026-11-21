@@ -857,15 +857,14 @@ VALUES
   // transport. The immutable route row is temporarily altered only inside this
   // disposable D1 test database; the exact original value and trigger are restored.
   const routeImmutableMigration = readFileSync(join(root, "migrations/0222_stockout_route_attempts_scoped_to_restock_epoch.sql"), "utf8");
-  const routeImmutableTrigger = routeImmutableMigration.match(/CREATE TRIGGER trg_stockout_route_immutable[\\s\\S]*?END;/)?.[0];
+  const routeImmutableTrigger = routeImmutableMigration.match(/CREATE TRIGGER trg_stockout_route_immutable[\s\S]*?END;/)?.[0];
   if (!routeImmutableTrigger) throw new Error("Could not extract the exact stockout route immutability trigger for the isolated regression.");
   const routeEpochStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT r.source_restock_epoch||'|'||r.receiving_restock_epoch||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.receiving_product_id WHERE r.id='" + routeTwoId + "';"]);
-  const routeEpochMatch = routeEpochStateBefore.match(/(\\d+)\\|(\\d+)\\|(-?\\d+)/);
+  const routeEpochMatch = routeEpochStateBefore.match(/(\d+)\|(\d+)\|(-?\d+)/);
   if (!routeEpochMatch) throw new Error("Could not read the exact route/hop epoch and stock precondition for direct-intent Worker regression: " + routeEpochStateBefore);
   const sourceEpochBefore = Number(routeEpochMatch[1]);
   const receiverEpochBefore = Number(routeEpochMatch[2]);
-  const routeProductStockBefore = Number(routeEpochMatch[3]);
   const routeIntentCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE product_id='" + winningHop.productId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE route_id='" + routeTwoId + "');"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
