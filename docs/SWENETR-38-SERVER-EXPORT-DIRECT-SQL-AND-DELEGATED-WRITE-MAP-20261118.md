@@ -166,7 +166,36 @@ This pass inspected the current branch source for the two high-impact delegated 
 
 **Disposition:** keep AI command execution disabled. The next safe AI governance work is a separately designed revocation/audit contract and end-to-end tests, but it remains subordinate to domain-owned commerce/financial gates. Do not populate the command registry or connect dispatch as part of this trace.
 
-### 7.6 Remaining helper-closure sequence
+### 7.6 Public catalog, merchant directory and platform-stat projections
+
+**Sources:** `listProducts`, `listPublicMerchants` and `getPublicStats` in `src/lib/api/commerce.functions.ts` (blob `1f3f1183a977af5bffef12e2ee4ffed69090e117`); `src/lib/commerce/catalog-queries.ts` (blob `8688f91b4997b5d88abb226c875ca7d9006f2998`); `src/lib/commerce/public-merchant-queries.ts` (blob `23a1dbaff91c51a3039f888d5212f863995867f2`); `src/lib/commerce/public-stats-queries.ts` (blob `629202c3249de15de807daad571b4d805a14c863`); AI projection allow-lists in `src/lib/ai/commerce-read-projections.ts` (blob `ad5cbaeba9ba82bfeeafe921aacbc2923b390587`).
+
+- Public catalog: unauthenticated GET returns active, non-deleted product offers only, ordered deterministically and bounded to 60. Projection includes product ID/title/description/category/price/currency/precision/stock/status/created time; it omits owner account ID, merchant contact and identity-review internals. Read-only query has no write statements.
+- Public merchant directory: unauthenticated GET returns only merchant display name and count of active, non-deleted listings; it excludes accounts without active listings and does not select account ID, email or phone. Bounded to 100, deterministic ordering.
+- Public platform stats: aggregate-only counts for registrations, active products, orders and fulfilled orders; no entity rows or contact fields are returned.
+- AI boundary: explicit allow-list projectors normalize field names and discard extra properties for public catalog, public merchant and public stats. Existing AI projection tests assert that injected account IDs, email/phone, customer details and unexpected fields do not cross the projection boundary.
+- Consumer: homepage `src/routes/index.tsx` calls the public catalog and merchant directory endpoints. The AI read adapter consumes the same domain projections after capability authorization. No public write path is exposed by these read query modules.
+
+**Tests:** `tests/catalog-queries.test.ts` (blob `f2e911b1538f2d77e0b0ea95fcda22a57665db6f`), `tests/public-merchant-queries.test.ts` (blob `cf5d3acc25aa74d7de307e64b95d639764dd81d8`), `tests/public-stats-queries.test.ts` (current blob to be refreshed on the next exact source/test scan), and `tests/ai-commerce-read-projections.test.ts` (blob `f3d33a9256953fb553cac191a9459d6537fcf2f1`) provide query and allow-list coverage. Static source trace is closed for these three public projections; generated route reachability and deployed privacy acceptance are not implied.
+
+### 7.7 User notification inbox and route-audit boundary
+
+**Sources:** `listMyNotifications` and `markMyNotificationRead` in `src/lib/api/commerce.functions.ts` (blob `1f3f1183a977af5bffef12e2ee4ffed69090e117`); route-creation writer in the same source; migrations 0114, 0118–0119 and 0125–0128; UI consumer `src/routes/dashboard.tsx` (blob `f267e395531cd6e7b41e9ce04115dcf6d2f85687`).
+
+- Read scope: both inbox operations require an authenticated first-primary session. Listing filters by `user_id = actor.id`, is newest-first and bounded to 100. Unauthenticated callers receive an empty list. Mark-read updates only the row matching both notification ID and authenticated user ID; it does not accept a target user or mutate route identity.
+- Write ownership: stockout route creation derives the two recipients from the authenticated source merchant and validated receiving merchant, then inserts both route-linked notifications in the same D1 batch as the route/hop/chain evidence and route status transition. Message text is fixed server-authored copy, not caller-supplied content. A guard insert with NULL recipient is intentionally a constraint-failing sentinel if the expected route + two-recipient notification evidence is incomplete; it forces the atomic batch to fail rather than silently commit partial delivery evidence.
+- Audit immutability: migration 0114 defines route-linked stockout notifications with unique (route, recipient, kind). Migrations 0118–0119 and 0125–0128 progressively scope immutable identity/content and no-delete guards to stockout audit rows while allowing `read_at` changes. The guards also prevent an unrelated notification row from being reclassified into stockout audit evidence.
+- UI: merchant dashboard renders only the signed-in merchant's inbox and exposes a mark-read action; after successful server acknowledgement it updates local read state. No customer contact/address fields are present in the notification DTO.
+- Evidence boundary: this source pass confirms the current handler/query/trigger/UI linkage. The reviewed test tree has stockout route and migration suites, but this pass did not yet establish a dedicated end-to-end test proving cross-account inbox isolation, mark-read denial for another user's ID, and read_at-only updates across the full final migration chain. Add that focused regression before declaring notification privacy closure.
+
+### 7.8 Remaining helper-closure sequence
+
+1. Add focused SQLite/handler regressions for notification inbox cross-account isolation, mark-read ownership, immutable content/identity and read_at-only updates; retain existing route creation atomicity tests.
+2. Complete public stockout-route options and remaining AI operations DTO purpose/tenant mapping; preserve existing route visibility and actor/resource boundaries.
+3. Reconcile every helper's triggers, migration dependencies and exact test invariant; refresh source blobs and exact-head CI/runtime status.
+4. Continue the separate G-06 currency-definition release provenance gate. It remains blocked pending written rights clarification and official byte-preserving source capture; do not activate a registry release or broaden currencies.
+
+No source, schema, migration, policy, route, UI or financial behavior was changed by this documentation trace. No tests were executed in this pass; no hosted D1, production migration, payout, reserve release, merge or deployment is claimed or authorized.
 
 1. Complete public merchant/catalog and notification read-model DTO purpose/tenant mapping; preserve bounded projections and fail-closed boundaries.
 2. Reconcile every helper's triggers, migration dependencies and exact test invariant; refresh source blobs and exact-head CI/runtime status.
