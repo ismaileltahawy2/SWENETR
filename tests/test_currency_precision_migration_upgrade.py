@@ -1,0 +1,184 @@
+"""Populated pre-0183 migration fixture for immutable currency precision snapshots."""
+
+from __future__ import annotations
+
+import sqlite3
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "migrations"
+
+
+def migration_sql(name: str) -> str:
+    return (MIGRATIONS / name).read_text(encoding="utf-8")
+
+
+class CurrencyPrecisionMigrationUpgradeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.db = sqlite3.connect(":memory:")
+        self.db.executescript(
+            """
+            CREATE TABLE products (
+              id TEXT PRIMARY KEY,
+              currency TEXT NOT NULL,
+              price_minor INTEGER NOT NULL,
+              stock_qty INTEGER NOT NULL,
+              updated_at TEXT NOT NULL
+            );
+            CREATE TABLE orders (
+              id TEXT PRIMARY KEY,
+              product_id TEXT NOT NULL,
+              currency TEXT NOT NULL,
+              amount_minor INTEGER NOT NULL,
+              status TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
+            CREATE TABLE association_pool_rewards (
+              id TEXT PRIMARY KEY,
+              allocation_id TEXT NOT NULL,
+              order_id TEXT NOT NULL,
+              merchant_id TEXT NOT NULL,
+              currency TEXT NOT NULL,
+              amount_minor INTEGER NOT NULL,
+              status TEXT NOT NULL
+            );
+            CREATE TABLE association_reward_tahawy (
+              id TEXT PRIMARY KEY,
+              allocation_id TEXT NOT NULL,
+              order_id TEXT NOT NULL,
+              merchant_id TEXT NOT NULL,
+              currency TEXT NOT NULL,
+              amount_tahawy TEXT NOT NULL,
+              status TEXT NOT NULL
+            );
+            CREATE TABLE referral_tree_rewards (
+              id TEXT PRIMARY KEY,
+              beneficiary_user_id TEXT NOT NULL,
+              amount_minor INTEGER NOT NULL,
+              amount_tahawy TEXT NOT NULL,
+              currency TEXT NOT NULL,
+              status TEXT NOT NULL
+            );
+
+            INSERT INTO products VALUES
+              ('p-egp', 'EGP', 12345, 7, '2026-01-01T00:00:00Z'),
+              ('p-usd', 'USD', 999, 4, '2026-01-02T00:00:00Z'),
+              ('p-jpy', 'JPY', 12, 8, '2026-01-03T00:00:00Z');
+
+            INSERT INTO orders VALUES
+              ('o-egp', 'p-egp', 'EGP', 12345, 'fulfilled', '2026-02-01T00:00:00Z'),
+              ('o-usd', 'p-usd', 'USD', 999, 'pending', '2026-02-02T00:00:00Z'),
+              ('o-mismatch', 'p-usd', 'EGP', 12345, 'cancelled', '2026-02-03T00:00:00Z');
+
+            INSERT INTO association_pool_rewards VALUES
+              ('a-old', 'alloc-a', 'o-egp', 'merchant-a', 'EGP', 125, 'held');
+            INSERT INTO association_reward_tahawy VALUES
+              ('at-old', 'alloc-a', 'o-egp', 'merchant-a', 'EGP', '12500000000', 'held');
+            INSERT INTO referral_tree_rewards VALUES
+              ('r-old', 'merchant-b', 50, '5000000000', 'EGP', 'held');
+            """
+        )
+
+    def tearDown(self) -> None:
+        self.db.close()
+
+    def apply_precision_migrations(self) -> None:
+        self.db.executescript(migration_sql("0183_tahawy_source_currency_precision_snapshot.sql"))
+        self.db.executescript(migration_sql("0184_product_order_currency_precision_snapshot.sql"))
+
+    def test_existing_money_and_lifecycle_fields_survive_precision_snapshot_upgrade(self) -> None:
+        before_products = self.db.execute(
+            "SELECT id, currency, price_minor, stock_qty, updated_at FROM products ORDER BY id"
+        ).fetchall()
+        before_orders = self.db.execute(
+            "SELECT id, product_id, currency, amount_minor, status, created_at FROM orders ORDER BY id"
+        ).fetchall()
+
+        self.apply_precision_migrations()
+
+        after_products = self.db.execute(
+            "SELECT id, currency, price_minor, stock_qty, updated_at FROM products ORDER BY id"
+        ).fetchall()
+        after_orders = self.db.execute(
+            "SELECT id, product_id, currency, amount_minor, status, created_at FROM orders ORDER BY id"
+        ).fetchall()
+
+        self.assertEqual(after_products, before_products)
+        self.assertEqual(after_orders, before_orders)
+        self.assertEqual(
+            self.db.execute(
+                "SELECT id, currency_minor_digits FROM products ORDER BY id"
+            ).fetchall(),
+            [("p-egp", 2), ("p-jpy", None), ("p-usd", None)],
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT id, currency_minor_digits FROM orders ORDER BY id"
+            ).fetchall(),
+            [("o-egp", 2), ("o-mismatch", None), ("o-usd", None)],
+        )
+
+    def test_legacy_reward_precision_remains_unknown_and_new_snapshot_is_immutable(self) -> None:
+        self.apply_precision_migrations()
+
+        for table in (
+            "association_pool_rewards",
+            "association_reward_tahawy",
+            "referral_tree_rewards",
+        ):
+            self.assertIsNone(
+                self.db.execute(
+                    f"SELECT source_minor_digits FROM {table} WHERE id=?",
+                    ({"association_pool_rewards": "a-old",
+                      "association_reward_tahawy": "at-old",
+                      "referral_tree_rewards": "r-old"}[table],),
+                ).fetchone()[0]
+            )
+
+        self.db.execute(
+            """
+            INSERT INTO association_pool_rewards
+              (id, allocation_id, order_id, merchant_id, currency, amount_minor, status, source_minor_digits)
+            VALUES ('a-new', 'alloc-new', 'o-egp', 'merchant-new', 'EGP', 25, 'held', 0)
+            """
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "source-time currency precision is immutable"):
+            self.db.execute(
+                "UPDATE association_pool_rewards SET source_minor_digits=2 WHERE id='a-new'"
+            )
+
+    def test_product_and_order_precision_and_currency_snapshots_are_immutable(self) -> None:
+        self.apply_precision_migrations()
+
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "precision is immutable"):
+            self.db.execute("UPDATE products SET currency_minor_digits=3 WHERE id='p-egp'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "cannot change after its precision snapshot"):
+            self.db.execute("UPDATE products SET currency='USD' WHERE id='p-egp'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable product-price snapshot"):
+            self.db.execute("UPDATE orders SET currency_minor_digits=3 WHERE id='o-egp'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "cannot be rewritten"):
+            self.db.execute("UPDATE orders SET currency='USD' WHERE id='o-egp'")
+
+    def test_non_egp_product_and_order_cannot_receive_an_inferred_precision(self) -> None:
+        self.apply_precision_migrations()
+
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "current reviewed EGP-only"):
+            self.db.execute(
+                """
+                INSERT INTO products (id, currency, price_minor, stock_qty, updated_at, currency_minor_digits)
+                VALUES ('p-new-usd', 'USD', 100, 1, '2026-03-01T00:00:00Z', 2)
+                """
+            )
+
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "exact product currency precision snapshot"):
+            self.db.execute(
+                """
+                INSERT INTO orders (id, product_id, currency, amount_minor, status, created_at)
+                VALUES ('o-new-usd', 'p-usd', 'USD', 100, 'pending', '2026-03-02T00:00:00Z')
+                """
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
