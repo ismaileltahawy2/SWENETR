@@ -3364,3 +3364,8 @@ No registry database row, release, purpose eligibility, approval/activation even
 The CircleCI job now validates the generated real List One manifest through `parseCurrencyDefinitionReviewCandidate` after the Python source validator emits it. This closes the integration gap between the actual 280-row/178-definition manifest and the typed review-only candidate adapter; it is not limited to synthetic TypeScript fixtures. Unit tests also cover unassigned source rows and reject malformed unassigned-row provenance. Exact commit `737eca6ecf30e06907abe3787c74e01153946d98` passed CircleCI verify at 2026-11-21T05:03:44Z.
 
 Still no registry release ID, database seed, purpose eligibility, approval/activation event, schema migration or production call site.
+
+
+### Pinned source provenance in candidate integration — 2026-11-21
+
+The CircleCI actual-manifest adapter step additionally pins and checks the exact repository path, SHA-256, byte length and source publication date against the owner-supplied List One artifact. Exact commit `1098720135e9602f8ce4860e320b9999460af14c` passed CircleCI verify at 2026-11-21T05:04:55Z. This confirms provenance continuity from the checked-in XML through the generated review manifest and typed candidate object; it does not create a database release or activation.
