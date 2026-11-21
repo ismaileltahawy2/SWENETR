@@ -2493,12 +2493,24 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       // blocks a parallel chain; historical source/receiver participation
       // must remain auditable without permanently disabling future eligibility.
       const existingLineage = await db.prepare(
-        `SELECT h.chain_id AS id
-         FROM stockout_route_hops h
-         WHERE h.source_product_id=?
-           AND h.source_restock_epoch=?
+        `SELECT ch.id
+         FROM stockout_route_chains ch
+         WHERE EXISTS (
+           SELECT 1 FROM stockout_route_hops source_hop
+           WHERE source_hop.chain_id=ch.id
+             AND source_hop.source_product_id=?
+             AND source_hop.source_restock_epoch=?
+         )
+         OR (
+           (SELECT COUNT(*) FROM stockout_route_hops active_hop
+            WHERE active_hop.chain_id=ch.id) < 3
+           AND (SELECT last_hop.receiving_product_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+         )
          LIMIT 1`,
-      ).bind(origin.id,origin.source_restock_epoch).first<{id:string}>();
+      ).bind(origin.id,origin.source_restock_epoch,origin.id).first<{id:string}>();
       if (existingLineage) {
         return { ok: false as const, message: "هذا المنتج مرتبط بالفعل بسلسلة إحالة موثقة. يجب متابعة السلسلة نفسها من آخر تاجر مستقبِل؛ لا يمكن بدء مسار بديل أو تغيير المسار الأصلي." };
       }
