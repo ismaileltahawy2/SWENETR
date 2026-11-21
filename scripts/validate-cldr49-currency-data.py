@@ -96,7 +96,17 @@ def validate_document(document: Any) -> dict[str, Any]:
     }
 
 
-def validate_artifact(path: Path, expected_sha256: str, expected_bytes: int) -> dict[str, Any]:
+def git_blob_sha1(raw: bytes) -> str:
+    header = f"blob {len(raw)}\\0".encode("ascii")
+    return hashlib.sha1(header + raw).hexdigest()
+
+
+def validate_artifact(
+    path: Path,
+    expected_sha256: str,
+    expected_bytes: int,
+    expected_blob_sha1: str = EXPECTED_BLOB_SHA1,
+) -> dict[str, Any]:
     raw = path.read_bytes()
     if not raw or len(raw) > MAX_ARTIFACT_BYTES:
         fail(f"artifact size must be between 1 and {MAX_ARTIFACT_BYTES} bytes")
@@ -105,6 +115,9 @@ def validate_artifact(path: Path, expected_sha256: str, expected_bytes: int) -> 
     digest = hashlib.sha256(raw).hexdigest()
     if digest != expected_sha256.lower():
         fail("artifact SHA-256 does not match the pinned CLDR 49 artifact")
+    blob_sha1 = git_blob_sha1(raw)
+    if blob_sha1 != expected_blob_sha1.lower():
+        fail("artifact Git blob SHA-1 does not match the pinned upstream CLDR 49 blob")
     try:
         document = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -120,6 +133,7 @@ def validate_artifact(path: Path, expected_sha256: str, expected_bytes: int) -> 
             "source_path": "cldr-json/cldr-core/supplemental/currencyData.json",
             "artifact_path": path.as_posix(),
             "artifact_sha256": digest,
+            "artifact_git_blob_sha1": blob_sha1,
             "artifact_byte_length": len(raw),
             "license_spdx": "Unicode-3.0",
             "license_path": "data/reference/cldr-49/LICENSE",
@@ -140,10 +154,16 @@ def main() -> int:
     parser.add_argument("json_file", type=Path)
     parser.add_argument("--expected-sha256", default=EXPECTED_SHA256)
     parser.add_argument("--expected-bytes", type=int, default=EXPECTED_BYTE_LENGTH)
+    parser.add_argument("--expected-blob-sha1", default=EXPECTED_BLOB_SHA1)
     parser.add_argument("--manifest-output", type=Path)
     args = parser.parse_args()
     try:
-        manifest = validate_artifact(args.json_file, args.expected_sha256, args.expected_bytes)
+        manifest = validate_artifact(
+            args.json_file,
+            args.expected_sha256,
+            args.expected_bytes,
+            args.expected_blob_sha1,
+        )
     except (OSError, ValueError) as exc:
         print(f"validation failed: {exc}", file=sys.stderr)
         return 1
@@ -156,6 +176,7 @@ def main() -> int:
     print(json.dumps({
         "artifact": str(args.json_file),
         "sha256": manifest["source"]["artifact_sha256"],
+        "git_blob_sha1": manifest["source"]["artifact_git_blob_sha1"],
         "byte_length": manifest["source"]["artifact_byte_length"],
         "cldr_version": manifest["cldr_version"],
         "fraction_entry_count": manifest["fraction_entry_count"],
