@@ -67,7 +67,7 @@ All source maps referenced below were inspected on historical architecture refs 
 
 ## 6. Current-branch source refresh addendum — 2026-11-21
 
-A later scan of the current documentation branch's `src/lib/api/commerce.functions.ts` (blob `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`) found 47 exported server functions, including the owner-admin reviewer roster read model. The earlier 46-export scan (blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`) and historical 38-export maps are dated snapshots. The refreshed 47-export actor map and write-scope addendum are recorded in:
+A later scan of the current documentation branch's `src/lib/api/commerce.functions.ts` (blob `ae1f5db444dae53c3c1492215d76ced159b36071`) found 48 exported server functions, including the owner-admin reviewer roster and bounded duplicate-case history read models. The earlier 47-, 46-export scans and historical 38-export maps are dated snapshots. The refreshed 48-export actor map and write-scope addendum are recorded in:
 - `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md` (current-branch refresh addendum).
 - `SWENETR-38-SERVER-EXPORT-DIRECT-SQL-AND-DELEGATED-WRITE-MAP-20261118.md` (current-branch export-count and closure addendum).
 
