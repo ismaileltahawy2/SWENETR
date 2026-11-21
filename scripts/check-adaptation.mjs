@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.cwd();
@@ -27,7 +27,11 @@ for (const [label, pattern] of [
   if (!pattern.test(home)) failures.push(`src/routes/index.tsx is missing the SWENETR contract: ${label}`);
 }
 
-const commerceApi = read("src/lib/api/commerce.functions.ts");
+const commerceApi = readdirSync(join(root, "src/lib/api"))
+  .filter((file) => file.endsWith(".functions.ts"))
+  .sort()
+  .map((file) => read(`src/lib/api/${file}`))
+  .join("\n");
 const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
