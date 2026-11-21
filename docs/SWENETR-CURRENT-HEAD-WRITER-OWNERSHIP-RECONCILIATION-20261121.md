@@ -545,3 +545,48 @@ The flow retains explicit unverified gaps for independent source/target currency
 A model-side structural check after the expansion found 49 source records, 9 flows, 74 nodes and 57 edges, with no source-set, layer-reciprocity, node-layer or edge-reference inconsistencies. The maps remain `audited_partial`; this structural check is not the repository Bun validator.
 
 The latest map commit is `e84a7b31cf98098d301fb2b67cbeb0554bc025f1`; its CircleCI result must be checked independently. Earlier success for `cd8e307` does not certify the expanded maps.
+
+
+## 27. Currency precision read-display lineage — storefront, merchant and owner surfaces
+
+The read-side review now traces the three requested UI surfaces to their API/query inputs and shared presentation helper. The source-backed flow is recorded separately as `P0A-CURRENCY-PRECISION-READ-DISPLAY`; it is deliberately not treated as an FX-conversion UI flow.
+
+### Storefront
+
+- `src/lib/api/commerce.functions.ts:189-191` exposes `listProducts` by delegating to `listPublicCatalogOffers`.
+- `src/lib/commerce/catalog-queries.ts:23-30` selects `price_minor`, `currency`, and `currency_minor_digits` from active, non-deleted products.
+- `src/routes/index.tsx:752-755` formats the product-card amount using the exact currency and precision fields returned by the product DTO. Lines 987-990 repeat the same contract for the selected product in the order-request modal.
+- The inspected storefront displays the listed transaction currency. It does not currently display a home-currency equivalent or call the FX reporting conversion endpoint.
+
+### Merchant dashboard
+
+- `src/lib/api/commerce.functions.ts:1317-1323` authenticates the merchant and delegates to `getMerchantDashboardReadModel`.
+- `src/lib/commerce/merchant-dashboard-queries.ts:87-181` projects product and order currency precision and accumulates completed sales by the pair `(currency, currency_minor_digits)`, preserving exact aggregate minor-unit text.
+- `src/routes/dashboard.tsx:573-575` formats each sales aggregate independently by currency and precision. Lines 785-790 display inventory price using the product's stored currency and precision.
+- The product edit form at lines 790 onward is labelled in EGP and converts major units at two digits. This is consistent with the current create/update API contract: `src/lib/api/commerce.functions.ts:224-230` and `352-380` explicitly derive two-digit EGP precision and constrain updates to EGP. It is not a generic multi-currency editing control; no change is made to that contract in this read-side review.
+- Sales are grouped rather than summed across unlike currencies or precision contexts. This is the correct display boundary for the current read model.
+
+### Owner/developer Budget Surplus
+
+- `src/lib/api/commerce.functions.ts:1981-1998` gates the read to the owner and joins each Budget Surplus entry to its source order to obtain `currency_minor_digits`. Lifetime totals are aggregated separately by currency, bucket and precision; TAHAWY amounts remain exact decimal text.
+- `src/routes/developer.tsx:50-52` delegates ordinary minor-unit formatting to the shared formatter. Lines 292-294 display each total with its currency and precision; lines 328 onward format individual ledger entries using the same metadata.
+- This is original-currency ledger presentation. It does not convert the Budget Surplus balance or authorize settlement, payout or bank transfer.
+
+### Shared precision and formatting boundary
+
+- `src/lib/commerce/format-minor-currency.ts:5-21` formats integer minor units only when an explicit precision from 0 through 6 is supplied; missing/invalid precision returns `null`. The exact-text aggregate formatter at lines 29-50 uses BigInt and currently accepts precision from 0 through 4.
+- `src/lib/commerce/currency-minor-units.ts:18-55` is a separate runtime Intl metadata helper used by conversion logic. It fails closed when runtime currency metadata is unavailable or unsupported, but it is not an authoritative, versioned currency-definition registry and is not the precision source used by the three UI display paths above.
+- The UI formatter is presentation-only: it receives the numeric precision from the read model and does not authenticate a currency-definition release. Its syntax check for a three-letter code is not itself registry-membership proof; Intl may reject an unsupported code. Current product creation/update writes are EGP-only, while legacy/future currency rows remain subject to their stored precision and validation boundaries.
+- A small contract asymmetry remains visible: the regular formatter accepts up to 6 fractional digits, while the exact aggregate formatter and current commerce read/write checks use a maximum of 4. No active UI input in this slice supplies precision above 4. This is recorded for a coordinated contract review rather than changing persisted-money behavior during a display-lineage task.
+
+### FX consumer finding
+
+The storefront, merchant dashboard and owner Budget Surplus screens are now mapped as currency-precision display consumers, **not** as FX-converted reporting consumers. The existing `fx-ui-gap` in `P0A-FX-REPORTING-CONVERSION` therefore remains open: no verified UI route was found that invokes `createOrderReportingConversion` or renders its converted target amount. The separate read-display flow must not be used to close that gap.
+
+### Evidence-map update and validation boundary
+
+- The source evidence map now contains 52 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
+- The P0-A map now contains 10 flows, 86 nodes and 69 edges. The new read-display flow contains 12 source-backed nodes and 12 edges, with the currency-definition release gap retained explicitly.
+- The map updates were committed as `ed6ba9e01e426d94d502b37593609da1079fdf28` and `c79d043b3db83e0d53e4a083c2507bf438bf97f9`. No application code, financial writer, migration, policy percentage, or runtime UI behavior was changed.
+- These counts and references are a model-side structural inventory. Repository-local Bun validators have not been run manually in this session; the exact current-head CircleCI verify result remains the authority for configured validation.
+- This work does not establish currency-definition release IDs, a registry authority, an FX quote provider, a home-currency UI consumer, or permission for settlement conversion. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
