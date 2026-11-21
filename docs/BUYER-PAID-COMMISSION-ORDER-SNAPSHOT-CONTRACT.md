@@ -182,3 +182,15 @@ The earlier section titled **“Pre-launch activation audit — open discrepancy
 The pure gate regression in `tests/commission-launch-gate.test.ts` verifies fail-closed behavior for absent, false, malformed, differently-cased, and whitespace-padded values, and accepts only exact `"true"`.
 
 **Disposition:** the previously recorded source-level implementation gap is resolved in the current branch source; no new launch-gate code change is required. The owner's policy remains controlling: 2.5% applies only after explicit launch, with no pre-launch buyer/project fee, price uplift, collection, or historical restatement. The launch switch must remain unset/false until the owner explicitly authorizes launch. A deployment environment's actual secret/variable value and an exact-head Worker/D1 regression proving the disabled path are not independently verified by this source inspection; keep those as open verification items. No production setting, transaction, commission record, reserve, payout, or deployment was changed by this audit.
+
+## Isolated Worker checkout test alignment — 2026-11-21
+
+A follow-up static review found that the Worker/D1 security harness was not aligned with the newly required launch-state input: its 22 `placeOrder` RPC calls omitted `commissionLaunchEnabled`, while the server validator requires a boolean and the test fixture asserts a complete 250bp snapshot. Its isolated Wrangler config also omitted the protected launch variable, which correctly defaults to disabled. The harness therefore could not reliably exercise the intended post-launch commission path.
+
+Corrected only the disposable test harness:
+
+- `wrangler.http-rpc-test.jsonc` now sets `SWENETR_COMMISSION_LAUNCH_ENABLED="true"` for this isolated test Worker and its synthetic local D1 database only.
+- `scripts/test-http-rpc-security.mjs` now routes all 22 order-placement calls through a helper that supplies `commissionLaunchEnabled: true`, matching the isolated server binding.
+- Production/default configuration and the server-side fail-closed launch gate are unchanged. No production secret, deployment variable, order, commission record, reserve, payout, or public release was touched.
+
+The corrected files were fetched again after writing; the helper delegates to the real RPC function, all 22 order calls use it, and the isolated config contains the explicit test-only opt-in. Exact-head CircleCI for commit `dcb21054e04b3e9510ea9794a444949667493f71` is **pending**. This is a source/config consistency correction, not a test pass; do not mark the Worker/D1 harness verified until that exact commit completes successfully.
