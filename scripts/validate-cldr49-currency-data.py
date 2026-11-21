@@ -57,7 +57,7 @@ def validate_document(document: Any) -> dict[str, Any]:
     if "DEFAULT" not in fractions:
         fail("currencyData.fractions is missing DEFAULT precision")
     if not isinstance(fractions["DEFAULT"], dict) or fractions["DEFAULT"].get("_digits") != "2":
-        fail("CLDR 49 DEFAULT minor-unit digits must be the source value 2")
+        fail("CLDR 49 DEFAULT display digits must be the source value 2")
 
     entries: list[dict[str, Any]] = []
     for code, metadata in sorted(fractions.items()):
@@ -70,7 +70,7 @@ def validate_document(document: Any) -> dict[str, Any]:
         if not isinstance(digits, str) or not digits.isdigit():
             fail(f"missing or malformed _digits for {code}")
         if int(digits) < 0 or int(digits) > 4:
-            fail(f"_digits for {code} is outside SWENETR's 0..4 storage contract")
+            fail(f"_digits for {code} is outside the supported 0..4 display range")
         if not isinstance(rounding, str) or not rounding.isdigit() or int(rounding) > 100:
             fail(f"missing or malformed _rounding for {code}")
         if "_cashDigits" in metadata:
