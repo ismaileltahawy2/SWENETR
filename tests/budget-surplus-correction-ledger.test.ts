@@ -263,6 +263,33 @@ test("merchant correction request derives the original amount and replays only t
   }
 });
 
+test("exact correction request retry remains recoverable after the source order changes state", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db);
+    const first = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(first).toMatchObject({ ok: true, repeated: false });
+    if (!first.ok) throw new Error("expected persisted correction request");
+
+    db.query("UPDATE orders SET status='accepted' WHERE id='correction-order'").run();
+
+    const replay = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(replay).toEqual({ ...first, repeated: true });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_requests").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("correction requests reject unrelated merchants and approvals reject non-owner or self-approval", async () => {
   const db = createDatabase();
   try {
