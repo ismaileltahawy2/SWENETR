@@ -154,7 +154,7 @@ No deployable service, team boundary, database schema split, or authorization bo
 
 A structural read of `schemas/swenetr-core-bounded-context-registry-v1.json` confirms 16 provisional candidate records, no dangling dependency IDs, and two strongly connected dependency components:
 
-- A ten-context cycle spanning Identity & Access, Merchant & Business Workspace, Supplier Workspace, Product & Catalog, Inventory & Availability, Demand & Customer, Order Management, Route & Fulfillment, Pricing & Currency, Attribution & Commission, and Financial Ledger (the exact strongly connected set is recorded in the source registry; the component contains ten contexts).
+- A ten-context cycle spanning Identity & Access, Merchant & Business Workspace, Supplier Workspace, Product & Catalog, Inventory & Availability, Order Management, Route & Fulfillment, Pricing & Currency, Attribution & Commission, and Financial Ledger. Demand & Customer is not in this strongly connected component.
 - A two-context cycle between Governance & Trust and Independent Assurance.
 
 The cycles are not automatically defects in a bounded-context interaction map: contexts may exchange facts and coordinate without being implementation prerequisites for one another. However, the current `dependencies` field is an untyped list and therefore cannot safely be interpreted as a DAG, module-import dependency order, or task-execution prerequisite graph. Do not feed it directly into a topological scheduler or PDSE execution planner.
