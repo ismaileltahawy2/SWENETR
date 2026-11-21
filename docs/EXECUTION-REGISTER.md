@@ -1881,3 +1881,10 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Extended `scripts/test-d1-local.sh` to check source/receiver/root epoch columns, six epoch-scoped indexes, critical epoch/route guards, and the four rebuilt direct route-child foreign keys.
 - Exact code/test SHA `af7b556b082963ecd8ad5de9734b569329451c76`: CircleCI `ci/circleci: verify` **success**, including isolated clean local-D1 migration replay and schema smoke.
 - Hosted D1, production migration, merge and deployment remain unperformed.
+
+
+### Restock-epoch identity exclusivity and immutable snapshots — 2026-11-21
+- Added tests for immutable chain-root and hop source/receiver epoch snapshots, receiver merchant reuse denial within an occupied canonical epoch, and root-chain uniqueness across separate product listings at merchant + canonical identity + epoch grain.
+- Extended local D1 schema smoke checks for source and receiver epoch guards and four dependent route-parent foreign keys.
+- Exact code/test SHA `8cda9a02dbf7a1be32e47d9fb27f47a1d0b874a0`: CircleCI `ci/circleci: verify` **success**, including full Bun tests and local D1 replay/smoke.
+- Hosted D1, production migration, merge and deployment remain unperformed.
