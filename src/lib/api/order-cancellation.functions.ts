@@ -1,9 +1,20 @@
 import { requireDb } from "../server/identity-context.server";
 
+async function hasCommittedCancellation(
+  db: ReturnType<typeof requireDb>,
+  orderId: string,
+  merchantId: string,
+): Promise<boolean> {
+  const replay = await db.prepare(
+    "SELECT 1 AS matched FROM orders o JOIN order_events e ON e.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND e.event_type='cancelled' AND e.actor_user_id=? LIMIT 1",
+  ).bind(orderId, merchantId, merchantId).first<{ matched: number }>();
+  return Boolean(replay?.matched);
+}
+
 /**
- * Atomically cancel a merchant-owned pending/accepted order, restore stock once,
- * and persist the order + route audit events. Returns null on batch failure,
- * false when the guarded transition did not occur, and true on commit.
+ * Atomically cancel a merchant-owned pending/accepted order and restore stock.
+ * A replay is successful only when the current state and original actor-bound
+ * cancellation event prove that this merchant's operation already committed.
  */
 export async function cancelMerchantOrderAtomically(
   db: ReturnType<typeof requireDb>,
@@ -11,6 +22,12 @@ export async function cancelMerchantOrderAtomically(
   merchantId: string,
   eventNote: string,
 ): Promise<boolean | null> {
+  try {
+    if (await hasCommittedCancellation(db, orderId, merchantId)) return true;
+  } catch {
+    return null;
+  }
+
   const cancellationEventId = crypto.randomUUID();
   try {
     const results = await db.batch([
@@ -22,15 +39,13 @@ export async function cancelMerchantOrderAtomically(
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'cancellation_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL) OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_events je ON je.journey_id=s.id WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='cancelled' AND je.to_status='cancelled' AND je.order_id=o.id)))").bind(crypto.randomUUID(),merchantId,cancellationEventId,orderId,merchantId)
     ]);
     if (results[0]?.meta?.changes) return true;
-
-    // A lost response may cause the same merchant to retry after cancellation
-    // committed. Require the actor-bound cancellation event; status alone is
-    // insufficient proof and no stock/event write is repeated on this path.
-    const replay = await db.prepare(
-      "SELECT 1 AS matched FROM orders o JOIN order_events e ON e.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND e.event_type='cancelled' AND e.actor_user_id=? LIMIT 1",
-    ).bind(orderId, merchantId, merchantId).first<{ matched: number }>();
-    return Boolean(replay?.matched);
+    return await hasCommittedCancellation(db, orderId, merchantId);
   } catch {
-    return null;
+    // Another identical request may have committed while this batch was running.
+    try {
+      return await hasCommittedCancellation(db, orderId, merchantId) ? true : null;
+    } catch {
+      return null;
+    }
   }
 }
