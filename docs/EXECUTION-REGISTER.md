@@ -1,17 +1,16 @@
-# Current execution checkpoint — 2026-11-20
+# Current execution checkpoint — 2026-11-21
 
 - Current control index: `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md`.
-- Review base branch: `docs/core-architecture-boundary-map-20261114`; exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`.
-- `main` exact HEAD: `bd7f6a834b3f740dc40969461a0b5c6925824135`.
-- GitHub compare: diverged, 8,019 commits ahead / 60 behind, merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. Counts are not a merge plan.
-- Exact review-HEAD `ci/circleci: verify`: **pending** (observed 2026-11-18 09:07:21 UTC). Pending is not success.
-- PR #76 remains Draft/open/unmerged and is the core architecture review line. PR #75 remains Draft/open/unmerged and is subordinate AI control-plane work.
-- A new isolated branch `docs/execution-control-index-20261120` was created from the exact review HEAD. No existing branch was rewritten.
-- Controlling priority remains the 2026-11-18 Phase A–F reset: close core architecture, identity, product/inventory/order, currency/financial lineage, persistence/security, and UI-contract evidence before expanding AI Mission DAG, integrations or UI breadth.
-- SIX/ISO List One reuse rights and original-byte capture remain unresolved. No registry schema/seed/release/activation or precision-writer change is authorized by the existing D5 evidence-only approval.
-- This checkpoint is documentation-only. No tests were run; no runtime, schema, financial data, payout, settlement, merge, deployment or public publication was changed.
+- Active review branch: `docs/execution-control-index-20261120`, PR #77 (Draft/open/unmerged), base `docs/core-architecture-boundary-map-20261114`.
+- Exact PR #77 HEAD at this reconciliation: `29c1177d71d09f67dfbbc368887f3b414d6a1225`; `ci/circleci: verify` = **success**.
+- PR #76 remains Draft/open/unmerged, base `docs/parallel-development-engine-20261110`, head `docs/core-architecture-boundary-map-20261114`, exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`; its current `ci/circleci: verify` status is **failure**. PR #77 is stacked on that branch; its green check does not resolve PR #76's separate failure or authorize merge.
+- PR #81 remains Draft/open/unmerged, base `main`, head `test/populated-stockout-rebuild-20261121`, exact HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`; its current CircleCI verify status is **success**. The documented source/migration-vs-test-discovery contradiction remains unresolved, so do not treat that green status as proof that the focused populated-route migration fixture actually executed.
+- `main` historical comparison pointer remains `bd7f6a834b3f740dc40969461a0b5c6925824135`; the dated divergence counts below are not a merge plan and must be refreshed before any branch integration decision.
+- Controlling priority remains Phase A/B before financial/AI breadth: reconcile canonical architecture/decision/evidence pointers; then freeze core context, identity/authorization, product/inventory and order/route authority; then continue the currency/financial lineage and persistence/security gates.
+- Currency List One artifact inclusion, offline validation, typed review candidate and pure resolver exist on PR #77. The official source/rights and internal release-approval gates remain open; no registry schema, seed, activation or currency expansion is authorized.
+- No merge, rebase, production migration/write, payout, settlement, deployment or public publication occurred. The owner-approved commission remains 2.5% from the first post-launch transaction.
 
-This entry supersedes only the stale *current pointer* fields above; dated historical snapshots remain intact.
+This current checkpoint supersedes only live branch/PR/HEAD/CI pointers in earlier entries; dated historical evidence remains intact.
 
 ---
 
@@ -1918,3 +1917,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - No retrospective 1.5% difference, buyer/project liability, transaction population scan, adjustment writer, reserve change, debit/credit, collection, or payout is in scope. The former retroactive analyzer/adjustment proposal is non-operative historical research, not a pending deliverable.
 - Active specifications, implementation tasks, UI copy and new-sale tests must use 2.5%. Historical 1% material may remain only as dated non-operative policy history or immutable migration/synthetic-fixture compatibility evidence. No production or real financial records are to be fabricated or altered to simulate nonexistent sales.
 - This documentation correction does not mean buyer checkout/fee collection is implemented; it remains a separate product/runtime acceptance gate. No merge, deployment or public launch is authorized by this entry.
+
+
+## 2026-11-21 — Current branch, PR and dependency reconciliation
+
+- **PR #77:** `docs/execution-control-index-20261120` → `docs/core-architecture-boundary-map-20261114`; Draft/open/unmerged; exact HEAD `29c1177d71d09f67dfbbc368887f3b414d6a1225`; CircleCI verify success at the time of this reconciliation.
+- **PR #76 dependency:** `docs/core-architecture-boundary-map-20261114` → `docs/parallel-development-engine-20261110`; Draft/open/unmerged; exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`; CircleCI verify failure. The failure detail is not available from the status response. PR #77 is stacked on this base; keep the dependency explicit and do not merge or retarget either PR as part of this pass.
+- **PR #81:** `test/populated-stockout-rebuild-20261121` → `main`; Draft/open/unmerged; exact HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`; CircleCI verify success. A separately documented mismatch remains between its four-migration branch tree and a test fixture that expects stockout-route tables; CI test-discovery/execution evidence is still required before crediting that fixture.
+- **Current approved referral decision:** model 3 is recorded in the Master Plan and decision index: split the vertical pool equally across distinct verified source merchants first, then distribute each share within that merchant's own verified registration ancestry using 1:2:4:8… . The vertical cohort is independent of the horizontal three-entitlement cap; the terminal executor is excluded unless it sourced an earlier hop; the fulfilled seller is the sole subject when there is no stockout route; unattributed first-stage shares and indivisible remainders go to referral Budget Surplus.
+- **Next queue:** close G-01 pointer/evidence reconciliation; then G-02 system context and aggregate ownership; proceed through identity, product/inventory, order/route, currency/financial lineage, migration/security, and read-model/UI mapping in the order in the comprehensive inventory. Do not expand AI/Mission DAG or integrations ahead of these dependencies.
+- **No authorization change:** this reconciliation does not approve merge/rebase, production migration, currency release/activation, payout, reserve release, settlement, deployment or public launch.
