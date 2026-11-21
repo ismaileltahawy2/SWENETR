@@ -813,3 +813,8 @@ The full route-tree review also identified the AI workspace's generic task-resul
 The AI formatter now delegates to `formatMinorCurrency`, which uses exact BigInt-based minor-unit formatting, the shared 0..4 precision bound, strict currency-code validation and fail-closed behavior. The AI route now imports the formatter explicitly. Its tests were extended to cover 4-digit precision, reject precision 5 as outside the persisted contract, and assert delegation to the shared formatter for large safe integer values.
 
 The PDSE source map and P0-A read-display flow now include the AI task-result route, dedicated formatter adapter and tests. This is a generic AI result display only; it does not create an FX reporting screen, and the AI task DTO still has no currency-definition release ID. No commission, settlement or currency policy changed.
+
+
+## 39. Exact-head CI verification after AI currency formatter fix
+
+PR #77 head `e186528d4990b1490c1bd1865ce377ef8f7d5209` reports `ci/circleci: verify = success` on the exact current head (job: https://app.circleci.com/workflow/f0d4ecd3-af71-4937-8812-d40b14443cff/job/f08b27bc-5f1e-4f00-a70e-4e477f86bbe7). This follows the AI formatter's switch to the shared exact 0..4-digit formatter, explicit AI route import, extended formatter tests and PDSE source-to-consumer assertions. No local Bun run is claimed. PR #77 remains Draft and unmerged.
