@@ -80,3 +80,11 @@ This branch adds schema, internal correction execution/audit ledger functions, m
 A source inspection found that the focused Bun test fixture used an over-escaped migration filename regular expression. It therefore would not have discovered the checked-in SQL migrations when constructing its in-memory database. The expression was corrected to match numbered SQL migration filenames. The focused suite currently contains 13 tests; they remain authored, not executed, until exact-head CI completes.
 
 The local-only D1 migration harness now additionally checks that all four correction tables, all 13 correction immutability/eligibility triggers, and the budget_surplus_effective_entries view exist after a clean migration replay. It also checks that the balance view filters on the latest audit sequence and only includes a verified reversal. These checks are authored but have not been run locally in this environment.
+
+## Retry receipt ordering correction — 2026-11-21
+
+A review found that the merchant request workflow checked the source order's current `fulfilled` state before looking up an already-persisted idempotency receipt. If the original request had committed but its acknowledgement was lost, and the order later transitioned to another valid lifecycle state, an exact retry could be rejected even though the immutable request already existed.
+
+The workflow now validates the caller and payload, resolves an exact existing idempotency-key receipt first, and only checks current source eligibility when creating a new request. Conflicting key reuse still fails closed. A regression test changes the fixture order from `fulfilled` to `accepted` after the first persisted request and confirms that the exact retry returns the original request ID and amount without inserting a second request.
+
+The code and regression test are committed in `e7c43da5151fda58d6f707681c4369203a2dbedc` and `5263ca6c4df25bbff1656fff9039bea36145e8ca`. CircleCI `ci/circleci: verify` passed for the exact test HEAD `5263ca6c4df25bbff1656fff9039bea36145e8ca`. This is repository CI evidence only; it is not D1 production acceptance or a financial execution authorization.
