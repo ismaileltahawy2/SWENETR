@@ -446,3 +446,12 @@ A file named `list-one.xml` was supplied in the project conversation and inspect
 **Rights disposition:** unchanged. This inspection grants no redistribution, commercial embedding, database seeding, or digital integration rights. The dataset-specific written rights clarification remains outstanding. Do not vendor, seed, activate, publish, or integrate the full dataset until both source authenticity/integrity and reuse-rights gates are closed.
 
 No production code, schema, migration, registry release, currency precision behavior, product/order snapshot, FX behavior, commission calculation, or financial record was changed.
+
+
+## 2026-11-21 — owner-directed repository inclusion of List One XML
+
+The project owner explicitly directed that the supplied raw `list-one.xml` be added to the SWENETR repository and expressly accepted legal responsibility for that inclusion, stating that the file was downloaded from the specialist official site, offered free of charge, and may be republished, used, and commercially integrated under the applicable intellectual-property law. This is the owner's authorization and responsibility statement, not an independent legal opinion by the implementation team.
+
+The exact raw file is now committed at `data/reference/iso-4217/list-one.xml`. Its size is 47,491 bytes; SHA-256 is `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 is `1b8df1bec436592b955286d4e39c72518be9e444`. The Git blob SHA-1 was independently recomputed from the original materialized upload bytes and matches the committed repository blob, proving byte-for-byte preservation. Embedded publication date: 2026-09-17.
+
+This owner authorization supersedes the prior project-level decision not to vendor the raw file. It does not itself authorize a production registry seed, migration, currency-definition release, or runtime activation; those remain separate technical release controls and must preserve immutable order/currency snapshots. No production behavior was changed by adding this artifact.
