@@ -61,7 +61,7 @@ class ListOneValidatorTests(unittest.TestCase):
     def test_normalizes_unique_codes_and_keeps_zero_digits_distinct_from_na(self) -> None:
         xml = xml_document(
             entry("EGYPT", "Egyptian Pound", "EGP", "818", "2"),
-            entry("EGYPT", "Egyptian Pound", "EGP", "818", "2"),
+            entry("JAPAN", "Yen", "JPY", "392", "0"),
             entry("JAPAN", "Yen", "JPY", "392", "0"),
             entry("BAHRAIN", "Bahraini Dinar", "BHD", "048", "3"),
             entry("CHILE", "Unidad de Fomento", "CLF", "990", "4", fund=True),
@@ -108,7 +108,7 @@ class ListOneValidatorTests(unittest.TestCase):
         self.assertIsNone(definitions["XAU"]["minor_digits"])
         self.assertEqual(definitions["XAU"]["source_classification"], "precious_metal")
         self.assertEqual(definitions["XTS"]["source_classification"], "special_purpose")
-        self.assertEqual(definitions["EGP"]["source_row_count"], 2)
+        self.assertEqual(definitions["JPY"]["source_row_count"], 2)
         self.assertTrue(all(row["eligible_for_commerce"] is False for row in definitions.values()))
 
     def test_rejects_conflicting_repeated_alpha_code_definition(self) -> None:
