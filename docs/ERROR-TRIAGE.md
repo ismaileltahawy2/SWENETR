@@ -1,10 +1,10 @@
 # SWENETR — Error Triage and Cleanup Register
 
-**Updated:** 2026-10-28  
-**Working branch:** `fix/commission-reserve-terminal-states`  
-**Reviewed head before this register:** `00d1f523f2f3157eb77e653daacf1c623f20db8e`
+**Last reconciled:** 2026-11-21  
+**Current documentation branch:** `docs/execution-control-index-20261120` (PR #77).  
+**Historical working branch recorded by the original register:** `fix/commission-reserve-terminal-states`; its reviewed SHA and statuses below are dated historical snapshots, not current checkout evidence.
 
-This is the single current index for error triage. It supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
+This remains the canonical defect-history and triage artifact, but the entries below must be revalidated against the current controlling execution index before being treated as active blockers. Current branch/HEAD/CI pointers and the active architecture queue are maintained in `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md`; the current P0 gap-to-source-to-contract-to-test-to-journey map is `docs/SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md`. This document supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
 
 ## Status rules
 
