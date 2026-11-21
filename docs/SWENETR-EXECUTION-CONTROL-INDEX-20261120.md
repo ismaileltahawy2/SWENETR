@@ -1703,4 +1703,4 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Added \`src/lib/commerce/exact-minor-totals.ts\`: source amounts are read as decimal text, grouped by currency/bucket/precision, and summed using BigInt. The API returns exact \`amount_minor_exact\` decimal strings; \`amount_minor\` remains a number only when safe, otherwise NULL. No TAHAWY values are converted or mixed into this live-currency aggregation.
 - Integrated this helper into the owner-only \`getOwnerBudgetSurplusLedger\` read path. It remains read-only and primary-session/owner-authorized; no ledger writes, settlement, payout or policy changes.
 - Added \`tests/exact-minor-totals.test.ts\` and strengthened \`tests/owner-financial-read-model-contract.test.ts\` for grouped exact totals, values above Number.MAX_SAFE_INTEGER, invalid inputs, and removal of SQL SUM.
-- Exact-head CircleCI verification is pending; no merge or deployment.
+- Exact commit `d55bd48299e28dfe00a359489a4914db148bbd48` passed CircleCI `ci/circleci: verify` at 2026-11-21T05:39:15Z; no merge or deployment.
