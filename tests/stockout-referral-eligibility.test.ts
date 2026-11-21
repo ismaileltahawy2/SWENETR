@@ -493,6 +493,36 @@ test("a prior source chain blocks only its current restock epoch, while an activ
 });
 
 
+test("route creation persists root, source, and receiving restock epoch snapshots", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const createStockoutReferral");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain("root_restock_epoch");
+  expect(endpoint).toContain("source_restock_epoch,receiving_restock_epoch");
+  expect(endpoint).toContain("origin.source_restock_epoch,receiver.receiving_restock_epoch");
+  expect(endpoint).toContain("receiving_restock_epoch");
+});
+
+test("candidate discovery scopes receiver membership to its current epoch and blocks unknown legacy epochs", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const listStockoutReferralCandidates");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain("prior_hop.receiving_restock_epoch IS NULL");
+  expect(endpoint).toContain("prior_membership.source_restock_epoch IS NULL");
+  expect(endpoint).toContain("prior_membership.receiving_restock_epoch IS NULL");
+  expect(endpoint).toContain("origin.source_restock_epoch");
+});
+
 test("restock lineage SQL distinguishes renewed epochs, active incoming chains, and completed chains", () => {
   const source = readFileSync(
     new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
