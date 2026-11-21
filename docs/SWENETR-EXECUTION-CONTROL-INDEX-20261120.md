@@ -1744,14 +1744,14 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 
 
 
-## 23. Live branch and verification pointer — 2026-11-21
+## Live branch and verification pointer — 2026-11-21
 
 This section supersedes only the live branch/PR/CI pointers in older checkpoint sections. Their source-review counts, historical comparisons and dated verification statements remain preserved as historical evidence.
 
 | Item | Current observed value | Qualification |
 |---|---|---|
 | Control branch | `docs/execution-control-index-20261120` | PR #77; draft/open/unmerged |
-| PR #77 head before this index update | `be57fbc675c7e57740c7e872389fb400c08d206f` | Exact GitHub head inspected |
+| PR #77 latest verified head before this index update | `7665e2fbf992c005d3d5f776807b8968473b8eef` | Exact GitHub head inspected; latest CircleCI status success |
 | PR #77 exact-head CI | `ci/circleci: verify = success` | CircleCI workflow ran the checked-in validation job; see exact-head verification addendum in PR #77 |
 | PR #81 | Draft/open/unmerged; base `main`; head `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136` | Focused populated stockout rebuild test; not retargeted or merged |
 | PR #81 exact-head CI | `ci/circleci: verify = success` | Does not establish production migration or deployment acceptance |
@@ -1761,3 +1761,13 @@ The populated route/order/commission/fulfillment rebuild test is already present
 The PR #77 CircleCI configuration includes UI/adaptation checks, ISO artifact validation, Python currency-validator tests, lint, typecheck, the automated test selection, the complete `bun run test` suite, local D1 migration smoke test, PDSE evidence/plan checks, production build, server-transport verification and AI client/server-boundary verification. A green status proves only the configured commands on the exact SHA. It does not prove hosted/production D1 behavior, authenticated browser acceptance, legal approval, payment collection, deployment or release readiness.
 
 **This index update is a new documentation commit.** Its resulting exact SHA and CircleCI status must be checked after the commit; the preceding `be57fbc` success must not be copied to the new SHA. No merge, rebase, cherry-pick, production write, payout, deployment or public release is authorized by this pointer update.
+
+
+### Current continuation — test preservation and TAHAWY provenance (2026-11-21)
+
+- The populated route-graph rebuild regression now snapshots and compares the exact rows of the referenced order, 250bp commission allocation, held commission reserve, referral settlement header, reserve reclassifications, Referral Tree reward and Transaction Referral reward across the ten-table route/entitlement DDL round-trip. The test also retains the horizontal-entitlement evidence and settlement-commit guard checks.
+- The exact PR #77 head `ad67ba391c888fb15655a2a49f20a3ec1ffde6ef` passed `ci/circleci: verify`. This is SQLite migration-harness evidence, not hosted/production D1 acceptance.
+- A fresh source trace corrected the currency writer inventory: `recordMyTahawyAggregationChoice` copies `source_minor_digits` from the held reward/paired Association source and rejects unknown/invalid precision; it does not call runtime Intl to reconstruct the claim's source exponent. The missing immutable currency-definition release ID remains an open provenance gap.
+- The follow-up documentation commit `7665e2fbf992c005d3d5f776807b8968473b8eef` also passed `ci/circleci: verify`. No production migration, ledger write, settlement, payout, deployment or merge occurred.
+
+**This index update is a new documentation commit.** Check its resulting SHA independently; neither preceding exact-head CI success transfers automatically to the new SHA.
