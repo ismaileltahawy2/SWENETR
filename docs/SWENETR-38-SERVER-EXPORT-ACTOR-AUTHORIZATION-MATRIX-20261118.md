@@ -140,65 +140,65 @@ This refresh is static inspection only. It does not authorize role expansion, mi
 Expanded the initial developer/dashboard check to every route source listed by the checked-in `src/routeTree.gen.ts` (13 paths) plus `src/routes/developer.tsx`. No route source imports or calls the seven canonical-identity reviewer endpoints. The `build` and `typecheck` scripts run `tsr generate`, so the checked-in generated route tree is not treated as final reachability proof; the route-source consumer scan is the basis of this finding. The reviewer API surface therefore has no inspected end-to-end UI journey yet. `updateMerchantProduct` is imported by `src/routes/dashboard.tsx`.
 
 
-## 4. Complete current declaration inventory — 46 exports — 2026-11-21
+## 4. Complete current declaration inventory — 47 exports — 2026-11-21
 
-The following is the complete export-name/method inventory observed in current source blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`. Actor labels are high-level classifications from handler inspection, not a substitute for the row-level SQL/tenant/DTO review. The historical 38-row source-line matrix remains bound to its old blob; source line numbers must be regenerated from the current blob.
+The following is the complete export-name/method inventory observed in current source blob `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`. Actor labels are high-level classifications from handler inspection, not a substitute for row-level SQL/tenant/DTO review. The historical 38-row source-line matrix remains bound to its older source blob; current line numbers are in Section 5.
 
 | # | Export | Method | Observed access class |
 |---:|---|---|---|
-| 1 | `registerAccount` | POST | Public registration; validated role input |
+| 1 | `registerAccount` | POST | Public registration; validated role selection |
 | 2 | `loginAccount` | POST | Public credential authentication; rate-limited |
-| 3 | `logoutAccount` | POST | Current authenticated session |
-| 4 | `getAccount` | GET | Current authenticated session; own account |
-| 5 | `listProducts` | GET | Public catalog read |
-| 6 | `listPublicStockoutRouteOptions` | GET | Public route discovery read |
-| 7 | `createProduct` | POST | Authenticated merchant; owner-scoped listing write |
-| 8 | `updateMerchantProduct` | POST | Authenticated merchant; owner-scoped mutation/idempotency event |
-| 9 | `replenishMerchantProductStock` | POST | Authenticated merchant; merchant-owned listing/restock event |
-| 10 | `deleteMerchantProduct` | POST | Authenticated merchant; owner-scoped soft delete |
-| 11 | `listPublicMerchants` | GET | Public merchant summary read |
-| 12 | `placeOrder` | POST | Public checkout; optional customer session attachment |
+| 3 | `logoutAccount` | POST | Current cookie/session holder |
+| 4 | `getAccount` | GET | Current authenticated account |
+| 5 | `listProducts` | GET | Public catalog |
+| 6 | `listPublicStockoutRouteOptions` | GET | Public route discovery |
+| 7 | `createProduct` | POST | Authenticated merchant; own listing |
+| 8 | `updateMerchantProduct` | POST | Authenticated merchant; own listing + mutation idempotency |
+| 9 | `replenishMerchantProductStock` | POST | Authenticated merchant; own stock/listing |
+| 10 | `deleteMerchantProduct` | POST | Authenticated merchant; own listing |
+| 11 | `listPublicMerchants` | GET | Public merchant summary |
+| 12 | `placeOrder` | POST | Public checkout; optional customer-session binding |
 | 13 | `getMyCustomerOrders` | GET | Authenticated customer; own orders |
 | 14 | `getMyCustomerOrderTimeline` | GET | Authenticated customer; own order timeline |
-| 15 | `readAiCommerceResource` | POST | Authenticated human actor + task envelope/tenant/resource/capability preflight |
-| 16 | `prepareAiSupplierWorkspace` | POST | Authenticated supplier + AI task preflight; prepare-only |
+| 15 | `readAiCommerceResource` | POST | Authenticated human + AI task authorization preflight |
+| 16 | `prepareAiSupplierWorkspace` | POST | Authenticated supplier + AI task preflight |
 | 17 | `getMerchantDashboard` | GET | Authenticated merchant; merchant-scoped read model |
-| 18 | `updateOrderStatus` | POST | Authenticated merchant; order merchant ownership and state guard |
+| 18 | `updateOrderStatus` | POST | Authenticated merchant; order ownership/state guard |
 | 19 | `createOrderReportingConversion` | POST | Authenticated merchant; own fulfilled order; reporting-only FX |
-| 20 | `reviewCanonicalProductIdentity` | POST | Configured privileged admin/reviewer binding |
-| 21 | `submitPublicMessage` | POST | Public intake; validation/abuse controls |
+| 20 | `reviewCanonicalProductIdentity` | POST | Configured privileged reviewer/admin |
+| 21 | `submitPublicMessage` | POST | Public intake |
 | 22 | `getPublicStats` | GET | Public aggregate read |
-| 23 | `getOwnerBudgetSurplusLedger` | GET | Authenticated configured owner only |
-| 24 | `updateOwnerProjectShareException` | POST | Authenticated configured owner only |
-| 25 | `getMyTahawyAggregationLedgerStatus` | GET | Authenticated account-scoped aggregation read |
-| 26 | `recordMyTahawyAggregationChoice` | POST | Authenticated merchant; source beneficiary/claim constraints |
-| 27 | `createStockoutReferral` | POST | Authenticated merchant; route/eligibility/ownership constraints |
-| 28 | `listStockoutReferralCandidates` | POST | Authenticated merchant; candidate resource scope |
-| 29 | `listMyStockoutReferrals` | GET | Authenticated merchant; participant-scoped route history |
+| 23 | `getOwnerBudgetSurplusLedger` | GET | Configured owner only |
+| 24 | `updateOwnerProjectShareException` | POST | Configured owner only |
+| 25 | `getMyTahawyAggregationLedgerStatus` | GET | Authenticated account-scoped read |
+| 26 | `recordMyTahawyAggregationChoice` | POST | Authenticated merchant; source-beneficiary claim rules |
+| 27 | `createStockoutReferral` | POST | Authenticated merchant; route eligibility/ownership |
+| 28 | `listStockoutReferralCandidates` | POST | Authenticated merchant; candidate scope |
+| 29 | `listMyStockoutReferrals` | GET | Authenticated merchant; participant-scoped history |
 | 30 | `listMyNotifications` | GET | Authenticated account; own notifications |
-| 31 | `markMyNotificationRead` | POST | Authenticated account; own notification mutation |
-| 32 | `settleMyFulfilledReferralReserve` | POST | Authenticated merchant; held reserve reclassification only, no payout |
-| 33 | `approveAiTask` | POST | Authenticated configured privileged approver; approval evidence only |
+| 31 | `markMyNotificationRead` | POST | Authenticated account; own notification |
+| 32 | `settleMyFulfilledReferralReserve` | POST | Authenticated merchant; held reserve reclassification only |
+| 33 | `approveAiTask` | POST | Configured privileged approver; approval evidence only |
 | 34 | `listMyAiTaskRuns` | GET | Authenticated task owner |
 | 35 | `listMyAiTaskStateEvents` | GET | Authenticated task owner |
-| 36 | `getMyAiTaskResult` | GET | Authenticated task owner; validated result binding |
-| 37 | `listPendingAiTaskApprovals` | GET | Authenticated configured privileged approver/admin |
-| 38 | `getAiTaskAudit` | GET | Authenticated configured privileged audit actor |
-| 39 | `listRecentAiTasks` | GET | Authenticated configured privileged operations actor |
-| 40 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only; bounded read |
-| 41 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only; append-only candidate evidence |
-| 42 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only; append-only grant/revoke evidence |
-| 43 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer; cannot adjudicate own submission |
-| 44 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
-| 45 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
-| 46 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer; distinct from submitter/adjudicator |
+| 36 | `getMyAiTaskResult` | GET | Authenticated task owner; result binding |
+| 37 | `listPendingAiTaskApprovals` | GET | Configured privileged approver/admin |
+| 38 | `getAiTaskAudit` | GET | Configured privileged audit actor |
+| 39 | `listRecentAiTasks` | GET | Configured privileged operations actor |
+| 40 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
+| 41 | `getCanonicalIdentityReviewerRoster` | GET | Configured owner admin; latest immutable reviewer grant/revoke event per account |
+| 42 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
+| 43 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
+| 44 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
+| 45 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
+| 46 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
+| 47 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
 
-**Important scope limit:** this table is a declaration inventory and high-level actor classification. It does not prove route registration, complete ownership predicates, SQL helper/trigger closure, DTO privacy, exact D1 execution, or adversarial authorization acceptance. The seven reviewer endpoints have no consumer in the inspected route source set; the reviewer UI journey remains open.
+**Important scope limit:** this table is a declaration inventory and high-level actor classification. It does not prove route registration, complete ownership predicates, SQL helper/trigger closure, DTO privacy, exact D1 execution, or adversarial authorization acceptance. The seven reviewer endpoints and the new owner reviewer-roster endpoint must be verified against generated route output and consumer tests; the route workspace now consumes these APIs but remains subject to build/CI verification.
 
+## 5. Current source line index — 47 exports — 2026-11-21
 
-## 5. Current source line index — 46 exports — 2026-11-21
-
-Line numbers below were regenerated from current source blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`. They supersede the line numbers in the historical Section 2 only for this exact blob. Actor class is a concise manual classification; inspect the handler and its delegated helpers for the actual predicate before changing it.
+Line numbers below were regenerated from current source blob `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`. They supersede the prior Section 5 line numbers only for this exact blob. Actor class is a concise manual classification; inspect the handler and delegated helpers for the actual predicate before changing it.
 
 | # | Current line | Export | Method | Actor class |
 |---:|---:|---|---|---|
@@ -242,11 +242,13 @@ Line numbers below were regenerated from current source blob `4f6d42f077bdc37947
 | 38 | 3175 | `getAiTaskAudit` | GET | Configured privileged audit actor |
 | 39 | 3296 | `listRecentAiTasks` | GET | Configured privileged operations actor |
 | 40 | 3351 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
-| 41 | 3395 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
-| 42 | 3450 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
-| 43 | 3508 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
-| 44 | 3573 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer |
-| 45 | 3707 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer |
-| 46 | 3832 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
+| 41 | 3392 | `getCanonicalIdentityReviewerRoster` | GET | Configured owner admin; latest immutable reviewer grant/revoke event per account |
+| 42 | 3427 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
+| 43 | 3482 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
+| 44 | 3540 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
+| 45 | 3605 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
+| 46 | 3739 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
+| 47 | 3864 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
 
-The current `commerce.functions.ts` file ends after these handlers. The line index is a navigation aid, not a proof of generated route registration or complete transitive authorization. The `build` and `typecheck` scripts run `tsr generate`; route reachability must be checked from the generated build output, not inferred from this server export list.
+The current `commerce.functions.ts` export inventory is limited to these 47 declarations. The line index is a navigation aid, not proof of generated route registration or complete transitive authorization. `build` and `typecheck` regenerate TanStack's route tree; route reachability must be checked from generated build output, not inferred from server exports.
+
