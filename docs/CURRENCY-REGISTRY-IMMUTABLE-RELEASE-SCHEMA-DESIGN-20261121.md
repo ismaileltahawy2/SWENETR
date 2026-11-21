@@ -179,3 +179,10 @@ Added `src/lib/commerce/currency-definition-candidate.ts` with `parseCurrencyDef
 The adapter deliberately does not return a registry release, a purpose policy, a release event, or an activation event. It has no DB dependency or production call site. It preserves zero precision distinctly from NULL, preserves out-of-policy source exponents without coercing them into the operational 0–4 range, and rejects any manifest that claims activation, seeding, release creation, count drift, duplicate codes, duplicate numeric mappings, malformed EGP provenance, invalid paths or accessor-backed properties.
 
 Regression tests are in `tests/currency-definition-candidate.test.ts`. This closes the offline manifest-to-typed-review-candidate boundary only; it does not close registry storage, owner review, activation writer, migration, seed or production integration.
+
+
+### Actual generated-manifest integration test — 2026-11-21
+
+CircleCI now executes `scripts/test-currency-review-manifest-adapter.ts` immediately after generating and validating the actual pinned XML review manifest. This tests the real 178-definition manifest, including the 280 source-row reconciliation, against the typed candidate adapter. Unit fixtures additionally cover unassigned rows and malformed unassigned-row evidence. The adapter preserves source precision above four as a non-operational review fact and never emits an activation or purpose-eligibility decision.
+
+The adapter, integration command and regression suite passed CircleCI `ci/circleci: verify` on exact commit `737eca6ecf30e06907abe3787c74e01153946d98` at 2026-11-21T05:03:44Z. No registry database rows, schema, activation or product/order behavior changed.
