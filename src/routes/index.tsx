@@ -482,6 +482,7 @@ function HomePage() {
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
+          commissionLaunchEnabled: commissionPreviewEnabled,
           stockoutRouteId,
           journeyId,
           idempotencyKey,
