@@ -3,6 +3,7 @@ import {
   resolveActiveCurrencyDefinition,
   type CurrencyRegistrySnapshot,
 } from "../src/lib/commerce/currency-definition-registry";
+import { getVerifiedMoneyGroupKey } from "../src/lib/commerce/money-amount";
 
 const SHA = "a".repeat(64);
 
@@ -122,6 +123,76 @@ describe("resolveActiveCurrencyDefinition", () => {
       "EGP",
     );
     expect(result.definitionReleaseId).toBe("release-2026-10");
+  });
+
+  test("keeps equal currency/exponent values from distinct releases in separate money groups", () => {
+    const secondReleaseSnapshot = snapshot({
+      releases: [
+        ...snapshot().releases,
+        {
+          id: "release-2026-10",
+          registryKey: "ISO4217_LIST_ONE",
+          sourceArtifactSha256: "b".repeat(64),
+          sourcePublicationDate: "2026-10-01",
+        },
+      ],
+      definitions: [
+        ...snapshot().definitions,
+        {
+          releaseId: "release-2026-10",
+          currencyCode: "EGP",
+          numericCode: "818",
+          currencyName: "Egyptian Pound",
+          minorDigits: 2,
+          classification: "ordinary_currency",
+        },
+      ],
+      purposePolicies: [
+        ...snapshot().purposePolicies,
+        {
+          releaseId: "release-2026-10",
+          currencyCode: "EGP",
+          purpose: "commerce_transaction",
+          eligibility: "eligible",
+        },
+      ],
+      releaseEvents: [
+        ...snapshot().releaseEvents,
+        { sequence: 20, releaseId: "release-2026-10", eventType: "review_approved" },
+      ],
+      activationEvents: [
+        ...snapshot().activationEvents,
+        {
+          sequence: 2,
+          purpose: "commerce_transaction",
+          releaseId: "release-2026-10",
+          action: "activate",
+          approvalEventSequence: 20,
+        },
+      ],
+    });
+    const first = resolveActiveCurrencyDefinition(snapshot(), "commerce_transaction", "EGP");
+    const second = resolveActiveCurrencyDefinition(
+      secondReleaseSnapshot,
+      "commerce_transaction",
+      "EGP",
+    );
+    const firstKey = getVerifiedMoneyGroupKey({
+      state: "verified",
+      currency: first.currency,
+      minorDigits: first.minorDigits,
+      definitionReleaseId: first.definitionReleaseId,
+    }, "merchant-sales");
+    const secondKey = getVerifiedMoneyGroupKey({
+      state: "verified",
+      currency: second.currency,
+      minorDigits: second.minorDigits,
+      definitionReleaseId: second.definitionReleaseId,
+    }, "merchant-sales");
+
+    expect(first.currency).toBe(second.currency);
+    expect(first.minorDigits).toBe(second.minorDigits);
+    expect(firstKey).not.toBe(secondKey);
   });
 
   test("does not reactivate a suspended release merely because it was later re-approved", () => {
