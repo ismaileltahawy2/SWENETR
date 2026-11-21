@@ -95,7 +95,7 @@ function createRouteFixture(
   }
 
   sqlite.query(
-    "INSERT INTO stockout_route_hops VALUES (?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO stockout_route_hops VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
   ).run("hop-2", "chain-1", 2, parentHopId, "product-1", "merchant-1",
     "product-2", "merchant-2", "canonical-1", "2024", 0, 0);
   sqlite.query(
