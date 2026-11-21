@@ -3469,3 +3469,25 @@ The missing release ID is not a single-column omission. It spans product price s
 ### Scope and verification boundary
 
 This is a migration/code inspection and architecture inventory, not an implementation of release lineage. No migration was authored in this pass. No authoritative source was selected. No legacy row was backfilled. No conversion, TAHAWY claim/reversal, payout, reserve release, settlement, merge, or deployment was performed. Existing EGP two-digit snapshots remain as they are; no policy or commission rate changed.
+
+
+## Owner-source authorization reconciliation and expanded writer map — 2026-11-21
+
+### Source artifact decision correction
+
+The project owner's 2026-11-21 instruction is recorded in `data/reference/iso-4217/README.md`: the supplied SIX-hosted List One XML may be retained and integrated within SWENETR under the owner's stated responsibility. The separate licence-clarification document is explicitly superseded as an unsent historical draft. Therefore, do **not** treat sending that draft or obtaining a reply as an engineering prerequisite, and do not reopen that same question without materially contradictory evidence or a new owner request.
+
+This repository record is not an independent legal opinion and does not claim SIX issued a separate licence. Keep the exact source bytes, checksum, publication date and provenance intact. This source authorization does not authorize public redistribution of the full dataset, production registry activation, additional transaction currencies, FX settlement, payout, or other money movement.
+
+### Additional concrete lineage observations
+
+- Product/order precision currently enters referral settlement through the fulfilled order's `currency_minor_digits`; the writer copies it into `referral_tree_rewards.source_minor_digits`. The persisted reward snapshot still has no release ID, so the writer cannot prove the exact currency-definition release of the originating order.
+- Referral settlement readback and insert projections enumerate `source_minor_digits` for tree rewards, but not a release identity. This affects both settlement persistence and retry/readback contracts, not only reporting.
+- Merchant dashboard product and order queries read `currency_minor_digits`; sales aggregation is keyed by currency plus precision. The exact aggregation helper and result contract must be extended together when release lineage is implemented. Do not merge equal currency/precision values across different releases.
+- Currency conversion writer readback and inserts currently persist source/target currency and precision plus rate snapshot and conversion rule version. Source precision is checked against the fulfilled order. Target precision remains sourced from the current runtime resolver. Neither leg has a release ID, and conversion idempotency cannot compare a release pair.
+- FX source registry, FX evidence, gold-reference conversion and TAHAWY FX conversion are separate policy/evidence modules. Their release lineage must be traced through their actual snapshot DTOs and SQL persistence before a migration; adding release IDs only to `currency_conversions` would not establish source provenance for the upstream FX/gold legs.
+- The current migration inventory includes product/order precision (0184), reward precision (0183), FX/conversion snapshots (0018 and later guards), and TAHAWY source/claim guards (0072 and later migrations). None of the inspected definitions establishes an immutable currency-definition release FK across all those source families.
+
+### Revised gate
+
+The remaining blocker is no longer an unanswered dataset-permission email. The technical gates are: (a) finalize exact immutable registry schema and release-review semantics; (b) complete the SQL writer/readback map for every monetary source family and FX/gold/TAHAWY leg; (c) prove additive migration ordering and legacy NULL behavior; (d) implement all source-to-descendant lineage and exact retry equality as coordinated work; and (e) obtain explicit owner approval for a specific release activation after CI evidence. No active release or new currency enablement is implied by this documentation update.
