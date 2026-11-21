@@ -3536,3 +3536,23 @@ Direct migration inspection adds the following confirmed schema-level gaps to th
 The migration must not indiscriminately add duplicated fields to every descendant. For each source family, first classify whether the authoritative tuple should be stored directly or inherited through a stable immutable FK. Where a row is independently reportable, replayed, exported, or compensated, its readback contract must expose the exact inherited tuple and its guards must prove that the parent relationship cannot be rewritten.
 
 The currently existing `source_minor_digits` coverage is partial; the complete release migration must account for rows that do not yet persist even the precision exponent, not only append release IDs to existing columns. This finding expands the migration and test scope. It does not authorize a partial schema patch.
+
+
+## Runtime resolver cutover boundary — 2026-11-21
+
+A direct source inspection confirms the currency registry is still a pure, disconnected resolver:
+
+- `currency-definition-registry.ts` accepts a trusted in-memory snapshot and validates release/definition/purpose/review/activation event consistency. Its module comment explicitly says it is not wired to product/order writers and contains no database access, seed or activation side effect.
+- `currency-minor-units.ts` still resolves precision through runtime `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat`. It rejects unsupported codes and exponents outside 0–4, but runtime ICU data is not a pinned SWENETR source release and may vary by runtime version.
+- The current currency conversion writer calls `getCurrencyMinorDigits` for target precision. This remains a runtime-derived value, not an activated registry tuple.
+- Therefore, the pure registry resolver's tests do not prove operational source-of-truth adoption. The cutover must replace runtime precision resolution only after the immutable registry storage, activation event writer, server authorization, and product/order snapshot propagation are implemented together.
+- Keep the current EGP-only product creation contract unchanged during this work. Do not infer that because ISO List One is stored in the repository, all ordinary-currency candidates are enabled for commerce.
+
+### Runtime cutover acceptance tests
+
+1. No product/order writer can accept a caller-supplied release ID or minor exponent as authority.
+2. A server resolver returns one exact `(currency, minorDigits, releaseId)` tuple for the requested purpose, or fails closed.
+3. A new release activation affects new writes only; previously persisted product/order snapshots remain unchanged.
+4. Runtime/ICU version differences cannot change a persisted tuple or alter a conversion retry.
+5. A missing/inactive/suspended release, missing purpose policy, fund/metal/special-purpose classification, or NULL/out-of-policy exponent blocks new writes.
+6. Existing NULL release lineage remains explicitly unknown; no silent fallback to the active release.
