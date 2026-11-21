@@ -63,26 +63,6 @@ export async function requestBudgetSurplusCorrection(
     return { ok: false, reason: "source_not_eligible" };
   }
 
-  let source: { id: string; allocation_id: string; amount_minor: number; currency: string;
-    merchant_id: string | null; order_status: string } | null;
-  try {
-    source = await db.prepare(
-      `SELECT e.id,e.allocation_id,e.amount_minor,e.currency,o.merchant_id,o.status AS order_status
-       FROM budget_surplus_entries e
-       JOIN commission_allocations a ON a.id=e.allocation_id
-       JOIN orders o ON o.id=a.order_id
-       WHERE e.id=? LIMIT 1`,
-    ).bind(input.originalEntryId).first<{
-      id: string; allocation_id: string; amount_minor: number; currency: string;
-      merchant_id: string | null; order_status: string;
-    }>();
-  } catch {
-    return { ok: false, reason: "unverified" };
-  }
-  if (!source || source.merchant_id !== actor.id || source.order_status !== "fulfilled") {
-    return { ok: false, reason: "source_not_eligible" };
-  }
-
   const evidenceRefsJson = JSON.stringify(input.evidenceRefs.map((ref) => ref.trim()));
   let existing: {
     id: string; original_entry_id: string; requester_user_id: string; reason_code: string;
@@ -102,9 +82,32 @@ export async function requestBudgetSurplusCorrection(
   } catch {
     return { ok: false, reason: "unverified" };
   }
+  // A persisted request is an immutable receipt. Resolve exact retries before
+  // rechecking mutable order eligibility so a lost acknowledgement cannot
+  // become unrecoverable after a later order-state transition.
   if (existing) {
     if (!sameRequest(existing, actor, input)) return { ok: false, reason: "idempotency_conflict" };
     return { ok: true, repeated: true, requestId: existing.id, amountMinor: existing.amount_minor, currency: existing.currency };
+  }
+
+  let source: { id: string; allocation_id: string; amount_minor: number; currency: string;
+    merchant_id: string | null; order_status: string } | null;
+  try {
+    source = await db.prepare(
+      `SELECT e.id,e.allocation_id,e.amount_minor,e.currency,o.merchant_id,o.status AS order_status
+       FROM budget_surplus_entries e
+       JOIN commission_allocations a ON a.id=e.allocation_id
+       JOIN orders o ON o.id=a.order_id
+       WHERE e.id=? LIMIT 1`,
+    ).bind(input.originalEntryId).first<{
+      id: string; allocation_id: string; amount_minor: number; currency: string;
+      merchant_id: string | null; order_status: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
+  if (!source || source.merchant_id !== actor.id || source.order_status !== "fulfilled") {
+    return { ok: false, reason: "source_not_eligible" };
   }
 
   const requestId = crypto.randomUUID();
