@@ -148,6 +148,12 @@ Historical read paths do not call the active resolver. They read the tuple store
 - No schema or production behavior is changed by this design document.
 
 
+## 9A. Persistent event identity adapter contract — 2026-11-21
+
+The pure resolver uses the neutral in-memory field name `sequence` for event identity. When the proposed SQLite schema is implemented, the storage adapter must map `currency_definition_release_events.event_id` to `releaseEvents[].sequence`, and `currency_definition_activation_events.event_id` to `activationEvents[].sequence`. The persisted `approval_event_id` foreign key must map directly to `activationEvents[].approvalEventSequence` and resolve to the exact release-event primary key.
+
+These are identity mappings, not independently generated per-table counters, array positions, timestamps, or inferred ordering. The adapter must preserve the database primary-key values exactly, enforce the foreign key, and load complete event rows in a consistent read transaction. The resolver's latest-event ordering is valid only when these mapped IDs retain the database event ordering semantics specified by the schema. If the storage design changes to opaque IDs or another ordering mechanism, update the resolver contract before implementing the adapter; do not silently renumber events.
+
 ## 9. Pure resolver implementation checkpoint — 2026-11-21
 
 The proposed server-loaded snapshot contract is implemented as a pure TypeScript resolver in `src/lib/commerce/currency-definition-registry.ts`. It validates release metadata, immutable definitions, purpose policies, review events and purpose-scoped activation events; requires the activation to reference the exact review-approval event; and requires a fresh activation after any later suspension/re-approval. It rejects stale/deactivated/unapproved releases, unsupported classifications, NULL precision, duplicate definitions, duplicate numeric mappings and malformed source dates. It has no database access, no `Intl` fallback, no seed data and no production call sites; product/order behavior is unchanged.
