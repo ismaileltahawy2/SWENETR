@@ -3336,3 +3336,17 @@ This section supersedes older open-gate statements in this inventory where they 
 7. Separate hosted D1 evidence, Worker integration, production activation and deployment. CircleCI's local D1 checks do not establish hosted D1 state.
 
 No migration, DB schema, currency seed, release ID minting, currency enablement, historical backfill, FX settlement, TAHAWY cash settlement, payout, commission calculation, order lifecycle or production financial behavior changed in this work.
+
+
+## Direct runtime Intl precision call-site reconciliation — 2026-11-21
+
+A focused current-branch trace of `getCurrencyMinorDigits` found these direct production call sites in the inspected commerce modules:
+
+1. `src/lib/api/commerce.functions.ts:createProduct` — resolves EGP precision through runtime Intl before writing the current EGP-only product price snapshot.
+2. `src/lib/api/commerce.functions.ts:updateProduct` — repeats the EGP runtime precision lookup for the current EGP-only product-price update path.
+3. `src/lib/api/commerce.functions.ts` reporting/TAHAWY FX path — takes source precision from the immutable order snapshot, but resolves target-currency precision through runtime Intl.
+4. `src/lib/commerce/currency-conversion-writer.ts` — takes source precision from the order snapshot and resolves target-currency precision through runtime Intl before persisting the reporting conversion.
+
+The helper itself is `src/lib/commerce/currency-minor-units.ts`; its tests exercise USD/EGP/JPY/KWD and malformed/unsupported codes. This current-path trace does not establish that every possible import in the entire repository has been exhaustively searched, but it identifies the direct product and target-FX precision authorities that must be replaced by purpose-scoped registry resolution in the coordinated migration.
+
+**Required future replacement:** product create/update use `commerce_transaction`; reporting FX target legs use `fx_target_display`; any source leg must inherit the exact order tuple rather than re-resolve current metadata. No code path may use runtime Intl to reconstruct a historical tuple. Preserve the current EGP-only product restriction and keep reporting FX non-settling. No runtime code changed in this audit.
