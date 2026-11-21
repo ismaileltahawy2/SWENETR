@@ -1518,3 +1518,12 @@ The offline validator now also validates the publication date as a real calendar
 - Updated the active registry plan to remove stale no-vendoring/licensing prerequisites that were superseded by the owner's explicit authorization, while preserving the technical release gates and separate owner activation decision.
 - Exact-head CI is pending until the current commit status is queried. Do not claim the validator CI step passed before CircleCI completes.
 - No schema/migration, currency row seed, runtime resolver, product/order writer, historical record, FX behavior, TAHAWY behavior, commission calculation, payout, deployment, merge or production activation changed.
+
+
+## 52. Immutable currency-release schema and activation contract — 2026-11-21
+
+- Added `docs/CURRENCY-REGISTRY-IMMUTABLE-RELEASE-SCHEMA-DESIGN-20261121.md` as a detailed additive schema proposal.
+- It separates immutable source release headers, release-scoped canonical definitions, purpose-specific eligibility, append-only review events and append-only purpose-scoped activation events. Active release is derived from an authorized event, never a mutable `active` flag or mere import completion.
+- It defines exact currency tuple propagation, legacy-unknown handling, separate FX source/target releases, TAHAWY claim/reversal lineage, migration order, and invariants to preserve 0183/0184 and current commerce/commission behavior.
+- This is design only. No registry schema, migration, resolver, seed, active release, or runtime behavior was added. Existing EGP-only product creation, existing EGP precision snapshots, 2.5% commission policy, historical orders and financial ledgers remain unchanged.
+- CircleCI for the exact previous source/doc commit was pending at last query; final CI must be checked on the latest branch HEAD.
