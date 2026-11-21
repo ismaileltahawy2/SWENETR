@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "99f23861e09c302e67b46125deff1b0acda3d89e",
+  "source_revision": "b4e82b74e34b7fe070c45ed3198a75f7e3cead33",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -147,7 +147,10 @@
         "TEST-ISO4217-LIST-ONE-VALIDATOR",
         "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
         "SRC-AI-TASK-CURRENCY-FORMATTER",
-        "TEST-AI-TASK-CURRENCY"
+        "TEST-AI-TASK-CURRENCY",
+        "ARTIFACT-CLDR49-CURRENCY-DATA",
+        "SRC-CLDR49-CURRENCY-VALIDATOR",
+        "TEST-CLDR49-CURRENCY-VALIDATOR"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -317,7 +320,8 @@
         "TEST-ISO4217-LIST-ONE-VALIDATOR",
         "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
         "TEST-CUSTOMER-ORDER-QUERIES",
-        "TEST-AI-TASK-CURRENCY"
+        "TEST-AI-TASK-CURRENCY",
+        "TEST-CLDR49-CURRENCY-VALIDATOR"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -339,18 +343,19 @@
     {
       "file_id": "CI-CIRCLECI",
       "path": ".circleci/config.yml",
-      "git_blob_sha": "72b54b706e6f440392fed23951bb1dfc31919f7b",
+      "git_blob_sha": "826d38d4e68fc6dd0d708c0d653ec1d86924d82a",
       "evidence_kind": "verification_pipeline",
       "layer_ids": [
         "L11",
         "L12"
       ],
       "evidence_refs": [
-        ".circleci/config.yml:26-44",
+        ".circleci/config.yml:26-51",
         "scripts/validate-iso4217-list-one.py",
+        "scripts/validate-cldr49-currency-data.py",
         "scripts/test-currency-review-manifest-adapter.ts"
       ],
-      "scope": "CircleCI verify runs pinned ISO List One SHA-256/XML validation, stores review-only manifest, runs Python validator tests, passes input and output paths to the typed candidate adapter, and tests populated precision-migration compatibility; still no registry activation."
+      "scope": "CircleCI verify pins and validates ISO List One XML and licensed CLDR 49 currency precision JSON; stores review-only manifests, runs both validator regression suites and typed ISO candidate adapter; no database seed or currency activation."
     },
     {
       "file_id": "MIG-ASSOCIATION-PAIRED-GUARD",
@@ -1305,6 +1310,49 @@
         "src/lib/ai/format-task-minor-currency.ts"
       ],
       "scope": "AI currency formatting tests cover zero/two/three/four digits, unknown/out-of-contract precision, exact shared formatter delegation and unsafe integer rejection."
+    },
+    {
+      "file_id": "ARTIFACT-CLDR49-CURRENCY-DATA",
+      "path": "data/reference/cldr-49/currencyData.json",
+      "git_blob_sha": "3f66e0733c578ddea370fdcd2829263f31b40dfc",
+      "evidence_kind": "reference_artifact_candidate",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "data/reference/cldr-49/LICENSE",
+        "data/reference/cldr-49/README.md",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#alternative-licensed-precision-source-candidate--unicode-cldr-49-2026-11-21"
+      ],
+      "scope": "Pinned CLDR 49 supplemental currencyData JSON, Unicode License v3. Intended candidate use is fractions._digits only; region and cash rounding data do not authorize SWENETR commerce currencies."
+    },
+    {
+      "file_id": "SRC-CLDR49-CURRENCY-VALIDATOR",
+      "path": "scripts/validate-cldr49-currency-data.py",
+      "git_blob_sha": "1f8e2d00abe5949e570d0571d83b0454dd8bd266",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "data/reference/cldr-49/currencyData.json",
+        "data/reference/cldr-49/LICENSE"
+      ],
+      "scope": "Offline pinned CLDR 49 JSON validator checks exact bytes/SHA-256, release metadata, unique JSON keys, currency-code keys and 0..4 minor digits; emits a non-operational precision-only review manifest."
+    },
+    {
+      "file_id": "TEST-CLDR49-CURRENCY-VALIDATOR",
+      "path": "tests/test_cldr49_currency_data_validator.py",
+      "git_blob_sha": "19b979673e395078ba43dc6b64d71c198970ea7e",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "scripts/validate-cldr49-currency-data.py"
+      ],
+      "scope": "Python regression tests cover candidate manifest fields, version/digest/byte length, duplicate keys, default precision, malformed codes, 0..4 bounds and cash-rounding increments."
     }
   ]
 }
