@@ -2537,7 +2537,8 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
       SELECT 'route-replacement',original_product_id,original_merchant_id,
         receiving_product_id,receiving_merchant_id,canonical_product_id,
         manufacturing_year,confirmed_fulfilled_sales,identity_verified,
-        original_stock_at_route,attempt_no,idempotency_key,route_status,created_at
+        original_stock_at_route,attempt_no,idempotency_key,route_status,created_at,
+        source_restock_epoch,receiving_restock_epoch
       FROM stockout_referral_routes WHERE id='route-1'`).run())
       .toThrow(/stockout route identities cannot be replaced/);
 
@@ -2545,7 +2546,8 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
       SELECT id,original_product_id,original_merchant_id,receiving_product_id,
         receiving_merchant_id,canonical_product_id,manufacturing_year,
         confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-        attempt_no,idempotency_key,route_status,created_at
+        attempt_no,idempotency_key,route_status,created_at,
+        source_restock_epoch,receiving_restock_epoch
       FROM stockout_referral_routes WHERE id='route-1'`).run())
       .toThrow(/stockout route identities cannot be replaced/);
 
