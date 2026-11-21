@@ -3369,3 +3369,10 @@ Still no registry release ID, database seed, purpose eligibility, approval/activ
 ### Pinned source provenance in candidate integration — 2026-11-21
 
 The CircleCI actual-manifest adapter step additionally pins and checks the exact repository path, SHA-256, byte length and source publication date against the owner-supplied List One artifact. Exact commit `1098720135e9602f8ce4860e320b9999460af14c` passed CircleCI verify at 2026-11-21T05:04:55Z. This confirms provenance continuity from the checked-in XML through the generated review manifest and typed candidate object; it does not create a database release or activation.
+
+
+### Populated 0183/0184 compatibility fixture — 2026-11-21
+
+Added `tests/test_currency_precision_migration_upgrade.py` and wired it into CircleCI. The fixture applies the actual 0183 and 0184 SQL to a populated pre-0183 SQLite schema. It verifies old amounts, product price, stock, order status/currency/timestamps and reward records survive unchanged; the documented EGP-only precision snapshot is applied; non-EGP and mismatched order precision remain unknown; legacy Association/TAHAWY/Referral Tree precision remains NULL; and precision/currency immutability triggers reject later rewrites. Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` passed CircleCI at 2026-11-21T05:06:54Z.
+
+Scope limitation: this is a targeted fixture for migrations 0183/0184, not yet a full historical database replay through the complete migration chain. It does not authorize the registry DDL or infer release IDs for legacy records.
