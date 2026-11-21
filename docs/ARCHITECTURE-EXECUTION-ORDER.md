@@ -1593,4 +1593,6 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 ## Core gap-to-evidence matrix — 2026-11-21
 
+
+The consolidated owner-approved / superseded / proposed / blocked decision index is `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md`. It is a navigation and status register only; it does not freeze baseline contracts or replace explicit owner approval.
 The consolidated P0 gap-to-source-to-contract-to-test-to-journey map is now recorded in [SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md](./SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md). Use it as the navigation index for G-01 through G-11 while retaining the 2026-11-18 comprehensive inventory as the controlling dependency order. The matrix is a static evidence consolidation; it does not freeze contracts or claim current runtime/test acceptance. Refresh source evidence before implementation.
