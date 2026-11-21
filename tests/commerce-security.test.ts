@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { calculateBuyerPaidCommissionOrderPrice } from "../src/lib/commerce/buyer-paid-commission-pricing";
 
-const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+const apiDirectory = new URL("../src/lib/api/", import.meta.url);
+const api = readdirSync(apiDirectory)
+  .filter((file) => file.endsWith(".functions.ts"))
+  .sort()
+  .map((file) => readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8"))
+  .join("\n");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 
 function extractPreparedSql(source: string): string[] {
