@@ -1721,3 +1721,12 @@ The full product vision and historical ledger in this Master Plan remain cumulat
 - `docs/EXECUTION-REGISTER.md` for cumulative work and evidence; `docs/ERROR-TRIAGE.md` for defect history and triage.
 
 The current queue remains Phase A/B closure followed by identity, product/inventory and order/route authority. The service-principal/delegation work is isolated experimental persistence, not a replacement for commerce-core priorities. Historical SHIPPED/DEPLOYED language elsewhere in this cumulative plan must be interpreted under the explicit current release gate at the top of this document; no public deployment or release is authorized without the owner's explicit command.
+
+
+## 2026-11-21 — Owner-approved vertical referral allocation rule
+
+**Owner decision — approved model 3.** The vertical registration-tree pool is divided in two stages: (1) split equally across the distinct source/referring merchants in the verified stockout route; (2) distribute each merchant's own slice only within that merchant's independently verified merchant-role registration ancestry, using root-to-leaf geometric weights 1:2:4:8… .
+
+The vertical participant cohort is independent of the horizontal three-entitlement reward cap. That cap continues to govern only horizontal transaction-referral rewards. The terminal receiving/executing merchant is excluded from the vertical cohort unless it independently sourced an earlier hop. For an ordinary fulfilled sale with no stockout route, the fulfilled seller is the sole vertical subject. A source merchant without active verified ancestry keeps its first-stage slice in referral Budget Surplus; the slice is not redistributed to another merchant's tree. Equal-split and geometric minor-unit remainders also go to Budget Surplus under their respective reasons. Customer ancestry and customer rewards remain excluded.
+
+Implementation is recorded in PR #77 on the isolated architecture control branch. The pure planner and writer cohort derivation have been updated, and deterministic regression cases have been authored. Exact-head CI is not yet confirmed; do not mark the tests as executed until the current commit's CircleCI result and relevant logs are inspected. No migration/schema change, reserve release, payout, commission-rate change, production write, merge or deployment is authorized by this decision.
