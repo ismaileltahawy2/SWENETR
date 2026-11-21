@@ -915,6 +915,23 @@ Added Section 5 to the server-export actor/authorization matrix with the current
 
 ## 74. Duplicate-review hold predicate/message reconciliation — 2026-11-21
 
+## 75. Canonical identity review workspace implementation — 2026-11-21
+
+Added an owner/reviewer-gated file route `/admin/product-identity-review` using the existing server contracts for identity lifecycle, duplicate candidate intake, reviewer authorization, independent adjudication, separate disposition, impact queue and Association source evidence. Added an owner-admin-only reviewer roster endpoint that returns the latest append-only authorization event per reviewer account. Linked the workspace from the AI task center and admin approvals page.
+
+Commits:
+- Workspace route: `3119adf755708a319e8849f18d417021d1bd7958`.
+- Route cleanup: `cafcd29f7406be07fd77f9cc7a4152862f28d81b`.
+- Reviewer roster endpoint: `cfe382b01e8bd1b54696e8ff6869d7e7385d386f`.
+- Reviewer roster UI: `b8572b2e8ddba77d3da269286af848c0c0649746`.
+- Workspace regression test: `06f7888b4e70a6884cb9628ee0d8d3f04be6b12f`; roster assertion update: `d5fe2a6c5d2eab141124757434eb2ae7974fbf8f`.
+- Navigation links: `f149ecb6f1404479bb646d7e9dac31721b127a1f`, `3bb689ed210af086266277e70b9a029d267831b4`.
+- 47-export actor/line inventory refresh: `984e5b555b9f0fd9170a0ad3b8402ec3026c8d36`.
+
+The route's owner-only forms are rendered only when the owner-only lifecycle endpoint succeeds; reviewer queue/evidence and independent reviewer actions still rely on server-side authorization. Grant/adjudication idempotency keys are retained for ambiguous acknowledgement retries. No merge, reassignment, financial write, settlement or payout capability was added.
+
+Status at documentation time: authored source/tests only. Exact-HEAD CI, TypeScript/build, generated route registration, browser behavior, and Worker/D1 integration remain pending verification.
+
 Cross-checked migrations 0219/0220 against the current test source. The shared listing-admission view blocks new listing/reassignment and stockout-route inserts for unadjudicated candidates, latest `duplicate_confirmed`, and latest `insufficient_evidence`; a latest `not_duplicate` adjudication releases the hold. Historical listings/orders/routes/financial snapshots are not automatically rewritten.
 
 Found a wording mismatch: migration 0220 comments and abort messages say “confirmed duplicate hold,” while its shared-view predicate also blocks unadjudicated and insufficient-evidence cases. The test names this correctly as an unresolved-review hold. Recorded in the core matrix. Existing migration 0220 was not rewritten; any message correction requires a separate forward migration and regression test.
