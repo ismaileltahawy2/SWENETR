@@ -1,6 +1,6 @@
 # Currency Precision Registry — Draft Implementation Plan
 
-**Status:** Owner-authorized source artifact; offline validator and pure resolver implemented; registry storage, import, activation writer and production wiring remain unimplemented, unseeded and inactive.  
+**Status:** Owner-authorized source artifact; offline validator, regression tests and pure resolver implemented and passing exact-head CircleCI; registry storage, import, activation writer and production wiring remain unimplemented, unseeded and inactive.  
 **Branch:** `docs/execution-control-index-20261120` (PR #77 Draft)  
 **Updated:** 2026-11-21
 
@@ -479,3 +479,8 @@ The CI step is intentionally read-only and is executed before lint/typecheck/tes
 Added `src/lib/commerce/currency-definition-registry.ts`, a pure resolver over a trusted server-loaded immutable snapshot. It validates the release/definition/purpose/event records and resolves only the latest purpose-scoped activation whose exact approval event remains current. It rejects unapproved, suspended, retired, deactivated, stale-approval, unsupported and precision-unknown definitions. It has no database adapter, no `Intl` fallback, no seed data and no production call sites. The module is not a substitute for immutable database tables or an authorized activation writer.
 
 Bun tests were added for active release resolution, purpose-scoped supersession, suspension/re-approval, deactivation, fund/N.A. exclusion, zero-digit precision, invalid dates, numeric-code collisions and hostile property getters. Exact-head CircleCI is the required execution evidence. Next implementation gate remains the complete table/writer/read-model dependency inventory and a populated legacy migration fixture before authoring registry DDL.
+
+
+### Exact-head verification — 2026-11-21
+
+CircleCI `ci/circleci: verify` succeeded on `d6a65bbfcb91f1be3bfe64d83f7dfd784d204b35` at 2026-11-21T04:46:57Z. This verifies the pinned XML validator, its Python regression suite, Bun tests, lint/typecheck, and the repository's configured local migration/build checks on that exact commit. It does not prove hosted/deployed D1 behavior, production registry activation, or external deployment. PR #77 remains open, draft and unmerged.
