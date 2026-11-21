@@ -183,7 +183,7 @@ for EXPECTED_POLICY_GUARD in \
   "NEW.commission_rate_basis_points IS NOT 250" \
   "NEW.commission_rate_version IS NOT 'commission-rate-v2-250bp'" \
   "NEW.rule_version IS NOT 'commission-split-v2-50-20-20-10'"; do
-  printf '%s\\n' "$CURRENT_COMMISSION_POLICY_SQL_CHECK"
+  printf '%s\n' "$CURRENT_COMMISSION_POLICY_SQL_CHECK"
   printf '%s' "$CURRENT_COMMISSION_POLICY_SQL_CHECK" | grep -Fq "$EXPECTED_POLICY_GUARD" || {
     echo "D1 smoke check failed: current commission policy guard is missing $EXPECTED_POLICY_GUARD" >&2
     exit 1
