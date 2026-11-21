@@ -6,10 +6,10 @@
 ## 1. Governing policy
 
 - Commission is **2.50% of eligible gross sale value**, calculated from the merchant-listed sale amount before commission.
-- The **buyer bears the entire commission**. Seller commission contribution is zero.
+- After explicit project launch and activation of this approved checkout flow, the **buyer bears the entire commission**. Seller commission contribution is zero. This payer rule is dormant before launch.
 - The merchant-listed product price remains unchanged and visible as its own line.
-- The buyer sees the commission as a separate fee line before confirming the order.
-- Buyer payable amount is gross sale value plus the separate commission.
+- After launch, the buyer sees the commission as a separate fee line before confirming the order; before launch, no commission fee line or price difference is shown.
+- After launch, buyer payable amount is gross sale value plus the separate commission. Before launch, buyer payable amount is only the merchant gross sale value.
 - Internal distribution of the total commission remains 50% project / 20% registration-referral tree / 20% transaction referral / 10% Association. Payer responsibility does not change component allocation.
 - Calculate the fee once on the full order gross using integer minor units and half-up rounding. Do not round per unit, calculate from profit, or apply the rate to a total that already includes the fee.
 
