@@ -51,3 +51,23 @@ The remaining direct-child draft PRs #38 and #41 were compared against the activ
 - Disposition: both proposed test changes are **already present on the active branch**. Do not merge these stale draft PR heads into the active branch. Keep the drafts open pending owner review/administrative cleanup.
 
 PR #37 is documentation-only and its active-branch document has since grown beyond the PR branch version. Treat it as a historical documentation proposal, not as a merge candidate; review any genuinely missing semantic correction by comparing the current full document, not by merging the old PR wholesale.
+
+## Newer draft PR risk review — 2026-11-22
+
+### PR #81 — populated stockout-route rebuild regression
+- The draft adds a fulfilled order, a 250-basis-point commission allocation, and route fulfillment evidence to the child-first DDL rebuild fixture.
+- Its own PR description records a test-provenance defect: the fixture's `createDatabase()` enumerates the tracked `migrations/` directory, while the draft's stated target tree contains only migrations `0001`–`0004`, none of which creates the stockout route/evidence graph. The reported CircleCI success therefore does not prove this specific regression test executed against the intended schema.
+- Required next step: trace the actual test runner invocation, test discovery, fixture migration source and test logs at exact SHA `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`. Fix the fixture to consume the canonical migration source or a clearly versioned schema fixture, then prove the test is discovered and executed. Add populated horizontal entitlement and transaction-referral reward rows only after the fixture source is valid.
+- Disposition: **verification blocked by test provenance**. Do not merge or cite the green status as proof of populated-route rebuild safety.
+
+### PR #78 — owner-approved Budget Surplus linked correction
+- The draft implements an append-only, exact-full-amount linked reversing entry. The original remains immutable; requester, approver, executor and independent auditor are required to be distinct; effective-balance offset occurs only after the latest independent audit is verified.
+- The PR explicitly keeps accounting execution and independent audit RPCs fail-closed because the identity model does not yet authenticate a dedicated accounting service principal or persisted, revocable delegation grant.
+- PR #78 is stacked on PR #77's execution-control/architecture branch, not on the audited active branch. It must be reviewed as a dependency stack; do not cherry-pick only migration 0209 or UI/functions without its identity and policy prerequisites.
+- Required next step: review the complete #77 → #78 stack together, prove the accounting principal and delegation grant are issued only by an authorized owner, bind executor/auditor identities to those grants, and test revocation/expiry, role separation, retry, lost acknowledgement and audit re-audit. Until then keep execution and effective-balance mutation disabled.
+- Disposition: **design and persistence authored; execution deliberately blocked; tests authored but not executed**. No correction is to be run on actual Budget Surplus entries.
+
+### Stack and branch policy
+- PR #77 → #78 is a newer isolated architecture/finance stack; PR #81 targets `main`. None is automatically part of `fix/commission-reserve-terminal-states`.
+- Do not merge or rebase these stacks into the working branch merely to make branch counts converge. First reconcile their base commits, file overlap, migration ordering and owner-approved policy dependencies.
+- The current commission rule remains 2.5% of gross sale value. This review makes no commission, historical order snapshot, reserve, payout or production-policy change.
