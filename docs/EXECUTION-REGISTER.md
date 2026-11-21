@@ -7606,3 +7606,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a SQLite migration regression proving a zero-value row is rejected and no row is persisted.
 - [ ] Run the migration suite and Bun tests; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED.
+
+
+## 2026-11-21 — Association 0266–0268 D1 effective-catalog assertions
+
+- [x] Extended `scripts/test-d1-local.sh` to inspect the effective local D1 catalog after full lexical migration replay for the 0266 positive-stock guards, 0267 timestamped canonical-eligibility guards, and both 0268 migrations.
+- [x] Added checks for the positive minor-unit reward trigger, TAHAWY identity-review-hold columns, immutable/no-delete evidence guards, and reverse-order mutual exclusion against cash reward, TAHAWY reward, and Association surplus writes.
+- [ ] Run the Bun suite and local D1 migration harness; neither was executed in this change session.
+- [ ] Inspect the exact-head CircleCI verify result before marking this gate tested.
+- **Status:** CODED / RUNTIME NOT VERIFIED. The change is limited to the test harness; no application behavior, migration SQL, live ledger, reserve, wallet, balance, or production database was changed.
+- **Code commit:** `73e26a01df447a4af2d7e9fe89b4009be642a168`. Its combined GitHub status was observed as `ci/circleci: verify = pending` at the time of this entry.

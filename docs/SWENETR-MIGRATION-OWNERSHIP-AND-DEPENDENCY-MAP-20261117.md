@@ -186,3 +186,10 @@ The first declaration inventory did not consistently capture bare `DROP TRIGGER`
 - Corrected the route-intent assertion to match the actual `r.id = NEW.route_id` predicate in the migration body.
 - Commits: 8644a5a86fec3c5f36cf8955f8cf8321c893138b and 970edc6f48ef8eb0a56f86e459b3d5a319fb5066.
 - These are static harness assertions. They remain unexecuted until the local D1 harness or CI completes.
+
+## 2026-11-21 — Active-branch migration inventory refresh
+
+- Audited the exact target-branch tree at code commit `73e26a01df447a4af2d7e9fe89b4009be642a168`: **257 numbered SQL migration files** and **249 unique numeric prefixes**.
+- Repeated-prefix groups are `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, `0123`×2, and `0268`×2. The `0268` pair is intentional: migration identity is the full filename, and lexical order is preserved. Do not rename, renumber, or backfill either file.
+- Newer Association guards are `0266_association_reward_positive_stock_guard.sql`, `0267_association_reward_verified_timestamp_guard.sql`, `0268_association_minor_reward_positive_amount_guard.sql`, and `0268_association_tahawy_identity_review_holds.sql`.
+- The D1 local harness now has source assertions for these effective trigger/table definitions. This inventory refresh is source-level evidence only; it does not claim that the harness or full CI passed.
