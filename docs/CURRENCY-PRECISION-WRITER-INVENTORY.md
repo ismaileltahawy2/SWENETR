@@ -3491,3 +3491,28 @@ This repository record is not an independent legal opinion and does not claim SI
 ### Revised gate
 
 The remaining blocker is no longer an unanswered dataset-permission email. The technical gates are: (a) finalize exact immutable registry schema and release-review semantics; (b) complete the SQL writer/readback map for every monetary source family and FX/gold/TAHAWY leg; (c) prove additive migration ordering and legacy NULL behavior; (d) implement all source-to-descendant lineage and exact retry equality as coordinated work; and (e) obtain explicit owner approval for a specific release activation after CI evidence. No active release or new currency enablement is implied by this documentation update.
+
+
+## Test-evidence gap map — 2026-11-21
+
+The existing tests provide useful precision-snapshot protection, but they do not yet prove currency-definition release lineage:
+
+1. `tests/test_currency_precision_migration_upgrade.py` exercises populated upgrades through migrations 0183/0184. It proves preservation of existing monetary/lifecycle fields, NULL precision for unknown reward history, EGP precision backfill, and product/order precision immutability. It does not yet exercise release IDs because no release columns/schema exist.
+2. `tests/currency-conversion-idempotency.test.ts` validates exact rate snapshot, currency pair, amount, precision and conversion-rule retry behavior. It has no source/target definition-release identity assertions.
+3. `tests/currency-conversion-writer.test.ts` verifies source amount/currency/precision against the fulfilled order, FX snapshot arithmetic and immutable conversion storage. It does not prove source/target release propagation or reject a retry across release identities.
+4. `tests/tahawy-aggregation-context-integrity.test.ts` exercises claim/reversal source, amount, currency, precision and FX evidence equality. It does not bind claims/reversals to a currency-definition release.
+5. `tests/referral-settlement-writer-sqlite.test.ts` verifies that referral reward precision is inherited from the order, and settlement snapshot/readback is consistent. It does not yet prove release ID inheritance through allocation, referral rewards and settlement attribution.
+6. `tests/merchant-dashboard-queries.test.ts` verifies grouping by currency and precision, including exact large totals. It must be extended so equal code/exponent tuples with different release IDs remain separate, and NULL legacy provenance remains a separate explicit bucket.
+
+### Required additions before lineage migration can be considered complete
+
+- Populated upgrade fixture: every pre-existing monetary row remains byte/value-identical; newly added release fields remain NULL; no synthetic current release is backfilled.
+- New product/order writer: require an exact resolver-issued tuple only after explicit purpose activation; verify code, exponent and release are internally consistent.
+- Allocation and descendants: prove exact tuple propagation and immutable equality across commission, reserve, Association, referral, transaction referral, agency and Budget Surplus source families.
+- FX/gold: test independent source and target release IDs, including same currency/exponent under different releases and exact quote snapshot binding.
+- Conversion retry: same request + same rate snapshot + same source/target releases is idempotent; any release mismatch fails closed.
+- TAHAWY: claim and reversal preserve exact source release identity and cannot compensate a claim with a different release tuple.
+- Read models/exports: grouping keys include release identity; legacy NULL is surfaced as unknown and never merged with verified values.
+- Migration chain: clean install, populated upgrade, trigger behavior, race/concurrency, exact readback and complete CI.
+
+These are unimplemented acceptance criteria, not claims of current test coverage. Existing passing tests do not close the release-lineage gap.
