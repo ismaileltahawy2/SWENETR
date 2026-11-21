@@ -1789,3 +1789,9 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - The eight additional handlers and their first-pass principal/write/read/test/UI classifications are recorded in the refreshed addenda to the 38-export actor-authorization and direct-SQL/delegated-write maps.
 - Reviewer APIs for canonical identity duplicate handling exist in the backend source, but no consumer was found in the inspected `developer.tsx` or `dashboard.tsx`; reviewer UI journey remains open.
 - This is static source inspection only. The export count does not prove route reachability, full helper/trigger SQL closure, test execution or runtime authorization acceptance.
+
+### Restock history isolation for unlinked listings — 2026-11-21
+- Corrected null canonical-identity handling: canonical listings share history by merchant + canonical identity; unlinked listings are isolated by merchant + product ID.
+- Expanded SQLite coverage with two unlinked listings carrying different epochs and verified the dashboard count includes both active listings.
+- Commits: `be0a9da04c35e0d7d67b2c3d3c8148be27ca1f41`, `57fc55363a0a748745c6b75906bb204e58a587fe`, `fa3ac874b8b27d4bb7ae1e8fe4bc70f71db008fa`, `7e4d650a6194fc856af95d4aae80d77e6cb476af`.
+- Exact-head CI remains to be confirmed.
