@@ -75,6 +75,16 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       file_id: "TEST-CUSTOMER-ORDER-QUERIES",
       status: "partial_test_only",
     });
+    expect(readDisplay.nodes.find((node) => node.node_id === "ai-task-currency-display")).toMatchObject({
+      kind: "ui_consumer",
+      file_id: "UI-AI-WORKSPACE",
+      status: "consumer_verified",
+    });
+    expect(readDisplay.nodes.find((node) => node.node_id === "ai-task-currency-formatter")).toMatchObject({
+      kind: "presentation_formatter",
+      file_id: "SRC-AI-TASK-CURRENCY-FORMATTER",
+      status: "source_verified",
+    });
     const fx = map.flows.find((flow) => flow.flow_id === "P0A-FX-REPORTING-CONVERSION");
     expect(fx.nodes.find((node) => node.node_id === "fx-source-order-precision")).toMatchObject({
       kind: "api_projection",
