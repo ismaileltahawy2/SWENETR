@@ -167,3 +167,9 @@ This establishes a viable SQLite *pattern* when all dependent tables are include
 ### Exact-SHA CI result
 
 CircleCI reports `ci/circleci: verify = success` on exact code commit `81d675d3f36105874f67b78014094848f3f828c5` ([run](https://app.circleci.com/workflow/b6b8b735-1951-41eb-b6d2-9c7f464a1eee/job/ec416b16-7821-4e57-b47b-f2f5306ed8de)). The full configured verify job includes the Bun test suite and local-only D1 migration smoke harness. Therefore the new disposable SQLite rebuild-safety tests are execution-verified on that exact SHA. This is not evidence that a production route-graph migration exists or that hosted/remote D1 has been tested.
+
+### Cross-epoch uniqueness blocker reproduced in the real migration chain
+
+Added a regression to `tests/stockout-referral-routes-migration.test.ts` at commit `ac6402a4e66ab533b77ddb24eb34636dc4d55291`. It applies the repository's complete migration chain, inserts a route in source epoch 0, records a legitimate origin restock epoch 1, then attempts the first route in epoch 1 with attempt number 1. The insert is rejected by migration 0108's global `UNIQUE(original_product_id, attempt_no)`, even though the API correctly computes attempt numbering within the current epoch.
+
+This is a direct reproduction against the repository schema and actual migration harness, not a generic toy schema. It confirms that application-level epoch counting cannot deliver renewal until the parent-table uniqueness/check constraints and the dependent route/evidence graph are migrated together. The regression is authored; exact-SHA CI is pending. No production migration or API change was made.
