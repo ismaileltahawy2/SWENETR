@@ -242,3 +242,23 @@ The current SIX Financial Data Standards page identifies SIX as the official ISO
 The ISO 4217 page separately states that ISO allows free-of-charge use of currency codes. These statements establish authority and free online access/code use; neither page, as retrieved, states a field-level commercial redistribution licence for the full List One XML/XLS file or a derived bundled table. The SIX page links the official XML, but its content type is `application/xml`; the web reader rejects that content type, and the current repository/container network path could not retrieve the response bytes. Therefore no official response body, HTTP headers, last-modified metadata or direct official SHA-256 comparison was captured.
 
 The repository artifact's pinned SHA-256 remains valid for the repository bytes and its offline CI validation, but must not be represented as the official SIX response hash. The source-origin and commercial reuse gates remain open until direct bytes or an authoritative published digest can be captured and the intended redistribution rights are confirmed.
+
+
+## Alternative licensed precision source candidate — Unicode CLDR 49 (2026-11-21)
+
+A narrower source split can reduce dependence on redistributing the full SIX List One XML:
+
+- Keep ISO/SIX as the authority for the ISO 4217 code designations and current/historical classification. ISO explicitly permits free-of-charge use of currency-code values; SIX identifies itself as the official Maintenance Agency and publishes List One online free of charge.
+- Use the stable Unicode CLDR 49 `cldr-core/supplemental/currencyData.json` artifact only for the `currencyData.fractions` precision fields (`_digits`, with the documented `DEFAULT` fallback). CLDR 49 was released 2026-10-22 and its release notes state that currency data was updated to the most recent ISO 4217 information. The exact source is the `unicode-org/cldr-json` tag `49.0.0`, path `cldr-json/cldr-core/supplemental/currencyData.json`, Git blob SHA-1 `3f66e0733c578ddea370fdcd2829263f31b40dfc`, 71,167 bytes.
+- The matching `cldr-core/LICENSE` at the same tag states that content other than the LDML specification is released under Unicode License v3. That licence expressly permits use, copying, modification, publication, distribution and sale of Data Files, provided the copyright/permission notice accompanies copies or associated documentation. SPDX identifier: `Unicode-3.0`.
+
+### Proposed field-level source allocation (candidate only)
+
+| Registry field | Candidate authority | Use boundary |
+| --- | --- | --- |
+| ISO currency code | ISO 4217 / SIX Maintenance Agency | Use the code value only; preserve the official current/historical status decision separately |
+| Numeric code / official currency name | ISO 4217 / SIX | Do not copy into the product unless the exact field reuse basis is separately cleared |
+| Minor-unit digits | Unicode CLDR 49 currencyData | Use the licensed `_digits` override or CLDR `DEFAULT`; pin the exact release and artifact digest |
+| Purpose eligibility / commerce support | SWENETR owner-approved policy | Never infer from CLDR or ISO membership |
+
+CLDR is a versioned, openly licensed reference dataset, not the ISO 4217 Maintenance Agency. It can be a defensible source for the precision field but must not replace SIX/ISO as the source of code designations. CLDR includes historical and special-purpose codes in its fraction data, so the registry must intersect precision values with the separately reviewed ISO/SIX code set and must not activate every CLDR key. The default precision is a source rule, not permission to admit a code for commerce. The project still needs to validate the exact CLDR 49 artifact bytes, digest, field mapping and currency-by-currency precision exceptions before any candidate release. No seed, activation or transaction-currency admission is authorized by this research.
