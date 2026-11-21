@@ -3310,3 +3310,29 @@ Do not mistake the 0183/0184 precision snapshots for a complete registry rollout
 The project owner explicitly authorized repository inclusion and accepted legal responsibility for the raw List One XML, stating that it was downloaded from the specialist official site, was available free of charge, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact bytes are committed at `data/reference/iso-4217/list-one.xml`; see the adjacent README for integrity and owner-authorization details.
 
 This supersedes earlier statements in this inventory that prohibited vendoring or required a repeated licensing clarification before retaining the raw artifact. Those earlier entries remain historical evidence of the review sequence and are not active prohibitions. This is an owner authorization record, not an independent legal opinion. The technical registry gate remains open for parsing/classification, immutable release governance, end-to-end currency tuple propagation, migration compatibility, reader/UI adoption and explicit activation. No production seed or new-currency activation has occurred.
+
+
+## Current superseding status — owner-authorized artifact, validator, resolver and remaining P0 work (2026-11-21)
+
+This section supersedes older open-gate statements in this inventory where they conflict with the owner-directed repository inclusion and later implementation evidence. Earlier dated checkpoints remain historical records of what was known at those times.
+
+### Closed since the earlier inventory checkpoints
+
+- The owner explicitly authorized inclusion/use of the supplied List One XML within SWENETR and accepted legal responsibility for that instruction. The exact raw file is committed at `data/reference/iso-4217/list-one.xml`; byte identity and checksum are recorded in its README. This supersedes the earlier project-level no-vendoring disposition. It is not an independent legal opinion or a SIX-issued licence.
+- The offline XML validator and deterministic review-manifest generator are implemented in `scripts/validate-iso4217-list-one.py`; CircleCI runs them with the pinned source SHA/date and stores the candidate-only manifest as an artifact.
+- Python regression tests cover repeated country rows, zero versus N.A. precision, fund/metal/special-purpose classification, numeric/alphabetic code collisions, DTD/entity rejection and checksum mismatch.
+- A pure TypeScript immutable-release resolver is implemented in `src/lib/commerce/currency-definition-registry.ts`. It binds activation to the exact approval event and requires explicit reactivation after suspension/re-approval. It has no DB adapter, seed data, Intl fallback or production call sites.
+- Bun tests prove that same currency/exponent values with different release IDs remain in separate money-group keys.
+- CircleCI `ci/circleci: verify` succeeded on exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` at 2026-11-21T04:48:22Z, including the validator, Python tests, Bun resolver tests, full Bun suite, lint, typecheck and configured local migration/build checks.
+
+### Still open — do not claim registry production readiness
+
+1. Complete the repository-wide semantic table/writer/read-model/trigger inventory and reconcile every remaining currency-bearing table, retry/readback, direct SQL fixture and UI consumer. The inventory remains in progress; earlier bounded file sweeps are not proof of exhaustive semantic coverage.
+2. Implement immutable registry storage and append-only review/activation event writers only after the dependency inventory and populated-upgrade fixture are complete. No release row, production seed or activation currently exists.
+3. Propagate the release tuple from product → order → allocation → all descendants, FX/gold source and target legs, TAHAWY claims/reversals and read models. Existing 0183/0184 exponent snapshots remain but do not contain release IDs.
+4. Complete populated pre-registry migration-tail preservation tests and clean-install migration tests before authoring production DDL. Historical rows remain release-unknown; no inferred backfill.
+5. Replace runtime Intl/ICU precision use only as part of the coordinated writer/read-model migration. Current EGP-only product creation and current formatters remain unchanged until explicit activation.
+6. Repair currency-sensitive read models as a coordinated change: merchant sales KPI must not aggregate unlike currencies; owner Budget Surplus totals require exact overflow-safe grouping and complete provenance; TAHAWY grouping must include release ID. Do not patch a formatter alone.
+7. Separate hosted D1 evidence, Worker integration, production activation and deployment. CircleCI's local D1 checks do not establish hosted D1 state.
+
+No migration, DB schema, currency seed, release ID minting, currency enablement, historical backfill, FX settlement, TAHAWY cash settlement, payout, commission calculation, order lifecycle or production financial behavior changed in this work.
