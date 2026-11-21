@@ -7726,3 +7726,13 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] This is evidence that the scripted disposable Wrangler local D1 failure/rollback/forward-retry scenario passed in CI on the exact code/test head.
 - **Scope limit:** no hosted D1, shared preview/production database, backup/restore operation, deployment, reserve release, payout, or money movement was involved.
 - **CircleCI job:** https://app.circleci.com/workflow/97ac66a6-f769-46e4-b0f5-8d1286f61bdc/job/bacaaf2d-e15f-4abe-b23e-3540a8a805b3
+
+
+## 2026-11-21 — Main/active stockout route model reconciliation checkpoint
+
+- [x] Compared the main and active versions of `tests/stockout-referral-routes-migration.test.ts` and the main-only DDL prototype.
+- [x] Identified the model split: active branch uses migration 0136's order-scoped journey sessions/hops; main-only populated rebuild test uses the legacy route-chain/hop/link/order-snapshot table family.
+- [x] Identified main-only durable restock-epoch test coverage through `product_inventory_restock_events`; the active route fixture does not currently exercise that event contract.
+- [x] Recorded the exact file blobs, schema names, and no-bulk-port decision in `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`.
+- [ ] Map both branches' migration definitions, route creation/restock event writers, route resolver, fulfillment evidence, and order snapshot readers before deciding whether any main-only behavior is compatible with the active architecture.
+- **Status:** DIFFERENCE IDENTIFIED / IMPLEMENTATION NOT PORTED. No schema replacement, merge, rebase, PR retarget, branch deletion, deployment, or production data change.
