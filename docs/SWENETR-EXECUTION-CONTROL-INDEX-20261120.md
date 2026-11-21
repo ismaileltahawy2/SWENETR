@@ -1494,3 +1494,13 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Technical work remains: deterministic XML parser/importer and schema validation; row normalization and classification (funds, precious metals, special-purpose, N.A. and non-currency rows excluded from ordinary commerce); immutable release and event design; full product→order→allocation→descendant/FX/TAHAWY tuple propagation; read-model and UI adoption; populated migration-tail compatibility; and explicit owner activation.
 - No currency-definition release was created or activated; no registry seed, new-currency enablement, EGP/2/egp-v1 rewrite, historical backfill, FX settlement, payout or financial movement occurred.
 - Relevant commits: raw artifact `c260f15ba3888b2b72d1b28cfae3e0fed329d8bc`; README `a319a562045e68d513b90d4b365720b0affc8359`; current documentation HEAD before this index update `2288bab59c974daa4573b9aebfc96ef7a86b0075`. Exact-head CircleCI is pending at time of writing.
+
+
+## 50. Offline List One XML structural validator — 2026-11-21
+
+- Added `scripts/validate-iso4217-list-one.py`, a standard-library-only offline inspection utility. It does not seed a database, create a release, enable currencies, or change runtime behavior.
+- Validation rules: maximum artifact size; expected SHA-256/date options; no DTD/entity declarations; XML root/table/row shape; unique field names per row; country names; three-letter currency codes; three-digit numeric codes; minor-unit syntax; no conflicting repeated currency definitions; and exact EGP 818/2 check.
+- Classification is deliberately preliminary: candidate rows are reported for review only; funds, precious-metal/special-purpose codes, N.A. precision and missing metadata are excluded. It is not a supported-currency allowlist.
+- Ran an equivalent local validation against the original uploaded bytes: success; 47,491 bytes; SHA-256 matched; publication date 2026-09-17; 280 rows; 277 rows with a currency code; 178 distinct codes; 155 distinct candidate codes for review; no conflicting repeated definitions; EGP row 818/2. Exclusions reported: 10 fund rows, 3 missing code/numeric rows, 7 N.A. rows not already classified as special, and 6 special/precious-metal codes.
+- The validator was reviewed and corrected for regex escaping and exclusion precedence before recording. This local Python execution does not claim CircleCI execution of the Python utility; exact-head repository CI is checked separately.
+- No normalized dataset was generated, no currency row was seeded, no registry release/activation occurred, and no production code or financial record changed.
