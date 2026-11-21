@@ -45,7 +45,7 @@ class ClDR49CurrencyDataValidatorTests(unittest.TestCase):
             manifest_path = Path(directory) / "manifest.json"
             source.write_bytes(raw)
             digest = expected_sha or hashlib.sha256(raw).hexdigest()
-            blob_header = f"blob {len(raw)}\\0".encode("ascii")
+            blob_header = f"blob {len(raw)}\0".encode("ascii")
             blob_sha1 = expected_blob_sha1 or hashlib.sha1(blob_header + raw).hexdigest()
             result = subprocess.run(
                 [
