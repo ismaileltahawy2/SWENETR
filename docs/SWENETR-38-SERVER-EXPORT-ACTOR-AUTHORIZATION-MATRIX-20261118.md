@@ -140,9 +140,9 @@ This refresh is static inspection only. It does not authorize role expansion, mi
 Expanded the initial developer/dashboard check to every route source listed by the checked-in `src/routeTree.gen.ts` (13 paths) plus `src/routes/developer.tsx`. No route source imports or calls the seven canonical-identity reviewer endpoints. The `build` and `typecheck` scripts run `tsr generate`, so the checked-in generated route tree is not treated as final reachability proof; the route-source consumer scan is the basis of this finding. The reviewer API surface therefore has no inspected end-to-end UI journey yet. `updateMerchantProduct` is imported by `src/routes/dashboard.tsx`.
 
 
-## 4. Complete current declaration inventory — 47 exports — 2026-11-21
+## 4. Complete current declaration inventory — 48 exports — 2026-11-21
 
-The following is the complete export-name/method inventory observed in current source blob `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`. Actor labels are high-level classifications from handler inspection, not a substitute for row-level SQL/tenant/DTO review. The historical 38-row source-line matrix remains bound to its older source blob; current line numbers are in Section 5.
+The following is the complete export-name/method inventory observed in current source blob `ae1f5db444dae53c3c1492215d76ced159b36071`. Actor labels are high-level classifications from handler inspection, not a substitute for row-level SQL/tenant/DTO review. The historical 38-row source-line matrix remains bound to its older source blob; current line numbers are in Section 5.
 
 | # | Export | Method | Observed access class |
 |---:|---|---|---|
@@ -187,18 +187,19 @@ The following is the complete export-name/method inventory observed in current s
 | 39 | `listRecentAiTasks` | GET | Configured privileged operations actor |
 | 40 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
 | 41 | `getCanonicalIdentityReviewerRoster` | GET | Configured owner admin; latest immutable reviewer grant/revoke event per account |
-| 42 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
-| 43 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
-| 44 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
-| 45 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
-| 46 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
-| 47 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
+| 42 | `getCanonicalProductIdentityDuplicateCaseHistory` | GET | Configured owner admin or active reviewer; case-scoped append-only history, bounded |
+| 43 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
+| 44 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
+| 45 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
+| 46 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
+| 47 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
+| 48 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
 
-**Important scope limit:** this table is a declaration inventory and high-level actor classification. It does not prove route registration, complete ownership predicates, SQL helper/trigger closure, DTO privacy, exact D1 execution, or adversarial authorization acceptance. The seven reviewer endpoints and the new owner reviewer-roster endpoint must be verified against generated route output and consumer tests; the route workspace now consumes these APIs but remains subject to build/CI verification.
+**Important scope limit:** this table is a declaration inventory and high-level actor classification. It does not prove route registration, complete ownership predicates, SQL helper/trigger closure, DTO privacy, exact D1 execution, or adversarial authorization acceptance. Generated route reachability and complete transitive authorization remain separate acceptance items.
 
-## 5. Current source line index — 47 exports — 2026-11-21
+## 5. Current source line index — 48 exports — 2026-11-21
 
-Line numbers below were regenerated from current source blob `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`. They supersede the prior Section 5 line numbers only for this exact blob. Actor class is a concise manual classification; inspect the handler and delegated helpers for the actual predicate before changing it.
+Line numbers below were regenerated from current source blob `ae1f5db444dae53c3c1492215d76ced159b36071`. They supersede prior Section 5 line numbers only for this exact blob. Actor class is a concise manual classification; inspect the handler and delegated helpers for the actual predicate before changing it.
 
 | # | Current line | Export | Method | Actor class |
 |---:|---:|---|---|---|
@@ -243,12 +244,13 @@ Line numbers below were regenerated from current source blob `93d6ce6b39da32efcd
 | 39 | 3296 | `listRecentAiTasks` | GET | Configured privileged operations actor |
 | 40 | 3351 | `getCanonicalProductIdentityLifecycle` | GET | Configured admin identity only |
 | 41 | 3392 | `getCanonicalIdentityReviewerRoster` | GET | Configured owner admin; latest immutable reviewer grant/revoke event per account |
-| 42 | 3427 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
-| 43 | 3482 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
-| 44 | 3540 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
-| 45 | 3605 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
-| 46 | 3739 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
-| 47 | 3864 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
+| 42 | 3424 | `getCanonicalProductIdentityDuplicateCaseHistory` | GET | Configured owner admin or active reviewer; case-scoped append-only history, bounded |
+| 43 | 3493 | `submitCanonicalIdentityDuplicateCandidate` | POST | Configured admin identity only |
+| 44 | 3548 | `setCanonicalIdentityReviewerAuthorization` | POST | Configured admin identity only |
+| 45 | 3606 | `adjudicateCanonicalProductIdentityDuplicate` | POST | Active independent reviewer |
+| 46 | 3671 | `getCanonicalIdentityAssociationLedgerEvidence` | GET | Configured owner admin or active reviewer; case-side scoped, bounded read |
+| 47 | 3805 | `getCanonicalProductIdentityDuplicateImpactQueue` | GET | Configured owner admin or active reviewer; bounded impact read |
+| 48 | 3930 | `recordCanonicalIdentityDuplicateDisposition` | POST | Active independent reviewer, distinct from submitter/adjudicator |
 
-The current `commerce.functions.ts` export inventory is limited to these 47 declarations. The line index is a navigation aid, not proof of generated route registration or complete transitive authorization. `build` and `typecheck` regenerate TanStack's route tree; route reachability must be checked from generated build output, not inferred from server exports.
+The current `commerce.functions.ts` export inventory is limited to these 48 declarations. The line index is a navigation aid, not proof of generated route registration or complete transitive authorization. `build` and `typecheck` regenerate TanStack's route tree; route reachability must be checked from generated build output, not inferred from server exports.
 
