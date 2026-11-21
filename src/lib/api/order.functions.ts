@@ -19,10 +19,6 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // Missing or malformed protected configuration keeps commission effects closed.
   const commissionLaunchEnabled = isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
   const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0;
-  // Prevent a stale page from submitting without a visible fee (or with a stale preview) if the owner changes the launch switch mid-session.
-  if (data.commissionLaunchEnabled !== commissionLaunchEnabled) {
-    return { ok: false as const, message: "تغيرت حالة إطلاق العمولة منذ تحميل الصفحة؛ حدّث الصفحة قبل إرسال الطلب." };
-  }
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
@@ -65,6 +61,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       sellerNetMinor: prior.seller_net_minor,
     })) return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة حساب العمولة أو إنشاء طلب جديد." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+  }
+  // Prevent a stale page from submitting without a visible fee (or with a stale preview) if the owner changes the launch switch mid-session.
+  if (data.commissionLaunchEnabled !== commissionLaunchEnabled) {
+    return { ok: false as const, message: "تغيرت حالة إطلاق العمولة منذ تحميل الصفحة؛ حدّث الصفحة قبل إرسال الطلب." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
   // New order attempts still fail closed when the request IP cannot be established.
