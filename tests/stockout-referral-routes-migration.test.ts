@@ -2564,7 +2564,7 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
        receiving_product_id,receiving_merchant_id,canonical_product_id,
        manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch,receiving_restock_epoch) VALUES ('replace-hop','replace-chain',1,NULL,'origin-product','merchant-a',
         'receiver-product','merchant-b','canonical-1','2025','merchant-a','manual',
-        'replace-hop-key',0)`).run();
+        'replace-hop-key',0,0)`).run();
 
     expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_hops
       SELECT 'hop-replacement',chain_id,sequence_no,parent_hop_id,source_product_id,
@@ -3014,6 +3014,50 @@ test("a new durable root restock epoch can start a fresh route chain without reu
   }
 });
 
+
+test("a route hop must snapshot the receiving merchant's current restock epoch", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+      VALUES ('receiver-epoch-chain','origin-product','merchant-a','canonical-1','2025',
+              0,'merchant-a','manual','receiver-epoch-chain-key')
+    `).run();
+
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('receiver-restock-epoch-one','receiver-product','merchant-b','merchant-b','canonical-1',
+              0,5,5,'restock_epoch_started',1,'receiver-restock-epoch-one-key')
+    `).run();
+    insertFulfilledSales(db, "merchant-b", "receiver-product", "receiver-epoch-sales");
+
+    const insertHop = (receiverEpoch: number) => db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,
+         source_restock_epoch,receiving_restock_epoch)
+      VALUES ('receiver-epoch-hop','receiver-epoch-chain',1,NULL,
+              'origin-product','merchant-a','receiver-product','merchant-b','canonical-1',
+              '2025','merchant-a','manual','receiver-epoch-hop-key',0,?)
+    `).run(receiverEpoch);
+
+    expect(() => insertHop(0)).toThrow(/current durable receiving merchant restock epoch/);
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_hops WHERE chain_id='receiver-epoch-chain'").get())
+      .toEqual({ count: 0 });
+
+    insertHop(1);
+    expect(db.query("SELECT source_restock_epoch,receiving_restock_epoch FROM stockout_route_hops WHERE id='receiver-epoch-hop'").get())
+      .toEqual({ source_restock_epoch: 0, receiving_restock_epoch: 1 });
+  } finally {
+    db.close();
+  }
+});
 
 test("populated route, hop, legacy link, order intent and order snapshot survive a child-first DDL rebuild", () => {
   const db = createDatabase();
