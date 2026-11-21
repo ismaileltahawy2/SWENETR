@@ -7646,3 +7646,18 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Focused mocked-helper tests include matching actor replay, mismatched actor rejection, first-attempt transition, and competing same-actor request committed during a failed batch.
 - **Status:** CI VERIFIED for exact head. The concurrency race is tested at helper/mock level; hosted D1 isolation remains a separate unverified acceptance gate. No production Worker/D1 state, order, stock, commission ledger, reserve, or wallet was changed.
 - **CircleCI job:** https://app.circleci.com/workflow/b63bd3f5-28c8-49c5-87b2-ab2123063318/job/46f22bb7-120f-4ae7-bbbf-0b705aff7b61
+
+
+## 2026-11-21 — Branch and draft-PR dependency inventory
+
+Read-only GitHub inventory at target branch head `805848bde41b5cb3a249c49c7358cd662d70e840`:
+
+- **79** repository branches.
+- **58** open pull requests; all **58 are drafts** and there are no non-draft open PRs.
+- All 58 PR head branch names exist in the branch inventory.
+- The recorded head/base dependency graph contains **no detected cycles**.
+- **33** open PR records have a recorded base SHA that differs from the current head of their named base branch; these require per-PR diff/base refresh before any merge decision. This is a stale-reference indicator, not proof that the branch content conflicts.
+- **21** branches have no currently open PR. This is an inventory classification only; it does not mean those branches are obsolete.
+- The graph has 22 roots against `main`, the active commission-reserve branch, or the Cloudflare staging branch; the remaining PRs form stacked dependency chains.
+- **No PR was merged, retargeted, rebased, closed, or deleted. No branch was deleted.** Do not bulk-merge or mass-clean the stack. Refresh one dependency chain at a time, inspect complete diffs and exact-head CI, then obtain explicit owner approval for integration.
+- **Status:** READ-ONLY INVENTORY COMPLETE / PR BASE RECONCILIATION PENDING.
