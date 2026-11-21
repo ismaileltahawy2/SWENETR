@@ -113,6 +113,8 @@ The key safety boundary in this schema family is that duplicate adjudication/dis
 
 ### Identity-review administration UI implementation — 2026-11-21
 
+The workspace now also exposes the full append-only case history through `getCanonicalProductIdentityDuplicateCaseHistory`: original candidate, all adjudications and all dispositions, bounded to 100 rows per ledger with an explicit truncation flag. The endpoint is restricted to the configured owner admin or an active reviewer and is read-only. Test coverage is in `tests/admin-product-identity-review-route.test.ts`; the latest history additions await exact-HEAD CI.
+
 **Verification update:** CircleCI `ci/circleci: verify` passed on exact PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`. The route is therefore CI-verified on that SHA. Hosted D1 migration replay, production deployment, live account-role interaction and browser acceptance remain unverified.
 
 Added the file-based route `src/routes/admin.product-identity-review.tsx` at `/admin/product-identity-review`. It connects the existing candidate, reviewer authorization, adjudication, disposition, impact-queue and Association evidence APIs. It also adds an owner-admin-only latest reviewer authorization roster read model (`getCanonicalIdentityReviewerRoster`) sourced from append-only grant/revoke events, and links the route from the AI task center and approval page.
