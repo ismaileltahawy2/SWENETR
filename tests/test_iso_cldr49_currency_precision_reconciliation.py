@@ -27,9 +27,9 @@ def manifests() -> tuple[dict, dict]:
         "manifest_status": "candidate_review_only_not_operational",
         "source": {"publication_date": "2026-09-17", "artifact_sha256": "a" * 64},
         "currency_definitions": [
-            {"currency_code": "EGP", "minor_digits": 2, "candidate_for_owner_review": True, "eligible_for_commerce": False},
-            {"currency_code": "JPY", "minor_digits": 0, "candidate_for_owner_review": True, "eligible_for_commerce": False},
-            {"currency_code": "AFN", "minor_digits": 2, "candidate_for_owner_review": True, "eligible_for_commerce": False},
+            {"currency_code": "EGP", "display_digits": 2, "candidate_for_owner_review": True, "eligible_for_commerce": False},
+            {"currency_code": "JPY", "display_digits": 0, "candidate_for_owner_review": True, "eligible_for_commerce": False},
+            {"currency_code": "AFN", "display_digits": 2, "candidate_for_owner_review": True, "eligible_for_commerce": False},
             {"currency_code": "XAU", "minor_digits": None, "candidate_for_owner_review": False, "eligible_for_commerce": False},
         ],
         "activation": activation(),
@@ -38,11 +38,11 @@ def manifests() -> tuple[dict, dict]:
         "manifest_status": "candidate_review_only_not_operational",
         "source": {"artifact_sha256": "b" * 64, "artifact_git_blob_sha1": "c" * 40},
         "cldr_version": "49",
-        "default_minor_digits": 2,
-        "precision_entries": [
-            {"currency_code": "JPY", "minor_digits": 0},
-            {"currency_code": "AFN", "minor_digits": 0},
-            {"currency_code": "XAU", "minor_digits": 2},
+        "default_display_digits": 2,
+        "display_precision_entries": [
+            {"currency_code": "JPY", "display_digits": 0},
+            {"currency_code": "AFN", "display_digits": 0},
+            {"currency_code": "XAU", "display_digits": 2},
         ],
         "activation": activation(),
     }
