@@ -16,6 +16,7 @@ test("identity review workspace is a file-based admin route wired to existing AP
   for (const endpoint of [
     "getCanonicalProductIdentityLifecycle",
     "getCanonicalIdentityReviewerRoster",
+    "getCanonicalProductIdentityDuplicateCaseHistory",
     "getCanonicalProductIdentityDuplicateImpactQueue",
     "submitCanonicalIdentityDuplicateCandidate",
     "setCanonicalIdentityReviewerAuthorization",
@@ -78,4 +79,19 @@ test("owner reviewer roster reports the latest immutable authorization event onl
 test("a completed disposition permits a later append-only follow-up adjudication", () => {
   expect(route).toContain("!selectedCase.latest_adjudication_id || Boolean(selectedCase.latest_disposition_id)");
   expect(route).toContain("قرار تحكيم متابعة جديد");
+});
+
+test("case history is bounded, append-only and visible only to owner or active reviewers", () => {
+  const start = api.indexOf("export const getCanonicalProductIdentityDuplicateCaseHistory");
+  const end = api.indexOf("\nexport const ", start + 1);
+  const handler = api.slice(start, end < 0 ? api.length : end);
+  expect(handler).toContain("canonical_identity_active_reviewers");
+  expect(handler).toContain("SWENETR_ADMIN_USER_ID");
+  expect(handler).toContain("WHERE candidate_id=? ORDER BY rowid ASC LIMIT 100");
+  expect(handler).toContain("mergeOrFinancialActionPerformed: false as const");
+  expect(handler).not.toMatch(/\b(?:INSERT|UPDATE|DELETE)\b/i);
+  expect(route).toContain("عرض السجل التاريخي الكامل");
+  expect(route).toContain("caseHistory.truncated");
+  expect(route).toContain("caseHistory.adjudications.map");
+  expect(route).toContain("caseHistory.dispositions.map");
 });
