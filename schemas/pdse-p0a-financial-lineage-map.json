@@ -434,16 +434,17 @@
         "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
         "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
         "MIG-0170-FX-TIMESTAMP-PRECISION",
-        "TEST-D1-LOCAL-MIGRATION-HARNESS"
+        "TEST-D1-LOCAL-MIGRATION-HARNESS",
+        "SRC-CURRENCY-MINOR-UNITS"
       ],
       "nodes": [
         {
           "node_id": "fx-reporting-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "createOrderReportingConversion",
-          "line_start": 962,
-          "line_end": 1025,
+          "symbol": "createOrderReportingConversion derives source amount/currency/precision from merchant-owned fulfilled order, resolves target precision via runtime Intl/ICU, and persists reporting-only conversion",
+          "line_start": 1807,
+          "line_end": 1865,
           "layer_ids": [
             "L9"
           ],
@@ -456,7 +457,7 @@
           "node_id": "fx-reporting-writer",
           "kind": "financial_writer",
           "file_id": "SRC-CURRENCY-CONVERSION",
-          "symbol": "persistCurrencyConversion",
+          "symbol": "persistCurrencyConversion persists immutable reporting conversion with rate snapshot and numeric source/target digits; no source/target currency-definition release IDs",
           "line_start": 103,
           "line_end": 234,
           "layer_ids": [
@@ -700,6 +701,37 @@
           "evidence_refs": [
             "scripts/test-d1-local.sh#local-migration-and-currency-precision-smoke-checks"
           ]
+        },
+        {
+          "node_id": "fx-source-order-precision",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "source minor digits are read from the exact fulfilled order snapshot; missing/out-of-range precision fails closed",
+          "line_start": 1817,
+          "line_end": 1837,
+          "layer_ids": [
+            "L3",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "fx-target-runtime-precision",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-MINOR-UNITS",
+          "symbol": "target minor digits resolved through runtime Intl/ICU supported currency registry, not versioned purpose-scoped release",
+          "line_start": 18,
+          "line_end": 56,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/currency-minor-units.ts"
+          ]
         }
       ],
       "edges": [
@@ -780,13 +812,27 @@
           "to": "fx-d1-migration-harness",
           "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
           "status": "partial_coverage"
+        },
+        {
+          "from": "fx-reporting-api",
+          "to": "fx-source-order-precision",
+          "relation": "source_currency_precision_derived_from_immutable_fulfilled_order_snapshot",
+          "status": "source_verified"
+        },
+        {
+          "from": "fx-reporting-api",
+          "to": "fx-target-runtime-precision",
+          "relation": "target_currency_precision_resolved_from_runtime_Intl_ICU_without_registry_release_ID",
+          "status": "source_verified"
         }
       ],
       "limitations": [
         "The API derives the source amount from an authenticated merchant-owned fulfilled order and rejects settlement purpose.",
         "The writer verifies currency and minor digits but does not persist immutable source/target currency-definition release IDs.",
         "No verified route/UI consumer for the reporting conversion endpoint is established by this source slice.",
-        "The local D1 harness proves every checked-in migration is recorded in the local test ledger and checks selected product/order precision schema; it does not assert every FX/gold trigger body or currency-definition release lineage."
+        "The local D1 harness proves every checked-in migration is recorded in the local test ledger and checks selected product/order precision schema; it does not assert every FX/gold trigger body or currency-definition release lineage.",
+        "Reporting conversion derives source precision from the fulfilled order snapshot but resolves target precision through runtime Intl/ICU; neither side has an authenticated currency-definition release ID.",
+        "No rendered storefront, merchant dashboard or owner route was verified to consume the conversion result; API existence does not establish an FX UI consumer."
       ]
     },
     {
