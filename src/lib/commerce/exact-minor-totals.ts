@@ -108,7 +108,7 @@ export class CurrencyMinorTotalAccumulator {
           || row.currency_minor_digits > 4)) {
         throw new Error("Invalid currency precision");
       }
-      if (!/^(0|[1-9]\\d*)$/.test(row.amount_minor_text)) {
+      if (!/^(0|[1-9]\d*)$/.test(row.amount_minor_text)) {
         throw new Error("Invalid currency minor-unit amount");
       }
 
