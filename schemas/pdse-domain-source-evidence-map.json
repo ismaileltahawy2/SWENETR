@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "1ba8b02162f17da66cfc661aca1578327d1b7395",
+  "source_revision": "99f23861e09c302e67b46125deff1b0acda3d89e",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
