@@ -1035,7 +1035,7 @@
     {
       "file_id": "TEST-FORMAT-MINOR-CURRENCY",
       "path": "tests/format-minor-currency.test.ts",
-      "git_blob_sha": "d1ce819fd02a029abb98cd636a78a5f0376b41e1",
+      "git_blob_sha": "d1ce819fd02a029abb98cd636a39ed2e509ce14e",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L3",
