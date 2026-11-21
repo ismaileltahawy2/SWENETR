@@ -622,3 +622,16 @@ Reviewed PR #78's migration 0209, correction workflow, server RPC boundaries, ow
 - Audit sequence uniqueness is enforced at the database boundary. A concurrent different-key re-audit that loses the same sequence fails closed; the caller must retry with its original idempotency key after the winning audit becomes visible. No balance mutation or duplicate audit is authorized by this conflict.
 - PR #78 is still divergent: 130 commits ahead and 375 behind the current branch, with common base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`. Its exact head `1a2e537499435313fd7619257d9b9c687771878e` has CircleCI `pending`. PR #77's exact head `7ac107ce23622bfb9821bb1d273b9b5dcf6f9e90` has CircleCI `success`.
 - No rebase, cherry-pick, merge, production migration, execution, payout, reserve release or settlement was performed. PR #78 remains a separate draft until divergence is reconciled and the full integration boundary is reviewed.
+
+## 53. Budget Surplus correction retry receipt recovery — isolated PR #78 — 2026-11-21
+
+A focused review found that `requestBudgetSurplusCorrection` checked the source order's current `fulfilled` status before looking up an existing idempotency receipt. That ordering could make an already-persisted request unrecoverable by exact retry if the original acknowledgement was lost and the order later moved to another lifecycle state.
+
+Implemented only on PR #78's separate branch:
+- Reordered the workflow to authenticate/validate the merchant payload, read the idempotency key, and return an exact immutable prior request before checking mutable source eligibility for a new request.
+- Conflicting key reuse still fails closed; new requests still require the merchant's own fulfilled order and database-level exact source matching.
+- Added a regression that persists the request, transitions the fixture order from `fulfilled` to `accepted`, retries the exact payload, and asserts the original receipt is returned with exactly one request row.
+- CircleCI `ci/circleci: verify` passed for exact test HEAD `5263ca6c4df25bbff1656fff9039bea36145e8ca`. A subsequent documentation-only commit `3a0c3f8399da103c71257a0f803c0e17feab0f52` records the correction; its CI status must be checked independently.
+- PR #78 remains separate and draft. After these commits, comparison with the current branch reports 132 commits ahead and 376 behind the common base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`; it remains `mergeable=false`.
+
+No merge, rebase, cherry-pick, production migration, correction execution, payout, reserve release or settlement was performed. D1 production behavior remains NOT VERIFIED.
