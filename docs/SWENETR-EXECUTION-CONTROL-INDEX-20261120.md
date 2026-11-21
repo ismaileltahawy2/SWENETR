@@ -1024,3 +1024,21 @@ Expanded the existing SQLite dashboard regression fixture with two unlinked list
 - Query isolation fix: `be0a9da04c35e0d7d67b2c3d3c8148be27ca1f41`.
 - SQLite regression: `57fc55363a0a748745c6b75906bb204e58a587fe`, with stats expectation correction in `fa3ac874b8b27d4bb7ae1e8fe4bc70f71db008fa`.
 - Exact latest PR #77 HEAD CI status must be recorded only after CircleCI returns a terminal result. No merge, deploy, or hosted D1/browser acceptance is implied.
+
+
+## 83. Stockout candidate discovery aligned with current restock epoch — 2026-11-21
+
+The merchant candidate-list endpoint had drifted from the authoritative `createStockoutReferral` guard: it treated any historical participation in a route as a permanent block and counted all prior origin routes, even after a later verified restock epoch. This contradicted the existing route-hop epoch snapshot model and prevented the UI from presenting valid candidates when eligibility resumed after restock.
+
+Aligned candidate discovery with the create endpoint:
+- Count the three-origin-route cap only for the current source restock epoch.
+- Block a new chain when the product is already a source in that same epoch.
+- Block a parallel chain when the product is the last receiver of an active chain with fewer than three hops, requiring continuation of that chain.
+- Do not let a completed historical chain or an older source epoch permanently suppress a new eligible epoch.
+- Retain receiver requirements: active in-stock verified-canonical product, different merchant, and at least three fulfilled sales; existing chain participants remain excluded.
+
+Added a regression contract in `tests/stockout-referral-eligibility.test.ts` to ensure candidate discovery carries the current epoch into both route-count and lineage checks and no longer applies the blanket all-history lineage predicate.
+
+- Candidate query/guard correction: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`.
+- Regression contract and boundary correction: `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`.
+- Exact latest PR #77 HEAD CI remains pending at the time of this entry; no route write, financial, or payout behavior was changed.
