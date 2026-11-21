@@ -9,6 +9,8 @@ describe("formatMinorCurrency", () => {
     expect(formatMinorCurrency(12345, "EGP", 2, "en-US")).toBe("EGP 123.45");
     expect(formatMinorCurrency(12345, "JPY", 0, "en-US")).toBe("¥12,345");
     expect(formatMinorCurrency(12345, "KWD", 3, "en-US")).toBe("KWD 12.345");
+    expect(formatMinorCurrency(Number.MAX_SAFE_INTEGER, "USD", 2, "en-US"))
+      .toBe("USD 90,071,992,547,409.91");
   });
 
   test("fails closed for unknown precision, unsupported precision range, unsafe amounts and invalid codes", () => {
