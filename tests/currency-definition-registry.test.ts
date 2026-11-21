@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   resolveActiveCurrencyDefinition,
+  resolveHistoricalCurrencyDefinition,
   type CurrencyRegistrySnapshot,
 } from "../src/lib/commerce/currency-definition-registry";
 import { getVerifiedMoneyGroupKey } from "../src/lib/commerce/money-amount";
@@ -227,6 +228,66 @@ describe("resolveActiveCurrencyDefinition", () => {
       resolveActiveCurrencyDefinition(explicitlyReactivated, "commerce_transaction", "EGP")
         .definitionReleaseId,
     ).toBe("release-2026-09");
+  });
+
+  test("preserves historical interpretation after suspension, retirement or supersession", () => {
+    const historicalSnapshot = snapshot({
+      releaseEvents: [
+        { sequence: 10, releaseId: "release-2026-09", eventType: "review_approved" },
+        { sequence: 11, releaseId: "release-2026-09", eventType: "suspended" },
+        { sequence: 12, releaseId: "release-2026-09", eventType: "retired" },
+      ],
+      activationEvents: [
+        {
+          sequence: 1,
+          purpose: "commerce_transaction",
+          releaseId: "release-2026-09",
+          action: "activate",
+          approvalEventSequence: 10,
+        },
+        {
+          sequence: 2,
+          purpose: "commerce_transaction",
+          releaseId: "release-2026-09",
+          action: "deactivate",
+          approvalEventSequence: null,
+        },
+      ],
+    });
+
+    const historical = resolveHistoricalCurrencyDefinition(
+      historicalSnapshot,
+      "release-2026-09",
+      "commerce_transaction",
+      "EGP",
+    );
+    expect(historical.definitionReleaseId).toBe("release-2026-09");
+    expect(historical.minorDigits).toBe(2);
+    expect(() =>
+      resolveActiveCurrencyDefinition(historicalSnapshot, "commerce_transaction", "EGP"),
+    ).toThrow("no active currency-definition release");
+  });
+
+  test("requires persisted release approval and prior purpose activation", () => {
+    expect(() =>
+      resolveHistoricalCurrencyDefinition(
+        snapshot({ activationEvents: [] }),
+        "release-2026-09",
+        "commerce_transaction",
+        "EGP",
+      ),
+    ).toThrow("never activated");
+
+    expect(() =>
+      resolveHistoricalCurrencyDefinition(
+        snapshot({
+          releaseEvents: [{ sequence: 10, releaseId: "release-2026-09", eventType: "submitted" }],
+        }),
+        "release-2026-09",
+        "commerce_transaction",
+        "EGP",
+      ),
+    ).toThrow("no approval evidence");
   });
 
   test("rejects a latest deactivation event", () => {
