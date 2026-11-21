@@ -194,7 +194,7 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
   assertArray(rawReleaseEvents, "releaseEvents");
   assertArray(rawActivationEvents, "activationEvents");
 
-  const releases = record.releases.map((item, index) => {
+  const releases = rawReleases.map((item, index) => {
     const row = readDataRecord(
       item,
       ["id", "registryKey", "sourceArtifactSha256", "sourcePublicationDate"],
@@ -203,7 +203,7 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     );
     assertReleaseId(row.id);
     assertCanonicalString(row.registryKey, "registryKey");
-    if (typeof row.sourceArtifactSha256 !== "string" || !/^[a-f0-9]{64}$/.test(row.sourceArtifactSha256)) {
+    if (typeof row.sourceArtifactSha256 !== "string" || !/^[a-f0-9]{64}(?![\s\S])/.test(row.sourceArtifactSha256)) {
       throw new TypeError("sourceArtifactSha256 must be a lowercase SHA-256 digest");
     }
     if (
@@ -216,7 +216,6 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     if (!Number.isFinite(sourceDate.getTime()) || sourceDate.toISOString().slice(0, 10) !== row.sourcePublicationDate) {
       throw new TypeError("sourcePublicationDate must be a real calendar date");
     }
-    return row as CurrencyRegistryRelease;
     return row as CurrencyRegistryRelease;
   });
 
@@ -332,7 +331,7 @@ function assertSnapshot(value: unknown): CurrencyRegistrySnapshot {
     const row = readDataRecord(
       item,
       ["sequence", "purpose", "releaseId", "action", "approvalEventSequence"],
-      ["sequence", "purpose", "releaseId", "action"],
+      ["sequence", "purpose", "releaseId", "action", "approvalEventSequence"],
       `activationEvents[${index}]`,
     );
     assertSequence(row.sequence, "activation event sequence");
