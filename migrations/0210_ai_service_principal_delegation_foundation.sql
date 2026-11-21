@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS ai_service_principal_status_events (
   reason_code TEXT NOT NULL CHECK (length(trim(reason_code)) BETWEEN 1 AND 128),
   actor_kind TEXT NOT NULL CHECK (actor_kind IN ('human','system')),
   actor_id TEXT NOT NULL CHECK (length(trim(actor_id)) BETWEEN 1 AND 128),
-  occurred_at TEXT NOT NULL,
+  occurred_at TEXT NOT NULL CHECK (julianday(occurred_at) IS NOT NULL),
   UNIQUE (principal_id, sequence)
 );
 
@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS ai_service_principal_credentials (
   not_before TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  CHECK (julianday(not_before) IS NOT NULL),
+  CHECK (julianday(expires_at) IS NOT NULL),
+  CHECK (julianday(created_at) IS NOT NULL),
   CHECK (julianday(expires_at) > julianday(not_before))
 );
 
@@ -40,7 +43,7 @@ CREATE TABLE IF NOT EXISTS ai_service_credential_revocations (
   reason_code TEXT NOT NULL CHECK (length(trim(reason_code)) BETWEEN 1 AND 128),
   actor_kind TEXT NOT NULL CHECK (actor_kind IN ('human','system')),
   actor_id TEXT NOT NULL CHECK (length(trim(actor_id)) BETWEEN 1 AND 128),
-  revoked_at TEXT NOT NULL,
+  revoked_at TEXT NOT NULL CHECK (julianday(revoked_at) IS NOT NULL),
   UNIQUE (credential_id)
 );
 
@@ -71,6 +74,8 @@ CREATE TABLE IF NOT EXISTS ai_delegation_grants (
   expires_at TEXT NOT NULL,
   revocation_ref TEXT NOT NULL UNIQUE CHECK (length(trim(revocation_ref)) BETWEEN 1 AND 128),
   grant_digest TEXT NOT NULL CHECK (length(grant_digest)=71 AND substr(grant_digest,1,7)='sha256:'),
+  CHECK (julianday(issued_at) IS NOT NULL),
+  CHECK (julianday(expires_at) IS NOT NULL),
   CHECK (delegated_by_agent_id<>delegate_agent_id),
   CHECK (julianday(expires_at)>julianday(issued_at)),
   CHECK (parent_task_version<=9007199254740991),
@@ -85,7 +90,7 @@ CREATE TABLE IF NOT EXISTS ai_delegation_grant_revocations (
   reason_code TEXT NOT NULL CHECK (length(trim(reason_code)) BETWEEN 1 AND 128),
   actor_kind TEXT NOT NULL CHECK (actor_kind IN ('human','system','agent')),
   actor_id TEXT NOT NULL CHECK (length(trim(actor_id)) BETWEEN 1 AND 128),
-  revoked_at TEXT NOT NULL
+  revoked_at TEXT NOT NULL CHECK (julianday(revoked_at) IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_ai_service_credentials_principal
