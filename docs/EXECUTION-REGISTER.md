@@ -7801,3 +7801,15 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Exact-head CircleCI `ci/circleci: verify = success` on `ed15fad10afdef674107ea25b9a39183249ba7d3`, including the test-label change and all preceding policy-document corrections.
 - **Boundary:** no commission calculation algorithm, order/checkout architecture, allocation schema, referral allocation, reserve, ledger, buyer charge, project charge, production data, deployment, or launch state was changed by this policy reconciliation.
 - **CircleCI job:** https://app.circleci.com/workflow/a11fa50e-bb9a-4aed-828a-a02bdbe9a5e4/job/32bd9866-c9d6-42f6-a10e-e8842c2663c5
+
+
+## 2026-11-21 — Disposable D1 backup/export/restore rehearsal
+
+- [x] Added `scripts/test-d1-backup-restore.sh`: creates two distinct local-only D1 databases with separate temporary Wrangler configs/working directories; rejects `--remote` and `--preview`; never reads the project deployment config.
+- [x] Source fixture includes parent/child FK data, an arbitrary-precision amount stored as text, an index, a view, and an immutable-field trigger.
+- [x] The script exports the source using Wrangler's D1 local export, inserts a post-export source row, restores the captured SQL into a different local D1 database, and verifies that the later row is absent.
+- [x] Restore assertions cover exact parent/child text values, schema objects, trigger enforcement and unchanged source amount after rejected mutation, `PRAGMA foreign_key_check`, and `PRAGMA integrity_check`.
+- [x] Added `bun run test:d1:backup-restore` and wired the rehearsal into CircleCI after the interrupted-migration test.
+- [x] Exact code/test head `32c267bdc3d39d4cb6b8e9eab40802550a0a4a4e`: CircleCI `ci/circleci: verify = success`, including the new local export/import restore rehearsal and the existing full test/build/Worker/D1 checks.
+- **Scope limit:** this is an isolated local SQL export/import rehearsal only. It is not a production/remote D1 backup, Cloudflare Time Travel restore, encrypted off-site backup, backup-retention process, hosted D1 concurrency test, or disaster-recovery approval. No shared/production database or deployment was accessed.
+- **CircleCI job:** https://app.circleci.com/workflow/61cd400c-b784-43ca-a232-543959c03cf1/job/2ecf01c1-70fe-4ab0-83ae-0f921b63f0b3
