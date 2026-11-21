@@ -901,3 +901,13 @@ Read the current identity-review test sources and linked them to the new endpoin
 - separate disposition reviewer, latest-adjudication scope and one disposition per adjudication.
 
 The exact test-source names and covered invariants are recorded in Section 6 of `SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md`. Test source exists; no separate local execution is claimed. Exact PR #77 CI must be checked against the final HEAD.
+
+
+## 73. Current 46-export source line index added — 2026-11-21
+
+Added Section 5 to the server-export actor/authorization matrix with the current line number, export name, HTTP method and high-level actor class for all 46 handlers in source blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`.
+
+- Commit: `476443e1a32b6a9451d8c6facd681700d6e246b6`.
+- This replaces stale line-number navigation for the exact current source blob only.
+- The matrix explicitly warns that line numbers and actor classes do not prove transitive helper authorization, generated route reachability, DTO privacy or runtime acceptance.
+- No code, route, schema, role, financial or AI execution behavior changed.
