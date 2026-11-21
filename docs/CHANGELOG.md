@@ -1,3 +1,18 @@
+## 2026-11-21 — Commission rate corrected to 2.5% for launch only
+
+- Replaced the former 1% rate in current policy with 2.5% of gross sale value for qualifying transactions after explicit launch.
+- Clarified that no qualifying sales/completed transactions have occurred and no commission has been collected; no historical restatement, correction, receivable, reserve, price difference, or backdated entitlement is due.
+- Preserved the existing commission/referral/Association architecture and versioned snapshots. The separate referral-pool policy conflict remains open and fail-closed; this rate-only change does not resolve or reallocate it.
+- Buyer-pays-separate-commission remains a dormant post-launch payer choice. No pre-launch buyer fee or project charge is authorized.
+- Historical 1% migrations, fixtures, and dated implementation entries remain preserved as historical evidence only. The retroactive-restatement design is marked superseded/inert.
+
+## 2026-11-21 — Disposable D1 migration recovery rehearsals
+
+- Added a Wrangler local D1 interrupted-migration rehearsal that injects a deterministic failure, verifies rollback of partial DDL/DML, preserves exact text amounts and prior migration state, then verifies corrected forward retry.
+- Added a separate Wrangler local D1 export/import restore rehearsal across two isolated local databases. It verifies exact large-text preservation, relational rows, indexes, view, trigger enforcement, absence of post-export changes, foreign-key integrity and database integrity.
+- Both rehearsals run in CircleCI using temporary configs, synthetic database IDs and local-only mode; no production/remote D1 or deployment was accessed.
+- Exact code/test head `32c267bdc3d39d4cb6b8e9eab40802550a0a4a4e` passed CircleCI `ci/circleci: verify`.
+
 ## 2026-11-20 — Merchant order command input bound
 
 - Tightened the shared merchant order-status command's `orderId` validator to trim whitespace and enforce a 1–120 character bound before dispatching accept, fulfill or cancel operations.
