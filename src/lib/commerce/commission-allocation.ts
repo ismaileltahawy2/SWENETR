@@ -4,8 +4,6 @@
  *
  * This module deliberately does not settle money or infer referral/product eligibility.
  */
-export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
-export const COMMISSION_RATE_BASIS_POINTS = 100; // 1.00% of gross eligible sale value
 export const BASIS_POINTS_DENOMINATOR = 10_000;
 
 /** Current owner-approved gross-sale commission rate: 2.5% (250 basis points). */
@@ -18,6 +16,12 @@ export type CommissionFee = {
   rateBasisPoints: typeof CURRENT_COMMISSION_RATE_BASIS_POINTS;
   rateVersion: typeof CURRENT_COMMISSION_RATE_VERSION;
 };
+
+function assertMinorAmount(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${label} must be a non-negative safe integer in minor units`);
+  }
+}
 
 /** Calculate the current 2.5% fee with exact integer arithmetic and half-up minor-unit rounding. */
 export function calculateCurrentCommissionFee(grossMinor: number): CommissionFee {
@@ -33,81 +37,6 @@ export function calculateCurrentCommissionFee(grossMinor: number): CommissionFee
     commissionMinor,
     rateBasisPoints: CURRENT_COMMISSION_RATE_BASIS_POINTS,
     rateVersion: CURRENT_COMMISSION_RATE_VERSION,
-  };
-}
-
-export type CommissionAllocation = {
-  grossMinor: number;
-  commissionMinor: number;
-  projectShareMinor: number;
-  referralShareMinor: number;
-  associationPoolMinor: number;
-  ruleVersion: typeof COMMISSION_RULE_VERSION;
-};
-
-type Share = {
-  key: "projectShareMinor" | "referralShareMinor" | "associationPoolMinor";
-  weight: number;
-};
-
-const SHARES: readonly Share[] = [
-  { key: "projectShareMinor", weight: 50 },
-  { key: "referralShareMinor", weight: 40 },
-  { key: "associationPoolMinor", weight: 10 },
-] as const;
-
-function assertMinorAmount(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new RangeError(`${label} must be a non-negative safe integer in minor units`);
-  }
-}
-
-/** @deprecated Historical 1% / 50-40-10 compatibility only. New orders must use calculateCurrentCommissionFee and calculateFixedCommissionComponents. */
-export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
-  assertMinorAmount(grossMinor, "grossMinor");
-  const commissionMinor = Number(
-    (BigInt(grossMinor) * BigInt(COMMISSION_RATE_BASIS_POINTS) +
-      BigInt(BASIS_POINTS_DENOMINATOR / 2)) /
-      BigInt(BASIS_POINTS_DENOMINATOR),
-  );
-  assertMinorAmount(commissionMinor, "commissionMinor");
-
-  const allocated = SHARES.map((share, order) => {
-    // Keep intermediate apportionment arithmetic exact even near MAX_SAFE_INTEGER.
-    const numerator = BigInt(commissionMinor) * BigInt(share.weight);
-    return {
-      ...share,
-      order,
-      amount: Number(numerator / 100n),
-      remainder: Number(numerator % 100n),
-    };
-  });
-
-  // Largest-remainder apportionment guarantees exact conservation for odd minor units.
-  let unallocated = commissionMinor - allocated.reduce((sum, share) => sum + share.amount, 0);
-  const priority = [...allocated].sort(
-    (a, b) => b.remainder - a.remainder || a.order - b.order,
-  );
-  for (let i = 0; unallocated > 0; i += 1, unallocated -= 1) {
-    priority[i % priority.length].amount += 1;
-  }
-
-  const result = Object.fromEntries(
-    allocated.map((share) => [share.key, share.amount]),
-  ) as Pick<CommissionAllocation, Share["key"]>;
-
-  if (
-    result.projectShareMinor + result.referralShareMinor + result.associationPoolMinor !==
-    commissionMinor
-  ) {
-    throw new Error("Commission allocation conservation invariant failed");
-  }
-
-  return {
-    grossMinor,
-    commissionMinor,
-    ...result,
-    ruleVersion: COMMISSION_RULE_VERSION,
   };
 }
 
