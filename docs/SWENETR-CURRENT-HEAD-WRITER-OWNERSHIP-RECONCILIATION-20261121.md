@@ -217,3 +217,60 @@ This bounded slice was inspected at current head, including the shared restock S
 ### Boundary conclusion
 
 The inventory writer is already a narrow helper, but it is not an isolated bounded context: the database trigger mutates the product row and route eligibility depends on the resulting epoch. Order placement and cancellation remain coordinated cross-context batches. The tests cover important failure cases in source, but this pass did not run them. No extraction is authorized or proposed yet.
+
+
+## 12. Financial referral settlement — writer-to-ledger-to-trigger-to-test trace
+
+This pass directly inspected the current-head settlement writer, SQL builder, atomic-batch helper and SQLite test sources.
+
+### Command and physical write sequence
+
+The public writer entry is `settleHeldReferralReserve` in `src/lib/commerce/referral-settlement-writer.ts` (current source blob previously recorded as `82f77707c9b0ddcb144f5fc6691efd93a8f15353`). It accepts a server-authenticated merchant actor and allocation ID; it does not accept caller-supplied amount, beneficiary, currency, attribution snapshot or status.
+
+The expected-settlement builder derives and validates the destination facts from primary-session source records. The writer then constructs one ordered D1 batch:
+
+1. Insert `commission_referral_settlements` in `preparing`.
+2. Insert `commission_reserve_reclassifications`.
+3. Insert `budget_surplus_entries` for the derived surplus destination.
+4. Insert `referral_tree_rewards`.
+5. Insert `transaction_referral_rewards`.
+6. Insert `referral_tree_reward_path_contributions`.
+7. Insert `transaction_referral_reward_route_participants`.
+8. Insert the `commission_referral_settlement_audit_events` commit audit.
+9. Update the settlement header from `preparing` to `committed`, taking `committed_at` from the audit timestamp.
+
+Bulk insert SQL is generated only for an allowlisted table/column map by `src/lib/commerce/referral-settlement-sql.ts`. The writer checks exact readback of the header, reclassifications, tree rewards, path contributions, transaction rewards, horizontal entitlements, route roles, surplus, audit, reserve balances and conservation totals. It uses a stable allocation-derived idempotency key; an ambiguous batch acknowledgement is not accepted as success without full primary readback. A confirmed pre-commit race can rebuild attribution once; an unverified outcome remains held/unverified.
+
+### Owning contexts and trigger side effects
+
+| Physical family | Logical owner | Writer / trigger responsibility |
+|---|---|---|
+| `commission_referral_settlements`, `commission_reserve_reclassifications`, settlement audit | Financial Ledger & Settlement | Settlement writer coordinates preparing header, reserve reclassification, audit and commit state. |
+| `referral_tree_rewards`, `referral_tree_reward_path_contributions` | Attribution & Commission | Stores vertical beneficiary reward and exact ancestry/path contributions; path contribution evidence is guarded against source mismatch and immutable. |
+| `transaction_referral_rewards`, `transaction_referral_reward_route_participants` | Attribution & Commission, with Route & Fulfillment evidence | Stores horizontal merchant beneficiary and exact route participant roles. |
+| `stockout_horizontal_entitlements` | Route & Fulfillment (consumed by Attribution & Commission) | AFTER INSERT on transaction reward creates the durable entitlement; settlement commit guard revalidates the exact evidence. |
+| `budget_surplus_entries` | Financial Ledger & Settlement | Receives the explicitly derived unallocated/rounding/eligibility residual; not a generic overflow bucket without a reason. |
+| `commission_reserves` and reserve balance projection | Financial Ledger & Settlement | Source held reserve is consumed/reclassified under conservation checks; settlement is not payout. |
+
+### Relevant database guards
+
+- `0122_referral_reserve_reclassification_ledger.sql`: reserve reclassification validity, settlement commit gate, immutable settlement facts and append-only audit.
+- `0123_referral_reserve_net_pool_conservation.sql`: aggregate referral-pool conservation across reserve, tree rewards, transaction rewards and Budget Surplus.
+- `0138_referral_reward_beneficiary_snapshot_guard.sql`: beneficiaries must be present in frozen attribution evidence.
+- `0148_referral_tree_path_contributions.sql`: vertical path contribution source/immutability and commit consistency.
+- `0150_transaction_referral_target_and_route_roles.sql`: nullable terminal receiver target, exact route participant roles and reinstalled reward constraints.
+- `0164_financial_ledgers_no_replace.sql`: protects financial facts from INSERT OR REPLACE.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql`: reward insert generates horizontal entitlement and enforces three-per-merchant/product/restock-epoch cap.
+- `0175_horizontal_referral_beneficiary_cap_subset.sql`: horizontal settlement beneficiaries must belong to permitted source cohort.
+- `0178_horizontal_entitlement_required_for_settlement_commit.sql`: settlement cannot commit without exact entitlement proof.
+- `0202_stockout_route_hop_requires_three_fulfilled_sales.sql`: source hop requires qualifying prior fulfilled sales.
+
+### Test source mapping
+
+- `tests/referral-settlement-writer-sqlite.test.ts` contains source cases for atomic destination settlement, same-key replay, pre-commit race rebuild, concurrent same-allocation attempts, rollback on final audit failure, lost acknowledgement readback, actor/ownership rejection, reward-insert rollback, merchant-only ancestry, 53-beneficiary acceptance and 54-beneficiary rejection.
+- `tests/referral-settlement-atomic-batch.test.ts` contains cases for guarded write order, first-primary/one-batch/readback, exact replay, conflicting identity, preparing-state replay rejection, ambiguous acknowledgement and retryable held state.
+- These test sources were inspected but were **not executed by this review**. CircleCI result for the latest documentation commit is still pending at the time of this check.
+
+### Boundary conclusion
+
+The settlement writer is a single coordinated financial command spanning multiple bounded contexts and several database-generated evidence rows. It must not be split into independent writes or interpreted as a cash payout. A future extraction must preserve the ordered atomic batch, exact readback contract, trigger-generated entitlement, no-replace protections, reserve conservation and retry/recovery semantics as one behaviorally equivalent unit.
