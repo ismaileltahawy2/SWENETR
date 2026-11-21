@@ -462,21 +462,32 @@ describe("persistCurrencyConversion", () => {
   test("persists the maximum signed 64-bit amount without converting it through JavaScript number", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
+      const maxSqliteInteger = (1n << 63n) - 1n;
+      sqlite.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)")
+        .run("fx-writer-max-product", "fx-writer-merchant", "Maximum Amount Product", maxSqliteInteger.toString(), "EGP", 1, "active");
+      sqlite.query(`
+        INSERT INTO orders
+          (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+           quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+        VALUES
+          ('order-writer-max-int64','fx-writer-max-product','fx-writer-merchant',
+           'FX Buyer','01000000000','FX Writer Address',1,?, ?, ?, 'EGP','fulfilled',
+           'fx-writer-max-int64-key')
+      `).run(maxSqliteInteger.toString(), maxSqliteInteger.toString(), maxSqliteInteger.toString());
       sqlite.query(`INSERT INTO exchange_rate_snapshots
         (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
-          "fx-writer-usd-identity", "USD", "USD", 100000000, 100000000,
+          "fx-writer-egp-identity", "EGP", "EGP", 100000000, 100000000,
           "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
         );
-      const maxSqliteInteger = (1n << 63n) - 1n;
       const result = await persistCurrencyConversion(db, {
         ...request,
         referenceId: "order-writer-max-int64",
-        rateSnapshotId: "fx-writer-usd-identity",
+        rateSnapshotId: "fx-writer-egp-identity",
         sourceAmountMinor: maxSqliteInteger,
-        sourceCurrency: "USD",
+        sourceCurrency: "EGP",
         targetAmountMinor: maxSqliteInteger,
-        targetCurrency: "USD",
+        targetCurrency: "EGP",
         sourceMinorDigits: 2,
         targetMinorDigits: 2,
       });
