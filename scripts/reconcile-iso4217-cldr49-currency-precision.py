@@ -57,8 +57,12 @@ def reconcile(iso: dict[str, Any], cldr: dict[str, Any]) -> dict[str, Any]:
         if code in iso_by_code:
             fail(f"duplicate ISO currency definition: {code}")
         if row.get("eligible_for_commerce") is not False:
-            fail(f"ISO candidate {code} must remain ineligible for commerce")
-        iso_by_code[code] = row
+            fail(f"ISO definition {code} must remain ineligible for commerce")
+        candidate = row.get("candidate_for_owner_review")
+        if not isinstance(candidate, bool):
+            fail(f"ISO candidate-review flag for {code} must be boolean")
+        if candidate:
+            iso_by_code[code] = row
 
     cldr_by_code: dict[str, int] = {}
     for row in cldr_rows:
@@ -107,6 +111,7 @@ def reconcile(iso: dict[str, Any], cldr: dict[str, Any]) -> dict[str, Any]:
         },
         "counts": {
             "iso_candidate_currency_count": len(iso_by_code),
+            "iso_non_candidate_definition_count": len(iso_rows) - len(iso_by_code),
             "cldr_explicit_precision_code_count": len(cldr_by_code),
             "matching_iso_candidates": matches,
             "mismatching_iso_candidates": len(mismatches),
