@@ -71,3 +71,37 @@ Current-branch inspection of:
 ## 4. Non-authorization
 
 No source code, test, migration, schema, financial row, currency registry, production data, TAHAWY issuance, payout, settlement, AI dispatch, merge, deployment or public release was changed or authorized.
+
+
+## Current control-branch reconciliation — 2026-11-21
+
+This addendum supersedes the dated source findings above where current code and regression tests have since closed a gap. The original 2026-11-18 observations remain historical evidence of the earlier state.
+
+### 1. Merchant dashboard DTO contact-field minimization — CLOSED in current source
+
+- `MerchantDashboardOrder` now explicitly contains only order ID, product title, merchant ID, customer name, quantity, total, currency, stored minor digits, status and creation time.
+- The query selects those explicit columns; it does not use `orders.*` and does not select `customer_phone` or `delivery_address`.
+- The dashboard UI consumes the limited order DTO and displays customer name, quantity and formatted total. The authenticated endpoint still binds the query to the current merchant ID.
+- `tests/merchant-dashboard-queries.test.ts` asserts the SQL excludes phone/address fields and its SQLite fixture asserts returned order objects do not contain either property.
+
+The previous P0 finding that the general dashboard DTO sent customer phone/address to the browser is therefore closed for the current merchant dashboard read path. This does not assert that contact data is unavailable in separately authorized fulfillment workflows; those must remain distinct and purpose-limited.
+
+### 2. Owner Budget Surplus exact totals — CLOSED for overflow-safe arithmetic; release grouping remains OPEN
+
+- `getOwnerBudgetSurplusLedger` reads all source entries in pages of 500, converts each amount to decimal text in SQL, and passes the complete set to `aggregateBudgetSurplusMinorTotals`.
+- The helper aggregates with BigInt and groups by currency, bucket and stored minor-unit precision. It returns an exact decimal `amount_minor_exact`; the numeric `amount_minor` is returned only when the total is a safe JavaScript integer, otherwise it is NULL.
+- TAHAWY amounts remain exact decimal strings and are not summed as live-currency minor units.
+- `tests/exact-minor-totals.test.ts` covers separate currency/bucket/precision groups, totals above `Number.MAX_SAFE_INTEGER`, and malformed values. `tests/owner-financial-read-model-contract.test.ts` asserts the endpoint uses the exact aggregation helper and not SQLite `SUM(e.amount_minor)`.
+
+The remaining gap is not numeric overflow: neither the Budget Surplus source lineage nor the totals key currently carries `currency_definition_release_id`. Distinct approved releases with the same currency code and exponent would still be grouped together until the coordinated registry tuple is propagated through orders, allocations, surplus entries and read models.
+
+### 3. Remaining current gates
+
+- TAHAWY non-empty account reads continue to fail closed when persisted source/reversal rows lack a verified currency-definition release ID. Do not synthesize an ID or restore a populated balance summary before source lineage is complete.
+- Product/order/allocation/descendant release tuple propagation remains open. Existing 0183/0184 precision snapshots prove a numeric exponent, not an immutable definition release.
+- The merchant dashboard sales grouping remains `(currency,currency_minor_digits)`; it is correct for current EGP-only product writes but must become release-aware before multiple definition releases can be activated.
+- The owner Budget Surplus owner-only authorization remains a separate guard and was not changed by the exact-total implementation.
+
+### 4. Verification boundary
+
+The exact-total/read-model implementation and tests are recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` under the 2026-11-21 Owner Budget Surplus reconciliation checkpoint. This addendum is a source/test reconciliation, not a new test run. No local Bun execution, hosted D1 rehearsal, production data change, currency activation, merge or deployment is claimed.
