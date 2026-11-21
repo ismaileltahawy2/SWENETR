@@ -1527,3 +1527,12 @@ The offline validator now also validates the publication date as a real calendar
 - It defines exact currency tuple propagation, legacy-unknown handling, separate FX source/target releases, TAHAWY claim/reversal lineage, migration order, and invariants to preserve 0183/0184 and current commerce/commission behavior.
 - This is design only. No registry schema, migration, resolver, seed, active release, or runtime behavior was added. Existing EGP-only product creation, existing EGP precision snapshots, 2.5% commission policy, historical orders and financial ledgers remain unchanged.
 - CircleCI for the exact previous source/doc commit was pending at last query; final CI must be checked on the latest branch HEAD.
+
+
+## 53. Deterministic normalized currency review manifest — 2026-11-21
+
+- Extended the offline List One validator with optional `--manifest-output`. It emits deterministic JSON normalized to one record per distinct alphabetic code, retaining numeric code, name, minor digits (NULL for N.A./missing), source classification, sorted source country/territory names, source-row count, and review-only candidate flag.
+- Classification separates funds, precious metals, special-purpose codes, N.A./missing precision and ordinary-currency candidates. Every row explicitly has `eligible_for_commerce=false`; manifest metadata states no release creation, DB seed or activation.
+- CircleCI now generates `artifacts/currency/list-one-review-manifest.json` and stores it as a build artifact after validating the exact pinned source checksum/date. This provides a reproducible review deliverable without checking a second derived copy into source control or introducing a production allowlist.
+- This CI path is read-only with respect to application databases and financial state. It does not change EGP-only product creation, existing order snapshots, FX/TAHAWY, or the 2.5% commission policy.
+- Exact-head CircleCI execution must pass before this manifest-generation step is considered verified; pending status is not success.
