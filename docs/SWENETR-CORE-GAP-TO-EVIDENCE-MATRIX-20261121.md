@@ -227,3 +227,7 @@ Current-branch review found no production partial-reversal API/writer or product
 ### Official currency source artifact retry — 2026-11-21
 
 The exact SIX List One XML URL was retried for byte-preserving capture. Direct download failed; `curl` exited 6 (`Could not resolve host: www.six-group.com`). No headers, original bytes or SHA-256 were obtained. Rights and artifact-integrity gates remain open; no registry source or release was seeded. See `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` and `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md`.
+
+### User-supplied currency source artifact — 2026-11-21
+
+Inspected the supplied `list-one.xml`: valid UTF-8 XML, embedded publication date 2026-09-17, 47,491 bytes, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; 280 country/territory rows and 178 distinct currency codes; EGP numeric 818 / exponent 2. This provides a locally fingerprinted user-supplied artifact, not authenticated SIX-origin byte capture. Rights clarification remains open; registry release/seed/activation stays blocked. See the currency registry plan and release-provenance gap record.
