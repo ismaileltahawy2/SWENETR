@@ -459,7 +459,7 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
-  test("persists the maximum signed 64-bit amount without converting it through JavaScript number", async () => {
+  test("persists a large target amount above JavaScript safe integer without number coercion", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
       const maxSqliteInteger = (1n << 63n) - 1n;
