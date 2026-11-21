@@ -489,3 +489,8 @@ CircleCI `ci/circleci: verify` succeeded on `d6a65bbfcb91f1be3bfe64d83f7dfd784d2
 ### Latest resolver regression verification — 2026-11-21
 
 The same-code/same-exponent/different-release grouping regression is included in `tests/currency-definition-registry.test.ts`. CircleCI `ci/circleci: verify` succeeded on exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` at 2026-11-21T04:48:22Z. No production resolver call site or registry data activation exists.
+
+
+### Historical release resolver added — 2026-11-21
+
+Added `resolveHistoricalCurrencyDefinition` alongside the active-write resolver. It resolves only from a persisted release ID and requires prior release approval, prior activation for the purpose, exact definition and immutable purpose eligibility. It intentionally ignores current suspension/retirement/deactivation so historical records retain their original interpretation. It is read-only and has no production call sites. Tests cover a retired/deactivated release remaining interpretable while the active resolver correctly rejects new writes.
