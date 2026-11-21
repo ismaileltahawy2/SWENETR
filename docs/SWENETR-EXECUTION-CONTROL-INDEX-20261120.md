@@ -1395,3 +1395,9 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Added tests/owner-financial-read-model-contract.test.ts (commit cb34544586f447c6d60e96c31dc29e1dc32b291f) for owner primary-session authorization, precision-separated totals, exact TAHAWY strings, non-empty-book fail-closed behavior and disabled settlement/issuance.
 - No source/schema/migration/financial data changed; only tests and documentation. No local Bun execution was available. Exact pre-index SHA e673fbe4c4a322daa1cc0d77535351302e5ee8e4 had CircleCI ci/circleci: verify pending; recheck final branch HEAD after this index commit.
 - Next: run notification, stockout epoch, AI result and owner financial DTO regressions in CI; continue Worker handler acceptance and full source-family reversal coverage. Currency-definition release remains blocked pending written rights clarification and byte-preserving official source capture.
+## 24. Exact-head CI verification after current test and source corrections (2026-11-21)
+
+- CircleCI ci/circleci: verify returned **success** for exact branch HEAD `c38e6c271848c9a88b7af2b71575e666f7b2422f` at 2026-11-21T03:49:57Z.
+- This exact SHA includes the direct stockout route-intent null-safe source/receiver restock-epoch predicates and regression; the notification inbox ownership regression; the AI result API terminal-state test alignment; the owner financial/TAHAWY DTO contract test; and the corresponding documentation/matrix/index updates.
+- This confirms the repository CI pipeline on that exact SHA. It does not establish hosted D1 or production migration acceptance, browser/manual acceptance, payout or settlement readiness, or deployment authorization.
+- PR #77 remains draft/open/unmerged. No merge, deploy, public launch, financial posting, reserve release, TAHAWY issuance or external licence inquiry was performed.
