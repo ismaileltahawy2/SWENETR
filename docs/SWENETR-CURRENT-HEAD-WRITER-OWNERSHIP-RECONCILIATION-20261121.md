@@ -585,8 +585,8 @@ The storefront, merchant dashboard and owner Budget Surplus screens are now mapp
 
 ### Evidence-map update and validation boundary
 
-- The source evidence map now contains 53 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
-- The P0-A map now contains 10 flows, 87 nodes and 69 edges. The new read-display flow contains 13 nodes (12 source-backed nodes plus one unverified route-integration gap) and 12 edges, with both the currency-definition release gap and missing dedicated display-test coverage retained explicitly. Its node kinds and edge metadata were aligned to the repository validator's declared schema.
+- The source evidence map now contains 59 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
+- The P0-A map now contains 10 flows, 89 nodes and 71 edges. The new read-display flow contains 15 nodes (14 source-backed nodes plus one unverified route-integration gap) and 14 edges, with both the currency-definition release gap and missing dedicated display-test coverage retained explicitly. Its node kinds and edge metadata were aligned to the repository validator's declared schema.
 - The map updates were committed as `ed6ba9e01e426d94d502b37593609da1079fdf28` and `c79d043b3db83e0d53e4a083c2507bf438bf97f9`. No application code, financial writer, migration, policy percentage, or runtime UI behavior was changed.
 - These counts and references are a model-side structural inventory. Repository-local Bun validators have not been run manually in this session; the exact current-head CircleCI verify result remains the authority for configured validation.
 - This work does not establish currency-definition release IDs, a registry authority, an FX quote provider, a home-currency UI consumer, or permission for settlement conversion. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
@@ -599,8 +599,15 @@ A follow-up structural reconciliation found seven pre-existing reciprocal layer-
 
 ### 27.2 Read-display test coverage boundary
 
-The existing `tests/currency-minor-units.test.ts` (23 lines) verifies runtime Intl precision for USD, EGP, JPY and KWD and rejects malformed/unsupported codes. It does not exercise `formatMinorCurrency` / `formatMinorCurrencyExact`, any storefront component, merchant sales grouping by currency and precision, or owner Budget Surplus formatting. The indexed `tests/merchant-dashboard-attribution.test.ts` checks attribution SQL shape and a single aggregate fixture; it is not evidence for the current `getMerchantDashboardReadModel` exact currency/precision grouping. The owner ledger tests exercise ledger invariants and currency matching but do not establish the owner UI's precision rendering. Accordingly, the new P0-A read-display flow carries an explicit `currency-read-display-test-gap`; no test coverage is inferred from neighboring financial tests. These source files were inspected but not manually executed in this session.
+A deeper test-file inspection corrected the initial evidence index: dedicated read-model and storefront contract tests already exist and are now indexed in the source map and P0-A flow.
 
+- `tests/merchant-dashboard-queries.test.ts:5-66` verifies that completed sales are grouped separately by currency and precision, uses decimal-text/BigInt accumulation, and pages the source rows. Its SQLite integration case at lines 250-294 exercises the owner-scoped read model and exact large totals. This is real query-level coverage, not a React route render test.
+- `tests/public-catalog-currency-precision-contract.test.ts:5-21` verifies that the public catalog DTO carries `currency_minor_digits` through to the storefront model and that the storefront calls the shared formatter. This is a source-contract test, not rendered-component coverage.
+- `tests/format-minor-currency.test.ts` now exercises the shared display formatter directly (section 27.3).
+- `tests/budget-surplus-ledger.test.ts` exercises ledger allocation, currency matching, immutability and amount safety. It does not render or assert the owner Budget Surplus UI's precision label.
+- `tests/currency-minor-units.test.ts` verifies runtime Intl metadata for USD, EGP, JPY and KWD. It does not authenticate a versioned release or test UI rendering.
+
+Accordingly, the P0-A read-display flow now links the merchant query tests and storefront contract tests instead of marking those behaviors as wholly untested. The remaining `currency-read-display-test-gap` is narrower: no rendered-route integration coverage was verified for the storefront, merchant dashboard or owner Budget Surplus presentation, and the owner UI precision rendering is not covered by the ledger tests. All these files were inspected, but no local manual test execution was performed.
 
 ### 27.3 Shared formatter hardening and unit tests
 
@@ -609,3 +616,15 @@ The read-side review exposed two concrete issues in the shared presentation help
 The existing `tests/format-minor-currency.test.ts` was expanded to cover EGP (2 digits), JPY (0), KWD (3), null/undefined precision, the 0..4 bound, unsafe/non-integer inputs, malformed codes, invalid locale handling, and exact BigInt formatting beyond JavaScript's safe-integer range. The test file is now indexed in the source evidence map and linked to the new P0-A read-display flow. These are formatter unit tests only: the route-level integration gap remains explicitly open, as does any authenticated currency-definition release lineage.
 
 Implementation commit: `5b1a0cb29072e845ed96dabfc153352d9fcdf75a`; exact-amount regex correction: `68aa8f73abeb46c1ff40cee6258b902efaf54e32`; formatter tests: `47bcbbdf16f19747430673a56c78a5f0376b41e1`. The test suite has not been run manually in this session. CircleCI must validate the exact final PR head before the change is considered tested.
+
+
+### 27.4 Currency-definition registry foundation — pure, not operationally wired
+
+The repository already contains a meaningful registry foundation, so the gap must be described precisely rather than as “no registry code exists”:
+
+- `src/lib/commerce/currency-definition-registry.ts` provides strict pure resolvers for active and historical currency definitions from a caller-supplied immutable snapshot. It validates release IDs, source artifact SHA-256/publication date, currency/numeric codes, 0..4 minor digits, purpose eligibility, approval events, activation/deactivation ordering, retirement and historical release identity. Its module header explicitly states that it has no database access, snapshot loader, seed data or activation side effect and is not yet wired to product/order writers.
+- `tests/currency-definition-registry.test.ts` exercises active/historical resolution, distinct releases with identical currency/exponent values, purpose eligibility, approval/activation and fail-closed cases. These tests prove pure resolver behavior, not persistence or end-to-end money-record lineage.
+- `src/lib/commerce/currency-definition-candidate.ts` parses an offline ISO 4217 List One review manifest. Its output is explicitly `candidate_review_only_not_operational`; it cannot produce an operational registry snapshot, release ID, purpose eligibility or activation. `tests/currency-definition-candidate.test.ts` asserts release creation, database seeding, activation and commercial currency enablement remain false.
+- The migration inventory contains currency/FX snapshot and precision migrations but no persisted currency-definition registry/release/event tables. The current product/order/read-model records therefore still carry currency code and numeric minor digits without an authenticated release ID. The FX writer obtains target precision from the runtime Intl helper; it does not resolve an activated registry release.
+
+The correct architectural state is therefore: **pure release resolver and offline candidate review exist; trusted DB loading/persistence, owner-approved activation workflow, writer/read-model integration and immutable release-ID propagation do not yet have verified runtime implementation**. Keep the release-ID gaps open. Do not seed, activate, authorize new currencies, or change transaction-currency policy as part of this review.
