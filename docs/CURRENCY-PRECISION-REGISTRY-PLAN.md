@@ -472,3 +472,10 @@ The artifact's inclusion does not close the technical registry gates: XML parser
 Added `scripts/validate-iso4217-list-one.py` to the CircleCI verify job with the expected SHA-256 and embedded publication date pinned. The validator now checks XML root/table/row structure, allowed row fields and attributes, calendar-valid publication date, alphabetic and numeric code shapes, uniqueness of each numeric code, repeated-code definition consistency including currency name, fund markers, precision syntax, and the expected EGP 818/2 row. It rejects DTD/entity declarations and oversized artifacts. Candidate classification remains review-only; it does not enable currencies or write a database.
 
 The CI step is intentionally read-only and is executed before lint/typecheck/tests. Exact-head CircleCI evidence must be checked after this commit; until then, do not claim the new step passed. Existing product/order precision snapshots and all financial runtime paths remain unchanged.
+
+
+## 2026-11-21 — pure release resolver implemented (not yet wired)
+
+Added `src/lib/commerce/currency-definition-registry.ts`, a pure resolver over a trusted server-loaded immutable snapshot. It validates the release/definition/purpose/event records and resolves only the latest purpose-scoped activation whose exact approval event remains current. It rejects unapproved, suspended, retired, deactivated, stale-approval, unsupported and precision-unknown definitions. It has no database adapter, no `Intl` fallback, no seed data and no production call sites. The module is not a substitute for immutable database tables or an authorized activation writer.
+
+Bun tests were added for active release resolution, purpose-scoped supersession, suspension/re-approval, deactivation, fund/N.A. exclusion, zero-digit precision, invalid dates, numeric-code collisions and hostile property getters. Exact-head CircleCI is the required execution evidence. Next implementation gate remains the complete table/writer/read-model dependency inventory and a populated legacy migration fixture before authoring registry DDL.
