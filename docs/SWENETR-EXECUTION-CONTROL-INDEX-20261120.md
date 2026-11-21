@@ -1536,3 +1536,12 @@ The offline validator now also validates the publication date as a real calendar
 - CircleCI now generates `artifacts/currency/list-one-review-manifest.json` and stores it as a build artifact after validating the exact pinned source checksum/date. This provides a reproducible review deliverable without checking a second derived copy into source control or introducing a production allowlist.
 - This CI path is read-only with respect to application databases and financial state. It does not change EGP-only product creation, existing order snapshots, FX/TAHAWY, or the 2.5% commission policy.
 - Exact-head CircleCI execution must pass before this manifest-generation step is considered verified; pending status is not success.
+
+
+## 54. Currency validator regression tests added to CI — 2026-11-21
+
+- Added `tests/test_iso4217_list_one_validator.py` using Python standard-library unittest and temporary XML fixtures.
+- Coverage: deterministic one-code normalization across repeated country rows; zero-digit versus N.A. distinction; 3-digit precision; fund/precious-metal/special-purpose classification; candidate-only/no-commerce-eligibility manifest; source row count; repeated alpha-code definition conflict; numeric-code collision; DTD/entity rejection; expected-checksum mismatch.
+- Corrected the fixture to preserve the validator's EGP singleton assertion while using repeated JPY country rows for the normalization test.
+- Added the unittest discovery command to CircleCI immediately after generating/storing the review manifest.
+- The suite is committed but not yet claimed passed; exact-head CircleCI must finish. No Bun tests, application DB, registry schema, runtime currency writer or financial state were changed by this test addition.
