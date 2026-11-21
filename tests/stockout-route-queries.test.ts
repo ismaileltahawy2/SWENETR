@@ -58,7 +58,8 @@ function createRouteFixture(
       id TEXT, original_product_id TEXT, original_merchant_id TEXT,
       receiving_product_id TEXT, receiving_merchant_id TEXT,
       canonical_product_id TEXT, manufacturing_year TEXT,
-      route_status TEXT, attempt_no INTEGER, created_at TEXT
+      route_status TEXT, attempt_no INTEGER, created_at TEXT,
+      source_restock_epoch INTEGER, receiving_restock_epoch INTEGER
     );
     CREATE TABLE stockout_route_legacy_hop_links (
       route_id TEXT, chain_id TEXT, hop_id TEXT
@@ -67,7 +68,8 @@ function createRouteFixture(
       id TEXT, chain_id TEXT, sequence_no INTEGER, parent_hop_id TEXT,
       source_product_id TEXT, source_merchant_id TEXT,
       receiving_product_id TEXT, receiving_merchant_id TEXT,
-      canonical_product_id TEXT, manufacturing_year TEXT
+      canonical_product_id TEXT, manufacturing_year TEXT,
+      source_restock_epoch INTEGER, receiving_restock_epoch INTEGER
     );
     CREATE TABLE stockout_route_chains (
       id TEXT, canonical_product_id TEXT, manufacturing_year TEXT,
@@ -87,19 +89,19 @@ function createRouteFixture(
 
   if (includeFirstHop) {
     sqlite.query(
-      "INSERT INTO stockout_route_hops VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO stockout_route_hops VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run("hop-1", "chain-1", 1, null, "product-0", "merchant-0",
-      firstHopReceiverProductId, firstHopReceiverMerchantId, "canonical-1", "2024");
+      firstHopReceiverProductId, firstHopReceiverMerchantId, "canonical-1", "2024", 0, 0);
   }
 
   sqlite.query(
     "INSERT INTO stockout_route_hops VALUES (?,?,?,?,?,?,?,?,?,?)",
   ).run("hop-2", "chain-1", 2, parentHopId, "product-1", "merchant-1",
-    "product-2", "merchant-2", "canonical-1", "2024");
+    "product-2", "merchant-2", "canonical-1", "2024", 0, 0);
   sqlite.query(
-    "INSERT INTO stockout_referral_routes VALUES (?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO stockout_referral_routes VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
   ).run("route-2", "product-1", "merchant-1", "product-2", "merchant-2",
-    "canonical-1", "2024", "restock_notified", 2, "2026-11-13T00:00:00.000Z");
+    "canonical-1", "2024", "restock_notified", 2, "2026-11-13T00:00:00.000Z", 0, 0);
   sqlite.query(
     "INSERT INTO stockout_route_legacy_hop_links VALUES (?,?,?)",
   ).run("route-2", "chain-1", "hop-2");
@@ -196,6 +198,19 @@ test("public route query hides a contiguous sequence with a broken merchant hand
   }
 });
 
+
+test("public route query hides a route when either persisted restock epoch differs from its hop snapshot", async () => {
+  const { sqlite, adapter } = createRouteFixture("hop-1");
+  try {
+    sqlite.query("UPDATE stockout_route_hops SET receiving_restock_epoch=1 WHERE id='hop-2'").run();
+    expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
+
+    sqlite.query("UPDATE stockout_route_hops SET receiving_restock_epoch=0,source_restock_epoch=1 WHERE id='hop-2'").run();
+    expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
+  } finally {
+    sqlite.close();
+  }
+});
 
 test("order route intent accepts only the exact verified and contiguous route chain", async () => {
   const { sqlite, adapter } = createRouteFixture("hop-1");
