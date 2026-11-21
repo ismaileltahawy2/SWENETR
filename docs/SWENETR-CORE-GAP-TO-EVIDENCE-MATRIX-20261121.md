@@ -107,3 +107,19 @@ Static inspection of the current branch migrations confirms the following schema
 Migration files 0211–0227 and 0229–0234 were read statically from the current documentation branch. This is not a clean migration replay, applied-schema inventory, or Worker/D1 execution result. The missing numeric prefix 0228 is not inferred to be a defect; migration numbering alone is not semantic evidence.
 
 The key safety boundary in this schema family is that duplicate adjudication/disposition records are evidence and process controls, not merge commands. The reviewed migrations do not authorize product/order reassignment, financial backfill, reserve movement or payout. Confirmed or unresolved duplicate cases add listing/route/Association write holds while preserving historical facts.
+
+
+### Current identity-review test-source mapping — 2026-11-21
+
+The following test-source coverage was confirmed by reading the current documentation-branch test files, not merely by filename inference:
+
+| Surface | Test source | Confirmed test-source themes |
+|---|---|---|
+| Lifecycle inventory | `tests/canonical-product-identity-lifecycle-api.test.ts` | Configured admin identity, bounded read-only output, no customer phone/address fields, lifecycle counts and fail-closed read errors |
+| Duplicate candidate intake | `tests/canonical-identity-duplicate-candidate.test.ts` | Existing identity references, sorted unique pair, append-only evidence, configured reviewer, no merge/rewrite, exact readback after ambiguous acknowledgement |
+| Reviewer grant and adjudication | `tests/canonical-identity-reviewer-authorization.test.ts` | Append-only latest grant/revoke, active reviewer required by DB trigger, owner-admin grant/revoke, independence, idempotent retry and ambiguous acknowledgement |
+| Adjudication history | `tests/canonical-identity-duplicate-adjudication.test.ts` | Independent reviewer, constrained outcomes, append-only evidence and latest-adjudication projection |
+| Impact queue and Association evidence | `tests/canonical-identity-duplicate-impact-inventory.test.ts` | Reviewer-only bounded PII-free queue, both identity impacts, no cross-currency addition, overlap labeling, allocation-grain Association evidence, exact live/TAHAWY arithmetic, provenance, truncation, explicit exclusion of linked correction projection, gross evidence not settlement balances, and retry/revocation receipt behavior |
+| Process disposition | `tests/canonical-identity-duplicate-disposition.test.ts` | Latest adjudication scope, independent active disposition reviewer, confirmed-duplicate requirement for separate migration, append-only evidence, no commerce-history mutation, ambiguous acknowledgement readback and one disposition per adjudication |
+
+These tests provide meaningful authored coverage for the new endpoint/migration family. They do not prove the tests ran on a specific SHA, a clean D1 replay, Worker/RPC transport, generated route reachability, or a complete reviewer UI journey. The exact current PR #77 CI check remains the authoritative repository workflow evidence for its exact HEAD only.
