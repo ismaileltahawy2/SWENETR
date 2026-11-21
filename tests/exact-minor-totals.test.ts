@@ -35,6 +35,9 @@ test("Budget Surplus exact aggregation rejects malformed source facts", () => {
     { currency: "EGP", bucket_key: "referral", currency_minor_digits: 2, amount_minor_text: "-1" },
   ])).toThrow("Invalid Budget Surplus minor-unit amount");
   expect(() => aggregateBudgetSurplusMinorTotals([
+    { currency: "EGP", bucket_key: "referral", currency_minor_digits: 2, amount_minor_text: "0" },
+  ])).toThrow("Invalid Budget Surplus minor-unit amount");
+  expect(() => aggregateBudgetSurplusMinorTotals([
     { currency: "EGP", bucket_key: "referral", currency_minor_digits: 5, amount_minor_text: "1" },
   ])).toThrow("Invalid Budget Surplus currency precision");
 });
