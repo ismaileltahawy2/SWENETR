@@ -1419,3 +1419,8 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - CI run: https://app.circleci.com/workflow/a5c60a1a-332b-4991-a105-7210b6bdd96f/job/00215d08-e22e-4999-b2e2-c6d28dd2704a
 - Scope is actual built Worker RPC + isolated temporary local D1 in CI. It is not hosted Cloudflare D1 or production acceptance. No production migration, payout, reserve release, merge or deployment.
 - The exact-head result is recorded in REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md. This index-only follow-up does not alter the tested application code.
+## 28. Reviewer grant/revoke lifecycle verified through Worker RPC (2026-11-21)
+
+- Extended the Association evidence Worker integration test: temporary admin grant to a merchant reviewer allows evidence access; a subsequent append-only revoke event immediately removes access for the same session. The endpoint therefore follows the latest reviewer authorization event.
+- Exact code/test SHA `1520c3dbe057f6f86255fea03c4cab06f46be45d` passed CircleCI `ci/circleci: verify` at 2026-11-21T03:58:01Z. Run: https://app.circleci.com/workflow/3750c27a-0012-4f9b-8804-3d8ae5648689/job/211176b7-2ce6-4c98-a27e-a4ec517ab6a0
+- Evidence is actual built Worker RPC + disposable local D1 only. No persistent reviewer grant, real reviewer assignment, production ledger or live customer data was changed.
