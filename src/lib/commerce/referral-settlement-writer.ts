@@ -104,6 +104,12 @@ async function buildExpectedSettlement(
       merchantId: item.merchantId,
       rootToLeafUserIds: item.rootToLeafUserIds,
     })),
+    // Vertical attribution follows every distinct source merchant in the
+    // verified stockout route, independently of the horizontal entitlement
+    // cap. With no stockout route, the fulfilled seller is the sole subject.
+    verifiedVerticalMerchantIds: attribution.routeParticipants.length > 0
+      ? [...new Set(attribution.routeParticipants.map((participant) => participant.originalMerchantId))].sort()
+      : attribution.sellerMerchantId === null ? [] : [attribution.sellerMerchantId],
     verifiedEligibleMerchantIds: attribution.eligibleMerchantIds,
   });
 
