@@ -27,3 +27,26 @@ The existing 2.5% calculation and immutable buyer-paid snapshot path remains in 
 ## Verification requirements
 
 Run the focused commission-gate and order-snapshot tests, then typecheck, UI checks, lint, and the relevant full test suite. Record exact commands and results. A code commit or a CI run without executed steps is not evidence of passing tests. Keep the branch unmerged and do not deploy until separately authorized.
+
+
+## Static lifecycle audit — 2026-11-21
+
+This section records source inspection only; it is not a runtime or database test result.
+
+- **Order creation:** `placeOrder` is defined in `src/lib/api/order.functions.ts` and re-exported by `commerce.functions.ts`. The storefront is the inspected UI caller and supplies the status observed from `getCommissionLaunchStatus`; the server independently reads the protected Worker binding and compares the observed state for new requests. The branch's route inventory found no second direct order-insert writer in the inspected API and route modules. This does not certify uninspected external workers, dynamically constructed SQL, or future writers.
+- **Merchant acceptance:** `updateOrderStatus` delegates acceptance to `acceptMerchantOrderAtomically`. That helper changes only the order state and appends an actor-bound acceptance event. It does not create commission allocation, accrual, reserve, or snapshot rows. Thus a snapshotless pre-launch order may be accepted, but acceptance does not authorize financial completion.
+- **Merchant cancellation:** cancellation delegates to `cancelMerchantOrderAtomically`, which atomically cancels pending/accepted orders, restores inventory, and appends the actor-bound event; route journey cancellation is also recorded where applicable. No commission snapshot or payout is created by this helper.
+- **Fulfillment:** the `fulfilled` branch in `order-fulfillment.functions.ts` loads the complete commission snapshot and calls `hasValidBuyerPaidCommissionOrderSnapshot` before allocation planning. Missing or invalid snapshots return a fail-closed response before financial allocation. The existing database guard remains an independent invariant.
+- **Customer order history:** `getMyOrders` and `getMyOrderDetails` return commission fields as nullable snapshot data. `src/routes/account.tsx` renders the commission and buyer-payable lines only when `commission_snapshot_required === 1`; it does not display a zero or estimated commission for snapshotless pre-launch orders.
+- **Merchant dashboard:** `orderAmount` uses the commission snapshot display path only when `commission_snapshot_required === 1`; otherwise it displays the merchant-listed amount with the existing historical-precision caveat.
+- **Public launch status:** `getCommissionLaunchStatus` returns only the boolean `enabled` and sets `Cache-Control: private, no-store`. The protected environment variable itself is not returned.
+
+### Lifecycle conclusion and unresolved operating constraint
+
+The inspected state transitions are internally consistent with the default-closed gate: pre-launch orders can be placed and accepted without a commission snapshot; cancellation remains available with inventory restoration; fulfillment is blocked until a valid immutable snapshot exists. This is intentionally not changed by this audit. Before any real pre-launch order is accepted as an operational business workflow, the owner must approve a reconciliation procedure for snapshotless orders; do not synthesize a historical 2.5% snapshot or bypass the fulfillment guard. The project currently has no confirmed transactions, and this audit creates none.
+
+### Evidence status
+
+- **SOURCE-OBSERVED:** API exports, the order/acceptance/cancellation/fulfillment helpers, customer account rendering, and the merchant dashboard rendering were inspected on this branch.
+- **NOT EXECUTED:** no Bun test, typecheck, lint, build, D1 migration test, or end-to-end transaction was run. Hosted CI remains unavailable when GitHub assigns no runner and reports no executed steps.
+- **NO RUNTIME CHANGE:** this entry documents the audit only. No policy, code, migration, order, inventory, commission, reserve, reward, TAHAWY, or production state was changed.
