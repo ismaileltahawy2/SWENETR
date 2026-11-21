@@ -3516,3 +3516,23 @@ The existing tests provide useful precision-snapshot protection, but they do not
 - Migration chain: clean install, populated upgrade, trigger behavior, race/concurrency, exact readback and complete CI.
 
 These are unimplemented acceptance criteria, not claims of current test coverage. Existing passing tests do not close the release-lineage gap.
+
+
+## Financial source-family schema audit — 2026-11-21
+
+Direct migration inspection adds the following confirmed schema-level gaps to the release-lineage worklist:
+
+- `referral_tree_rewards` has `source_minor_digits` from migration 0183, but no release identity.
+- `transaction_referral_rewards` is created with amount and currency in migration 0064 and rebuilt with route-role evidence in migration 0150. The inspected definitions do not add a precision snapshot or currency-definition release identity to this reward row. Its allocation/order consistency checks prove currency equality, not the minor-unit exponent or release.
+- `commission_referral_settlements` and `commission_reserve_reclassifications` in migration 0122 bind currency and amount to the allocation/reserve. The inspected definitions do not persist a currency precision snapshot or release identity on those settlement/reclassification rows.
+- `commission_component_accruals` and `budget_surplus_tahawy_entries` in migration 0068 bind currency to the allocation but do not persist a currency minor-unit exponent or release identity.
+- `association_reward_tahawy` receives `source_minor_digits` in migration 0183, but no release identity. `association_pool_rewards` likewise receives precision but not release identity.
+- `referral_tree_reward_path_contributions` in migration 0148 persists amount and currency and validates against the parent reward; it has no independent precision/release fields. It may inherit through a provable immutable parent relationship, but readback/export must resolve and expose the full parent tuple without silently detaching the path contribution.
+- `currency_conversions` and gold-reference conversion records have immutable snapshot identities and currency pairs, but the inspected FX/gold migrations do not establish a currency-definition release FK for each leg.
+- No release ID is currently present in the inspected commission allocation, reserve, Budget Surplus, transaction referral, Association, referral settlement, FX, gold, or TAHAWY source schemas.
+
+### Design implication
+
+The migration must not indiscriminately add duplicated fields to every descendant. For each source family, first classify whether the authoritative tuple should be stored directly or inherited through a stable immutable FK. Where a row is independently reportable, replayed, exported, or compensated, its readback contract must expose the exact inherited tuple and its guards must prove that the parent relationship cannot be rewritten.
+
+The currently existing `source_minor_digits` coverage is partial; the complete release migration must account for rows that do not yet persist even the precision exponent, not only append release IDs to existing columns. This finding expands the migration and test scope. It does not authorize a partial schema patch.
