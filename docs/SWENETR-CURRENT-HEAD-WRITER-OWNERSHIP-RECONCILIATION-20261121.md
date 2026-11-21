@@ -574,10 +574,10 @@ The read-side review now traces the three requested UI surfaces to their API/que
 
 ### Shared precision and formatting boundary
 
-- `src/lib/commerce/format-minor-currency.ts:5-21` formats integer minor units only when an explicit precision from 0 through 6 is supplied; missing/invalid precision returns `null`. The exact-text aggregate formatter at lines 29-50 uses BigInt and currently accepts precision from 0 through 4.
-- `src/lib/commerce/currency-minor-units.ts:18-55` is a separate runtime Intl metadata helper used by conversion logic. It fails closed when runtime currency metadata is unavailable or unsupported, but it is not an authoritative, versioned currency-definition registry and is not the precision source used by the three UI display paths above.
-- The UI formatter is presentation-only: it receives the numeric precision from the read model and does not authenticate a currency-definition release. Its syntax check for a three-letter code is not itself registry-membership proof; Intl may reject an unsupported code. Current product creation/update writes are EGP-only, while legacy/future currency rows remain subject to their stored precision and validation boundaries.
-- A small contract asymmetry remains visible: the regular formatter accepts up to 6 fractional digits, while the exact aggregate formatter and current commerce read/write checks use a maximum of 4. No active UI input in this slice supplies precision above 4. This is recorded for a coordinated contract review rather than changing persisted-money behavior during a display-lineage task.
+- `src/lib/commerce/format-minor-currency.ts` formats integer minor units only when an explicit precision from 0 through 4 is supplied; missing/invalid precision returns `null`. The exact-text formatter uses BigInt for nonnegative amounts and preserves aggregate values beyond JavaScript's safe-integer range.
+- `src/lib/commerce/currency-minor-units.ts:18-55` is a separate runtime Intl metadata helper used by conversion logic. It is not wired to the pure currency-definition resolver and is not an authoritative, versioned currency-definition source or the precision source used by the three UI display paths above.
+- The UI formatter is presentation-only: it receives numeric precision from the read model and does not authenticate a currency-definition release. Its three-letter syntax check is not registry-membership proof; Intl formatting errors are caught and return `null`. Current product creation/update writes are EGP-only, while legacy/future currency rows remain subject to their stored precision and validation boundaries.
+- The regular and exact formatters now share the persisted 0..4 precision bound. Nonnegative safe-integer amounts use the BigInt exact formatter, avoiding loss of minor digits when dividing a large safe integer by 10^digits.
 
 ### FX consumer finding
 
@@ -585,11 +585,11 @@ The storefront, merchant dashboard and owner Budget Surplus screens are now mapp
 
 ### Evidence-map update and validation boundary
 
-- The source evidence map now contains 59 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
+- The source evidence map now contains 59 file records and pins the reviewed source snapshot `e7cfd134061295f55d66cbc6869b7978bed3c895`. In addition to the UI/query sources, it indexes the shared formatter and tests, the pure currency-definition resolver and its tests, and the offline review-candidate parser and tests.
 - The P0-A map now contains 10 flows, 89 nodes and 71 edges. The new read-display flow contains 15 nodes (14 source-backed nodes plus one unverified route-integration gap) and 14 edges, with both the currency-definition release gap and missing dedicated display-test coverage retained explicitly. Its node kinds and edge metadata were aligned to the repository validator's declared schema.
-- The map updates were committed as `ed6ba9e01e426d94d502b37593609da1079fdf28` and `c79d043b3db83e0d53e4a083c2507bf438bf97f9`. No application code, financial writer, migration, policy percentage, or runtime UI behavior was changed.
+- The latest source-map and P0-A map updates were committed as `932a2b64f82827c1299cd8a2150b4f01631ece87` and `89d1c8eea8d015a5684ed878192d78b2995c3db1`. The only runtime-code change in this slice is defensive formatting behavior; no financial writer, migration, order/ledger data, commission policy or persisted money snapshot was changed.
 - These counts and references are a model-side structural inventory. Repository-local Bun validators have not been run manually in this session; the exact current-head CircleCI verify result remains the authority for configured validation.
-- This work does not establish currency-definition release IDs, a registry authority, an FX quote provider, a home-currency UI consumer, or permission for settlement conversion. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
+- This work does not establish operational DB-backed currency-definition releases, writer/read-model release-ID propagation, an FX quote provider, a home-currency UI consumer, or permission for settlement conversion. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
 
 
 ### 27.1 Source-map reciprocity repair
@@ -615,7 +615,7 @@ The read-side review exposed two concrete issues in the shared presentation help
 
 The existing `tests/format-minor-currency.test.ts` was expanded to cover EGP (2 digits), JPY (0), KWD (3), null/undefined precision, the 0..4 bound, unsafe/non-integer inputs, malformed codes, invalid locale handling, and exact BigInt formatting beyond JavaScript's safe-integer range. The test file is now indexed in the source evidence map and linked to the new P0-A read-display flow. These are formatter unit tests only: the route-level integration gap remains explicitly open, as does any authenticated currency-definition release lineage.
 
-Implementation commit: `5b1a0cb29072e845ed96dabfc153352d9fcdf75a`; exact-amount regex correction: `68aa8f73abeb46c1ff40cee6258b902efaf54e32`; formatter tests: `47bcbbdf16f19747430673a56c78a5f0376b41e1`. The test suite has not been run manually in this session. CircleCI must validate the exact final PR head before the change is considered tested.
+Implementation commits: `5b1a0cb29072e845ed96dabfc153352d9fcdf75a` (precision bound and Intl fail-closed handling), `68aa8f73abeb46c1ff40cee6258b902efaf54e32` (exact decimal validation), and `2fb09d8921db01e8cfb04cb6b99a9795873bcfef` (BigInt exact display for nonnegative safe-integer minor amounts). Formatter test updates: `47bcbbdf16f19747430673a56c78a5f0376b41e1` and `e7cfd134061295f55d66cbc6869b7978bed3c895`. The test suite has not been run manually in this session; the latest exact-head CircleCI result is recorded separately below.
 
 
 ### 27.4 Currency-definition registry foundation — pure, not operationally wired
@@ -628,3 +628,8 @@ The repository already contains a meaningful registry foundation, so the gap mus
 - The migration inventory contains currency/FX snapshot and precision migrations but no persisted currency-definition registry/release/event tables. The current product/order/read-model records therefore still carry currency code and numeric minor digits without an authenticated release ID. The FX writer obtains target precision from the runtime Intl helper; it does not resolve an activated registry release.
 
 The correct architectural state is therefore: **pure release resolver and offline candidate review exist; trusted DB loading/persistence, owner-approved activation workflow, writer/read-model integration and immutable release-ID propagation do not yet have verified runtime implementation**. Keep the release-ID gaps open. Do not seed, activate, authorize new currencies, or change transaction-currency policy as part of this review.
+
+
+### 27.5 Currency-definition source and test inventory reconciliation
+
+The source-evidence map now indexes the pure registry resolver and review-candidate parser plus their test files. This closes a documentation/indexing omission, not the operational lineage gap: the resolver has no database loader or persisted registry tables, the candidate parser remains explicitly review-only, and the commerce product/order/FX writers do not carry or resolve release IDs. The source map contains 59 records; its layer/source reciprocity and P0-A flow source-reference checks were reconciled after these additions. The repository's own Bun validators and full test suite are validated only by CircleCI on the exact current PR head, not by this model-side structural check.
