@@ -818,3 +818,14 @@ Commits:
 - Execution-register note: `b9adcf4b5f940d265607699e0edc482afb509362`.
 
 This is static inspection only. It does not prove route-tree reachability, all authorization predicates, helper/trigger SQL closure, tests run, D1 runtime behavior or reviewer UI acceptance. No runtime code, schema, financial behavior, reviewer grant, duplicate merge, UI exposure, deployment or release was performed.
+
+
+## 67. Canonical identity reviewer route-consumer scan — 2026-11-21
+
+Extended the UI consumer check from the developer/dashboard files to every route source listed by the checked-in `src/routeTree.gen.ts` (13 paths) plus `src/routes/developer.tsx`. None imports or calls the seven canonical-identity reviewer endpoints. The `build` and `typecheck` scripts run `tsr generate`, therefore the checked-in route tree is not treated as final reachability proof; this is a route-source consumer finding only. A dedicated reviewer UI journey remains open.
+
+The merchant mutation `updateMerchantProduct` is imported by `src/routes/dashboard.tsx`; its current server handler fixes currency to EGP and derives precision server-side, which remains a policy/source contract to verify before broadening.
+
+- Core matrix refinement commit: `935833680be651e9621deea6a78728181d74fb87`.
+- Actor map route-scan refinement commit: `e91bd346fc0e9a13d3fab076cd4a9e218146fdd5`.
+- No UI, route, source, schema or policy changes were made.
