@@ -1,8 +1,8 @@
 # Currency Precision — Writer Inventory (P0-A2)
 
 **Status:** IN PROGRESS — initial evidence inventory, not an exhaustive repository-wide proof  
-**Branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104`  
-**Checkpoint:** 2026-11-09  
+**Branch:** `docs/execution-control-index-20261120`  
+**Checkpoint:** 2026-11-21  
 **Purpose:** Identify financial writers and persisted precision context before designing a versioned currency registry. This document does not authorize conversion, payout, issuance, or settlement.
 
 ## Non-negotiable safeguards
