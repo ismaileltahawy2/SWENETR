@@ -90,7 +90,7 @@ This workstream is not complete until all of the following are evidenced:
 - [ ] Hosted D1 concurrency/isolation and production Worker default-off inspection remain separate acceptance gates.
 - [ ] No payout, reserve release, production migration, merge, deployment, or money movement is inferred from successful local/CI rehearsal.
 
-**Current status:** DESIGN RECORDED. No rollback/recovery rehearsal has been executed. No remote or production D1 operation has been performed.
+**Current status:** DESIGN + ISOLATED SQLITE MIGRATION-INTERRUPTION UNIT VERIFIED by CircleCI at `d65278bc9330ca91a103ec7dfd81ed6e315ca8df`. The unit proves the Bun SQLite test helper rolls back partial DDL/DML and permits a corrected forward retry. A disposable Wrangler D1 interrupted-migration rehearsal and a disposable backup/restore rehearsal remain NOT EXECUTED. No remote or production D1 operation has been performed.
 
 
 ## 2026-11-21 — Isolated SQLite migration interruption unit added
