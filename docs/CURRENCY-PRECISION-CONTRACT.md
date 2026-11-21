@@ -231,3 +231,14 @@ The candidate parser's own unit-test fixture still uses a placeholder digest; th
 A concrete CI invocation defect was also corrected: the adapter requires both an input manifest and an output candidate path, but CircleCI supplied only the input path. The command now supplies `artifacts/currency/list-one-review-candidate.json` as the second argument and stores that normalized candidate as a separate CI artifact. This fixes the invocation contract without creating a release, seeding the database or activating any currency.
 
 This closes the **repository-byte fingerprint and normalized candidate pipeline** gap. It does not close direct official SIX endpoint provenance, commercial reuse rights, persisted registry tables/loader, owner approval/activation, or writer release-ID propagation.
+
+
+## Direct official SIX endpoint capture attempt — 2026-11-21
+
+The current SIX Financial Data Standards page identifies SIX as the official ISO 4217 Maintenance Agency, describes its currency-code lists as online and free of charge, and exposes List One in XML and XLS formats. The exact official XML link on that page resolves to:
+
+`https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`
+
+The ISO 4217 page separately states that ISO allows free-of-charge use of currency codes. These statements establish authority and free online access/code use; neither page, as retrieved, states a field-level commercial redistribution licence for the full List One XML/XLS file or a derived bundled table. The SIX page links the official XML, but its content type is `application/xml`; the web reader rejects that content type, and the current repository/container network path could not retrieve the response bytes. Therefore no official response body, HTTP headers, last-modified metadata or direct official SHA-256 comparison was captured.
+
+The repository artifact's pinned SHA-256 remains valid for the repository bytes and its offline CI validation, but must not be represented as the official SIX response hash. The source-origin and commercial reuse gates remain open until direct bytes or an authoritative published digest can be captured and the intended redistribution rights are confirmed.
