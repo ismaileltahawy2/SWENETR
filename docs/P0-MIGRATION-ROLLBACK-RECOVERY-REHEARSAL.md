@@ -98,3 +98,21 @@ This workstream is not complete until all of the following are evidenced:
 Added a deterministic helper-level regression that fails a migration after its first DDL/DML statements, verifies transaction rollback removes the partial table and preserves the pre-existing legacy row byte-for-byte as text, then retries a corrected additive migration and verifies the foreign-key graph.
 
 **Scope limit:** this exercises the Bun SQLite `applyTestMigration` transaction wrapper only. It does not close the separate disposable Wrangler D1 interruption or restore/recovery rehearsal gates below. No production or shared database was accessed.
+
+
+## 2026-11-21 — Disposable Wrangler D1 interruption rehearsal wired into CI
+
+A second, tool-level rehearsal is now defined in `scripts/test-d1-interrupted-migration.sh` and exposed as `bun run test:d1:interrupted`. CircleCI's verify job invokes it after the existing full-chain local D1 migration smoke test.
+
+The script creates a temporary Wrangler config and migration folder with a synthetic database name and all-zero placeholder ID, plus a dedicated `--persist-to` directory. Every Wrangler D1 call is forced through `--local`; the script rejects explicit `--remote` and `--preview` arguments. It does not read or mutate `wrangler.jsonc`, `wrangler.d1-test.jsonc`, any configured real database ID, or any hosted database.
+
+The deterministic scenario:
+1. Applies a valid migration that creates a legacy table and seeds an arbitrary-precision amount as exact text.
+2. Attempts a second migration that creates a child table and inserts a row, then deliberately fails on a missing table.
+3. Requires the child table to be absent, the first migration and legacy row to remain, and the failed migration not to appear in `d1_migrations`.
+4. Replaces the not-yet-applied fixture migration with a corrected forward version and retries.
+5. Requires the child row to preserve the exact text amount, both migrations to be recorded, and `PRAGMA foreign_key_check` to be empty.
+
+**Status:** CODED / CI PENDING. The script has not yet been executed locally in this authoring session. Do not mark this as verified until CircleCI passes on the exact code/test head. This is still not a backup/restore rehearsal or hosted D1 concurrency/Worker-handler test.
+
+Cloudflare's D1 Wrangler reference documents `--persist-to` for local D1 commands and specifies that a failed migration is rolled back while earlier successful migrations remain applied: https://developers.cloudflare.com/d1/wrangler-commands/
