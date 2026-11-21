@@ -231,7 +231,7 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
   test("rejects malformed timestamps in workload status, credential and delegation records", () => {
     const db = createDatabase();
     try {
-      insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
+      seedRoot(db);
       expect(() => db.query(`INSERT INTO ai_service_principal_status_events
         (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
         VALUES ('status-invalid-time','workload-orchestrator',1,'suspended','security_hold','human','owner-1',?)`)
@@ -240,7 +240,6 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
         (credential_id,principal_id,credential_digest,not_before,expires_at,created_at)
         VALUES ('credential-invalid-time','workload-orchestrator',?,?,?,?)`)
         .run(digest, "not-a-timestamp", later, now)).toThrow();
-      seedRoot(db);
       expect(() => insertGrant(db, {
         grantId: "55555555-5555-4555-8555-555555555555",
         parentTaskId, childTaskId, expiresAt: "not-a-timestamp",
