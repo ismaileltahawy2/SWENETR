@@ -7637,3 +7637,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Run focused Bun test, full Bun suite, and exact-head CircleCI; runtime acceptance remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No migration, order row, inventory, commission ledger, reserve, wallet, or production database was changed.
 - **Code/test commits:** `5cc26e51c811d276c42084b549c9a37cec149cb6`, `9a71e4a44c7d918fd5e9e896b689aae81a735f2d`, `c7f01da19d3d089ff51a3b69c59a71e4717646bf`, `2f20d49d1e65b7523269b1a9e203d3d4bc5edf5e`, `ac3e3eb42aa437cc7b575710e0cb8ed18e56f21f`, `bfd5b9988ab40d48a529a739a1af080982d54a6f`, and `df57fd2eb5500609d4a9cac8067e48c1628ab6fb`.
+
+
+## 2026-11-21 — Merchant status-command replay CI acceptance
+
+- [x] Exact code/test/documentation head `1d7d4047261d69d164411e20e54864d69e2e6178`: `ci/circleci: verify = success`.
+- [x] The branch verify job runs the complete Bun suite (`bun run test`), local Wrangler D1 migration smoke suite (`bun run test:d1:local`), typecheck, lint, UI/adaptation contracts, Worker build, server transport checks, currency precision runtime checks, HTTP-RPC security checks, and production bundle build.
+- [x] Focused mocked-helper tests include matching actor replay, mismatched actor rejection, first-attempt transition, and competing same-actor request committed during a failed batch.
+- **Status:** CI VERIFIED for exact head. The concurrency race is tested at helper/mock level; hosted D1 isolation remains a separate unverified acceptance gate. No production Worker/D1 state, order, stock, commission ledger, reserve, or wallet was changed.
+- **CircleCI job:** https://app.circleci.com/workflow/b63bd3f5-28c8-49c5-87b2-ab2123063318/job/46f22bb7-120f-4ae7-bbbf-0b705aff7b61
