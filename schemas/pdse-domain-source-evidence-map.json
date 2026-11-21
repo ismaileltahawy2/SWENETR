@@ -1375,7 +1375,7 @@
     {
       "file_id": "TEST-ISO-CLDR49-PRECISION-RECONCILIATION",
       "path": "tests/test_iso_cldr49_currency_precision_reconciliation.py",
-      "git_blob_sha": "5b74658e3644efc75b5c0c78194219c8ce0db50e",
+      "git_blob_sha": "62557cf34bbbc1779d53bda4c17bf725f3b73333",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L3",
@@ -1384,7 +1384,7 @@
       "evidence_refs": [
         "scripts/reconcile-iso4217-cldr49-currency-precision.py"
       ],
-      "scope": "Python tests cover source mismatch reporting, ISO authority preservation, CLDR default cross-check, non-operational activation gates, duplicate codes and rejection of commerce-eligible source inputs."
+      "scope": "Python regression tests cover ISO/CLDR mismatch reporting, source authority, CLDR default behavior, fail-closed activation gates, duplicate/eligible source rejection, and a real crosswalk over the pinned repository artifacts asserting 155 ISO candidates, 140 matches and 15 exact mismatch codes."
     }
   ]
 }
