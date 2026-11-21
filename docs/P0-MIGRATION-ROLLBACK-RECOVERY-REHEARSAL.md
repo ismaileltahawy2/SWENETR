@@ -118,3 +118,22 @@ The deterministic scenario:
 **CircleCI job:** https://app.circleci.com/workflow/97ac66a6-f769-46e4-b0f5-8d1286f61bdc/job/bacaaf2d-e15f-4abe-b23e-3540a8a805b3
 
 Cloudflare's D1 Wrangler reference documents `--persist-to` for local D1 commands and specifies that a failed migration is rolled back while earlier successful migrations remain applied: https://developers.cloudflare.com/d1/wrangler-commands/
+
+
+## 2026-11-21 — Disposable Wrangler D1 export/restore rehearsal added
+
+A second isolated recovery test is now defined in `scripts/test-d1-backup-restore.sh`, exposed as `bun run test:d1:backup-restore`, and wired into CircleCI after the interrupted-migration rollback rehearsal.
+
+The test creates two separate Wrangler local D1 databases using distinct synthetic all-zero UUID variants and separate temporary working directories/configurations. It never reads the project deployment config and every D1 command is forced to `--local`; explicit `--remote` and `--preview` arguments are rejected.
+
+The source fixture includes:
+- A parent/child relationship with a foreign key.
+- An arbitrary-precision amount stored as exact text.
+- An index, view, and immutable-field trigger.
+- A post-export source mutation to prove the restored database is the captured export, not a live copy.
+
+The test runs Wrangler's documented local D1 export to a D1-compatible SQL file, imports it into the second local database using `d1 execute --file`, and verifies exact parent/child values, absence of the post-export row, schema objects, trigger enforcement, foreign-key integrity, and `PRAGMA integrity_check`.
+
+**Status:** CODED / EXACT-HEAD CI PENDING. The script has not been independently executed outside CircleCI. This is a disposable local export/import rehearsal only; it is not a production backup, Cloudflare Time Travel restore, remote D1 rehearsal, encrypted off-site backup, retention policy, or disaster-recovery approval.
+
+Cloudflare documents `wrangler d1 export --local` and restoring a D1-compatible SQL export with `wrangler d1 execute --local --file`; export may block requests while running and is not supported for virtual tables. See https://developers.cloudflare.com/d1/best-practices/import-export-data/ and https://developers.cloudflare.com/d1/reference/time-travel/.
