@@ -74,19 +74,19 @@ class ClDR49CurrencyDataValidatorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(manifest["manifest_status"], "candidate_review_only_not_operational")
         self.assertEqual(manifest["cldr_version"], "49")
-        self.assertEqual(manifest["default_minor_digits"], 2)
-        entries = {row["currency_code"]: row["minor_digits"] for row in manifest["precision_entries"]}
+        self.assertEqual(manifest["default_display_digits"], 2)
+        entries = {row["currency_code"]: row["display_digits"] for row in manifest["display_precision_entries"]}
         self.assertEqual(entries, {"BHD": 3, "CLF": 4, "DKK": 2, "EGP": 2, "JPY": 0})
         self.assertFalse(manifest["activation"]["active"])
         self.assertFalse(manifest["activation"]["release_created"])
-        self.assertEqual(manifest["field_scope"], "currencyData.fractions._digits only; _cashDigits and region data do not authorize transaction currencies")
+        self.assertEqual(manifest["field_scope"], "currencyData.fractions._digits only as CLDR display digits; ISO 4217 CcyMnrUnts remains authoritative for stored minor-unit exponents")
 
     def test_accepts_cash_rounding_increment_50_without_using_it_as_minor_digits(self) -> None:
         raw = json.dumps(document(), sort_keys=True).encode("utf-8")
         result, manifest = self.run_validator(raw)
         self.assertEqual(result.returncode, 0, result.stderr)
-        dkk = next(row for row in manifest["precision_entries"] if row["currency_code"] == "DKK")
-        self.assertEqual(dkk["minor_digits"], 2)
+        dkk = next(row for row in manifest["display_precision_entries"] if row["currency_code"] == "DKK")
+        self.assertEqual(dkk["display_digits"], 2)
 
     def test_rejects_wrong_cldr_release(self) -> None:
         raw = json.dumps(document(version="50"), sort_keys=True).encode("utf-8")
