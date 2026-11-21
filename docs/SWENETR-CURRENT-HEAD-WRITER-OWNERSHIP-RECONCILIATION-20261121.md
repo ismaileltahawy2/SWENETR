@@ -127,3 +127,52 @@ The following migration bodies were directly fetched and scanned for DDL/DML lan
 5. The current-head migration filenames contain duplicate numeric prefixes; migration references must always use the full filename.
 
 **Remaining closure:** enumerate every trigger definition/replacement/drop across all migration files, then map each trigger's read/write tables and effects to its initiating command and tests. The nine files above are a deliberate high-risk sample, not a claim that other trigger families are absent.
+
+
+## 9. Expanded migration-trigger evidence sample
+
+A second current-head pass fetched 19 additional migration files directly. The source catalog contains **29 aggregates across 14 named owners**: 20 marked `partially_present` and 9 marked `target_architecture`. This is a target ownership catalog, not proof of 29 isolated runtime aggregates. The catalog itself keeps implementation authorization false.
+
+### Directly confirmed trigger families
+
+| Migration | Confirmed trigger family / table | Ownership significance |
+|---|---|---|
+| `0010_order_state_machine.sql` | `trg_order_status_transition_guard` on order lifecycle | Order Management owns state-transition semantics. |
+| `0011_order_merchant_product_consistency.sql` | insert/update merchant-product consistency triggers | Order Management depends on Product & Catalog identity/ownership invariants. |
+| `0034_commission_allocation_financial_facts_immutable.sql` | allocation financial-fact immutability and no-delete | Attribution & Commission facts are append-only; corrections need compensating evidence. |
+| `0049_association_reward_eligibility_database_guard.sql` | Association eligibility insert guard | TAHAWY & Association admission is database-enforced, not merely a service calculation. |
+| `0064_fixed_commission_components_and_referral_ledgers.sql` | fixed component and reward immutability/currency-match guards | Attribution and financial component conservation span multiple ledger families. |
+| `0066_referral_tree_foundation_and_payout_gates.sql` | referral code/edge immutability and payout-disabled guards | Identity/Attribution evidence is separate from a payout authorization. |
+| `0108_stockout_referral_routes.sql` | stockout route verified-state, immutable and no-delete guards | Route & Fulfillment evidence is append-only. |
+| `0123_referral_reserve_net_pool_conservation.sql` | referral tree, transaction referral and Budget Surplus aggregate caps; several trigger replacements | Financial conservation spans reserves, both referral ledgers and surplus. Replacement history must be tracked. |
+| `0138_referral_reward_beneficiary_snapshot_guard.sql` | beneficiary must be present in frozen attribution snapshot | Settlement beneficiary cannot be selected independently of source attribution evidence. |
+| `0148_referral_tree_path_contributions.sql` | path contribution source/immutability and settlement commit guard; replaces a beneficiary trigger | Vertical ancestry path evidence and settlement commit are coupled. |
+| `0150_transaction_referral_target_and_route_roles.sql` | rebuilds `transaction_referral_rewards` to permit nullable terminal target, then reinstalls extensive trigger controls and route participant evidence | A migration can replace a table and its trigger set while preserving historical values; current trigger inventory must track DROP + recreate, not only final CREATE statements. |
+| `0164_financial_ledgers_no_replace.sql` | INSERT OR REPLACE guards across allocation, Association, reserves, Budget Surplus, TAHAWY, audit and referral rewards | Append-only guarantees must include SQLite REPLACE semantics, not just UPDATE/DELETE. |
+| `0175_horizontal_referral_beneficiary_cap_subset.sql` | settlement beneficiaries limited to the permitted horizontal source cohort | Horizontal attribution constraints are settlement-level. |
+| `0178_horizontal_entitlement_required_for_settlement_commit.sql` | settlement cannot transition preparing→committed unless every horizontal reward has exact entitlement + route snapshot/evidence match | Commit authorization is a cross-context proof check, not a UI or writer-only condition. |
+| `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` | route-hop insert requires the three-fulfilled-sales threshold | Merchant eligibility is enforced at route evidence creation. |
+| `0234_tahawy_aggregation_claim_merchant_only.sql` | TAHAWY aggregation claim merchant-only guard | Claim authorization is restricted to merchant accounts. |
+
+### Important trigger and migration observations
+
+- `0164_financial_ledgers_no_replace.sql` explicitly protects against SQLite `INSERT OR REPLACE` when recursive triggers are disabled. Therefore, a table's no-update/no-delete triggers alone do not establish append-only semantics.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` creates an entitlement record in an AFTER INSERT trigger on `transaction_referral_rewards`. This means the transaction-referral reward insert is also the physical trigger point for the entitlement ledger; both records must succeed or fail within the same database transaction.
+- `0178_horizontal_entitlement_required_for_settlement_commit.sql` independently rechecks exact route, restock epoch, snapshot, fulfillment evidence and participant snapshot before settlement commit. It is a second-line invariant, not a substitute for the AFTER INSERT entitlement writer.
+- `0150_transaction_referral_target_and_route_roles.sql` temporarily drops cross-table guards and a view before rebuilding the reward table, copies existing values without synthetic backfill, then reinstalls trigger controls. Any future migration touching these tables must preserve the full trigger/view dependency set and migration rollback/recovery assumptions.
+- `0123`, `0148`, and `0150` contain explicit trigger drops/replacements. A current schema inventory that scans only `CREATE TRIGGER` will overcount obsolete definitions and miss the final effective trigger set unless ordered replacement history is reconciled.
+
+### Scope and confidence
+
+This was a **targeted 19-file sample**, not an exhaustive read of all 213 migration files. The 213-file count is recorded in the source reconciliation snapshot dated 2026-11-14; the current directory listing was consulted, but a complete current-head fetch of every migration was not completed in this pass. The previous attempt to fetch all migration contents exceeded the connector's per-execution tool-call limit and made no repository changes. No claim is made that all tables, triggers, replacements, or dropped objects are inventoried.
+
+## 10. Next execution slice
+
+Proceed with a bounded table family rather than a repository-wide extraction:
+
+1. Close the **order + inventory + route** table family first, including all restock, route snapshot, fulfillment evidence, order state and stock side-effect triggers.
+2. Then close the **financial referral settlement** family, including every trigger replacement from migrations 0122–0178 and no-replace controls.
+3. Build an effective-trigger register by replaying migration order with full filename identity, tracking CREATE, DROP, table rebuild, view drop/recreate and trigger replacement.
+4. Only after that, map each initiating application command to its final effective trigger set and existing tests.
+
+This ordering minimizes the risk of extracting a writer while hidden trigger side effects still mutate another context's tables.
