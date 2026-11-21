@@ -2971,3 +2971,50 @@ test("route-chain schema exposes the remaining cross-epoch blockers explicitly",
     db.close();
   }
 });
+
+test("a new durable root restock epoch is still blocked from starting a fresh route chain", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('epoch-zero-chain','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','epoch-zero-chain-key')
+    `).run();
+
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch)
+      VALUES ('epoch-zero-hop','epoch-zero-chain',1,NULL,'origin-product','merchant-a',
+              'receiver-product','merchant-b','canonical-1','2025',
+              'merchant-a','manual','epoch-zero-hop-key',0)
+    `).run();
+
+    db.query("UPDATE products SET stock=5 WHERE id='origin-product'").run();
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('origin-restock-epoch-one','origin-product','merchant-a','merchant-a','canonical-1',
+              0,5,5,'restock_epoch_started',1,'origin-restock-epoch-one-key')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('epoch-one-chain','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','epoch-one-chain-key')
+    `).run()).toThrow(/UNIQUE constraint failed: stockout_route_chains.root_product_id/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_chains WHERE root_product_id='origin-product'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE product_id='origin-product'").get())
+      .toEqual({ epoch: 1 });
+  } finally {
+    db.close();
+  }
+});
