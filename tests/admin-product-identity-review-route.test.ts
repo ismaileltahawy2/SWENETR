@@ -87,7 +87,8 @@ test("case history is bounded, append-only and visible only to owner or active r
   const handler = api.slice(start, end < 0 ? api.length : end);
   expect(handler).toContain("canonical_identity_active_reviewers");
   expect(handler).toContain("SWENETR_ADMIN_USER_ID");
-  expect(handler).toContain("WHERE candidate_id=? ORDER BY rowid ASC LIMIT 100");
+  expect(handler).toContain("WHERE candidate_id=? ORDER BY rowid DESC LIMIT 100");
+  expect(handler).toContain("ORDER BY sequence ASC");
   expect(handler).toContain("mergeOrFinancialActionPerformed: false as const");
   expect(handler).not.toMatch(/\b(?:INSERT|UPDATE|DELETE)\b/i);
   expect(route).toContain("عرض السجل التاريخي الكامل");
