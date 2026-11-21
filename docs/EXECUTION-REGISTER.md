@@ -1875,3 +1875,9 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 ### Final route epoch compatibility test pass — 2026-11-21
 - Preserved the exact sequential-hop error contract while requiring exact source/receiver epoch equality; corrected the legacy-link fixture to notify its preceding route before inserting attempt two.
 - Exact code/test SHA `bc874aaae89910d9186a2bc86d42d7043a05392d`: CircleCI `ci/circleci: verify` **success** with the complete Bun test suite and local D1 migration smoke test.
+
+
+### Restock-epoch final D1 schema smoke coverage — 2026-11-21
+- Extended `scripts/test-d1-local.sh` to check source/receiver/root epoch columns, six epoch-scoped indexes, critical epoch/route guards, and the four rebuilt direct route-child foreign keys.
+- Exact code/test SHA `af7b556b082963ecd8ad5de9734b569329451c76`: CircleCI `ci/circleci: verify` **success**, including isolated clean local-D1 migration replay and schema smoke.
+- Hosted D1, production migration, merge and deployment remain unperformed.
