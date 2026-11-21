@@ -1805,3 +1805,9 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 ### Exact-head CI result — 2026-11-21
 - CircleCI `ci/circleci: verify`: **success** on PR #77 HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`, including inventory restock read model, unlinked-listing isolation, and stockout current-epoch candidate discovery.
 - PR #77 remained open and GitHub reported mergeable=true at verification. No merge/deploy; hosted D1 and browser acceptance remain unverified.
+
+### Merchant-bound active stockout lineage — 2026-11-21
+- Matched create-route and candidate-discovery active-chain guards on both last receiving product and receiving merchant.
+- Updated SQLite lineage fixture to model the active incoming chain and merchant handoff.
+- Commits: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`, `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`.
+- Exact latest-head CI is pending.
