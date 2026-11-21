@@ -495,3 +495,18 @@ GitHub's combined commit status was re-read after CircleCI completed:
 The current `.circleci/config.yml` explicitly runs `bun run test`, `bun run test:d1:local`, `bun run pdse:inventory`, `bun run pdse:verify-source-map`, `bun run pdse:verify-p0a-lineage`, PDSE plan artifact verification, dispatch readiness, synchronization and synchronization verification. The successful status on this exact commit therefore confirms that the configured CircleCI verify job completed successfully, including those configured commands.
 
 This is CI evidence for commit `cd8e307`, not a claim that every unexecuted local manual review step or every production database migration state has been independently inspected. PR #77 remains Draft and unmerged.
+
+
+## 24. P0-A Association lineage expansion
+
+The canonical PDSE source evidence map and P0-A financial lineage map were expanded with the Association/TAHAWY controls reviewed in section 22.
+
+- Added 9 migration source records: `0159`, `0180`, `0181`, `0221`, `0222`, `0225`, `0226`, `0227`, and `0234`.
+- Added the corresponding records to their reciprocal domain-layer source lists, with exact Git blob SHAs captured from the reviewed branch.
+- Added flow `P0A-ASSOCIATION-PAIRED-LEDGER-CONSERVATION` with 13 source-backed nodes and 13 evidence edges. It maps the application reward writer, exact TAHAWY split helper, database eligibility/conservation/claim/duplicate/reversal guards, read-only evidence views, and the two existing test sources.
+- The flow deliberately labels migration-tail replay-only coverage as `partial_coverage`; it does not imply every mapped view or trigger has a dedicated assertion.
+- The two maps remain `audited_partial` and all write/implementation/migration/production authorization flags remain false.
+
+A separate structural reconciliation was performed against the fetched JSON artifacts: 37 source-file records, 13 reciprocal layers, 9 P0-A flows, 62 nodes and 46 edges; no structural reference, source-file-set, layer-reciprocity or required migration-to-test-edge inconsistencies were found in that check. This is a model-side structural check, not a substitute for the repository's own Bun validators.
+
+The exact-head CircleCI result for `cd8e307` is successful (section 23). The newer map-expansion commit `ed85bb737c3c20878baf7bd3281da9c851558ecf` has its own CircleCI verification pending; do not transfer the prior success to this newer commit.
