@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { aggregateBudgetSurplusMinorTotals } from "../src/lib/commerce/exact-minor-totals";
+import { aggregateBudgetSurplusMinorTotals, aggregateCurrencyMinorTotals } from "../src/lib/commerce/exact-minor-totals";
 
 test("Budget Surplus totals group by currency, bucket and precision", () => {
   expect(aggregateBudgetSurplusMinorTotals([
@@ -40,4 +40,28 @@ test("Budget Surplus exact aggregation rejects malformed source facts", () => {
   expect(() => aggregateBudgetSurplusMinorTotals([
     { currency: "EGP", bucket_key: "referral", currency_minor_digits: 5, amount_minor_text: "1" },
   ])).toThrow("Invalid Budget Surplus currency precision");
+});
+
+
+test("merchant sales aggregation conserves totals beyond Number.MAX_SAFE_INTEGER", () => {
+  const maximum = BigInt(Number.MAX_SAFE_INTEGER).toString();
+  expect(aggregateCurrencyMinorTotals([
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_text: maximum },
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_text: maximum },
+    { currency: "EGP", currency_minor_digits: null, amount_minor_text: "5" },
+    { currency: "JPY", currency_minor_digits: 0, amount_minor_text: "12" },
+  ])).toEqual([
+    { currency: "EGP", currency_minor_digits: null, amount_minor_exact: "5", amount_minor: 5, entries: 1 },
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_exact: (BigInt(maximum) * 2n).toString(), amount_minor: null, entries: 2 },
+    { currency: "JPY", currency_minor_digits: 0, amount_minor_exact: "12", amount_minor: 12, entries: 1 },
+  ]);
+});
+
+test("merchant sales aggregation rejects malformed source amounts and precision", () => {
+  expect(() => aggregateCurrencyMinorTotals([
+    { currency: "EGP", currency_minor_digits: 2, amount_minor_text: "-1" },
+  ])).toThrow(/minor-unit amount/);
+  expect(() => aggregateCurrencyMinorTotals([
+    { currency: "EGP", currency_minor_digits: 5, amount_minor_text: "1" },
+  ])).toThrow(/precision/);
 });
