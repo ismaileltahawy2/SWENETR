@@ -1225,3 +1225,12 @@ No schema or application code was changed for this finding. Do not describe rest
 - The document explicitly treats the proposed constraint changes as candidates only. No production migration, API update, financial change, or hosted D1 operation was made.
 - CircleCI `ci/circleci: verify` returned **success** for commit `668676aa69f3dfbe1aeac591b31ee7b367048420`, which includes the corrected populated epoch-1 chain-renewal regression and its execution-log evidence.
 - New protocol document commit: `fc705deb7c95bcacbd677be6352e6b1ea0e82614`. Exact-SHA CI status for this documentation addition is pending/not yet reported.
+
+
+## 103. Real-migration route-graph DDL rebuild prototype added (2026-11-21)
+
+- Added `tests/stockout-route-epoch-rebuild-ddl-prototype.test.ts` to replay the complete migration chain, inspect the live `PRAGMA foreign_key_list` declarations for the ten route/evidence graph tables, and validate the proposed child-first drop order against those declarations.
+- The prototype captures each table's actual `sqlite_master` CREATE TABLE SQL plus explicit indexes/triggers, drops the graph in child-first order, recreates it parent-first, restores any captured rows, and checks exact index/trigger definitions plus `PRAGMA foreign_key_check`.
+- The initial migration filename matcher was over-escaped and was corrected in commit `50d6ef93306a25ea111e930dddf422b8ca75505f`. The follow-up commit `8f85b547de74ccde47b54b5c89b5c82566070df7` clarified that this first pass is a schema/DDL round-trip with an empty graph; it is not the required populated evidence-preservation prototype.
+- Exact-head CircleCI status for `8f85b547de74ccde47b54b5c89b5c82566070df7`: pending at the time of this entry. Do not claim the test passed until CI reports success on this SHA.
+- Remaining gates: execute the test successfully; add linked populated route/chain/hop/order/allocation/snapshot/fulfillment/reward/entitlement fixtures; verify IDs and values survive the rebuild; exercise immutable evidence and fail-closed settlement guards. No production migration, API change, hosted D1 operation, merge, deployment, or financial operation was made.
