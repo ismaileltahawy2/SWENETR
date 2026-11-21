@@ -1901,3 +1901,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added a local-D1 assertion for the migration-0171 current-policy admission trigger and its exact 250bp / 50-20-20-10 version predicates.
 - Exact code/test SHA `624d641f21d5ea4a65a86c32bfca75269d16809b`: CircleCI `ci/circleci: verify` **success**, including isolated local D1 replay/smoke.
 - Historical 1% ledger rows remain unchanged as audit evidence; no retroactive ledger posting or collection has occurred.
+
+
+### 2026-11-21 — Owner clarification: 2.5% effective from public launch
+
+- Owner confirms that no sales or completed transactions have occurred.
+- The only active commission policy is 2.5% (250bp) of eligible gross sale value, applied from the first transaction after public launch.
+- Allocation remains 50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Association.
+- No retrospective 1.5% difference, buyer receivable, project liability, reserve correction, compensating entry, or collection is required or authorized.
+- All active policies and future operating procedures must use 2.5%. Historical 1% references remain only as clearly labeled, non-operative software/policy history or immutable compatibility evidence.
+- The former retroactive adjustment proposal is superseded for live business use; no historical database scan or financial adjustment workflow is required on the facts confirmed by the owner.
