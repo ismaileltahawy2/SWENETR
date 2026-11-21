@@ -20,7 +20,9 @@ describe("owner and TAHAWY financial read-model boundaries", () => {
     expect(read).toContain("FROM budget_surplus_entries e");
     expect(read).toContain("JOIN commission_allocations a ON a.id=e.allocation_id");
     expect(read).toContain("JOIN orders o ON o.id=a.order_id");
-    expect(read).toContain("GROUP BY e.currency,e.bucket_key,o.currency_minor_digits");
+    expect(read).toContain("CAST(e.amount_minor AS TEXT) AS amount_minor_text");
+    expect(read).toContain("aggregateBudgetSurplusMinorTotals(totalSourceRows.results ?? [])");
+    expect(read).not.toContain("SUM(e.amount_minor)");
     expect(read).toContain("LIMIT 500");
     expect(read).toContain("amount_tahawy:string");
     expect(read).toContain("Never SUM it with SQLite numeric casts");
