@@ -50,3 +50,17 @@ The inspected state transitions are internally consistent with the default-close
 - **SOURCE-OBSERVED:** API exports, the order/acceptance/cancellation/fulfillment helpers, customer account rendering, and the merchant dashboard rendering were inspected on this branch.
 - **NOT EXECUTED:** no Bun test, typecheck, lint, build, D1 migration test, or end-to-end transaction was run. Hosted CI remains unavailable when GitHub assigns no runner and reports no executed steps.
 - **NO RUNTIME CHANGE:** this entry documents the audit only. No policy, code, migration, order, inventory, commission, reserve, reward, TAHAWY, or production state was changed.
+
+
+## Agent effect-boundary cross-check — 2026-11-21
+
+This is a bounded source inspection of the agent execution/evidence path, not a runtime test.
+
+- `agent-control-plane.functions.ts` writes only agent control-plane tables: `agent_audit_events`, `agent_registry`, `agent_capability_definitions`, `agent_capability_grants`, `agent_approval_records`, `agent_approval_events`, `agent_reviewer_grants`, `agent_reviewer_grant_events`, and `agent_review_notifications`.
+- `begin-agent-effect-execution.server.ts`, `commit-verified-agent-effect.server.ts`, and `recover-agent-effect-execution.server.ts` write only agent effect/attempt and audit tables. Their observed write targets do not include orders, commission allocations, reserves, referral ledgers, TAHAWY, or Budget Surplus.
+- `prepare-agent-effect.server.ts` records a bounded proposal; `authorize-no-approval-agent-effect.server.ts` records scoped authorization; `read-authorized-agent-effect.server.ts` releases the approved payload to its exact workload; and `record-agent-effect-verification-evidence.server.ts` records read-only verifier evidence. These are not domain-owned commerce or financial commit commands.
+- The inspected source does not establish a registered mutating provider adapter or a domain command bridge from agent effects into commerce/finance. The existing architecture contract explicitly requires such a bridge to be separately implemented, scoped, and tested before activation.
+
+**Conclusion:** no agent-side direct commerce/financial writer was found in the inspected files. This supports the default-closed commission gate but is not proof that no external worker, separately deployed service, dynamically constructed SQL path, or future adapter exists. Keep agent-driven commerce/finance effects disabled until the domain-owned command boundary and its tests exist.
+
+**Evidence status:** source inspection only; no worker, provider, order, ledger, test, migration, merge, or deployment was executed by this cross-check.
