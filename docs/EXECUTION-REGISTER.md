@@ -1857,3 +1857,10 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added regressions for chain renewal after source restock, stale receiver epoch rejection, route attempt renewal after both source/receiver restock, and fail-closed handling of historical NULL source epochs.
 - Exact code/test SHA `ab41aba809e7dc5f58c310fecface45bd6e16e31`: CircleCI `ci/circleci: verify` **success**.
 - Hosted D1/production migration, browser acceptance, merge and deployment remain unperformed. PR #77 remains draft and unmerged.
+
+
+### Legacy NULL-epoch non-renewal regression coverage — 2026-11-21
+- Added a pre-0173 seeded route chain/hop fixture and applied the forward migrations through 0221. It verifies historical root/source/receiver epoch snapshots remain NULL and prevent renewal after restock.
+- Added a pre-0222 NULL-source-epoch route fixture and applied the route-parent rebuild. It verifies the route is preserved with unknown epochs and blocks a new source-epoch attempt for the same original product.
+- Added stale receiver epoch rejection before accepting a route at the receiver's current epoch.
+- Exact code/test SHA `4d83a8b4d086af458057714c34b13cc787fef0c9`: CircleCI `ci/circleci: verify` **success**.
