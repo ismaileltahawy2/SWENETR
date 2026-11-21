@@ -7706,3 +7706,14 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Local Wrangler D1 migration smoke test includes the effective 0269 canonical TAHAWY trigger assertion and full migration-ledger/FK checks.
 - **Status:** CI VERIFIED for exact head. The interruption test is isolated Bun SQLite, not an interrupted Wrangler migration; no backup restore, remote/production D1, or money movement was performed.
 - **CircleCI job:** https://app.circleci.com/workflow/88ef5836-9296-48bf-a2f7-5b3a42cb1105/job/46c50d7d-0389-4f19-8cdf-6ec8c80f0ecb
+
+
+## 2026-11-21 — Disposable Wrangler D1 interrupted-migration rehearsal added
+
+- [x] Added `scripts/test-d1-interrupted-migration.sh` and the `test:d1:interrupted` package command.
+- [x] The rehearsal creates a temporary Wrangler config, isolated migrations directory, and dedicated `--persist-to` directory; it uses only `--local` and a synthetic all-zero D1 ID, without reading the project deploy config.
+- [x] The scenario applies a populated legacy fixture, injects a deterministic SQL failure after DDL/DML in the next migration, then checks that the failed migration leaves no child table, the prior migration remains recorded, and the exact large integer text remains unchanged.
+- [x] The scenario repairs the not-yet-applied migration, retries forward, and checks the resulting row, migration ledger, and foreign-key integrity.
+- [ ] Exact-head CircleCI must pass before this rehearsal is marked runtime-verified. The script is newly authored and has not yet been executed in this environment.
+- **Safety boundary:** this is a disposable local Wrangler D1 emulator test only. It is not a hosted D1 concurrency test, production backup/restore rehearsal, deployment, or authorization to access shared/production databases.
+- **Source basis:** Cloudflare's current D1 Wrangler command reference documents `--persist-to` for local commands and states that a failed migration is rolled back while prior successful migrations remain applied: https://developers.cloudflare.com/d1/wrangler-commands/
