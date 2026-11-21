@@ -3420,6 +3420,72 @@ export const getCanonicalIdentityReviewerRoster = createServerFn({ method: "GET"
 });
 
 
+/** Bounded append-only case history for an owner or currently authorized independent reviewer. */
+export const getCanonicalProductIdentityDuplicateCaseHistory = createServerFn({ method: "GET" })
+  .validator(z.object({ candidateId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول." };
+    try {
+      const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+      const isOwnerAdmin = Boolean(configuredAdminId && actor.id === configuredAdminId);
+      const reviewer = isOwnerAdmin ? true : await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!reviewer) return { ok: false as const, message: "سجل التحكيم متاح للمراجعين المفوضين فقط." };
+
+      const candidate = await db.prepare(
+        `SELECT id,identity_a_id,identity_b_id,submitted_by_user_id,reason,created_at
+         FROM canonical_product_identity_duplicate_candidates WHERE id=?`,
+      ).bind(data.candidateId).first<{
+        id:string;identity_a_id:string;identity_b_id:string;
+        submitted_by_user_id:string;reason:string;created_at:string;
+      }>();
+      if (!candidate) return { ok: false as const, message: "بلاغ التكرار غير موجود." };
+
+      const [adjudicationCount, dispositionCount, adjudications, dispositions] = await Promise.all([
+        db.prepare(`SELECT COUNT(*) AS total FROM canonical_product_identity_duplicate_adjudications WHERE candidate_id=?`)
+          .bind(data.candidateId).first<{total:number}>(),
+        db.prepare(`SELECT COUNT(*) AS total FROM canonical_product_identity_duplicate_dispositions WHERE candidate_id=?`)
+          .bind(data.candidateId).first<{total:number}>(),
+        db.prepare(
+          `SELECT id,candidate_id,reviewer_user_id,outcome,rationale,created_at
+           FROM canonical_product_identity_duplicate_adjudications
+           WHERE candidate_id=? ORDER BY rowid ASC LIMIT 100`,
+        ).bind(data.candidateId).all<{
+          id:string;candidate_id:string;reviewer_user_id:string;
+          outcome:string;rationale:string;created_at:string;
+        }>(),
+        db.prepare(
+          `SELECT id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale,created_at
+           FROM canonical_product_identity_duplicate_dispositions
+           WHERE candidate_id=? ORDER BY rowid ASC LIMIT 100`,
+        ).bind(data.candidateId).all<{
+          id:string;candidate_id:string;adjudication_id:string;reviewer_user_id:string;
+          disposition:string;rationale:string;created_at:string;
+        }>(),
+      ]);
+      const adjudicationTotal = adjudicationCount?.total ?? 0;
+      const dispositionTotal = dispositionCount?.total ?? 0;
+      return {
+        ok: true as const,
+        candidate,
+        adjudications: adjudications.results,
+        dispositions: dispositions.results,
+        adjudicationTotal,
+        dispositionTotal,
+        limitPerLedger: 100,
+        truncated: adjudicationTotal > adjudications.results.length || dispositionTotal > dispositions.results.length,
+        appendOnlyEvidence: true as const,
+        mergeOrFinancialActionPerformed: false as const,
+      };
+    } catch {
+      return { ok: false as const, message: "تعذر قراءة السجل التاريخي لبلاغ التكرار من قاعدة البيانات الأساسية." };
+    }
+  });
+
+
 /**
  * Records a reviewer-supplied suspicion that two canonical identities may
  * describe the same specification. Evidence only: no merge or reassignment.
