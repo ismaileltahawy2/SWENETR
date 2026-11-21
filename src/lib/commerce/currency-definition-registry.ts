@@ -465,6 +465,15 @@ export function resolveHistoricalCurrencyDefinition(
     (event) => event.releaseId === releaseId && event.eventType === "review_approved",
   );
   if (!wasApproved) throw new RangeError("persisted currency-definition release has no approval evidence");
+  const wasActivatedForPurpose = snapshot.activationEvents.some(
+    (event) =>
+      event.releaseId === releaseId &&
+      event.purpose === purpose &&
+      event.action === "activate",
+  );
+  if (!wasActivatedForPurpose) {
+    throw new RangeError("persisted currency-definition release was never activated for this purpose");
+  }
 
   const definition = snapshot.definitions.find(
     (item) => item.releaseId === releaseId && item.currencyCode === currencyCode,
