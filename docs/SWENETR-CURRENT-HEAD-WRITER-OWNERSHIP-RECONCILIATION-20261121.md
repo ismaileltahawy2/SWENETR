@@ -804,3 +804,12 @@ The same route-tree scan found no additional route rendering FX conversion resul
 ## 37. Exact-head CI verification after customer-order lineage update
 
 PR #77 head `c5dc33e41ca5e5d1767d5c7984777cd2874f223a` reports `ci/circleci: verify = success` on the exact current head (job: https://app.circleci.com/workflow/a0c4acce-dd72-490a-962b-6ca2ee3f577e/job/9e598369-ec5a-4b3f-ab32-340190f66132). This verifies the configured workflow after the customer-order currency consumer, source-map records, P0-A lineage nodes and associated structural test assertions were added. No local Bun run is claimed. PR #77 remains Draft and unmerged.
+
+
+## 38. AI task-result currency formatter alignment
+
+The full route-tree review also identified the AI workspace's generic task-result money projection. Its formatter previously duplicated amount conversion using JavaScript `Number` division, allowed precision through 6 digits (while the persisted commerce contract is 0..4), and fell back to a decimal string after Intl errors. That created a second precision/presentation contract and could lose low-order minor units for large safe integers.
+
+The AI formatter now delegates to `formatMinorCurrency`, which uses exact BigInt-based minor-unit formatting, the shared 0..4 precision bound, strict currency-code validation and fail-closed behavior. The AI route now imports the formatter explicitly. Its tests were extended to cover 4-digit precision, reject precision 5 as outside the persisted contract, and assert delegation to the shared formatter for large safe integer values.
+
+The PDSE source map and P0-A read-display flow now include the AI task-result route, dedicated formatter adapter and tests. This is a generic AI result display only; it does not create an FX reporting screen, and the AI task DTO still has no currency-definition release ID. No commission, settlement or currency policy changed.
