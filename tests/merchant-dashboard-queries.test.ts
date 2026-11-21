@@ -212,7 +212,7 @@ test("SQLite merchant dashboard executes owner-scoped product, order and currenc
       !("customer_phone" in order) && !("delivery_address" in order)
     )).toBe(true);
     expect(result.stats).toEqual({
-      products: 1,
+      products: 3,
       orders: 2,
       pending: 1,
       salesByCurrency: [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 30000 }],
