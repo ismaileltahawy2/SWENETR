@@ -1216,3 +1216,5 @@ No schema or application code was changed for this finding. Do not describe rest
 - Inspection of migration 0172 identified a fixture-order mismatch: the restock event's `previous_stock` must equal the product's current stock, and the migration trigger applies `resulting_stock` itself. The test had prematurely set stock to 5 before inserting an event whose previous stock was 0.
 - Corrected the fixture to let the durable restock-event trigger apply stock 5. Correction commit: `8dfd430d99746b306c68a635d4819dbc0eba62ea`.
 - CircleCI status for the corrected SHA: **pending** at time of this entry. The prior failure remains recorded; the corrected test is not yet declared passing.
+
+- Follow-up verification: CircleCI `ci/circleci: verify` returned **success** for the corrected test commit `8dfd430d99746b306c68a635d4819dbc0eba62ea`. The subsequent documentation-only commit `48fd412ce93c9eb5165ca07d987a021b2187fc28` was still pending at the latest poll.
