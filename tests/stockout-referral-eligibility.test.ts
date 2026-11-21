@@ -515,20 +515,23 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
         source_product_id TEXT,
         source_restock_epoch INTEGER,
         sequence_no INTEGER NOT NULL,
-        receiving_product_id TEXT
+        receiving_product_id TEXT,
+        receiving_merchant_id TEXT
       );
       INSERT INTO stockout_route_chains(id) VALUES
         ('old-source'),('current-source'),('active-incoming'),('completed-incoming');
       INSERT INTO stockout_route_hops VALUES
-        ('old-source','product-a',0,1,'product-b'),
-        ('current-source','product-a',1,1,'product-b'),
-        ('completed-incoming','product-x',4,1,'product-b'),
-        ('completed-incoming','product-b',4,2,'product-c'),
-        ('completed-incoming','product-c',4,3,'product-a');
+        ('old-source','product-a',0,1,'product-b','merchant-b'),
+        ('current-source','product-a',1,1,'product-b','merchant-b'),
+        ('active-incoming','product-x',4,1,'product-y','merchant-y'),
+        ('active-incoming','product-y',4,2,'product-a','merchant-a'),
+        ('completed-incoming','product-x',4,1,'product-b','merchant-b'),
+        ('completed-incoming','product-b',4,2,'product-c','merchant-c'),
+        ('completed-incoming','product-c',4,3,'product-a','merchant-a');
     `);
 
     const findLineage = (epoch: number) => db.query(query).get(
-      "product-a", epoch, "product-a",
+      "product-a", epoch, "product-a", "merchant-a",
     ) as { id: string } | null;
 
     expect(findLineage(0)).toEqual({ id: "old-source" });
@@ -540,7 +543,7 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
 
     db.query("DELETE FROM stockout_route_hops WHERE chain_id='current-source'").run();
     db.query("DELETE FROM stockout_route_chains WHERE id='current-source'").run();
-    db.query("INSERT INTO stockout_route_hops VALUES ('active-incoming','product-x',4,1,'product-a')").run();
+    db.query("INSERT INTO stockout_route_hops VALUES ('active-incoming','product-x',4,1,'product-a','merchant-a')").run();
     expect(findLineage(1)).toEqual({ id: "active-incoming" });
 
     db.query("DELETE FROM stockout_route_hops WHERE chain_id='active-incoming'").run();
