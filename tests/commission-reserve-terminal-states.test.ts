@@ -155,6 +155,50 @@ test("TAHAWY component accruals reject direct and first-update reversal", () => 
 });
 
 
+test("0157 and 0179 install source-family-specific reversal transition guards", () => {
+  const db = createMigratedDatabase();
+  try {
+    const names = [
+      "trg_association_tahawy_no_unpaired_reversal",
+      "trg_referral_tree_reward_reversal_requires_compensation_workflow",
+      "trg_transaction_referral_reward_reversal_requires_compensation_workflow",
+      "trg_referral_tree_reward_reversal_status_insert_guard",
+      "trg_transaction_referral_reward_reversal_status_insert_guard",
+      "trg_referral_tree_reward_reversal_terminal_state_immutable",
+      "trg_transaction_referral_reward_reversal_terminal_state_immutable",
+    ];
+    const rows = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (?,?,?,?,?,?,?) ORDER BY name",
+    ).all(...names) as Array<{ name: string; sql: string }>;
+    expect(rows.map((row) => row.name)).toEqual([...names].sort());
+
+    const sqlByName = new Map(rows.map((row) => [row.name, row.sql]));
+    expect(sqlByName.get("trg_association_tahawy_no_unpaired_reversal")).toContain(
+      "paired minor-unit and TAHAWY reconciliation controls",
+    );
+    expect(sqlByName.get("trg_referral_tree_reward_reversal_requires_compensation_workflow")).toContain(
+      "status-only reversal is blocked",
+    );
+    expect(sqlByName.get("trg_transaction_referral_reward_reversal_requires_compensation_workflow")).toContain(
+      "status-only reversal is blocked",
+    );
+    expect(sqlByName.get("trg_referral_tree_reward_reversal_status_insert_guard")).toContain(
+      "terminal insertion is blocked",
+    );
+    expect(sqlByName.get("trg_transaction_referral_reward_reversal_status_insert_guard")).toContain(
+      "terminal insertion is blocked",
+    );
+    expect(sqlByName.get("trg_referral_tree_reward_reversal_terminal_state_immutable")).toContain(
+      "terminal and immutable",
+    );
+    expect(sqlByName.get("trg_transaction_referral_reward_reversal_terminal_state_immutable")).toContain(
+      "terminal and immutable",
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("0227 installs explicit fail-closed Association and component reversal guards", () => {
   const db = createMigratedDatabase();
   try {
