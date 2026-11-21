@@ -549,3 +549,17 @@ Implemented on this isolated control branch:
 - Ran a bounded in-memory SQLite smoke test against the new trigger: merchant claim accepted; customer claim rejected; no customer claim row persisted.
 
 **Verification boundary:** the isolated SQLite trigger smoke test passed. The Bun migration-chain tests and full test suite have NOT been executed; D1 migration replay/runtime, typecheck, lint, build, browser acceptance and production behavior remain NOT VERIFIED. Exact code HEAD before this documentation-only update was `dd85981ea64f57d8ba97424afcb9b11f3291d899`; `ci/circleci: verify` was PENDING. No historical source entitlement, reward, TAHAWY balance, reserve, Budget Surplus entry or wallet was changed. No payout, issuance, conversion or settlement was enabled.
+
+
+## 49. Merchant dashboard customer-contact data minimization — 2026-11-21
+
+The merchant dashboard read model used `orders.*`, returning customer phone and delivery address even though the dashboard UI renders only the customer name, order ID, quantity, total, currency precision and status. This was an unnecessary exposure in the server response.
+
+Implemented on the isolated control branch:
+- Replaced the wildcard order projection in `getMerchantDashboardReadModel` with an explicit field allowlist for the current dashboard consumer.
+- Removed `customer_phone` and `delivery_address` from the merchant dashboard order DTO, along with unused unit-price and open-ended index-signature fields.
+- Preserved merchant ownership scoping and the customer name needed by the current order queue UI.
+- Extended `tests/merchant-dashboard-queries.test.ts` to reject wildcard/contact-field projections and assert those fields are absent from returned rows.
+- Ran a bounded in-memory SQLite query smoke test: the merchant-scoped row returned the required order fields and did not include customer phone/address; a mismatched merchant row was excluded by the join.
+
+**Verification boundary:** the isolated SQLite query smoke test passed. Bun tests, typecheck, lint, build, D1 runtime and browser acceptance have NOT yet been executed for this change. The preceding code-only commit for the TAHAWY role guard had a successful exact-SHA CircleCI check; that result does not cover this later dashboard change. No customer data was changed, copied or disclosed. No production data or deployment was touched.
