@@ -852,6 +852,59 @@ VALUES
   if (orderBReplay.response.status >= 500 || orderBReplay.okValue?.s !== 2) {
     throw new Error("Same-key order retry stopped reconciling after the route chain advanced: " + orderBReplay.body.slice(0, 900));
   }
+
+  // Exercise the direct order-intent revalidation over the actual Worker RPC
+  // transport. The immutable route row is temporarily altered only inside this
+  // disposable D1 test database; the exact original value and trigger are restored.
+  const routeImmutableMigration = readFileSync(join(root, "migrations/0222_stockout_route_attempts_scoped_to_restock_epoch.sql"), "utf8");
+  const routeImmutableTrigger = routeImmutableMigration.match(/CREATE TRIGGER trg_stockout_route_immutable[\\s\\S]*?END;/)?.[0];
+  if (!routeImmutableTrigger) throw new Error("Could not extract the exact stockout route immutability trigger for the isolated regression.");
+  const routeEpochStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.source_restock_epoch||'|'||r.receiving_restock_epoch||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.receiving_product_id WHERE r.id='" + routeTwoId + "';"]);
+  const routeEpochMatch = routeEpochStateBefore.match(/(\\d+)\\|(\\d+)\\|(-?\\d+)/);
+  if (!routeEpochMatch) throw new Error("Could not read the exact route/hop epoch and stock precondition for direct-intent Worker regression: " + routeEpochStateBefore);
+  const sourceEpochBefore = Number(routeEpochMatch[1]);
+  const receiverEpochBefore = Number(routeEpochMatch[2]);
+  const routeProductStockBefore = Number(routeEpochMatch[3]);
+  const routeIntentCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE product_id='" + winningHop.productId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE route_id='" + routeTwoId + "');"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER trg_stockout_route_immutable; UPDATE stockout_referral_routes SET source_restock_epoch=" + (sourceEpochBefore + 1) + " WHERE id='" + routeTwoId + "';"]);
+  const staleSourceEpochOrder = await postServerFunction(placeOrderId, {
+    productId: winningHop.productId, stockoutRouteId: routeTwoId,
+    customerName: "Stale source epoch must be rejected", phone: "01000000211",
+    address: "Local Worker integration test", quantity: 1, referralCode: "",
+    idempotencyKey: "20000000-0000-4000-8000-000000000009",
+  });
+  if (staleSourceEpochOrder.response.status >= 500 || staleSourceEpochOrder.okValue?.s !== 3 ||
+      !staleSourceEpochOrder.body.includes("مسار الإحالة غير صالح")) {
+    throw new Error("Worker order placement accepted a route whose source epoch differs from its linked hop: " + staleSourceEpochOrder.body.slice(0, 1000));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE stockout_referral_routes SET source_restock_epoch=" + sourceEpochBefore + ",receiving_restock_epoch=" + (receiverEpochBefore + 1) + " WHERE id='" + routeTwoId + "';"]);
+  const staleReceiverEpochOrder = await postServerFunction(placeOrderId, {
+    productId: winningHop.productId, stockoutRouteId: routeTwoId,
+    customerName: "Stale receiver epoch must be rejected", phone: "01000000212",
+    address: "Local Worker integration test", quantity: 1, referralCode: "",
+    idempotencyKey: "20000000-0000-4000-8000-000000000010",
+  });
+  if (staleReceiverEpochOrder.response.status >= 500 || staleReceiverEpochOrder.okValue?.s !== 3 ||
+      !staleReceiverEpochOrder.body.includes("مسار الإحالة غير صالح")) {
+    throw new Error("Worker order placement accepted a route whose receiving epoch differs from its linked hop: " + staleReceiverEpochOrder.body.slice(0, 1000));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE stockout_referral_routes SET receiving_restock_epoch=" + receiverEpochBefore + " WHERE id='" + routeTwoId + "'; " + routeImmutableTrigger]);
+  const routeEpochStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.source_restock_epoch||'|'||r.receiving_restock_epoch||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.receiving_product_id WHERE r.id='" + routeTwoId + "';"]);
+  const routeIntentCountAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE product_id='" + winningHop.productId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE route_id='" + routeTwoId + "');"]);
+  if (routeEpochStateAfter !== routeEpochStateBefore || routeIntentCountAfter !== routeIntentCountBefore) {
+    throw new Error("Rejected stale route epoch requests changed/restored the wrong durable state: before=" +
+      routeEpochStateBefore + " after=" + routeEpochStateAfter + " intentsBefore=" +
+      routeIntentCountBefore + " intentsAfter=" + routeIntentCountAfter);
+  }
+  console.log("[http-rpc-security] actual Worker RPC rejected direct checkout against source-epoch and receiving-epoch mismatched route/hop pairs; original immutable route facts and stock/order/intent state were restored exactly.");
+
   console.log("[http-rpc-security] Worker/D1 verified first-hop fork prevention, same-key route replay, competing sequential hops, hop-1/hop-2 immutable order snapshots, fulfillment evidence, and third-hop root listing closure.");
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
