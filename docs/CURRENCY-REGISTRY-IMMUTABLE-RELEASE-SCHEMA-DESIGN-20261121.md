@@ -146,3 +146,12 @@ Historical read paths do not call the active resolver. They read the tuple store
 - Offline validator is implemented and wired into CircleCI with pinned artifact hash/date; exact-head CI must pass before treating CI validation as proven.
 - Current runtime registry resolver, registry tables, seed, release review/activation writer, and release-ID propagation are **not implemented**.
 - No schema or production behavior is changed by this design document.
+
+
+## 9. Pure resolver implementation checkpoint — 2026-11-21
+
+The proposed server-loaded snapshot contract is implemented as a pure TypeScript resolver in `src/lib/commerce/currency-definition-registry.ts`. It validates release metadata, immutable definitions, purpose policies, review events and purpose-scoped activation events; requires the activation to reference the exact review-approval event; and requires a fresh activation after any later suspension/re-approval. It rejects stale/deactivated/unapproved releases, unsupported classifications, NULL precision, duplicate definitions, duplicate numeric mappings and malformed source dates. It has no database access, no `Intl` fallback, no seed data and no production call sites; product/order behavior is unchanged.
+
+Activation rows now carry an `approvalEventSequence` reference to the exact release `review_approved` event (required for activate, NULL for deactivate). The resolver also checks that the referenced approval is still the latest release event; this prevents a prior activation from becoming effective again merely because a suspended release was re-approved later.
+
+The module is a pure domain primitive only. It is not a registry storage adapter or activation writer. Bun tests are added separately and must pass in exact-head CircleCI before the module is considered verified.
