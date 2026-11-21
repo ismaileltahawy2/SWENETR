@@ -1278,3 +1278,19 @@ for REQUIRED_SQL in \
     exit 1
   }
 done
+
+
+# 0269: canonical positive TAHAWY Association amounts remain text-backed and exact.
+ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_amount_canonical';")"
+printf '%s\\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
+for REQUIRED_SQL in \
+  "typeof(NEW.amount_tahawy) <> 'text'" \
+  "NEW.amount_tahawy GLOB '*[^0-9]*'" \
+  "NEW.amount_tahawy NOT GLOB '*[1-9]*'" \
+  "substr(NEW.amount_tahawy, 1, 1) = '0'" \
+  'TAHAWY Association amount must be a canonical positive decimal integer'; do
+  printf '%s' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: canonical TAHAWY Association amount guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
