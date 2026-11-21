@@ -1060,3 +1060,10 @@ Updated the lineage SQLite regression fixture to include receiving merchant IDs 
 - Create-route guard: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`.
 - Test guard and SQLite fixture: `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`.
 - CI on the exact latest PR #77 HEAD is pending; no financial or route write semantics changed.
+
+
+## 86. Exact-head CI verification after stockout lineage hardening — 2026-11-21
+
+CircleCI `ci/circleci: verify` reports **success** on PR #77 exact HEAD `66da8f321da098bd29c44b990bed93a0c264ef2ad`. The verified SHA includes the current-restock-epoch candidate-discovery correction, merchant-bound active-lineage guard, updated SQLite lineage fixture, and execution documentation. GitHub reports PR #77 open and mergeable at this verification.
+
+An earlier CircleCI attempt on this same SHA reported failure; subsequent checks for the same SHA completed successfully and the combined status is now success. This is the current final CI state, not a claim that the failed attempt never occurred. Hosted D1 and browser acceptance remain unverified; no merge, deployment, or financial execution occurred.
