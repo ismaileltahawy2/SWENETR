@@ -1634,3 +1634,13 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Regression cases cover successful normalization, 0 precision, N.A. classification, source exponent 5, activation-claim rejection, row-count drift, duplicate numeric mappings, invalid EGP provenance, path traversal and accessor-backed properties.
 - CI for exact commit `f04703ea6e0da788e208694b4bb2a0b6b775ce23` was pending at initial status check. Do not claim tests pass until exact-head status reports success.
 - No migration, schema, release seed, currency enablement, historical backfill, financial behavior, commission policy, merge or deployment changed.
+
+
+## 66. Actual List One manifest adapter integration verified — 2026-11-21
+
+- Added `scripts/test-currency-review-manifest-adapter.ts` and wired it into CircleCI immediately after Python validation generates `artifacts/currency/list-one-review-manifest.json`.
+- CircleCI now parses the actual pinned List One manifest (not only a synthetic fixture) through `parseCurrencyDefinitionReviewCandidate`, verifies EGP numeric code 818/exponent 2, distinct definition count and review-only/non-operational state.
+- Tightened candidate parsing: canonical repository-relative paths reject traversal and Windows separators; unassigned source rows are structurally validated; total source rows reconcile across assigned and unassigned rows; ordinary review candidates require a numeric code and supported exponent; source exponents above four remain preserved as non-operational source facts.
+- Added regression coverage for unassigned row preservation and malformed unassigned-row evidence.
+- Exact commit `737eca6ecf30e06907abe3787c74e01153946d98` reports CircleCI `ci/circleci: verify = success` at 2026-11-21T05:03:44Z. This includes the actual manifest adapter step, Python validator suite, Bun test suite, lint, typecheck and configured local migration/build checks.
+- No currency registry DB schema/seed/release activation, historical backfill, product/order/FX/TAHAWY runtime wiring, commission or order lifecycle change, merge or deployment.
