@@ -187,6 +187,13 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 describe("TAHAWY Association pool context guard", () => {
+  test("rejects non-canonical TAHAWY amount strings", () => {
+    for (const amount of ["0", "01000", "000", "0001000", "-1", "+1", "1.5", " 1", "1 ", "", "١"]) {
+      expect(() => insertAssociationReward(amount, "noncanonical-" + amount.length + "-" + amount.charCodeAt(0))).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+        .toEqual({ count: 0 });
+    }
+  });
   test("rejects both Association ledgers before the recipient has three exact-product fulfilled sales", () => {
     db.close();
     resetDatabase("1000", true, 2);
