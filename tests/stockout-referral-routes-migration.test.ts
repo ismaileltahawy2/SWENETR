@@ -2993,7 +2993,6 @@ test("a new durable root restock epoch is still blocked from starting a fresh ro
               'merchant-a','manual','epoch-zero-hop-key',0)
     `).run();
 
-    db.query("UPDATE products SET stock=5 WHERE id='origin-product'").run();
     db.query(`
       INSERT INTO product_inventory_restock_events
         (id,product_id,merchant_id,actor_user_id,canonical_product_id,
