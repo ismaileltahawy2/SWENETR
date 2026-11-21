@@ -31,6 +31,7 @@ def main() -> int:
     parser.add_argument("xml_file", type=Path)
     parser.add_argument("--expected-sha256")
     parser.add_argument("--expected-publication-date")
+    parser.add_argument("--manifest-output", type=Path)
     args = parser.parse_args()
 
     raw = args.xml_file.read_bytes()
@@ -162,6 +163,72 @@ def main() -> int:
     if len(egp_rows) != 1 or egp_rows[0]["numeric_code"] != "818" or egp_rows[0]["minor_units"] != "2":
         fail("expected exactly one EGP definition with numeric code 818 and minor-unit exponent 2")
 
+    country_names_by_code: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        if row["currency_code"]:
+            country_names_by_code[row["currency_code"]].add(row["country_or_territory"])
+
+    precious_metal_codes = {"XAU", "XPD", "XPT", "XAG"}
+    special_purpose_codes = {"XTS", "XXX"}
+    normalized_definitions = []
+    for code in sorted(definitions):
+        currency_name, numeric, minor_units, is_fund = next(iter(definitions[code]))
+        if is_fund:
+            classification = "fund"
+        elif code in precious_metal_codes:
+            classification = "precious_metal"
+        elif code in special_purpose_codes:
+            classification = "special_purpose"
+        elif minor_units == "N.A.":
+            classification = "precision_not_applicable"
+        elif not minor_units:
+            classification = "precision_missing"
+        elif int(minor_units) > 4:
+            classification = "precision_out_of_policy"
+        else:
+            classification = "ordinary_currency_candidate"
+
+        normalized_definitions.append({
+            "currency_code": code,
+            "numeric_code": numeric or None,
+            "currency_name": currency_name,
+            "minor_digits": int(minor_units) if minor_units and minor_units != "N.A." else None,
+            "source_classification": classification,
+            "candidate_for_owner_review": classification == "ordinary_currency_candidate",
+            "eligible_for_commerce": False,
+            "source_row_count": len(country_names_by_code[code]),
+            "source_country_or_territory_names": sorted(country_names_by_code[code]),
+        })
+
+    review_manifest = {
+        "manifest_schema_version": 1,
+        "manifest_status": "candidate_review_only_not_operational",
+        "source": {
+            "registry_key": "ISO4217_LIST_ONE",
+            "artifact_path": "data/reference/iso-4217/list-one.xml",
+            "artifact_sha256": digest,
+            "artifact_byte_length": len(raw),
+            "publication_date": publication_date,
+        },
+        "normalization_policy_version": "iso4217-list-one-review-v1",
+        "row_count": len(rows),
+        "distinct_currency_code_count": len(normalized_definitions),
+        "unassigned_country_rows": [row for row in rows if not row["currency_code"]],
+        "currency_definitions": normalized_definitions,
+        "activation": {
+            "active": False,
+            "release_created": False,
+            "database_seeded": False,
+            "commercial_currency_enablement": False,
+        },
+    }
+    if args.manifest_output:
+        args.manifest_output.parent.mkdir(parents=True, exist_ok=True)
+        args.manifest_output.write_text(
+            json.dumps(review_manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
     result = {
         "artifact": str(args.xml_file),
         "byte_length": len(raw),
@@ -174,7 +241,8 @@ def main() -> int:
         "excluded_row_counts": dict(sorted(excluded_counts.items())),
         "egp": egp_rows[0],
         "definition_conflicts": 0,
-        "operational_effect": "none; validation only, no registry release or activation",
+        "manifest_output": str(args.manifest_output) if args.manifest_output else None,
+        "operational_effect": "none; validation and candidate manifest only, no registry release or activation",
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
