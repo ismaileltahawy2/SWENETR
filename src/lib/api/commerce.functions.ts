@@ -2508,9 +2508,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                 FROM stockout_route_hops last_hop
                 WHERE last_hop.chain_id=ch.id
                 ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+           AND (SELECT last_hop.receiving_merchant_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
          )
          LIMIT 1`,
-      ).bind(origin.id,origin.source_restock_epoch,origin.id).first<{id:string}>();
+      ).bind(origin.id,origin.source_restock_epoch,origin.id,actor.id).first<{id:string}>();
       if (existingLineage) {
         return { ok: false as const, message: "هذا المنتج مرتبط بالفعل بسلسلة إحالة موثقة. يجب متابعة السلسلة نفسها من آخر تاجر مستقبِل؛ لا يمكن بدء مسار بديل أو تغيير المسار الأصلي." };
       }
