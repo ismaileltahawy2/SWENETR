@@ -583,9 +583,10 @@ A second lifecycle defect remained after scoping the three-route counter: the in
 
 Implemented on the isolated control branch:
 - Replaced the all-history lineage lookup with a source-hop lookup scoped to the product's current `source_restock_epoch`.
-- Historical source/receiver participation remains immutable and auditable.
 - A product may begin a new route chain after its verified restock epoch advances; a second parallel chain in the same source epoch remains blocked.
-- Added a regression contract asserting the guard is tied to the current source epoch and does not reject solely because the product was a historical root or receiver.
+- Preserved the active-chain continuation rule: when the product is the last receiving product in a chain with fewer than three hops, it must continue that chain rather than start a parallel route.
+- Completed historical chains and old source epochs remain immutable and auditable without permanently disabling future eligibility.
+- Added a regression contract covering both renewed source epochs and active incoming-chain continuity.
 - Corrected the previous route-limit regression's endpoint boundary string so the test isolates the intended server handler rather than scanning the remainder of the source file.
 
 **Verification boundary:** changes are committed; CI for the latest two commits is pending at the time of this note. The prior commit `1481e7b` had a successful CircleCI check. No production inventory, route history, orders, commissions or wallet balances were changed. New eligibility still requires the source product to be active, out of stock, verified, exactly identified and backed by at least three fulfilled sales; the receiver must remain a different eligible merchant with matching identity, available stock and three prior fulfilled sales.
