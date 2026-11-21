@@ -29,16 +29,12 @@ type MerchantDashboardOrder = {
   product_title: string;
   merchant_id: string;
   customer_name: string;
-  customer_phone: string;
-  delivery_address: string;
   quantity: number;
-  unit_price_minor: number;
   total_minor: number;
   currency: string;
   currency_minor_digits: number | null;
   status: string;
   created_at: string;
-  [key: string]: unknown;
 };
 
 export type MerchantDashboardReadModel = {
@@ -94,7 +90,22 @@ export async function getMerchantDashboardReadModel(
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
         (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
         FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(merchantId).all<MerchantDashboardProduct>(),
-    db.prepare("SELECT orders.*, products.title AS product_title FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50").bind(merchantId).all<MerchantDashboardOrder>(),
+    db.prepare(`SELECT
+      orders.id,
+      orders.merchant_id,
+      orders.customer_name,
+      orders.quantity,
+      orders.total_minor,
+      orders.currency,
+      orders.currency_minor_digits,
+      orders.status,
+      orders.created_at,
+      products.title AS product_title
+      FROM orders
+      JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id
+      WHERE orders.merchant_id=?
+      ORDER BY orders.created_at DESC
+      LIMIT 50`).bind(merchantId).all<MerchantDashboardOrder>(),
     db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(merchantId).first<{products:number;orders:number;pending:number}>(),
     db.prepare("SELECT currency,currency_minor_digits,SUM(total_minor) AS salesMinor FROM orders WHERE merchant_id=? AND status='fulfilled' GROUP BY currency,currency_minor_digits ORDER BY currency,currency_minor_digits").bind(merchantId).all<{currency:string;currency_minor_digits:number|null;salesMinor:number}>()
   ]);
