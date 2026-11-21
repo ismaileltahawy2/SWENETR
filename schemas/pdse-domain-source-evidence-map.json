@@ -140,7 +140,8 @@
         "SRC-CURRENCY-REGISTRY-RESOLVER",
         "SRC-CURRENCY-DEFINITION-CANDIDATE",
         "TEST-CURRENCY-DEFINITION-REGISTRY",
-        "TEST-CURRENCY-DEFINITION-CANDIDATE"
+        "TEST-CURRENCY-DEFINITION-CANDIDATE",
+        "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -1142,6 +1143,20 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
       ],
       "scope": "Offline candidate manifest parsing tests; explicitly verifies release creation, DB seeding, activation and commercial currency enablement remain false."
+    },
+    {
+      "file_id": "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+      "path": "data/reference/iso-4217/list-one.xml",
+      "git_blob_sha": "1b8df1bec436592b955286d4e39c72518be9e444",
+      "evidence_kind": "reference_artifact_candidate",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/CURRENCY-PRECISION-CONTRACT.md#repository-candidate-artifact-provenance-audit--2026-11-21",
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#31-iso-list-one-repository-artifact-provenance-audit"
+      ],
+      "scope": "Repository-held supplied ISO 4217 List One XML candidate (publication attribute 2026-09-17); exact-matches the unitsml secondary mirror, but direct official SIX response provenance and field-level commercial reuse rights remain unverified. Git blob SHA-1 is repository integrity evidence only; not a release SHA-256."
     }
   ]
 }
