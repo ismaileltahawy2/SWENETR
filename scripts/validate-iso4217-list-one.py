@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Validate a pinned ISO 4217 List One XML artifact without importing it.
+
+This is an offline evidence/inspection utility only. It does not create a
+registry release, seed a database, or decide which currencies SWENETR enables.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from collections import defaultdict
+from pathlib import Path
+
+MAX_ARTIFACT_BYTES = 5 * 1024 * 1024
+CURRENCY_CODE = re.compile(r"^[A-Z]{3}$")
+NUMERIC_CODE = re.compile(r"^[0-9]{3}$")
+EXCLUDED_NON_CURRENCY_CODES = {"XAU", "XPD", "XPT", "XAG", "XTS", "XXX"}
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"validation failed: {message}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("xml_file", type=Path)
+    parser.add_argument("--expected-sha256")
+    parser.add_argument("--expected-publication-date")
+    args = parser.parse_args()
+
+    raw = args.xml_file.read_bytes()
+    if not raw or len(raw) > MAX_ARTIFACT_BYTES:
+        fail(f"artifact size must be between 1 and {MAX_ARTIFACT_BYTES} bytes")
+    digest = hashlib.sha256(raw).hexdigest()
+    if args.expected_sha256 and digest != args.expected_sha256.lower():
+        fail("SHA-256 does not match the expected artifact digest")
+    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+        fail("DTD/entity declarations are not accepted in source artifacts")
+
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        fail(f"XML parse error: {exc}")
+
+    if root.tag != "ISO_4217":
+        fail(f"unexpected root element: {root.tag!r}")
+    publication_date = root.attrib.get("Pblshd")
+    if not publication_date or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", publication_date):
+        fail("missing or malformed ISO_4217 publication date")
+    if args.expected_publication_date and publication_date != args.expected_publication_date:
+        fail("publication date does not match the expected value")
+
+    tables = [child for child in root if child.tag == "CcyTbl"]
+    if len(tables) != 1:
+        fail("expected exactly one CcyTbl element")
+    table = tables[0]
+    if any(child.tag != "CcyNtry" for child in table):
+        fail("unexpected element inside CcyTbl")
+
+    rows = []
+    definitions: dict[str, set[tuple[str, str, bool]]] = defaultdict(set)
+    candidate_codes: set[str] = set()
+    excluded_counts: dict[str, int] = defaultdict(int)
+
+    for index, entry in enumerate(table, start=1):
+        fields: dict[str, str] = {}
+        for child in entry:
+            if child.tag in fields:
+                fail(f"row {index} repeats field {child.tag}")
+            fields[child.tag] = (child.text or "").strip()
+
+        country = fields.get("CtryNm", "")
+        currency_name_element = entry.find("CcyNm")
+        currency_name = fields.get("CcyNm", "")
+        code = fields.get("Ccy", "")
+        numeric = fields.get("CcyNbr", "")
+        minor_units = fields.get("CcyMnrUnts", "")
+        is_fund = currency_name_element is not None and currency_name_element.attrib.get("IsFund") == "true"
+
+        if not country:
+            fail(f"row {index} has no country/territory name")
+        if not currency_name:
+            excluded_counts["missing_currency_name"] += 1
+        if code:
+            if not CURRENCY_CODE.fullmatch(code):
+                fail(f"row {index} has malformed currency code {code!r}")
+            definitions[code].add((numeric, minor_units, is_fund))
+        if numeric and not NUMERIC_CODE.fullmatch(numeric):
+            fail(f"row {index} has malformed numeric code {numeric!r}")
+        if minor_units and minor_units != "N.A." and not re.fullmatch(r"\\d+", minor_units):
+            fail(f"row {index} has malformed minor-unit value {minor_units!r}")
+
+        reason = None
+        if not code or not numeric:
+            reason = "missing_currency_or_numeric_code"
+        elif is_fund:
+            reason = "fund"
+        elif code in EXCLUDED_NON_CURRENCY_CODES:
+            reason = "special_or_precious_metal_code"
+        elif minor_units == "N.A.":
+            reason = "not_applicable_minor_units"
+        elif not minor_units:
+            reason = "missing_minor_units"
+        elif int(minor_units) > 4:
+            reason = "outside_storage_precision_policy"
+        else:
+            candidate_codes.add(code)
+
+        if reason:
+            excluded_counts[reason] += 1
+        rows.append({
+            "row": index,
+            "country_or_territory": country,
+            "currency_name": currency_name,
+            "currency_code": code or None,
+            "numeric_code": numeric or None,
+            "minor_units": minor_units or None,
+            "is_fund": is_fund,
+            "candidate_for_review": reason is None,
+            "exclusion_reason": reason,
+        })
+
+    conflicts = {
+        code: sorted([list(item) for item in values])
+        for code, values in definitions.items()
+        if len(values) > 1
+    }
+    if conflicts:
+        fail("conflicting definitions for a repeated currency code: " + json.dumps(conflicts, ensure_ascii=False))
+
+    egp_rows = [row for row in rows if row["currency_code"] == "EGP"]
+    if len(egp_rows) != 1 or egp_rows[0]["numeric_code"] != "818" or egp_rows[0]["minor_units"] != "2":
+        fail("expected exactly one EGP definition with numeric code 818 and minor-unit exponent 2")
+
+    result = {
+        "artifact": str(args.xml_file),
+        "byte_length": len(raw),
+        "sha256": digest,
+        "publication_date": publication_date,
+        "row_count": len(rows),
+        "rows_with_currency_code": sum(bool(row["currency_code"]) for row in rows),
+        "distinct_currency_codes": len(definitions),
+        "candidate_distinct_codes_for_review": len(candidate_codes),
+        "excluded_row_counts": dict(sorted(excluded_counts.items())),
+        "egp": egp_rows[0],
+        "definition_conflicts": 0,
+        "operational_effect": "none; validation only, no registry release or activation",
+    }
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
