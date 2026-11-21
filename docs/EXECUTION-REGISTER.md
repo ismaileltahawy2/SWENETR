@@ -1795,3 +1795,9 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Expanded SQLite coverage with two unlinked listings carrying different epochs and verified the dashboard count includes both active listings.
 - Commits: `be0a9da04c35e0d7d67b2c3d3c8148be27ca1f41`, `57fc55363a0a748745c6b75906bb204e58a587fe`, `fa3ac874b8b27d4bb7ae1e8fe4bc70f71db008fa`, `7e4d650a6194fc856af95d4aae80d77e6cb476af`.
 - Exact-head CI remains to be confirmed.
+
+### Stockout candidate discovery now follows the current restock epoch — 2026-11-21
+- Candidate discovery now applies the three-origin-route cap to the current source epoch and mirrors create-route lineage guards: same-epoch source participation blocks; an active incoming chain must be continued; older/completed lineage does not permanently block a later epoch.
+- Receiver three-fulfilled-sales and chain-participant exclusions remain intact.
+- Implementation: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`; regression: `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`; execution evidence: `1a4546806c3182343c0e093c752849be3abcaf23`.
+- Exact latest-head CI remains pending.
