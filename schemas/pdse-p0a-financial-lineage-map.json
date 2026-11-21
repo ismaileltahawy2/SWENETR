@@ -2176,6 +2176,249 @@
         "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
         "Coverage includes shared formatter unit tests, public catalog precision/source-contract tests, and merchant dashboard read-model tests for exact currency/precision grouping. No React route render/integration test was verified for the storefront, merchant dashboard or owner Budget Surplus display; the owner UI precision rendering remains untested."
       ]
+    },
+    {
+      "flow_id": "P0A-CURRENCY-DEFINITION-REGISTRY",
+      "title": "Currency-definition candidate artifact, pure resolver and operational release gates",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "source_file_ids": [
+        "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+        "SRC-CURRENCY-DEFINITION-CANDIDATE",
+        "TEST-CURRENCY-DEFINITION-CANDIDATE",
+        "SRC-CURRENCY-REGISTRY-RESOLVER",
+        "TEST-CURRENCY-DEFINITION-REGISTRY"
+      ],
+      "nodes": [
+        {
+          "node_id": "iso4217-list-one-candidate-artifact",
+          "kind": "reference_artifact",
+          "file_id": "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+          "symbol": "supplied List One XML candidate; exact mirror match only, not verified direct SIX capture",
+          "line_start": 1,
+          "line_end": 1956,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "candidate_only",
+          "evidence_refs": [
+            "data/reference/iso-4217/list-one.xml"
+          ]
+        },
+        {
+          "node_id": "currency-candidate-manifest-parser",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-DEFINITION-CANDIDATE",
+          "symbol": "parseCurrencyDefinitionReviewCandidate validates a caller-supplied normalized manifest; it does not read or hash artifact bytes",
+          "line_start": 102,
+          "line_end": 349,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/currency-definition-candidate.ts"
+          ]
+        },
+        {
+          "node_id": "currency-candidate-parser-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CURRENCY-DEFINITION-CANDIDATE",
+          "symbol": "review-only parser tests use placeholder SHA metadata and assert no release creation, DB seed or activation",
+          "line_start": 76,
+          "line_end": 195,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/currency-definition-candidate.test.ts"
+          ]
+        },
+        {
+          "node_id": "currency-pure-release-resolver",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-REGISTRY-RESOLVER",
+          "symbol": "active/historical purpose-scoped resolver over caller-supplied immutable snapshot; no DB loader or owner audit",
+          "line_start": 179,
+          "line_end": 530,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/currency-definition-registry.ts"
+          ]
+        },
+        {
+          "node_id": "currency-pure-resolver-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CURRENCY-DEFINITION-REGISTRY",
+          "symbol": "pure resolver tests cover approval/activation, purpose eligibility, historical releases and distinct release identity",
+          "line_start": 55,
+          "line_end": 575,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/currency-definition-registry.test.ts"
+          ]
+        },
+        {
+          "node_id": "official-six-artifact-origin-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No direct official SIX List One response body/header/hash comparison is established; repository artifact matches secondary mirror only",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#repository-candidate-artifact-provenance-audit--2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-artifact-fingerprint-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No verified SHA-256 manifest is bound to the repository XML bytes; candidate parser test uses placeholder digest and does not hash the file",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "not_mapped",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#repository-candidate-artifact-provenance-audit--2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-source-reuse-rights-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Field-level commercial reuse/redistribution basis for SIX XML and derived currency table remains unresolved",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#official-isosix-source-rights-checkpoint--2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-registry-persistence-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No persisted release/definition/purpose-policy/event tables or trusted primary-database snapshot loader are verified",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#registry-persistence-and-approval-boundary--design-refinement-2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-owner-approval-activation-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No owner-authenticated review/approval/activation writer with actor, reason, timestamp and idempotency audit is implemented",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#registry-persistence-and-approval-boundary--design-refinement-2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-writer-release-propagation-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Product/order/allocation/reward/reserve/surplus/FX/TAHAWY writers do not yet persist and propagate authenticated currency-definition release identity",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#registry-persistence-and-approval-boundary--design-refinement-2026-11-21"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "iso4217-list-one-candidate-artifact",
+          "to": "official-six-artifact-origin-gap",
+          "relation": "candidate_artifact_origin_not_verified_against_official_SIX_response",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "iso4217-list-one-candidate-artifact",
+          "to": "currency-artifact-fingerprint-gap",
+          "relation": "repository_artifact_bytes_not_bound_to_verified_SHA256_manifest",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "iso4217-list-one-candidate-artifact",
+          "to": "currency-source-reuse-rights-gap",
+          "relation": "source_field_reuse_rights_remain_unresolved",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "currency-candidate-manifest-parser",
+          "to": "currency-candidate-parser-tests",
+          "relation": "review_only_manifest_parser_contract_tested_without_artifact_hash_verification",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-pure-release-resolver",
+          "to": "currency-pure-resolver-tests",
+          "relation": "pure_release_resolution_and_activation_logic_tested_without_DB_persistence",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-pure-release-resolver",
+          "to": "currency-registry-persistence-gap",
+          "relation": "caller_supplied_snapshot_has_no_verified_trusted_DB_loader",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "currency-registry-persistence-gap",
+          "to": "currency-owner-approval-activation-gap",
+          "relation": "no_persisted_owner_review_or_activation_audit_path",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "currency-owner-approval-activation-gap",
+          "to": "currency-writer-release-propagation-gap",
+          "relation": "no_authenticated_release_identity_available_to_money_writers",
+          "status": "coverage_gap"
+        }
+      ],
+      "limitations": [
+        "The repository XML candidate exactly matches the unitsml secondary mirror at review time; this does not prove direct capture from the official SIX endpoint.",
+        "The candidate parser validates normalized manifest data only; it does not read, hash or normalize the XML artifact bytes. Its current test fixture uses a placeholder SHA-256.",
+        "ISO's free-use statement for currency codes and SIX's free online list availability do not independently settle commercial redistribution rights for the full XML or all derived fields.",
+        "The pure resolver is not backed by persisted registry tables, a trusted primary-database loader, owner approval audit or purpose activation writer.",
+        "No product/order/allocation/reward/reserve/surplus/FX/TAHAWY writer yet propagates an authenticated currency-definition release ID.",
+        "No registry release, seed, activation, additional transaction currency, legacy release-ID backfill or settlement conversion is authorized."
+      ]
     }
   ]
 }
