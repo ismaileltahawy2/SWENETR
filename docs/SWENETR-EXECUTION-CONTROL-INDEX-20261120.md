@@ -64,7 +64,7 @@ The 2026-11-18 comprehensive inventory reset supersedes older immediate-next-tas
 
 - Official founding milestone: **2026-10-01 — ولادة الفكرة واختيار الاسم**. Do not replace it with a later Git initialization date.
 - New eligible sale commission: **2.5% (250bp) of eligible gross sale value**, separate from merchant-listed price and borne by the buyer under the approved checkout policy.
-- Split: **50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Merchant Association**. Historical 1% source facts remain immutable; retroactive differences require a complete read-only population scan and separately approved, funded append-only adjustments.
+- Split: **50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Merchant Association**. Owner confirms no sales have occurred; apply 2.5% from public launch beginning with the first transaction. No retroactive difference, buyer/project liability, population scan, or financial adjustment is required or authorized. Historical 1% references are non-operative compatibility evidence only.
 - Customer horizontal referrals are excluded. Horizontal transaction referrals are merchant-only and tied to verified route evidence.
 - Registration referral tree and merchant transaction referral are separate attribution paths.
 - Held reserve, earned entitlement, claim, reversal/compensation and payout are separate states. No payout, reserve release, external transfer or production settlement is enabled.
