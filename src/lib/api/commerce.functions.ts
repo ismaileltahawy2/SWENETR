@@ -1329,7 +1329,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb().withSession("first-primary");
   const user = await currentUser(db);
-  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinor:number}> } };
+  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinorExact:string;salesMinor:number|null}> } };
   const readModel = await getMerchantDashboardReadModel(db, user.id);
   return { user, ...readModel };
 });
