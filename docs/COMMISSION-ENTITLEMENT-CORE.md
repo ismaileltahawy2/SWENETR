@@ -81,7 +81,7 @@ For a SWENETR balance, the account holder may choose:
 7. Do not enable real-money payouts until migrations, authorization, legal/policy review, and reconciliation tests pass.
 
 ## Mandatory acceptance tests
-- A 1,000 EGP qualifying sale with 10 EGP commission allocates 5 EGP project, 2 EGP tree, 2 EGP transaction referral and 1 EGP Association.
+- A 1,000 EGP qualifying sale with 25 EGP commission at the 2.5% gross-sale rate allocates 12.50 EGP project, 5 EGP registration-referral tree, 5 EGP transaction referral and 2.50 EGP Association. This is a post-launch acceptance example, not a current transaction or charge.
 - Multi-level tree tests verify root-to-leaf weights 1:2:4… (each lower level receives twice the immediately higher level) and exact conservation of the 20% component.
 - Transaction-referral tests prove equal distribution among eligible distinct merchants.
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
