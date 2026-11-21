@@ -487,7 +487,7 @@ test("a prior source chain blocks only its current restock epoch, while an activ
   expect(lineageGuard).toContain("active_hop.chain_id=ch.id) < 3");
   expect(lineageGuard).toContain("last_hop.receiving_product_id");
   expect(lineageGuard).toContain(
-    ".bind(origin.id,origin.source_restock_epoch,origin.id)",
+    ".bind(origin.id,origin.source_restock_epoch,origin.id,actor.id)",
   );
   expect(lineageGuard).not.toContain("ch.root_product_id=?");
 });
@@ -499,7 +499,7 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
     "utf8",
   );
   const start = source.indexOf("const existingLineage = await db.prepare(");
-  const end = source.indexOf(".bind(origin.id,origin.source_restock_epoch,origin.id)", start);
+  const end = source.indexOf(".bind(origin.id,origin.source_restock_epoch,origin.id,actor.id)", start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   const sqlStart = source.indexOf("`", start);
