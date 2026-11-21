@@ -44,3 +44,9 @@ The test-source change is committed at `8d7917e1e4c22abd981091acf4130afbaf582156
 ## Explicit non-actions
 
 No production reversal table, migration, API, writer, financial status transition, reserve release, payout, refund, TAHAWY issuance, project-share reallocation, merge or deployment is authorized by this matrix. Existing guards 0029, 0072, 0079, 0156, 0157, 0160, 0179 and 0227 remain intact. The 2.5% commission policy is unaffected by this source-family review.
+
+## Additional 0179 runtime guard regression — 2026-11-21
+
+Added a focused SQLite test that removes only the overlapping 0156 Transaction Referral terminal guards in the disposable migrated database, then verifies migration 0179 independently rejects both direct `reversed` insertion and the first `held → reversed` transition. The held fixture remains unchanged and the rejected insert leaves no row. Exact code/test SHA `3a04ef65f5fe55ad8af4a5e46fbaab78973e6496` passed CircleCI `ci/circleci: verify` at 2026-11-21T04:07:12Z: https://app.circleci.com/workflow/87bdc606-4c90-4241-b07c-60aa087e8bd6/job/6c81d927-1fad-4741-90da-b5d41bb7a52c.
+
+This closes the Transaction Referral 0179 direct-insert/first-transition regression gap only. It does not authorize compensation or remove the aggregate + route-role + reserve destination gates.
