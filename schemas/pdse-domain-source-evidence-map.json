@@ -476,7 +476,7 @@
     {
       "file_id": "SRC-CURRENCY-CONVERSION",
       "path": "src/lib/commerce/currency-conversion-writer.ts",
-      "git_blob_sha": "57759ce2902cf94c4b8d83f517a54ac860c330f1",
+      "git_blob_sha": "4847beb89002ff9fdbda9989f58a0b4968d014f8",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3",
@@ -486,7 +486,7 @@
         "docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md#2026-11-21--initial-fx-pair-guard-after-iso-cldr-comparison",
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#42-fx-reporting-writer-bounded-to-the-initially-reviewed-usd-egp-pair"
       ],
-      "scope": "Persists immutable reporting/comparison conversion records, verifies the stored order/rate snapshot tuple and now rejects any rate pair outside the initially reviewed USD/EGP pair before target precision resolution; no settlement or general currency-registry authority."
+      "scope": "Persists immutable reporting/comparison conversion records, verifies the stored order/rate snapshot tuple and rejects rate pairs outside the initially reviewed USD/EGP pair before target precision resolution; identity conversions within the pair remain supported. No settlement or general currency-registry authority."
     },
     {
       "file_id": "SRC-CURRENCY-MINOR-UNITS",
