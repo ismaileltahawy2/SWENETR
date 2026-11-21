@@ -68,7 +68,7 @@ No entry in this index silently changes a percentage, eligibility rule, ledger, 
 
 1. This index does not freeze BASE-001 through BASE-006. Owner review is required before those contracts become implementation authority.
 2. Phase A/B remains the active queue: reconcile document pointers and aggregate ownership, then identity/authorization and commerce authority. The G-01–G-11 evidence map is `SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md`.
-3. The current server-function source contains 47 exported `createServerFn` declarations on blob `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`; this includes the owner-admin reviewer authorization roster read model. The 46-export and historical 38-export maps are dated snapshots. This count is not route reachability or complete writer coverage.
+3. The current server-function source contains 48 exported `createServerFn` declarations on blob `ae1f5db444dae53c3c1492215d76ced159b36071`; this includes the owner-admin reviewer authorization roster and bounded duplicate-case history read models. The 47-, 46- and historical 38-export maps are dated snapshots. This count is not route reachability or complete writer coverage.
 4. Tests, exact-SHA CI, local Worker/D1 acceptance, hosted D1 evidence and production acceptance are distinct. Record each separately.
 5. No schema, runtime, financial writer, role model, UI journey, AI dispatch, deployment or public release is authorized by this index.
 
