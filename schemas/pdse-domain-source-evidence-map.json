@@ -1324,7 +1324,8 @@
       "evidence_refs": [
         "data/reference/cldr-49/LICENSE",
         "data/reference/cldr-49/README.md",
-        "docs/CURRENCY-PRECISION-CONTRACT.md#alternative-licensed-precision-source-candidate--unicode-cldr-49-2026-11-21"
+        "docs/CURRENCY-PRECISION-CONTRACT.md#alternative-licensed-cldr-display-data-reference--unicode-cldr-49-2026-11-21",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#cldr-49-versus-iso-4217-field-semantics-correction--2026-11-21"
       ],
       "scope": "Pinned CLDR 49 supplemental currencyData JSON under Unicode License v3. Its fractions._digits values are CLDR display digits only, not ISO minor-unit exponents; ISO 4217 List One CcyMnrUnts remains authoritative. Region and cash-rounding data do not authorize commerce currencies."
     },
