@@ -1907,3 +1907,24 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Exact workflow commit: `6c428507ad7da1b470250209c7295110bf334953`.
 - CircleCI `ci/circleci: verify` returned **success** for that exact commit, so the configured inventory command and artifact step completed within the successful job. The artifact URL/content has not been independently downloaded in this review.
 - The inventory remains read-only evidence discovery. It does not approve consumer assignments, resolve runtime reachability, or authorize PDSE execution. All 15 registry consumers remain unreviewed.
+
+
+## 2026-11-21 — Current control-branch continuation checkpoint
+
+- **Active branch:** `docs/execution-control-index-20261120` (PR #77; base remains `docs/core-architecture-boundary-map-20261114`; draft/open/unmerged).
+- **Latest source checkpoint before this report update:** `0df99c679ff32d2493bf0a11a3fa2a03129ee2e9`. The report update itself creates a new commit; its CI must be checked independently.
+- **Verified work:**
+  1. Corrected a stale commission test title that still described the former 1% example; the assertions already used the current 250bp and 50/20/20/10 amounts. The title now describes a 1,000 EGP gross sale producing 25 EGP commission, split 12.50 / 5 / 5 / 2.50 EGP. No calculation or policy code changed. Commit: `94745c1fbbce18f7c734aa86f3fb94422e7b0ce4`.
+  2. Reconciled the stockout restock-epoch renewal design document with the implementation already present in migrations 0221/0222 and the current route API. The addendum records root/source/receiver epoch snapshots, epoch-scoped attempt uniqueness, preservation of legacy NULL epochs, receiver/source three-sale checks, and the distinct three-hop vs three-entitlement limits. Commit: `1099476ee92f2dd161aa082f397cad5bb7980d98`; a follow-up header correction clarifies that the old design-only status is superseded, commit `0df99c679ff32d2493bf0a11a3fa2a03129ee2e9`.
+  3. Confirmed the populated migration test includes explicit cases for route-attempt restart after both source and receiver epochs advance, rejection of stale receiver epochs, legacy NULL-epoch preservation, same-epoch fork rejection, and fresh root-epoch renewal. The focused eligibility test also executes the lineage predicate against an in-memory SQLite fixture.
+  4. Added the current architecture branch to the CircleCI Cloudflare Worker security-test allowlist in commit `29e8e291bc360391139e0e45ac7918f38ab33349`; the CircleCI app reported successful workflow runs for that commit.
+  5. Corrected stale source-inventory statements about TAHAWY claim precision and merchant-only vertical attribution in earlier documentation updates recorded in PR #77.
+- **CI evidence and limitation:**
+  - The commission-title correction commit `94745c1fbbce18f7c734aa86f3fb94422e7b0ce4` has two CircleCI-app `verify` success statuses.
+  - On stockout documentation head `1099476ee92f2dd161aa082f397cad5bb7980d98`, two CircleCI-app `verify` statuses reported success. A separate same-context failure status was posted by the repository owner account, not by the CircleCI app; its message directs the owner to a CircleCI CLI failure report. The job page requires login, so the report could not be inspected here. Do not collapse these into an unconditional combined-green claim.
+  - On the latest header-correction head `0df99c679ff32d2493bf0a11a3fa2a03129ee2e9`, one CircleCI-app status reported success and a second was pending at the last check; the same separate manually authored failure status remained attached. Recheck the exact current head before declaring CI complete.
+  - No local Bun test execution is claimed. The configured CircleCI verify job includes the full Bun test suite and local D1 migration smoke test; a green CI job is not hosted/production D1 acceptance.
+- **Open architecture gate:** vertical registration-referral path grain remains unresolved. Current code splits the vertical pool across active merchant ancestry paths associated with route merchants; the owner-approved rule separates vertical registration ancestry from horizontal transaction routing, but the retrieved decision history does not explicitly approve that path grain. No writer/schema/financial change was made; the proposed final-executor-only interpretation remains unapproved.
+- **Release boundary:** no production D1 migration, live order, financial ledger mutation, reserve release, payout, merge, deployment or public release occurred. PR #81 remains isolated and was not retargeted.
+- **Hours:** no reliable elapsed-hours measurement is available for this checkpoint. Do not add an invented increment to the historical 312-hour baseline.
+- **Next dependency-ready work:** continue the currency-definition release provenance audit and read-model/DTO propagation review; recheck exact-head CircleCI; keep the vertical path-grain writer change blocked until the owner decision is explicit.
