@@ -180,6 +180,33 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
     } finally { db.close(); }
   });
 
+  test("rejects malformed resource objects and empty capability identifiers", () => {
+    const db = createDatabase();
+    try {
+      seedRoot(db);
+      const base = {
+        parentTaskId, childTaskId,
+      };
+      expect(() => insertGrant(db, {
+        ...base,
+        grantId: "55555555-5555-4555-8555-555555555555",
+        resources: [{ type: "test_resource", id: "resource-1" }],
+      })).toThrow("V2 delegation grant must bind exact active tasks");
+      expect(() => insertGrant(db, {
+        ...base,
+        grantId: "66666666-6666-4666-8666-666666666666",
+        resources: ["not-an-object"],
+      })).toThrow("V2 delegation grant must bind exact active tasks");
+      expect(() => insertGrant(db, {
+        ...base,
+        grantId: "77777777-7777-4777-8777-777777777777",
+        capabilities: ["test.read", "  "],
+      })).toThrow("V2 delegation grant must bind exact active tasks");
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_delegation_grants").get())
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  });
+
   test("requires nested delegation to retain requester, mission, agent identity and parent authority", () => {
     const db = createDatabase();
     try {
