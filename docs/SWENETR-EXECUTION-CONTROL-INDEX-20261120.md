@@ -1,8 +1,8 @@
 # SWENETR — Current Architecture Execution Control Index
 
-**Checkpoint:** 2026-11-20  
+**Checkpoint:** 2026-11-21  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Control branch:** `docs/execution-control-index-20261120`  
+**Control branch:** `docs/execution-control-index-20261120` (PR #77; current live pointer is recorded in section 23)  
 **Base review ref:** `docs/core-architecture-boundary-map-20261114`  
 **Base HEAD:** `ae23c314d8c64e82fe089fff0dd3b480ca22121f`  
 **Main HEAD observed:** `bd7f6a834b3f740dc40969461a0b5c6925824135`
@@ -1741,3 +1741,23 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Exact-head statuses remain recorded as CircleCI success for `e16e6006607c4f5dcbc6762d0e95830abdd4abd2` and `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`; however, without the job's test-discovery/log evidence or an identified migration source, do not claim this specific test file was executed.
 - PR #81 remains Draft. Next gate: inspect CircleCI test-discovery output and reconcile the migration source/path before extending or accepting this fixture. Do not merge or rely on this test as migration-preservation proof until resolved.
 - No production schema/API, financial record, commission policy, payout, settlement or deployment changed.
+
+
+
+## 23. Live branch and verification pointer — 2026-11-21
+
+This section supersedes only the live branch/PR/CI pointers in older checkpoint sections. Their source-review counts, historical comparisons and dated verification statements remain preserved as historical evidence.
+
+| Item | Current observed value | Qualification |
+|---|---|---|
+| Control branch | `docs/execution-control-index-20261120` | PR #77; draft/open/unmerged |
+| PR #77 head before this index update | `be57fbc675c7e57740c7e872389fb400c08d206f` | Exact GitHub head inspected |
+| PR #77 exact-head CI | `ci/circleci: verify = success` | CircleCI workflow ran the checked-in validation job; see exact-head verification addendum in PR #77 |
+| PR #81 | Draft/open/unmerged; base `main`; head `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136` | Focused populated stockout rebuild test; not retargeted or merged |
+| PR #81 exact-head CI | `ci/circleci: verify = success` | Does not establish production migration or deployment acceptance |
+
+The populated route/order/commission/fulfillment rebuild test is already present in the cumulative PR #77 branch in `tests/stockout-referral-routes-migration.test.ts`; its coverage is more extensive than the corresponding test file on PR #81. PR #81 has been annotated with this reconciliation. Do not retarget it to the cumulative architecture branch: the branch histories are substantially divergent, and a base change risks pulling unrelated architecture history into the focused PR.
+
+The PR #77 CircleCI configuration includes UI/adaptation checks, ISO artifact validation, Python currency-validator tests, lint, typecheck, the automated test selection, the complete `bun run test` suite, local D1 migration smoke test, PDSE evidence/plan checks, production build, server-transport verification and AI client/server-boundary verification. A green status proves only the configured commands on the exact SHA. It does not prove hosted/production D1 behavior, authenticated browser acceptance, legal approval, payment collection, deployment or release readiness.
+
+**This index update is a new documentation commit.** Its resulting exact SHA and CircleCI status must be checked after the commit; the preceding `be57fbc` success must not be copied to the new SHA. No merge, rebase, cherry-pick, production write, payout, deployment or public release is authorized by this pointer update.
