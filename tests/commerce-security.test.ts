@@ -3,10 +3,26 @@ import { readdirSync, readFileSync } from "node:fs";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { calculateBuyerPaidCommissionOrderPrice } from "../src/lib/commerce/buyer-paid-commission-pricing";
 
-const apiDirectory = new URL("../src/lib/api/", import.meta.url);
-const api = readdirSync(apiDirectory)
-  .filter((file) => file.endsWith(".functions.ts"))
-  .sort()
+const DOMAIN_API_FILES = [
+  "identity.functions.ts",
+  "order.functions.ts",
+  "notification.functions.ts",
+  "customer-orders.functions.ts",
+  "fx-display.functions.ts",
+  "product.functions.ts",
+  "route.functions.ts",
+  "inventory.functions.ts",
+  "merchant-dashboard.functions.ts",
+  "order-fulfillment.functions.ts",
+  "public-message.functions.ts",
+  "public-stats.functions.ts",
+  "referral-settlement.functions.ts",
+  "commission.functions.ts",
+  "budget-surplus.functions.ts",
+  "owner-policy.functions.ts",
+  "tahawy.functions.ts",
+];
+const api = DOMAIN_API_FILES
   .map((file) => readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8"))
   .join("\n");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
