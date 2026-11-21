@@ -138,7 +138,7 @@ describe("AI service-principal bearer authentication", () => {
     expect(() => sqlite.query(`INSERT INTO ai_service_credential_revocations
       (revocation_id,credential_id,reason_code,actor_kind,actor_id,revoked_at)
       VALUES ('credential-backdated-revocation','credential-finance','rotation','human','owner-1',?)`)
-      .run(BEFORE)).toThrow("credential revocation must not predate credential creation");
+      .run("2099-11-20T16:00:00.000Z")).toThrow("credential revocation must not predate credential creation");
     expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_service_credential_revocations").get())
       .toEqual({ count: 0 });
   });
