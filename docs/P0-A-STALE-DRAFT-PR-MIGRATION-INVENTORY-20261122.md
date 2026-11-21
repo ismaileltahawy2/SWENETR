@@ -107,3 +107,12 @@ PR #37 is documentation-only and its active-branch document has since grown beyo
 - PR #78: isolated finance/identity workstream; exact-head CI success; divergent and overlapping with #77; execution remains deliberately disabled.
 - PR #81: separate stockout rebuild test-provenance gate remains open as recorded above.
 - No PR was merged, closed, retargeted, rebased or cherry-picked. No production schema/data, commission policy, ledger, reserve, payout, deployment or public release was changed.
+
+### Follow-up source review of PR #77's new 0221/0222 migration pairs
+- Inspected all four SQL files directly. The two 0221 files create/alter different objects (the identity financial-impact view versus stockout route-chain/epoch schema and guards); the two 0222 files add different trigger families (Association duplicate-identity holds versus stockout route-attempt rebuild/epoch schema). No same-name DDL object collision was visible in these four files.
+- The stockout 0222 rebuild references canonical identity tables introduced by the 0212+ identity workstream, which are earlier in the migration sequence. The Association 0222 guards also reference the canonical identity duplicate-candidate records introduced earlier. This is consistent with the current numeric/lexical order.
+- This is a source-level dependency and object-name inspection only. It is not a complete semantic SQL review and does not replace the exact-head CI/D1 replay. No renumbering is justified by these two duplicate-prefix groups alone.
+
+### Final exact-head verification for this audit update
+- Commit `4d7a9cb772f1dce95731a1f0233491b481da6d43` is the current head of `fix/commission-reserve-terminal-states`.
+- Its exact `ci/circleci: verify` status transitioned from pending to **success**. This commit changes only this audit document; it does not execute or prove the isolated PR #77/#78 feature branches.
