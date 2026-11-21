@@ -1,8 +1,8 @@
-# SWENETR — 38 Server Exports: Direct SQL and Delegated Write Map
+# SWENETR — 48 Server Exports: Direct SQL and Delegated Write Map (38-row baseline + current 10-export addendum)
 
-**Date:** 2026-11-18  
-**Status:** Static second-pass source trace; not runtime acceptance  
-**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Date:** 2026-11-21  
+**Status:** Historical 38-export direct-SQL baseline plus current 10-export static addendum; not runtime acceptance  
+**Branch:** `docs/execution-control-index-20261120`  
 **Source:** `src/lib/api/commerce.functions.ts`  
 **Source blob:** `2d787526d320582e9b404977b825fc8c76ab94d2`  
 **Related:** `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`, `SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md`.
@@ -238,3 +238,27 @@ This pass inspected the current branch source for the two high-impact delegated 
 4. Refresh source blobs, migration dependencies, exact-head CI and supported Worker/D1 evidence. No hosted or production acceptance is implied by source inspection or isolated SQLite tests.
 
 No application source, schema, migration, policy, route, UI or financial behavior was changed by this documentation trace. The only source-tree changes in this pass are test files. No tests were executed in this pass; no hosted D1, production migration, payout, reserve release, merge or deployment is claimed or authorized.
+
+## 2026-11-21 — Current 48-export direct SQL addendum
+
+The original 38-row direct-SQL map remains a historical source trace. A current scan of `src/lib/api/commerce.functions.ts` at blob `07bf497d50ce585fd26f5fa4baf5b52198598e23` (4,064 lines; 48 exported server functions) identified ten additional exports not present in that original map. The following table records their current direct SQL and delegated persistence surfaces. It does not claim a complete trigger/migration closure or runtime acceptance.
+
+| Current export | Direct reads / referenced tables | Direct writes | Delegated query/write owner | Domain ownership and key closure |
+|---|---|---|---|---|
+| `updateMerchantProduct` | `merchant_product_mutation_events`, `products` | `products`, `merchant_product_mutation_events` | `digestKey`; first-primary session and exact receipt readback | Product & Catalog listing update; merchant-scoped mutation receipt is append-only. Only title, description, category and EGP price are writable; inventory, currency and canonical identity are excluded. |
+| `getCanonicalProductIdentityLifecycle` | `canonical_product_identities`, `canonical_product_identity_lifecycle` | — | — | Product & Catalog reviewer read model; exact configured admin identity; bounded 250 rows. No mutation. |
+| `getCanonicalIdentityReviewerRoster` | `canonical_identity_reviewer_authorization_events` | — | — | Governance & Trust / Product Identity review control; exact configured admin identity; latest immutable reviewer grant/revoke event per account, bounded 100. |
+| `getCanonicalProductIdentityDuplicateCaseHistory` | `canonical_product_identity_duplicate_candidates`, `canonical_product_identity_duplicate_adjudications`, `canonical_product_identity_duplicate_dispositions`, `canonical_identity_active_reviewers` | — | — | Owner admin or active independent reviewer; candidate-scoped bounded history. No case mutation. |
+| `submitCanonicalIdentityDuplicateCandidate` | `canonical_product_identities`, `canonical_product_identity_duplicate_candidates` | `canonical_product_identity_duplicate_candidates` | UUID generation; exact identity-pair readback | Configured admin may append a suspicion record only. Pair IDs are normalized/sorted; no product or order merge is performed. |
+| `setCanonicalIdentityReviewerAuthorization` | `canonical_identity_reviewer_authorization_events` | `canonical_identity_reviewer_authorization_events` | Caller-keyed idempotency and exact readback | Configured admin grant/revoke authority; self-grant prohibited; append-only reviewer authorization evidence. |
+| `adjudicateCanonicalProductIdentityDuplicate` | `canonical_product_identity_duplicate_candidates`, `canonical_product_identity_duplicate_adjudications`, `canonical_identity_active_reviewers` | `canonical_product_identity_duplicate_adjudications` | Caller-keyed idempotency and exact readback | Active independent reviewer only; submitter cannot adjudicate own case. A duplicate outcome is evidence, not a merge instruction. |
+| `getCanonicalIdentityAssociationLedgerEvidence` | `canonical_product_identity_duplicate_candidates`, `canonical_product_identity_association_ledger_evidence`, `canonical_identity_active_reviewers` | — | Read-only allocation-grain evidence view | Owner admin or active reviewer; verifies candidate/identity membership; bounded 500; mixed currencies and TAHAWY units remain separate. |
+| `getCanonicalProductIdentityDuplicateImpactQueue` | `canonical_product_identity_duplicate_impact`, `canonical_product_identity_listing_admission`, `canonical_product_identity_duplicate_financial_overlap`, `canonical_product_identity_duplicate_financial_currency_scope`, `canonical_product_identity_duplicate_financial_impact`, `canonical_product_identity_duplicate_case_state`, `canonical_identity_active_reviewers` | — | Read-only impact/case-state views | Owner admin or active reviewer; bounded 100; mixed-currency minor-unit totals are suppressed; PII excluded. |
+| `recordCanonicalIdentityDuplicateDisposition` | `canonical_identity_active_reviewers`, `canonical_product_identity_duplicate_adjudications`, `canonical_product_identity_duplicate_candidates`, `canonical_product_identity_duplicate_dispositions` | `canonical_product_identity_duplicate_dispositions` | Generated immutable ID; exact adjudication readback | Active independent reviewer distinct from submitter and adjudicator. A separate-migration disposition requires a confirmed duplicate outcome; it does not perform a merge or migration. |
+
+### Current 48-export boundary
+
+- The actor/authorization matrix is refreshed to 48 declarations in `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`; its 48-row table carries current line numbers for the exact source blob above.
+- The nine canonical-identity reviewer/admin exports have no inspected route/component consumer. Backend declaration is not an owner/reviewer UI journey.
+- The current 48 declaration count is 39 commerce/core exports + 9 AI-support exports. It is not a count of routes, independently authorized business capabilities, SQL writers, or deployable modules.
+- These ten endpoint traces are static direct-SQL inspection. Trigger semantics, every delegated helper, DTO field purpose, route transport reachability and cross-tenant adversarial acceptance remain separate closure tasks. No role expansion, UI exposure, migration, identity merge, financial correction, payout, settlement, deployment or publication is authorized.
