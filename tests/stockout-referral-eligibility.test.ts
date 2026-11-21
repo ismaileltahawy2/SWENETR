@@ -447,3 +447,23 @@ test("exact product match rejects duplicate specification keys after normalizati
   expect(hasExactProductMatch(ambiguousSpecifications, exactProduct)).toBe(false);
   expect(hasExactProductMatch(exactProduct, ambiguousSpecifications)).toBe(false);
 });
+
+
+import { readFileSync } from "node:fs";
+
+test("the three-route limit is counted within the current restock epoch, not across all history", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const createStockoutReferral");
+  const end = source.indexOf("\\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain(
+    "WHERE original_product_id=? AND source_restock_epoch=?",
+  );
+  expect(endpoint).toContain(
+    ".bind(origin.id,origin.source_restock_epoch)",
+  );
+});
