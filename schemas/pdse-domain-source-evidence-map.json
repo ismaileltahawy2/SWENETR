@@ -127,7 +127,8 @@
         "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
         "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
         "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
-        "MIG-0170-FX-TIMESTAMP-PRECISION"
+        "MIG-0170-FX-TIMESTAMP-PRECISION",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -223,7 +224,8 @@
         "MIG-0027-GOLD-TIMESTAMP-PRECISION",
         "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
         "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
-        "MIG-0170-FX-TIMESTAMP-PRECISION"
+        "MIG-0170-FX-TIMESTAMP-PRECISION",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS"
       ],
       "limitations": [
         "Currency conversion persistence is indexed; no authoritative gold quote provider/ingestion source is verified in this slice."
@@ -269,7 +271,8 @@
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-ORDER-PLACEMENT",
         "TEST-PARTIAL-REVERSAL",
-        "TEST-TAHAWY-CURRENCY"
+        "TEST-TAHAWY-CURRENCY",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -955,6 +958,21 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
       ],
       "scope": "FX snapshot timestamps are bounded to millisecond precision."
+    },
+    {
+      "file_id": "TEST-D1-LOCAL-MIGRATION-HARNESS",
+      "path": "scripts/test-d1-local.sh",
+      "git_blob_sha": "986986b834a6b5217bfdc273243719ce8fce909b",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L8",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#21-migration-execution-harness-and-ci-validation-contract"
+      ],
+      "scope": "Local-only isolated D1 migration replay, complete migration-ledger presence check, product/order currency precision smoke checks and no-remote safety guards."
     }
   ]
 }
