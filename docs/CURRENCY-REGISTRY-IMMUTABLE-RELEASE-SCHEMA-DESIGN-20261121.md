@@ -186,3 +186,8 @@ Regression tests are in `tests/currency-definition-candidate.test.ts`. This clos
 CircleCI now executes `scripts/test-currency-review-manifest-adapter.ts` immediately after generating and validating the actual pinned XML review manifest. This tests the real 178-definition manifest, including the 280 source-row reconciliation, against the typed candidate adapter. Unit fixtures additionally cover unassigned rows and malformed unassigned-row evidence. The adapter preserves source precision above four as a non-operational review fact and never emits an activation or purpose-eligibility decision.
 
 The adapter, integration command and regression suite passed CircleCI `ci/circleci: verify` on exact commit `737eca6ecf30e06907abe3787c74e01153946d98` at 2026-11-21T05:03:44Z. No registry database rows, schema, activation or product/order behavior changed.
+
+
+### Pinned-source manifest adapter verification — 2026-11-21
+
+The actual-manifest integration script now asserts the exact repository-relative artifact path, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, byte length 47,491 and publication date 2026-09-17 before accepting the candidate. CircleCI verify succeeded on exact commit `1098720135e9602f8ce4860e320b9999460af14c` at 2026-11-21T05:04:55Z.
