@@ -65,6 +65,16 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
     );
     expect(readDisplay.nodes.find((node) => node.node_id === "currency-release-read-display-gap").symbol)
       .toMatch(/aggregates group by currency and numeric digits/);
+    expect(readDisplay.nodes.find((node) => node.node_id === "customer-orders-currency-display")).toMatchObject({
+      kind: "ui_consumer",
+      file_id: "UI-CUSTOMER-ORDERS",
+      status: "consumer_verified",
+    });
+    expect(readDisplay.nodes.find((node) => node.node_id === "customer-orders-query-tests")).toMatchObject({
+      kind: "test_source",
+      file_id: "TEST-CUSTOMER-ORDER-QUERIES",
+      status: "partial_test_only",
+    });
     const fx = map.flows.find((flow) => flow.flow_id === "P0A-FX-REPORTING-CONVERSION");
     expect(fx.nodes.find((node) => node.node_id === "fx-source-order-precision")).toMatchObject({
       kind: "api_projection",
