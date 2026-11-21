@@ -1455,3 +1455,12 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - Parsed 280 country/territory entries, 277 currency-bearing rows, 178 distinct currency codes and 3 rows without currency codes. EGP is present as numeric 818 with minor-unit exponent 2.
 - This closes the local artifact-availability/inspection gap only. The file is user-supplied; no independently authenticated SIX response or official checksum has established byte identity or chain of custody. Dataset-specific reuse rights remain unconfirmed.
 - Updated `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md`, `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md`, and the core gap matrix. No production registry, seed, schema, precision behavior, product/order snapshot, FX, commission, financial record, or deployment changed. Keep release and integration blocked pending official-source authenticity/integrity and written rights clearance.
+
+
+## 34. Worker integration commission expectations aligned to the active policy (2026-11-21)
+
+- Refreshed `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md` so both the required fulfillment integration case and the stockout-routed fulfillment fixture assert **2.5% of gross sale value** and the **50/20/20/10** project / registration-referral tree / merchant transaction-referral / Association split.
+- Added an explicit current-policy invariant: the 2.5% policy applies from the first transaction after public launch; no completed pre-launch sales exist, so historical 1% delta receivables, buyer charges, project liabilities, restatement previews or financial corrections are not applicable.
+- Preserved the existing order, reserve, ledger and domain architecture. This is a test-plan/documentation correction only; it does not claim a source-code, migration, Worker, D1, or CI change.
+- Documentation commit: `3901898097ddcd56506938296df9d342e154fa89`. Exact-head CI for the resulting documentation HEAD must be checked separately.
+- The active documentation branch's `commerce.functions.ts` does not expose the historical rate-restatement endpoints. The separate code branch still contains those exports in its source snapshot; do not merge or activate that branch until the cross-branch source/route audit confirms those procedures are excluded from the active architecture. No restatement API was enabled or invoked in this pass.
