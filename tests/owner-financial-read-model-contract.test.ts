@@ -21,7 +21,9 @@ describe("owner and TAHAWY financial read-model boundaries", () => {
     expect(read).toContain("JOIN commission_allocations a ON a.id=e.allocation_id");
     expect(read).toContain("JOIN orders o ON o.id=a.order_id");
     expect(read).toContain("CAST(e.amount_minor AS TEXT) AS amount_minor_text");
-    expect(read).toContain("aggregateBudgetSurplusMinorTotals(totalSourceRows.results ?? [])");
+    expect(read).toContain("aggregateBudgetSurplusMinorTotals(totalSourceRows)");
+    expect(read).toContain("LIMIT ? OFFSET ?");
+    expect(read).toContain("if (pageRows.length < totalPageSize) break;");
     expect(read).not.toContain("SUM(e.amount_minor)");
     expect(read).toContain("LIMIT 500");
     expect(read).toContain("amount_tahawy:string");
