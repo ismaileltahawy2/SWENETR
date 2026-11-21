@@ -97,7 +97,7 @@ def validate_document(document: Any) -> dict[str, Any]:
 
 
 def git_blob_sha1(raw: bytes) -> str:
-    header = f"blob {len(raw)}\\0".encode("ascii")
+    header = f"blob {len(raw)}\0".encode("ascii")
     return hashlib.sha1(header + raw).hexdigest()
 
 
