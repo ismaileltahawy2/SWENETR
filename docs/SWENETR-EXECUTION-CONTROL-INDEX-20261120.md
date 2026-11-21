@@ -1443,3 +1443,8 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - No HTTP response headers, status, byte length, ETag/Last-Modified, original XML bytes or SHA-256 were obtained. No artifact-integrity evidence is claimed.
 - Updated the currency registry plan, release-provenance gap and core gap matrix. No extracted text, mirror, or guessed checksum was substituted.
 - Registry migration/seed/activation remains blocked by two separate gates: official byte-preserving source capture and written dataset-specific reuse-rights clarification. No source-code, schema, currency release or financial record changed.
+## 32. Transaction Referral 0179 first-transition and direct-insert regression (2026-11-21)
+
+- Added a focused full-chain SQLite regression that removes only the overlapping 0156 guards in a disposable database and independently verifies that 0179 blocks both direct `reversed` insertion and the first `held → reversed` transition. The rejected insert creates no row; the held source remains unchanged.
+- Exact code/test SHA `3a04ef65f5fe55ad8af4a5e46fbaab78973e6496` passed CircleCI at 2026-11-21T04:07:12Z. Run: https://app.circleci.com/workflow/87bdc606-4c90-4241-b07c-60aa087e8bd6/job/6c81d927-1fad-4741-90da-b5d41bb7a52c
+- This closes a source-family guard regression gap only. Transaction Referral remains non-reversible in production pending its aggregate reward, route-role child, reserve/destination, authorization and exact readback compensation contract.
