@@ -1762,6 +1762,7 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added `getCanonicalProductIdentityDuplicateCaseHistory` and a UI panel exposing the append-only original candidate, all adjudications and all dispositions in chronological insertion order; each history ledger is capped at 100 and reports truncation. Endpoint is owner/active-reviewer-only and read-only.
 - Current server export count is now 48 on blob `ae1f5db444dae53c3c1492215d76ced159b36071`; 47/46/38 counts are dated snapshots.
 - History API/UI/test commits: `91fec1e2d9a367c6d1934dad52d66aa91dc12c33`, `20564ba7767643ad53bcc482aab3aa50059255d2`, `34a5615cf83860dd58e5f66cacf1f43fae7db05c`. Exact-HEAD CI pending.
+- The history endpoint returns the latest 100 adjudications and latest 100 dispositions per case, then displays each bounded window in chronological order; total counts and truncation remain explicit. The original candidate record is returned separately.
 
 - Exact-HEAD verification: CircleCI `ci/circleci: verify` success on PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`; PR remained open and GitHub reported mergeable=true at the check. This is CI evidence only, not deployment or hosted D1 acceptance.
 
