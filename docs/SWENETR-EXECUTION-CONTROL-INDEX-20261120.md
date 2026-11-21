@@ -842,3 +842,14 @@ Commits:
 - Master-plan current evidence pointer: `bb1197d560fe8d8c31099245c013b3fc8a79ac94`.
 
 No historical decisions or milestone dates were deleted or rewritten. No runtime, source, schema, financial or UI behavior was changed.
+
+
+## 69. Canonical identity review migration linkage scan — 2026-11-21
+
+Statically inspected migrations 0211–0227 and 0229–0234 on the current documentation branch and linked their schema objects to the 46-export source refresh. The migration sequence adds canonical identity lifecycle protection, duplicate candidate/adjudication/reviewer/disposition evidence, listing and stockout-route holds, duplicate financial impact/currency scoping, Association ledger evidence, reversal guards, product creation/update idempotency and merchant-only TAHAWY claim enforcement.
+
+The consolidated migration-to-endpoint/acceptance map is in Section 6 of `SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md`. The critical boundary remains: duplicate adjudication and disposition are evidence/process controls, not merge or financial correction commands. Confirmed/unresolved duplicate cases guard new listing/route/Association writes; historical product/order/financial facts are not rewritten by these migrations.
+
+- Matrix migration-linkage update: `2cda414278436213ad0ca5cae810872845863eee`.
+- Static SQL inspection only; no migration replay, local D1, hosted D1, or runtime test was performed.
+- No product merge, listing reassignment, financial backfill, reserve movement, payout, or deployment was performed.
