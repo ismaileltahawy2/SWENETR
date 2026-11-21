@@ -1711,6 +1711,8 @@ Source review identified that the recursive dependency-cycle predicate in migrat
 
 ## Current architecture and execution evidence pointer — 2026-11-21
 
+- `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` consolidates current owner-approved decisions, designed baselines requiring owner review, open decisions and superseded historical rules without replacing the underlying dated records.
+
 The full product vision and historical ledger in this Master Plan remain cumulative. For current implementation ordering and evidence, use:
 - `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md` for exact active documentation branch, PR/HEAD/CI snapshots, completed work and tested-versus-untested boundaries.
 - `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md` for the controlling Phase A–G dependency order.
