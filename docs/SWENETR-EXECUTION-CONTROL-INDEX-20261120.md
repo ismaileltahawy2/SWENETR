@@ -1569,3 +1569,10 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - This exact-head CI success verifies the code and configuration at SHA `d6a65...`. Subsequent documentation-only commits below are not yet CI-verified until the current HEAD receives its own status.
 - CI success does not prove a hosted/deployed D1 migration, production registry release, production currency activation, external deployment or public launch.
 - PR #77 remains open, draft and unmerged. No merge/deploy/activation was performed.
+
+
+## 58. Release-isolation regression and latest CI confirmation — 2026-11-21
+
+- Extended `tests/currency-definition-registry.test.ts` to prove that two verified EGP definitions with the same currency code and exponent but different immutable release IDs produce different `getVerifiedMoneyGroupKey` values.
+- Exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` reports `ci/circleci: verify = success` at 2026-11-21T04:48:22Z. This includes the validator + manifest generation, Python validator regression suite, Bun resolver/release-isolation tests, full Bun tests, lint, typecheck and configured local migration/build checks.
+- PR #77 remains open, draft and unmerged. No hosted D1 deployment, registry seed/activation, merge or public launch.
