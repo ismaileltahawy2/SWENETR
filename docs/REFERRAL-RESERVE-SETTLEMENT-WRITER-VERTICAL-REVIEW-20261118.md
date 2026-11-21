@@ -118,3 +118,14 @@ The source suite already includes stronger coverage than the initial checklist r
 - Test `refuses to commit a horizontal reward when its entitlement materialization trigger is absent` drops the AFTER INSERT materializer and proves settlement, reward, entitlement and reclassification rows all roll back.
 
 These cases are source-inspected but not executed. The remaining test-design question is whether a true parallel writer race across two different allocations sharing the same epoch needs a separate deterministic D1 concurrency test beyond the injected competing-commit interleaving and database cap trigger. Do not add a duplicate test until the D1 concurrency semantics are confirmed.
+
+
+## Owner-policy grain gate — vertical registration tree vs horizontal route (2026-11-21)
+
+**BLOCKED pending owner confirmation; do not treat the current per-route-merchant vertical split as an approved business rule.**
+
+The owner-approved distinction is that vertical referral is the registration/referral-code ancestry and horizontal referral is the actual merchant transaction route after stockout rerouting. The two are independent: horizontal route order must not change the vertical ancestry weights. The approved vertical geometric order is root-to-deepest `1:2:4:8…`, with one eligible merchant referrer per level; customers do not earn referral commission.
+
+The current implementation resolves registration ancestry for every merchant appearing in the route, then splits the 20% vertical pool equally across every active merchant ancestry path before applying geometric weights within each path. This means the vertical allocation can change when the horizontal route contains a different number of merchants. The code and its tests currently encode this per-route-merchant path grain, but the owner decision record does not explicitly authorize that coupling.
+
+Do not alter the financial writer or migration contract until the owner confirms the vertical subject/path grain. Candidate interpretation most consistent with route independence is the final executing merchant's own registration ancestry only, while all route participants remain exclusively in the horizontal transaction-referral evidence. This is a proposal for confirmation, not an implemented rule.
