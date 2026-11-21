@@ -226,6 +226,20 @@ WHEN NOT EXISTS (
     AND delegate_status.status='active'
     AND json_array_length(NEW.capability_ids_json)=(SELECT COUNT(DISTINCT value) FROM json_each(NEW.capability_ids_json))
     AND NOT EXISTS (
+      SELECT 1 FROM json_each(NEW.capability_ids_json) capability
+      WHERE capability.type<>'text' OR length(trim(capability.value))=0
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(NEW.resources_json) resource
+      WHERE json_type(resource.value)<>'object'
+         OR json_type(resource.value,'$.type')<>'text'
+         OR length(trim(json_extract(resource.value,'$.type')))=0
+         OR json_type(resource.value,'$.id')<>'text'
+         OR length(trim(json_extract(resource.value,'$.id')))=0
+         OR json_type(resource.value,'$.tenantId')<>'text'
+         OR length(trim(json_extract(resource.value,'$.tenantId')))=0
+    )
+    AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.resources_json) resource
       GROUP BY json_extract(resource.value,'$.type'),json_extract(resource.value,'$.id'),json_extract(resource.value,'$.tenantId')
       HAVING COUNT(*)>1
