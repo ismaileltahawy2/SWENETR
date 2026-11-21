@@ -169,3 +169,10 @@ Create-route and candidate-discovery guards now both require the last receiving 
 ### Final CI result for stockout lineage hardening — 2026-11-21
 
 CircleCI combined status is **success** for code/test SHA `66da8f321da098bd29c44b990bed93a0c264ef2ad`; PR #77 was open and mergeable at that check. An earlier attempt failed, then subsequent runs succeeded. Hosted D1 and browser acceptance remain unverified.
+
+
+### Database constraint conflict in stockout restock-epoch renewal — 2026-11-21
+
+A cross-layer inspection found that application preflight is epoch-scoped but legacy database write guards remain global. Migration 0108 retains UNIQUE(original_product_id, attempt_no); 0109 counts all historical attempts and globally forbids receiver reuse; 0147 globally restricts each product to one route chain. Migrations 0173–0174 add epoch snapshots and per-beneficiary entitlement caps but do not replace those global constraints. Thus a post-restock attempt can appear eligible in the API while D1 rejects the write. This is an unresolved implementation gap, not a verified runtime failure: hosted D1 replay has not been performed.
+
+Evidence: API blob acf25cc3d7aa6186d7aa1574d55b2f0f3426a91c; migrations 0108 28d2269a9e87a42cb5f46a650054216fddedaff8, 0109 3e26154e77bf21da03765bcef29db3895808a55a, 0147 8522fb9161f5966833c9e1af15a8a6e5f81e7cdd, 0173 97365bb4241bd0cfaec996c8ef624900fd49a5d7, and 0174 b063208608067a0a0b2c1a6334e7cff4903f7f95. Required next step: design a forward-only, history-preserving migration that aligns route-attempt uniqueness, sequential guards, receiver reuse and chain-product exclusivity with the restock-epoch policy, then add migration-chain SQLite regressions. No source/schema change or runtime verification is claimed.
