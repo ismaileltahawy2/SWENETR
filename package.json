@@ -26,7 +26,8 @@
     "test:currency-precision-runtime": "bun scripts/check-currency-precision-runtime.mjs",
     "probe:cbe:worker": "bun scripts/check-cbe-worker-access.mjs",
     "compare:currency-precision": "bun scripts/compare-currency-precision.mjs",
-    "test:d1:interrupted": "bash scripts/test-d1-interrupted-migration.sh"
+    "test:d1:interrupted": "bash scripts/test-d1-interrupted-migration.sh",
+    "test:d1:backup-restore": "bash scripts/test-d1-backup-restore.sh"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
