@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseCurrencyDefinitionReviewCandidate } from "../src/lib/commerce/currency-definition-candidate";
 
 const manifestPath = process.argv[2];
-if (!manifestPath) {
-  throw new Error("usage: bun scripts/test-currency-review-manifest-adapter.ts <manifest.json>");
+const candidateOutputPath = process.argv[3];
+if (!manifestPath || !candidateOutputPath) {
+  throw new Error("usage: bun scripts/test-currency-review-manifest-adapter.ts <manifest.json> <candidate-output.json>");
 }
 
 const raw = await readFile(manifestPath, "utf8");
@@ -35,6 +36,10 @@ if (candidate.definitions.length !== candidate.distinctCurrencyCodeCount) {
 if (candidate.definitions.some((definition) => definition.candidateForOwnerReview && definition.sourceMinorDigits === null)) {
   throw new Error("review candidate unexpectedly has unknown minor-unit precision");
 }
+
+const outputDirectory = candidateOutputPath.slice(0, candidateOutputPath.lastIndexOf("/"));
+if (outputDirectory) await mkdir(outputDirectory, { recursive: true });
+await writeFile(candidateOutputPath, JSON.stringify(candidate, null, 2) + "\n", "utf8");
 
 console.log(JSON.stringify({
   status: "review_candidate_adapter_verified",
