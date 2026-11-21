@@ -7631,8 +7631,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Acceptance retries now return idempotent success only when the order is still accepted and an `accepted` event for that same order and merchant is persisted.
 - [x] Cancellation retries now return idempotent success only when the order is cancelled and a `cancelled` event for that same order and merchant is persisted.
-- [x] Replay checks are read-only and run only after the guarded transition reports zero changed rows; they do not repeat stock restoration, order events, commission allocation, or route writes.
+- [x] Replay checks are read-only: first inspect for an already-committed actor-bound event; if absent, attempt the atomic transition; after a competing-batch failure, recheck for a same-actor commit. They do not repeat stock restoration, order events, commission allocation, or route writes.
 - [x] Added focused tests for matching actor identity, mismatched actor identity, and the successful first-transition path.
+- [x] Added focused tests for pre-existing replay, wrong actor, first-attempt transition, and a competing request that commits during the batch.
 - [ ] Run focused Bun test, full Bun suite, and exact-head CircleCI; runtime acceptance remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No migration, order row, inventory, commission ledger, reserve, wallet, or production database was changed.
-- **Code/test commits:** `5cc26e51c811d276c42084b549c9a37cec149cb6`, `9a71e4a44c7d918fd5e9e896b689aae81a735f2d`, `c7f01da19d3d089ff51a3b69c59a71e4717646bf`, `2f20d49d1e65b7523269b1a9e203d3d4bc5edf5e`.
+- **Code/test commits:** `5cc26e51c811d276c42084b549c9a37cec149cb6`, `9a71e4a44c7d918fd5e9e896b689aae81a735f2d`, `c7f01da19d3d089ff51a3b69c59a71e4717646bf`, `2f20d49d1e65b7523269b1a9e203d3d4bc5edf5e`, `ac3e3eb42aa437cc7b575710e0cb8ed18e56f21f`, `bfd5b9988ab40d48a529a739a1af080982d54a6f`, and `df57fd2eb5500609d4a9cac8067e48c1628ab6fb`.
