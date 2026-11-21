@@ -2,6 +2,10 @@
 
 **Purpose:** Give the owner a reproducible view of real progress without overstating implementation, test coverage or production readiness. Update this report daily and retain dated reports in this file or append a dated snapshot below.
 
+
+
+> **Current commission policy supersession — 2026-11-21:** Any 1% references in the dated progress entries below record historical implementation/test snapshots only. They are not current policy or instructions for future transactions. The active rate is 2.5% of gross sale value with the approved 50/20/20/10 split, applied only when SWENETR is explicitly launched and qualifying transactions begin. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement is due. No pre-launch commission, reserve, receivable, buyer price difference, or project charge may be created. Do not rewrite historical progress entries; use the current Master Project Plan and Commission Policy as controlling instructions.
+
 ## Reporting rules
 
 - Report the date/time, active branch, latest commit, and observed CI result.
