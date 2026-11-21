@@ -913,6 +913,7 @@ VALUES
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
+  const associationLedgerEvidenceId = findRpcId("getCanonicalIdentityAssociationLedgerEvidence");
   const tahawyAggregationStatusId = findRpcId("getMyTahawyAggregationLedgerStatus");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
@@ -2486,6 +2487,62 @@ VALUES
     throw new Error("Non-empty legacy TAHAWY book did not fail closed over Worker RPC pending currency-definition provenance: " +
       nonEmptyMerchantTahawyStatus.body.slice(0, 1200));
   }
+
+  const associationEvidenceCandidateId = "rpc-worker-association-evidence-candidate";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES ('" +
+    associationEvidenceCandidateId + "','rpc-canonical-association','rpc-canonical-association-remainder','rpc-customer-a','Disposable Worker integration fixture for Association evidence access and candidate membership checks.');"]);
+  const associationEvidenceRequest = {
+    candidateId: associationEvidenceCandidateId,
+    canonicalProductId: "rpc-canonical-association",
+  };
+  const unauthenticatedAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    data: associationEvidenceRequest,
+  });
+  if (unauthenticatedAssociationEvidence.response.status >= 500 ||
+      unauthenticatedAssociationEvidence.okValue?.s !== 3) {
+    throw new Error("Unauthenticated Association evidence read was not denied: " +
+      unauthenticatedAssociationEvidence.body.slice(0, 1000));
+  }
+  const ordinaryMerchantAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+    data: associationEvidenceRequest,
+  });
+  if (ordinaryMerchantAssociationEvidence.response.status >= 500 ||
+      ordinaryMerchantAssociationEvidence.okValue?.s !== 3 ||
+      !ordinaryMerchantAssociationEvidence.body.includes("المراجعين المفوضين فقط")) {
+    throw new Error("Non-reviewer merchant crossed the Association evidence boundary: " +
+      ordinaryMerchantAssociationEvidence.body.slice(0, 1000));
+  }
+  const nonMemberAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-admin-ai",
+    data: { ...associationEvidenceRequest, canonicalProductId: "rpc-canonical-stockout" },
+  });
+  if (nonMemberAssociationEvidence.response.status >= 500 ||
+      nonMemberAssociationEvidence.okValue?.s !== 3 ||
+      !nonMemberAssociationEvidence.body.includes("ليست طرفًا في بلاغ التكرار")) {
+    throw new Error("Association evidence endpoint accepted a canonical identity outside the candidate pair: " +
+      nonMemberAssociationEvidence.body.slice(0, 1000));
+  }
+  const configuredAdminAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-admin-ai",
+    data: associationEvidenceRequest,
+  });
+  if (configuredAdminAssociationEvidence.response.status >= 500 ||
+      configuredAdminAssociationEvidence.okValue?.s !== 2 ||
+      !configuredAdminAssociationEvidence.body.includes("piiExcluded") ||
+      !configuredAdminAssociationEvidence.body.includes("monetaryUnitsKeptSeparate") ||
+      !configuredAdminAssociationEvidence.body.includes("correctionLedgerIncluded")) {
+    throw new Error("Configured admin could not read the bounded, PII-excluded Association evidence DTO: " +
+      configuredAdminAssociationEvidence.body.slice(0, 1500));
+  }
+  const associationEvidenceRows = configuredAdminAssociationEvidence.body.match(/"rows":\\[/)?.[0];
+  if (!associationEvidenceRows || !configuredAdminAssociationEvidence.body.includes("live_pool_snapshot")) {
+    throw new Error("Association evidence RPC did not return the expected allocation-grain source rows: " +
+      configuredAdminAssociationEvidence.body.slice(0, 1500));
+  }
+  console.log("[http-rpc-security] Association evidence RPC enforced reviewer/admin access, candidate identity membership, and returned the PII-excluded, unit-separated allocation-grain evidence projection.");
+
   console.log("[http-rpc-security] TAHAWY status RPC denied unauthenticated reads, returned planning-only disabled flags for an empty owner book, and failed closed for a non-empty legacy book.");
 
   console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, idempotency conflicts, source amount snapshot, Budget Surplus isolation, immutable claim history, compensation-before-reversal, and premature cash-route denial.");
