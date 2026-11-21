@@ -60,7 +60,7 @@ Each completed transaction has one authoritative transaction currency: the legal
 
 The order records its merchant-listed unit price, quantity, subtotal, commission basis and currency. The commission allocation must match the order's original gross basis and currency. Later product price/currency changes apply only to new orders; they must not rewrite existing orders or their descendants.
 
-A historical order/allocation must retain the exact original sale basis and source evidence. Any approved retroactive commission delta is a separate adjustment, not a mutation of the source snapshot.
+Every order/allocation must retain its exact original sale basis and source evidence. Product price changes must not rewrite existing order snapshots. No retroactive commission delta is in scope because no sales have occurred.
 
 ## 5. Foreign-currency display conversion
 
