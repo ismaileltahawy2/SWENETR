@@ -1297,3 +1297,8 @@ No schema or application code was changed for this finding. Do not describe rest
 - Route creation/candidate-discovery contract tests verify root/source/receiver epoch persistence, current-epoch receiver participation checks, and conservative blocking for unknown legacy epochs.
 - Route ledger tests now prove source and receiving epoch snapshots are immutable after insertion.
 - Exact code/test SHA `d9b093c92f808d1c0d0695ffbceb0cc638d9b8ca`: CircleCI `ci/circleci: verify` **success**.
+
+
+### Final route epoch compatibility test pass — 2026-11-21
+- Tightened the legacy route/hop link error wording without weakening exact source/receiver epoch equality. Updated the compatibility test to satisfy the existing predecessor-notification prerequisite before testing a mismatched route/hop link.
+- Exact PR #77 code/test head `bc874aaae89910d9186a2bc86d42d7043a05392d`: CircleCI `ci/circleci: verify` **success**, including the complete `bun run test` suite and local D1 migration smoke test.
