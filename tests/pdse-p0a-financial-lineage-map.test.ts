@@ -59,6 +59,23 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       file_id: "MIG-TAHAWY-PRECISION-SNAPSHOT",
     });
     expect(tahawy.limitations.join(" ")).toMatch(/release ID|definition release/i);
+
+    const readDisplay = map.flows.find((flow) =>
+      flow.flow_id === "P0A-CURRENCY-PRECISION-READ-DISPLAY"
+    );
+    expect(readDisplay.nodes.find((node) => node.node_id === "currency-release-read-display-gap").symbol)
+      .toMatch(/aggregates group by currency and numeric digits/);
+    const fx = map.flows.find((flow) => flow.flow_id === "P0A-FX-REPORTING-CONVERSION");
+    expect(fx.nodes.find((node) => node.node_id === "fx-source-order-precision")).toMatchObject({
+      kind: "api_projection",
+      file_id: "SRC-COMMERCE-API",
+    });
+    expect(fx.nodes.find((node) => node.node_id === "fx-target-runtime-precision")).toMatchObject({
+      kind: "pure_validator",
+      file_id: "SRC-CURRENCY-MINOR-UNITS",
+    });
+    expect(fx.nodes.find((node) => node.node_id === "fx-ui-gap").symbol)
+      .toMatch(/no verified rendered storefront/);
   });
 
 
