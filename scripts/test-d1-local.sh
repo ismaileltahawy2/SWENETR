@@ -320,6 +320,8 @@ done
 for TRIGGER in \
   trg_stockout_route_chain_verified_insert \
   trg_stockout_route_chain_product_not_already_routed \
+  trg_stockout_route_hop_restock_epoch_valid \
+  trg_stockout_route_legacy_restock_epoch_valid \
   trg_stockout_route_hop_receiver_restock_epoch_valid \
   trg_stockout_route_hop_root_epoch_matches_chain \
   trg_stockout_route_hop_product_chain_exclusive \
