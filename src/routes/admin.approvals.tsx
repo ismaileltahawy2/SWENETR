@@ -73,6 +73,7 @@ function AdminAiApprovalsPage() {
             <p className="sw-overline">SWENETR / AI GOVERNANCE</p>
             <h1 style={{ margin: "8px 0" }}>مراجعة موافقات الذكاء الاصطناعي</h1>
             <a href="/admin/ai-tasks">فتح مركز جميع المهام</a>
+            <a href="/admin/product-identity-review">مراجعة هوية المنتجات</a>
             <p style={{ opacity: 0.75, margin: 0 }}>مراجعة بشرية مستقلة لمقترح إجراء محدد، بعد عرض الحمولة وبصمتها المحفوظتين.</p>
           </div>
           <button type="button" className="sw-nav-cta" onClick={() => void refresh()} disabled={loading}>
