@@ -18,6 +18,11 @@ export function formatMinorCurrency(
   if (!/^[A-Z]{3}$/.test(currency)) return null;
 
   try {
+    // Positive minor-unit amounts can be rendered exactly through the BigInt
+    // formatter; dividing a large safe integer by 10^digits can still lose cents.
+    if (amountMinor >= 0) {
+      return formatMinorCurrencyExact(String(amountMinor), currency, minorDigits, locale);
+    }
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
