@@ -258,6 +258,72 @@ function markRouteNotified(db: Database, routeId: string) {
 }
 
 
+
+test("durable merchant restock events enforce stock snapshots, epoch sequencing and append-only history", () => {
+  const db = createDatabase();
+  try {
+    const insertEvent = (values: {
+      id: string; productId?: string; merchantId?: string; actorId?: string;
+      previousStock: number; quantity: number; resultingStock: number;
+      kind: string; epoch: number; key: string;
+    }) => db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES (?,?,?,?, 'canonical-1', ?,?,?,?,?,?)
+    `).run(
+      values.id, values.productId ?? "origin-product",
+      values.merchantId ?? "merchant-a", values.actorId ?? "merchant-a",
+      values.previousStock, values.quantity, values.resultingStock,
+      values.kind, values.epoch, values.key,
+    );
+
+    expect(() => insertEvent({
+      id:"wrong-actor", actorId:"merchant-b", previousStock:0, quantity:5,
+      resultingStock:5, kind:"restock_epoch_started", epoch:1, key:"wrong-actor-key",
+    })).toThrow(/inventory replenishment must match current merchant-owned product stock and next restock epoch/);
+
+    expect(() => insertEvent({
+      id:"wrong-stock-snapshot", previousStock:1, quantity:5,
+      resultingStock:6, kind:"inventory_replenished", epoch:0, key:"wrong-stock-key",
+    })).toThrow(/inventory replenishment must match current merchant-owned product stock and next restock epoch/);
+
+    expect(() => insertEvent({
+      id:"wrong-epoch", previousStock:0, quantity:5,
+      resultingStock:5, kind:"restock_epoch_started", epoch:2, key:"wrong-epoch-key",
+    })).toThrow(/inventory replenishment must match current merchant-owned product stock and next restock epoch/);
+
+    insertEvent({
+      id:"restock-epoch-one", previousStock:0, quantity:5,
+      resultingStock:5, kind:"restock_epoch_started", epoch:1, key:"restock-epoch-one-key",
+    });
+    expect(db.query("SELECT stock FROM products WHERE id='origin-product'").get())
+      .toEqual({stock:5});
+
+    insertEvent({
+      id:"same-epoch-replenishment", previousStock:5, quantity:3,
+      resultingStock:8, kind:"inventory_replenished", epoch:1, key:"same-epoch-key",
+    });
+    expect(db.query("SELECT stock FROM products WHERE id='origin-product'").get())
+      .toEqual({stock:8});
+
+    expect(() => insertEvent({
+      id:"stale-stock-snapshot", previousStock:5, quantity:2,
+      resultingStock:7, kind:"inventory_replenished", epoch:1, key:"stale-stock-key",
+    })).toThrow(/inventory replenishment must match current merchant-owned product stock and next restock epoch/);
+
+    expect(() => db.query(
+      "UPDATE product_inventory_restock_events SET quantity_added=4 WHERE id='restock-epoch-one'",
+    ).run()).toThrow(/inventory replenishment events are immutable/);
+    expect(() => db.query(
+      "DELETE FROM product_inventory_restock_events WHERE id='restock-epoch-one'",
+    ).run()).toThrow(/inventory replenishment events are append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+
 test("new route rows must snapshot the current durable restock epoch", () => {
   const db = createDatabase();
   try {
