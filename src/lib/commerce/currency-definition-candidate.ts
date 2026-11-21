@@ -157,8 +157,10 @@ function parseDefinition(value: unknown, index: number): CurrencyDefinitionRevie
   ) {
     throw new TypeError(label + ".source country names must be unique and sorted");
   }
-  if (candidateForOwnerReview && (sourceMinorDigits === null || numericCode === null)) {
-    throw new TypeError(label + ".review candidate requires numeric code and known minor-unit exponent");
+  if (candidateForOwnerReview && (
+    sourceMinorDigits === null || sourceMinorDigits > 4 || numericCode === null
+  )) {
+    throw new TypeError(label + ".review candidate requires numeric code and supported known minor-unit exponent");
   }
   if (
     (sourceClassification === "precision_not_applicable" || sourceClassification === "precision_missing") &&
@@ -219,8 +221,13 @@ export function parseCurrencyDefinitionReviewCandidate(
   ], "manifest.source");
   if (source.registry_key !== "ISO4217_LIST_ONE") throw new TypeError("unsupported currency source registry");
   const artifactPath = nonEmptyString(source.artifact_path, "manifest.source.artifact_path");
-  if (artifactPath.startsWith("/") || artifactPath.split("/").includes("..")) {
-    throw new TypeError("manifest source artifact path must be repository-relative");
+  const artifactPathSegments = artifactPath.split("/");
+  if (
+    artifactPath.startsWith("/") ||
+    artifactPath.includes("\\\\") ||
+    artifactPathSegments.some((segment) => segment === "" || segment === "." || segment === "..")
+  ) {
+    throw new TypeError("manifest source artifact path must be repository-relative and canonical");
   }
   const artifactSha256 = source.artifact_sha256;
   if (typeof artifactSha256 !== "string" || !/^[a-f0-9]{64}$/.test(artifactSha256)) {
@@ -240,6 +247,41 @@ export function parseCurrencyDefinitionReviewCandidate(
   );
   if (!Array.isArray(manifest.unassigned_country_rows)) {
     throw new TypeError("manifest.unassigned_country_rows must be an array");
+  }
+  const unassignedRowNumbers = new Set<number>();
+  for (const [index, value] of manifest.unassigned_country_rows.entries()) {
+    const label = "unassigned_country_rows[" + index + "]";
+    const row = record(value, label);
+    exactKeys(row, [
+      "row",
+      "country_or_territory",
+      "currency_name",
+      "currency_code",
+      "numeric_code",
+      "minor_units",
+      "is_fund",
+      "candidate_for_review",
+      "exclusion_reason",
+    ], label);
+    const rowNumber = positiveInteger(row.row, label + ".row");
+    if (rowNumber > rowCount || unassignedRowNumbers.has(rowNumber)) {
+      throw new TypeError(label + ".row is outside the source or duplicated");
+    }
+    unassignedRowNumbers.add(rowNumber);
+    nonEmptyString(row.country_or_territory, label + ".country_or_territory");
+    if (row.currency_name !== null && typeof row.currency_name !== "string") {
+      throw new TypeError(label + ".currency_name must be a string or null");
+    }
+    if (row.currency_code !== null || row.numeric_code !== null) {
+      throw new TypeError(label + " must not contain an assigned currency or numeric code");
+    }
+    if (row.minor_units !== null && typeof row.minor_units !== "string") {
+      throw new TypeError(label + ".minor_units must be a source string or null");
+    }
+    if (typeof row.is_fund !== "boolean" || row.candidate_for_review !== false) {
+      throw new TypeError(label + " has an invalid source classification");
+    }
+    nonEmptyString(row.exclusion_reason, label + ".exclusion_reason");
   }
   if (!Array.isArray(manifest.currency_definitions) || manifest.currency_definitions.length === 0) {
     throw new TypeError("manifest.currency_definitions must be a non-empty array");
