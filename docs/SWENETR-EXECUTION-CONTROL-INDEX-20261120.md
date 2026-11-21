@@ -1371,3 +1371,12 @@ The branch received documentation-only updates to the direct SQL/delegated write
 - This is a source-linked SQLite regression, not a full Worker handler integration or deployed D1 acceptance. No application source, schema, migration or UI behavior was changed.
 - Exact documentation/test branch HEAD before this index update: 370789342e1a56174fedd05623c313e347ec76d4; CircleCI ci/circleci: verify was pending on the latest check at time of recording. An earlier status observation was failure, then a newer status for the same SHA returned pending; final result must be rechecked against the final HEAD.
 - Next work: run the new regression and existing full-chain notification migration tests in CI; complete public stockout-route options and remaining AI DTO purpose/tenant mapping. Keep the separate currency-definition release gate blocked pending written rights clarification and official byte-preserving artifact capture.
+
+## 21. Direct stockout route-ID epoch revalidation correction (2026-11-21)
+
+- Found a mismatch between two read paths: public stockout route options required null-safe equality for both source and receiving restock epochs between route and linked hop, but direct route-ID revalidation did not.
+- Corrected src/lib/commerce/stockout-route-queries.ts by adding both exact null-safe predicates to findValidStockoutRouteIntent. This preserves the existing route/order architecture and fails closed for stale or unknown legacy route/hop pairs.
+- Added tests/stockout-route-queries.test.ts regression at commit a60609e8d0cf468e3016f37a36b4698df582a535. It independently checks source epoch mismatch, NULL receiving epoch mismatch, and nonmatching receiving epoch. No migration/schema change.
+- Source fix commit: f8cc0264310f8702a0674783b86810ab4f0e8dc1. Documentation crosswalk: direct-SQL writer map §7.8 and core gap matrix G-05.
+- No local Bun execution was available in the working environment. CircleCI ci/circleci: verify is pending on exact pre-index SHA da588e9eda2f6a878618c43f537cb1be48359589; recheck the final HEAD after this index commit. No hosted D1, merge, or deployment.
+- Next priority: complete public stockout-route consumer and remaining AI operations DTO purpose/tenant mapping, then run the exact-head CI and supported local/Worker-D1 verification. The currency-definition rights/source gate remains blocked and separate.
