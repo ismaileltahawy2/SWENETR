@@ -8,6 +8,13 @@ import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
 import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-display-price";
+import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
+
+/** Public, cache-disabled read of the protected commission launch switch. */
+export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "private, no-store");
+  return { enabled: isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED) };
+});
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 
