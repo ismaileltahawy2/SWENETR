@@ -231,12 +231,12 @@ WHEN NOT EXISTS (
     )
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.resources_json) resource
-      WHERE json_type(resource.value)<>'object'
-         OR json_type(resource.value,'$.type')<>'text'
+      WHERE json_type(resource.value) IS NOT 'object'
+         OR json_type(resource.value,'$.type') IS NOT 'text'
          OR length(trim(json_extract(resource.value,'$.type')))=0
-         OR json_type(resource.value,'$.id')<>'text'
+         OR json_type(resource.value,'$.id') IS NOT 'text'
          OR length(trim(json_extract(resource.value,'$.id')))=0
-         OR json_type(resource.value,'$.tenantId')<>'text'
+         OR json_type(resource.value,'$.tenantId') IS NOT 'text'
          OR length(trim(json_extract(resource.value,'$.tenantId')))=0
     )
     AND NOT EXISTS (
