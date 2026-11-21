@@ -1952,3 +1952,10 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - **Architecture records:** updated the vertical writer review, execution-control index, Master Plan and PR #77 description. No migration/schema change was required by this allocation-grain decision.
 - **Verification:** tests are authored but not yet executed locally. CircleCI had not reported a status for the latest test commit when checked; subsequent documentation commits also require exact-head status recheck. Do not claim CI success until the exact final PR head is checked. No local Bun, hosted/production D1, payout, reserve release, production write, merge or deployment is claimed.
 - **Hours:** no reliable elapsed-hours measurement is available; no increment is added to the historical 312-hour baseline.
+
+
+### Exact-head CI result — vertical referral allocation update (2026-11-21)
+
+- Supersedes the pending-status note in the preceding vertical-referral checkpoint: exact PR #77 head `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`.
+- The CircleCI config at that exact ref includes the complete `bun run test` suite (no selective skipping), `bun run test:d1:local`, lint, typecheck, UI contract checks and production build. The approved planner/writer changes and their regression tests are included in that exact commit.
+- No local Bun run is claimed. CI's local D1 emulator does not establish hosted/production D1 acceptance. No migration, production financial write, reserve release, payout, merge or deployment occurred.
