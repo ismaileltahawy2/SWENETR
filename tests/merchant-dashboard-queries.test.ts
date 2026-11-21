@@ -129,12 +129,22 @@ function createMerchantDashboardSqliteFixture() {
   sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("product-3", "merchant-1", "Deleted Duplicate Listing", "description", "category",
       1000, "EGP", 2, 0, "paused", "2026-11-13 07:00:00", "canonical-1", "2026-11-14 00:00:00");
+  sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("product-unlinked-a", "merchant-1", "Unlinked Listing A", "description", "category",
+      1000, "EGP", 2, 0, "active", "2026-11-13 08:05:00", null, null);
+  sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("product-unlinked-b", "merchant-1", "Unlinked Listing B", "description", "category",
+      1000, "EGP", 2, 0, "active", "2026-11-13 08:04:00", null, null);
   sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
     .run("restock-1", "product-1", "merchant-1", "canonical-1", "restock_epoch_started", 1, "2026-11-13 08:10:00");
   sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
     .run("restock-2", "product-3", "merchant-1", "canonical-1", "inventory_replenished", 2, "2026-11-13 08:20:00");
   sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
     .run("restock-foreign", "product-2", "merchant-2", "canonical-1", "restock_epoch_started", 9, "2026-11-13 08:30:00");
+  sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
+    .run("restock-unlinked-a", "product-unlinked-a", "merchant-1", null, "restock_epoch_started", 1, "2026-11-13 08:40:00");
+  sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
+    .run("restock-unlinked-b", "product-unlinked-b", "merchant-1", null, "restock_epoch_started", 4, "2026-11-13 08:50:00");
   sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("order-1", "product-1", "merchant-1", "Customer One", "private-phone",
       "private-address", 2, 15000, 30000, "EGP", 2, "fulfilled",
@@ -171,8 +181,11 @@ test("SQLite merchant dashboard executes owner-scoped product, order and currenc
   const { sqlite, adapter } = createMerchantDashboardSqliteFixture();
   try {
     const result = await getMerchantDashboardReadModel(adapter, "merchant-1");
-    expect(result.products).toHaveLength(1);
-    expect(result.products[0]).toMatchObject({
+    expect(result.products).toHaveLength(3);
+    const canonicalListing = result.products.find((product) => product.id === "product-1");
+    const unlinkedListingA = result.products.find((product) => product.id === "product-unlinked-a");
+    const unlinkedListingB = result.products.find((product) => product.id === "product-unlinked-b");
+    expect(canonicalListing).toMatchObject({
       id: "product-1",
       owner_id: "merchant-1",
       currency_minor_digits: 2,
@@ -182,6 +195,16 @@ test("SQLite merchant dashboard executes owner-scoped product, order and currenc
       latest_restock_epoch: 2,
       latest_restock_event_kind: "inventory_replenished",
       latest_restock_at: "2026-11-13 08:20:00",
+    });
+    expect(unlinkedListingA).toMatchObject({
+      latest_restock_epoch: 1,
+      latest_restock_event_kind: "restock_epoch_started",
+      latest_restock_at: "2026-11-13 08:40:00",
+    });
+    expect(unlinkedListingB).toMatchObject({
+      latest_restock_epoch: 4,
+      latest_restock_event_kind: "restock_epoch_started",
+      latest_restock_at: "2026-11-13 08:50:00",
     });
     expect(result.orders).toHaveLength(2);
     expect(result.orders.every((order) => order.merchant_id === "merchant-1")).toBe(true);
