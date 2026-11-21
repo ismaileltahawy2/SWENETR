@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "72b54f2b2936b36ba611f38104409348529e352c",
+  "source_revision": "9e92ad7250f106a4e1106b751761502054c10f6c",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -104,7 +104,9 @@
         "SRC-COMMERCE-API",
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-ORDER-PLACEMENT",
-        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE"
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "SRC-PUBLIC-CATALOG-QUERIES",
+        "SRC-MERCHANT-DASHBOARD-QUERIES"
       ],
       "limitations": [
         "Product/order/stock handlers are present in the API module; this index does not prove every commerce writer or invariant."
@@ -128,7 +130,8 @@
         "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
         "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
         "MIG-0170-FX-TIMESTAMP-PRECISION",
-        "TEST-D1-LOCAL-MIGRATION-HARNESS"
+        "TEST-D1-LOCAL-MIGRATION-HARNESS",
+        "SRC-CURRENCY-FORMATTER"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -238,7 +241,9 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "TEST-MERCHANT-DASHBOARD",
-        "TEST-BUDGET-SURPLUS"
+        "TEST-BUDGET-SURPLUS",
+        "SRC-PUBLIC-CATALOG-QUERIES",
+        "SRC-MERCHANT-DASHBOARD-QUERIES"
       ],
       "limitations": [
         "Selected API read handlers and tests are indexed; complete DTO/query/role-tenant/currency-release read-model coverage is not established."
@@ -251,7 +256,8 @@
       "source_file_ids": [
         "UI-STOREFRONT",
         "UI-MERCHANT-DASHBOARD",
-        "UI-OWNER-DEVELOPER"
+        "UI-OWNER-DEVELOPER",
+        "SRC-CURRENCY-FORMATTER"
       ],
       "limitations": [
         "These are inspected route consumers, not a complete route, component, localization, accessibility or design-token inventory."
@@ -973,6 +979,48 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#21-migration-execution-harness-and-ci-validation-contract"
       ],
       "scope": "Local-only isolated D1 migration replay, complete migration-ledger presence check, product/order currency precision smoke checks and no-remote safety guards."
+    },
+    {
+      "file_id": "SRC-CURRENCY-FORMATTER",
+      "path": "src/lib/commerce/format-minor-currency.ts",
+      "git_blob_sha": "f825cee31c64eb52e15fb176247d9753aeb0cc23",
+      "evidence_kind": "presentation_helper",
+      "layer_ids": [
+        "L3",
+        "L10"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Formats integer minor-unit amounts using the precision explicitly supplied by product/order/ledger read models; null/invalid precision returns no amount. Presentation only; not an authoritative currency registry or FX conversion."
+    },
+    {
+      "file_id": "SRC-PUBLIC-CATALOG-QUERIES",
+      "path": "src/lib/commerce/catalog-queries.ts",
+      "git_blob_sha": "8688f91b4997b5d88abb226c875ca7d9006f2998",
+      "evidence_kind": "read_model_query",
+      "layer_ids": [
+        "L2",
+        "L9"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Public catalog read query returns price_minor, currency and currency_minor_digits from active products for storefront display."
+    },
+    {
+      "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+      "path": "src/lib/commerce/merchant-dashboard-queries.ts",
+      "git_blob_sha": "116f4811ff3bb571b9f968ef886fc0f5c012cfe4",
+      "evidence_kind": "read_model_query",
+      "layer_ids": [
+        "L2",
+        "L9"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Merchant dashboard read model returns product/order currency precision snapshots and aggregates completed sales by currency plus precision using exact minor-unit accumulation."
     }
   ]
 }
