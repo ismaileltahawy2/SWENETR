@@ -80,7 +80,7 @@ export { placeOrder } from "./order.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
 export { getMyOrders, getMyOrderDetails } from "./customer-orders.functions";
 export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
-export { listProducts, createProduct, deleteMerchantProduct } from "./product.functions";
+export { listProducts, createProduct, deleteMerchantProduct, getCommissionLaunchStatus } from "./product.functions";
 export { listPublicStockoutRouteOptions, createStockoutReferral, startStockoutRouteJourney, appendStockoutRouteJourneyHop, listStockoutReferralCandidates, listMyStockoutReferrals } from "./route.functions";
 export { restockMerchantProduct } from "./inventory.functions";
 
