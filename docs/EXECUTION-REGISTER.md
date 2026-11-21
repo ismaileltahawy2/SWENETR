@@ -7689,3 +7689,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Migration inventory confirmed at **258 SQL migration files / 250 unique numeric prefixes**; repeated-prefix groups remain unchanged, with 0269 as the new final migration.
 - **Status:** CI VERIFIED for exact head. This establishes repository Bun and local Wrangler D1 test success only; no remote/production migration, restore, deployment, reserve release, or payout was performed.
 - **CircleCI job:** https://app.circleci.com/workflow/e43424b1-6325-4b0f-bdf5-7b5a9653bf64/job/c72d7119-9b06-431e-b253-5ab21623b7f1
+
+
+## 2026-11-21 — Deterministic interrupted-migration rollback unit rehearsal
+
+- [x] Added `tests/migration-rollback-rehearsal.test.ts`: inject a deterministic SQL failure after a table creation and populated insert; assert the migration transaction leaves no partial table/data and preserves the legacy parent row exactly.
+- [x] The test retries with a corrected forward-only migration, verifies exact text preservation for an arbitrary-precision amount, and requires `PRAGMA foreign_key_check` to return no rows.
+- [ ] Exact-head CI is pending. This is an isolated Bun SQLite helper-level rehearsal, not a Wrangler D1 migration interruption test, not a backup/restore rehearsal, and not a hosted/production recovery test.
+- **Status:** CODED / RUNTIME NOT VERIFIED.
