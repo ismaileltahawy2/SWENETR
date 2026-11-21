@@ -445,7 +445,7 @@ The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-A
 
 **Immediate unresolved P0s:** Higgsfield anonymous 401 access failure; source archive CDN exposure/removal; review for accidental secrets; staging/preview and database backup/migration/rollback planning; end-to-end auth/order/product/mobile acceptance. Do not switch production hosting or modify production data before those gates.
 
-**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; 1% gross-sale commission model (not profit), route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
+**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; **2.5% gross-sale commission model (not profit), effective from public launch and first transaction**, route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
 
 **Current CI definition:** install → UI contract → typecheck → automated tests → production build. A green result remains distinct from live-site acceptance.
 
@@ -491,7 +491,7 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 
 ## 18. Owner-approved feature — جمعية SWENETR Merchant Association Pool (2026-10-20)
 
-> **Current policy supersession (2026-11-12):** The 1% gross-sale commission and 50/40/10 split described in the historical bullets below are superseded. Current owner-approved policy is **2.5% of gross sale value**, split **50% project / 20% vertical referral tree / 20% transaction referral / 10% Association**. The buyer bears the commission separately from the merchant-listed price. The 2.5% policy was approved retroactively; however, historical ledger recalculation/compensating entries have **not** been executed and remain blocked pending a complete, reviewed, idempotent retroactive adjustment contract, source-time currency precision provenance, legal/accounting approval and explicit release authorization. Historical order snapshots remain immutable. Preserve the following 2026-10-20 text as a record of the former policy only; do not use its 1%/50-40-10 arithmetic for current calculations.
+> **Current policy supersession (2026-11-12):** The 1% gross-sale commission and 50/40/10 split described in the historical bullets below are superseded. Current owner-approved policy is **2.5% of gross sale value**, split **50% project / 20% vertical referral tree / 20% transaction referral / 10% Association**. The buyer bears the commission separately from the merchant-listed price. The owner clarified on 2026-11-21 that no sales or completed transactions have occurred. Accordingly, the 2.5% policy is prospective from public launch and applies from the first transaction; no retroactive ledger recalculation, buyer/project liability, compensating entry, or historical collection is required or authorized. Historical order snapshots remain immutable. Preserve the following 2026-10-20 text as a record of the former policy only; do not use its 1%/50-40-10 arithmetic for current calculations.
 
 
 - **Approved by owner at 2026-10-20 05:43:58 UTC.** Official split of the total 1% transaction commission: **50% SWENETR project / 40% valid referral-user share / 10% Merchant Association Pool**. This supersedes the previous 60/40 split for the commission policy going forward; it does not change the 1% gross-sale commission basis.
@@ -683,7 +683,7 @@ This section orders implementation by dependency and risk. It does not claim pla
 
 ### Layer 0 — Source of truth and invariant preservation (P0)
 1. Keep the master plan, execution register, error triage, and dated decision records aligned; retain older records as history while explicitly marking superseded rules.
-2. Preserve immutable historical order/commission source facts and the 2026-10-01 project milestone. The retroactive 2.5% policy applies to eligible historical transactions, but original rows are never rewritten; any approved correction must be a separately linked, append-only adjustment.
+2. Preserve immutable historical order/commission source facts and the 2026-10-01 project milestone. The 2.5% policy applies from public launch to the first and all subsequent eligible transactions. No historical sales exist to correct; do not create retrospective adjustments or liabilities.
 3. Keep CI results tied to exact commit SHAs; a pending check is not a pass and unit tests are not production acceptance.
 
 ### Layer 1 — Financial primitives and immutable source entitlements (P0)
@@ -733,7 +733,7 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 1. **P0 — Governance/source-of-truth reconciliation:** reconcile the root `AGENTS.md` website-template instructions with the SWENETR commerce architecture; preserve the file until its intended scope is resolved rather than silently rewriting it. Align stale policy references and outdated work queues while preserving historical records.
 2. **P0 — Baseline and migration integrity:** verify exact branch head/CI status, migration ordering, immutable snapshots and local-only migration chain; do not claim an unknown CI failure cause.
 3. **P0 — Server security and transaction correctness:** authenticated Worker/RPC access, owner/tenant authorization, session/origin/CSRF protections, idempotency, concurrency, atomic rollback and order terminal states.
-4. **P1 — Financial invariants:** merchant-listed-price basis, retroactive 2.5% gross commission policy and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
+4. **P1 — Financial invariants:** 2.5% gross-sale commission effective from public launch and current 50/20/20/10 split, merchant-listed-price basis, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates. No retroactive correction is required because no sales have occurred.
 5. **P1 — Local Worker/D1 acceptance:** finish missing race, rollback, reversal-compensation, and wallet/ledger non-mutation assertions before closing the relevant foundation tasks.
 6. **P2 — Core commerce acceptance and operations:** product/order/stock workflows, privacy, reconciliation, backup/restore, support and legal/accounting gates.
 7. **P3 — Approved UI/Store OS modules:** only after stable contracts and tests; no UI may imply an unavailable integration is live.
@@ -803,7 +803,7 @@ The `packages/fnf` profile wallet/credits API is a separate FNF service billing 
 
 ## Commission policy supersession — 2026-11-12
 
-For current implementation, architecture, UI, reports, and new-order calculations, use only the 2.5% gross-sale commission and 50/20/20/10 allocation documented above and in the PDSE commission contracts. The dated 2026-10-20 1% / 50-40-10 material is retained solely as historical context. Retroactive approval is a policy decision, not proof that old rows have been rewritten: historical financial adjustment remains unimplemented and unauthorized for production execution until the separate retroactive adjustment acceptance and release gates pass.
+For current implementation, architecture, UI, reports, and order calculations, use only the 2.5% gross-sale commission and 50/20/20/10 allocation documented above. The dated 2026-10-20 1% / 50-40-10 material is retained solely as historical software/policy context. The owner confirms that no sales have occurred; apply 2.5% prospectively from public launch and do not create retroactive adjustments, buyer/project liabilities, or collections.
 
 
 ## 2026-11-12 — PDSE source-evidence and module-reachability stage
@@ -1270,7 +1270,7 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 
 ### Read-boundary architecture — stockout and financial analysis
 - Preserve distinct public route discovery, merchant route operations, order route snapshots and fulfillment evidence. A discovered route ID is never an authorization or stock reservation.
-- Keep retroactive commission analysis non-operative until scan completeness, currency release provenance, reviewed authority and append-only compensation are all established. See `SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md`.
+- Do not run retroactive commission analysis or build a historical adjustment workflow: the owner confirmed no sales have occurred and 2.5% applies from public launch. Preserve historical 1% schema/test artifacts only as non-operative compatibility evidence.
 
 
 ### Read-model payload discipline
@@ -1330,7 +1330,7 @@ The AI subsystem is an orchestration/read-projection/preparation/approval-eviden
 
 
 ### Commission policy versioning and retroactivity — 2026-11-14
-Current new allocations are 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts; historical 100bp/v1 rows are preserved unchanged. Treat retroactive project-policy adoption separately from adjustments to already persisted transactions: the latter require an approved reconciliation/compensation design and must not be implemented by rewriting historical facts. See `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
+Current and future allocations use 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts. The owner confirmed no sales have occurred; 2.5% applies from public launch beginning with the first transaction. Historical 100bp/v1 references survive only in immutable schema/test compatibility evidence and are not active procedures. No retroactive reconciliation, buyer/project liability, or financial adjustment is required or authorized.
 
 
 ### Bounded-context registry interpretation — 2026-11-14
@@ -1707,3 +1707,31 @@ Source review identified that the recursive dependency-cycle predicate in migrat
 
 
 - TypeScript execution-plan resource lookup now uses collision-safe tuple keys rather than `type:id` concatenation; regression covers a colon-containing identifier collision and expected-version mismatch. Source `32107bae`, test `37561412`. Bun test not run.
+
+
+## Current architecture and execution evidence pointer — 2026-11-21
+
+- `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` consolidates current owner-approved decisions, designed baselines requiring owner review, open decisions and superseded historical rules without replacing the underlying dated records.
+
+The full product vision and historical ledger in this Master Plan remain cumulative. For current implementation ordering and evidence, use:
+- `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md` for exact active documentation branch, PR/HEAD/CI snapshots, completed work and tested-versus-untested boundaries.
+- `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md` for the controlling Phase A–G dependency order.
+- `docs/SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md` for G-01 through G-11 source/contract/test/route closure evidence.
+- `docs/ARCHITECTURE-EXECUTION-ORDER.md` for the single ordered architecture queue.
+- `docs/EXECUTION-REGISTER.md` for cumulative work and evidence; `docs/ERROR-TRIAGE.md` for defect history and triage.
+
+The current queue remains Phase A/B closure followed by identity, product/inventory and order/route authority. The service-principal/delegation work is isolated experimental persistence, not a replacement for commerce-core priorities. Historical SHIPPED/DEPLOYED language elsewhere in this cumulative plan must be interpreted under the explicit current release gate at the top of this document; no public deployment or release is authorized without the owner's explicit command.
+
+
+## 2026-11-21 — Owner-approved vertical referral allocation rule
+
+**Owner decision — approved model 3.** The vertical registration-tree pool is divided in two stages: (1) split equally across the distinct source/referring merchants in the verified stockout route; (2) distribute each merchant's own slice only within that merchant's independently verified merchant-role registration ancestry, using root-to-leaf geometric weights 1:2:4:8… .
+
+The vertical participant cohort is independent of the horizontal three-entitlement reward cap. That cap continues to govern only horizontal transaction-referral rewards. The terminal receiving/executing merchant is excluded from the vertical cohort unless it independently sourced an earlier hop. For an ordinary fulfilled sale with no stockout route, the fulfilled seller is the sole vertical subject. A source merchant without active verified ancestry keeps its first-stage slice in referral Budget Surplus; the slice is not redistributed to another merchant's tree. Equal-split and geometric minor-unit remainders also go to Budget Surplus under their respective reasons. Customer ancestry and customer rewards remain excluded.
+
+Implementation is recorded in PR #77 on the isolated architecture control branch. The pure planner and writer cohort derivation have been updated, and deterministic regression cases have been authored. Exact-head CI is not yet confirmed; do not mark the tests as executed until the current commit's CircleCI result and relevant logs are inspected. No migration/schema change, reserve release, payout, commission-rate change, production write, merge or deployment is authorized by this decision.
+
+
+### 2026-11-21 — Vertical referral allocation exact-head verification follow-up
+
+The pending verification note in the owner-decision entry above is superseded for the reviewed checkpoint: PR #77 head `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`. The CircleCI configuration at that exact ref runs the complete Bun test suite without selective skipping, local D1 migration smoke tests, lint, typecheck, UI contract checks and production build. This validates the configured CI workflow for that exact commit; it does not establish hosted/production D1 acceptance, legal/payment approval, production payout, merge or deployment. No local Bun run is claimed.

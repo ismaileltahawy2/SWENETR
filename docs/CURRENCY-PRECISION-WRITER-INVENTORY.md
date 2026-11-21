@@ -1,8 +1,8 @@
 # Currency Precision — Writer Inventory (P0-A2)
 
 **Status:** IN PROGRESS — initial evidence inventory, not an exhaustive repository-wide proof  
-**Branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104`  
-**Checkpoint:** 2026-11-09  
+**Branch:** `docs/execution-control-index-20261120`  
+**Checkpoint:** 2026-11-21  
 **Purpose:** Identify financial writers and persisted precision context before designing a versioned currency registry. This document does not authorize conversion, payout, issuance, or settlement.
 
 ## Non-negotiable safeguards
@@ -1629,7 +1629,7 @@ Baseline: exact PR #72 head `882f3dc29cc29b7a119c4b6afabee9c5c4a58c32`. The recu
 
 ### Referral path contributions and transaction-referral roles
 
-- 0148 creates append-only `referral_tree_reward_path_contributions`. A single aggregate reward remains the financial destination; path rows preserve independent customer/merchant path lineage and are not additional payout destinations. Each contribution stores path kind, subject, beneficiary, child, depth, weight numerator, ordered edge/rule versions, path snapshot, idempotency, and amount. The settlement commit guard requires the contribution amounts to sum exactly to each aggregate reward and the aggregate path total to match the reward total.
+- 0148 initially creates append-only `referral_tree_reward_path_contributions` with path-level lineage. This is the historical schema-introduction record; migration 0153 later establishes customer-referral exclusion, and the current runtime path is merchant-only. Current path rows are not additional payout destinations: the settlement commit guard requires their amounts to sum exactly to each aggregate merchant reward.
 - The stored weight numerator is (2^{depth}), consistent with half-weight per lower level. The inspected SQL validates the stored depth/weight relationship and total amount conservation, but does not itself calculate the expected proportional minor-unit amount for every path from all path weights. Exact weighted apportionment therefore still needs writer-level implementation and dedicated deterministic tests.
 - 0149 replaces the settlement snapshot guard to accept both legacy route evidence and v2 order-specific sequential-chain evidence without backfilling legacy routes.
 - 0150 rebuilds `transaction_referral_rewards` to make the scalar `referred_to_merchant_id` nullable while preserving historical scalar values exactly. The documented target rule is the beneficiary's first direct outgoing receiver; a terminal receiver-only merchant has NULL. It also adds append-only `transaction_referral_reward_route_participants` records for every source/receiver role on every hop. These role rows explain one aggregate reward and are not additional monetary destinations; commit requires the exact complete role-evidence set and the target projection to match the immutable route snapshot.
@@ -1668,12 +1668,12 @@ Baseline: exact PR #72 head `546b8768783110a9d9d1fe280468d4f20335d7e8`. This is 
 
 ### Referral plan and settlement writer alignment
 
-- `src/lib/commerce/referral-settlement-plan.ts` implements the separate 20% registration-tree and 20% transaction-referral pools. The tree component is split equally between customer and merchant ancestry sides when both exist; if one side is absent, the remaining side receives the full tree component. Merchant ancestry chains are split equally, and each verified root-to-leaf chain uses geometric weights 1:2:4:8… with deterministic largest-remainder apportionment.
+- `src/lib/commerce/referral-settlement-plan.ts` implements the separate 20% registration-tree and 20% transaction-referral pools. The registration-tree pool is merchant-only: `customerTreeShareMinor` is always zero and `customerTreeRewards` is always empty. The full tree component is split equally across active verified merchant ancestry paths; each root-to-leaf merchant chain uses geometric weights 1:2:4:8… with deterministic largest-remainder apportionment. If no eligible merchant ancestry exists, the unassigned tree pool goes to Budget Surplus.
 - `src/lib/commerce/referral-distribution.ts` uses BigInt for weighted numerators and exact conservation. Transaction-referral beneficiaries are distinct verified original/receiving merchants and are split equally; indivisible minor-unit remainders are retained for Budget Surplus.
-- `src/lib/commerce/referral-tree-path-contributions.ts` materializes every independent customer/merchant path under one aggregate beneficiary reward, validates depth/weight, and checks path amount totals exactly equal the aggregate reward. The SQL commit guard also enforces path-to-aggregate equality. This resolves the prior uncertainty about whether the runtime calculates weighted path amounts: the planner does calculate them; SQL preserves and reconciles the resulting evidence.
+- `src/lib/commerce/referral-tree-path-contributions.ts` materializes independent merchant-only paths under one aggregate beneficiary reward (`pathKind: "merchant"`), validates depth/weight and snapshot membership, and checks path amount totals exactly equal the aggregate reward. The legacy schema-v2 customer ancestry slot must remain empty; the snapshot builder rejects customer registration ancestry. The SQL commit guard enforces path-to-aggregate equality.
 - `src/lib/commerce/transaction-referral-target.ts` resolves the direct next merchant from the first outgoing hop and returns NULL for a receiver-only/terminal merchant. It separately emits source/receiver role evidence per exact hop; these rows are explanatory evidence, not extra monetary destinations.
 - `src/lib/commerce/referral-settlement-writer.ts` builds the settlement from verified attribution, appends held reward/Surplus destinations and reclassification rows, writes actor audit evidence, commits in a D1 batch, and performs exact readback of header, destinations, path contributions, route roles, reserve balance, and totals. It accepts a server-authenticated merchant actor and does not perform payout or live-money movement.
-- Existing tests include planner distribution, path contribution materialization, transaction role/target behavior, SQLite migration guards, rollback/retry, and exact settlement readback. The full writer SQLite test currently exposes only a small set of end-to-end scenarios (unattributed reserve, rollback on audit failure, lost acknowledgement/readback, actor authorization); complete multi-path customer+merchant plus multi-hop route settlement coverage should be checked against the broader attribution/migration suites and expanded if gaps remain.
+- Existing tests explicitly assert zero customer-tree share/rewards, that customer ancestry cannot dilute the merchant-only pool, merchant-only multi-path contributions, transaction-referral merchant eligibility, and terminal executor exclusion. The full writer SQLite test still has a narrower set of end-to-end settlement scenarios (unattributed reserve, rollback on audit failure, lost acknowledgement/readback, actor authorization); complete multi-merchant-path plus multi-hop route settlement through the writer remains a separate coverage gap.
 
 ### Currency precision: confirmed live-code policy conflict
 
@@ -2052,7 +2052,7 @@ A focused static review of the current branch confirmed the following end-to-end
 
 - Fulfillment computes the current fee from the order's immutable `commission_basis_minor` using integer/BigInt arithmetic, calculates the fixed `50/20/20/10` component split, and writes the commission allocation with the order currency, split rule version, `commission_rate_basis_points`, and `commission_rate_version`. The same fulfillment batch writes component TAHAWY accruals and, when nonzero, a held referral reserve. The historical `1% / 50-40-10` helper remains explicitly deprecated compatibility logic; it must not be used to reinterpret current allocations.
 - Referral attribution is resolved from the held reserve and allocation/order relationship, checks the v2 split identifier, fulfilled order, reserve amount, and exact tree + transaction subcomponent conservation. It carries allocation ID, order ID, reserve ID, currency, minor amounts, ancestry and verified route evidence.
-- The settlement writer derives destinations server-side, materializes separate customer/merchant path evidence, excludes caller-supplied amounts/beneficiaries, and inserts settlement header, reclassifications, held rewards, Budget Surplus rows and actor audit in one D1 batch. It uses a deterministic allocation-derived key, retries through exact primary readback, and verifies the reserve balance is consumed into held destinations without issuing payout.
+- The settlement writer derives destinations server-side, materializes merchant-only path evidence, excludes customer ancestry and caller-supplied amounts/beneficiaries, and inserts the settlement header, reclassifications, held rewards, Budget Surplus rows and actor audit in one D1 batch. It uses a deterministic allocation-derived key, retries through exact primary readback, and verifies the reserve balance is consumed into held destinations without issuing payout.
 - The settlement header and all monetary destination rows persist currency code and minor amount. Path snapshots and attribution snapshots also retain currency code. Existing exact readback compares the expected destination rows, idempotency identities, audit and reserve balances.
 
 ### Confirmed precision-provenance gap
@@ -3303,3 +3303,294 @@ This closes the file-format, parseability, metadata, EGP row, and content-invent
 Current branch source reconciliation: 0184 persists and freezes product/order precision; 0183 adds source-time precision to Association and Referral Tree reward families; 0181/0182 enforce exact paired/source precision on TAHAWY claims. Fulfillment writes the Association minor-unit and TAHAWY reward exponent from the exact order; the Referral Tree settlement writer writes its exponent from the order reached through the allocation. However, none of these source-time precision fields carries the canonical `currency_definition_release_id`. The TAHAWY claim book and its reversal equality likewise store currency/digits but no source release ID. FX rate/conversion and gold quote/conversion records have the same missing release-identity problem on their respective currency legs.
 
 Do not mistake the 0183/0184 precision snapshots for a complete registry rollout. They prove an exponent, not which immutable approved definition release supplied it. The ordered full lineage and migration target are documented in `docs/SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md`. Static inspection only; production D1 migration state unknown; tests not run.
+
+
+## 2026-11-21 — superseding owner authorization for the raw List One artifact
+
+The project owner explicitly authorized repository inclusion and accepted legal responsibility for the raw List One XML, stating that it was downloaded from the specialist official site, was available free of charge, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact bytes are committed at `data/reference/iso-4217/list-one.xml`; see the adjacent README for integrity and owner-authorization details.
+
+This supersedes earlier statements in this inventory that prohibited vendoring or required a repeated licensing clarification before retaining the raw artifact. Those earlier entries remain historical evidence of the review sequence and are not active prohibitions. This is an owner authorization record, not an independent legal opinion. The technical registry gate remains open for parsing/classification, immutable release governance, end-to-end currency tuple propagation, migration compatibility, reader/UI adoption and explicit activation. No production seed or new-currency activation has occurred.
+
+
+## Current superseding status — owner-authorized artifact, validator, resolver and remaining P0 work (2026-11-21)
+
+This section supersedes older open-gate statements in this inventory where they conflict with the owner-directed repository inclusion and later implementation evidence. Earlier dated checkpoints remain historical records of what was known at those times.
+
+### Closed since the earlier inventory checkpoints
+
+- The owner explicitly authorized inclusion/use of the supplied List One XML within SWENETR and accepted legal responsibility for that instruction. The exact raw file is committed at `data/reference/iso-4217/list-one.xml`; byte identity and checksum are recorded in its README. This supersedes the earlier project-level no-vendoring disposition. It is not an independent legal opinion or a SIX-issued licence.
+- The offline XML validator and deterministic review-manifest generator are implemented in `scripts/validate-iso4217-list-one.py`; CircleCI runs them with the pinned source SHA/date and stores the candidate-only manifest as an artifact.
+- Python regression tests cover repeated country rows, zero versus N.A. precision, fund/metal/special-purpose classification, numeric/alphabetic code collisions, DTD/entity rejection and checksum mismatch.
+- A pure TypeScript immutable-release resolver is implemented in `src/lib/commerce/currency-definition-registry.ts`. It binds activation to the exact approval event and requires explicit reactivation after suspension/re-approval. It has no DB adapter, seed data, Intl fallback or production call sites.
+- Bun tests prove that same currency/exponent values with different release IDs remain in separate money-group keys.
+- CircleCI `ci/circleci: verify` succeeded on exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` at 2026-11-21T04:48:22Z, including the validator, Python tests, Bun resolver tests, full Bun suite, lint, typecheck and configured local migration/build checks.
+
+### Still open — do not claim registry production readiness
+
+1. Complete the repository-wide semantic table/writer/read-model/trigger inventory and reconcile every remaining currency-bearing table, retry/readback, direct SQL fixture and UI consumer. The inventory remains in progress; earlier bounded file sweeps are not proof of exhaustive semantic coverage.
+2. Implement immutable registry storage and append-only review/activation event writers only after the dependency inventory and populated-upgrade fixture are complete. No release row, production seed or activation currently exists.
+3. Propagate the release tuple from product → order → allocation → all descendants, FX/gold source and target legs, TAHAWY claims/reversals and read models. Existing 0183/0184 exponent snapshots remain but do not contain release IDs.
+4. Complete populated pre-registry migration-tail preservation tests and clean-install migration tests before authoring production DDL. Historical rows remain release-unknown; no inferred backfill.
+5. Replace runtime Intl/ICU precision use only as part of the coordinated writer/read-model migration. Current EGP-only product creation and current formatters remain unchanged until explicit activation.
+6. Repair currency-sensitive read models as a coordinated change: merchant sales KPI must not aggregate unlike currencies; owner Budget Surplus totals require exact overflow-safe grouping and complete provenance; TAHAWY grouping must include release ID. Do not patch a formatter alone.
+7. Separate hosted D1 evidence, Worker integration, production activation and deployment. CircleCI's local D1 checks do not establish hosted D1 state.
+
+No migration, DB schema, currency seed, release ID minting, currency enablement, historical backfill, FX settlement, TAHAWY cash settlement, payout, commission calculation, order lifecycle or production financial behavior changed in this work.
+
+
+## Direct runtime Intl precision call-site reconciliation — 2026-11-21
+
+A focused current-branch trace of `getCurrencyMinorDigits` found these direct production call sites in the inspected commerce modules:
+
+1. `src/lib/api/commerce.functions.ts:createProduct` — resolves EGP precision through runtime Intl before writing the current EGP-only product price snapshot.
+2. `src/lib/api/commerce.functions.ts:updateProduct` — repeats the EGP runtime precision lookup for the current EGP-only product-price update path.
+3. `src/lib/api/commerce.functions.ts` reporting/TAHAWY FX path — takes source precision from the immutable order snapshot, but resolves target-currency precision through runtime Intl.
+4. `src/lib/commerce/currency-conversion-writer.ts` — takes source precision from the order snapshot and resolves target-currency precision through runtime Intl before persisting the reporting conversion.
+
+The helper itself is `src/lib/commerce/currency-minor-units.ts`; its tests exercise USD/EGP/JPY/KWD and malformed/unsupported codes. This current-path trace does not establish that every possible import in the entire repository has been exhaustively searched, but it identifies the direct product and target-FX precision authorities that must be replaced by purpose-scoped registry resolution in the coordinated migration.
+
+**Required future replacement:** product create/update use `commerce_transaction`; reporting FX target legs use `fx_target_display`; any source leg must inherit the exact order tuple rather than re-resolve current metadata. No code path may use runtime Intl to reconstruct a historical tuple. Preserve the current EGP-only product restriction and keep reporting FX non-settling. No runtime code changed in this audit.
+
+
+### TAHAWY claim precision source correction — 2026-11-21
+
+A fresh read of `recordMyTahawyAggregationChoice` at exact PR #77 head `ad67ba391c888fb15655a2a49f20a3ec1ffde6ef` corrects an older source-audit statement in this inventory that said the claim writer calls `getCurrencyMinorDigits(source.currency)` at claim time.
+
+Current source behavior:
+- The claim writer reads `source_minor_digits` directly from the held Referral Tree reward or paired Association TAHAWY reward.
+- It rejects a missing, non-integer, or out-of-range saved exponent before inserting a claim.
+- The claim row stores that same source exponent; exact replay/readback compares it with the original source row. The Association path also checks equality with its paired live-currency reward.
+- The current handler does not call `getCurrencyMinorDigits` to reconstruct the claim's source exponent. The direct runtime Intl call sites listed above remain product create/update and reporting FX target precision.
+
+This is a meaningful improvement over the older claim-time lookup and should be reflected in any future source map. It does **not** close the currency-definition provenance gap: reward and claim rows still lack an immutable `currency_definition_release_id`, and the source exponent alone cannot distinguish two releases with the same currency code/exponent. The coordinated registry tuple, legacy-unknown behavior, aggregation release key and reversal equality remain open. No runtime change was made in this documentation correction.
+
+
+
+## Typed review-candidate adapter — 2026-11-21
+
+Added `src/lib/commerce/currency-definition-candidate.ts` to validate and normalize the pinned offline review manifest into a typed candidate object. This closes the manifest-to-domain-review-candidate boundary without minting an operational release ID or purpose policy. The adapter preserves source precision exactly (including zero, N.A./missing as NULL, and values above the operational precision range), verifies row-count reconciliation and EGP 818/2 provenance, and fails closed on activation claims or malformed source metadata. Tests are in `tests/currency-definition-candidate.test.ts`.
+
+No registry database row, release, purpose eligibility, approval/activation event, seed, migration, product/order writer integration or new currency enablement is created. Exact-head CircleCI remains the verification gate.
+
+
+### Actual manifest adapter CI evidence — 2026-11-21
+
+The CircleCI job now validates the generated real List One manifest through `parseCurrencyDefinitionReviewCandidate` after the Python source validator emits it. This closes the integration gap between the actual 280-row/178-definition manifest and the typed review-only candidate adapter; it is not limited to synthetic TypeScript fixtures. Unit tests also cover unassigned source rows and reject malformed unassigned-row provenance. Exact commit `737eca6ecf30e06907abe3787c74e01153946d98` passed CircleCI verify at 2026-11-21T05:03:44Z.
+
+Still no registry release ID, database seed, purpose eligibility, approval/activation event, schema migration or production call site.
+
+
+### Pinned source provenance in candidate integration — 2026-11-21
+
+The CircleCI actual-manifest adapter step additionally pins and checks the exact repository path, SHA-256, byte length and source publication date against the owner-supplied List One artifact. Exact commit `1098720135e9602f8ce4860e320b9999460af14c` passed CircleCI verify at 2026-11-21T05:04:55Z. This confirms provenance continuity from the checked-in XML through the generated review manifest and typed candidate object; it does not create a database release or activation.
+
+
+### Populated 0183/0184 compatibility fixture — 2026-11-21
+
+Added `tests/test_currency_precision_migration_upgrade.py` and wired it into CircleCI. The fixture applies the actual 0183 and 0184 SQL to a populated pre-0183 SQLite schema. It verifies old amounts, product price, stock, order status/currency/timestamps and reward records survive unchanged; the documented EGP-only precision snapshot is applied; non-EGP and mismatched order precision remain unknown; legacy Association/TAHAWY/Referral Tree precision remains NULL; and precision/currency immutability triggers reject later rewrites. Exact commit `0606523e8017fe54ca226ca2cc4ac00e10d6364b` passed CircleCI at 2026-11-21T05:06:54Z.
+
+Scope limitation: this is a targeted fixture for migrations 0183/0184, not yet a full historical database replay through the complete migration chain. It does not authorize the registry DDL or infer release IDs for legacy records.
+
+
+### Commission-policy non-interference regression — 2026-11-21
+
+The populated 0183/0184 fixture now asserts that an existing commission allocation's basis, amount, 250bp rate, rate version `commission-rate-v2-250bp`, split version `commission-split-v2-50-20-20-10` and status are unchanged by currency precision migrations. Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` passed CircleCI at 2026-11-21T05:08:53Z. This is a regression guard only; the active commission logic itself was not modified.
+
+
+### Expanded precision migration non-interference fixture — 2026-11-21
+
+The populated 0183/0184 migration fixture now additionally includes existing `exchange_rate_snapshots`, `currency_conversions`, and `tahawy_aggregation_book_entries` records. It asserts exact row preservation for both FX currency legs, both precision exponents, the source rate snapshot, conversion rule, and TAHAWY source amount/currency/exponent. Together with the earlier assertions, this protects product/order price snapshots, Association/Referral reward rows, TAHAWY source claims, and the active 250bp commission allocation from unrelated precision migration changes. Exact commit `11cd672fcfb8938cc678988d9c3b6b39b7ed4df2` passed CircleCI at 2026-11-21T05:11:45Z.
+\n\n### Full-tail populated FX/gold/TAHAWY preservation evidence — 2026-11-21
+
+The full populated migration-tail fixture in `tests/migration-historical-backfill.test.ts` now also seeds immutable FX and gold valuation lineage before the 0078 checkpoint: an exchange-rate snapshot, a reporting conversion with source/target precision, paired EGP/USD gold price snapshots, a gold-reference conversion, and a TAHAWY aggregation claim carrying source FX snapshot metadata. The fixture applies every remaining numbered migration through the current tail and asserts these rows remain unchanged. The TAHAWY claim is seeded before 0074 and matches the FX snapshot's source currency, rate source and exact effective timestamp.
+
+Exact commit `b1ae76f097f0fc18ce847a2a5d4a577795f984ff` passed CircleCI verify at 2026-11-21T05:29:18Z. This extends, but does not complete, the exhaustive repository-wide populated-upgrade inventory: other currency-bearing descendants, writers, read models, retries and UI consumers still require reconciliation. No historical release ID is inferred and no production registry behavior is activated.
+
+
+### Owner Budget Surplus exact aggregation and merchant dashboard currency separation — 2026-11-21
+
+Reconciled two currency-sensitive read-model boundaries. The merchant dashboard already groups fulfilled sales by both currency code and the order's immutable \`currency_minor_digits\`; its UI renders each group independently with the precision-aware formatter. The existing \`tests/merchant-dashboard-queries.test.ts\` asserts this split. It does not combine unlike currencies into one scalar sales total.
+
+The owner-only Budget Surplus read model previously used SQLite \`SUM(e.amount_minor)\`. Each entry is constrained to a JavaScript-safe integer by migration 0081, but the sum of multiple individually safe entries can exceed JavaScript's safe-integer range and be rounded when returned as a JS number. Replaced that aggregate with decimal-text source rows and \`aggregateBudgetSurplusMinorTotals\`, which groups by currency, bucket and minor-unit precision using BigInt. It returns \`amount_minor_exact\` as a decimal string and retains \`amount_minor\` only when the total is a safe JS integer; otherwise the numeric field is NULL. Invalid currency, bucket, precision and non-positive/malformed amount inputs fail closed. TAHAWY totals remain un-summed decimal text and are not mixed with live-currency minor units.
+
+Regression coverage: \`tests/exact-minor-totals.test.ts\` covers currency/bucket/precision separation, totals above Number.MAX_SAFE_INTEGER, and malformed source facts. \`tests/owner-financial-read-model-contract.test.ts\` asserts the API reads exact decimal text and does not use SQLite SUM. Exact commit `d55bd48299e28dfe00a359489a4914db148bbd48` passed CircleCI `ci/circleci: verify` at 2026-11-21T05:39:15Z.
+
+
+## Control-branch reconciliation — 2026-11-21 (release identity propagation)
+
+A focused source re-check on the current control branch confirms the following distinctions. This addendum supersedes earlier statements in this inventory only where it explicitly identifies a later implementation.
+
+### Closed at pure-helper level; persistence propagation remains open
+
+- `src/lib/commerce/tahawy-aggregation.ts` now requires `source_currency_definition_release_id` on each currency-context entry, validates it as non-empty and trimmed, and groups by the complete tuple `(source_currency, source_minor_digits, source_currency_definition_release_id)`.
+- `tests/tahawy-aggregation.test.ts` covers separation of identical currency/exponent contexts across distinct release IDs, and fail-closed behavior for missing or malformed release IDs.
+- This closes the pure aggregation-key defect only. It does **not** prove that the production TAHAWY claim ledger persists that field or that its database reader supplies trusted source-time evidence. The migration-backed TAHAWY book currently persists source currency and digits but no definition-release ID; do not treat the helper contract as end-to-end lineage.
+
+### Still open at production boundaries
+
+- `src/lib/commerce/currency-conversion-writer.ts` binds the source currency and precision to the fulfilled order snapshot, but obtains target precision through runtime `getCurrencyMinorDigits()`. Neither source nor target definition-release identity is stored in the conversion payload/readback. `currency-conversion-idempotency.ts` therefore cannot compare those release IDs on retries. Existing reporting/comparison-only purpose restriction and database settlement rejection must remain unchanged.
+- `src/lib/commerce/merchant-dashboard-queries.ts` still aggregates sales by `(currency, currency_minor_digits)`; the owner Budget Surplus helper likewise groups by currency/bucket/precision. Both require the full tuple before more than one definition release can be activated for the same currency/exponent.
+- Product and order source schemas still do not persist a release ID. The current EGP-only product writer and immutable order precision snapshot are not evidence of a registry-bound release.
+- Historical rows without source-time release evidence remain `legacy_unknown`. No active release may be backfilled into products, orders, rewards, FX rows, gold quotes, reserves, surplus entries, claims, or reversals.
+
+### Next implementation gate
+
+Do not add isolated release-ID columns to only the conversion writer, dashboard, or TAHAWY claim reader. First complete the table/trigger/writer/reader dependency inventory and close the authoritative-source licensing/review gate. Then implement the additive product → order → allocation → descendant lineage as a coordinated migration sequence, followed by FX/gold two-leg identity, TAHAWY claim/reversal identity, and full-tuple read models. Preserve existing idempotency, no-replace, terminal-state, exact-readback, and settlement fail-closed controls.
+
+Verification classification for this addendum: static source and test-file inspection only; no local Bun execution, hosted D1 rehearsal, production write, registry activation, financial conversion, claim, reversal, payout, merge, or deployment is claimed.
+
+
+## Migration-level source-time lineage audit — 2026-11-21
+
+This pass inspected migrations `0018`, `0072`, `0183`, and `0184` directly.
+
+### Confirmed persisted state
+
+- `products.currency_minor_digits` and `orders.currency_minor_digits` are introduced by migration `0184`. The migration backfills EGP to 2 digits under the documented EGP-only product writer contract, snapshots order precision from the exact product, and makes those precision/currency snapshots immutable.
+- `association_pool_rewards`, `association_reward_tahawy`, and `referral_tree_rewards` receive nullable `source_minor_digits` in migration `0183`. Existing rows remain NULL; the migration explicitly does not invent source-time precision for them.
+- `tahawy_aggregation_book_entries` in migration `0072` stores source currency, source amount, and source precision digits, with exact reversal matching. It does not store a currency-definition release ID.
+- `exchange_rate_snapshots` and `currency_conversions` in migration `0018` persist currency pair, rate snapshot, amount, digits, rounding and rule version, but no source/target currency-definition release IDs.
+- The current conversion writer confirms the source amount/currency/digits against a fulfilled order snapshot, but resolves target digits at runtime and does not persist either side's release identity. Retry equality likewise omits release identity.
+
+### Important consequence
+
+The missing release ID is not a single-column omission. It spans product price source, order snapshot, reward source, TAHAWY claim/reversal, FX snapshot, conversion payload/retry identity, and read-model grouping. Adding a field to only one table would create a partially authoritative lineage and could make the UI imply stronger provenance than the ledger can prove.
+
+### Safe implementation sequence
+
+1. Select and review the authoritative dataset, release cadence, source licensing, and change-control policy. Until then, no production registry seed or active release.
+2. Design immutable registry/release tables and a validated currency-definition binding (release ID + currency code + classification + minor digits).
+3. Add nullable source/target release references to product/order and reward/FX/conversion lineage with strict insert-time pair validation for newly sourced records. Keep historical NULLs explicitly unknown and non-convertible.
+4. Extend conversion payload, persisted row mapping, and idempotency equality together; do not let retries silently cross release boundaries.
+5. Extend TAHAWY claim/reversal source snapshots and exact compensation checks together; never infer a release for existing claims.
+6. Extend merchant, owner-surplus, and other monetary read-model grouping to include release identity, retaining separate `legacy_unknown` groups.
+7. Validate clean-install and populated-upgrade migration paths, trigger immutability, duplicate/concurrent writer races, exact readback, and full CI on the resulting head.
+
+### Scope and verification boundary
+
+This is a migration/code inspection and architecture inventory, not an implementation of release lineage. No migration was authored in this pass. No authoritative source was selected. No legacy row was backfilled. No conversion, TAHAWY claim/reversal, payout, reserve release, settlement, merge, or deployment was performed. Existing EGP two-digit snapshots remain as they are; no policy or commission rate changed.
+
+
+## Owner-source authorization reconciliation and expanded writer map — 2026-11-21
+
+### Source artifact decision correction
+
+The project owner's 2026-11-21 instruction is recorded in `data/reference/iso-4217/README.md`: the supplied SIX-hosted List One XML may be retained and integrated within SWENETR under the owner's stated responsibility. The separate licence-clarification document is explicitly superseded as an unsent historical draft. Therefore, do **not** treat sending that draft or obtaining a reply as an engineering prerequisite, and do not reopen that same question without materially contradictory evidence or a new owner request.
+
+This repository record is not an independent legal opinion and does not claim SIX issued a separate licence. Keep the exact source bytes, checksum, publication date and provenance intact. This source authorization does not authorize public redistribution of the full dataset, production registry activation, additional transaction currencies, FX settlement, payout, or other money movement.
+
+### Additional concrete lineage observations
+
+- Product/order precision currently enters referral settlement through the fulfilled order's `currency_minor_digits`; the writer copies it into `referral_tree_rewards.source_minor_digits`. The persisted reward snapshot still has no release ID, so the writer cannot prove the exact currency-definition release of the originating order.
+- Referral settlement readback and insert projections enumerate `source_minor_digits` for tree rewards, but not a release identity. This affects both settlement persistence and retry/readback contracts, not only reporting.
+- Merchant dashboard product and order queries read `currency_minor_digits`; sales aggregation is keyed by currency plus precision. The exact aggregation helper and result contract must be extended together when release lineage is implemented. Do not merge equal currency/precision values across different releases.
+- Currency conversion writer readback and inserts currently persist source/target currency and precision plus rate snapshot and conversion rule version. Source precision is checked against the fulfilled order. Target precision remains sourced from the current runtime resolver. Neither leg has a release ID, and conversion idempotency cannot compare a release pair.
+- FX source registry, FX evidence, gold-reference conversion and TAHAWY FX conversion are separate policy/evidence modules. Their release lineage must be traced through their actual snapshot DTOs and SQL persistence before a migration; adding release IDs only to `currency_conversions` would not establish source provenance for the upstream FX/gold legs.
+- The current migration inventory includes product/order precision (0184), reward precision (0183), FX/conversion snapshots (0018 and later guards), and TAHAWY source/claim guards (0072 and later migrations). None of the inspected definitions establishes an immutable currency-definition release FK across all those source families.
+
+### Revised gate
+
+The remaining blocker is no longer an unanswered dataset-permission email. The technical gates are: (a) finalize exact immutable registry schema and release-review semantics; (b) complete the SQL writer/readback map for every monetary source family and FX/gold/TAHAWY leg; (c) prove additive migration ordering and legacy NULL behavior; (d) implement all source-to-descendant lineage and exact retry equality as coordinated work; and (e) obtain explicit owner approval for a specific release activation after CI evidence. No active release or new currency enablement is implied by this documentation update.
+
+
+## Test-evidence gap map — 2026-11-21
+
+The existing tests provide useful precision-snapshot protection, but they do not yet prove currency-definition release lineage:
+
+1. `tests/test_currency_precision_migration_upgrade.py` exercises populated upgrades through migrations 0183/0184. It proves preservation of existing monetary/lifecycle fields, NULL precision for unknown reward history, EGP precision backfill, and product/order precision immutability. It does not yet exercise release IDs because no release columns/schema exist.
+2. `tests/currency-conversion-idempotency.test.ts` validates exact rate snapshot, currency pair, amount, precision and conversion-rule retry behavior. It has no source/target definition-release identity assertions.
+3. `tests/currency-conversion-writer.test.ts` verifies source amount/currency/precision against the fulfilled order, FX snapshot arithmetic and immutable conversion storage. It does not prove source/target release propagation or reject a retry across release identities.
+4. `tests/tahawy-aggregation-context-integrity.test.ts` exercises claim/reversal source, amount, currency, precision and FX evidence equality. It does not bind claims/reversals to a currency-definition release.
+5. `tests/referral-settlement-writer-sqlite.test.ts` verifies that referral reward precision is inherited from the order, and settlement snapshot/readback is consistent. It does not yet prove release ID inheritance through allocation, referral rewards and settlement attribution.
+6. `tests/merchant-dashboard-queries.test.ts` verifies grouping by currency and precision, including exact large totals. It must be extended so equal code/exponent tuples with different release IDs remain separate, and NULL legacy provenance remains a separate explicit bucket.
+
+### Required additions before lineage migration can be considered complete
+
+- Populated upgrade fixture: every pre-existing monetary row remains byte/value-identical; newly added release fields remain NULL; no synthetic current release is backfilled.
+- New product/order writer: require an exact resolver-issued tuple only after explicit purpose activation; verify code, exponent and release are internally consistent.
+- Allocation and descendants: prove exact tuple propagation and immutable equality across commission, reserve, Association, referral, transaction referral, agency and Budget Surplus source families.
+- FX/gold: test independent source and target release IDs, including same currency/exponent under different releases and exact quote snapshot binding.
+- Conversion retry: same request + same rate snapshot + same source/target releases is idempotent; any release mismatch fails closed.
+- TAHAWY: claim and reversal preserve exact source release identity and cannot compensate a claim with a different release tuple.
+- Read models/exports: grouping keys include release identity; legacy NULL is surfaced as unknown and never merged with verified values.
+- Migration chain: clean install, populated upgrade, trigger behavior, race/concurrency, exact readback and complete CI.
+
+These are unimplemented acceptance criteria, not claims of current test coverage. Existing passing tests do not close the release-lineage gap.
+
+
+## Financial source-family schema audit — 2026-11-21
+
+Direct migration inspection adds the following confirmed schema-level gaps to the release-lineage worklist:
+
+- `referral_tree_rewards` has `source_minor_digits` from migration 0183, but no release identity.
+- `transaction_referral_rewards` is created with amount and currency in migration 0064 and rebuilt with route-role evidence in migration 0150. The inspected definitions do not add a precision snapshot or currency-definition release identity to this reward row. Its allocation/order consistency checks prove currency equality, not the minor-unit exponent or release.
+- `commission_referral_settlements` and `commission_reserve_reclassifications` in migration 0122 bind currency and amount to the allocation/reserve. The inspected definitions do not persist a currency precision snapshot or release identity on those settlement/reclassification rows.
+- `commission_component_accruals` and `budget_surplus_tahawy_entries` in migration 0068 bind currency to the allocation but do not persist a currency minor-unit exponent or release identity.
+- `association_reward_tahawy` receives `source_minor_digits` in migration 0183, but no release identity. `association_pool_rewards` likewise receives precision but not release identity.
+- `referral_tree_reward_path_contributions` in migration 0148 persists amount and currency and validates against the parent reward; it has no independent precision/release fields. It may inherit through a provable immutable parent relationship, but readback/export must resolve and expose the full parent tuple without silently detaching the path contribution.
+- `currency_conversions` and gold-reference conversion records have immutable snapshot identities and currency pairs, but the inspected FX/gold migrations do not establish a currency-definition release FK for each leg.
+- No release ID is currently present in the inspected commission allocation, reserve, Budget Surplus, transaction referral, Association, referral settlement, FX, gold, or TAHAWY source schemas.
+
+### Design implication
+
+The migration must not indiscriminately add duplicated fields to every descendant. For each source family, first classify whether the authoritative tuple should be stored directly or inherited through a stable immutable FK. Where a row is independently reportable, replayed, exported, or compensated, its readback contract must expose the exact inherited tuple and its guards must prove that the parent relationship cannot be rewritten.
+
+The currently existing `source_minor_digits` coverage is partial; the complete release migration must account for rows that do not yet persist even the precision exponent, not only append release IDs to existing columns. This finding expands the migration and test scope. It does not authorize a partial schema patch.
+
+
+## Runtime resolver cutover boundary — 2026-11-21
+
+A direct source inspection confirms the currency registry is still a pure, disconnected resolver:
+
+- `currency-definition-registry.ts` accepts a trusted in-memory snapshot and validates release/definition/purpose/review/activation event consistency. Its module comment explicitly says it is not wired to product/order writers and contains no database access, seed or activation side effect.
+- `currency-minor-units.ts` still resolves precision through runtime `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat`. It rejects unsupported codes and exponents outside 0–4, but runtime ICU data is not a pinned SWENETR source release and may vary by runtime version.
+- The current currency conversion writer calls `getCurrencyMinorDigits` for target precision. This remains a runtime-derived value, not an activated registry tuple.
+- Therefore, the pure registry resolver's tests do not prove operational source-of-truth adoption. The cutover must replace runtime precision resolution only after the immutable registry storage, activation event writer, server authorization, and product/order snapshot propagation are implemented together.
+- Keep the current EGP-only product creation contract unchanged during this work. Do not infer that because ISO List One is stored in the repository, all ordinary-currency candidates are enabled for commerce.
+
+### Runtime cutover acceptance tests
+
+1. No product/order writer can accept a caller-supplied release ID or minor exponent as authority.
+2. A server resolver returns one exact `(currency, minorDigits, releaseId)` tuple for the requested purpose, or fails closed.
+3. A new release activation affects new writes only; previously persisted product/order snapshots remain unchanged.
+4. Runtime/ICU version differences cannot change a persisted tuple or alter a conversion retry.
+5. A missing/inactive/suspended release, missing purpose policy, fund/metal/special-purpose classification, or NULL/out-of-policy exponent blocks new writes.
+6. Existing NULL release lineage remains explicitly unknown; no silent fallback to the active release.
+
+
+## Commerce API source-writer trace — 2026-11-21
+
+Direct inspection of `src/lib/api/commerce.functions.ts` establishes these active writer boundaries:
+
+- Product creation inserts `currency_minor_digits` and current product pricing is guarded to EGP. The writer still uses the existing EGP precision contract; it does not resolve or persist a registry release ID.
+- Order placement reads product currency and precision, checks the precision range, includes both in the stock compare-and-swap predicate, and copies them into the order insert. Its early idempotency readback returns currency and precision but has no release identity.
+- Commission allocation creation validates the order's precision snapshot before allocation. The allocation row stores currency and financial amounts, but no explicit precision/release tuple; downstream writers must retain an immutable join to the exact order/allocation.
+- Association minor-unit and Association TAHAWY reward inserts copy `order.currency_minor_digits` into `source_minor_digits`. This proves the exponent source but not the currency-definition release.
+- Commission component accrual and commission reserve inserts carry allocation linkage and amounts; the inspected writer does not persist an independent precision/release tuple on those rows.
+- Association residual Budget Surplus entries persist currency and amount with allocation linkage; they do not persist a release ID. Read models currently join back to the order to obtain precision.
+- TAHAWY claim/retry/readback paths load source reward currency and precision, compare the Association paired projections, and persist source currency/digits in the claim book. The claim payload has no release ID, so it cannot distinguish two approved definitions with equal code/exponent.
+- Owner Budget Surplus read models join entries back to orders and group by currency, bucket and precision. The key must eventually include release identity, and legacy NULL release context must remain separate.
+
+### Consequence for coordinated migration design
+
+The order is the current precision source for the active commerce path, but it is not yet a release-proven source. A complete migration must make the product/order tuple authoritative first, then either copy or provably inherit it through commission allocation, Association, reserves, referral/transaction referral, Budget Surplus, TAHAWY and every readback. It must not resolve a new active release at fulfillment, settlement, claim, or dashboard-read time for an old order. Existing commission policy and the 2.5% rate are outside this change and remain untouched.
+
+
+## Read-model and UI formatter trace — 2026-11-21
+
+Direct inspection of the current dashboard and monetary helpers identifies these exact consumer boundaries:
+
+- `exact-minor-totals.ts` aggregates Budget Surplus-style rows using `(currency, bucket_key, currency_minor_digits)` and other monetary totals using `(currency, currency_minor_digits)`. The use of `BigInt` for exact accumulation is correct for integer preservation, but the grouping key is incomplete once more than one definition release exists.
+- `merchant-dashboard-queries.ts` returns sales grouped by currency and precision. It must expose release identity and verification state in both SQL grouping and result DTO; changing only the formatter would leave merged totals.
+- `dashboard.tsx` keys displayed sales by currency plus precision and formats values with `formatMinorCurrencyExact`. The key and money formatter currently have no release ID. This is a presentation reflection of the upstream aggregation gap, not an independent source of truth.
+- `format-minor-currency.ts` accepts an amount, currency and precision and uses `Intl.NumberFormat` for display. It does not resolve or validate an immutable definition release. It should remain a presentation formatter only; callers must provide a verified context or an explicit legacy-unknown display state.
+- `orders.tsx` formats order unit price and total from saved currency/precision. Its displayed snapshot currently cannot expose whether the tuple is release-verified because the order schema has no release ID.
+- Product/dashboard and order views already show an unavailable/unknown precision message when precision is NULL. The release-aware equivalent must distinguish known precision with unknown release from a fully verified tuple; do not conflate these states.
+
+### Read-model acceptance criteria
+
+1. SQL sums/grouping, TypeScript aggregation helpers, DTO contracts, UI React keys and exports all include the same release identity.
+2. Equal currency and precision with different release IDs are separate rows/totals.
+3. A NULL release ID is surfaced as `legacy_unknown`, even when code and digits are known; it is never merged with a verified release group.
+4. Formatters do not choose precision or release identity. They format only a validated caller-supplied tuple; unknown provenance is labelled rather than silently upgraded.
+5. Exact BigInt accumulation, safe-integer output behavior, current locale display, and all existing commission/accounting totals remain unchanged.

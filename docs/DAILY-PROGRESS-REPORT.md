@@ -1907,3 +1907,80 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Exact workflow commit: `6c428507ad7da1b470250209c7295110bf334953`.
 - CircleCI `ci/circleci: verify` returned **success** for that exact commit, so the configured inventory command and artifact step completed within the successful job. The artifact URL/content has not been independently downloaded in this review.
 - The inventory remains read-only evidence discovery. It does not approve consumer assignments, resolve runtime reachability, or authorize PDSE execution. All 15 registry consumers remain unreviewed.
+
+
+## 2026-11-21 — Current control-branch continuation checkpoint
+
+- **Active branch:** `docs/execution-control-index-20261120` (PR #77; base remains `docs/core-architecture-boundary-map-20261114`; draft/open/unmerged).
+- **Latest source checkpoint before this report update:** `0df99c679ff32d2493bf0a11a3fa2a03129ee2e9`. The report update itself creates a new commit; its CI must be checked independently.
+- **Verified work:**
+  1. Corrected a stale commission test title that still described the former 1% example; the assertions already used the current 250bp and 50/20/20/10 amounts. The title now describes a 1,000 EGP gross sale producing 25 EGP commission, split 12.50 / 5 / 5 / 2.50 EGP. No calculation or policy code changed. Commit: `94745c1fbbce18f7c734aa86f3fb94422e7b0ce4`.
+  2. Reconciled the stockout restock-epoch renewal design document with the implementation already present in migrations 0221/0222 and the current route API. The addendum records root/source/receiver epoch snapshots, epoch-scoped attempt uniqueness, preservation of legacy NULL epochs, receiver/source three-sale checks, and the distinct three-hop vs three-entitlement limits. Commit: `1099476ee92f2dd161aa082f397cad5bb7980d98`; a follow-up header correction clarifies that the old design-only status is superseded, commit `0df99c679ff32d2493bf0a11a3fa2a03129ee2e9`.
+  3. Confirmed the populated migration test includes explicit cases for route-attempt restart after both source and receiver epochs advance, rejection of stale receiver epochs, legacy NULL-epoch preservation, same-epoch fork rejection, and fresh root-epoch renewal. The focused eligibility test also executes the lineage predicate against an in-memory SQLite fixture.
+  4. Added the current architecture branch to the CircleCI Cloudflare Worker security-test allowlist in commit `29e8e291bc360391139e0e45ac7918f38ab33349`; the CircleCI app reported successful workflow runs for that commit.
+  5. Corrected stale source-inventory statements about TAHAWY claim precision and merchant-only vertical attribution in earlier documentation updates recorded in PR #77.
+- **CI evidence and limitation:**
+  - The commission-title correction commit `94745c1fbbce18f7c734aa86f3fb94422e7b0ce4` has two CircleCI-app `verify` success statuses.
+  - On stockout documentation head `1099476ee92f2dd161aa082f397cad5bb7980d98`, two CircleCI-app `verify` statuses reported success. A separate same-context failure status was posted by the repository owner account, not by the CircleCI app; its message directs the owner to a CircleCI CLI failure report. The job page requires login, so the report could not be inspected here. Do not collapse these into an unconditional combined-green claim.
+  - On the latest header-correction head `0df99c679ff32d2493bf0a11a3fa2a03129ee2e9`, one CircleCI-app status reported success and a second was pending at the last check; the same separate manually authored failure status remained attached. Recheck the exact current head before declaring CI complete.
+  - No local Bun test execution is claimed. The configured CircleCI verify job includes the full Bun test suite and local D1 migration smoke test; a green CI job is not hosted/production D1 acceptance.
+- **Historical architecture-gate note (superseded by the owner decision recorded below):** at this earlier checkpoint, vertical registration-referral path grain had not yet been explicitly approved. The owner subsequently approved model 3 at 2026-11-21T19:08:32Z; the later implementation and verification sections below are authoritative. Do not treat this earlier pending note or the proposed final-executor-only interpretation as current.
+- **Release boundary:** no production D1 migration, live order, financial ledger mutation, reserve release, payout, merge, deployment or public release occurred. PR #81 remains isolated and was not retargeted.
+- **Hours:** no reliable elapsed-hours measurement is available for this checkpoint. Do not add an invented increment to the historical 312-hour baseline.
+- **Next dependency-ready work:** continue the currency-definition release provenance audit and read-model/DTO propagation review; recheck exact-head CircleCI; keep the vertical path-grain writer change blocked until the owner decision is explicit.
+
+
+## 2026-11-21 — Merchant dashboard lifetime sales exactness
+
+- **Branch:** `docs/execution-control-index-20261120` (PR #77 remains draft/open/unmerged).
+- **Code checkpoint:** `ba0c4775df7b5e74be7996cff0ff076d65605439`.
+- **Finding:** the merchant dashboard's lifetime fulfilled-sales summary still used SQLite `SUM(total_minor)` and returned a JavaScript number. A sum of individually safe order amounts can exceed `Number.MAX_SAFE_INTEGER` and lose exactness.
+- **Implemented:** the dashboard now captures a bounded maximum order rowid, pages fulfilled order amounts as decimal text, and aggregates with BigInt by currency and stored minor-unit precision. It returns an exact decimal string and only exposes a numeric projection when safe. The UI formats the exact amount without converting it through Number.
+- **Regression coverage added:** SQLite-backed fixture with two orders at `Number.MAX_SAFE_INTEGER` plus another fulfilled order; exact expected aggregate `18014398509511982`; tests for currency/precision separation, unknown precision, malformed values, and exact locale formatting.
+- **Documentation:** updated `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-AND-DTO-CLOSURE-20261118.md` to close the earlier merchant-dashboard contact-field over-return finding and record exact Budget Surplus aggregation plus the remaining release-ID grouping gap.
+- **CI:** exact code/test head `ba0c4775df7b5e74be7996cff0ff076d65605439` reports combined `ci/circleci: verify = success` and two CircleCI-app success statuses. A separate same-context failure status was posted by the repository owner account; the CircleCI job page requires login, so that separate report could not be inspected. Do not treat that manual status as a CircleCI-app test failure or describe the overall status without this caveat.
+- **Verification boundary:** no local Bun run is claimed. No production D1, order, commission, ledger, reserve, payout, migration, merge, deployment or public release occurred. Currency-definition release IDs remain absent from the sales grouping key.
+- **Hours:** no reliable elapsed-hours measurement is available; do not invent an increment over the historical 312-hour baseline.
+
+
+## 2026-11-21 — Owner decision applied to vertical referral allocation
+
+- **Branch:** docs/execution-control-index-20261120 (PR #77 remains draft/open/unmerged).
+- **Owner decision:** approved model 3. Split the vertical registration-tree pool equally across distinct source/referring merchants in the verified stockout route first, then distribute each merchant's own share inside its independent merchant-only registration ancestry using root-to-leaf weights 1:2:4:8… . The vertical cohort is independent of the horizontal three-entitlement cap; horizontal reward eligibility remains separate.
+- **Boundary rules recorded:** terminal executor excluded unless it sourced an earlier hop; ordinary no-stockout sale uses the fulfilled seller as the sole vertical subject; a participant without active ancestry retains its first-stage slice in referral Budget Surplus; no redistribution across trees; customers remain excluded.
+- **Implementation:** updated the pure referral settlement planner to accept a separate verified vertical participant cohort; updated the writer to derive that cohort from verified route source roles or the seller when no route exists; revised planner tests for two-stage split, independent paths, missing ancestry, no-route seller fallback, horizontal-cap independence, minor-unit remainder and terminal-executor exclusion. Relevant final source/test commits: planner `266970b4ab79f057b3386818bdd2ec694503ddf2`, writer `8255c0cc3ad0444631a93ea8246865ee020f3aa0`, planner tests `f6e7dff93c3f35270868d5812c63c741ff8f13d9`.
+- **Architecture records:** updated the vertical writer review, execution-control index, Master Plan and PR #77 description. No migration/schema change was required by this allocation-grain decision.
+- **Verification:** tests are authored but not yet executed locally. CircleCI had not reported a status for the latest test commit when checked; subsequent documentation commits also require exact-head status recheck. Do not claim CI success until the exact final PR head is checked. No local Bun, hosted/production D1, payout, reserve release, production write, merge or deployment is claimed.
+- **Hours:** no reliable elapsed-hours measurement is available; no increment is added to the historical 312-hour baseline.
+
+
+### Exact-head CI result — vertical referral allocation update (2026-11-21)
+
+- Supersedes the pending-status note in the preceding vertical-referral checkpoint: exact PR #77 head `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`.
+- The CircleCI config at that exact ref includes the complete `bun run test` suite (no selective skipping), `bun run test:d1:local`, lint, typecheck, UI contract checks and production build. The approved planner/writer changes and their regression tests are included in that exact commit.
+- No local Bun run is claimed. CI's local D1 emulator does not establish hosted/production D1 acceptance. No migration, production financial write, reserve release, payout, merge or deployment occurred.
+
+
+## 2026-11-21 — Durable restock event guard regression coverage
+
+- Added a SQLite migration-level test in `tests/stockout-referral-routes-migration.test.ts` for `product_inventory_restock_events`.
+- Coverage now explicitly checks merchant actor binding, current-stock snapshot matching, exact next restock epoch, zero-to-positive epoch start, same-epoch positive-stock replenishment, trigger-applied product stock, and append-only/no-update event history.
+- The test is committed in the current architecture branch. CircleCI status at this checkpoint is pending; local Bun tests were not run.
+- No migration, production data, commission policy, settlement behavior, deployment, or publication changed.
+- Progress hours: no new measured hours recorded.
+
+
+### Exact-head CI result — restock-event regression (2026-11-21)
+
+- The new SQLite migration-level restock-event guard regression is included in PR #77 head `3f0d67fe2261a82e59937fbea10988d7ab114ab7`.
+- Exact current-head GitHub status: `ci/circleci: verify = success`. The configured verify job runs the full `bun run test` suite, local D1 migration smoke, lint, typecheck, UI/adaptation checks and build.
+- This supersedes the earlier pending-status note for the test checkpoint. No local Bun execution is claimed; CircleCI's local D1 emulator is not hosted/production D1 acceptance.
+- PR #77 remains Draft/Open/Unmerged. No production migration, ledger write, reserve release, payout, merge, deployment or publication occurred.
+
+
+## 2026-11-21 — Merchant dashboard exact-total pagination regression
+
+- Added a 501-row mock regression in `tests/merchant-dashboard-queries.test.ts` to cross the 500-row page boundary.
+- The test asserts both bounded page calls use the same captured rowid ceiling and that the final exact EGP total includes all 501 rows (`507` minor units).
+- Exact source/test commit `04303c38848ac6b41d825176333940dbcdf729ec`: `ci/circleci: verify = success`.
+- No query semantics, production data, currency definition or financial writer changed. No local Bun execution or hosted/production D1 acceptance is claimed.

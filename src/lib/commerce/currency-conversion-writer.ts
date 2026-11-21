@@ -46,6 +46,7 @@ type StoredConversionRow = {
   conversion_rule_version: string;
 };
 
+const INITIAL_FX_CURRENCY_CODES = new Set(["EGP", "USD"]);
 const MIN_SQLITE_INTEGER = -(1n << 63n);
 const MAX_SQLITE_INTEGER = (1n << 63n) - 1n;
 
@@ -155,6 +156,16 @@ export async function persistCurrencyConversion(
     rateScaled: BigInt(snapshotRow.rate_scaled),
     rateScale: BigInt(snapshotRow.rate_scale),
   };
+
+  // The initially reviewed FX source scope is USD <-> EGP only. Do not let
+  // runtime Intl/ICU metadata silently admit a different target currency
+  // whose CLDR display digits may differ from its ISO minor-unit exponent.
+  if (
+    !INITIAL_FX_CURRENCY_CODES.has(snapshot.sourceCurrency)
+    || !INITIAL_FX_CURRENCY_CODES.has(snapshot.targetCurrency)
+  ) {
+    throw new Error("Only the initially reviewed USD/EGP reporting conversion pair is supported");
+  }
 
   // Source precision is read from the immutable order snapshot. Only the
   // target precision remains runtime-derived until the versioned registry lands.

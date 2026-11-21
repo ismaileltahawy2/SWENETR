@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "54affecbcbf85746c0f51195b845f01d71766610",
+  "source_revision": "b4e82b74e34b7fe070c45ed3198a75f7e3cead33",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -88,7 +88,8 @@
       "domain": "identity_authorization",
       "coverage_status": "partial",
       "source_file_ids": [
-        "SRC-COMMERCE-API"
+        "SRC-COMMERCE-API",
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY"
       ],
       "limitations": [
         "The inspected API module contains account/session and role-gated handlers; a repository-wide identity/session call-site inventory is not complete."
@@ -102,7 +103,13 @@
         "MIG-PRODUCT-ORDER-PRECISION",
         "SRC-COMMERCE-API",
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
-        "TEST-ORDER-PLACEMENT"
+        "TEST-ORDER-PLACEMENT",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "SRC-PUBLIC-CATALOG-QUERIES",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "SRC-CUSTOMER-ORDER-QUERIES"
       ],
       "limitations": [
         "Product/order/stock handlers are present in the API module; this index does not prove every commerce writer or invariant."
@@ -118,7 +125,33 @@
         "SRC-CURRENCY-CONVERSION",
         "SRC-CURRENCY-MINOR-UNITS",
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
-        "TEST-ORDER-PLACEMENT"
+        "TEST-ORDER-PLACEMENT",
+        "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+        "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+        "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+        "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "MIG-0170-FX-TIMESTAMP-PRECISION",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS",
+        "SRC-CURRENCY-FORMATTER",
+        "TEST-CURRENCY-MINOR",
+        "TEST-TAHAWY-CURRENCY",
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "SRC-CURRENCY-REGISTRY-RESOLVER",
+        "SRC-CURRENCY-DEFINITION-CANDIDATE",
+        "TEST-CURRENCY-DEFINITION-REGISTRY",
+        "TEST-CURRENCY-DEFINITION-CANDIDATE",
+        "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+        "SRC-ISO4217-LIST-ONE-VALIDATOR",
+        "TEST-ISO4217-LIST-ONE-VALIDATOR",
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+        "SRC-AI-TASK-CURRENCY-FORMATTER",
+        "TEST-AI-TASK-CURRENCY",
+        "ARTIFACT-CLDR49-CURRENCY-DATA",
+        "SRC-CLDR49-CURRENCY-VALIDATOR",
+        "TEST-CLDR49-CURRENCY-VALIDATOR",
+        "SRC-ISO-CLDR49-PRECISION-RECONCILIATION"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -130,7 +163,9 @@
       "coverage_status": "partial",
       "source_file_ids": [
         "SRC-COMMISSION-TAHAWY",
-        "SRC-COMMERCE-API"
+        "SRC-COMMERCE-API",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "TEST-FULFILLMENT-RECOVERY"
       ],
       "limitations": [
         "The TAHAWY calculation module and fulfillment API are indexed; complete source-family writer and reversal parity is not established."
@@ -157,7 +192,15 @@
         "MIG-LEDGER-NO-REPLACE",
         "SRC-COMMERCE-API",
         "SRC-REFERRAL-WRITER",
-        "SRC-REVERSAL-VALIDATOR"
+        "SRC-REVERSAL-VALIDATOR",
+        "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+        "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+        "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+        "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+        "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+        "TEST-FULFILLMENT-RECOVERY",
+        "TEST-PARTIAL-REVERSAL"
       ],
       "limitations": [
         "The indexed reversal module is a pure validator, not a persistence writer. No general owner reversal writer is established by this index."
@@ -175,7 +218,18 @@
         "SRC-COMMERCE-API",
         "SRC-COMMISSION-TAHAWY",
         "TEST-ASSOCIATION-POOL",
-        "TEST-MIGRATION-HISTORICAL-BACKFILL"
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
+        "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+        "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+        "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+        "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+        "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+        "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+        "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "TEST-TAHAWY-CURRENCY"
       ],
       "limitations": [
         "The paired-reversal migration is a fail-closed guard, not proof of a paired compensation writer. Association writer/readback completeness remains open."
@@ -187,7 +241,18 @@
       "coverage_status": "partial",
       "source_file_ids": [
         "SRC-CURRENCY-CONVERSION",
-        "TEST-CURRENCY-CONVERSION-WRITER"
+        "TEST-CURRENCY-CONVERSION-WRITER",
+        "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+        "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+        "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+        "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+        "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+        "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+        "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+        "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "MIG-0170-FX-TIMESTAMP-PRECISION",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS"
       ],
       "limitations": [
         "Currency conversion persistence is indexed; no authoritative gold quote provider/ingestion source is verified in this slice."
@@ -200,7 +265,12 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "TEST-MERCHANT-DASHBOARD",
-        "TEST-BUDGET-SURPLUS"
+        "TEST-BUDGET-SURPLUS",
+        "SRC-PUBLIC-CATALOG-QUERIES",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "SRC-CUSTOMER-ORDER-QUERIES",
+        "TEST-CUSTOMER-ORDER-QUERIES"
       ],
       "limitations": [
         "Selected API read handlers and tests are indexed; complete DTO/query/role-tenant/currency-release read-model coverage is not established."
@@ -213,7 +283,14 @@
       "source_file_ids": [
         "UI-STOREFRONT",
         "UI-MERCHANT-DASHBOARD",
-        "UI-OWNER-DEVELOPER"
+        "UI-OWNER-DEVELOPER",
+        "SRC-CURRENCY-FORMATTER",
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "UI-CUSTOMER-ORDERS",
+        "UI-AI-WORKSPACE",
+        "SRC-AI-TASK-CURRENCY-FORMATTER",
+        "TEST-AI-TASK-CURRENCY"
       ],
       "limitations": [
         "These are inspected route consumers, not a complete route, component, localization, accessibility or design-token inventory."
@@ -233,7 +310,20 @@
         "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-ORDER-PLACEMENT",
         "TEST-PARTIAL-REVERSAL",
-        "TEST-TAHAWY-CURRENCY"
+        "TEST-TAHAWY-CURRENCY",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS",
+        "CI-CIRCLECI",
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "TEST-CURRENCY-DEFINITION-REGISTRY",
+        "TEST-CURRENCY-DEFINITION-CANDIDATE",
+        "TEST-ISO4217-LIST-ONE-VALIDATOR",
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+        "TEST-CUSTOMER-ORDER-QUERIES",
+        "TEST-AI-TASK-CURRENCY",
+        "TEST-CLDR49-CURRENCY-VALIDATOR",
+        "TEST-ISO-CLDR49-PRECISION-RECONCILIATION"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -255,16 +345,19 @@
     {
       "file_id": "CI-CIRCLECI",
       "path": ".circleci/config.yml",
-      "git_blob_sha": "b42eccc38834d6376a9904ccdff2ece7088f9eb1",
+      "git_blob_sha": "826d38d4e68fc6dd0d708c0d653ec1d86924d82a",
       "evidence_kind": "verification_pipeline",
       "layer_ids": [
         "L11",
         "L12"
       ],
       "evidence_refs": [
-        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix"
+        ".circleci/config.yml:26-51",
+        "scripts/validate-iso4217-list-one.py",
+        "scripts/validate-cldr49-currency-data.py",
+        "scripts/test-currency-review-manifest-adapter.ts"
       ],
-      "scope": "CircleCI verification and read-only PDSE inventory/plan/ledger generation steps; blob SHA not captured in this audit."
+      "scope": "CircleCI verify pins and validates ISO List One XML and licensed CLDR 49 currency precision JSON; stores review-only manifests, runs both validator regression suites and typed ISO candidate adapter; no database seed or currency activation."
     },
     {
       "file_id": "MIG-ASSOCIATION-PAIRED-GUARD",
@@ -350,7 +443,7 @@
     {
       "file_id": "SRC-COMMERCE-API",
       "path": "src/lib/api/commerce.functions.ts",
-      "git_blob_sha": "d0264047f36b0bb4c5119354e6b9b29fdff79912",
+      "git_blob_sha": "07bf497d50ce585fd26f5fa4baf5b52198598e23",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L1",
@@ -364,12 +457,12 @@
         "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage",
         "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md"
       ],
-      "scope": "Account/session handlers, product/order/fulfillment, commission allocation, Association and TAHAWY accrual writers, and selected owner/merchant read handlers."
+      "scope": "Selected public catalog, authenticated merchant dashboard and owner Budget Surplus read handlers. Current DTOs expose currency code and numeric precision snapshots but no currency_definition_release_id."
     },
     {
       "file_id": "SRC-COMMISSION-TAHAWY",
       "path": "src/lib/commerce/commission-tahawy.ts",
-      "git_blob_sha": "a06407c08f54293d41d3a674ce2ef33e8dc6a62e",
+      "git_blob_sha": "1892beaac7fe9e93ec9a64c4811744ac576c817d",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L4",
@@ -383,16 +476,17 @@
     {
       "file_id": "SRC-CURRENCY-CONVERSION",
       "path": "src/lib/commerce/currency-conversion-writer.ts",
-      "git_blob_sha": "f199ea7f06e27138404683de1ee4e34187f6bdfb",
+      "git_blob_sha": "4847beb89002ff9fdbda9989f58a0b4968d014f8",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3",
         "L8"
       ],
       "evidence_refs": [
-        "docs/PDSE-P0A-FINANCIAL-DESCENDANT-PROVENANCE-AUDIT-20261110.md"
+        "docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md#2026-11-21--initial-fx-pair-guard-after-iso-cldr-comparison",
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#42-fx-reporting-writer-bounded-to-the-initially-reviewed-usd-egp-pair"
       ],
-      "scope": "Persists currency conversion records and references rate snapshots; does not establish a gold quote provider."
+      "scope": "Persists immutable reporting/comparison conversion records, verifies the stored order/rate snapshot tuple and rejects rate pairs outside the initially reviewed USD/EGP pair before target precision resolution; identity conversions within the pair remain supported. No settlement or general currency-registry authority."
     },
     {
       "file_id": "SRC-CURRENCY-MINOR-UNITS",
@@ -403,9 +497,12 @@
         "L3"
       ],
       "evidence_refs": [
-        "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
+        "src/lib/api/commerce.functions.ts:224-230",
+        "src/lib/api/commerce.functions.ts:352-380",
+        "src/lib/api/commerce.functions.ts:1837-1840",
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#35-precision-producer-and-fx-target-boundary--follow-through"
       ],
-      "scope": "Legacy currency minor-unit helper; explicitly not an authoritative versioned currency-definition source."
+      "scope": "Legacy runtime precision helper used by EGP-only product creation/update and FX reporting-conversion target precision. Uses Intl/ICU; not a versioned authoritative registry and cannot provide a currency-definition release ID."
     },
     {
       "file_id": "SRC-REFERRAL-ATTRIBUTION",
@@ -436,7 +533,7 @@
     {
       "file_id": "SRC-REFERRAL-WRITER",
       "path": "src/lib/commerce/referral-settlement-writer.ts",
-      "git_blob_sha": "6e44d764b20c11b3fa6ba58dcdfed209bbb009e3",
+      "git_blob_sha": "82f77707c9b0ddcb144f5fc6691efd93a8f15353",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L5",
@@ -496,8 +593,8 @@
         "L8",
         "L11"
       ],
-      "git_blob_sha": "529d15a2941b4f4bea70fed14088d6d836b8471a",
-      "scope": "Reporting/comparison conversion writer idempotency, exact retry, source amount/currency/precision matching, readback and settlement exclusion; release-ID provenance remains untested.",
+      "git_blob_sha": "e8c03686d22e092df118802e61d6d2a33aff0d04",
+      "scope": "SQLite-backed reporting conversion tests cover immutable retry/readback, source snapshot matching, settlement exclusion, rejection of EGP-to-AFN outside the initial USD/EGP pair, and exact persistence of a large USD target amount above JavaScript's safe-integer range.",
       "evidence_refs": [
         "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md"
       ]
@@ -548,7 +645,7 @@
     {
       "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
       "path": "tests/migration-historical-backfill.test.ts",
-      "git_blob_sha": "ef3c0d6948f826af7f6d5ea7242f63fc932522da",
+      "git_blob_sha": "348ab4e2437bed9c68032c0b6502ac5a4f8e7541",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L2",
@@ -570,7 +667,7 @@
         "L3",
         "L11"
       ],
-      "git_blob_sha": "4223956d21a53d8ec33ceb2c377942748127a983",
+      "git_blob_sha": "f663ef3cabbec20c3ec89f9fd06248883a6bfecd",
       "scope": "Order placement replay identity, currency minor-digit presence, route snapshot completeness and lost-ack recovery; does not prove immutable currency-definition release propagation.",
       "evidence_refs": [
         "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
@@ -608,7 +705,7 @@
     {
       "file_id": "UI-MERCHANT-DASHBOARD",
       "path": "src/routes/dashboard.tsx",
-      "git_blob_sha": "a1a34b244c0603ca62a6fdba558dc4e162e66627",
+      "git_blob_sha": "dfe01884584b46014b15a8eb4e2daed829b138d8",
       "evidence_kind": "ui_consumer",
       "layer_ids": [
         "L10"
@@ -616,12 +713,12 @@
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "Merchant dashboard, product inventory, sales KPI and referral surfaces."
+      "scope": "Merchant product/order price display and exact completed-sales totals; aggregates currently grouped by currency and numeric precision; scenario calculator is explicitly EGP-only."
     },
     {
       "file_id": "UI-OWNER-DEVELOPER",
       "path": "src/routes/developer.tsx",
-      "git_blob_sha": "ed1f521c1cdc04cc732ac854070569385e1e105b",
+      "git_blob_sha": "d844791317b4c52ee5108b8b89987f8222e73ca8",
       "evidence_kind": "ui_consumer",
       "layer_ids": [
         "L10"
@@ -629,12 +726,12 @@
       "evidence_refs": [
         "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage"
       ],
-      "scope": "Owner/developer Budget Surplus and private owner read surface."
+      "scope": "Owner-only Budget Surplus totals/details display with currency and precision columns; aggregate grouping includes currency, bucket and numeric precision; TAHAWY remains decimal text."
     },
     {
       "file_id": "UI-STOREFRONT",
       "path": "src/routes/index.tsx",
-      "git_blob_sha": "729425974b47caf53c024cd7c46db94d9a87bbb2",
+      "git_blob_sha": "badb695ecdf896cd892565cca4e98d0bfdffceaf",
       "evidence_kind": "ui_consumer",
       "layer_ids": [
         "L10"
@@ -642,7 +739,653 @@
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "Public storefront product-card and selected-product presentation."
+      "scope": "Public product-card and selected-product price presentation via shared fail-closed minor-unit formatter; no FX comparison or commission addition."
+    },
+    {
+      "file_id": "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+      "path": "migrations/0159_exact_association_tahawy_decimal_pool_sum.sql",
+      "git_blob_sha": "9eed156f73f8fa93c51fd625f8b7c4ab00166ac0",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Exact arbitrary-precision TAHAWY Association reward plus surplus pool cap; no SQLite numeric coercion."
+    },
+    {
+      "file_id": "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+      "path": "migrations/0180_association_requires_in_stock_matching_product.sql",
+      "git_blob_sha": "119d9daec1f52bc2f61d191306cbe890c62ba7a8",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Both live and TAHAWY Association reward inserts require the recipient exact product to be active, undeleted and in stock."
+    },
+    {
+      "file_id": "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+      "path": "migrations/0181_tahawy_association_claim_locks_paired_projection.sql",
+      "git_blob_sha": "99d7a708657e4cc66d1489b2af1e28fd54b3d453",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "TAHAWY Association claims must match the exact held live-currency paired projection; claimed pair remains held."
+    },
+    {
+      "file_id": "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+      "path": "migrations/0221_canonical_identity_duplicate_financial_impact_inventory.sql",
+      "git_blob_sha": "f475dbcce1567536d4f835675b7a290bfcca1bb0",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Read-only PII-free duplicate canonical identity financial impact inventory view."
+    },
+    {
+      "file_id": "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+      "path": "migrations/0222_confirmed_duplicate_association_financial_hold.sql",
+      "git_blob_sha": "2093324e2e2ff1d597c6ca4aa774911b14187418",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Blocks new Association rewards and surplus while canonical identity review is unresolved or duplicate-confirmed."
+    },
+    {
+      "file_id": "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+      "path": "migrations/0225_association_allocation_grain_ledger_evidence.sql",
+      "git_blob_sha": "fba9b208bf50709687de64f370c25eaa3dc670df",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Initial allocation-grain evidence view for live and TAHAWY Association ledger projections."
+    },
+    {
+      "file_id": "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+      "path": "migrations/0226_association_ledger_evidence_state_and_provenance.sql",
+      "git_blob_sha": "5107e03ffc623e11b038a15c39976eff2ec91cf7",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Replaces Association evidence view with source status, reason and reconciliation-role provenance."
+    },
+    {
+      "file_id": "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+      "path": "migrations/0227_tahawy_association_reversal_insert_guards.sql",
+      "git_blob_sha": "d89a0a9719fdb06a0086f4a2884cd6258a34eb7f",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Blocks unreviewed reversed inserts and transitions for TAHAWY Association rewards and component accruals."
+    },
+    {
+      "file_id": "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+      "path": "migrations/0234_tahawy_aggregation_claim_merchant_only.sql",
+      "git_blob_sha": "ad42f4e981fcebb4c63a71640af8354669c0e915",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L1",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#22-association-and-tahawy-bounded-financial-writer-review"
+      ],
+      "scope": "Database boundary requires TAHAWY aggregation claim beneficiary to have merchant role."
+    },
+    {
+      "file_id": "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+      "path": "migrations/0018_currency_conversion_snapshots.sql",
+      "git_blob_sha": "a639d830526f24895f334cb4490d385d63aea63d",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Immutable exchange-rate and currency-conversion snapshots with precision/rule identity."
+    },
+    {
+      "file_id": "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+      "path": "migrations/0019_gold_reference_fx_fallback.sql",
+      "git_blob_sha": "8986f95fb35aa4246d4defd9abd6f279e88fd669",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Gold reference valuation bridge snapshots and conversions; valuation is not cash settlement."
+    },
+    {
+      "file_id": "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+      "path": "migrations/0021_currency_snapshot_timestamp_integrity.sql",
+      "git_blob_sha": "ed960c88f7ec9eaa8f7d49710dd8a040b61203af",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "FX and gold snapshot timestamp integrity and same-currency identity-rate guards."
+    },
+    {
+      "file_id": "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+      "path": "migrations/0022_currency_conversion_idempotency_payload.sql",
+      "git_blob_sha": "c62c2ddfe02bac68e0e09c45ca6b736535d6cb54",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Rejects duplicate conversion identity and validates identity-rate snapshot."
+    },
+    {
+      "file_id": "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+      "path": "migrations/0023_currency_conversion_rule_version.sql",
+      "git_blob_sha": "85438920b15ee1510d0dc3af4f550b5460de5330",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Database guard admits only the explicitly supported conversion arithmetic version."
+    },
+    {
+      "file_id": "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+      "path": "migrations/0025_gold_same_currency_identity.sql",
+      "git_blob_sha": "20bd004a61984851f42cd7a27937b31d4569306f",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Gold-reference same-currency conversion must be an identity."
+    },
+    {
+      "file_id": "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+      "path": "migrations/0027_gold_timestamp_precision.sql",
+      "git_blob_sha": "4fd56be78e29ba394d8da67ac2f61973d69a5354",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Gold reference timestamps are bounded to millisecond precision."
+    },
+    {
+      "file_id": "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+      "path": "migrations/0050_commerce_currency_code_shape.sql",
+      "git_blob_sha": "c9d8d56f160ce14cb04bae7dd5393290175da94a",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Validates uppercase three-letter currency code shape only, not registry membership or precision."
+    },
+    {
+      "file_id": "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+      "path": "migrations/0052_currency_conversion_settlement_fail_closed.sql",
+      "git_blob_sha": "92579d66494a6ee019360c083cc0c5e60b23f758",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Blocks currency conversion rows with settlement purpose pending reviewed controls."
+    },
+    {
+      "file_id": "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+      "path": "migrations/0074_tahawy_aggregation_fx_snapshot_consistency.sql",
+      "git_blob_sha": "b52286063f86bbfd8f9528b4cc1a48cd9084f466",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L7",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "Requires TAHAWY claim FX evidence to match source currency and exact rate snapshot metadata."
+    },
+    {
+      "file_id": "MIG-0170-FX-TIMESTAMP-PRECISION",
+      "path": "migrations/0170_fx_timestamp_precision.sql",
+      "git_blob_sha": "a476e777b2e988a0a69ac42382c1efc39e69ff10",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L8"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#25-currency-release-lineage-review"
+      ],
+      "scope": "FX snapshot timestamps are bounded to millisecond precision."
+    },
+    {
+      "file_id": "TEST-D1-LOCAL-MIGRATION-HARNESS",
+      "path": "scripts/test-d1-local.sh",
+      "git_blob_sha": "986986b834a6b5217bfdc273243719ce8fce909b",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L8",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#21-migration-execution-harness-and-ci-validation-contract"
+      ],
+      "scope": "Local-only isolated D1 migration replay, complete migration-ledger presence check, product/order currency precision smoke checks and no-remote safety guards."
+    },
+    {
+      "file_id": "SRC-CURRENCY-FORMATTER",
+      "path": "src/lib/commerce/format-minor-currency.ts",
+      "git_blob_sha": "9d18d9317dcd5b29e498345ddd5da52856fb4c1e",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L3",
+        "L10"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Formats integer minor-unit amounts only for the persisted 0..4 precision contract; returns null for unknown/invalid precision and catches Intl formatting failures. Presentation only, not an authoritative registry or FX conversion."
+    },
+    {
+      "file_id": "SRC-PUBLIC-CATALOG-QUERIES",
+      "path": "src/lib/commerce/catalog-queries.ts",
+      "git_blob_sha": "8688f91b4997b5d88abb226c875ca7d9006f2998",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L2",
+        "L9"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Public catalog read query returns active product price_minor, currency and currency_minor_digits for storefront display; no currency-definition release ID is projected."
+    },
+    {
+      "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+      "path": "src/lib/commerce/merchant-dashboard-queries.ts",
+      "git_blob_sha": "116f4811ff3bb571b9f968ef886fc0f5c012cfe4",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L2",
+        "L9"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Merchant dashboard read model returns stored product/order precision snapshots and exact paged sales aggregates grouped by currency plus numeric precision; current DTO/schema has no currency-definition release ID."
+    },
+    {
+      "file_id": "TEST-FORMAT-MINOR-CURRENCY",
+      "path": "tests/format-minor-currency.test.ts",
+      "git_blob_sha": "a360e4cc5026781d2359c219f0a07a484b1cf1d3",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L10",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Shared minor-unit formatter unit tests: zero/two/three-digit currency formatting, signed exact BigInt formatting including negative subunit values and amounts beyond safe integer range, precision bounds, canonical decimal text, null/invalid inputs and Intl failure handling; does not test route integration."
+    },
+    {
+      "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+      "path": "tests/merchant-dashboard-queries.test.ts",
+      "git_blob_sha": "c4d12d9f164c9eb38d4eeb828b1fb5ea8b658c1f",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L9",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Merchant dashboard read-model tests verify product precision projection, exact paged lifetime sales totals grouped separately by currency and precision, and SQLite owner-scoped read behavior; no React route rendering test."
+    },
+    {
+      "file_id": "TEST-PUBLIC-CATALOG-CURRENCY",
+      "path": "tests/public-catalog-currency-precision-contract.test.ts",
+      "git_blob_sha": "e81b1f99b0cae0dc63836a5b8c95d4ca335d1085",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L10",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Static source-contract tests verify public catalog precision projection and storefront formatter wiring; no React route rendering test."
+    },
+    {
+      "file_id": "SRC-CURRENCY-REGISTRY-RESOLVER",
+      "path": "src/lib/commerce/currency-definition-registry.ts",
+      "git_blob_sha": "232d9537811cf53d4058f5ff8966b619800fb5cf",
+      "evidence_kind": "pure_validator",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Pure active/historical currency-definition resolver over a caller-supplied immutable snapshot; explicitly has no DB loader, persistence, seed, activation side effect or writer integration."
+    },
+    {
+      "file_id": "SRC-CURRENCY-DEFINITION-CANDIDATE",
+      "path": "src/lib/commerce/currency-definition-candidate.ts",
+      "git_blob_sha": "d62c857aaf439612bcc2593e5b819ff0b942b83e",
+      "evidence_kind": "pure_validator",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Strict parser for an offline ISO 4217 List One review manifest; output remains review-only and cannot create an operational release or enable commerce."
+    },
+    {
+      "file_id": "TEST-CURRENCY-DEFINITION-REGISTRY",
+      "path": "tests/currency-definition-registry.test.ts",
+      "git_blob_sha": "5455b174a4eeab812db8cf379ccbc67a808bdc98",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Pure resolver tests for active/historical releases, approvals, activation, purpose eligibility and distinct release identity; does not prove DB loading or product/order writer integration."
+    },
+    {
+      "file_id": "TEST-CURRENCY-DEFINITION-CANDIDATE",
+      "path": "tests/currency-definition-candidate.test.ts",
+      "git_blob_sha": "30c555caf4e7e737c796730d65b3f916a1093691",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Offline candidate manifest parsing tests; explicitly verifies release creation, DB seeding, activation and commercial currency enablement remain false."
+    },
+    {
+      "file_id": "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+      "path": "data/reference/iso-4217/list-one.xml",
+      "git_blob_sha": "1b8df1bec436592b955286d4e39c72518be9e444",
+      "evidence_kind": "reference_artifact_candidate",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/CURRENCY-PRECISION-CONTRACT.md#repository-candidate-artifact-provenance-audit--2026-11-21",
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#31-iso-list-one-repository-artifact-provenance-audit"
+      ],
+      "scope": "Repository-held supplied ISO 4217 List One XML candidate; SHA-256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff, 47,491 UTF-8 bytes, publication attribute 2026-09-17; exact-matches the unitsml secondary mirror, but direct official SIX response provenance and field-level commercial reuse rights remain unverified. Git blob SHA-1 is repository integrity evidence only."
+    },
+    {
+      "file_id": "SRC-ISO4217-LIST-ONE-VALIDATOR",
+      "path": "scripts/validate-iso4217-list-one.py",
+      "git_blob_sha": "b7de556207f14f737133651378e96b337b363294",
+      "evidence_kind": "pure_validator",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        ".circleci/config.yml:26-34",
+        "tests/test_iso4217_list_one_validator.py"
+      ],
+      "scope": "Offline XML validator computes SHA-256 and byte length, checks expected publication date, secure XML structure, row/code consistency and candidate classification, and emits a review-only manifest; no release or activation."
+    },
+    {
+      "file_id": "TEST-ISO4217-LIST-ONE-VALIDATOR",
+      "path": "tests/test_iso4217_list_one_validator.py",
+      "git_blob_sha": "f26489135dc67149f0f81de968e4d6865acd876d",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "scripts/validate-iso4217-list-one.py"
+      ],
+      "scope": "Python regression tests cover XML normalization, repeated code consistency, numeric-code conflicts, DTD/entity rejection and expected SHA-256 mismatch."
+    },
+    {
+      "file_id": "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+      "path": "scripts/test-currency-review-manifest-adapter.ts",
+      "git_blob_sha": "acaf7b4d548b99a5de6eff65d9a81eb7a739dd43",
+      "evidence_kind": "verification_pipeline",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        ".circleci/config.yml:38-44",
+        "src/lib/commerce/currency-definition-candidate.ts"
+      ],
+      "scope": "Bun CI adapter reads the generated review manifest, applies the typed candidate parser, checks pinned artifact metadata and EGP 818/2, and writes a normalized non-operational candidate JSON; no DB write or activation."
+    },
+    {
+      "file_id": "SRC-CUSTOMER-ORDER-QUERIES",
+      "path": "src/lib/commerce/customer-order-queries.ts",
+      "git_blob_sha": "adb3d4b10a513927020f7482cff5add6c54b01bf",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L2",
+        "L9"
+      ],
+      "evidence_refs": [
+        "src/lib/api/commerce.functions.ts:747-755"
+      ],
+      "scope": "Customer-owned order history read model returns immutable order price/currency/precision snapshot fields, scoped by customer_user_id; no currency-definition release ID."
+    },
+    {
+      "file_id": "TEST-CUSTOMER-ORDER-QUERIES",
+      "path": "tests/customer-order-queries.test.ts",
+      "git_blob_sha": "c16a50d49b8baf301a300add8a5d58e31f4da92b",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L9",
+        "L11"
+      ],
+      "evidence_refs": [
+        "src/lib/commerce/customer-order-queries.ts"
+      ],
+      "scope": "Customer order query tests cover customer ownership, returned order snapshot fields and customer-visible lifecycle-event filtering."
+    },
+    {
+      "file_id": "UI-CUSTOMER-ORDERS",
+      "path": "src/routes/orders.tsx",
+      "git_blob_sha": "2c700abe363537dc567f508cc1a21bcdb00ed27b",
+      "evidence_kind": "ui_consumer",
+      "layer_ids": [
+        "L10"
+      ],
+      "evidence_refs": [
+        "src/lib/commerce/format-minor-currency.ts"
+      ],
+      "scope": "Authenticated customer order history displays unit and total amounts using stored order currency and currency_minor_digits through the shared fail-closed formatter."
+    },
+    {
+      "file_id": "UI-AI-WORKSPACE",
+      "path": "src/routes/ai.tsx",
+      "git_blob_sha": "66121a6fc9d3976b3f252c5d0ec27b76782b32ef",
+      "evidence_kind": "ui_consumer",
+      "layer_ids": [
+        "L10"
+      ],
+      "evidence_refs": [
+        "src/lib/ai/format-task-minor-currency.ts"
+      ],
+      "scope": "AI task-result records display price/order amounts using the exact currency code and precision snapshot returned with each record."
+    },
+    {
+      "file_id": "SRC-AI-TASK-CURRENCY-FORMATTER",
+      "path": "src/lib/ai/format-task-minor-currency.ts",
+      "git_blob_sha": "20f872b61bbc04ed56ce2524eef0a81b7abc5d52",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L3",
+        "L10"
+      ],
+      "evidence_refs": [
+        "src/lib/commerce/format-minor-currency.ts"
+      ],
+      "scope": "AI task currency formatter delegates to the shared exact 0..4 minor-unit presentation formatter and fails closed for unknown/invalid precision; no runtime precision inference."
+    },
+    {
+      "file_id": "TEST-AI-TASK-CURRENCY",
+      "path": "tests/ai-task-result-currency-precision.test.ts",
+      "git_blob_sha": "2bbfa381fae713e64dc5f3f49a2590763e0ab521",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L10",
+        "L11"
+      ],
+      "evidence_refs": [
+        "src/lib/ai/format-task-minor-currency.ts"
+      ],
+      "scope": "AI currency formatting tests cover zero/two/three/four digits, unknown/out-of-contract precision, exact shared formatter delegation and unsafe integer rejection."
+    },
+    {
+      "file_id": "ARTIFACT-CLDR49-CURRENCY-DATA",
+      "path": "data/reference/cldr-49/currencyData.json",
+      "git_blob_sha": "3f66e0733c578ddea370fdcd2829263f31b40dfc",
+      "evidence_kind": "reference_artifact_candidate",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "data/reference/cldr-49/LICENSE",
+        "data/reference/cldr-49/README.md",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#alternative-licensed-cldr-display-data-reference--unicode-cldr-49-2026-11-21",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#cldr-49-versus-iso-4217-field-semantics-correction--2026-11-21"
+      ],
+      "scope": "Pinned CLDR 49 supplemental currencyData JSON under Unicode License v3. Its fractions._digits values are CLDR display digits only, not ISO minor-unit exponents; ISO 4217 List One CcyMnrUnts remains authoritative. Region and cash-rounding data do not authorize commerce currencies."
+    },
+    {
+      "file_id": "SRC-CLDR49-CURRENCY-VALIDATOR",
+      "path": "scripts/validate-cldr49-currency-data.py",
+      "git_blob_sha": "a69672e73bbfbcb904ecd7ceff1317e54011bb66",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        "data/reference/cldr-49/currencyData.json",
+        "data/reference/cldr-49/LICENSE",
+        "tests/test_cldr49_currency_data_validator.py"
+      ],
+      "scope": "Offline pinned CLDR 49 validator verifies exact byte length, SHA-256, canonical upstream Git blob SHA-1, release metadata, duplicate JSON keys, code keys and display-digit bounds; emits a non-operational display-only manifest."
+    },
+    {
+      "file_id": "TEST-CLDR49-CURRENCY-VALIDATOR",
+      "path": "tests/test_cldr49_currency_data_validator.py",
+      "git_blob_sha": "4456c31e940df2e8d45fa3fb05f02f10820cea66",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "scripts/validate-cldr49-currency-data.py"
+      ],
+      "scope": "Python regression tests cover pinned source hashes, wrong SHA-256/Git blob SHA-1, exact checked-in artifact verification, release metadata, duplicate keys, malformed codes, display-digit bounds and cash-rounding increments."
+    },
+    {
+      "file_id": "SRC-ISO-CLDR49-PRECISION-RECONCILIATION",
+      "path": "scripts/reconcile-iso4217-cldr49-currency-precision.py",
+      "git_blob_sha": "9f69757b39cb5f5865db300d27594a99278a37b1",
+      "evidence_kind": "pure_validator",
+      "layer_ids": [
+        "L3"
+      ],
+      "evidence_refs": [
+        ".circleci/config.yml:48-55",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#cldr-49-versus-iso-4217-field-semantics-correction--2026-11-21"
+      ],
+      "scope": "Offline comparison of review-only ISO CcyMnrUnts against CLDR display digits; only ISO ordinary-currency candidates are compared, mismatches are surfaced, CLDR-only codes excluded and all activation flags remain false."
+    },
+    {
+      "file_id": "TEST-ISO-CLDR49-PRECISION-RECONCILIATION",
+      "path": "tests/test_iso_cldr49_currency_precision_reconciliation.py",
+      "git_blob_sha": "62557cf34bbbc1779d53bda4c17bf725f3b73333",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "evidence_refs": [
+        "scripts/reconcile-iso4217-cldr49-currency-precision.py"
+      ],
+      "scope": "Python regression tests cover ISO/CLDR mismatch reporting, source authority, CLDR default behavior, fail-closed activation gates, duplicate/eligible source rejection, and a real crosswalk over the pinned repository artifacts asserting 155 ISO candidates, 140 matches and 15 exact mismatch codes."
     }
   ]
 }

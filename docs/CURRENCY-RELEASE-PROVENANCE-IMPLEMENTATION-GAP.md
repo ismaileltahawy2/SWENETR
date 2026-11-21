@@ -225,3 +225,35 @@ Next safe work remains: obtain the original SIX List One and List Three bytes th
 The pure helper `summarizeTahawyAggregationByCurrencyContext` has been tightened to require a non-empty, trimmed `source_currency_definition_release_id` supplied by its caller. Its grouping key is now the full tuple `(source_currency, source_minor_digits, source_currency_definition_release_id)`; the output preserves the release ID, and deterministic sorting includes it. Missing/malformed release identity fails closed. Tests cover same currency + same exponent under two distinct releases, same-release accumulation, and absent/blank identity.
 
 This closes the **pure aggregation helper's grouping collision**. It does not create or resolve release IDs, and it is not yet connected to persisted source rows: migration 0183 stores only the exponent, not `currency_definition_release_id`. Therefore no current database-backed read model can truthfully populate this new field from the current schema. Do not pass a guessed or caller-selected ID to this helper; the release-bound read model remains blocked until immutable registry/source lineage is implemented.
+
+## 2026-11-21 — direct official-source byte acquisition retry
+
+The exact SIX List One XML URL was retried through the current container environment. The direct download failed, and a separate `curl -L` request exited with code 6 (`Could not resolve host: www.six-group.com`). No response metadata or raw bytes were received; no SHA-256 or byte-length evidence exists from this attempt.
+
+This confirms only that the current execution environment cannot resolve the official host. It does not close or weaken the source-rights gate. Keep `currency_definition_release_id` unimplemented and unknown for legacy sources; do not infer a release from `Intl`, extracted text, or current product/order values. The registry remains blocked pending both official byte-preserving capture and written dataset-specific rights clarification.
+
+## 2026-11-21 — user-supplied List One artifact inspected
+
+The project conversation supplied `list-one.xml`. The exact uploaded bytes were parsed successfully as XML (root `ISO_4217`, UTF-8 declaration), with embedded publication date `2026-09-17`. Size: 47,491 bytes. SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. Parsing found 280 country/territory rows, 277 currency-bearing rows, 178 distinct currency codes, and 3 rows without a currency code. EGP is present with numeric code 818 and exponent 2.
+
+This closes the narrow gap of having no locally available XML artifact to inspect. It does **not** establish that the uploaded file is byte-identical to the SIX-hosted List One, since no independently authenticated official response, checksum, or chain-of-custody evidence accompanied it. Provenance must be recorded as user-supplied. The failed direct DNS retrieval remains true for the earlier environment attempt.
+
+No rights are inferred from possession of the file. Written dataset-specific permission for redistribution, commercial embedding and digital integration remains outstanding. Keep the currency-definition release gate closed; do not create a production registry seed or claim verified official-source provenance. No schema, code, runtime precision, financial record, or deployment changed.
+
+
+## 2026-11-21 — owner authorization and exact raw artifact committed
+
+The project owner explicitly instructed repository inclusion of the raw List One XML, accepted legal responsibility, and stated that the file was downloaded from the specialist official site, was freely available, and may be republished and commercially integrated under applicable intellectual-property law. Record this as the owner's authorization and responsibility statement, not as an independent legal conclusion.
+
+Committed exact source bytes at `data/reference/iso-4217/list-one.xml` (47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 `1b8df1bec436592b955286d4e39c72518be9e444`; embedded publication date `2026-09-17`). The Git blob SHA-1 matches a recomputation over the original uploaded bytes, confirming byte-for-byte preservation. This closes the project artifact-availability and exact-byte-preservation gaps for the supplied snapshot. It does not independently authenticate the acquisition channel; the official-site provenance is recorded as owner-attested.
+
+The previous project-level no-vendoring disposition is superseded by this explicit owner authorization. Registry release, seed, migration, and runtime activation remain separate technical gates; no production registry or financial behavior changed in this commit.
+
+
+## 2026-11-21 — owner-authorized raw artifact inclusion
+
+The project owner explicitly authorized and accepted legal responsibility for adding the supplied raw List One XML to the SWENETR repository, stating that it was downloaded from the specialist official site, freely available, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact source bytes are now committed at `data/reference/iso-4217/list-one.xml`; see `data/reference/iso-4217/README.md` for the owner's statement and integrity identifiers.
+
+This supersedes earlier project-level no-vendoring dispositions. Historical licensing-risk analysis remains as dated evidence, not as a continuing project prohibition. This records the owner's authorization and is not an independent legal opinion or a representation that SIX separately licensed SWENETR. No further repetitive licensing inquiry is a prerequisite to retaining or using this owner-authorized artifact within the project unless contradictory new evidence appears.
+
+The technical release gate remains: deterministic XML parsing, classification/exclusion, canonical normalization, immutable release schema, complete source-time tuple propagation, read-model adoption, migration compatibility, and explicit owner activation. No registry release, production seed, currency enablement, or runtime behavior is implied by raw-file inclusion.

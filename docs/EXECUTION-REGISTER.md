@@ -1,7 +1,24 @@
+# Current execution checkpoint — 2026-11-21
+
+- Current control index: `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md`.
+- Active review branch: `docs/execution-control-index-20261120`, PR #77 (Draft/open/unmerged), base `docs/core-architecture-boundary-map-20261114`.
+- Exact PR #77 HEAD at this reconciliation: `29c1177d71d09f67dfbbc368887f3b414d6a1225`; `ci/circleci: verify` = **success**.
+- PR #76 remains Draft/open/unmerged, base `docs/parallel-development-engine-20261110`, head `docs/core-architecture-boundary-map-20261114`, exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`; its current `ci/circleci: verify` status is **failure**. PR #77 is stacked on that branch; its green check does not resolve PR #76's separate failure or authorize merge.
+- PR #81 remains Draft/open/unmerged, base `main`, head `test/populated-stockout-rebuild-20261121`, exact HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`; its current CircleCI verify status is **success**. The documented source/migration-vs-test-discovery contradiction remains unresolved, so do not treat that green status as proof that the focused populated-route migration fixture actually executed.
+- `main` historical comparison pointer remains `bd7f6a834b3f740dc40969461a0b5c6925824135`; the dated divergence counts below are not a merge plan and must be refreshed before any branch integration decision.
+- Controlling priority remains Phase A/B before financial/AI breadth: reconcile canonical architecture/decision/evidence pointers; then freeze core context, identity/authorization, product/inventory and order/route authority; then continue the currency/financial lineage and persistence/security gates.
+- Currency List One artifact inclusion, offline validation, typed review candidate and pure resolver exist on PR #77. The official source/rights and internal release-approval gates remain open; no registry schema, seed, activation or currency expansion is authorized.
+- No merge, rebase, production migration/write, payout, settlement, deployment or public publication occurred. The owner-approved commission remains 2.5% from the first post-launch transaction.
+
+This current checkpoint supersedes only live branch/PR/HEAD/CI pointers in earlier entries; dated historical evidence remains intact.
+
+---
+
 # SWENETR — Execution Register
 
-**Branch:** `docs/core-architecture-boundary-map-20261114`  
-**Updated:** 2026-11-18  
+**Current documentation branch:** `docs/execution-control-index-20261120` (PR #77)  
+**Last reconciled:** 2026-11-21  
+**Source baseline for historical architecture audits:** `docs/core-architecture-boundary-map-20261114` (dated evidence; not the current documentation branch)  
 **Purpose:** Canonical record of evidence-backed work, decisions, verification boundaries and ordered next actions.
 
 
@@ -1659,3 +1676,284 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Exact-head CircleCI `ci/circleci: verify`: `pending`. Pending is not a pass; no manual rerun was triggered.
 - Current-source corrections are documented: persisted dashboard/owner monetary displays are precision-aware; release identity is still absent from financial lineage and grouping; non-empty TAHAWY book reads intentionally fail closed; dashboard API response includes phone/address fields not used by the current dashboard UI.
 - No tests, typecheck, lint, build, D1 replay, runtime code, migration, merge, deployment or public release was executed/performed in this batch.
+
+
+### Canonical identity duplicate adjudication and admission controls — 2026-11-20
+
+- Added append-only duplicate candidate evidence, independent adjudication, reviewer authorization events, and independent case disposition (migrations 0212–0218).
+- Added privacy-minimized impact read models for identity/product/order references and latest adjudication/disposition.
+- Added confirmed-duplicate holds for new product listings and new stockout route attempts/chains/hops (migrations 0219–0220). Existing listings, orders, route snapshots, and financial records are not rewritten.
+- Merchant product creation now prechecks the admission view; database triggers remain authoritative against races.
+- Added a PII-free aggregate financial exposure view (migration 0221) reporting live-currency Association pool/reward/reserve/surplus totals and unaccounted minor-unit exposure for both identity sides. TAHAWY is counted by rows only; no numeric coercion or financial mutation.
+- Added static tests and a SQLite migration-chain scenario covering duplicate confirmation, new-listing rejection, historical listing preservation, and reopening after a later independent not_duplicate adjudication.
+- All tests are authored but NOT EXECUTED in this session. D1 migration runtime NOT VERIFIED. Exact-head CircleCI remains pending; no GitHub Actions workflow run is associated with the current head.
+- Open: no automatic identity merge or historical rewrite; financial correction/settlement remains separate and requires its own evidence and approval; G-04 and G-07 remain OPEN. No merge, deployment, or public release.
+
+
+### Association financial hold for confirmed duplicate identities — 2026-11-20
+
+- Updated fulfillment allocation to resolve the latest independent identity adjudication before discovering Association beneficiaries. Confirmed duplicate identities produce no Association candidates and remain held for review.
+- Added migration 0222 guards for both Association reward ledgers and both Association surplus ledgers. Existing financial facts are untouched.
+- Fixed TAHAWY no-eligible surplus reason to `confirmed_unearned`, which is permitted by the existing TAHAWY surplus schema; suppresses that posting whenever identity requires review.
+- Added a SQLite migration-chain test for blocking new live-currency rewards and Association surplus after duplicate confirmation while retaining an older held reward unchanged, plus static TAHAWY and fulfillment contract tests.
+- Tests authored, NOT EXECUTED; D1 runtime NOT VERIFIED; CircleCI pending. No merge, payout, reserve release, historical correction or deployment.
+
+
+- Outcome refinement: unadjudicated candidates, `duplicate_confirmed`, and `insufficient_evidence` now hold Association rewards and both Association surplus ledgers; only a latest `not_duplicate` adjudication clears this review hold while canonical verification remains valid. Listing admission, Association rewards, and Association surplus remain held for unadjudicated candidates, `duplicate_confirmed`, and `insufficient_evidence`; only a latest `not_duplicate` outcome clears the adjudication hold.
+
+
+- Pending-evidence gate: the candidate record itself holds new listings, new stockout routes, Association rewards, and both Association surplus ledgers before any adjudication exists. Only a latest independent `not_duplicate` result releases that candidate-specific hold; existing listings, orders, rewards, and financial facts are not rewritten.
+
+
+- Identity-integrity refinement: database-level Association surplus guards also reject orders with a missing canonical identity or an identity whose verification status is not `verified`. A verified identity with no unresolved duplicate candidate can still route genuinely unearned Association value to Budget Surplus. The TAHAWY no-eligible branch uses the existing schema-supported `confirmed_unearned` reason.
+
+
+- Association reward guard alignment: both the live-currency reward ledger and TAHAWY reward ledger now reject a missing canonical identity, a non-`verified` identity, an unadjudicated duplicate candidate, or a latest `duplicate_confirmed` / `insufficient_evidence` outcome. The fulfillment SQL predicates were aligned with the same unresolved-outcome policy; database triggers remain the final write boundary. Existing reward rows remain immutable and payout remains disabled.
+
+
+### Duplicate-case financial exposure overlap guard — 2026-11-21
+
+- Review of migration 0221 confirmed its financial exposure is intentionally calculated per candidate and per identity. If one canonical identity participates in multiple duplicate candidates, the same historical orders and balances appear once in each relevant case row; summing rows across cases would therefore double-count that identity's exposure.
+- Added migration 0223 with a read-only, non-monetary overlap view counting distinct duplicate cases per canonical identity. The duplicate-review API now returns that count separately for identity A and identity B, so case-level exposure is explicitly labeled before any reviewer performs a cross-case roll-up.
+- No financial amount, ledger row, order, product, identity, or adjudication is changed. This is a reporting guard, not a de-duplication or correction journal.
+- Static regression coverage authored. Tests NOT EXECUTED; migration replay/D1 runtime NOT VERIFIED; exact-head CI not yet rechecked. G-04/G-07 remain OPEN.
+
+
+### Association hold reopening symmetry — 2026-11-21
+
+- Rechecked the SQLite migration-chain scenario after the `not_duplicate` transition. It explicitly verifies that a new live-currency Association reward and a TAHAWY Association surplus entry are accepted only after the latest independent outcome is `not_duplicate` and the canonical identity remains `verified`.
+- Kept the fixture's existing reward and surplus amounts within the original Association pool; no extra test postings are added that could create a false over-allocation.
+- The scenario complements rejection checks for unadjudicated, `insufficient_evidence`, confirmed-duplicate, missing-identity and unverified-identity states. It does not yet independently exercise reopening of every one of the four guarded ledger tables. Test authored, NOT EXECUTED; D1 runtime NOT VERIFIED.
+
+
+### Exact-head checkpoint after Association overlap and reopening review — 2026-11-21
+
+- PR #77 remains OPEN, Draft, and unmerged on `docs/execution-control-index-20261120`; current HEAD: `1aa01b6ac51bece44de4926ae87b3c698b63ad0b`.
+- PR reports 34 changed files and 232 commits. Exact-head `ci/circleci: verify` is `pending`; no GitHub Actions workflow run is associated with this SHA. Pending is not a pass.
+- Added migration 0223 and reviewer API fields for per-identity duplicate-case overlap counts. The financial impact amounts remain per candidate/identity; do not sum repeated case rows as if each were a distinct identity balance.
+- Added the focused overlap regression test. Extended schema regression coverage continues to demonstrate live reward and TAHAWY surplus reopening after independent `not_duplicate` while the identity remains verified; it does not yet cover all four ledger tables symmetrically.
+- All tests remain authored but NOT EXECUTED. D1 migration replay/runtime, typecheck, lint, build and browser acceptance remain NOT VERIFIED. No merge, migration execution, payout, reserve release, deployment or publication.
+
+
+### 2026-11-21 — Currency-safe duplicate financial exposure
+
+- Added migration 0224, `canonical_product_identity_duplicate_financial_currency_scope`, to count distinct allocation currencies per candidate/identity.
+- Updated `getCanonicalProductIdentityDuplicateImpactQueue` to expose currency count/list and return NULL for minor-unit financial totals whenever an identity spans multiple currencies. It retains non-monetary counts. No FX conversion is introduced.
+- Added static regression assertions. Tests NOT EXECUTED; D1 migration/runtime, typecheck, lint, build and browser acceptance NOT VERIFIED.
+- The same change also removed duplicate property declarations in the API's inferred row type introduced during the preceding queue-field extension.
+\n\n### 2026-11-21 — Allocation-grain Association ledger evidence\n\n- Added migration 0225 read-only evidence view with separate source rows for live-currency and TAHAWY Association pool, reward, reserve, and surplus ledgers. No monetary aggregation or numeric coercion of TAHAWY text is performed.\n- Each evidence row retains candidate, identity, allocation, source-row ID, source currency, source amount representation, and latest adjudication outcome. Candidate overlap must not be summed across cases.\n- `not_duplicate` changes review eligibility only; it does not rewrite historical financial facts, release reserves, or enable payout.\n- Static test authored, NOT EXECUTED. D1 runtime/migration replay and full CI acceptance NOT VERIFIED.\n\n- Added reviewer-only bounded API `getCanonicalIdentityAssociationLedgerEvidence` with candidate/identity membership validation, first-primary reads, 500-row cap, truncation indicator, and separate native amount fields. It is read-only and PII-minimized. Regression assertions authored, NOT EXECUTED.\n\n\n### 2026-11-21 — Association evidence lifecycle/provenance\n\n- Added migration 0226 to extend the allocation-grain evidence view with source status, reason, and reconciliation role. Live and TAHAWY pool snapshots are marked as ceilings; the exact TAHAWY Association component accrual is separately marked as a paired projection, not a second pool amount.\n- Updated the reviewer API to return these provenance fields while retaining first-primary, reviewer-only, 500-row bounded, PII-minimized read behavior.\n- No ledger mutation or monetary aggregation added. Tests authored, NOT EXECUTED; D1 replay/runtime acceptance NOT VERIFIED.\n\n\n### 2026-11-21 — Exact per-allocation Association conservation\n\n- Reviewer evidence endpoint now returns per-allocation conservation diagnostics for live minor units and exact TAHAWY decimal strings, with mixed-currency detection and paired TAHAWY accrual-to-pool equality check.\n- Arithmetic uses BigInt only after live minor-unit safe-integer validation; TAHAWY is never converted to Number. Over-500-row responses omit reconciliation totals rather than report partial sums.\n- Read-only; no financial mutations or settlement. Static regression assertions authored, NOT EXECUTED. Typecheck, build, D1 replay/runtime and CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — TAHAWY reversal-state admission guard\n\n- Migration 0227 closes direct reversed-state insertion for Association TAHAWY rewards and component accruals, and blocks component-accrual transition to reversed. Existing paired reward reversal protection remains.\n- Static regression tests authored, NOT EXECUTED. No historical changes or settlement authorization. D1/runtime/typecheck/build/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Association reconciliation semantics clarified\n\n- Reviewer evidence output now labels its figures as gross append-only recorded facts, not settlement balances. It exposes allocation status and per-source-row status counts; diagnostic states are prefixed `gross_recorded_*`.\n- No automatic netting of terminal states, reserve release, correction, or payout. Static assertions authored, NOT EXECUTED; runtime/typecheck/build/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Linked Budget Surplus correction scope\n\n- Association evidence endpoint now explicitly states that `budget_surplus_effective_entries` is excluded. Linked correction workflow remains on separate draft PR #78; no effective correction balance is represented by this endpoint.\n- Cross-PR integration and joint migration/runtime acceptance remain outstanding. Static assertion authored, NOT EXECUTED.\n\n\n### 2026-11-21 — Reviewer write idempotency\n\n- Migration 0229 adds nullable historical-compatible idempotency keys to reviewer authorization and duplicate adjudication ledgers, with unique partial indexes. APIs require UUID keys and perform exact first-primary readback on retry. Exact replays return the original ID; conflicting key reuse is rejected.\n- Synthetic SQLite smoke test verified old rows remain valid and duplicate keys are rejected. Static tests authored, NOT EXECUTED; D1 runtime/typecheck/build/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Concurrent reviewer retry receipt correctness\n\n- Exact concurrent same-key writes now report replay status based on the immutable event ID, not merely the request path. Adjudication retries can retrieve their own prior receipt after a later revocation; new decisions still require active authorization and DB trigger enforcement.\n- Static regression assertions authored, NOT EXECUTED; D1 runtime/typecheck/build/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Reviewer test crosswalk aligned\n\n- Replaced stale generated-ID readback assertions with migration-0229 idempotency-key assertions and replay/revocation-order checks. Tests authored, NOT EXECUTED.\n\n\n### 2026-11-21 — Canonical identity review transition idempotency\n\n- Migration 0230 adds a nullable idempotency key and partial unique index to canonical identity review events. The review API requires a UUID key, checks exact prior events, writes the key atomically with the status transition, and reconciles ambiguous acknowledgements by first-primary readback.\n- Exact retries return the original event; conflicting key reuse fails closed. Readback verifies the immutable event rather than requiring the current identity state to remain unchanged after later reviews.\n- Synthetic SQLite smoke test verified historical NULL compatibility and unique-key enforcement. Static test authored, NOT EXECUTED; D1 batch/runtime acceptance remains NOT VERIFIED.\n\n\n### 2026-11-21 — Merchant product creation retry idempotency\n\n- Migration 0231 adds merchant-scoped product creation idempotency. The create API writes the key atomically with the product, checks exact prior payloads before admission, and returns the original product on an exact retry. Conflicting key reuse is rejected.\n- Dashboard persists the pending key in session storage for the exact payload and clears it only after success.\n- Synthetic SQLite smoke test verified historical NULL compatibility, duplicate rejection within one merchant, and same-key isolation across merchants. Static tests authored, NOT EXECUTED; D1/runtime/browser/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Full product creation payload binding\n\n- Migration 0232 adds a nullable SHA-256 creation payload fingerprint. Product creation idempotency now binds all normalized fields, including optional specs not represented by a canonical identity row. Readback checks the fingerprint as well as stored product fields.\n- Synthetic SQLite check validated the insert and readback SQL shape. Static tests authored, NOT EXECUTED; D1/runtime/browser/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Merchant product edit/delete retry receipts\n\n- Migration 0233 introduces append-only mutation receipts with merchant-scoped idempotency and request fingerprints. Product edits and soft deletes now atomically commit the product mutation with its immutable receipt; first-primary receipt readback resolves ambiguous acknowledgements. Exact retries replay; conflicting key reuse is rejected.\n- Dashboard persists pending edit/delete keys across reloads and clears them only on confirmed success.\n- Synthetic SQLite transaction smoke test passed for both mutation types and update/delete immutability. Static tests authored, NOT EXECUTED; D1/runtime/browser/CI remain NOT VERIFIED.\n\n\n### 2026-11-21 — Restock retry continuity\n\n- Dashboard now persists the product + quantity scoped restock key in session storage, reusing it after reload and clearing only after confirmed API success. Static assertion authored, NOT EXECUTED; browser/D1 runtime remain NOT VERIFIED.\n\n\n### 2026-11-21 — Stockout referral retry continuity\n\n- Dashboard now stores the exact original-product / receiving-product / route-chain scoped idempotency key in session storage and clears it only after confirmed route creation and notification evidence. This prevents a page reload from silently creating a second reroute after a lost acknowledgement. Static test authored, NOT EXECUTED; browser/D1 runtime remain NOT VERIFIED.\n\n\n- Follow-up correctness fix: retry-key scope is original-product plus receiving-product, not route-chain ID. A first-hop request creates its chain server-side, so including the newly created chain ID would have changed the key after reload and defeated replay. API checks the stored chain ID when one is supplied. Regression assertion updated; NOT EXECUTED.\n\n- Regression assertion also locks server-side chain-ID consistency validation while client retry identity remains stable across initial chain creation. NOT EXECUTED.\n
+
+## Core gap-to-evidence matrix — 2026-11-21
+
+- Consolidated G-01 through G-11 into `docs/SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md`.
+- The matrix links existing source inventories, architecture contracts, test-source evidence and product journey/read-model surfaces; it labels static inspection separately from executed tests and exact-SHA CI.
+- The 2026-11-18 comprehensive inventory remains the controlling dependency order. The matrix does not approve contract freeze, source changes, migrations, financial execution, AI dispatch, deployment or release.
+- The 38-server-export direct SQL/delegated-write map is explicitly incomplete for helper bodies, triggers, re-exports, dynamic SQL and DTO internals. These remain evidence-closure tasks, not assumed complete.
+
+
+## Current server-export surface refresh — 2026-11-21
+
+
+## Architecture decision index — 2026-11-21
+
+## Canonical identity review workspace — 2026-11-21
+
+### Merchant inventory restock epoch visibility — 2026-11-21
+- Exposed the latest merchant + canonical identity restock epoch, event kind and timestamp in the merchant dashboard product read model.
+- Inventory UI distinguishes an epoch start (zero-to-positive stock) from ordinary replenishment and explicitly labels the epoch as shared by canonical identity.
+- SQLite regression covers a newer event on a deleted duplicate listing in the same identity group and excludes another merchant's newer event; UI regression covers the visible labels.
+- Implementation commits: `06d78c1fbf2e40e1c3d03a2746622cfebf8fc728`, `03dd013819abf446d32216957b5280acc1f6f624`, `7c687d44f571ac469006442e676e8d44b0c2deff`, `01d41e92ca37636abe43225a17796c70e317c155`, `b087b939f4fc8eded418b96e1ee161e31900f5cb`.
+- Exact-HEAD CI is pending; no schema or mutation behavior changed.
+
+- Added `getCanonicalProductIdentityDuplicateCaseHistory` and a UI panel exposing the append-only original candidate, all adjudications and all dispositions in chronological insertion order; each history ledger is capped at 100 and reports truncation. Endpoint is owner/active-reviewer-only and read-only.
+- Current server export count is now 48 on blob `ae1f5db444dae53c3c1492215d76ced159b36071`; 47/46/38 counts are dated snapshots.
+- History API/UI/test commits: `91fec1e2d9a367c6d1934dad52d66aa91dc12c33`, `20564ba7767643ad53bcc482aab3aa50059255d2`, `34a5615cf83860dd58e5f66cacf1f43fae7db05c`. Exact-HEAD CircleCI `ci/circleci: verify` success on PR #77 HEAD `479ba31afae0786d9918899c70fa7e6a59c07a7e`; GitHub reported mergeable=true at verification. This is CI evidence, not hosted D1 or production acceptance.
+- The history endpoint returns the latest 100 adjudications and latest 100 dispositions per case, then displays each bounded window in chronological order; total counts and truncation remain explicit. The original candidate record is returned separately.
+
+- Exact-HEAD verification: CircleCI `ci/circleci: verify` success on PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`; PR remained open and GitHub reported mergeable=true at the check. This is CI evidence only, not deployment or hosted D1 acceptance.
+
+- Added `/admin/product-identity-review` with lifecycle inventory, duplicate candidate intake, impact queue, independent adjudication, separate disposition, Association source-evidence inspection and owner-admin reviewer grant/revoke controls.
+- Added `getCanonicalIdentityReviewerRoster`, which exposes only the latest immutable grant/revoke event per reviewer account to the configured owner admin.
+- Linked the workspace from the AI task center and admin approval page.
+- Added `tests/admin-product-identity-review-route.test.ts` for route/API wiring, owner-only UI gates, no merge/financial action surface, idempotency-key retention and bounded evidence labeling.
+- Refreshed the server-export inventory from 47 to 48 declarations; current source blob: `ffe42ff3c5a36f2854548d0ae73f2cbb47f19e70`.
+- Source files are committed; build, typecheck, tests, generated route tree, browser behavior and D1 integration are not yet verified on this exact source SHA.
+- No product merge, order reassignment, financial correction, reserve movement, payout or deployment was performed.
+
+- Added `docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` to distinguish owner-approved decisions, designed baselines requiring owner review, open decisions, superseded history and blocked/not-authorized work.
+- The index preserves the 2026-10-01 founding milestone, current 2.5% gross-sale commission and 50/20/20/10 split, separate ledger families, TAHAWY restrictions and no-public-release guard as recorded decisions; it does not activate financial or release capabilities.
+- Multi-business membership, supplier operating model, multi-seller orders, Route/Fulfillment aggregate boundary, retention periods and in-flight revocation policy remain explicit open decisions. No implementation is to infer these.
+
+- Current documentation-branch `src/lib/api/commerce.functions.ts` blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303` contains 46 `createServerFn` exports, versus the historical 38-export source blob recorded in the November 18 static maps.
+- The eight additional handlers and their first-pass principal/write/read/test/UI classifications are recorded in the refreshed addenda to the 38-export actor-authorization and direct-SQL/delegated-write maps.
+- Reviewer APIs for canonical identity duplicate handling exist in the backend source, but no consumer was found in the inspected `developer.tsx` or `dashboard.tsx`; reviewer UI journey remains open.
+- This is static source inspection only. The export count does not prove route reachability, full helper/trigger SQL closure, test execution or runtime authorization acceptance.
+
+### Restock history isolation for unlinked listings — 2026-11-21
+- Corrected null canonical-identity handling: canonical listings share history by merchant + canonical identity; unlinked listings are isolated by merchant + product ID.
+- Expanded SQLite coverage with two unlinked listings carrying different epochs and verified the dashboard count includes both active listings.
+- Commits: `be0a9da04c35e0d7d67b2c3d3c8148be27ca1f41`, `57fc55363a0a748745c6b75906bb204e58a587fe`, `fa3ac874b8b27d4bb7ae1e8fe4bc70f71db008fa`, `7e4d650a6194fc856af95d4aae80d77e6cb476af`.
+- Exact-head CI remains to be confirmed.
+
+### Stockout candidate discovery now follows the current restock epoch — 2026-11-21
+- Candidate discovery now applies the three-origin-route cap to the current source epoch and mirrors create-route lineage guards: same-epoch source participation blocks; an active incoming chain must be continued; older/completed lineage does not permanently block a later epoch.
+- Receiver three-fulfilled-sales and chain-participant exclusions remain intact.
+- Implementation: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`; regression: `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`; execution evidence: `1a4546806c3182343c0e093c752849be3abcaf23`.
+- Exact latest-head CI remains pending.
+
+### Exact-head CI result — 2026-11-21
+- CircleCI `ci/circleci: verify`: **success** on PR #77 HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`, including inventory restock read model, unlinked-listing isolation, and stockout current-epoch candidate discovery.
+- PR #77 remained open and GitHub reported mergeable=true at verification. No merge/deploy; hosted D1 and browser acceptance remain unverified.
+
+### Merchant-bound active stockout lineage — 2026-11-21
+- Matched create-route and candidate-discovery active-chain guards on both last receiving product and receiving merchant.
+- Updated SQLite lineage fixture to model the active incoming chain and merchant handoff.
+- Commits: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`, `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`.
+- Exact latest-head CI is pending.
+
+### Final CI verification for stockout lineage hardening — 2026-11-21
+- CircleCI `ci/circleci: verify` combined status: **success** on code/test SHA `66da8f321da098bd29c44b990bed93a0c264ef2ad`; PR #77 was open and mergeable at verification.
+- One earlier attempt failed; subsequent runs on the same SHA succeeded and the combined status resolved to success.
+- This evidence covers configured CI only; hosted D1 and browser acceptance remain open. No merge/deployment.
+
+
+### Stockout epoch admission versus database constraints — 2026-11-21
+- Identified a cross-layer mismatch: API candidate/create logic scopes the three-route count to the current restock epoch, but migrations 0108/0109 retain global (original_product_id, attempt_no) uniqueness and all-history sequential/receiver guards; migration 0147 retains global one-chain-per-root-product and product-chain exclusivity.
+- Migrations 0173/0174 add epoch snapshots and per-beneficiary entitlement caps, but do not replace those legacy route/chain guards.
+- Result: post-restock API eligibility can conflict with D1 admission. This is documented as an unresolved database-boundary gap; it is not reported as a reproduced hosted-D1 failure.
+- Evidence blobs: API acf25cc3d7aa6186d7aa1574d55b2f0f3426a91c; migrations 0108 28d2269a9e87a42cb5f46a650054216fddedaff8, 0109 3e26154e77bf21da03765bcef29db3895808a55a, 0147 8522fb9161f5966833c9e1af15a8a6e5f81e7cdd, 0173 97365bb4241bd0cfaec996c8ef624900fd49a5d7, 0174 b063208608067a0a0b2c1a6334e7cff4903f7f95.
+- Next: prepare a forward-only, history-preserving migration and SQLite migration-chain regressions before claiming end-to-end restock renewal. No D1 replay, merge or deployment.
+
+
+### Populated stockout route evidence rebuild regression — 2026-11-21
+- Added a real populated fixture spanning legacy route → normalized chain/hop → compatibility link → order intent → fulfilled order/allocation → route fulfillment evidence → immutable order snapshot/snapshot hop → order fulfillment evidence.
+- Rebuild regression captures rows, table DDL, explicit indexes and triggers; drops the ten-table graph child-first; recreates parent-first; restores rows/schema objects; and verifies exact row equality plus an empty foreign-key check.
+- Exact code/test SHA: `b4bbd8ae35c7c9dc8d7609e8b76f96dce2cf9d68`; CircleCI verify succeeded on that exact SHA.
+- Entitlements/reward rows remain unpopulated in this fixture; post-rebuild settlement-guard execution and restock-epoch renewal are not established. This is a populated evidence-preservation regression, not production migration acceptance.
+- No hosted D1, merge, deployment, payout, or financial operation.
+
+
+### Sequential full-suite CI verification — 2026-11-21
+- Exact code/test SHA `6e3f4826bf2087459fa465e651d778df32ba4a2d`: CircleCI `ci/circleci: verify` combined status **success**.
+- The configured pipeline executes checks sequentially, including UI/adaptation contracts, lint, typecheck, CircleCI test selection, the complete `bun run test` command, local D1 migration smoke test, PDSE source/lineage/plan/synchronization checks, production build, server transport verification, and AI client/server boundary verification.
+- The repository tree at this SHA contains 163 `tests/*.test.ts` files matched by the complete Bun test script. The pipeline explicitly includes a no-selective-skipping full-suite step.
+- The populated stockout route rebuild test's post-rebuild immutability assertions are included in this successful exact-SHA run.
+- Remaining unverified boundaries: populated horizontal entitlement/reward preservation, post-rebuild settlement-guard acceptance, hosted D1, browser acceptance, and restock-epoch renewal. No merge, deployment, payout, or production financial operation.
+
+
+### Populated horizontal entitlement and settlement-guard rebuild proof — 2026-11-21
+- Extended the populated SQLite child-first rebuild fixture with a fully conserved held referral reserve and its two exact reward destinations (50 tree + 50 transaction against 100 total).
+- Added a horizontal transaction reward with exact route-participant snapshot evidence. Its automatically created entitlement row is included in the graph row/DDL/index/trigger capture and restore.
+- Verified entitlement identity and values after rebuild, foreign-key integrity, immutable/append-only entitlement behavior, fail-closed settlement rejection when the entitlement is absent, and successful settlement commit after restoring the exact entitlement.
+- Exact code/test SHA `7af04af6d8543cd21589d59e298876016e1beecb`: CircleCI `ci/circleci: verify` **success**.
+- This is synthetic SQLite migration-chain evidence only; hosted D1, payouts, deployment, and cross-epoch renewal acceptance remain unverified/not authorized. PR #77 remains draft and unmerged.
+
+
+### Restock-epoch route renewal migrations — 2026-11-21
+- Added migration 0221 for root and receiver merchant/canonical restock-epoch membership snapshots and epoch-scoped cross-chain exclusivity. Historical NULL epochs remain unknown/non-renewable.
+- Added migration 0222 to replace the global legacy route attempt uniqueness with source-epoch-scoped indexes and sequential guards. It persists receiving epochs and preserves all four direct dependent evidence tables/rows and their guards through child-first rebuild.
+- Updated route creation and candidate discovery to use durable source and receiver epochs.
+- Added regressions for chain renewal after source restock, stale receiver epoch rejection, route attempt renewal after both source/receiver restock, and fail-closed handling of historical NULL source epochs.
+- Exact code/test SHA `ab41aba809e7dc5f58c310fecface45bd6e16e31`: CircleCI `ci/circleci: verify` **success**.
+- Hosted D1/production migration, browser acceptance, merge and deployment remain unperformed. PR #77 remains draft and unmerged.
+
+
+### Legacy NULL-epoch non-renewal regression coverage — 2026-11-21
+- Added a pre-0173 seeded route chain/hop fixture and applied the forward migrations through 0221. It verifies historical root/source/receiver epoch snapshots remain NULL and prevent renewal after restock.
+- Added a pre-0222 NULL-source-epoch route fixture and applied the route-parent rebuild. It verifies the route is preserved with unknown epochs and blocks a new source-epoch attempt for the same original product.
+- Added stale receiver epoch rejection before accepting a route at the receiver's current epoch.
+- Exact code/test SHA `4d83a8b4d086af458057714c34b13cc787fef0c9`: CircleCI `ci/circleci: verify` **success**.
+
+
+### Route read-model and epoch immutability verification — 2026-11-21
+- Public route listing and order-intent validation now compare linked route/hop source and receiver epoch snapshots using NULL-safe equality.
+- Added mismatch-hiding read-model regressions, route creation/candidate-discovery contract checks, and route source/receiver epoch immutability assertions.
+- Exact code/test SHA `d9b093c92f808d1c0d0695ffbceb0cc638d9b8ca`: CircleCI `ci/circleci: verify` **success**.
+
+
+### Final route epoch compatibility test pass — 2026-11-21
+- Preserved the exact sequential-hop error contract while requiring exact source/receiver epoch equality; corrected the legacy-link fixture to notify its preceding route before inserting attempt two.
+- Exact code/test SHA `bc874aaae89910d9186a2bc86d42d7043a05392d`: CircleCI `ci/circleci: verify` **success** with the complete Bun test suite and local D1 migration smoke test.
+
+
+### Restock-epoch final D1 schema smoke coverage — 2026-11-21
+- Extended `scripts/test-d1-local.sh` to check source/receiver/root epoch columns, six epoch-scoped indexes, critical epoch/route guards, and the four rebuilt direct route-child foreign keys.
+- Exact code/test SHA `af7b556b082963ecd8ad5de9734b569329451c76`: CircleCI `ci/circleci: verify` **success**, including isolated clean local-D1 migration replay and schema smoke.
+- Hosted D1, production migration, merge and deployment remain unperformed.
+
+
+### Restock-epoch identity exclusivity and immutable snapshots — 2026-11-21
+- Added tests for immutable chain-root and hop source/receiver epoch snapshots, receiver merchant reuse denial within an occupied canonical epoch, and root-chain uniqueness across separate product listings at merchant + canonical identity + epoch grain.
+- Extended local D1 schema smoke checks for source and receiver epoch guards and four dependent route-parent foreign keys.
+- Exact code/test SHA `8cda9a02dbf7a1be32e47d9fb27f47a1d0b874a0`: CircleCI `ci/circleci: verify` **success**, including full Bun tests and local D1 replay/smoke.
+- Hosted D1, production migration, merge and deployment remain unperformed.
+
+
+### Retire obsolete 1% commission calculators — 2026-11-21
+- Removed the deprecated 100bp / 50-40-10 commission function and the deprecated 1% TAHAWY function/constants from operational calculation modules.
+- Replaced the legacy calculator assertions with current 250bp / 50-20-20-10 tests and source guards against reintroduction.
+- Exact code/test SHA `d5a595dc8de5c28636350b6938d1ef5794d79533`: CircleCI `ci/circleci: verify` **success**.
+- Historical 1% references in migrations and synthetic compatibility fixtures remain unchanged as software-history evidence. The owner confirmed that no real sales or completed transactions have occurred; there is no historical buyer liability, reward, reserve, or surplus adjustment to perform. The former retroactive correction workflow is superseded and is not an active requirement.
+
+
+### Current 2.5% commission admission D1 smoke — 2026-11-21
+- Added a local-D1 assertion for the migration-0171 current-policy admission trigger and its exact 250bp / 50-20-20-10 version predicates.
+- Exact code/test SHA `624d641f21d5ea4a65a86c32bfca75269d16809b`: CircleCI `ci/circleci: verify` **success**, including isolated local D1 replay/smoke.
+- No real historical 1% sale/allocation population exists per owner confirmation. Legacy 1% rows in synthetic tests or compatibility fixtures are not customer transactions and remain only where needed to test historical migration behavior; no retroactive ledger posting or collection is required or authorized.
+
+
+### 2026-11-21 — Owner clarification: 2.5% effective from public launch
+
+- Owner confirms that no sales or completed transactions have occurred.
+- The only active commission policy is 2.5% (250bp) of eligible gross sale value, applied from the first transaction after public launch.
+- Allocation remains 50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Association.
+- No retrospective 1.5% difference, buyer receivable, project liability, reserve correction, compensating entry, or collection is required or authorized.
+- All active policies and future operating procedures must use 2.5%. Historical 1% references remain only as clearly labeled, non-operative software/policy history or immutable compatibility evidence.
+- The former retroactive adjustment proposal is superseded for live business use; no historical database scan or financial adjustment workflow is required on the facts confirmed by the owner.
+
+
+### 2026-11-21 — Supersede historical commission-adjustment workstream
+- Owner confirmed no sales or completed transactions have occurred. The only active sale commission is 2.5% (250bp) of eligible gross sale value from public launch, beginning with the first transaction; the approved split remains 50/20/20/10.
+- No retrospective 1.5% difference, buyer/project liability, transaction population scan, adjustment writer, reserve change, debit/credit, collection, or payout is in scope. The former retroactive analyzer/adjustment proposal is non-operative historical research, not a pending deliverable.
+- Active specifications, implementation tasks, UI copy and new-sale tests must use 2.5%. Historical 1% material may remain only as dated non-operative policy history or immutable migration/synthetic-fixture compatibility evidence. No production or real financial records are to be fabricated or altered to simulate nonexistent sales.
+- This documentation correction does not mean buyer checkout/fee collection is implemented; it remains a separate product/runtime acceptance gate. No merge, deployment or public launch is authorized by this entry.
+
+
+## 2026-11-21 — Current branch, PR and dependency reconciliation
+
+- **PR #77:** `docs/execution-control-index-20261120` → `docs/core-architecture-boundary-map-20261114`; Draft/open/unmerged; exact HEAD `29c1177d71d09f67dfbbc368887f3b414d6a1225`; CircleCI verify success at the time of this reconciliation.
+- **PR #76 dependency:** `docs/core-architecture-boundary-map-20261114` → `docs/parallel-development-engine-20261110`; Draft/open/unmerged; exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`; CircleCI verify failure. The failure detail is not available from the status response. PR #77 is stacked on this base; keep the dependency explicit and do not merge or retarget either PR as part of this pass.
+- **PR #81:** `test/populated-stockout-rebuild-20261121` → `main`; Draft/open/unmerged; exact HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136`; CircleCI verify success. A separately documented mismatch remains between its four-migration branch tree and a test fixture that expects stockout-route tables; CI test-discovery/execution evidence is still required before crediting that fixture.
+- **Current approved referral decision:** model 3 is recorded in the Master Plan and decision index: split the vertical pool equally across distinct verified source merchants first, then distribute each share within that merchant's own verified registration ancestry using 1:2:4:8… . The vertical cohort is independent of the horizontal three-entitlement cap; the terminal executor is excluded unless it sourced an earlier hop; the fulfilled seller is the sole subject when there is no stockout route; unattributed first-stage shares and indivisible remainders go to referral Budget Surplus.
+- **Next queue:** close G-01 pointer/evidence reconciliation; then G-02 system context and aggregate ownership; proceed through identity, product/inventory, order/route, currency/financial lineage, migration/security, and read-model/UI mapping in the order in the comprehensive inventory. Do not expand AI/Mission DAG or integrations ahead of these dependencies.
+- **No authorization change:** this reconciliation does not approve merge/rebase, production migration, currency release/activation, payout, reserve release, settlement, deployment or public launch.
+
+
+## 2026-11-21 — Product creation retry receipt corrected
+
+- **Finding:** `createProduct` previously compared a retry against mutable live listing fields (title, description, category, price, currency precision and current stock). A product could be successfully created, then edited, sold from or restocked before a delayed retry; the same original idempotency key could then be rejected as a conflicting payload even though the original creation had committed.
+- **Application correction:** added `src/lib/commerce/merchant-product-creation-idempotency.ts`. Exact replay now requires the same authenticated merchant, the immutable original `creation_payload_hash`, and the expected canonical-identity binding. It deliberately does not compare current listing text, price, stock, status or soft-delete state.
+- **Persistence guard:** migration `0235_product_creation_receipt_immutability.sql` requires creation key and fingerprint to be inserted together, validates the stored fingerprint length, and prevents either receipt field from being rewritten. Legacy products retain both fields as NULL; listing edits and stock changes remain allowed.
+- **Regression evidence:** added pure replay-contract tests, API source-contract assertions, and a full ordered-migration SQLite test proving receipt immutability, mutable listing/stock behavior, incomplete-pair rejection and legacy NULL compatibility.
+- **Exact code/test head:** `6d2a2966edf0988ed8e90acfc35335889286d046`; GitHub combined status reported `ci/circleci: verify = success`. The checked-in CircleCI job includes the complete `bun run test` suite, local D1 migration smoke, lint, typecheck and production build. No local Bun execution is claimed.
+- **Boundaries:** no existing order, stock balance, commission allocation, referral, Association, TAHAWY or Budget Surplus row was changed. No commission-policy change, payout, settlement, production migration, merge or deployment occurred. This closes the product-creation replay defect for the tested source/SQLite/CI path; hosted D1 and browser end-to-end acceptance remain separate.
+
+
+## 2026-11-21 — G-02 provisional bounded-context dependency graph audit
+
+- Parsed `schemas/swenetr-core-bounded-context-registry-v1.json`: 16 provisional context candidates, no dangling dependency IDs, and two strongly connected components.
+- Component 1 contains ten contexts: Identity & Access, Merchant & Business Workspace, Supplier Workspace, Product & Catalog, Inventory & Availability, Order Management, Route & Fulfillment, Pricing & Currency, Attribution & Commission, and Financial Ledger. Demand & Customer is not in that component.
+- Component 2 is Governance & Trust ↔ Independent Assurance.
+- The cycles may be valid context interactions; the current untyped `dependencies` arrays do not distinguish interaction/fact consumption/authorization/coordination from strict implementation prerequisites. Therefore they must not be treated as a DAG or passed directly to a topological execution scheduler.
+- Required G-02 follow-up: classify dependency edge semantics, direction and authoritative fact owner, then derive an acyclic prerequisite view only from edges explicitly marked as strict implementation prerequisites. Keep the 16 candidates and unfrozen count pending owner review; do not merge/delete contexts to eliminate cycles.
+- Static JSON analysis only. No registry/schema/runtime change, test, module extraction, owner decision or deployment occurred.
+
+
+## 2026-11-21 — G-03 server export authorization inventory refreshed
+
+- Counted the exact current `export const … = createServerFn` declarations in `src/lib/api/commerce.functions.ts`: **48 exports** (39 commerce/core + 9 AI-support), source blob `07bf497d50ce585fd26f5fa4baf5b52198598e23`, 4,064 lines.
+- Refreshed the actor/authorization matrix to 48 entries with current line numbers, including the merchant product update and nine canonical-identity reviewer/admin endpoints. The older 38-row table is retained as a historical baseline; the current 48-row matrix supersedes its current-pointer role.
+- Added a direct SQL/delegated-writer addendum for the ten exports absent from the original 38-export map.
+- Confirmed the privileged identity boundary remains split: exact configured `SWENETR_ADMIN_USER_ID` for owner/admin lifecycle, reviewer roster, candidate intake and reviewer grant/revoke; active independent-reviewer authorization for adjudication, evidence, impact queue and separate disposition. The submitter, adjudicator and disposition actor are required to be distinct where applicable.
+- Route-source scan correction: all nine canonical-identity review endpoints are imported/called by `src/routes/admin.product-identity-review.tsx` and covered by `tests/admin-product-identity-review-route.test.ts`. No navigation link from `developer.tsx` or `dashboard.tsx` was found. `build`/`typecheck` run `tsr generate`; the exact implementation checkpoint passed the configured build. Deployed route/browser role-session acceptance remains open.
+- Evidence is static source mapping. It does not establish all SQL/trigger/DTO authorization predicates, generated route reachability, deployed D1 behavior or cross-tenant adversarial acceptance. No role/membership schema, route/UI, production migration, identity merge or financial action was added.

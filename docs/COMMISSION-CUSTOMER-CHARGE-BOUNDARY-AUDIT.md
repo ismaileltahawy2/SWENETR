@@ -1,3 +1,5 @@
+> **Owner clarification — 2026-11-21 (controls over this dated audit/design):** No sales or completed transactions have occurred. The only active commission policy is **2.5% (250bp) of eligible gross sale value**, applied prospectively from SWENETR public launch beginning with the first transaction, with the existing **50/20/20/10** allocation. No retroactive 1.5% difference, historical buyer receivable, project liability, ledger correction, reserve adjustment, or collection is required or authorized. Any 1% / 100bp / 50-40-10 content below is historical policy, schema-migration compatibility, or synthetic test evidence only; it is not an active procedure and must not be used for new transactions.
+
 # Customer-Paid Commission and Unpaid Order Boundary Audit
 
 **Audit date:** 2026-11-09  
@@ -15,9 +17,9 @@
 
 ## Retroactive 2.5% policy boundary — 2026-11-11
 
-The owner-approved 2.5% policy now targets eligible historical transactions as well as new transactions. This does not mean a historical buyer was charged the commission or that a buyer receivable can be created after the original unpaid request flow. The original order and allocation facts remain immutable.
+The owner clarified on 2026-11-21 that no sales or completed transactions have occurred. The 2.5% policy applies from public launch beginning with the first transaction. There are no historical sales to assess or correct; the historical adjustment proposal below is superseded and is not an active procedure.
 
-Historical target differences must first be calculated through the read-only contract in `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md`. Funding/liability treatment, historical payer responsibility, eligibility and any eventual append-only adjustment require separate evidence and explicit approval. No buyer, merchant, referrer, Association participant, wallet or reserve may be debited/credited from this audit. A commission allocation is not proof of payment capture or cash receipt.
+No historical target-difference calculation, funding/liability assessment, payer decision, or append-only financial adjustment is required or authorized on the facts confirmed by the owner. No buyer, merchant, referrer, Association participant, wallet or reserve may be debited/credited from this audit. A commission allocation is not proof of payment capture or cash receipt.
 
 ## Boundary and gap
 

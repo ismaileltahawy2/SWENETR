@@ -23,6 +23,46 @@ jobs:
           name: Check SWENETR adaptation contract
           command: bun run check:adapted
       - run:
+          name: Validate pinned ISO 4217 List One source artifact (offline, no database writes)
+          command: |
+            python3 scripts/validate-iso4217-list-one.py data/reference/iso-4217/list-one.xml \
+              --expected-sha256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff \
+              --expected-publication-date 2026-09-17 \
+              --manifest-output artifacts/currency/list-one-review-manifest.json
+      - store_artifacts:
+          path: artifacts/currency/list-one-review-manifest.json
+          destination: currency/list-one-review-manifest.json
+      - run:
+          name: Validate pinned licensed CLDR 49 currency display-digit artifact (offline, candidate only)
+          command: python3 scripts/validate-cldr49-currency-data.py data/reference/cldr-49/currencyData.json --manifest-output artifacts/currency/cldr-49-precision-review-manifest.json
+      - store_artifacts:
+          path: artifacts/currency/cldr-49-precision-review-manifest.json
+          destination: currency/cldr-49-precision-review-manifest.json
+      - run:
+          name: Test CLDR 49 precision validator and source-integrity guards
+          command: python3 -m unittest discover -s tests -p 'test_cldr49_currency_data_validator.py' -v
+      - run:
+          name: Test ISO 4217 List One validator classification and integrity guards
+          command: python3 -m unittest discover -s tests -p 'test_iso4217_list_one_validator.py' -v
+      - run:
+          name: Reconcile ISO minor-unit exponents against CLDR 49 display precision (review only)
+          command: python3 scripts/reconcile-iso4217-cldr49-currency-precision.py artifacts/currency/list-one-review-manifest.json artifacts/currency/cldr-49-precision-review-manifest.json --output artifacts/currency/iso-cldr49-precision-reconciliation.json
+      - run:
+          name: Test ISO and CLDR precision reconciliation discrepancy handling
+          command: python3 -m unittest discover -s tests -p 'test_iso_cldr49_currency_precision_reconciliation.py' -v
+      - store_artifacts:
+          path: artifacts/currency/iso-cldr49-precision-reconciliation.json
+          destination: currency/iso-cldr49-precision-reconciliation.json
+      - run:
+          name: Validate generated ISO 4217 review manifest through typed candidate adapter
+          command: bun scripts/test-currency-review-manifest-adapter.ts artifacts/currency/list-one-review-manifest.json artifacts/currency/list-one-review-candidate.json
+      - store_artifacts:
+          path: artifacts/currency/list-one-review-candidate.json
+          destination: currency/list-one-review-candidate.json
+      - run:
+          name: Test populated pre-registry currency precision migration compatibility
+          command: python3 -m unittest discover -s tests -p 'test_currency_precision_migration_upgrade.py' -v
+      - run:
           name: Lint
           command: bun run lint
       - run:
@@ -82,7 +122,7 @@ jobs:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing|feat/stockout-route-chain-snapshots-prstack-20261101|feat/referral-tree-path-contributions-prstack-20261102|feat/transaction-referral-target-next-hop-20261103|feat/commission-250bp-referral-writer-integration-20261103|feat/automatic-referral-settlement-after-fulfillment-20261103|feat/partial-reversal-on-referral-settlement-stack-20261104|docs/parallel-development-engine-20261110|docs/core-architecture-boundary-map-20261114)
+              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing|feat/stockout-route-chain-snapshots-prstack-20261101|feat/referral-tree-path-contributions-prstack-20261102|feat/transaction-referral-target-next-hop-20261103|feat/commission-250bp-referral-writer-integration-20261103|feat/automatic-referral-settlement-after-fulfillment-20261103|feat/partial-reversal-on-referral-settlement-stack-20261104|docs/parallel-development-engine-20261110|docs/core-architecture-boundary-map-20261114|docs/execution-control-index-20261120)
                 bun run build:cloudflare
                 bun run check:server-transport
                 bun run test:http-rpc-security

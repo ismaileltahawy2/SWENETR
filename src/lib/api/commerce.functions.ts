@@ -6,10 +6,12 @@ import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, dist
 import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { aggregateBudgetSurplusMinorTotals } from "../commerce/exact-minor-totals";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { isExactMerchantProductCreationReplay } from "../commerce/merchant-product-creation-idempotency";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { assessOrderPlacementReplay, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
+import { assessOrderPlacementReplay, isCompleteOrderAcceptanceReadback, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
@@ -193,22 +195,215 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
 });
 
 
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({
+  title: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(600).default(""),
+  category: z.string().trim().min(2).max(120),
+  price: z.number().positive().max(100000000).refine((price) => {
+    try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; }
+  }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"),
+  stock: z.number().int().min(0).max(1000000),
+  brand: z.string().trim().max(80).optional().default(""),
+  model: z.string().trim().max(120).optional().default(""),
+  manufacturingYear: z.string().trim().max(10).optional().default(""),
+  variant: z.string().trim().max(120).optional().default(""),
+  capacitySpec: z.string().trim().max(80).optional().default(""),
+  memorySpec: z.string().trim().max(80).optional().default(""),
+  color: z.string().trim().max(60).optional().default(""),
+  condition: z.enum(["new","used","refurbished","other"]).default("other"),
+  regionVersion: z.string().trim().max(80).optional().default(""),
+  barcode: z.string().trim().max(80).optional().default(""),
+  idempotencyKey: z.string().uuid(),
+})).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
   const user = await currentUser(db);
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
+
   const id = uuid();
-  let canonicalProductId: string | null = null;
-  if (data.brand && data.model) {
-    const canonicalKey = createCanonicalProductKey(data);
-    await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey).run();
-    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
-    canonicalProductId = identity?.id ?? null;
-  }
+  const canonicalKey = data.brand && data.model ? createCanonicalProductKey(data) : null;
   const currencyMinorDigits = getCurrencyMinorDigits("EGP");
-  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, currencyMinorDigits),currencyMinorDigits,data.stock,canonicalProductId).run();
-  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+  const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
+  const creationPayloadHash = await digestKey(JSON.stringify({
+    title:data.title,description:data.description,category:data.category,priceMinor,stock:data.stock,
+    brand:data.brand,model:data.model,manufacturingYear:data.manufacturingYear,variant:data.variant,
+    capacitySpec:data.capacitySpec,memorySpec:data.memorySpec,color:data.color,condition:data.condition,
+    regionVersion:data.regionVersion,barcode:data.barcode,currency:"EGP",currencyMinorDigits,
+  }));
+
+  // Resolve a previous exact creation before current admission checks. A replay
+  // acknowledges the already-created product; it never creates a second listing.
+  try {
+    const prior = await db.prepare(
+      `SELECT p.id,p.owner_id,p.canonical_product_id,p.creation_payload_hash,
+              (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
+              (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
+       FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
+    ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
+      id:string;owner_id:string;canonical_product_id:string|null;creation_payload_hash:string|null;
+      expected_canonical_product_id:string|null;
+      identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
+    }>();
+    if (prior) {
+      const exact = isExactMerchantProductCreationReplay(prior, {
+        ownerId: user.id,
+        payloadHash: creationPayloadHash,
+      });
+      return exact
+        ? { ok: true as const, id: prior.id, canonicalProductId: prior.canonical_product_id,
+            identityStatus: prior.canonical_product_id ? (prior.identity_verification_status ?? "unverified") : "missing",
+            replayed: true as const }
+        : { ok: false as const, message: "مفتاح العملية مستخدم لإنشاء منتج ببيانات مختلفة؛ لم يتم إنشاء منتج آخر." };
+    }
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من مفتاح إضافة المنتج؛ أعد المحاولة بالمفتاح نفسه فقط بعد مراجعة قائمة المنتجات." };
+  }
+
+  if (canonicalKey) {
+    try {
+      const admission = await db.prepare(
+        `SELECT a.new_listing_allowed
+         FROM canonical_product_identities i
+         JOIN canonical_product_identity_listing_admission a ON a.canonical_product_id=i.id
+         WHERE i.canonical_key=? LIMIT 1`,
+      ).bind(canonicalKey).first<{new_listing_allowed:number}>();
+      if (admission?.new_listing_allowed === 0) {
+        return { ok: false as const, message: "تعذر نشر عرض جديد بهذه الهوية؛ الهوية خاضعة لمراجعة تكرار لم تُحسم بعد؛ يجب استكمال المراجعة أولًا." };
+      }
+    } catch {
+      return { ok: false as const, message: "تعذر التحقق من أهلية الهوية قبل إنشاء العرض؛ لم يتم إنشاء المنتج." };
+    }
+  }
+
+  // Identity creation and product creation commit or roll back together.
+  // The product row carries the merchant-scoped idempotency key in that batch.
+  const statements = [
+    ...(canonicalKey ? [db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey)] : []),
+    db.prepare(`INSERT INTO products
+      (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id,creation_idempotency_key,creation_payload_hash)
+      SELECT ?,?,?,?,?,?,'EGP',?,?,'active',(SELECT id FROM canonical_product_identities WHERE canonical_key=?),?,?
+      WHERE ? IS NULL OR EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?)`)
+      .bind(id,user.id,data.title,data.description,data.category,priceMinor,currencyMinorDigits,data.stock,canonicalKey,data.idempotencyKey,creationPayloadHash,canonicalKey,canonicalKey),
+  ];
+
+  try {
+    await db.batch(statements);
+  } catch {
+    // Resolve by the caller's stable key; the batch may have committed before
+    // its acknowledgement was lost, or another identical request may have won.
+  }
+
+  let product: {
+    id:string;owner_id:string;canonical_product_id:string|null;creation_payload_hash:string|null;
+    expected_canonical_product_id:string|null;
+    identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
+  } | null;
+  try {
+    product = await db.prepare(
+      `SELECT p.id,p.owner_id,p.canonical_product_id,p.creation_payload_hash,
+              (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
+              (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
+       FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
+    ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
+      id:string;owner_id:string;canonical_product_id:string|null;creation_payload_hash:string|null;
+      expected_canonical_product_id:string|null;
+      identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
+    }>();
+  } catch {
+    return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. أعد المحاولة بالمفتاح نفسه فقط." };
+  }
+
+  const exact = isExactMerchantProductCreationReplay(product, {
+    ownerId: user.id,
+    payloadHash: creationPayloadHash,
+  });
+  if (!exact || !product) {
+    return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا؛ أعد المحاولة بالمفتاح نفسه فقط بعد مراجعة قائمة المنتجات." };
+  }
+
+  return {
+    ok: true as const,
+    id: product.id,
+    canonicalProductId: product.canonical_product_id,
+    identityStatus: product.canonical_product_id ? (product.identity_verification_status ?? "unverified") : "missing",
+    replayed: product.id !== id,
+  };
 });
+/**
+ * Merchant edits update the current offer only. Existing orders retain their
+ * immutable unit-price, total, currency and precision snapshots.
+ */
+export const updateMerchantProduct = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    title: z.string().trim().min(2).max(100),
+    description: z.string().trim().max(600).default(""),
+    category: z.string().trim().min(2).max(120),
+    price: z.number().positive().max(100000000).refine((price) => {
+      try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; }
+    }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لتعديل المنتج." };
+    }
+    const currencyMinorDigits = getCurrencyMinorDigits("EGP");
+    const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
+    const requestHash = await digestKey(JSON.stringify({
+      mutationType:"update",productId:data.productId,title:data.title,
+      description:data.description,category:data.category,priceMinor,currency:"EGP",
+      currencyMinorDigits,
+    }));
+    const prior = await db.prepare(
+      "SELECT id,product_id,mutation_type,request_hash FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+    ).bind(actor.id,data.idempotencyKey).first<{
+      id:string;product_id:string;mutation_type:string;request_hash:string;
+    }>();
+    if (prior) {
+      if (prior.product_id !== data.productId || prior.mutation_type !== "update" || prior.request_hash !== requestHash) {
+        return { ok: false as const, message: "مفتاح التعديل مستخدم لبيانات مختلفة؛ لم يتم تنفيذ تعديل جديد." };
+      }
+      return { ok: true as const, productId:prior.product_id, replayed:true as const };
+    }
+
+    const eventId = uuid();
+    const resultSnapshot = JSON.stringify({
+      title:data.title,description:data.description,category:data.category,
+      priceMinor,currency:"EGP",currencyMinorDigits,
+    });
+    try {
+      await db.batch([
+        db.prepare(
+          `UPDATE products SET title=?,description=?,category=?,price_minor=?
+           WHERE id=? AND owner_id=? AND deleted_at IS NULL AND currency='EGP' AND currency_minor_digits=?`,
+        ).bind(data.title,data.description,data.category,priceMinor,data.productId,actor.id,currencyMinorDigits),
+        db.prepare(
+          `INSERT INTO merchant_product_mutation_events
+           (id,merchant_id,product_id,idempotency_key,mutation_type,request_hash,result_json)
+           SELECT ?,?,?,?,'update',?,? WHERE changes()=1`,
+        ).bind(eventId,actor.id,data.productId,data.idempotencyKey,requestHash,resultSnapshot),
+      ]);
+    } catch {
+      // The batch may have committed even if its acknowledgement was lost.
+    }
+    let saved: {id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string} | null;
+    try {
+      saved = await db.prepare(
+        "SELECT id,product_id,mutation_type,request_hash,result_json FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+      ).bind(actor.id,data.idempotencyKey).first<{
+        id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string;
+      }>();
+    } catch {
+      return { ok:false as const,message:"تعذر تأكيد نتيجة التعديل من سجل العمليات الأساسي؛ أعد المحاولة بالمفتاح نفسه فقط." };
+    }
+    if (!saved || saved.product_id !== data.productId || saved.mutation_type !== "update" || saved.request_hash !== requestHash || saved.result_json !== resultSnapshot) {
+      return { ok:false as const,message:"لم يثبت حفظ التعديل؛ راجع المنتج قبل إعادة المحاولة بالمفتاح نفسه." };
+    }
+    return { ok:true as const,productId:saved.product_id,replayed:saved.id !== eventId };
+  });
+
 /**
  * Explicit merchant replenishment is the only application path that starts a
  * restock epoch. Order cancellation restores reserved stock through its own
@@ -259,13 +454,20 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
         return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
       }
     } catch {
-      const committed = await db.prepare(
-        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
-         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
-      ).bind(data.idempotencyKey).first<{
+      let committed: {
         id: string; product_id: string; merchant_id: string;
         quantity_added: number; event_kind: string; restock_epoch: number;
-      }>();
+      } | null = null;
+      try {
+        committed = await db.prepare(
+          `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+           FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+        ).bind(data.idempotencyKey).first<{ id: string; product_id: string; merchant_id: string; quantity_added: number; event_kind: string; restock_epoch: number }>();
+      } catch {
+        // The insert outcome and its primary readback are both unknown. Do not
+        // claim success or retry the stock mutation from this request.
+        return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المخزون من السجل الأساسي؛ لا تعاود الإضافة قبل التحقق من سجل المنتج." };
+      }
       if (committed && committed.product_id === data.productId
         && committed.merchant_id === actor.id
         && committed.quantity_added === data.quantity) {
@@ -280,14 +482,17 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
     }
 
-    const saved = await db.prepare(
-      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
-       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
-    ).bind(eventId,data.productId,actor.id).first<{
-      id: string; restock_epoch: number; event_kind: string;
-    }>();
+    let saved: { id: string; restock_epoch: number; event_kind: string } | null = null;
+    try {
+      saved = await db.prepare(
+        `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+         WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+      ).bind(eventId,data.productId,actor.id).first<{ id: string; restock_epoch: number; event_kind: string }>();
+    } catch {
+      return { ok: false as const, message: "تم إرسال إضافة المخزون لكن تعذر تأكيد سجلها الأساسي؛ تحقق من سجل المنتج قبل إعادة المحاولة." };
+    }
     if (!saved) {
-      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ؛ تحقق من سجل المنتج قبل إعادة المحاولة." };
     }
     return {
       ok: true as const,
@@ -298,14 +503,61 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
     };
   });
 
-export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
-  const db = requireDb().withSession("first-primary");
-  const user = await currentUser(db);
-  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const result = await db.prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
-  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
-  return { ok: true as const };
-});
+export const deleteMerchantProduct = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+    }
+    const requestHash = await digestKey(JSON.stringify({mutationType:"soft_delete",productId:data.productId}));
+    const prior = await db.prepare(
+      "SELECT id,product_id,mutation_type,request_hash,result_json FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+    ).bind(actor.id,data.idempotencyKey).first<{
+      id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string;
+    }>();
+    if (prior) {
+      if (prior.product_id !== data.productId || prior.mutation_type !== "soft_delete" || prior.request_hash !== requestHash) {
+        return { ok:false as const,message:"مفتاح الحذف مستخدم لعملية مختلفة؛ لم يتم تنفيذ حذف جديد." };
+      }
+      return { ok:true as const,productId:prior.product_id,replayed:true as const };
+    }
+
+    const eventId = uuid();
+    const resultSnapshot = JSON.stringify({status:"paused",deleted:true});
+    try {
+      await db.batch([
+        db.prepare(
+          "UPDATE products SET status='paused',deleted_at=COALESCE(deleted_at,datetime('now')) WHERE id=? AND owner_id=? AND deleted_at IS NULL",
+        ).bind(data.productId,actor.id),
+        db.prepare(
+          `INSERT INTO merchant_product_mutation_events
+           (id,merchant_id,product_id,idempotency_key,mutation_type,request_hash,result_json)
+           SELECT ?,?,?,?,'soft_delete',?,? WHERE changes()=1`,
+        ).bind(eventId,actor.id,data.productId,data.idempotencyKey,requestHash,resultSnapshot),
+      ]);
+    } catch {
+      // Resolve a possibly committed delete from its immutable mutation event.
+    }
+    let saved: {id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string} | null;
+    try {
+      saved = await db.prepare(
+        "SELECT id,product_id,mutation_type,request_hash,result_json FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+      ).bind(actor.id,data.idempotencyKey).first<{
+        id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string;
+      }>();
+    } catch {
+      return { ok:false as const,message:"تعذر تأكيد نتيجة الحذف من سجل العمليات الأساسي؛ أعد المحاولة بالمفتاح نفسه فقط." };
+    }
+    if (!saved || saved.product_id !== data.productId || saved.mutation_type !== "soft_delete" || saved.request_hash !== requestHash || saved.result_json !== resultSnapshot) {
+      return { ok:false as const,message:"لم يثبت اكتمال الحذف؛ راجع حالة المنتج قبل إعادة المحاولة بالمفتاح نفسه." };
+    }
+    return { ok:true as const,productId:saved.product_id,replayed:saved.id !== eventId };
+  });
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
   return listPublicMerchantSummaries(requireDb());
 });
@@ -1065,7 +1317,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb().withSession("first-primary");
   const user = await currentUser(db);
-  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinor:number}> } };
+  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinorExact:string;salesMinor:number|null}> } };
   const readModel = await getMerchantDashboardReadModel(db, user.id);
   return { user, ...readModel };
 });
@@ -1243,9 +1495,27 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
-        ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
+        ? await db.prepare(
+          `SELECT c.verification_status,
+                  EXISTS (
+                    SELECT 1
+                    FROM canonical_product_identity_duplicate_candidates dc
+                    JOIN canonical_product_identity_duplicate_review_queue dq
+                      ON dq.candidate_id=dc.id
+                    WHERE (dq.latest_adjudication_id IS NULL
+                           OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence'))
+                      AND (dc.identity_a_id=c.id OR dc.identity_b_id=c.id)
+                  ) AS identity_review_hold
+           FROM canonical_product_identities c
+           WHERE c.id=?`,
+        ).bind(order.canonical_product_id).first<{verification_status:string;identity_review_hold:number}>()
         : null;
-      const candidates = identity?.verification_status === "verified" && order.canonical_product_id
+      const identityNeedsReview = !identity
+        || identity.verification_status !== "verified"
+        || identity.identity_review_hold === 1;
+      const candidates = identity?.verification_status === "verified"
+        && identity.identity_review_hold === 0
+        && order.canonical_product_id
         ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=p.owner_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3 GROUP BY p.owner_id ORDER BY p.owner_id")
             .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
         : { results: [] as Array<{merchant_id:string;product_id:string}> };
@@ -1295,16 +1565,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (reward.amountMinor <= 0 || !matchedProductId) continue;
         // Re-check eligibility at the write boundary. Candidate discovery above is advisory;
         // a membership suspension, product deletion, or identity review may race with fulfillment.
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,source_minor_digits,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,order.currency_minor_digits,reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,source_minor_digits,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND NOT EXISTS (SELECT 1 FROM canonical_product_identity_duplicate_candidates dc JOIN canonical_product_identity_duplicate_review_queue dq ON dq.candidate_id=dc.id WHERE (dq.latest_adjudication_id IS NULL OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence')) AND (dc.identity_a_id=c.id OR dc.identity_b_id=c.id)) AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND NOT EXISTS (SELECT 1 FROM canonical_product_identity_duplicate_candidates dc JOIN canonical_product_identity_duplicate_review_queue dq ON dq.candidate_id=dc.id WHERE (dq.latest_adjudication_id IS NULL OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence')) AND (dc.identity_a_id=c.id OR dc.identity_b_id=c.id)) AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,order.currency_minor_digits,reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
       }
       // Split the Association's exact TAHAWY pool equally across every verified distinct
       // same-product merchant. Any eligibility race remains held in the parent component pool.
       const associationCount = BigInt(distribution.eligibleMerchantIds.length);
-      // If there are no eligible merchants, the complete TAHAWY Association
-      // component belongs in its own Budget Surplus ledger. Keep it separate
-      // from live-currency surplus and make the write idempotent.
+      // If identity review is clear and no eligible merchants exist, the complete
+      // TAHAWY Association component belongs in its separate Budget Surplus ledger.
+      // If identity evidence is unresolved, leave the component accrual held instead.
       if (associationCount === 0n && tahawyAllocation.associationTahawy > 0n) {
-        statements.push(db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?,'no_eligible_merchants',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND NOT EXISTS (SELECT 1 FROM association_reward_tahawy r WHERE r.allocation_id=a.id) AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association')").bind(uuid(),allocationId,tahawyAllocation.associationTahawy.toString(),order.currency,"budget-surplus-tahawy:"+allocationId+":association-no-eligible-merchants",allocationId));
+        statements.push(db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?,'confirmed_unearned',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND ?=0 AND NOT EXISTS (SELECT 1 FROM association_reward_tahawy r WHERE r.allocation_id=a.id) AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association')").bind(uuid(),allocationId,tahawyAllocation.associationTahawy.toString(),order.currency,"budget-surplus-tahawy:"+allocationId+":association-no-eligible-merchants",allocationId,identityNeedsReview ? 1 : 0));
       }
       // Owner policy: equal integer-unit shares always round down. Never give
       // remainder units to merchants based on array order or merchant ID.
@@ -1317,7 +1587,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // Zero-value rewards are forbidden by the schema. If the base is zero,
         // leave the pool held until a reviewed path can prove the full eligible set.
         if (amountTahawy <= 0n) continue;
-        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,source_minor_digits,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,order.currency_minor_digits,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,source_minor_digits,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND NOT EXISTS (SELECT 1 FROM canonical_product_identity_duplicate_candidates dc JOIN canonical_product_identity_duplicate_review_queue dq ON dq.candidate_id=dc.id WHERE (dq.latest_adjudication_id IS NULL OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence')) AND (dc.identity_a_id=c.id OR dc.identity_b_id=c.id)) AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,order.currency_minor_digits,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
       }
       // Send only a mathematically confirmed floor-division remainder to the
       // separate TAHAWY surplus ledger. If eligibility changes during the batch,
@@ -1333,7 +1603,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // minor-unit remainders go directly to the separate Budget Surplus ledger.
       const expectedRewardCount = distribution.rewards.filter((reward) => reward.amountMinor > 0 && matchedProductByMerchant.has(reward.merchantId)).length;
       if (allocation.associationPoolMinor > 0) {
-        const identityNeedsReview = identity?.verification_status !== "verified";
         statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'held_for_review' FROM commission_allocations a WHERE ?=1 AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,identityNeedsReview ? 1 : 0,allocationId));
         statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'held_for_review' FROM commission_allocations a WHERE ?=0 AND (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,identityNeedsReview ? 1 : 0,expectedRewardCount,allocationId));
         statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),a.currency,CASE WHEN ?=0 THEN 'no_eligible_merchants' ELSE 'fractional_minor_unit_remainder' END,? FROM commission_allocations a WHERE ?=0 AND (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id)>=? AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,distribution.eligibleMerchantIds.length,"budget-surplus:"+allocationId+":association",identityNeedsReview ? 1 : 0,expectedRewardCount,allocationId));
@@ -1470,20 +1739,64 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       return { ok: true as const, settlementPending: false as const, settlement: settlementResult, message: "تم إتمام الطلب وتثبيت العمولة وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
     }
+    const readAcceptanceEvidence = () => db.prepare(
+      `SELECT o.status,
+              (SELECT COUNT(*) FROM order_events e
+               WHERE e.order_id=o.id AND e.event_type='accepted') AS acceptance_event_count,
+              EXISTS (SELECT 1 FROM order_events e
+                      WHERE e.order_id=o.id AND e.event_type='accepted'
+                        AND e.actor_user_id=?) AS has_exact_acceptance_event
+       FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
+    ).bind(user.id,data.orderId,user.id).first<{
+      status:string; acceptance_event_count:number; has_exact_acceptance_event:number;
+    }>();
+    const priorAcceptance = await readAcceptanceEvidence();
+    if (priorAcceptance?.status === "accepted") {
+      if (isCompleteOrderAcceptanceReadback(priorAcceptance)) {
+        return { ok: true as const, repeated: true as const,
+          message: "الطلب مقبول بالفعل، وتم التحقق من سجل القبول؛ لم يُنشأ حدث قبول إضافي." };
+      }
+      return { ok: false as const,
+        message: "الطلب مسجل كمقبول لكن سجل القبول غير مكتمل أو غير مطابق؛ يلزم مراجعته قبل أي إجراء آخر." };
+    }
+
     const acceptanceEventId = uuid();
-    let results;
-    try {
-      results = await db.batch([
+    const batchOutcome = await executeD1BatchWithReadback(
+      () => db.batch([
         db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(acceptanceEventId,data.orderId,data.status,eventNote,user.id),
-        // Conditional inserts can silently affect zero rows. Require the exact accepted
-        // event and state so an audit-event failure rolls the state transition back.
+        // A missing or duplicate event makes the guard insert violate order_events.order_id NOT NULL,
+        // rolling back the state change and event in the same atomic batch.
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='accepted' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='accepted')=1 AND o.id=? AND o.merchant_id=? AND o.status='accepted')").bind(uuid(),user.id,acceptanceEventId,user.id,data.orderId,user.id)
-      ]);
-    } catch {
-      return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
+      ]),
+      readAcceptanceEvidence,
+    );
+    if (batchOutcome.kind === "unavailable") {
+      return { ok: false as const,
+        message: "تعذر تأكيد نتيجة القبول من السجل الأساسي؛ راجع حالة الطلب قبل إعادة المحاولة." };
     }
-    result = results[0];
+    if (batchOutcome.kind === "readback") {
+      if (isCompleteOrderAcceptanceReadback(batchOutcome.value)) {
+        return { ok: true as const, repeated: true as const,
+          message: "تم تأكيد القبول وسجل التدقيق بعد فقدان تأكيد العملية." };
+      }
+      return { ok: false as const,
+        message: "لم يثبت اكتمال القبول في السجل الأساسي؛ راجع حالة الطلب قبل إعادة المحاولة." };
+    }
+    result = batchOutcome.value[0];
+    if (!result?.meta?.changes) {
+      const evidence = await readAcceptanceEvidence();
+      if (isCompleteOrderAcceptanceReadback(evidence)) {
+        return { ok: true as const, repeated: true as const,
+          message: "تم التحقق من قبول الطلب وسجل التدقيق بعد طلب متزامن." };
+      }
+      return { ok: false as const,
+        message: "لم يتم تحديث الطلب؛ لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+    }
+    if (!batchOutcome.value[1]?.meta?.changes) {
+      return { ok: false as const,
+        message: "لم يُثبت حدث القبول رغم تحديث الحالة؛ يلزم التحقق من سجل الطلب." };
+    }
   }
   if (!result.meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
   return { ok: true as const };
@@ -1561,6 +1874,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   identityId: z.string().min(1).max(120),
   status: z.enum(["verified","held","rejected"]),
   note: z.string().trim().min(5).max(500),
+  idempotencyKey: z.string().uuid(),
 })).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
   const actor = await currentUser(db);
@@ -1571,30 +1885,76 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
+
+  try {
+    const prior = await db.prepare(
+      `SELECT id,canonical_product_id,actor_user_id,new_status,note
+       FROM canonical_product_identity_events WHERE idempotency_key=?`,
+    ).bind(data.idempotencyKey).first<{
+      id:string;canonical_product_id:string;actor_user_id:string;new_status:string;note:string;
+    }>();
+    if (prior) {
+      const exact = prior.canonical_product_id === data.identityId && prior.actor_user_id === actor.id
+        && prior.new_status === data.status && prior.note === data.note;
+      return exact
+        ? { ok: true as const, eventId: prior.id, status: data.status, replayed: true as const,
+            message: "تم تأكيد إيصال المراجعة السابقة دون إنشاء مراجعة جديدة." }
+        : { ok: false as const, message: "مفتاح العملية مستخدم لمراجعة هوية مختلفة." };
+    }
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من مفتاح المراجعة؛ لا تنشئ مفتاحًا جديدًا قبل فحص سجل التدقيق." };
+  }
   const verifiedAt = data.status === "verified";
   const reviewEventId = uuid();
-  let results;
+  let batchAcknowledged = true;
   try {
-    results = await db.batch([
+    await db.batch([
       db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
         .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
-      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
-        .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note),
-      // Conditional writes can affect zero rows without aborting a D1 batch.
-      // A NULL note deliberately violates NOT NULL unless this exact review event exists,
-      // forcing the status change and audit evidence to commit or roll back together.
+      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note,idempotency_key) SELECT ?,?,?,?,?,?,? WHERE changes()=1")
+        .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note,data.idempotencyKey),
+      // A missing audit row deliberately violates NOT NULL, keeping the state
+      // transition and its independent review evidence atomic.
       db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)")
         .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
     ]);
   } catch {
-    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
+    // The D1 batch may have committed while its acknowledgement was lost.
+    batchAcknowledged = false;
   }
-  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
-    return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
+
+  let saved: {
+    id:string;canonical_product_id:string;actor_user_id:string;
+    previous_status:string;new_status:string;note:string;
+  } | null;
+  try {
+    saved = await db.prepare(
+      `SELECT id,canonical_product_id,actor_user_id,previous_status,new_status,note
+       FROM canonical_product_identity_events WHERE idempotency_key=?`,
+    ).bind(data.idempotencyKey).first<{
+      id:string;canonical_product_id:string;actor_user_id:string;
+      previous_status:string;new_status:string;note:string;
+    }>();
+  } catch {
+    return { ok: false as const, message: "تعذر تأكيد نتيجة مراجعة الهوية؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
   }
-  return { ok: true as const, status: data.status, message: data.status === "verified"
-    ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
-    : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+
+  const exactReview = !!saved
+    && saved.canonical_product_id === data.identityId
+    && saved.actor_user_id === actor.id
+    && saved.previous_status === identity.verification_status
+    && saved.new_status === data.status
+    && saved.note === data.note;
+  if (!exactReview) {
+    return { ok: false as const, message: batchAcknowledged
+      ? "لم يثبت حفظ حدث المراجعة بالمفتاح المطلوب."
+      : "نتيجة المراجعة غير محسومة بعد فقدان تأكيد الكتابة؛ أعد المحاولة بالمفتاح نفسه فقط." };
+  }
+
+  return { ok: true as const, eventId: saved.id, status: data.status, replayed: saved.id !== reviewEventId,
+    message: data.status === "verified"
+      ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
+      : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." }
 });
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
@@ -1637,15 +1997,28 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     currency: string; currency_minor_digits: number | null; reason: string;
     idempotency_key: string; created_at: string;
   }>();
-  const totals = await db.prepare(
-    `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
-            SUM(e.amount_minor) AS amount_minor,COUNT(*) AS entries
-     FROM budget_surplus_entries e
-     JOIN commission_allocations a ON a.id=e.allocation_id
-     JOIN orders o ON o.id=a.order_id
-     GROUP BY e.currency,e.bucket_key,o.currency_minor_digits
-     ORDER BY e.currency,e.bucket_key,o.currency_minor_digits`
-  ).all<{currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;entries:number}>();
+  const totalSourceRows: Array<{
+    currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor_text:string;
+  }> = [];
+  // Page every source row: D1 result limits must not silently truncate lifetime totals.
+  const totalPageSize = 500;
+  for (let offset = 0; ; offset += totalPageSize) {
+    const page = await db.prepare(
+      `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
+              CAST(e.amount_minor AS TEXT) AS amount_minor_text
+       FROM budget_surplus_entries e
+       JOIN commission_allocations a ON a.id=e.allocation_id
+       JOIN orders o ON o.id=a.order_id
+       ORDER BY e.currency,e.bucket_key,o.currency_minor_digits,e.id
+       LIMIT ? OFFSET ?`
+    ).bind(totalPageSize, offset).all<{
+      currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor_text:string;
+    }>();
+    const pageRows = page.results ?? [];
+    totalSourceRows.push(...pageRows);
+    if (pageRows.length < totalPageSize) break;
+  }
+  const totals = aggregateBudgetSurplusMinorTotals(totalSourceRows);
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -1669,7 +2042,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   return {
     ok: true as const,
     entries: rows.results ?? [],
-    totals: totals.results ?? [],
+    totals,
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     projectShareException: projectSharePolicy
@@ -1852,6 +2225,9 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     const actor = await currentUser(db);
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
+    }
+    if (actor.role !== "merchant") {
+      return { ok: false as const, message: "تجميع استحقاقات TAHAWY متاح للتجار المؤهلين فقط؛ حساب العميل لا يكتسب عمولة إحالة أو استحقاق تجميع." };
     }
 
     // The current schema stores one route per source claim, but the approved
@@ -2114,17 +2490,33 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     }
 
     if (!data.routeChainId) {
+      // A product may start a new route chain after its own verified
+      // restock epoch advances. Only a source hop from the current epoch
+      // blocks a parallel chain; historical source/receiver participation
+      // must remain auditable without permanently disabling future eligibility.
       const existingLineage = await db.prepare(
         `SELECT ch.id
          FROM stockout_route_chains ch
-         WHERE ch.root_product_id=?
-            OR EXISTS (
-              SELECT 1 FROM stockout_route_hops h
-              WHERE h.chain_id=ch.id
-                AND (h.source_product_id=? OR h.receiving_product_id=?)
-            )
+         WHERE EXISTS (
+           SELECT 1 FROM stockout_route_hops source_hop
+           WHERE source_hop.chain_id=ch.id
+             AND source_hop.source_product_id=?
+             AND source_hop.source_restock_epoch=?
+         )
+         OR (
+           (SELECT COUNT(*) FROM stockout_route_hops active_hop
+            WHERE active_hop.chain_id=ch.id) < 3
+           AND (SELECT last_hop.receiving_product_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+           AND (SELECT last_hop.receiving_merchant_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+         )
          LIMIT 1`,
-      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      ).bind(origin.id,origin.source_restock_epoch,origin.id,actor.id).first<{id:string}>();
       if (existingLineage) {
         return { ok: false as const, message: "هذا المنتج مرتبط بالفعل بسلسلة إحالة موثقة. يجب متابعة السلسلة نفسها من آخر تاجر مستقبِل؛ لا يمكن بدء مسار بديل أو تغيير المسار الأصلي." };
       }
@@ -2175,13 +2567,17 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               (SELECT COUNT(*) FROM orders prior
                WHERE prior.merchant_id=p.owner_id
                  AND prior.canonical_product_id=p.canonical_product_id
-                 AND prior.status='fulfilled') AS fulfilled_sales
+                 AND prior.status='fulfilled') AS fulfilled_sales,
+              COALESCE((SELECT MAX(re.restock_epoch)
+                        FROM product_inventory_restock_events re
+                        WHERE re.merchant_id=p.owner_id
+                          AND re.canonical_product_id IS p.canonical_product_id),0) AS receiving_restock_epoch
        FROM products p
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.id=? LIMIT 1`,
     ).bind(data.receivingProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string;
-      deleted_at:string|null; canonical_product_id:string|null; fulfilled_sales:number;
+      deleted_at:string|null; canonical_product_id:string|null; fulfilled_sales:number; receiving_restock_epoch:number;
     }>();
 
     if (!receiver || !receiver.owner_id || receiver.owner_id === actor.id
@@ -2192,9 +2588,11 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، مطابق الهوية، وللتاجر 3 مبيعات مكتملة سابقة على الأقل من المنتج نفسه." };
     }
 
+    // The three-route ceiling applies within the current source restock epoch.
+    // A verified restock starts a new eligibility window without rewriting prior routes.
     const previous = await db.prepare(
-      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=?",
-    ).bind(origin.id).first<{count:number}>();
+      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=? AND source_restock_epoch=?",
+    ).bind(origin.id,origin.source_restock_epoch).first<{count:number}>();
     const attemptNo = (previous?.count ?? 0) + 1;
     if (attemptNo < 1 || attemptNo > 3) {
       return { ok: false as const, message: "تم بلوغ الحد الأقصى وهو 3 إحالات لهذا المنتج." };
@@ -2221,30 +2619,30 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       ...(data.routeChainId ? [] : [db.prepare(
         `INSERT INTO stockout_route_chains
           (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
-           created_by_user_id,creation_source,idempotency_key)
-         VALUES (?,?,?,?,?,?,'manual',?)`,
+           root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+         VALUES (?,?,?,?,?,?,?,'manual',?)`,
       ).bind(routeChainId,rootProductId,rootMerchantId,origin.canonical_product_id,
-        origin.manufacturing_year,actor.id,"route-chain:"+data.idempotencyKey)]),
+        origin.manufacturing_year,origin.source_restock_epoch,actor.id,"route-chain:"+data.idempotencyKey)]),
       db.prepare(
         `INSERT INTO stockout_route_hops
           (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,
            manufacturing_year,actor_user_id,creation_source,idempotency_key,
-           source_restock_epoch)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?,?)`,
+           source_restock_epoch,receiving_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?,?,?)`,
       ).bind(hopId,routeChainId,chainSequenceNo,parentHopId,origin.id,actor.id,
         receiver.id,receiver.owner_id,origin.canonical_product_id,origin.manufacturing_year,
-        actor.id,"route-hop:"+data.idempotencyKey,origin.source_restock_epoch),
+        actor.id,"route-hop:"+data.idempotencyKey,origin.source_restock_epoch,receiver.receiving_restock_epoch),
       db.prepare(
         `INSERT INTO stockout_referral_routes
           (id,original_product_id,original_merchant_id,receiving_product_id,
            receiving_merchant_id,canonical_product_id,manufacturing_year,
            confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-           attempt_no,idempotency_key,source_restock_epoch)
-         VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?)`,
+           attempt_no,idempotency_key,source_restock_epoch,receiving_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?,?)`,
       ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
         origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-        attemptNo,data.idempotencyKey,origin.source_restock_epoch),
+        attemptNo,data.idempotencyKey,origin.source_restock_epoch,receiver.receiving_restock_epoch),
       db.prepare(
         "INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id) VALUES (?,?,?)",
       ).bind(routeId,routeChainId,hopId),
@@ -2360,15 +2758,23 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
               (SELECT COUNT(*) FROM orders o
                WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
                  AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
+              COALESCE((SELECT MAX(re.restock_epoch)
+                        FROM product_inventory_restock_events re
+                        WHERE re.merchant_id=p.owner_id
+                          AND re.canonical_product_id=p.canonical_product_id),0) AS source_restock_epoch,
               (SELECT COUNT(*) FROM stockout_referral_routes r
-               WHERE r.original_product_id=p.id) AS route_count
+               WHERE r.original_product_id=p.id
+                 AND r.source_restock_epoch=COALESCE((SELECT MAX(re.restock_epoch)
+                   FROM product_inventory_restock_events re
+                   WHERE re.merchant_id=p.owner_id
+                     AND re.canonical_product_id=p.canonical_product_id),0)) AS route_count
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? AND p.owner_id=? LIMIT 1`,
     ).bind(data.originalProductId,actor.id).first<{
       id:string; canonical_product_id:string|null; stock:number; status:string;
       deleted_at:string|null; verification_status:string; manufacturing_year:string|null;
-      fulfilled_sales:number; route_count:number;
+      fulfilled_sales:number; source_restock_epoch:number; route_count:number;
     }>();
     if (!origin || !origin.canonical_product_id || origin.stock !== 0
       || origin.status !== "active" || origin.deleted_at !== null
@@ -2400,12 +2806,26 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     } else {
       const existingLineage = await db.prepare(
         `SELECT ch.id FROM stockout_route_chains ch
-         WHERE ch.root_product_id=?
-            OR EXISTS (SELECT 1 FROM stockout_route_hops h
-                       WHERE h.chain_id=ch.id
-                         AND (h.source_product_id=? OR h.receiving_product_id=?))
+         WHERE EXISTS (
+           SELECT 1 FROM stockout_route_hops source_hop
+           WHERE source_hop.chain_id=ch.id
+             AND source_hop.source_product_id=?
+             AND source_hop.source_restock_epoch=?
+         )
+         OR (
+           (SELECT COUNT(*) FROM stockout_route_hops active_hop
+            WHERE active_hop.chain_id=ch.id) < 3
+           AND (SELECT last_hop.receiving_product_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+           AND (SELECT last_hop.receiving_merchant_id
+                FROM stockout_route_hops last_hop
+                WHERE last_hop.chain_id=ch.id
+                ORDER BY last_hop.sequence_no DESC LIMIT 1)=?
+         )
          LIMIT 1`,
-      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      ).bind(origin.id,origin.source_restock_epoch,origin.id,actor.id).first<{id:string}>();
       if (existingLineage) {
         return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
       }
@@ -2423,8 +2843,39 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
                 AND prior.canonical_product_id=p.canonical_product_id
                 AND prior.status='fulfilled') >= 3
          AND NOT EXISTS (
-           SELECT 1 FROM stockout_referral_routes r
-           WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
+           SELECT 1
+           FROM stockout_referral_routes r
+           LEFT JOIN stockout_route_legacy_hop_links legacy_link ON legacy_link.route_id=r.id
+           LEFT JOIN stockout_route_hops prior_hop ON prior_hop.id=legacy_link.hop_id
+           WHERE r.original_product_id=?
+             AND r.receiving_merchant_id=p.owner_id
+             AND (prior_hop.id IS NULL OR prior_hop.receiving_restock_epoch IS NULL
+               OR prior_hop.receiving_restock_epoch=COALESCE((
+                 SELECT MAX(re.restock_epoch) FROM product_inventory_restock_events re
+                 WHERE re.merchant_id=p.owner_id
+                   AND re.canonical_product_id IS p.canonical_product_id
+               ),0))
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM stockout_route_hops prior_membership
+           WHERE prior_membership.canonical_product_id=p.canonical_product_id
+             AND (
+               (prior_membership.source_merchant_id=p.owner_id
+                 AND (prior_membership.source_restock_epoch IS NULL
+                   OR prior_membership.source_restock_epoch=COALESCE((
+                     SELECT MAX(re.restock_epoch) FROM product_inventory_restock_events re
+                     WHERE re.merchant_id=p.owner_id
+                       AND re.canonical_product_id IS p.canonical_product_id
+                   ),0)))
+               OR
+               (prior_membership.receiving_merchant_id=p.owner_id
+                 AND (prior_membership.receiving_restock_epoch IS NULL
+                   OR prior_membership.receiving_restock_epoch=COALESCE((
+                     SELECT MAX(re.restock_epoch) FROM product_inventory_restock_events re
+                     WHERE re.merchant_id=p.owner_id
+                       AND re.canonical_product_id IS p.canonical_product_id
+                   ),0)))
+             )
          )
          AND (? IS NULL OR NOT EXISTS (
            SELECT 1 FROM stockout_route_hops h
@@ -2954,3 +3405,659 @@ export const listRecentAiTasks = createServerFn({ method: "GET" }).handler(async
   });
   return { ok: true as const, tasks };
 });
+
+
+/**
+ * Protected reviewer inventory for canonical identity lifecycle triage.
+ * Read-only: it never merges, rewrites references, or deletes identity rows.
+ */
+export const getCanonicalProductIdentityLifecycle = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, message: "سجل دورة حياة الهوية متاح للمراجع المخوّل فقط." };
+  }
+
+  try {
+    const rows = await db.prepare(
+      `SELECT i.id,i.brand,i.model,i.variant,i.capacity_spec,i.memory_spec,i.color,
+              i.condition,i.region_version,i.barcode,i.canonical_key,i.verification_status,
+              i.verified_at,i.created_at,l.product_reference_count,l.order_reference_count,
+              l.review_event_count,l.lifecycle_state
+       FROM canonical_product_identities i
+       JOIN canonical_product_identity_lifecycle l ON l.id=i.id
+       ORDER BY CASE l.lifecycle_state
+         WHEN 'orphaned_unreferenced' THEN 0
+         WHEN 'reviewed_unreferenced' THEN 1
+         WHEN 'listing_referenced' THEN 2 ELSE 3 END,
+         i.created_at ASC,i.id ASC
+       LIMIT 250`,
+    ).all<{
+      id:string;brand:string;model:string;variant:string;capacity_spec:string;
+      memory_spec:string;color:string;condition:string;region_version:string;
+      barcode:string;canonical_key:string;verification_status:string;
+      verified_at:string|null;created_at:string;product_reference_count:number;
+      order_reference_count:number;review_event_count:number;lifecycle_state:string;
+    }>();
+    const counts = await db.prepare(
+      `SELECT lifecycle_state,COUNT(*) AS identity_count
+       FROM canonical_product_identity_lifecycle GROUP BY lifecycle_state`,
+    ).all<{lifecycle_state:string;identity_count:number}>();
+    return { ok: true as const, rows: rows.results, counts: counts.results, limit: 250 };
+  } catch {
+    return { ok: false as const, message: "تعذر قراءة سجل دورة حياة الهويات من قاعدة البيانات الأساسية." };
+  }
+});
+
+
+/** Owner-admin read model for the latest append-only reviewer authorization event per account. */
+export const getCanonicalIdentityReviewerRoster = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, message: "سجل صلاحيات المراجعين متاح لمالك المشروع المخوّل فقط." };
+  }
+  try {
+    const rows = await db.prepare(
+      `SELECT e.id,e.reviewer_user_id,e.actor_admin_user_id,e.action,e.reason,e.created_at
+       FROM canonical_identity_reviewer_authorization_events e
+       WHERE e.rowid=(
+         SELECT latest.rowid
+         FROM canonical_identity_reviewer_authorization_events latest
+         WHERE latest.reviewer_user_id=e.reviewer_user_id
+         ORDER BY latest.rowid DESC
+         LIMIT 1
+       )
+       ORDER BY e.rowid DESC
+       LIMIT 100`,
+    ).all<{
+      id:string;reviewer_user_id:string;actor_admin_user_id:string;
+      action:"grant"|"revoke";reason:string;created_at:string;
+    }>();
+    return { ok: true as const, rows: rows.results, limit: 100 };
+  } catch {
+    return { ok: false as const, message: "تعذر قراءة سجل صلاحيات المراجعين من قاعدة البيانات الأساسية." };
+  }
+});
+
+
+/** Bounded append-only case history for an owner or currently authorized independent reviewer. */
+export const getCanonicalProductIdentityDuplicateCaseHistory = createServerFn({ method: "GET" })
+  .validator(z.object({ candidateId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول." };
+    try {
+      const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+      const isOwnerAdmin = Boolean(configuredAdminId && actor.id === configuredAdminId);
+      const reviewer = isOwnerAdmin ? true : await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!reviewer) return { ok: false as const, message: "سجل التحكيم متاح للمراجعين المفوضين فقط." };
+
+      const candidate = await db.prepare(
+        `SELECT id,identity_a_id,identity_b_id,submitted_by_user_id,reason,created_at
+         FROM canonical_product_identity_duplicate_candidates WHERE id=?`,
+      ).bind(data.candidateId).first<{
+        id:string;identity_a_id:string;identity_b_id:string;
+        submitted_by_user_id:string;reason:string;created_at:string;
+      }>();
+      if (!candidate) return { ok: false as const, message: "بلاغ التكرار غير موجود." };
+
+      const [adjudicationCount, dispositionCount, adjudications, dispositions] = await Promise.all([
+        db.prepare(`SELECT COUNT(*) AS total FROM canonical_product_identity_duplicate_adjudications WHERE candidate_id=?`)
+          .bind(data.candidateId).first<{total:number}>(),
+        db.prepare(`SELECT COUNT(*) AS total FROM canonical_product_identity_duplicate_dispositions WHERE candidate_id=?`)
+          .bind(data.candidateId).first<{total:number}>(),
+        db.prepare(
+          `SELECT id,candidate_id,reviewer_user_id,outcome,rationale,created_at
+           FROM (
+             SELECT rowid AS sequence,id,candidate_id,reviewer_user_id,outcome,rationale,created_at
+             FROM canonical_product_identity_duplicate_adjudications
+             WHERE candidate_id=? ORDER BY rowid DESC LIMIT 100
+           ) ORDER BY sequence ASC`,
+        ).bind(data.candidateId).all<{
+          id:string;candidate_id:string;reviewer_user_id:string;
+          outcome:string;rationale:string;created_at:string;
+        }>(),
+        db.prepare(
+          `SELECT id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale,created_at
+           FROM (
+             SELECT rowid AS sequence,id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale,created_at
+             FROM canonical_product_identity_duplicate_dispositions
+             WHERE candidate_id=? ORDER BY rowid DESC LIMIT 100
+           ) ORDER BY sequence ASC`,
+        ).bind(data.candidateId).all<{
+          id:string;candidate_id:string;adjudication_id:string;reviewer_user_id:string;
+          disposition:string;rationale:string;created_at:string;
+        }>(),
+      ]);
+      const adjudicationTotal = adjudicationCount?.total ?? 0;
+      const dispositionTotal = dispositionCount?.total ?? 0;
+      return {
+        ok: true as const,
+        candidate,
+        adjudications: adjudications.results,
+        dispositions: dispositions.results,
+        adjudicationTotal,
+        dispositionTotal,
+        limitPerLedger: 100,
+        truncated: adjudicationTotal > adjudications.results.length || dispositionTotal > dispositions.results.length,
+        appendOnlyEvidence: true as const,
+        mergeOrFinancialActionPerformed: false as const,
+      };
+    } catch {
+      return { ok: false as const, message: "تعذر قراءة السجل التاريخي لبلاغ التكرار من قاعدة البيانات الأساسية." };
+    }
+  });
+
+
+/**
+ * Records a reviewer-supplied suspicion that two canonical identities may
+ * describe the same specification. Evidence only: no merge or reassignment.
+ */
+export const submitCanonicalIdentityDuplicateCandidate = createServerFn({ method: "POST" })
+  .validator(z.object({
+    firstIdentityId: z.string().trim().min(1).max(120),
+    secondIdentityId: z.string().trim().min(1).max(120),
+    reason: z.string().trim().min(10).max(1000),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+      return { ok: false as const, message: "تسجيل الاشتباه في تكرار الهوية متاح للمراجع المخوّل فقط." };
+    }
+    if (data.firstIdentityId === data.secondIdentityId) {
+      return { ok: false as const, message: "يجب اختيار هويتين مختلفتين." };
+    }
+
+    const [identityA, identityB] = [data.firstIdentityId, data.secondIdentityId].sort();
+    const candidateId = uuid();
+    try {
+      await db.prepare(
+        `INSERT INTO canonical_product_identity_duplicate_candidates
+          (id,identity_a_id,identity_b_id,submitted_by_user_id,reason)
+         SELECT ?,?,?,?,?
+         WHERE EXISTS (SELECT 1 FROM canonical_product_identities WHERE id=?)
+           AND EXISTS (SELECT 1 FROM canonical_product_identities WHERE id=?)
+         ON CONFLICT(identity_a_id,identity_b_id) DO NOTHING`,
+      ).bind(candidateId,identityA,identityB,actor.id,data.reason,identityA,identityB).run();
+    } catch {
+      // Continue to exact pair readback; commit may have succeeded before acknowledgement loss.
+    }
+
+    try {
+      const saved = await db.prepare(
+        `SELECT id,identity_a_id,identity_b_id,submitted_by_user_id,reason
+         FROM canonical_product_identity_duplicate_candidates
+         WHERE identity_a_id=? AND identity_b_id=? LIMIT 1`,
+      ).bind(identityA,identityB).first<{
+        id:string;identity_a_id:string;identity_b_id:string;
+        submitted_by_user_id:string;reason:string;
+      }>();
+      if (!saved || saved.identity_a_id !== identityA || saved.identity_b_id !== identityB) {
+        return { ok: false as const, message: "لم يثبت حفظ دليل الاشتباه؛ راجع سجل المراجعة قبل إعادة المحاولة." };
+      }
+      if (saved.submitted_by_user_id !== actor.id || saved.reason !== data.reason) {
+        return { ok: false as const, message: "يوجد سجل سابق لهذا الزوج من الهويات؛ لم يتم استبدال الدليل الأصلي." };
+      }
+      return { ok: true as const, candidateId: saved.id, message: "تم تسجيل الاشتباه للمراجعة فقط؛ لم يحدث دمج أو تغيير في المنتجات والطلبات." };
+    } catch {
+      return { ok: false as const, message: "تعذر تأكيد سجل الاشتباه من قاعدة البيانات الأساسية." };
+    }
+  });
+
+
+/** Owner-admin grants/revokes independent reviewer authority with immutable evidence. */
+export const setCanonicalIdentityReviewerAuthorization = createServerFn({ method: "POST" })
+  .validator(z.object({
+    reviewerUserId: z.string().trim().min(1).max(120),
+    action: z.enum(["grant","revoke"]),
+    reason: z.string().trim().min(10).max(1000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+      return { ok: false as const, message: "إدارة صلاحيات المراجعين متاحة لمالك المشروع المخوّل فقط." };
+    }
+    if (data.reviewerUserId === actor.id) {
+      return { ok: false as const, message: "لا يجوز منح المسؤول صلاحية تحكيم مستقلة لنفسه." };
+    }
+    try {
+      const prior = await db.prepare(
+        `SELECT id,reviewer_user_id,actor_admin_user_id,action,reason
+         FROM canonical_identity_reviewer_authorization_events WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
+        id:string;reviewer_user_id:string;actor_admin_user_id:string;action:string;reason:string;
+      }>();
+      if (prior) {
+        const exact = prior.reviewer_user_id === data.reviewerUserId
+          && prior.actor_admin_user_id === actor.id && prior.action === data.action && prior.reason === data.reason;
+        return exact
+          ? { ok: true as const, eventId: prior.id, action: data.action, replayed: true as const }
+          : { ok: false as const, message: "مفتاح العملية مستخدم لتغيير صلاحية مختلف." };
+      }
+      const eventId = uuid();
+      try {
+        await db.prepare(
+          `INSERT INTO canonical_identity_reviewer_authorization_events
+            (id,reviewer_user_id,actor_admin_user_id,action,reason,idempotency_key)
+           VALUES (?,?,?,?,?,?)`,
+        ).bind(eventId,data.reviewerUserId,actor.id,data.action,data.reason,data.idempotencyKey).run();
+      } catch {
+        // A lost acknowledgement is resolved by the same caller-supplied idempotency key.
+      }
+      const saved = await db.prepare(
+        `SELECT id,reviewer_user_id,actor_admin_user_id,action,reason
+         FROM canonical_identity_reviewer_authorization_events WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
+        id:string;reviewer_user_id:string;actor_admin_user_id:string;action:string;reason:string;
+      }>();
+      if (!saved || saved.reviewer_user_id !== data.reviewerUserId
+          || saved.actor_admin_user_id !== actor.id || saved.action !== data.action || saved.reason !== data.reason) {
+        return { ok: false as const, message: "لم يثبت حفظ تغيير صلاحية المراجع؛ أعد المحاولة بالمفتاح نفسه فقط بعد التحقق من السجل." };
+      }
+      return { ok: true as const, eventId: saved.id, action: data.action, replayed: saved.id !== eventId };
+    } catch {
+      return { ok: false as const, message: "تعذر تأكيد تغيير صلاحية المراجع؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
+    }
+  });
+
+/** Authorized independent reviewer records an append-only duplicate adjudication. */
+export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ method: "POST" })
+  .validator(z.object({
+    candidateId: z.string().trim().min(1).max(120),
+    outcome: z.enum(["duplicate_confirmed","not_duplicate","insufficient_evidence"]),
+    rationale: z.string().trim().min(10).max(2000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول كمراجع مخوّل." };
+    try {
+      const candidate = await db.prepare(
+        `SELECT id,submitted_by_user_id FROM canonical_product_identity_duplicate_candidates WHERE id=?`,
+      ).bind(data.candidateId).first<{id:string;submitted_by_user_id:string}>();
+      if (!candidate) return { ok: false as const, message: "بلاغ التكرار غير موجود." };
+      if (candidate.submitted_by_user_id === actor.id) {
+        return { ok: false as const, message: "لا يجوز الفصل في بلاغ قدمته بنفسك." };
+      }
+      const prior = await db.prepare(
+        `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
+         FROM canonical_product_identity_duplicate_adjudications WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
+        id:string;candidate_id:string;reviewer_user_id:string;outcome:string;rationale:string;
+      }>();
+      if (prior) {
+        const exact = prior.candidate_id === data.candidateId && prior.reviewer_user_id === actor.id
+          && prior.outcome === data.outcome && prior.rationale === data.rationale;
+        return exact
+          ? { ok: true as const, adjudicationId: prior.id, outcome: data.outcome, replayed: true as const }
+          : { ok: false as const, message: "مفتاح العملية مستخدم لقرار تحكيم مختلف." };
+      }
+      const authorization = await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!authorization) return { ok: false as const, message: "حسابك غير مفوض حاليًا للتحكيم المستقل." };
+
+      const adjudicationId = uuid();
+      try {
+        await db.prepare(
+          `INSERT INTO canonical_product_identity_duplicate_adjudications
+            (id,candidate_id,reviewer_user_id,outcome,rationale,idempotency_key) VALUES (?,?,?,?,?,?)`,
+        ).bind(adjudicationId,data.candidateId,actor.id,data.outcome,data.rationale,data.idempotencyKey).run();
+      } catch {
+        // A lost acknowledgement is resolved by the same caller-supplied idempotency key.
+      }
+      const saved = await db.prepare(
+        `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
+         FROM canonical_product_identity_duplicate_adjudications WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
+        id:string;candidate_id:string;reviewer_user_id:string;outcome:string;rationale:string;
+      }>();
+      if (!saved || saved.candidate_id !== data.candidateId
+          || saved.reviewer_user_id !== actor.id || saved.outcome !== data.outcome || saved.rationale !== data.rationale) {
+        return { ok: false as const, message: "لم يثبت حفظ قرار التحكيم؛ أعد المحاولة بالمفتاح نفسه فقط بعد التحقق من السجل." };
+      }
+      return { ok: true as const, adjudicationId: saved.id, outcome: data.outcome, replayed: saved.id !== adjudicationId };
+    } catch {
+      return { ok: false as const, message: "تعذر تأكيد قرار التحكيم؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
+    }
+  });
+
+
+/** Privacy-minimized, bounded duplicate-review queue with reference impact counts. */
+/** Returns bounded, PII-free Association ledger source rows for one duplicate case side. */
+export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ method: "GET" })
+  .validator(z.object({
+    candidateId: z.string().trim().min(1).max(120),
+    canonicalProductId: z.string().trim().min(1).max(120),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول." };
+    try {
+      const isOwnerAdmin = Boolean(configuredAdminId && actor.id === configuredAdminId);
+      const reviewer = isOwnerAdmin ? true : await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!reviewer) return { ok: false as const, message: "هذه الأدلة متاحة للمراجعين المفوضين فقط." };
+
+      const membership = await db.prepare(
+        `SELECT id FROM canonical_product_identity_duplicate_candidates
+         WHERE id=? AND (identity_a_id=? OR identity_b_id=?)`,
+      ).bind(data.candidateId,data.canonicalProductId,data.canonicalProductId)
+        .first<{id:string}>();
+      if (!membership) return { ok: false as const, message: "الهوية المحددة ليست طرفًا في بلاغ التكرار المطلوب." };
+
+      const count = await db.prepare(
+        `SELECT COUNT(*) AS total
+         FROM canonical_product_identity_association_ledger_evidence
+         WHERE candidate_id=? AND canonical_product_id=?`,
+      ).bind(data.candidateId,data.canonicalProductId).first<{total:number}>();
+      const rows = await db.prepare(
+        `SELECT candidate_id,canonical_product_id,latest_outcome,allocation_id,
+                ledger_entry_type,source_row_id,currency,amount_minor,amount_tahawy,source_status,source_reason,reconciliation_role
+         FROM canonical_product_identity_association_ledger_evidence
+         WHERE candidate_id=? AND canonical_product_id=?
+         ORDER BY allocation_id ASC,ledger_entry_type ASC,source_row_id ASC
+         LIMIT 500`,
+      ).bind(data.candidateId,data.canonicalProductId).all<{
+        candidate_id:string;canonical_product_id:string;latest_outcome:string|null;
+        allocation_id:string;ledger_entry_type:string;source_row_id:string;
+        currency:string;amount_minor:number|null;amount_tahawy:string|null;
+        source_status:string|null;source_reason:string|null;reconciliation_role:string;
+      }>();
+      const total = count?.total ?? 0;
+      const truncated = total > rows.results.length;
+      const reconciliation = truncated ? null : (() => {
+        const byAllocation = new Map<string, {
+          currencySet: Set<string>;
+          livePool: bigint | null;
+          liveConsumed: bigint;
+          tahawyPool: bigint | null;
+          tahawyConsumed: bigint;
+          pairedTahawyAccrual: bigint | null;
+          latestOutcome: string | null;
+          allocationStatus: string | null;
+          sourceStatusCounts: Record<string, number>;
+        }>();
+        for (const row of rows.results) {
+          let item = byAllocation.get(row.allocation_id);
+          if (!item) {
+            item = {
+              currencySet: new Set<string>(), livePool: null, liveConsumed: 0n,
+              tahawyPool: null, tahawyConsumed: 0n, pairedTahawyAccrual: null,
+              latestOutcome: row.latest_outcome, allocationStatus: null, sourceStatusCounts: {},
+            };
+            byAllocation.set(row.allocation_id, item);
+          }
+          item.currencySet.add(row.currency);
+          const statusKey = `${row.ledger_entry_type}:${row.source_status ?? "unknown"}`;
+          item.sourceStatusCounts[statusKey] = (item.sourceStatusCounts[statusKey] ?? 0) + 1;
+          if (row.ledger_entry_type === "live_pool_snapshot") {
+            if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association pool snapshot");
+            item.livePool = BigInt(String(row.amount_minor));
+            item.allocationStatus = row.source_status;
+          } else if (["live_reward", "live_reserve", "live_surplus"].includes(row.ledger_entry_type)) {
+            if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association ledger amount");
+            item.liveConsumed += BigInt(String(row.amount_minor));
+          } else if (row.ledger_entry_type === "tahawy_pool_snapshot") {
+            if (row.amount_tahawy === null || !/^\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY pool snapshot");
+            item.tahawyPool = BigInt(row.amount_tahawy);
+          } else if (row.ledger_entry_type === "tahawy_component_accrual") {
+            if (row.amount_tahawy === null || !/^\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY component accrual");
+            item.pairedTahawyAccrual = BigInt(row.amount_tahawy);
+          } else if (["tahawy_reward", "tahawy_surplus"].includes(row.ledger_entry_type)) {
+            if (row.amount_tahawy === null || !/^\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY ledger amount");
+            item.tahawyConsumed += BigInt(row.amount_tahawy);
+          }
+        }
+        return Array.from(byAllocation.entries()).map(([allocationId, item]) => {
+          const currencyConflict = item.currencySet.size !== 1;
+          const liveRemaining = item.livePool === null ? null : item.livePool - item.liveConsumed;
+          const tahawyRemaining = item.tahawyPool === null ? null : item.tahawyPool - item.tahawyConsumed;
+          return {
+            allocationId,
+            currency: currencyConflict ? null : Array.from(item.currencySet)[0] ?? null,
+            latestOutcome: item.latestOutcome,
+            allocationStatus: item.allocationStatus,
+            sourceStatusCounts: item.sourceStatusCounts,
+            basis: "gross_append_only_recorded_facts_not_settlement_balance",
+            currencyConflict,
+            live: {
+              poolMinor: item.livePool?.toString() ?? null,
+              recordedMinor: item.liveConsumed.toString(),
+              remainingAgainstSnapshotMinor: liveRemaining?.toString() ?? null,
+              status: liveRemaining === null ? "missing_pool_snapshot" : liveRemaining < 0n ? "gross_recorded_overallocated" : liveRemaining === 0n ? "gross_recorded_balanced" : "gross_recorded_unallocated",
+            },
+            tahawy: {
+              pool: item.tahawyPool?.toString() ?? null,
+              pairedComponentAccrual: item.pairedTahawyAccrual?.toString() ?? null,
+              pairedAccrualMatchesPool: item.tahawyPool === null || item.pairedTahawyAccrual === null
+                ? null : item.tahawyPool === item.pairedTahawyAccrual,
+              recorded: item.tahawyConsumed.toString(),
+              remainingAgainstSnapshot: tahawyRemaining?.toString() ?? null,
+              status: tahawyRemaining === null ? "missing_pool_snapshot" : tahawyRemaining < 0n ? "gross_recorded_overallocated" : tahawyRemaining === 0n ? "gross_recorded_balanced" : "gross_recorded_unallocated",
+            },
+          };
+        });
+      })();
+      return {
+        ok: true as const,
+        rows: rows.results,
+        total,
+        limit: 500,
+        truncated,
+        reconciliation,
+        piiExcluded: true as const,
+        monetaryUnitsKeptSeparate: true as const,
+        correctionLedgerIncluded: false as const,
+        correctionLedgerNote: "The budget_surplus_effective_entries linked-correction projection is not included in this gross-source evidence response.",
+      };
+    } catch {
+      return { ok: false as const, message: "تعذر قراءة أدلة دفتر Association من قاعدة البيانات الأساسية." };
+    }
+  });
+
+export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول." };
+  try {
+    const isOwnerAdmin = Boolean(configuredAdminId && actor.id === configuredAdminId);
+    const reviewer = isOwnerAdmin ? true : await db.prepare(
+      `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+    ).bind(actor.id).first<{reviewer_user_id:string}>();
+    if (!reviewer) return { ok: false as const, message: "هذه القائمة متاحة للمراجعين المفوضين فقط." };
+
+    const rows = await db.prepare(
+      `SELECT i.candidate_id,i.identity_a_id,i.identity_a_canonical_key,i.identity_a_verification_status,
+              i.identity_a_product_reference_count,i.identity_a_order_reference_count,i.identity_a_lifecycle_state,
+              i.identity_b_id,i.identity_b_canonical_key,i.identity_b_verification_status,
+              i.identity_b_product_reference_count,i.identity_b_order_reference_count,i.identity_b_lifecycle_state,
+              aa.new_listing_allowed AS identity_a_new_listing_allowed,
+              aa.admission_state AS identity_a_admission_state,
+              ab.new_listing_allowed AS identity_b_new_listing_allowed,
+              ab.admission_state AS identity_b_admission_state,
+              oa.candidate_case_count AS identity_a_duplicate_case_count,
+              ob.candidate_case_count AS identity_b_duplicate_case_count,
+              fa.product_count AS identity_a_financial_product_count,
+              fa.order_count AS identity_a_financial_order_count,
+              fa.allocation_count AS identity_a_allocation_count,
+              ca.currency_count AS identity_a_financial_currency_count,
+              ca.currencies AS identity_a_financial_currencies,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.gross_minor_total END AS identity_a_gross_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.commission_minor_total END AS identity_a_commission_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_pool_minor_total END AS identity_a_association_pool_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_reward_minor_total END AS identity_a_association_reward_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_reserve_minor_total END AS identity_a_association_reserve_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_surplus_minor_total END AS identity_a_association_surplus_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_unaccounted_minor_total END AS identity_a_association_unaccounted_minor_total,
+              fa.association_tahawy_reward_count AS identity_a_association_tahawy_reward_count,
+              fa.association_tahawy_surplus_count AS identity_a_association_tahawy_surplus_count,
+              fb.product_count AS identity_b_financial_product_count,
+              fb.order_count AS identity_b_financial_order_count,
+              fb.allocation_count AS identity_b_allocation_count,
+              cb.currency_count AS identity_b_financial_currency_count,
+              cb.currencies AS identity_b_financial_currencies,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.gross_minor_total END AS identity_b_gross_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.commission_minor_total END AS identity_b_commission_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_pool_minor_total END AS identity_b_association_pool_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_reward_minor_total END AS identity_b_association_reward_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_reserve_minor_total END AS identity_b_association_reserve_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_surplus_minor_total END AS identity_b_association_surplus_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_unaccounted_minor_total END AS identity_b_association_unaccounted_minor_total,
+              fb.association_tahawy_reward_count AS identity_b_association_tahawy_reward_count,
+              fb.association_tahawy_surplus_count AS identity_b_association_tahawy_surplus_count,
+              i.submitted_by_user_id,i.candidate_reason,i.submitted_at,i.latest_adjudication_id,
+              i.latest_reviewer_user_id,i.latest_outcome,i.latest_rationale,i.latest_adjudicated_at,
+              s.latest_disposition_id,s.disposition_reviewer_user_id,s.disposition,
+              s.disposition_rationale,s.disposition_at
+       FROM canonical_product_identity_duplicate_impact i
+       LEFT JOIN canonical_product_identity_listing_admission aa ON aa.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_listing_admission ab ON ab.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_overlap oa ON oa.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_overlap ob ON ob.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_currency_scope ca
+         ON ca.candidate_id=i.candidate_id AND ca.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_currency_scope cb
+         ON cb.candidate_id=i.candidate_id AND cb.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_impact fa
+         ON fa.candidate_id=i.candidate_id AND fa.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_impact fb
+         ON fb.candidate_id=i.candidate_id AND fb.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_case_state s ON s.candidate_id=i.candidate_id
+       ORDER BY CASE WHEN i.latest_adjudication_id IS NULL THEN 0
+                     WHEN s.latest_disposition_id IS NULL THEN 1 ELSE 2 END,
+                i.submitted_at ASC,i.candidate_id ASC
+       LIMIT 100`,
+    ).all<{
+      candidate_id:string;identity_a_id:string;identity_a_canonical_key:string;
+      identity_a_verification_status:string;identity_a_product_reference_count:number;
+      identity_a_order_reference_count:number;identity_a_lifecycle_state:string;
+      identity_b_id:string;identity_b_canonical_key:string;
+      identity_b_verification_status:string;
+      identity_b_product_reference_count:number;identity_b_order_reference_count:number;
+      identity_b_lifecycle_state:string;
+      identity_a_new_listing_allowed:number|null;identity_a_admission_state:string|null;
+      identity_b_new_listing_allowed:number|null;identity_b_admission_state:string|null;
+      identity_a_duplicate_case_count:number|null;identity_b_duplicate_case_count:number|null;
+      identity_a_financial_currency_count:number|null;identity_a_financial_currencies:string|null;
+      identity_b_financial_currency_count:number|null;identity_b_financial_currencies:string|null;
+      identity_a_financial_product_count:number|null;identity_a_financial_order_count:number|null;
+      identity_a_allocation_count:number|null;identity_a_gross_minor_total:number|null;
+      identity_a_commission_minor_total:number|null;identity_a_association_pool_minor_total:number|null;
+      identity_a_association_reward_minor_total:number|null;identity_a_association_reserve_minor_total:number|null;
+      identity_a_association_surplus_minor_total:number|null;identity_a_association_unaccounted_minor_total:number|null;
+      identity_a_association_tahawy_reward_count:number|null;identity_a_association_tahawy_surplus_count:number|null;
+      identity_b_financial_product_count:number|null;identity_b_financial_order_count:number|null;
+      identity_b_allocation_count:number|null;identity_b_gross_minor_total:number|null;
+      identity_b_commission_minor_total:number|null;identity_b_association_pool_minor_total:number|null;
+      identity_b_association_reward_minor_total:number|null;identity_b_association_reserve_minor_total:number|null;
+      identity_b_association_surplus_minor_total:number|null;identity_b_association_unaccounted_minor_total:number|null;
+      identity_b_association_tahawy_reward_count:number|null;identity_b_association_tahawy_surplus_count:number|null;
+      submitted_by_user_id:string;candidate_reason:string;
+      submitted_at:string;latest_adjudication_id:string|null;latest_reviewer_user_id:string|null;
+      latest_outcome:string|null;latest_rationale:string|null;latest_adjudicated_at:string|null;
+      latest_disposition_id:string|null;disposition_reviewer_user_id:string|null;
+      disposition:string|null;disposition_rationale:string|null;disposition_at:string|null;
+    }>();
+    const summary = await db.prepare(
+      `SELECT COUNT(*) AS candidate_count,
+              SUM(CASE WHEN latest_adjudication_id IS NULL THEN 1 ELSE 0 END) AS awaiting_review_count,
+              SUM(CASE WHEN latest_outcome='duplicate_confirmed' THEN 1 ELSE 0 END) AS confirmed_duplicate_count,
+              SUM(CASE WHEN latest_outcome='not_duplicate' THEN 1 ELSE 0 END) AS not_duplicate_count,
+              SUM(CASE WHEN latest_outcome='insufficient_evidence' THEN 1 ELSE 0 END) AS insufficient_evidence_count,
+              SUM(CASE WHEN latest_adjudication_id IS NOT NULL AND latest_disposition_id IS NULL THEN 1 ELSE 0 END) AS awaiting_disposition_count,
+              SUM(CASE WHEN disposition='requires_separate_migration' THEN 1 ELSE 0 END) AS migration_referral_count
+       FROM canonical_product_identity_duplicate_case_state`,
+    ).first<{
+      candidate_count:number;awaiting_review_count:number|null;confirmed_duplicate_count:number|null;
+      not_duplicate_count:number|null;insufficient_evidence_count:number|null;
+      awaiting_disposition_count:number|null;migration_referral_count:number|null;
+    }>();
+    return { ok: true as const, rows: rows.results, summary, limit: 100, piiExcluded: true as const };
+  } catch {
+    return { ok: false as const, message: "تعذر قراءة قائمة أثر بلاغات التكرار من قاعدة البيانات الأساسية." };
+  }
+});
+
+/** Records a separate review disposition; this is governance evidence, never a merge command. */
+export const recordCanonicalIdentityDuplicateDisposition = createServerFn({ method: "POST" })
+  .validator(z.object({
+    candidateId: z.string().trim().min(1).max(120),
+    adjudicationId: z.string().trim().min(1).max(120),
+    disposition: z.enum(["close_no_change","request_more_evidence","requires_separate_migration"]),
+    rationale: z.string().trim().min(10).max(2000),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول كمراجع مفوض." };
+    const dispositionId = uuid();
+    try {
+      const reviewer = await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!reviewer) return { ok: false as const, message: "حسابك غير مفوض حاليًا لتحديد مسار معالجة البلاغ." };
+
+      const adjudication = await db.prepare(
+        `SELECT a.id,a.candidate_id,a.reviewer_user_id,a.outcome,c.submitted_by_user_id
+         FROM canonical_product_identity_duplicate_adjudications a
+         JOIN canonical_product_identity_duplicate_candidates c ON c.id=a.candidate_id
+         WHERE a.id=? AND a.candidate_id=?`,
+      ).bind(data.adjudicationId,data.candidateId).first<{
+        id:string;candidate_id:string;reviewer_user_id:string;outcome:string;submitted_by_user_id:string;
+      }>();
+      if (!adjudication) return { ok: false as const, message: "قرار التحكيم المحدد غير موجود لهذا البلاغ." };
+      if (adjudication.reviewer_user_id===actor.id || adjudication.submitted_by_user_id===actor.id) {
+        return { ok: false as const, message: "يجب أن يكون محدد مسار المعالجة مستقلًا عن مقدم البلاغ والمحكّم." };
+      }
+      if (data.disposition==="requires_separate_migration" && adjudication.outcome!=="duplicate_confirmed") {
+        return { ok: false as const, message: "الإحالة إلى ترحيل منفصل تتطلب قرارًا يؤكد التكرار." };
+      }
+
+      // A thrown batch acknowledgement may follow a committed insert. Always read back
+      // the generated immutable ID before deciding whether the operation failed.
+      try {
+        await db.prepare(
+          `INSERT INTO canonical_product_identity_duplicate_dispositions
+            (id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale)
+           VALUES (?,?,?,?,?,?)
+           ON CONFLICT(adjudication_id) DO NOTHING`,
+        ).bind(dispositionId,data.candidateId,data.adjudicationId,actor.id,data.disposition,data.rationale).run();
+      } catch {
+        // The first-primary readback below distinguishes committed/lost-ack from no commit.
+      }
+
+      const saved = await db.prepare(
+        `SELECT id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale
+         FROM canonical_product_identity_duplicate_dispositions WHERE adjudication_id=?`,
+      ).bind(data.adjudicationId).first<{
+        id:string;candidate_id:string;adjudication_id:string;reviewer_user_id:string;
+        disposition:string;rationale:string;
+      }>();
+      if (!saved || saved.candidate_id!==data.candidateId
+          || saved.adjudication_id!==data.adjudicationId || saved.reviewer_user_id!==actor.id
+          || saved.disposition!==data.disposition || saved.rationale!==data.rationale) {
+        return { ok: false as const, message: "يوجد مسار معالجة سابق مختلف لهذا القرار أو لم يثبت الحفظ؛ لا يمكن استبدال السجل غير القابل للتعديل." };
+      }
+      return { ok: true as const, dispositionId: saved.id, disposition: data.disposition,
+        message: "تم تسجيل مسار المعالجة كدليل مستقل فقط؛ لم يحدث دمج أو تعديل لأي منتج أو طلب." };
+    } catch {
+      return { ok: false as const, message: "تعذر حفظ أو تأكيد مسار المعالجة من قاعدة البيانات الأساسية." };
+    }
+  });

@@ -37,6 +37,8 @@ export async function listPublicStockoutRouteOptions(
       AND h.receiving_merchant_id=r.receiving_merchant_id
       AND h.canonical_product_id=r.canonical_product_id
       AND h.manufacturing_year=r.manufacturing_year
+      AND h.source_restock_epoch IS r.source_restock_epoch
+      AND h.receiving_restock_epoch IS r.receiving_restock_epoch
       AND h.sequence_no BETWEEN 1 AND 3
       AND (SELECT COUNT(*) FROM stockout_route_hops prefix
            WHERE prefix.chain_id=h.chain_id
@@ -151,6 +153,8 @@ export async function findValidStockoutRouteIntent(
       AND h.receiving_merchant_id=r.receiving_merchant_id
       AND h.canonical_product_id=r.canonical_product_id
       AND h.manufacturing_year=r.manufacturing_year
+      AND h.source_restock_epoch IS r.source_restock_epoch
+      AND h.receiving_restock_epoch IS r.receiving_restock_epoch
       AND h.sequence_no BETWEEN 1 AND 3
       AND (SELECT COUNT(*) FROM stockout_route_hops prefix
            WHERE prefix.chain_id=h.chain_id

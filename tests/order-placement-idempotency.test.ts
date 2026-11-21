@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isCompleteOrderCancellationReadback } from "../src/lib/commerce/order-placement-idempotency";
+import { isCompleteOrderAcceptanceReadback, isCompleteOrderCancellationReadback } from "../src/lib/commerce/order-placement-idempotency";
 import { assessOrderPlacementReplay, matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type OrderPlacementReplayEvidence, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
 import { executeD1BatchWithReadback } from "../src/lib/commerce/d1-batch-readback";
 
@@ -262,4 +262,62 @@ test("a concurrent cancellation retry recognizes the winner's single durable eve
     cancellation_event_count: 1,
     has_exact_cancellation_event: 1,
   })).toBe(true);
+});
+
+
+test("acceptance replay requires one exact durable event by the owning merchant", () => {
+  expect(isCompleteOrderAcceptanceReadback({
+    status: "accepted",
+    acceptance_event_count: 1,
+    has_exact_acceptance_event: 1,
+  })).toBe(true);
+});
+
+test("acceptance replay rejects missing, duplicate, foreign-actor, or non-accepted evidence", () => {
+  for (const evidence of [
+    null,
+    undefined,
+    { status: "pending", acceptance_event_count: 1, has_exact_acceptance_event: 1 },
+    { status: "accepted", acceptance_event_count: 0, has_exact_acceptance_event: 0 },
+    { status: "accepted", acceptance_event_count: 2, has_exact_acceptance_event: 1 },
+    { status: "accepted", acceptance_event_count: 1, has_exact_acceptance_event: 0 },
+  ]) {
+    expect(isCompleteOrderAcceptanceReadback(evidence)).toBe(false);
+  }
+});
+
+
+test("acceptance reconciles a committed state and its exact event after batch acknowledgement loss", async () => {
+  let persisted: { status: string; acceptance_event_count: number; has_exact_acceptance_event: number } | null = null;
+  const outcome = await executeD1BatchWithReadback(
+    async () => {
+      persisted = { status: "accepted", acceptance_event_count: 1, has_exact_acceptance_event: 1 };
+      throw new Error("simulated lost D1 acknowledgement after acceptance commit");
+    },
+    async () => persisted,
+  );
+  expect(outcome.kind).toBe("readback");
+  if (outcome.kind !== "readback") throw new Error("Expected acceptance readback");
+  expect(isCompleteOrderAcceptanceReadback(outcome.value)).toBe(true);
+});
+
+test("acceptance does not report success when the batch failed before durable state transition", async () => {
+  let persisted: { status: string; acceptance_event_count: number; has_exact_acceptance_event: number } | null = {
+    status: "pending", acceptance_event_count: 0, has_exact_acceptance_event: 0,
+  };
+  const outcome = await executeD1BatchWithReadback(
+    async () => { throw new Error("simulated pre-commit failure"); },
+    async () => persisted,
+  );
+  expect(outcome.kind).toBe("readback");
+  if (outcome.kind !== "readback") throw new Error("Expected readback");
+  expect(isCompleteOrderAcceptanceReadback(outcome.value)).toBe(false);
+});
+
+test("acceptance remains unverified when the primary readback is unavailable", async () => {
+  const outcome = await executeD1BatchWithReadback(
+    async () => { throw new Error("simulated batch transport failure"); },
+    async () => { throw new Error("simulated primary readback failure"); },
+  );
+  expect(outcome).toEqual({ kind: "unavailable" });
 });

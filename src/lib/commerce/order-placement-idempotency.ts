@@ -97,3 +97,19 @@ export function isCompleteOrderCancellationReadback(
     && evidence.cancellation_event_count === 1
     && evidence.has_exact_cancellation_event === 1;
 }
+
+
+export type OrderAcceptanceReadbackEvidence = {
+  status: string;
+  acceptance_event_count: number;
+  has_exact_acceptance_event: number;
+};
+
+/** An accepted order is replay-confirmed only by one durable event from its owning merchant. */
+export function isCompleteOrderAcceptanceReadback(
+  evidence: OrderAcceptanceReadbackEvidence | null | undefined,
+): boolean {
+  return evidence?.status === "accepted"
+    && evidence.acceptance_event_count === 1
+    && evidence.has_exact_acceptance_event === 1;
+}

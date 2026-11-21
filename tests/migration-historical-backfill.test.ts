@@ -64,71 +64,6 @@ test("0005 backfills merchants that existed before the Association membership tr
 });
 
 
-test("0064 preserves legacy aggregate referral allocations without inventing v2 subcomponents", () => {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-
-  try {
-    const migrationNames = readdirSync(migrationDirectory)
-      .filter((name) => /^\d+_.*\.sql$/.test(name))
-      .sort();
-
-    for (const name of migrationNames) {
-      if (name >= "0064_fixed_commission_components_and_referral_ledgers.sql") break;
-      applyMigration(db, name);
-    }
-
-    insertUser(db, "legacy-allocation-merchant", "merchant");
-    db.query(
-      "INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,?)",
-    ).run("legacy-allocation-product", "legacy-allocation-merchant", "Legacy product", 10000, 5, "active");
-
-    db.query(`
-      INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status)
-      VALUES
-        ('legacy-allocation-order','legacy-allocation-product','legacy-allocation-merchant',
-         'Legacy buyer','01000000000','Legacy address',1,10000,10000,10000,'EGP','accepted')
-    `).run();
-
-    db.query(`
-      INSERT INTO commission_allocations
-        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,rule_version)
-      VALUES
-        ('legacy-allocation','legacy-allocation-order','legacy-allocation-key','EGP',
-         10000,100,50,40,10,'commission-split-v1-50-40-10')
-    `).run();
-
-    applyMigration(db, "0064_fixed_commission_components_and_referral_ledgers.sql");
-
-    expect(db.query(`
-      SELECT referral_share_minor,referral_tree_share_minor,
-             transaction_referral_share_minor,commission_tahawy,
-             project_share_tahawy,referral_tree_share_tahawy,
-             transaction_referral_share_tahawy,association_share_tahawy,
-             tahawy_rule_version,rule_version
-      FROM commission_allocations WHERE id='legacy-allocation'
-    `).get()).toEqual({
-      referral_share_minor: 40,
-      referral_tree_share_minor: 0,
-      transaction_referral_share_minor: 0,
-      commission_tahawy: null,
-      project_share_tahawy: null,
-      referral_tree_share_tahawy: null,
-      transaction_referral_share_tahawy: null,
-      association_share_tahawy: null,
-      tahawy_rule_version: null,
-      rule_version: "commission-split-v1-50-40-10",
-    });
-  } finally {
-    db.close();
-  }
-});
-
-
-
 test("0071 adds a compatibility TAHAWY field to populated legacy referral rewards without rewriting their entitlement", () => {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
@@ -168,7 +103,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
          referral_tree_share_minor,transaction_referral_share_minor)
       VALUES
         ('legacy-referral-allocation','legacy-referral-order','legacy-referral-key','EGP',
-         10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)
+         10000,250,125,100,25,'commission-split-v2-50-20-20-10',50,50)
     `).run();
 
     db.query(`
@@ -227,7 +162,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       VALUES
         ('legacy-reserve-order','legacy-referral-product','legacy-referral-beneficiary',
          'Legacy reserve buyer','01000000001','Legacy reserve address',
-         1,100,100,100,'EGP','accepted')
+         1,10000,10000,10000,'EGP','accepted')
     `).run();
     db.query(`
       INSERT INTO commission_allocations
@@ -236,7 +171,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
          referral_tree_share_minor,transaction_referral_share_minor)
       VALUES
         ('legacy-reserve-allocation','legacy-reserve-order','legacy-reserve-key','EGP',
-         100,10,5,4,1,'commission-split-v2-50-20-20-10',2,2)
+         10000,250,125,100,25,'commission-split-v2-50-20-20-10',50,50)
     `).run();
     db.query(`
       INSERT INTO commission_reserves
@@ -276,7 +211,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       order_id: "legacy-referral-order",
       currency: "EGP",
       gross_minor: 10000,
-      commission_minor: 100,
+      commission_minor: 250,
       rule_version: "commission-split-v2-50-20-20-10",
     });
     expect(db.query(
@@ -498,8 +433,8 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          tahawy_rule_version,rule_version)
       VALUES
         ('association-history-allocation','association-history-order',
-         'association-history-allocation-key','EGP',10000,100,50,40,10,20,20,
-         '10000','5000','2000','2000','1000','tahawy-v1',
+         'association-history-allocation-key','EGP',10000,250,125,100,25,50,50,
+         '25000','12500','5000','5000','2500','tahawy-v1',
          'commission-split-v2-50-20-20-10')
     \`).run();
 
@@ -519,7 +454,7 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
         INSERT INTO commission_allocations
           (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
            project_share_minor,referral_share_minor,association_pool_minor)
-        VALUES (?, ?, ?, 'EGP',10000,100,50,40,10)
+        VALUES (?, ?, ?, 'EGP',10000,250,125,100,25)
       \`).run(\`association-history-sale-allocation-\${index}\`,orderId,
         \`association-history-sale-key-\${index}\`);
     }
@@ -547,17 +482,56 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'verified-canonical-product-and-three-sales','held')
     \`).run();
 
+    // Seed immutable FX and gold-reference evidence before the migration tail.
+    db.query(\`
+      INSERT INTO exchange_rate_snapshots
+        (id,source_currency,target_currency,rate_scaled,rate_source,source_reference,effective_at,captured_at)
+      VALUES
+        ('association-history-fx','EGP','USD',2000000,'fixture-fx','fixture-rate-reference',
+         '2026-11-01T00:00:00.000Z','2026-11-01T00:01:00.000Z')
+    \`).run();
+    db.query(\`
+      INSERT INTO currency_conversions
+        (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,
+         source_currency,target_amount_minor,target_currency,source_minor_digits,
+         target_minor_digits,rounding_rule,conversion_rule_version)
+      VALUES
+        ('association-history-fx-conversion','association-history-fx','reporting',
+         'test_fixture','association-history','100','EGP','2','USD',2,2,'half_up','fx-minor-units-v1')
+    \`).run();
+    db.query(\`
+      INSERT INTO gold_reference_price_snapshots
+        (id,currency,minor_digits,price_minor_per_gram_scaled,rate_source,source_reference,effective_at,captured_at)
+      VALUES
+        ('association-history-gold-egp','EGP',2,30000000000,'fixture-gold','gold-egp-reference',
+         '2026-11-01T00:00:00.000Z','2026-11-01T00:01:00.000Z'),
+        ('association-history-gold-usd','USD',2,600000000,'fixture-gold','gold-usd-reference',
+         '2026-11-01T00:00:00.000Z','2026-11-01T00:01:00.000Z')
+    \`).run();
+    db.query(\`
+      INSERT INTO gold_reference_conversions
+        (id,source_price_snapshot_id,target_price_snapshot_id,purpose,reference_type,reference_id,
+         source_amount_minor,source_currency,target_amount_minor,target_currency,rounding_rule,conversion_rule_version)
+      VALUES
+        ('association-history-gold-conversion','association-history-gold-egp',
+         'association-history-gold-usd','comparison','test_fixture','association-history',
+         100,'EGP',2,'USD','half_up','fx-gold-reference-v1')
+    \`).run();
+
     db.query(\`
       INSERT INTO tahawy_aggregation_book_entries
         (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
          source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
-         source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key)
+         source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+         source_fx_rate_source,source_fx_effective_at,source_fx_context,
+         choice_confirmed_at,choice_policy_version,idempotency_key)
       VALUES
         ('association-history-claim','association-history-recipient','claim',
          'swenetr_threshold','association_reward_tahawy',
          'association-history-tahawy-reward','400','1','EGP',2,
-         '2026-11-01T12:00:00.000Z','association-history-policy-v1',
-         'association-history-claim-key')
+         'association-history-fx','fx-v1','fixture-fx','2026-11-01T00:00:00.000Z',
+         'association-history-claim-fx','2026-11-01T12:00:00.000Z',
+         'association-history-policy-v1','association-history-claim-key')
     \`).run();
 
 
@@ -589,12 +563,12 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          tahawy_rule_version,rule_version)
       VALUES
         ('association-minor-only-allocation','association-minor-only-order',
-         'association-minor-only-key','EGP',10000,100,50,40,10,20,20,
-         '10000','5000','2000','2000','1000','tahawy-v1',
+         'association-minor-only-key','EGP',10000,250,125,100,25,50,50,
+         '25000','12500','5000','5000','2500','tahawy-v1',
          'commission-split-v2-50-20-20-10'),
         ('association-tahawy-only-allocation','association-tahawy-only-order',
-         'association-tahawy-only-key','EGP',10000,100,50,40,10,20,20,
-         '10000','5000','2000','2000','1000','tahawy-v1',
+         'association-tahawy-only-key','EGP',10000,250,125,100,25,50,50,
+         '25000','12500','5000','5000','2500','tahawy-v1',
          'commission-split-v2-50-20-20-10')
     `).run();
 
@@ -626,6 +600,52 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
     for (const name of migrationNames) {
       if (name > "0078_association_tahawy_aggregate_pool_cap.sql") applyMigration(db, name);
     }
+
+    // The full historical tail must preserve the current 2.5% allocation facts
+    // while applying only the documented EGP precision snapshots. Legacy reward
+    // precision remains unknown because its source-time exponent was not stored.
+    expect(db.query(
+      "SELECT commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version FROM commission_allocations WHERE id='association-history-allocation'",
+    ).get()).toEqual({
+      commission_basis_minor: 10000,
+      commission_minor: 250,
+      project_share_minor: 125,
+      referral_share_minor: 100,
+      association_pool_minor: 25,
+      referral_tree_share_minor: 50,
+      transaction_referral_share_minor: 50,
+      rule_version: "commission-split-v2-50-20-20-10",
+    });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM products WHERE id='association-history-sold-product'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM orders WHERE id='association-history-order'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+    expect(db.query(
+      "SELECT source_minor_digits FROM association_pool_rewards WHERE id='association-history-minor-reward'",
+    ).get()).toEqual({ source_minor_digits: null });
+    expect(db.query(
+      "SELECT source_minor_digits FROM association_reward_tahawy WHERE id='association-history-tahawy-reward'",
+    ).get()).toEqual({ source_minor_digits: null });
+    expect(db.query(
+      "SELECT source_currency,source_minor_digits FROM tahawy_aggregation_book_entries WHERE id='association-history-claim'",
+    ).get()).toEqual({ source_currency: "EGP", source_minor_digits: 2 });
+    expect(db.query(
+      "SELECT id,source_currency,target_currency,rate_scaled,effective_at FROM exchange_rate_snapshots WHERE id='association-history-fx'",
+    ).get()).toEqual({ id: "association-history-fx", source_currency: "EGP", target_currency: "USD", rate_scaled: 2000000, effective_at: "2026-11-01T00:00:00.000Z" });
+    expect(db.query(
+      "SELECT id,source_currency,target_currency,source_minor_digits,target_minor_digits,conversion_rule_version FROM currency_conversions WHERE id='association-history-fx-conversion'",
+    ).get()).toEqual({ id: "association-history-fx-conversion", source_currency: "EGP", target_currency: "USD", source_minor_digits: 2, target_minor_digits: 2, conversion_rule_version: "fx-v1" });
+    expect(db.query(
+      "SELECT id,currency,minor_digits,price_minor_per_gram_scaled FROM gold_reference_price_snapshots WHERE id='association-history-gold-egp'",
+    ).get()).toEqual({ id: "association-history-gold-egp", currency: "EGP", minor_digits: 2, price_minor_per_gram_scaled: 30000000000 });
+    expect(db.query(
+      "SELECT id,source_currency,target_currency,conversion_rule_version FROM gold_reference_conversions WHERE id='association-history-gold-conversion'",
+    ).get()).toEqual({ id: "association-history-gold-conversion", source_currency: "EGP", target_currency: "USD", conversion_rule_version: "fx-gold-reference-v1" });
+    expect(db.query(
+      "SELECT source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context FROM tahawy_aggregation_book_entries WHERE id='association-history-claim'",
+    ).get()).toEqual({ source_fx_snapshot_id: "association-history-fx", source_fx_rule_version: "fx-v1", source_fx_rate_source: "fixture-fx", source_fx_effective_at: "2026-11-01T00:00:00.000Z", source_fx_context: "association-history-claim-fx" });
 
     expect(db.query(\`
       SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,

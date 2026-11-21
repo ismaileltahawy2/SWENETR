@@ -755,3 +755,249 @@ test("full migration replay installs all referral reward compensation guards exa
   expect(triggers.filter((trigger) => trigger.sql.includes("BEFORE INSERT"))).toHaveLength(2);
   expect(triggers.filter((trigger) => trigger.sql.includes("terminal and immutable"))).toHaveLength(2);
 });
+
+
+test("confirmed duplicate identity blocks only new listings and latest non-duplicate adjudication reopens admission", () => {
+  const insertUser = db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  );
+  insertUser.run("dup-admin", "Admin", "dup-admin@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-submitter", "Submitter", "dup-submitter@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-reviewer-one", "Reviewer One", "dup-reviewer-one@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-reviewer-two", "Reviewer Two", "dup-reviewer-two@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-merchant", "Merchant", "dup-merchant@example.test", "hash", "salt", "merchant");
+
+  const insertIdentity = db.query(
+    "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,'unverified')",
+  );
+  insertIdentity.run("identity-a", "Acme", "Model A", "new", '["a"]');
+  insertIdentity.run("identity-b", "Acme", "Model B", "new", '["b"]');
+
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("existing-identity-a", "dup-merchant", "Existing listing", "General", 10000, 1, "identity-a");
+
+  const grantReviewer = (reviewerId: string, eventId: string) => {
+    db.query(
+      "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,?,?,'grant',?)",
+    ).run(eventId, reviewerId, "dup-admin", "Independent duplicate review authority granted");
+  };
+  grantReviewer("dup-reviewer-one", "grant-reviewer-one");
+  grantReviewer("dup-reviewer-two", "grant-reviewer-two");
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES (?,?,?,?,?)",
+  ).run("duplicate-candidate", "identity-a", "identity-b", "dup-submitter", "Exact identity specifications require independent comparison");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("blocked-pending-listing", "dup-merchant", "Pending review listing", "General", 10000, 1, "identity-b")).toThrow();
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
+  ).run("adjudication-confirmed", "duplicate-candidate", "dup-reviewer-one", "duplicate_confirmed", "Both identity records describe the same exact specification");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("blocked-new-listing", "dup-merchant", "Blocked listing", "General", 10000, 1, "identity-b")).toThrow();
+
+  expect(db.query("SELECT id FROM products WHERE id='existing-identity-a'").get()).toBeTruthy();
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
+  ).run("adjudication-insufficient", "duplicate-candidate", "dup-reviewer-two", "insufficient_evidence", "The available evidence is insufficient to resolve the identity pair");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("blocked-insufficient-listing", "dup-merchant", "Unresolved listing", "General", 10000, 1, "identity-b")).toThrow();
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
+  ).run("adjudication-not-duplicate", "duplicate-candidate", "dup-reviewer-two", "not_duplicate", "Independent review found these specifications are not identical");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("allowed-after-reassessment", "dup-merchant", "Allowed listing", "General", 10000, 1, "identity-b")).not.toThrow();
+});
+
+
+test("confirmed duplicate adjudication blocks new Association rewards and surplus without rewriting old reward facts", () => {
+  const insertUser = db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  );
+  for (const [id, role] of [
+    ["assoc-dup-admin", "customer"],
+    ["assoc-dup-submitter", "customer"],
+    ["assoc-dup-reviewer", "customer"],
+    ["assoc-dup-reviewer-two", "customer"],
+    ["assoc-dup-seller", "merchant"],
+    ["assoc-dup-merchant-one", "merchant"],
+    ["assoc-dup-merchant-two", "merchant"],
+  ] as const) {
+    insertUser.run(id, id, id + "@example.test", "hash", "salt", role);
+  }
+
+  const insertIdentity = db.query(
+    "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,'new',?,'verified',datetime('now'))",
+  );
+  insertIdentity.run("assoc-dup-a", "Acme", "Exact Model", '["acme","exact-model"]');
+  insertIdentity.run("assoc-dup-b", "Acme", "Other Model", '["acme","other-model"]');
+
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',?)",
+  ).run("assoc-dup-seller-product", "assoc-dup-seller", "Seller Product", "assoc-dup-a");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',?)",
+  ).run("assoc-dup-product-one", "assoc-dup-merchant-one", "Eligible Product One", "assoc-dup-a");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',?)",
+  ).run("assoc-dup-product-two", "assoc-dup-merchant-two", "Eligible Product Two", "assoc-dup-a");
+
+  seedThreeFulfilledAssociationSales("assoc-dup-merchant-one", "assoc-dup-product-one", "assoc-dup-a", "assoc-dup-one");
+  seedThreeFulfilledAssociationSales("assoc-dup-merchant-two", "assoc-dup-product-two", "assoc-dup-a", "assoc-dup-two");
+
+  db.query(
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?)",
+  ).run("assoc-dup-order", "assoc-dup-seller-product", "assoc-dup-seller", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP", "assoc-dup-a");
+  db.query(
+    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+  ).run("assoc-dup-allocation", "assoc-dup-order", "assoc-dup:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='assoc-dup-order'").run();
+
+  db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-existing-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-one", "assoc-dup-product-one", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}");
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES (?,?,?,?,?)",
+  ).run("assoc-dup-candidate", "assoc-dup-a", "assoc-dup-b", "assoc-dup-submitter", "Exact identity specifications require independent adjudication");
+
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-pending-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-dup-pending-surplus", "assoc-dup-allocation", 5, "assoc-dup:pending-association-surplus")).toThrow(/unresolved identity review hold/);
+
+  db.query(
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,? ,?,'grant',?)",
+  ).run("assoc-dup-reviewer-grant", "assoc-dup-reviewer", "assoc-dup-admin", "Independent reviewer authority granted");
+  db.query(
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,? ,?,'grant',?)",
+  ).run("assoc-dup-reviewer-two-grant", "assoc-dup-reviewer-two", "assoc-dup-admin", "Second independent reviewer authority granted");
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'duplicate_confirmed',?)",
+  ).run("assoc-dup-confirmed", "assoc-dup-candidate", "assoc-dup-reviewer", "The identity records describe the same canonical product specification");
+
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
+
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-dup-surplus", "assoc-dup-allocation", 5, "assoc-dup:association-surplus")).toThrow(/unresolved identity review hold/);
+
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,'association','1','EGP','confirmed_unearned',?)",
+  ).run("assoc-dup-tahawy-surplus", "assoc-dup-allocation", "assoc-dup:association-tahawy-surplus")).toThrow(/unresolved identity review hold/);
+
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'insufficient_evidence',?)",
+  ).run("assoc-dup-insufficient", "assoc-dup-candidate", "assoc-dup-reviewer-two", "The available evidence is insufficient to determine whether these identities match");
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'not_duplicate',?)",
+  ).run("assoc-dup-not-duplicate", "assoc-dup-candidate", "assoc-dup-reviewer-two", "Independent review found that the identity specifications are not identical");
+  db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}");
+
+  db.query("UPDATE canonical_product_identities SET verification_status='new' WHERE id='assoc-dup-a'").run();
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-unverified-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}"))
+    .toThrow();
+  expect(() => db.query(
+    "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','commission-split-v2-50-20-20-10','held',?)",
+  ).run("assoc-unverified-tahawy-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\"identity\":\"assoc-dup-a\"}"))
+    .toThrow();
+  db.query("UPDATE canonical_product_identities SET verification_status='verified' WHERE id='assoc-dup-a'").run();
+
+  // A later independent not_duplicate adjudication reopens eligible Association writes,
+  // provided the canonical identity remains verified. The live reward above and the
+  // TAHAWY surplus below exercise the two distinct ledger families without double counting.
+
+  db.query(
+    "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,'association','1','EGP','confirmed_unearned',?)",
+  ).run("assoc-dup-released-tahawy-surplus", "assoc-dup-allocation", "assoc-dup:released-association-tahawy-surplus");
+  expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE id='assoc-dup-released-tahawy-surplus'").get())
+    .toEqual({ count: 1 });
+
+
+
+  expect(db.query("SELECT status,amount_minor FROM association_pool_rewards WHERE id='assoc-dup-existing-reward'").get())
+    .toEqual({ status: "held", amount_minor: 5 });
+  expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='assoc-dup-allocation'").get())
+    .toEqual({ count: 2 });
+  expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
+    .toEqual({ count: 0 });
+
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',NULL)",
+  ).run("assoc-no-identity-product", "assoc-dup-seller", "No Identity Product");
+  db.query(
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',NULL)",
+  ).run("assoc-no-identity-order", "assoc-no-identity-product", "assoc-dup-seller", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  db.query(
+    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+  ).run("assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-no-identity:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='assoc-no-identity-order'").run();
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-no-identity-surplus", "assoc-no-identity-allocation", 10, "assoc-no-identity:association-surplus"))
+    .toThrow(/unresolved identity review hold/);
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-no-identity-reward", "assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 10, "EGP", "{\"identity\":null}"))
+    .toThrow();
+  expect(() => db.query(
+    "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','commission-split-v2-50-20-20-10','held',?)",
+  ).run("assoc-no-identity-tahawy-reward", "assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\"identity\":null}"))
+    .toThrow();
+});
+
+
+test("product creation idempotency receipt is complete and immutable while listing fields remain mutable", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("creation-receipt-merchant", "Creation Receipt Merchant", "creation-receipt@example.test", "hash", "salt", "merchant");
+  const fingerprint = "A".repeat(43) + "=";
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,creation_idempotency_key,creation_payload_hash) VALUES (?,?,?,'General',10000,'EGP',5,'active',?,?)",
+  ).run("creation-receipt-product", "creation-receipt-merchant", "Original title", "creation-key-1", fingerprint);
+
+  // Later offer edits and inventory movements must not rewrite the creation receipt.
+  db.query("UPDATE products SET title='Edited title',price_minor=12000,stock=2 WHERE id='creation-receipt-product'").run();
+  expect(db.query("SELECT title,price_minor,stock FROM products WHERE id='creation-receipt-product'").get())
+    .toEqual({ title: "Edited title", price_minor: 12000, stock: 2 });
+
+  expect(() => db.query("UPDATE products SET creation_payload_hash=? WHERE id='creation-receipt-product'")
+    .run("B".repeat(43) + "=")).toThrow();
+  expect(() => db.query("UPDATE products SET creation_idempotency_key='creation-key-2' WHERE id='creation-receipt-product'").run())
+    .toThrow();
+  expect(db.query("SELECT creation_idempotency_key,creation_payload_hash FROM products WHERE id='creation-receipt-product'").get())
+    .toEqual({ creation_idempotency_key: "creation-key-1", creation_payload_hash: fingerprint });
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,creation_idempotency_key) VALUES (?,?,?,'General',10000,'EGP',1,'active',?)",
+  ).run("creation-receipt-incomplete", "creation-receipt-merchant", "Incomplete receipt", "creation-key-incomplete")).toThrow();
+
+  // Legacy rows without an idempotency receipt remain valid and unchanged.
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("creation-receipt-legacy", "creation-receipt-merchant", "Legacy product");
+  expect(db.query("SELECT creation_idempotency_key,creation_payload_hash FROM products WHERE id='creation-receipt-legacy'").get())
+    .toEqual({ creation_idempotency_key: null, creation_payload_hash: null });
+});

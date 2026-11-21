@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { listAgentCapabilities, type CapabilityId } from "@/lib/ai/capability-registry";
+import { formatAiTaskMinorCurrency } from "@/lib/ai/format-task-minor-currency";
 import {
   getAccount,
   readAiCommerceResource,

@@ -422,16 +422,29 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "SRC-CURRENCY-CONVERSION",
-        "TEST-CURRENCY-CONVERSION-WRITER"
+        "TEST-CURRENCY-CONVERSION-WRITER",
+        "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+        "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+        "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+        "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+        "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+        "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+        "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+        "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+        "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+        "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+        "MIG-0170-FX-TIMESTAMP-PRECISION",
+        "TEST-D1-LOCAL-MIGRATION-HARNESS",
+        "SRC-CURRENCY-MINOR-UNITS"
       ],
       "nodes": [
         {
           "node_id": "fx-reporting-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "createOrderReportingConversion",
-          "line_start": 962,
-          "line_end": 1025,
+          "symbol": "createOrderReportingConversion derives source amount/currency/precision from merchant-owned fulfilled order, resolves target precision via runtime Intl/ICU, and persists reporting-only conversion",
+          "line_start": 1807,
+          "line_end": 1865,
           "layer_ids": [
             "L9"
           ],
@@ -444,7 +457,7 @@
           "node_id": "fx-reporting-writer",
           "kind": "financial_writer",
           "file_id": "SRC-CURRENCY-CONVERSION",
-          "symbol": "persistCurrencyConversion",
+          "symbol": "persistCurrencyConversion persists immutable reporting conversion with rate snapshot and numeric source/target digits; no source/target currency-definition release IDs",
           "line_start": 103,
           "line_end": 234,
           "layer_ids": [
@@ -489,7 +502,7 @@
           "node_id": "fx-ui-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "verified FX reporting UI consumer mapping",
+          "symbol": "createOrderReportingConversion API exists, but no verified rendered storefront, merchant dashboard or owner route consumes an FX conversion result",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -497,7 +510,227 @@
           ],
           "status": "not_mapped",
           "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#fx-reporting-conversion-consumers"
+            "src/lib/api/commerce.functions.ts",
+            "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#34-storefront-merchant-and-owner-currency-read-side-reconciliation"
+          ]
+        },
+        {
+          "node_id": "fx-snapshot-tables",
+          "kind": "schema_migration",
+          "file_id": "MIG-0018-CURRENCY-CONVERSION-SNAPSHOTS",
+          "symbol": "Exchange-rate and currency-conversion immutable snapshot tables and consistency guards",
+          "line_start": 1,
+          "line_end": 92,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0018_currency_conversion_snapshots.sql"
+          ]
+        },
+        {
+          "node_id": "gold-reference-bridge",
+          "kind": "schema_migration",
+          "file_id": "MIG-0019-GOLD-REFERENCE-FX-FALLBACK",
+          "symbol": "Gold reference valuation snapshots and conversion records; not cash settlement",
+          "line_start": 1,
+          "line_end": 88,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0019_gold_reference_fx_fallback.sql"
+          ]
+        },
+        {
+          "node_id": "fx-timestamp-guards",
+          "kind": "schema_migration",
+          "file_id": "MIG-0021-CURRENCY-SNAPSHOT-TIMESTAMP-INTEGRITY",
+          "symbol": "FX and gold timestamp integrity and identity-rate guards",
+          "line_start": 1,
+          "line_end": 32,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0021_currency_snapshot_timestamp_integrity.sql"
+          ]
+        },
+        {
+          "node_id": "fx-idempotency-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0022-CURRENCY-CONVERSION-IDEMPOTENCY-PAYLOAD",
+          "symbol": "Conversion duplicate-identity rejection and identity-rate consistency",
+          "line_start": 1,
+          "line_end": 35,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0022_currency_conversion_idempotency_payload.sql"
+          ]
+        },
+        {
+          "node_id": "fx-rule-version-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0023-CURRENCY-CONVERSION-RULE-VERSION",
+          "symbol": "Supported currency conversion arithmetic rule version guard",
+          "line_start": 1,
+          "line_end": 10,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0023_currency_conversion_rule_version.sql"
+          ]
+        },
+        {
+          "node_id": "gold-identity-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0025-GOLD-SAME-CURRENCY-IDENTITY",
+          "symbol": "Gold-reference same-currency conversion identity guard",
+          "line_start": 1,
+          "line_end": 23,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0025_gold_same_currency_identity.sql"
+          ]
+        },
+        {
+          "node_id": "gold-time-precision-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0027-GOLD-TIMESTAMP-PRECISION",
+          "symbol": "Gold-reference timestamp millisecond precision guard",
+          "line_start": 1,
+          "line_end": 11,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0027_gold_timestamp_precision.sql"
+          ]
+        },
+        {
+          "node_id": "currency-code-shape-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
+          "symbol": "Three-letter uppercase code shape checks on product, order and allocation writes",
+          "line_start": 1,
+          "line_end": 38,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0050_commerce_currency_code_shape.sql"
+          ]
+        },
+        {
+          "node_id": "fx-settlement-block",
+          "kind": "schema_migration",
+          "file_id": "MIG-0052-CURRENCY-CONVERSION-SETTLEMENT-FAIL-CLOSED",
+          "symbol": "Database guard blocks settlement-purpose currency conversion",
+          "line_start": 1,
+          "line_end": 10,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0052_currency_conversion_settlement_fail_closed.sql"
+          ]
+        },
+        {
+          "node_id": "tahawy-fx-snapshot-match",
+          "kind": "schema_migration",
+          "file_id": "MIG-0074-TAHAWY-AGGREGATION-FX-SNAPSHOT-CONSISTENCY",
+          "symbol": "TAHAWY claim FX metadata must match the exact source-currency rate snapshot",
+          "line_start": 1,
+          "line_end": 17,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0074_tahawy_aggregation_fx_snapshot_consistency.sql"
+          ]
+        },
+        {
+          "node_id": "fx-millisecond-precision",
+          "kind": "schema_migration",
+          "file_id": "MIG-0170-FX-TIMESTAMP-PRECISION",
+          "symbol": "FX snapshot timestamps are bounded to millisecond precision",
+          "line_start": 1,
+          "line_end": 11,
+          "layer_ids": [
+            "L3",
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "migrations/0170_fx_timestamp_precision.sql"
+          ]
+        },
+        {
+          "node_id": "fx-d1-migration-harness",
+          "kind": "test_source",
+          "file_id": "TEST-D1-LOCAL-MIGRATION-HARNESS",
+          "symbol": "isolated local D1 migration replay, complete migration ledger check and product/order precision smoke assertions",
+          "line_start": 1,
+          "line_end": 130,
+          "layer_ids": [
+            "L3",
+            "L8",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "scripts/test-d1-local.sh#local-migration-and-currency-precision-smoke-checks"
+          ]
+        },
+        {
+          "node_id": "fx-source-order-precision",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "source minor digits are read from the exact fulfilled order snapshot; missing/out-of-range precision fails closed",
+          "line_start": 1817,
+          "line_end": 1837,
+          "layer_ids": [
+            "L3",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "fx-target-runtime-precision",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-MINOR-UNITS",
+          "symbol": "target minor digits resolved through runtime Intl/ICU supported currency registry, not versioned purpose-scoped release",
+          "line_start": 18,
+          "line_end": 56,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/currency-minor-units.ts"
           ]
         }
       ],
@@ -513,12 +746,93 @@
           "to": "fx-reporting-test",
           "relation": "conversion_writer_idempotency_and_source_precision_tested",
           "status": "partial_coverage"
+        },
+        {
+          "from": "fx-snapshot-tables",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "gold-reference-bridge",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-timestamp-guards",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-idempotency-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-rule-version-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "gold-identity-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "gold-time-precision-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-code-shape-guard",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-settlement-block",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "tahawy-fx-snapshot-match",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-millisecond-precision",
+          "to": "fx-d1-migration-harness",
+          "relation": "migration_applied_and_schema_smoke_checked_by_local_D1_harness",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "fx-reporting-api",
+          "to": "fx-source-order-precision",
+          "relation": "source_currency_precision_derived_from_immutable_fulfilled_order_snapshot",
+          "status": "source_verified"
+        },
+        {
+          "from": "fx-reporting-api",
+          "to": "fx-target-runtime-precision",
+          "relation": "target_currency_precision_resolved_from_runtime_Intl_ICU_without_registry_release_ID",
+          "status": "source_verified"
         }
       ],
       "limitations": [
         "The API derives the source amount from an authenticated merchant-owned fulfilled order and rejects settlement purpose.",
         "The writer verifies currency and minor digits but does not persist immutable source/target currency-definition release IDs.",
-        "No verified route/UI consumer for the reporting conversion endpoint is established by this source slice."
+        "No verified route/UI consumer for the reporting conversion endpoint is established by this source slice.",
+        "The local D1 harness proves every checked-in migration is recorded in the local test ledger and checks selected product/order precision schema; it does not assert every FX/gold trigger body or currency-definition release lineage.",
+        "Reporting conversion derives source precision from the fulfilled order snapshot but resolves target precision through runtime Intl/ICU; neither side has an authenticated currency-definition release ID.",
+        "No rendered storefront, merchant dashboard or owner route was verified to consume the conversion result; API existence does not establish an FX UI consumer."
       ]
     },
     {
@@ -534,16 +848,18 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "UI-MERCHANT-DASHBOARD",
-        "TEST-MERCHANT-DASHBOARD"
+        "TEST-MERCHANT-DASHBOARD",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES"
       ],
       "nodes": [
         {
           "node_id": "merchant-inventory-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "getMerchantDashboard product and orders projections",
-          "line_start": 529,
-          "line_end": 540,
+          "symbol": "getMerchantDashboard authenticates merchant and delegates product/order currency precision projection to read model",
+          "line_start": 1317,
+          "line_end": 1323,
           "layer_ids": [
             "L2",
             "L9"
@@ -558,9 +874,9 @@
           "node_id": "merchant-inventory-ui",
           "kind": "ui_consumer",
           "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "product selector, inventory price and order total formatters",
-          "line_start": 438,
-          "line_end": 622,
+          "symbol": "product selector, inventory price and order total display use stored currency_minor_digits",
+          "line_start": 613,
+          "line_end": 812,
           "layer_ids": [
             "L10"
           ],
@@ -589,7 +905,7 @@
           "node_id": "merchant-inventory-release-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "product and order DTO source-time definition release tuple",
+          "symbol": "Product/order DTOs carry numeric precision snapshots but not an authenticated source-time currency-definition release tuple",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -599,26 +915,72 @@
           "evidence_refs": [
             "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
           ]
+        },
+        {
+          "node_id": "merchant-inventory-currency-read-query",
+          "kind": "api_projection",
+          "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "product and order projections include currency_minor_digits",
+          "line_start": 87,
+          "line_end": 128,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/merchant-dashboard-queries.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-currency-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "SQLite read-model tests verify merchant-scoped product/order currency precision projection",
+          "line_start": 250,
+          "line_end": 294,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/merchant-dashboard-queries.test.ts"
+          ]
         }
       ],
       "edges": [
         {
           "from": "merchant-inventory-api",
+          "to": "merchant-inventory-currency-read-query",
+          "relation": "authenticated_dashboard_delegates_to_precision_preserving_product_order_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-inventory-currency-read-query",
           "to": "merchant-inventory-ui",
-          "relation": "product_and_order_DTO_consumed_by_dashboard",
+          "relation": "stored currency precision projected to product selector inventory and order rows",
           "status": "source_verified"
         },
         {
           "from": "merchant-inventory-api",
           "to": "merchant-inventory-test",
-          "relation": "merchant_scope_and_order_list_contract_tested",
+          "relation": "merchant_scope_and_order_list_attribution_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-inventory-currency-read-query",
+          "to": "merchant-inventory-currency-query-tests",
+          "relation": "currency_precision_projection_and_merchant_scope_tested",
           "status": "partial_coverage"
         }
       ],
       "limitations": [
-        "Product and order rows do not carry the complete immutable currency precision tuple.",
-        "The dashboard uses the same fixed two-digit formatter for product and historical order amounts.",
-        "Existing tests establish merchant attribution boundaries, not source-time release preservation through product edits or historical order reads."
+        "Merchant product and order read models carry numeric currency precision snapshots; UI uses the shared formatter for selector, inventory price and order total.",
+        "The product edit form remains EGP-only, matching the current create/update writer contract; it is not a generic multi-currency editor.",
+        "No authenticated currency-definition release ID is propagated through product/order snapshots or the dashboard DTO.",
+        "Tests cover read-model currency/precision projection and merchant-scoped SQLite reads, but not React route rendering."
       ]
     },
     {
@@ -634,16 +996,18 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "UI-MERCHANT-DASHBOARD",
-        "TEST-MERCHANT-DASHBOARD"
+        "TEST-MERCHANT-DASHBOARD",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES"
       ],
       "nodes": [
         {
           "node_id": "merchant-kpi-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "getMerchantDashboard",
-          "line_start": 529,
-          "line_end": 543,
+          "symbol": "getMerchantDashboard delegates to authenticated currency-aware read model",
+          "line_start": 1317,
+          "line_end": 1323,
           "layer_ids": [
             "L2",
             "L9"
@@ -657,9 +1021,9 @@
           "node_id": "merchant-kpi-ui",
           "kind": "ui_consumer",
           "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "money(data.stats.salesMinor)",
-          "line_start": 403,
-          "line_end": 403,
+          "symbol": "salesByCurrency maps separate currency/precision totals through formatMinorCurrencyExact",
+          "line_start": 571,
+          "line_end": 575,
           "layer_ids": [
             "L10"
           ],
@@ -687,7 +1051,7 @@
           "node_id": "merchant-kpi-tuple-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "currency + minor digits + definition release grouping",
+          "symbol": "The sales read model groups by currency and minor digits, but neither source orders nor read DTOs carry authenticated currency-definition release identity",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -699,45 +1063,70 @@
           ]
         },
         {
-          "node_id": "merchant-kpi-format",
-          "kind": "ui_consumer",
-          "file_id": "UI-MERCHANT-DASHBOARD",
-          "symbol": "money(minor, currency) fixed two-digit formatter",
-          "line_start": 21,
-          "line_end": 27,
+          "node_id": "merchant-kpi-read-query",
+          "kind": "api_projection",
+          "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "fulfilled sales paged and accumulated exactly by currency plus currency_minor_digits; no cross-currency SUM",
+          "line_start": 85,
+          "line_end": 181,
           "layer_ids": [
-            "L10"
+            "L2",
+            "L9"
           ],
-          "status": "consumer_verified",
+          "status": "source_verified",
           "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-sales-kpi"
+            "src/lib/commerce/merchant-dashboard-queries.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-kpi-currency-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "tests currency/precision partitioning, exact paged totals, and merchant-scoped SQLite read model",
+          "line_start": 250,
+          "line_end": 294,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/merchant-dashboard-queries.test.ts"
           ]
         }
       ],
       "edges": [
         {
           "from": "merchant-kpi-api",
+          "to": "merchant-kpi-read-query",
+          "relation": "authenticated_dashboard_delegates_to_currency_aware_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-kpi-read-query",
           "to": "merchant-kpi-ui",
-          "relation": "scalar_DTO_consumed_by_route",
+          "relation": "separate_currency_precision_totals_rendered_without_cross_currency_addition",
           "status": "source_verified"
         },
         {
           "from": "merchant-kpi-api",
           "to": "merchant-kpi-test",
-          "relation": "query_contract_tested",
+          "relation": "merchant_attribution_isolation_tested",
           "status": "partial_coverage"
         },
         {
-          "from": "merchant-kpi-api",
-          "to": "merchant-kpi-format",
-          "relation": "sales_minor_scalar_formatted",
-          "status": "source_verified"
+          "from": "merchant-kpi-read-query",
+          "to": "merchant-kpi-currency-query-tests",
+          "relation": "currency_precision_grouping_and_exact_paged_totals_tested",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
-        "The SQL aggregates fulfilled total_minor into one salesMinor scalar without grouping by currency or definition release.",
-        "The UI formats the scalar using the dashboard's fixed two-digit formatter.",
-        "Existing test proves merchant attribution isolation, not mixed-currency/release grouping, safe integer bounds or SQLite SUM overflow handling."
+        "Completed merchant sales are accumulated in exact decimal text and grouped separately by currency and currency_minor_digits; unlike currency/precision groups are not added together.",
+        "The dashboard UI formats each sales group using the shared exact minor-unit formatter; the fixed two-digit money helper is used only by the hypothetical merchant scenario calculator, not persisted sales totals.",
+        "Product inventory and order rows carry numeric precision snapshots, but the order/source chain does not yet carry an authenticated currency-definition release ID.",
+        "Query tests cover currency/precision grouping, exact paged totals and merchant-scoped SQLite reads; no React dashboard render test was verified."
       ]
     },
     {
@@ -759,9 +1148,9 @@
           "node_id": "surplus-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "getOwnerBudgetSurplusLedger",
-          "line_start": 1092,
-          "line_end": 1137,
+          "symbol": "owner-only Budget Surplus read query joins source order currency_minor_digits and groups totals by currency, bucket and precision",
+          "line_start": 1981,
+          "line_end": 2051,
           "layer_ids": [
             "L9"
           ],
@@ -774,9 +1163,9 @@
           "node_id": "surplus-ui",
           "kind": "ui_consumer",
           "file_id": "UI-OWNER-DEVELOPER",
-          "symbol": "formatMinor; totals and entry tables",
-          "line_start": 49,
-          "line_end": 60,
+          "symbol": "shared formatMinorCurrency helper; owner totals and entries use source order precision",
+          "line_start": 50,
+          "line_end": 52,
           "layer_ids": [
             "L10"
           ],
@@ -804,7 +1193,7 @@
           "node_id": "surplus-source-gap",
           "kind": "unverified_gap",
           "file_id": null,
-          "symbol": "minor-unit row precision/release provenance and tuple-aware grouping",
+          "symbol": "Budget Surplus minor-unit rows and totals preserve currency and numeric precision, but no authenticated currency-definition release ID is propagated from the source order",
           "line_start": null,
           "line_end": null,
           "layer_ids": [
@@ -819,9 +1208,9 @@
           "node_id": "surplus-ui-rows",
           "kind": "ui_consumer",
           "file_id": "UI-OWNER-DEVELOPER",
-          "symbol": "totals.map and entries.map formatted with formatMinor",
-          "line_start": 295,
-          "line_end": 332,
+          "symbol": "totals and ledger entries formatted with currency_minor_digits",
+          "line_start": 292,
+          "line_end": 328,
           "layer_ids": [
             "L10"
           ],
@@ -888,9 +1277,10 @@
         }
       ],
       "limitations": [
-        "Minor-unit rows and totals omit currency_minor_digits and currency_definition_release_id.",
-        "Totals group only by currency and bucket_key.",
-        "The UI derives precision from runtime Intl; TAHAWY amount strings remain exact text and must stay separate."
+        "Budget Surplus entry rows and lifetime totals include currency_minor_digits from the source order; totals are grouped by currency, bucket and precision and accumulated as exact decimal text.",
+        "The owner UI displays original ledger currency and precision; it does not convert balances or authorize payout, settlement or bank transfer.",
+        "The source order and Budget Surplus read DTO do not yet carry an authenticated currency-definition release ID.",
+        "TAHAWY amounts remain exact decimal text and are displayed separately from live-currency minor-unit rows."
       ]
     },
     {
@@ -906,16 +1296,16 @@
       "source_file_ids": [
         "SRC-COMMERCE-API",
         "UI-STOREFRONT",
-        "TEST-CURRENCY-MINOR"
+        "TEST-PUBLIC-CATALOG-CURRENCY"
       ],
       "nodes": [
         {
           "node_id": "storefront-api",
           "kind": "api_projection",
           "file_id": "SRC-COMMERCE-API",
-          "symbol": "listProducts",
-          "line_start": 161,
-          "line_end": 165,
+          "symbol": "listProducts delegates to listPublicCatalogOffers",
+          "line_start": 189,
+          "line_end": 191,
           "layer_ids": [
             "L2",
             "L9"
@@ -926,33 +1316,18 @@
           ]
         },
         {
-          "node_id": "storefront-ui",
-          "kind": "ui_consumer",
-          "file_id": "UI-STOREFRONT",
-          "symbol": "money; selectedProduct price panel",
-          "line_start": 132,
-          "line_end": 132,
-          "layer_ids": [
-            "L10"
-          ],
-          "status": "consumer_verified",
-          "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
-          ]
-        },
-        {
           "node_id": "storefront-test",
           "kind": "test_source",
-          "file_id": "TEST-CURRENCY-MINOR",
-          "symbol": "uses runtime ISO currency metadata for currencies with different precision",
-          "line_start": 5,
-          "line_end": 11,
+          "file_id": "TEST-PUBLIC-CATALOG-CURRENCY",
+          "symbol": "source-contract test verifies currency_minor_digits projection and shared formatter wiring; not a rendered route test",
+          "line_start": 1,
+          "line_end": 21,
           "layer_ids": [
             "L11"
           ],
           "status": "partial_test_only",
           "evidence_refs": [
-            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+            "tests/public-catalog-currency-precision-contract.test.ts"
           ]
         },
         {
@@ -974,9 +1349,9 @@
           "node_id": "storefront-card-render",
           "kind": "ui_consumer",
           "file_id": "UI-STOREFRONT",
-          "symbol": "product card money(price_minor, currency)",
-          "line_start": 740,
-          "line_end": 740,
+          "symbol": "formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits)",
+          "line_start": 752,
+          "line_end": 755,
           "layer_ids": [
             "L10"
           ],
@@ -989,9 +1364,9 @@
           "node_id": "storefront-selected-render",
           "kind": "ui_consumer",
           "file_id": "UI-STOREFRONT",
-          "symbol": "selected product price money(price_minor, currency)",
-          "line_start": 974,
-          "line_end": 976,
+          "symbol": "formatMinorCurrency(selectedProduct.price_minor, selectedProduct.currency, selectedProduct.currency_minor_digits)",
+          "line_start": 987,
+          "line_end": 992,
           "layer_ids": [
             "L10"
           ],
@@ -1004,33 +1379,28 @@
       "edges": [
         {
           "from": "storefront-api",
-          "to": "storefront-ui",
-          "relation": "DTO_consumed_by_route",
-          "status": "source_verified"
-        },
-        {
-          "from": "storefront-ui",
-          "to": "storefront-test",
-          "relation": "presentation_acceptance_coverage",
-          "status": "coverage_gap"
-        },
-        {
-          "from": "storefront-api",
           "to": "storefront-card-render",
-          "relation": "product_DTO_consumed_by_card",
+          "relation": "product currency and precision snapshot projected to storefront card",
           "status": "source_verified"
         },
         {
           "from": "storefront-api",
           "to": "storefront-selected-render",
-          "relation": "product_DTO_consumed_by_selected_product_panel",
+          "relation": "selected product currency and precision snapshot displayed before order request",
           "status": "source_verified"
+        },
+        {
+          "from": "storefront-card-render",
+          "to": "storefront-test",
+          "relation": "catalog_precision_projection_and_shared_formatter_wiring_source_contract_tested_not_rendered",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
-        "The UI formatter divides by 100 and caps precision at two digits.",
-        "The existing test covers the Intl helper, not storefront tuple propagation or JPY/KWD/legacy-unknown rendering.",
-        "No verified currency-definition release tuple is returned by listProducts."
+        "The storefront displays the listed transaction currency and stored numeric precision; null precision is shown as unavailable rather than defaulted.",
+        "The shared formatter is presentation-only and does not authenticate a currency-definition release.",
+        "The source product snapshot and catalog DTO do not yet carry a verified currency-definition release ID.",
+        "The catalog source-contract test verifies precision projection and formatter wiring, but does not render the React route."
       ]
     },
     {
@@ -1178,6 +1548,1236 @@
         "The status reader fails closed when legacy rows exist; this is intentional and must not be weakened by inferred release IDs.",
         "No release-aware UI consumer is established by this source slice.",
         "Direct live-currency settlement remains rejected; this map does not authorize issuance or conversion."
+      ]
+    },
+    {
+      "flow_id": "P0A-ASSOCIATION-PAIRED-LEDGER-CONSERVATION",
+      "title": "Association live-currency and TAHAWY paired ledger eligibility, conservation and duplicate-identity holds",
+      "layer_ids": [
+        "L1",
+        "L4",
+        "L6",
+        "L7",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "SRC-COMMISSION-TAHAWY",
+        "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+        "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+        "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+        "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+        "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+        "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+        "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+        "TEST-ASSOCIATION-POOL",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL"
+      ],
+      "nodes": [
+        {
+          "node_id": "association-allocation-and-reward-writer",
+          "kind": "financial_writer",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "Association live and TAHAWY reward inserts after fulfilled-order and exact-product eligibility checks",
+          "line_start": 765,
+          "line_end": 794,
+          "status": "source_verified",
+          "layer_ids": [
+            "L4",
+            "L7"
+          ],
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts#Association-reward-inserts"
+          ]
+        },
+        {
+          "node_id": "association-tahawy-exact-split",
+          "kind": "financial_writer",
+          "file_id": "SRC-COMMISSION-TAHAWY",
+          "symbol": "BigInt TAHAWY commission calculation and 50/20/20/10 largest-remainder split",
+          "line_start": 1,
+          "line_end": 72,
+          "status": "source_verified",
+          "layer_ids": [
+            "L4",
+            "L7"
+          ],
+          "evidence_refs": [
+            "src/lib/commerce/commission-tahawy.ts#splitCommissionTahawy"
+          ]
+        },
+        {
+          "node_id": "association-decimal-pool-cap",
+          "kind": "schema_migration",
+          "file_id": "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+          "symbol": "Digit-wise arbitrary-precision aggregate cap for TAHAWY Association rewards and surplus",
+          "line_start": 1,
+          "line_end": 102,
+          "status": "source_verified",
+          "layer_ids": [
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0159_exact_association_tahawy_decimal_pool_sum.sql"
+          ]
+        },
+        {
+          "node_id": "association-in-stock-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+          "symbol": "Live and TAHAWY Association reward inserts require active in-stock matching product",
+          "line_start": 1,
+          "line_end": 33,
+          "status": "source_verified",
+          "layer_ids": [
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0180_association_requires_in_stock_matching_product.sql"
+          ]
+        },
+        {
+          "node_id": "association-paired-claim-lock",
+          "kind": "schema_migration",
+          "file_id": "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+          "symbol": "Exact held paired minor-unit projection required before TAHAWY Association claim",
+          "line_start": 1,
+          "line_end": 56,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0181_tahawy_association_claim_locks_paired_projection.sql"
+          ]
+        },
+        {
+          "node_id": "duplicate-identity-financial-impact-view",
+          "kind": "schema_migration",
+          "file_id": "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+          "symbol": "Read-only financial impact view for duplicate canonical product identities",
+          "line_start": 1,
+          "line_end": 72,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0221_canonical_identity_duplicate_financial_impact_inventory.sql"
+          ]
+        },
+        {
+          "node_id": "duplicate-identity-association-hold",
+          "kind": "schema_migration",
+          "file_id": "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+          "symbol": "Blocks new Association rewards and surplus while identity review is unresolved",
+          "line_start": 1,
+          "line_end": 112,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0222_confirmed_duplicate_association_financial_hold.sql"
+          ]
+        },
+        {
+          "node_id": "association-ledger-evidence-view",
+          "kind": "schema_migration",
+          "file_id": "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+          "symbol": "Allocation-grain Association live and TAHAWY evidence view",
+          "line_start": 1,
+          "line_end": 61,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0225_association_allocation_grain_ledger_evidence.sql"
+          ]
+        },
+        {
+          "node_id": "association-ledger-evidence-provenance",
+          "kind": "schema_migration",
+          "file_id": "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+          "symbol": "Replaces Association evidence view with state and reconciliation provenance",
+          "line_start": 1,
+          "line_end": 76,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0226_association_ledger_evidence_state_and_provenance.sql"
+          ]
+        },
+        {
+          "node_id": "association-reversal-fail-closed",
+          "kind": "schema_migration",
+          "file_id": "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+          "symbol": "Blocks unreviewed reversed TAHAWY Association reward and component accrual writes",
+          "line_start": 1,
+          "line_end": 25,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0227_tahawy_association_reversal_insert_guards.sql"
+          ]
+        },
+        {
+          "node_id": "tahawy-merchant-claim-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+          "symbol": "Database guard restricts TAHAWY aggregation claims to merchant accounts",
+          "line_start": 1,
+          "line_end": 15,
+          "status": "source_verified",
+          "layer_ids": [
+            "L1",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0234_tahawy_aggregation_claim_merchant_only.sql"
+          ]
+        },
+        {
+          "node_id": "association-guard-tests",
+          "kind": "test_source",
+          "file_id": "TEST-ASSOCIATION-POOL",
+          "symbol": "Exact-product three-sale eligibility, in-stock checks and TAHAWY pool-cap test suite",
+          "line_start": 1,
+          "line_end": 245,
+          "status": "partial_test_only",
+          "layer_ids": [
+            "L7",
+            "L11"
+          ],
+          "evidence_refs": [
+            "tests/association-tahawy-pool-guard.test.ts"
+          ]
+        },
+        {
+          "node_id": "association-migration-tail-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
+          "symbol": "Migration-tail replay and historical Association/TAHAWY preservation checks",
+          "line_start": 443,
+          "line_end": 755,
+          "status": "partial_test_only",
+          "layer_ids": [
+            "L7",
+            "L11"
+          ],
+          "evidence_refs": [
+            "tests/migration-historical-backfill.test.ts"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-tahawy-exact-split",
+          "relation": "writer_uses_exact_tahawy_component_arithmetic",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-decimal-pool-cap",
+          "relation": "reward_and_surplus_insert_pool_cap",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-in-stock-guard",
+          "relation": "database_enforces_active_in_stock_product",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-paired-claim-lock",
+          "relation": "TAHAWY_claim_requires_paired_live_projection",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-decimal-pool-cap",
+          "to": "association-guard-tests",
+          "relation": "exact_decimal_pool_and_aggregate_guard_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-in-stock-guard",
+          "to": "association-guard-tests",
+          "relation": "in_stock_and_exact_product_guard_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-paired-claim-lock",
+          "to": "association-guard-tests",
+          "relation": "paired_projection_claim_guard_source_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "duplicate-identity-financial-impact-view",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_view_query_assertion_not_independently_verified",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "duplicate-identity-association-hold",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_and_historical_row_preservation_only",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-ledger-evidence-view",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_view_result_not_independently_asserted",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-ledger-evidence-provenance",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_replacement_view_not_independently_asserted",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-reversal-fail-closed",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_reversal_guard_not_independently_asserted",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "tahawy-merchant-claim-guard",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_role_guard_not_independently_asserted",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "Association database triggers enforce eligibility, exact decimal pool conservation, in-stock matching, paired claims and fail-closed reversal boundaries; these are not payout or bank-transfer controls.",
+        "The migration-tail test source replays migrations and preserves historical rows, but its cited range does not independently assert every newly mapped trigger or read-only view. Those edges remain partial coverage.",
+        "The Association evidence view is an inventory/reconciliation projection, not a production reconciliation job or proof that the underlying duplicate identity cases have been adjudicated.",
+        "Currency-definition release identity remains absent from the commission allocation and full descendant ledger lineage; TAHAWY source context alone does not close that gap."
+      ]
+    },
+    {
+      "flow_id": "P0A-CURRENCY-PRECISION-READ-DISPLAY",
+      "title": "Currency precision read models and display-only consumers",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "SRC-PUBLIC-CATALOG-QUERIES",
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "UI-STOREFRONT",
+        "UI-MERCHANT-DASHBOARD",
+        "UI-OWNER-DEVELOPER",
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-PUBLIC-CATALOG-CURRENCY",
+        "SRC-CUSTOMER-ORDER-QUERIES",
+        "TEST-CUSTOMER-ORDER-QUERIES",
+        "UI-CUSTOMER-ORDERS",
+        "UI-AI-WORKSPACE",
+        "SRC-AI-TASK-CURRENCY-FORMATTER",
+        "TEST-AI-TASK-CURRENCY"
+      ],
+      "nodes": [
+        {
+          "node_id": "catalog-products-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "listProducts delegates to listPublicCatalogOffers",
+          "line_start": 189,
+          "line_end": 191,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "catalog-products-query",
+          "kind": "api_projection",
+          "file_id": "SRC-PUBLIC-CATALOG-QUERIES",
+          "symbol": "listPublicCatalogOffers selects price_minor, currency and currency_minor_digits from active products",
+          "line_start": 1,
+          "line_end": 33,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/catalog-queries.ts"
+          ]
+        },
+        {
+          "node_id": "storefront-product-card-price",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits)",
+          "line_start": 752,
+          "line_end": 755,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/index.tsx"
+          ]
+        },
+        {
+          "node_id": "storefront-selected-product-price",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "selectedProduct price display before order request",
+          "line_start": 987,
+          "line_end": 990,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/index.tsx"
+          ]
+        },
+        {
+          "node_id": "merchant-dashboard-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMerchantDashboard delegates to getMerchantDashboardReadModel for authenticated merchant",
+          "line_start": 1317,
+          "line_end": 1323,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-dashboard-query",
+          "kind": "api_projection",
+          "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "Authenticated read model returns stored product/order precision; lifetime completed sales use exact decimal-text accumulation grouped by currency plus currency_minor_digits (no release ID exists in current schema)",
+          "line_start": 87,
+          "line_end": 181,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/merchant-dashboard-queries.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-sales-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "Exact salesMinorExact formatted by formatMinorCurrencyExact per currency and numeric precision; no currency-definition release identity in DTO",
+          "line_start": 573,
+          "line_end": 575,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/dashboard.tsx"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "inventory product price uses stored currency precision; edit form remains EGP-specific",
+          "line_start": 785,
+          "line_end": 790,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/dashboard.tsx"
+          ]
+        },
+        {
+          "node_id": "owner-budget-ledger-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "First-primary owner-authorized query joins surplus entries to allocation/order for precision; lifetime totals grouped by currency, bucket and order precision",
+          "line_start": 1981,
+          "line_end": 2028,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "owner-budget-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-OWNER-DEVELOPER",
+          "symbol": "Owner view displays currency and precision columns and formats total/detail rows; TAHAWY stays decimal text",
+          "line_start": 292,
+          "line_end": 328,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/developer.tsx"
+          ]
+        },
+        {
+          "node_id": "currency-release-read-display-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Product/order/sales/owner-surplus DTOs do not expose currency_definition_release_id; aggregates group by currency and numeric digits (plus bucket), so future release-aware readers must propagate and group by release ID",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md"
+          ]
+        },
+        {
+          "node_id": "currency-formatting-unit-tests",
+          "kind": "test_source",
+          "file_id": "TEST-FORMAT-MINOR-CURRENCY",
+          "symbol": "zero/two/three-digit formatting, signed exact BigInt amounts including negative subunit values, 0..4 precision bound, canonical decimal text, null/invalid inputs and Intl failure tests",
+          "line_start": 1,
+          "line_end": 54,
+          "layer_ids": [
+            "L3",
+            "L10",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/format-minor-currency.test.ts"
+          ]
+        },
+        {
+          "node_id": "merchant-dashboard-currency-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+          "symbol": "read-model tests cover currency/precision grouping, exact paged sales aggregation and SQLite merchant-scoped read behavior",
+          "line_start": 1,
+          "line_end": 294,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/merchant-dashboard-queries.test.ts"
+          ]
+        },
+        {
+          "node_id": "storefront-currency-contract-tests",
+          "kind": "test_source",
+          "file_id": "TEST-PUBLIC-CATALOG-CURRENCY",
+          "symbol": "static source-contract tests verify catalog precision projection and storefront formatter wiring",
+          "line_start": 1,
+          "line_end": 21,
+          "layer_ids": [
+            "L2",
+            "L10",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/public-catalog-currency-precision-contract.test.ts"
+          ]
+        },
+        {
+          "node_id": "currency-read-display-test-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Rendered-route integration tests for storefront, merchant dashboard and owner Budget Surplus currency/precision labels",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L10",
+            "L11"
+          ],
+          "status": "not_mapped",
+          "evidence_refs": [
+            "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+          ]
+        },
+        {
+          "node_id": "customer-orders-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMyCustomerOrders authenticates customer on first-primary session and delegates to customer-owned order query",
+          "line_start": 747,
+          "line_end": 755,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts"
+          ]
+        },
+        {
+          "node_id": "customer-orders-query",
+          "kind": "api_projection",
+          "file_id": "SRC-CUSTOMER-ORDER-QUERIES",
+          "symbol": "customer-owned order history returns unit/total minor amount, currency and immutable precision snapshot; no release ID",
+          "line_start": 1,
+          "line_end": 55,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/customer-order-queries.ts"
+          ]
+        },
+        {
+          "node_id": "customer-orders-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-CUSTOMER-ORDERS",
+          "symbol": "customer order cards format unit and total amounts with stored currency and precision; unknown precision displays explicit unavailable state",
+          "line_start": 1,
+          "line_end": 104,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/orders.tsx"
+          ]
+        },
+        {
+          "node_id": "customer-orders-query-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CUSTOMER-ORDER-QUERIES",
+          "symbol": "customer-owned order query tests cover ownership, snapshot projection and customer-visible timeline events",
+          "line_start": 1,
+          "line_end": 181,
+          "layer_ids": [
+            "L2",
+            "L9",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/customer-order-queries.test.ts"
+          ]
+        },
+        {
+          "node_id": "ai-task-currency-display",
+          "kind": "ui_consumer",
+          "file_id": "UI-AI-WORKSPACE",
+          "symbol": "AI task result presentation formats numeric price/order fields using the record's currency and precision snapshot",
+          "line_start": 121,
+          "line_end": 145,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "src/routes/ai.tsx"
+          ]
+        },
+        {
+          "node_id": "ai-task-currency-formatter",
+          "kind": "presentation_formatter",
+          "file_id": "SRC-AI-TASK-CURRENCY-FORMATTER",
+          "symbol": "delegates to shared exact formatter; enforces persisted 0..4 digits and fails closed for invalid/unknown currency metadata",
+          "line_start": 1,
+          "line_end": 17,
+          "layer_ids": [
+            "L3",
+            "L10"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/ai/format-task-minor-currency.ts"
+          ]
+        },
+        {
+          "node_id": "ai-task-currency-tests",
+          "kind": "test_source",
+          "file_id": "TEST-AI-TASK-CURRENCY",
+          "symbol": "tests zero/two/three/four precision, invalid precision, unsafe integers and delegation to shared exact formatter",
+          "line_start": 1,
+          "line_end": 38,
+          "layer_ids": [
+            "L3",
+            "L10",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/ai-task-result-currency-precision.test.ts"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "catalog-products-api",
+          "to": "catalog-products-query",
+          "relation": "public_catalog_api_delegates_to_currency_precision_read_query",
+          "status": "source_verified"
+        },
+        {
+          "from": "catalog-products-query",
+          "to": "storefront-product-card-price",
+          "relation": "product_currency_and_minor_digits_projected_to_storefront_card",
+          "status": "source_verified"
+        },
+        {
+          "from": "catalog-products-query",
+          "to": "storefront-selected-product-price",
+          "relation": "selected_product_snapshot_fields_used_for_checkout_display",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-dashboard-api",
+          "to": "merchant-dashboard-query",
+          "relation": "authenticated_merchant_dashboard_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-dashboard-query",
+          "to": "merchant-sales-currency-display",
+          "relation": "sales_aggregate_keeps_currency_and_precision_groups_separate",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-dashboard-query",
+          "to": "merchant-inventory-currency-display",
+          "relation": "inventory_price_and_precision_fields_feed_dashboard",
+          "status": "source_verified"
+        },
+        {
+          "from": "owner-budget-ledger-api",
+          "to": "owner-budget-currency-display",
+          "relation": "owner_only_budget_surplus_read_rows_and_totals_include_currency_precision",
+          "status": "source_verified"
+        },
+        {
+          "from": "storefront-product-card-price",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "storefront-selected-product-price",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-sales-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-inventory-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "owner-budget-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_unit_tested_but_route_integration_not_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-dashboard-query",
+          "to": "merchant-dashboard-currency-query-tests",
+          "relation": "exact_currency_precision_grouping_and_paged_sales_read_model_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "storefront-product-card-price",
+          "to": "storefront-currency-contract-tests",
+          "relation": "catalog_precision_projection_and_formatter_wiring_source_contract_tested_not_rendered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "customer-orders-api",
+          "to": "customer-orders-query",
+          "relation": "authenticated_customer_orders_API_delegates_to_customer_owned_read_model",
+          "status": "source_verified"
+        },
+        {
+          "from": "customer-orders-query",
+          "to": "customer-orders-currency-display",
+          "relation": "order_currency_and_precision_snapshot_feed_customer_order_amount_display",
+          "status": "source_verified"
+        },
+        {
+          "from": "customer-orders-query",
+          "to": "customer-orders-query-tests",
+          "relation": "customer_ownership_and_order_snapshot_projection_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "customer-orders-currency-display",
+          "to": "currency-formatting-unit-tests",
+          "relation": "shared_formatter_tested_but_customer_route_rendering_not_integration_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "ai-task-currency-display",
+          "to": "ai-task-currency-formatter",
+          "relation": "AI_task_result_money_fields_use_dedicated_shared-contract_adapter",
+          "status": "source_verified"
+        },
+        {
+          "from": "ai-task-currency-formatter",
+          "to": "ai-task-currency-tests",
+          "relation": "AI_task_currency_adapter_precision_and_fail_closed_behavior_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "ai-task-currency-formatter",
+          "to": "currency-formatting-unit-tests",
+          "relation": "AI_adapter_delegates_to_shared_exact_minor_currency_formatter",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "These are currency-code and minor-unit display consumers, not FX-converted home-currency UI consumers.",
+        "The storefront displays the listed transaction currency; no home-currency comparison is wired into the inspected storefront route.",
+        "Merchant sales totals remain grouped by currency and precision; the owner Budget Surplus view likewise displays original ledger currency and precision.",
+        "The formatter is presentation-only and trusts the numeric precision supplied by read models; it does not authenticate a currency-definition release.",
+        "The merchant product edit form is explicitly EGP-only in the current create/update API and converts major units at two digits; this is consistent with the current EGP-only product writer contract, not a generic multi-currency edit form.",
+        "Unknown/null precision is rendered as unavailable rather than silently defaulted to two digits.",
+        "No verified FX reporting conversion UI consumer is established; the separate fx-ui-gap in P0A-FX-REPORTING-CONVERSION remains open.",
+        "Coverage includes shared formatter unit tests, public catalog precision/source-contract tests, and merchant dashboard read-model tests for exact currency/precision grouping. No React route render/integration test was verified for the storefront, merchant dashboard or owner Budget Surplus display; the owner UI precision rendering remains untested.",
+        "Customer order history is an additional verified currency display consumer; its DTO also lacks currency_definition_release_id, and no rendered-route integration test is mapped.",
+        "AI task-result currency fields are a generic read-result display consumer; they do not establish a rendered FX reporting consumer or carry currency-definition release IDs."
+      ]
+    },
+    {
+      "flow_id": "P0A-CURRENCY-DEFINITION-REGISTRY",
+      "title": "Currency-definition candidate artifact, pure resolver and operational release gates",
+      "layer_ids": [
+        "L3",
+        "L11"
+      ],
+      "source_file_ids": [
+        "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+        "SRC-ISO4217-LIST-ONE-VALIDATOR",
+        "TEST-ISO4217-LIST-ONE-VALIDATOR",
+        "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+        "SRC-CURRENCY-DEFINITION-CANDIDATE",
+        "TEST-CURRENCY-DEFINITION-CANDIDATE",
+        "SRC-CURRENCY-REGISTRY-RESOLVER",
+        "TEST-CURRENCY-DEFINITION-REGISTRY",
+        "CI-CIRCLECI",
+        "ARTIFACT-CLDR49-CURRENCY-DATA",
+        "SRC-CLDR49-CURRENCY-VALIDATOR",
+        "TEST-CLDR49-CURRENCY-VALIDATOR"
+      ],
+      "nodes": [
+        {
+          "node_id": "iso4217-list-one-candidate-artifact",
+          "kind": "reference_artifact",
+          "file_id": "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE",
+          "symbol": "supplied List One XML candidate; exact mirror match only, not verified direct SIX capture",
+          "line_start": 1,
+          "line_end": 1956,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "candidate_only",
+          "evidence_refs": [
+            "data/reference/iso-4217/list-one.xml"
+          ]
+        },
+        {
+          "node_id": "currency-candidate-manifest-parser",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-DEFINITION-CANDIDATE",
+          "symbol": "parseCurrencyDefinitionReviewCandidate validates the normalized manifest generated by the pinned XML validator; parser itself does not read artifact bytes",
+          "line_start": 102,
+          "line_end": 349,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/currency-definition-candidate.ts"
+          ]
+        },
+        {
+          "node_id": "currency-candidate-parser-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CURRENCY-DEFINITION-CANDIDATE",
+          "symbol": "unit tests validate parser schema and non-operational flags; fixture SHA is placeholder, while CI separately validates the real generated manifest",
+          "line_start": 76,
+          "line_end": 195,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/currency-definition-candidate.test.ts"
+          ]
+        },
+        {
+          "node_id": "currency-pure-release-resolver",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-REGISTRY-RESOLVER",
+          "symbol": "active/historical purpose-scoped resolver over caller-supplied immutable snapshot; no DB loader or owner audit",
+          "line_start": 179,
+          "line_end": 530,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "src/lib/commerce/currency-definition-registry.ts"
+          ]
+        },
+        {
+          "node_id": "currency-pure-resolver-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CURRENCY-DEFINITION-REGISTRY",
+          "symbol": "pure resolver tests cover approval/activation, purpose eligibility, historical releases and distinct release identity",
+          "line_start": 55,
+          "line_end": 575,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/currency-definition-registry.test.ts"
+          ]
+        },
+        {
+          "node_id": "official-six-artifact-origin-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No direct official SIX List One response body/header/hash comparison is established; repository artifact matches secondary mirror only",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#repository-candidate-artifact-provenance-audit--2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-source-reuse-rights-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Commercial reuse of the full SIX List One XML and non-code fields (names, numeric codes, compilation) remains unclear; ISO code values are free-use, and the CLDR 49 minor-digit field has a separate Unicode License v3 basis.",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#official-isosix-source-rights-checkpoint--2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-registry-persistence-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No persisted release/definition/purpose-policy/event tables or trusted primary-database snapshot loader are verified",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#registry-persistence-and-approval-boundary--design-refinement-2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-owner-approval-activation-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "No owner-authenticated review/approval/activation writer with actor, reason, timestamp and idempotency audit is implemented",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#registry-persistence-and-approval-boundary--design-refinement-2026-11-21"
+          ]
+        },
+        {
+          "node_id": "currency-writer-release-propagation-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "Product/order/allocation/reward/reserve/surplus/FX/TAHAWY writers do not yet persist and propagate authenticated currency-definition release identity",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#registry-persistence-and-approval-boundary--design-refinement-2026-11-21"
+          ]
+        },
+        {
+          "node_id": "iso4217-list-one-artifact-validator",
+          "kind": "pure_validator",
+          "file_id": "SRC-ISO4217-LIST-ONE-VALIDATOR",
+          "symbol": "offline XML validator computes SHA-256/byte length, validates publication date, secure XML structure, row/code consistency and candidate classification",
+          "line_start": 30,
+          "line_end": 255,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "scripts/validate-iso4217-list-one.py"
+          ]
+        },
+        {
+          "node_id": "iso4217-list-one-validator-tests",
+          "kind": "test_source",
+          "file_id": "TEST-ISO4217-LIST-ONE-VALIDATOR",
+          "symbol": "Python tests cover XML normalization, duplicate/conflicting code guards, DTD/entity rejection and expected SHA-256 mismatch",
+          "line_start": 45,
+          "line_end": 155,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/test_iso4217_list_one_validator.py"
+          ]
+        },
+        {
+          "node_id": "currency-review-manifest-adapter",
+          "kind": "pure_validator",
+          "file_id": "SRC-CURRENCY-REVIEW-MANIFEST-ADAPTER",
+          "symbol": "Bun adapter reads the generated manifest, calls typed candidate parser, checks exact pinned SHA/length/date and EGP 818/2, then writes non-operational candidate output",
+          "line_start": 1,
+          "line_end": 58,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "scripts/test-currency-review-manifest-adapter.ts"
+          ]
+        },
+        {
+          "node_id": "currency-artifact-ci-pipeline",
+          "kind": "verification_pipeline",
+          "file_id": "CI-CIRCLECI",
+          "symbol": "CircleCI validates pinned SIX/ISO List One XML and licensed CLDR 49 precision JSON, stores separate review-only manifests and runs their regression suites",
+          "line_start": 26,
+          "line_end": 51,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            ".circleci/config.yml"
+          ]
+        },
+        {
+          "node_id": "cldr49-currency-precision-candidate",
+          "kind": "reference_artifact",
+          "file_id": "ARTIFACT-CLDR49-CURRENCY-DATA",
+          "symbol": "CLDR 49 stable currencyData.json; use only fractions._digits under Unicode License v3, not as ISO code authority or transaction eligibility",
+          "line_start": 1,
+          "line_end": 3652,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "candidate_only",
+          "evidence_refs": [
+            "data/reference/cldr-49/currencyData.json",
+            "data/reference/cldr-49/LICENSE",
+            "data/reference/cldr-49/README.md"
+          ]
+        },
+        {
+          "node_id": "cldr49-currency-precision-validator",
+          "kind": "pure_validator",
+          "file_id": "SRC-CLDR49-CURRENCY-VALIDATOR",
+          "symbol": "offline validator pins SHA-256/byte length, CLDR/Unicode version, unique JSON keys and 0..4 precision values; outputs non-operational manifest",
+          "line_start": 1,
+          "line_end": 172,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "scripts/validate-cldr49-currency-data.py"
+          ]
+        },
+        {
+          "node_id": "cldr49-currency-precision-tests",
+          "kind": "test_source",
+          "file_id": "TEST-CLDR49-CURRENCY-VALIDATOR",
+          "symbol": "tests digest/version/default/code/precision/duplicate-key guards and review-only manifest flags",
+          "line_start": 1,
+          "line_end": 122,
+          "layer_ids": [
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "tests/test_cldr49_currency_data_validator.py"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "iso4217-list-one-candidate-artifact",
+          "to": "iso4217-list-one-artifact-validator",
+          "relation": "exact_candidate_bytes_are_SHA256_hashed_and_XML_validated_offline",
+          "status": "source_verified"
+        },
+        {
+          "from": "iso4217-list-one-artifact-validator",
+          "to": "iso4217-list-one-validator-tests",
+          "relation": "XML_schema_integrity_classification_and_digest_guards_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "iso4217-list-one-artifact-validator",
+          "to": "currency-review-manifest-adapter",
+          "relation": "validator_emits_manifest_consumed_by_typed_candidate_adapter",
+          "status": "source_verified"
+        },
+        {
+          "from": "currency-review-manifest-adapter",
+          "to": "currency-candidate-manifest-parser",
+          "relation": "adapter_invokes_typed_review_only_manifest_parser",
+          "status": "source_verified"
+        },
+        {
+          "from": "currency-candidate-manifest-parser",
+          "to": "currency-candidate-parser-tests",
+          "relation": "strict_candidate_schema_and_non_operational_flags_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-pure-release-resolver",
+          "to": "currency-pure-resolver-tests",
+          "relation": "pure_release_resolution_and_activation_logic_tested_without_DB_persistence",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-artifact-ci-pipeline",
+          "to": "iso4217-list-one-artifact-validator",
+          "relation": "CI_pins_artifact_SHA256_and_publication_date_before_manifest_creation",
+          "status": "source_verified"
+        },
+        {
+          "from": "currency-artifact-ci-pipeline",
+          "to": "currency-review-manifest-adapter",
+          "relation": "CI_passes_generated_manifest_and_candidate_output_paths_to_adapter",
+          "status": "source_verified"
+        },
+        {
+          "from": "iso4217-list-one-candidate-artifact",
+          "to": "official-six-artifact-origin-gap",
+          "relation": "candidate_artifact_matches_secondary_mirror_but_direct_official_SIX_capture_is_unverified",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "iso4217-list-one-candidate-artifact",
+          "to": "currency-source-reuse-rights-gap",
+          "relation": "source_field_reuse_rights_remain_unresolved",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "currency-pure-release-resolver",
+          "to": "currency-registry-persistence-gap",
+          "relation": "caller_supplied_snapshot_has_no_verified_trusted_DB_loader",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "currency-registry-persistence-gap",
+          "to": "currency-owner-approval-activation-gap",
+          "relation": "no_persisted_owner_review_or_activation_audit_path",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "currency-owner-approval-activation-gap",
+          "to": "currency-writer-release-propagation-gap",
+          "relation": "no_authenticated_release_identity_available_to_money_writers",
+          "status": "coverage_gap"
+        },
+        {
+          "from": "cldr49-currency-precision-candidate",
+          "to": "cldr49-currency-precision-validator",
+          "relation": "licensed_CLDR49_artifact_bytes_pinned_and_precision_fields_validated_offline",
+          "status": "source_verified"
+        },
+        {
+          "from": "cldr49-currency-precision-validator",
+          "to": "cldr49-currency-precision-tests",
+          "relation": "CLDR_precision_source_integrity_and_candidate_manifest_guards_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "currency-artifact-ci-pipeline",
+          "to": "cldr49-currency-precision-validator",
+          "relation": "CircleCI_runs_CLDR49_artifact_validator_and_stores_review_only_manifest",
+          "status": "source_verified"
+        }
+      ],
+      "limitations": [
+        "The repository XML candidate is SHA-256 pinned and structurally validated offline in CI, and the generated review manifest is checked by the typed Bun adapter; this proves repository artifact integrity, not direct capture from the official SIX endpoint.",
+        "The repository artifact exactly matches the unitsml secondary mirror at review time; official source-origin verification and field-level commercial reuse rights remain separate open gates.",
+        "The candidate parser unit-test fixture uses a placeholder SHA, but the actual CI path separately validates the real generated manifest against the pinned artifact SHA-256, byte length and publication date.",
+        "The pure resolver is not backed by persisted registry tables, a trusted primary-database loader, owner approval audit or purpose activation writer.",
+        "No product/order/allocation/reward/reserve/surplus/FX/TAHAWY writer yet propagates an authenticated currency-definition release ID.",
+        "No registry release, seed, activation, additional transaction currency, legacy release-ID backfill or settlement conversion is authorized.",
+        "CLDR 49 is a stable Unicode-licensed precision dataset, not the ISO 4217 Maintenance Agency; it is a candidate source for minor digits only and must be intersected with the separately verified ISO/SIX code set.",
+        "The CLDR validator pins the repository artifact and creates a review-only precision manifest; no code eligibility, registry release, owner approval, database seed or activation follows."
       ]
     }
   ]

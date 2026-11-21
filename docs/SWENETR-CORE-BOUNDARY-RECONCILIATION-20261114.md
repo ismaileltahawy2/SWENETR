@@ -186,3 +186,10 @@ The matrix is still partial: delegated financial writer SQL, all repository stoc
 ## 12. Repository source inventory refresh — 2026-11-14
 
 Updated `schemas/swenetr-core-source-reconciliation-v1.json` against the same baseline branch. The current checked-in inventory is 213 migration files (numeric span 0001–0206), 20 entries under `src/routes/`, and 145 entries under `tests/`. The duplicate numeric migration prefixes are 0116, 0117, 0118, 0119, 0122, 0123, 0180, 0201 and 0202. The route inventory now explicitly separates the four AI-support routes from the product-core journeys. These counts are repository snapshots, not proof of migration application order or hosted database state.
+
+
+## 2026-11-21 — createProduct identity/listing transaction clarification
+
+The earlier note that canonical identity creation and listing insertion are separate statements is retained, but the current command places both statements in one first-primary D1 batch. The batch is the atomic boundary: a failed listing insert must not leave an identity created by that same command without its listing. The current product-creation idempotency receipt is also immutable and replayed by merchant + original payload fingerprint + canonical identity binding, not by mutable listing/stock state. See the superseding source/test detail in `SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md` and PR #77.
+
+This closes the failed-create orphan concern for the current createProduct batch path only. It does not prove that no unreferenced canonical identities can arise from other privileged/import/review paths, and it does not close the canonical identity lifecycle or G-04 source inventory. Exact code/test head `6d2a2966edf0988ed8e90acfc35335889286d046` passed CircleCI verify; hosted D1 and browser acceptance remain separate. No migration to split Product and Inventory aggregates or other schema extraction is authorized.

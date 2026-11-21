@@ -155,6 +155,145 @@ test("TAHAWY component accruals reject direct and first-update reversal", () => 
 });
 
 
+test("0179 independently blocks the first Transaction Referral reversal transition", () => {
+  const db = createMigratedDatabase();
+  try {
+    const seedGuardNames = [
+      "trg_transaction_referral_reward_component_cap",
+      "trg_transaction_referral_reward_no_terminal_insert",
+      "trg_transaction_referral_reward_no_unreviewed_terminal_update",
+    ];
+    const seedGuards = seedGuardNames.map((name) => {
+      const row = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing Transaction Referral fixture guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of seedGuardNames) db.exec(`DROP TRIGGER "${name}"`);
+    try {
+      db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-referral-held-0179",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "merchant-reserve-test",
+        "customer-reserve-test",
+        1,
+        "EGP",
+        "transaction-referral-test-v1",
+        "held source for isolated 0179 transition guard",
+        "held",
+      );
+    } finally {
+      for (const sql of seedGuards) db.exec(sql);
+    }
+
+    // Remove only the overlapping 0156 guards. Migration 0179 remains active,
+    // so both its direct-insert and first-transition protections are isolated here.
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_no_terminal_insert");
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_no_unreviewed_terminal_update");
+    expect(() => db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "transaction-referral-direct-reversed-0179",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "customer-reserve-test",
+      1,
+      "EGP",
+      "transaction-referral-test-v1",
+      "direct terminal insert for isolated 0179 guard",
+      "reversed",
+    )).toThrow(/approved compensating workflow; status-only reversal is blocked/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='transaction-referral-direct-reversed-0179'",
+    ).get()).toEqual({ count: 0 });
+
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='reversed' WHERE id='transaction-referral-held-0179'",
+    ).run()).toThrow(/approved compensating workflow; status-only reversal is blocked/);
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE id='transaction-referral-held-0179'",
+    ).get()).toEqual({ status: "held" });
+  } finally {
+    db.close();
+  }
+});
+
+test("0157 and 0179 install source-family-specific reversal transition guards", () => {
+  const db = createMigratedDatabase();
+  try {
+    const names = [
+      "trg_association_tahawy_no_unpaired_reversal",
+      "trg_referral_tree_reward_reversal_requires_compensation_workflow",
+      "trg_transaction_referral_reward_reversal_requires_compensation_workflow",
+      "trg_referral_tree_reward_reversal_status_insert_guard",
+      "trg_transaction_referral_reward_reversal_status_insert_guard",
+      "trg_referral_tree_reward_reversal_terminal_state_immutable",
+      "trg_transaction_referral_reward_reversal_terminal_state_immutable",
+    ];
+    const rows = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (?,?,?,?,?,?,?) ORDER BY name",
+    ).all(...names) as Array<{ name: string; sql: string }>;
+    expect(rows.map((row) => row.name)).toEqual([...names].sort());
+
+    const sqlByName = new Map(rows.map((row) => [row.name, row.sql]));
+    expect(sqlByName.get("trg_association_tahawy_no_unpaired_reversal")).toContain(
+      "paired minor-unit and TAHAWY reconciliation controls",
+    );
+    expect(sqlByName.get("trg_referral_tree_reward_reversal_requires_compensation_workflow")).toContain(
+      "status-only reversal is blocked",
+    );
+    expect(sqlByName.get("trg_transaction_referral_reward_reversal_requires_compensation_workflow")).toContain(
+      "status-only reversal is blocked",
+    );
+    expect(sqlByName.get("trg_referral_tree_reward_reversal_status_insert_guard")).toContain(
+      "status-only reversal is blocked",
+    );
+    expect(sqlByName.get("trg_transaction_referral_reward_reversal_status_insert_guard")).toContain(
+      "status-only reversal is blocked",
+    );
+    expect(sqlByName.get("trg_referral_tree_reward_reversal_terminal_state_immutable")).toContain(
+      "terminal and immutable",
+    );
+    expect(sqlByName.get("trg_transaction_referral_reward_reversal_terminal_state_immutable")).toContain(
+      "terminal and immutable",
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("0227 installs explicit fail-closed Association and component reversal guards", () => {
+  const db = createMigratedDatabase();
+  try {
+    const rows = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (?,?,?) ORDER BY name",
+    ).all(
+      "trg_association_reward_tahawy_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_update",
+    ) as Array<{ name: string; sql: string }>;
+
+    expect(rows.map((row) => row.name)).toEqual([
+      "trg_association_reward_tahawy_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversed_update",
+    ]);
+    expect(rows[0].sql).toContain("NEW.status = 'reversed'");
+    expect(rows[0].sql).toContain("paired reconciliation controls exist");
+    expect(rows[1].sql).toContain("NEW.status = 'reversed'");
+    expect(rows[1].sql).toContain("paired reconciliation controls exist");
+    expect(rows[2].sql).toContain("NEW.status = 'reversed'");
+    expect(rows[2].sql).toContain("reviewed paired compensation controls");
+  } finally {
+    db.close();
+  }
+});
+
 test("commission allocation rejects gross and currency mismatches with accepted orders", () => {
   const db = createMigratedDatabase();
   try {

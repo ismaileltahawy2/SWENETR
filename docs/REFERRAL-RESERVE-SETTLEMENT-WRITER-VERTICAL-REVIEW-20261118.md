@@ -118,3 +118,38 @@ The source suite already includes stronger coverage than the initial checklist r
 - Test `refuses to commit a horizontal reward when its entitlement materialization trigger is absent` drops the AFTER INSERT materializer and proves settlement, reward, entitlement and reclassification rows all roll back.
 
 These cases are source-inspected but not executed. The remaining test-design question is whether a true parallel writer race across two different allocations sharing the same epoch needs a separate deterministic D1 concurrency test beyond the injected competing-commit interleaving and database cap trigger. Do not add a duplicate test until the D1 concurrency semantics are confirmed.
+
+
+## Owner-policy grain gate — vertical registration tree vs horizontal route (2026-11-21)
+
+**RESOLVED by explicit owner approval on 2026-11-21.** The owner approved model 3: first divide the vertical registration-tree pool equally among the distinct source/referring merchants in the verified horizontal transaction route; then distribute each merchant's own slice only within that merchant's independently verified registration ancestry, using root-to-leaf geometric weights 1:2:4:8…. The vertical cohort is independent of the horizontal three-entitlement reward cap. For an ordinary fulfilled sale with no stockout route, the fulfilled seller is the sole vertical subject, preserving the existing seller-ancestry path.
+
+Policy boundaries:
+- Verified horizontal route evidence determines the distinct source/referring merchant cohort for the first split, regardless of whether a source merchant has exhausted its separate horizontal reward entitlement cap. It does not determine or rewrite the registration ancestry inside any merchant's tree. With no stockout route, the fulfilled seller is the sole vertical subject.
+- The terminal receiving/executing merchant is excluded from the vertical split when it is only the executor. It is included only if it independently appears as an eligible source/referring merchant in the verified route evidence.
+- Each distinct source/referring route merchant receives an equal first-stage share. Its second-stage share is distributed only among that merchant's verified merchant-role upstream referrers using 1:2:4:8… weights. Horizontal entitlement exhaustion affects only the horizontal transaction-referral reward, not membership in this vertical cohort.
+- A participating merchant with no verified active merchant ancestry does not donate its first-stage share to another merchant's tree; that share goes to referral Budget Surplus with reason `no_referral_attribution`.
+- Any indivisible remainder from the equal first-stage split or a merchant's geometric distribution goes to referral Budget Surplus with reason `referral_minor_unit_remainder`.
+- If a route merchant has no verified active ancestry, its own first-stage share goes to referral Budget Surplus and is not redistributed to another merchant's tree. If no stockout route exists, the fulfilled seller's own verified ancestry is evaluated as the sole vertical path. Customer ancestry remains excluded and customer rewards remain zero.
+- The 20% vertical and 20% horizontal referral components remain separate and conserved. This decision changes only the vertical allocation grain; it does not alter the overall commission rate, pool percentages, horizontal equal-share rule, eligibility caps, reserve state, payout status, or ledger immutability.
+
+The earlier proposal to use only the final executing merchant's registration ancestry is rejected. The earlier implementation that divided the vertical pool across every active route-merchant ancestry regardless of horizontal eligibility is superseded. Implementation and regression coverage must be updated to this approved two-stage split before the referral settlement writer is treated as policy-aligned.
+
+## Implementation acceptance checklist
+
+1. Planner input must use the verified eligible horizontal source/referring merchant IDs as the first-stage split cohort.
+2. Each eligible merchant's ancestry remains a distinct path. Shared referrer identities across different merchant trees retain separate path contributions and are aggregated only in the existing beneficiary projection.
+3. A route merchant without active ancestry keeps its equal first-stage slice unallocated; do not redistribute that slice to other trees.
+4. The terminal executor is excluded unless it independently qualifies as a source/referring merchant in the verified route evidence.
+5. Add deterministic tests for two-stage equal split, independent 1:2:4 weighting, no-ancestry share to surplus, first-stage remainder, terminal-executor exclusion, and no eligible cohort.
+6. Run focused plan/writer tests and the full exact-head CI suite before marking runtime verification complete.
+
+
+
+## Implementation and CI acceptance follow-up — 2026-11-21
+
+The approved two-stage vertical allocation is implemented in the pure planner and connected to the settlement writer. The writer derives the vertical cohort from distinct original/source merchants in the verified route, independent of the horizontal entitlement cap; when no stockout route exists, the fulfilled seller is the sole vertical subject. The terminal executor is not included unless it also appears as a source merchant in an earlier hop. Each cohort member's first-stage share remains isolated to that merchant's ancestry; missing ancestry and indivisible remainders are routed to the corresponding referral Budget Surplus reason.
+
+Regression coverage includes equal first-stage split and remainder, independent per-merchant geometric allocation, a merchant with no ancestry retaining its share in surplus, vertical eligibility remaining independent of the horizontal three-entitlement cap, ordinary seller-only ancestry, and terminal-executor exclusion. Exact implementation checkpoint `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`. The checked-in CircleCI workflow runs the complete Bun test suite without selective skipping, local D1 migration smoke tests, lint, typecheck, UI contract checks and production build.
+
+This closes the owner-policy grain gate and verifies the configured CI suite at that exact implementation checkpoint. It does not establish hosted/production D1 acceptance, legal/payment approval, payout, reserve release, deployment or merge. No local Bun run is claimed. PR #77 remains draft/open/unmerged.

@@ -852,6 +852,60 @@ VALUES
   if (orderBReplay.response.status >= 500 || orderBReplay.okValue?.s !== 2) {
     throw new Error("Same-key order retry stopped reconciling after the route chain advanced: " + orderBReplay.body.slice(0, 900));
   }
+
+  // Exercise the direct order-intent revalidation over the actual Worker RPC
+  // transport. The immutable route row is temporarily altered only inside this
+  // disposable D1 test database; the exact original value and trigger are restored.
+  const routeImmutableMigration = readFileSync(join(root, "migrations/0222_stockout_route_attempts_scoped_to_restock_epoch.sql"), "utf8");
+  const routeImmutableTrigger = routeImmutableMigration.match(/CREATE TRIGGER trg_stockout_route_immutable[\s\S]*?END;/)?.[0];
+  if (!routeImmutableTrigger) throw new Error("Could not extract the exact stockout route immutability trigger for the isolated regression.");
+  const routeEpochStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.source_restock_epoch||'|'||r.receiving_restock_epoch||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.receiving_product_id WHERE r.id='" + routeTwoId + "';"]);
+  const routeEpochMatch = routeEpochStateBefore.match(/(\d+)\|(\d+)\|(-?\d+)/);
+  if (!routeEpochMatch) throw new Error("Could not read the exact route/hop epoch and stock precondition for direct-intent Worker regression: " + routeEpochStateBefore);
+  const sourceEpochBefore = Number(routeEpochMatch[1]);
+  const receiverEpochBefore = Number(routeEpochMatch[2]);
+  const routeProductStockBefore = Number(routeEpochMatch[3]);
+  if (routeProductStockBefore < 1) throw new Error("Direct-intent epoch regression requires an active receiver with positive stock; refusing a false-positive route rejection.");
+  const routeIntentCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE product_id='" + winningHop.productId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE route_id='" + routeTwoId + "');"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER trg_stockout_route_immutable; UPDATE stockout_referral_routes SET source_restock_epoch=" + (sourceEpochBefore + 1) + " WHERE id='" + routeTwoId + "';"]);
+  const staleSourceEpochOrder = await postServerFunction(placeOrderId, {
+    productId: winningHop.productId, stockoutRouteId: routeTwoId,
+    customerName: "Stale source epoch must be rejected", phone: "01000000211",
+    address: "Local Worker integration test", quantity: 1, referralCode: "",
+    idempotencyKey: "20000000-0000-4000-8000-000000000009",
+  });
+  if (staleSourceEpochOrder.response.status >= 500 || staleSourceEpochOrder.okValue?.s !== 3 ||
+      !staleSourceEpochOrder.body.includes("مسار الإحالة غير صالح")) {
+    throw new Error("Worker order placement accepted a route whose source epoch differs from its linked hop: " + staleSourceEpochOrder.body.slice(0, 1000));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE stockout_referral_routes SET source_restock_epoch=" + sourceEpochBefore + ",receiving_restock_epoch=" + (receiverEpochBefore + 1) + " WHERE id='" + routeTwoId + "';"]);
+  const staleReceiverEpochOrder = await postServerFunction(placeOrderId, {
+    productId: winningHop.productId, stockoutRouteId: routeTwoId,
+    customerName: "Stale receiver epoch must be rejected", phone: "01000000212",
+    address: "Local Worker integration test", quantity: 1, referralCode: "",
+    idempotencyKey: "20000000-0000-4000-8000-000000000010",
+  });
+  if (staleReceiverEpochOrder.response.status >= 500 || staleReceiverEpochOrder.okValue?.s !== 3 ||
+      !staleReceiverEpochOrder.body.includes("مسار الإحالة غير صالح")) {
+    throw new Error("Worker order placement accepted a route whose receiving epoch differs from its linked hop: " + staleReceiverEpochOrder.body.slice(0, 1000));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE stockout_referral_routes SET receiving_restock_epoch=" + receiverEpochBefore + " WHERE id='" + routeTwoId + "'; " + routeImmutableTrigger]);
+  const routeEpochStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.source_restock_epoch||'|'||r.receiving_restock_epoch||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.receiving_product_id WHERE r.id='" + routeTwoId + "';"]);
+  const routeIntentCountAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE product_id='" + winningHop.productId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE route_id='" + routeTwoId + "');"]);
+  if (routeEpochStateAfter !== routeEpochStateBefore || routeIntentCountAfter !== routeIntentCountBefore) {
+    throw new Error("Rejected stale route epoch requests changed/restored the wrong durable state: before=" +
+      routeEpochStateBefore + " after=" + routeEpochStateAfter + " intentsBefore=" +
+      routeIntentCountBefore + " intentsAfter=" + routeIntentCountAfter);
+  }
+  console.log("[http-rpc-security] actual Worker RPC rejected direct checkout against source-epoch and receiving-epoch mismatched route/hop pairs; original immutable route facts and stock/order/intent state were restored exactly.");
+
   console.log("[http-rpc-security] Worker/D1 verified first-hop fork prevention, same-key route replay, competing sequential hops, hop-1/hop-2 immutable order snapshots, fulfillment evidence, and third-hop root listing closure.");
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
@@ -859,6 +913,8 @@ VALUES
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
+  const associationLedgerEvidenceId = findRpcId("getCanonicalIdentityAssociationLedgerEvidence");
+  const tahawyAggregationStatusId = findRpcId("getMyTahawyAggregationLedgerStatus");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
 
@@ -2405,6 +2461,114 @@ VALUES
   if (!protectedAggregationState.includes("held|" + associationSourceMatch[2])) {
     throw new Error("TAHAWY source or aggregation claim changed after rejected mutation: " + protectedAggregationState);
   }
+
+  const unauthenticatedTahawyStatus = await getServerFunction(tahawyAggregationStatusId);
+  if (unauthenticatedTahawyStatus.response.status >= 500 || unauthenticatedTahawyStatus.okValue?.s !== 3) {
+    throw new Error("Unauthenticated TAHAWY aggregation status read was not denied: " + unauthenticatedTahawyStatus.body.slice(0, 900));
+  }
+  const emptyOwnerTahawyStatus = await getServerFunction(tahawyAggregationStatusId, {
+    cookie: "swenetr_session=rpc-session-owner-policy",
+  });
+  if (emptyOwnerTahawyStatus.response.status >= 500 ||
+      emptyOwnerTahawyStatus.okValue?.s !== 2 ||
+      !emptyOwnerTahawyStatus.body.includes("issuanceEnabled") ||
+      !emptyOwnerTahawyStatus.body.includes("liveCurrencySettlementEnabled") ||
+      !emptyOwnerTahawyStatus.body.includes("marketTradingEnabled") ||
+      !emptyOwnerTahawyStatus.body.includes("planningOnly")) {
+    throw new Error("Empty owner account did not receive the planning-only, non-settleable TAHAWY status DTO: " +
+      emptyOwnerTahawyStatus.body.slice(0, 1200));
+  }
+  const nonEmptyMerchantTahawyStatus = await getServerFunction(tahawyAggregationStatusId, {
+    cookie: "swenetr_session=rpc-session-merchant-b",
+  });
+  if (nonEmptyMerchantTahawyStatus.response.status >= 500 ||
+      nonEmptyMerchantTahawyStatus.okValue?.s !== 3 ||
+      !nonEmptyMerchantTahawyStatus.body.includes("يلزم تدقيق السجل قبل عرض الرصيد")) {
+    throw new Error("Non-empty legacy TAHAWY book did not fail closed over Worker RPC pending currency-definition provenance: " +
+      nonEmptyMerchantTahawyStatus.body.slice(0, 1200));
+  }
+
+  const associationEvidenceCandidateId = "rpc-worker-association-evidence-candidate";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES ('" +
+    associationEvidenceCandidateId + "','rpc-canonical-association','rpc-canonical-association-remainder','rpc-customer-a','Disposable Worker integration fixture for Association evidence access and candidate membership checks.');"]);
+  const associationEvidenceRequest = {
+    candidateId: associationEvidenceCandidateId,
+    canonicalProductId: "rpc-canonical-association",
+  };
+  const unauthenticatedAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    data: associationEvidenceRequest,
+  });
+  if (unauthenticatedAssociationEvidence.response.status >= 500 ||
+      unauthenticatedAssociationEvidence.okValue?.s !== 3) {
+    throw new Error("Unauthenticated Association evidence read was not denied: " +
+      unauthenticatedAssociationEvidence.body.slice(0, 1000));
+  }
+  const ordinaryMerchantAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+    data: associationEvidenceRequest,
+  });
+  if (ordinaryMerchantAssociationEvidence.response.status >= 500 ||
+      ordinaryMerchantAssociationEvidence.okValue?.s !== 3 ||
+      !ordinaryMerchantAssociationEvidence.body.includes("المراجعين المفوضين فقط")) {
+    throw new Error("Non-reviewer merchant crossed the Association evidence boundary: " +
+      ordinaryMerchantAssociationEvidence.body.slice(0, 1000));
+  }
+  const nonMemberAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-admin-ai",
+    data: { ...associationEvidenceRequest, canonicalProductId: "rpc-canonical-stockout" },
+  });
+  if (nonMemberAssociationEvidence.response.status >= 500 ||
+      nonMemberAssociationEvidence.okValue?.s !== 3 ||
+      !nonMemberAssociationEvidence.body.includes("ليست طرفًا في بلاغ التكرار")) {
+    throw new Error("Association evidence endpoint accepted a canonical identity outside the candidate pair: " +
+      nonMemberAssociationEvidence.body.slice(0, 1000));
+  }
+  const configuredAdminAssociationEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-admin-ai",
+    data: associationEvidenceRequest,
+  });
+  if (configuredAdminAssociationEvidence.response.status >= 500 ||
+      configuredAdminAssociationEvidence.okValue?.s !== 2 ||
+      !configuredAdminAssociationEvidence.body.includes("piiExcluded") ||
+      !configuredAdminAssociationEvidence.body.includes("monetaryUnitsKeptSeparate") ||
+      !configuredAdminAssociationEvidence.body.includes("correctionLedgerIncluded")) {
+    throw new Error("Configured admin could not read the bounded, PII-excluded Association evidence DTO: " +
+      configuredAdminAssociationEvidence.body.slice(0, 1500));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES ('rpc-worker-reviewer-grant','rpc-merchant-c','rpc-admin-ai','grant','Temporary integration reviewer grant for Association evidence RPC.');"]);
+  const delegatedReviewerEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-merchant-c",
+    data: associationEvidenceRequest,
+  });
+  if (delegatedReviewerEvidence.response.status >= 500 ||
+      delegatedReviewerEvidence.okValue?.s !== 2 ||
+      !delegatedReviewerEvidence.body.includes("piiExcluded")) {
+    throw new Error("Currently delegated reviewer could not read Association evidence over Worker RPC: " +
+      delegatedReviewerEvidence.body.slice(0, 1200));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES ('rpc-worker-reviewer-revoke','rpc-merchant-c','rpc-admin-ai','revoke','Temporary integration reviewer revocation after successful evidence read.');"]);
+  const revokedReviewerEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-merchant-c",
+    data: associationEvidenceRequest,
+  });
+  if (revokedReviewerEvidence.response.status >= 500 ||
+      revokedReviewerEvidence.okValue?.s !== 3 ||
+      !revokedReviewerEvidence.body.includes("المراجعين المفوضين فقط")) {
+    throw new Error("Revoked reviewer retained Association evidence access over Worker RPC: " +
+      revokedReviewerEvidence.body.slice(0, 1200));
+  }
+  const associationEvidenceRows = configuredAdminAssociationEvidence.body.match(/"rows":\[/)?.[0];
+  if (!associationEvidenceRows || !configuredAdminAssociationEvidence.body.includes("live_pool_snapshot")) {
+    throw new Error("Association evidence RPC did not return the expected allocation-grain source rows: " +
+      configuredAdminAssociationEvidence.body.slice(0, 1500));
+  }
+  console.log("[http-rpc-security] Association evidence RPC enforced reviewer/admin access, candidate identity membership, and returned the PII-excluded, unit-separated allocation-grain evidence projection.");
+
+  console.log("[http-rpc-security] TAHAWY status RPC denied unauthenticated reads, returned planning-only disabled flags for an empty owner book, and failed closed for a non-empty legacy book.");
+
   console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, idempotency conflicts, source amount snapshot, Budget Surplus isolation, immutable claim history, compensation-before-reversal, and premature cash-route denial.");
 
 

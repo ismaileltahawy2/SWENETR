@@ -116,6 +116,29 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects currencies outside the initially reviewed USD/EGP FX pair", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        "fx-writer-egp-afn", "EGP", "AFN", 1000000, 100000000,
+        "unapproved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+      );
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        rateSnapshotId: "fx-writer-egp-afn",
+        targetAmountMinor: 10n,
+        targetCurrency: "AFN",
+        targetMinorDigits: 0,
+      })).rejects.toThrow(/Only the initially reviewed USD\/EGP reporting conversion pair is supported/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("concurrent exact retries converge on one immutable row", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
@@ -436,36 +459,47 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
-  test("persists the maximum signed 64-bit amount without converting it through JavaScript number", async () => {
+  test("persists a large target amount above JavaScript safe integer without number coercion", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
+      const maxSqliteInteger = (1n << 63n) - 1n;
+      sqlite.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)")
+        .run("fx-writer-max-product", "fx-writer-merchant", "Maximum Amount Product", maxSqliteInteger.toString(), "EGP", 1, "active");
+      sqlite.query(`
+        INSERT INTO orders
+          (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+           quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+        VALUES
+          ('order-writer-max-int64','fx-writer-max-product','fx-writer-merchant',
+           'FX Buyer','01000000000','FX Writer Address',1,?, ?, ?, 'EGP','fulfilled',
+           'fx-writer-max-int64-key')
+      `).run(maxSqliteInteger.toString(), maxSqliteInteger.toString(), maxSqliteInteger.toString());
       sqlite.query(`INSERT INTO exchange_rate_snapshots
         (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
-          "fx-writer-usd-identity", "USD", "USD", 100000000, 100000000,
+          "fx-writer-egp-usd-max", "EGP", "USD", 100000000000, 100000000,
           "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
         );
-      const maxSqliteInteger = (1n << 63n) - 1n;
       const result = await persistCurrencyConversion(db, {
         ...request,
         referenceId: "order-writer-max-int64",
-        rateSnapshotId: "fx-writer-usd-identity",
+        rateSnapshotId: "fx-writer-egp-usd-max",
         sourceAmountMinor: maxSqliteInteger,
-        sourceCurrency: "USD",
-        targetAmountMinor: maxSqliteInteger,
+        sourceCurrency: "EGP",
+        targetAmountMinor: maxSqliteInteger * 1000n,
         targetCurrency: "USD",
         sourceMinorDigits: 2,
         targetMinorDigits: 2,
       });
       expect(result.outcome).toBe("created");
       expect(result.record.sourceAmountMinor).toBe(maxSqliteInteger);
-      expect(result.record.targetAmountMinor).toBe(maxSqliteInteger);
+      expect(result.record.targetAmountMinor).toBe(maxSqliteInteger * 1000n);
       expect(sqlite.query(`SELECT CAST(source_amount_minor AS TEXT) AS source_amount_minor,
         CAST(target_amount_minor AS TEXT) AS target_amount_minor
         FROM currency_conversions WHERE reference_id=?`).get("order-writer-max-int64"))
         .toEqual({
           source_amount_minor: maxSqliteInteger.toString(),
-          target_amount_minor: maxSqliteInteger.toString(),
+          target_amount_minor: (maxSqliteInteger * 1000n).toString(),
         });
     } finally {
       sqlite.close();

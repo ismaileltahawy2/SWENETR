@@ -680,3 +680,10 @@ This addendum records the 2026-11-12 owner decisions and supersedes conflicting 
 4. **Canonical release entity:** use `currency_definition_releases` as the release entity name for future detailed schema design. The earlier illustrative `currency_registry_releases` name is superseded. `currency_definitions` remains the release-scoped definition entity.
 
 The owner approved these as architecture/design decisions only. The exact event payload, purpose taxonomy, suspension scope/effective-time semantics, revocation effect, active-release cardinality, sequence representation, legal-use evidence and final schema remain design gates. No table, migration, seed, release or runtime lookup is authorized here.
+
+
+## 2026-11-21 — source artifact owner authorization update
+
+The raw List One XML is now committed in the repository following the owner's explicit instruction and acceptance of legal responsibility. The owner states that it was downloaded from the specialist official site, offered free of charge, and that republication/use/commercial integration are permitted under applicable intellectual-property law. The exact file and integrity identifiers are documented in `data/reference/iso-4217/README.md`.
+
+This supersedes the earlier project-level decision not to vendor the artifact. This record is the owner's authorization, not an independent legal opinion. The artifact's availability does not remove the technical controls in this contract: parse and validate the exact XML, classify all entries, define immutable release/activation events, propagate the complete currency tuple through every writer and reader, preserve legacy unknown rows, and test the full migration tail before a production release is considered. No schema or runtime activation is authorized by this addendum alone.

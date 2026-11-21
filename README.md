@@ -11,3 +11,15 @@ The GitHub repository has been initialized and access verified. The full applica
 ## Safety
 
 Do not commit production database exports, customer data, environment secrets, access tokens, or private keys.
+
+
+## Project architecture and execution records
+
+- [Master Project Plan](docs/SWENETR-MASTER-PLAN.md) — product vision and dated owner decisions.
+- [Architecture Governance and Priority Order](docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) — change intake and dependency order.
+- [Current Architecture Decision Index](docs/SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md) — approved, proposed, superseded and blocked decisions.
+- [Core Gap-to-Evidence Matrix](docs/SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md) — source, contract, test and user-journey gaps.
+- [Execution Register](docs/EXECUTION-REGISTER.md) — current branch/PR/CI and implementation evidence.
+- [Error Triage](docs/ERROR-TRIAGE.md) — active defects and verified closures.
+
+These records are engineering/governance references. A green CI check does not imply production readiness, financial activation or authorization to publish.

@@ -103,3 +103,20 @@ The registry may be marked **FROZEN** only when:
 7. The UI/role-journey map is updated to reflect the approved context ownership.
 
 Until then, this registry is **PROPOSED / NOT FROZEN**.
+
+## 2026-11-21 — typed dependency worklist structural reconciliation
+
+A deterministic structural audit compared the provisional registry `schemas/swenetr-core-bounded-context-registry-v1.json` with the companion typed draft `schemas/swenetr-core-context-dependency-edges-v1-draft.json` and its edge schema.
+
+Observed results:
+- Registry: 16 candidate context IDs; canonical context count remains unfrozen.
+- Typed worklist: exactly 50 edges, matching its declared count; all 50 `from` and `to` IDs resolve to registry candidates; all 50 endpoint pairs are unique.
+- Evidence status counts match the worklist header: 34 `source_confirmed`, 10 `target_proposed`, and 6 `unresolved`.
+- Edge-kind counts: 15 `conceptual_relation`, 10 `query_contract`, 6 `policy_authorization`, 6 `workflow_coordination`, 4 `event_evidence`, 3 `command_request`, and 6 `unclassified`.
+- Transaction-scope counts: 19 `none`, 15 `same_database_atomic`, and 16 `unresolved`.
+- All six unresolved edges retain an explicit owner action and unresolved transaction scope. All source-confirmed edges have at least one evidence reference and explanatory notes; all target-proposed edges retain owner actions.
+- No structural validation issue was found in these checks.
+
+**Interpretation and limits:** the typed draft is the classified companion to the registry's legacy untyped `dependencies` arrays; it does not rewrite or supersede those arrays. Its 34 source-confirmed labels remain claims tied to the historical evidence references in the draft and do not establish current-HEAD source revalidation, runtime behavior, a source-code import DAG, or permission to extract modules. The six unresolved edges remain owner-decision gates. The two previously reported conceptual strongly connected components are not to be removed by deleting contexts or guessing dependency direction. Do not derive an execution/topological order from the untyped arrays or the conceptual graph.
+
+**Disposition:** G-02 remains PROPOSED / NOT FROZEN. This was a read-only structural audit; no context ID, dependency edge, source, schema, migration, test, owner decision or runtime behavior was changed.

@@ -176,6 +176,20 @@ for TRIGGER in trg_owner_policy_audit_no_update trg_owner_policy_audit_no_delete
   }
 done
 
+# Verify the current-policy admission guard rejects every new allocation
+# that does not carry the 250bp rate and the fixed 50/20/20/10 split.
+CURRENT_COMMISSION_POLICY_SQL_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_current_policy_admission';")"
+for EXPECTED_POLICY_GUARD in \
+  "NEW.commission_rate_basis_points IS NOT 250" \
+  "NEW.commission_rate_version IS NOT 'commission-rate-v2-250bp'" \
+  "NEW.rule_version IS NOT 'commission-split-v2-50-20-20-10'"; do
+  printf '%s\n' "$CURRENT_COMMISSION_POLICY_SQL_CHECK"
+  printf '%s' "$CURRENT_COMMISSION_POLICY_SQL_CHECK" | grep -Fq "$EXPECTED_POLICY_GUARD" || {
+    echo "D1 smoke check failed: current commission policy guard is missing $EXPECTED_POLICY_GUARD" >&2
+    exit 1
+  }
+done
+
 # Referral settlement schema smoke checks: verify the actual local D1 migration result,
 # including the conservation view and all append-only/commit guards. This does not
 # claim that a settlement writer or payout path exists.
@@ -206,7 +220,7 @@ printf '%s' "$SETTLEMENT_VIEW_CHECK" | grep -Fq "$SETTLEMENT_VIEW" || {
   exit 1
 }
 
-for TRIGGER in trg_commission_allocation_rate_snapshot_matches_fee trg_commission_allocation_rate_snapshot_immutable trg_tahawy_aggregation_claim_requires_held_source trg_commission_referral_settlement_excludes_customer_ancestry trg_referral_tree_rewards_merchant_ancestry_only trg_referral_tree_path_contributions_reject_customer_paths trg_commission_referral_settlement_horizontal_source_beneficiaries_only trg_transaction_referral_reward_target_projection_guard trg_transaction_referral_route_participant_source_guard trg_transaction_referral_route_participants_immutable trg_transaction_referral_route_participants_no_delete trg_transaction_referral_route_participants_commit_guard trg_commission_referral_settlement_source_guard trg_commission_referral_settlement_attribution_snapshot_valid trg_referral_tree_path_contribution_source_guard trg_referral_tree_path_contributions_immutable trg_referral_tree_path_contributions_no_delete trg_commission_referral_settlement_path_contributions_commit_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification trg_referral_tree_reward_aggregate_share_cap_insert trg_transaction_referral_reward_aggregate_share_cap_insert trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_budget_surplus_referral_cap trg_referral_tree_reward_update_requires_reclassification trg_transaction_referral_reward_update_requires_reclassification trg_referral_tree_reward_identity_immutable trg_transaction_referral_reward_identity_immutable trg_commission_referral_settlement_commit_timestamp_canonical trg_commission_referral_settlement_idempotency_key_canonical trg_commission_reserve_reclassification_idempotency_key_canonical; do
+for TRIGGER in trg_commission_allocations_current_policy_admission trg_commission_allocation_rate_snapshot_matches_fee trg_commission_allocation_rate_snapshot_immutable trg_tahawy_aggregation_claim_requires_held_source trg_commission_referral_settlement_excludes_customer_ancestry trg_referral_tree_rewards_merchant_ancestry_only trg_referral_tree_path_contributions_reject_customer_paths trg_commission_referral_settlement_horizontal_source_beneficiaries_only trg_transaction_referral_reward_target_projection_guard trg_transaction_referral_route_participant_source_guard trg_transaction_referral_route_participants_immutable trg_transaction_referral_route_participants_no_delete trg_transaction_referral_route_participants_commit_guard trg_commission_referral_settlement_source_guard trg_commission_referral_settlement_attribution_snapshot_valid trg_referral_tree_path_contribution_source_guard trg_referral_tree_path_contributions_immutable trg_referral_tree_path_contributions_no_delete trg_commission_referral_settlement_path_contributions_commit_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification trg_referral_tree_reward_aggregate_share_cap_insert trg_transaction_referral_reward_aggregate_share_cap_insert trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_budget_surplus_referral_cap trg_referral_tree_reward_update_requires_reclassification trg_transaction_referral_reward_update_requires_reclassification trg_referral_tree_reward_identity_immutable trg_transaction_referral_reward_identity_immutable trg_commission_referral_settlement_commit_timestamp_canonical trg_commission_referral_settlement_idempotency_key_canonical trg_commission_reserve_reclassification_idempotency_key_canonical; do
   SETTLEMENT_TRIGGER_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$SETTLEMENT_TRIGGER_CHECK"
   printf '%s' "$SETTLEMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -281,6 +295,72 @@ for TABLE in stockout_route_hops stockout_referral_routes; do
   }
 done
 
+
+# Restock-epoch renewal smoke checks. Verify the final local D1 schema contains
+# both source and receiver snapshots, epoch-scoped uniqueness, and all rebuilt
+# legacy-route evidence foreign keys. Presence is necessary but not a substitute
+# for the dedicated SQLite invariant tests above.
+for TABLE_COLUMN in \
+  "stockout_route_chains|root_restock_epoch" \
+  "stockout_route_hops|source_restock_epoch" \
+  "stockout_route_hops|receiving_restock_epoch" \
+  "stockout_referral_routes|source_restock_epoch" \
+  "stockout_referral_routes|receiving_restock_epoch"; do
+  TABLE="${TABLE_COLUMN%%|*}"
+  COLUMN="${TABLE_COLUMN#*|}"
+  ROUTE_EPOCH_COLUMN_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='$COLUMN';")"
+  printf '%s\n' "$ROUTE_EPOCH_COLUMN_CHECK"
+  printf '%s' "$ROUTE_EPOCH_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: $TABLE.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for INDEX in \
+  idx_stockout_route_chains_one_legacy_root_product \
+  idx_stockout_route_chains_one_root_product_epoch \
+  idx_stockout_route_chains_one_root_identity_epoch \
+  idx_stockout_routes_product_epoch_attempt \
+  idx_stockout_routes_legacy_product_attempt \
+  idx_stockout_routes_receiver_epoch; do
+  ROUTE_EPOCH_INDEX_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
+  printf '%s\n' "$ROUTE_EPOCH_INDEX_CHECK"
+  printf '%s' "$ROUTE_EPOCH_INDEX_CHECK" | grep -Fq "$INDEX" || {
+    echo "D1 smoke check failed: restock-epoch index $INDEX is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_stockout_route_chain_verified_insert \
+  trg_stockout_route_chain_product_not_already_routed \
+  trg_stockout_route_hop_restock_epoch_valid \
+  trg_stockout_route_legacy_restock_epoch_valid \
+  trg_stockout_route_hop_receiver_restock_epoch_valid \
+  trg_stockout_route_hop_root_epoch_matches_chain \
+  trg_stockout_route_hop_product_chain_exclusive \
+  trg_stockout_route_restock_epochs_valid \
+  trg_stockout_route_sequential_attempt \
+  trg_stockout_route_next_attempt_requires_notification \
+  trg_stockout_route_legacy_hop_link_valid \
+  trg_stockout_horizontal_entitlement_cap \
+  trg_stockout_route_no_delete; do
+  ROUTE_EPOCH_TRIGGER_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$ROUTE_EPOCH_TRIGGER_CHECK"
+  printf '%s' "$ROUTE_EPOCH_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: restock-epoch route guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TABLE in stockout_route_order_intents stockout_route_fulfilled_evidence stockout_route_legacy_hop_links stockout_horizontal_entitlements; do
+  ROUTE_PARENT_FK_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT 'ok' AS valid WHERE (SELECT COUNT(*) FROM pragma_foreign_key_list('$TABLE') WHERE [table]='stockout_referral_routes' AND [from]='route_id')=1;")"
+  printf '%s\n' "$ROUTE_PARENT_FK_CHECK"
+  printf '%s' "$ROUTE_PARENT_FK_CHECK" | grep -Fq 'ok' || {
+    echo "D1 smoke check failed: $TABLE.route_id no longer references stockout_referral_routes" >&2
+    exit 1
+  }
+done
 
 # AI control-plane D1 smoke checks. These assert the complete local migration
 # result contains the task, result, approval, consumption, manifest and plan

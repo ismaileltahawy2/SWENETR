@@ -8,6 +8,20 @@ describe("PDSE domain source evidence map", () => {
   test("verifies the checked-in 13-layer map against exact repository blob snapshots", () => {
     expect(map.layers).toHaveLength(13);
     expect(map.files.length).toBeGreaterThanOrEqual(20);
+    expect(map.files.find((file) => file.file_id === "ARTIFACT-ISO4217-LIST-ONE-CANDIDATE")).toMatchObject({
+      path: "data/reference/iso-4217/list-one.xml",
+      git_blob_sha: "1b8df1bec436592b955286d4e39c72518be9e444",
+      evidence_kind: "reference_artifact_candidate",
+    });
+    expect(map.files.find((file) => file.file_id === "ARTIFACT-CLDR49-CURRENCY-DATA")).toMatchObject({
+      path: "data/reference/cldr-49/currencyData.json",
+      git_blob_sha: "3f66e0733c578ddea370fdcd2829263f31b40dfc",
+      evidence_kind: "reference_artifact_candidate",
+    });
+    expect(map.files.find((file) => file.file_id === "SRC-CLDR49-CURRENCY-VALIDATOR")).toMatchObject({
+      path: "scripts/validate-cldr49-currency-data.py",
+      evidence_kind: "implementation_source",
+    });
     expect(verifyPdseDomainSourceEvidenceMap(map)).toEqual([]);
   });
 

@@ -75,3 +75,16 @@ The new-allocation guard and retroactive historical adjustment are separate work
 **Not implemented:** new database-only 250bp guard; complete remaining test fixture inventory; migration; test refactor; local test run; Worker/D1 acceptance.
 
 **Do not claim:** all new 1% paths are eliminated, historical rows have been reconciled to 2.5%, or financial records have been changed.
+
+
+## 8. Implementation result — 2026-11-21
+
+The owner clarified that no pre-launch sales or completed transactions exist and that 2.5% is the sole rate to apply from the first public-launch transaction. Therefore, no retroactive adjustment, receivable, liability, reserve correction, backdated adjustment or financial write is needed or authorized.
+
+A reinspection of the complete migration chain found that the database-level current-policy guard already exists in migration \`0171_commission_allocation_current_policy_admission.sql\`. It rejects every new allocation that does not explicitly carry 250bp, \`commission-rate-v2-250bp\`, and \`commission-split-v2-50-20-20-10\`. Migration 0151's 100bp/v1 defaults remain only to preserve historical rows; the 0171 INSERT trigger blocks new rows from using those defaults. Migration 0151 independently enforces exact gross-basis arithmetic and matching rate/version pairs.
+
+The apparent bypass was in \`tests/commission-basis-invariants.test.ts\`: its helper excluded migration 0171, so the test database was not modeling the current schema. That exclusion is removed. The old synthetic post-migration 1% allocation fixture was removed from the current-policy suite. Added \`tests/commission-current-policy-guard.test.ts\`, which creates a historical 100bp row before 0171, applies 0171 and the full remaining migration tail, verifies the historical row remains unchanged, and tests omitted/default legacy inserts, explicit legacy pairs, mismatched rate/version, wrong 250bp amount, legacy split version, INSERT OR REPLACE, valid 250bp insert and immutable rate snapshots.
+
+No new production migration was required; the temporary duplicate 0235 migration was removed. Exact code commit \`3a9209f75c1cc391d1b40a6aec06fc037f9e00bd\` restored the complete migration chain in the invariant helper, and test commit \`32d2d76b73175cdcb40ec4251c552d4e477ca331\` added the 0171 regression. The combined branch head `3ca058298d413465ba32eb36febdc2af36c0f721` passed CircleCI `ci/circleci: verify` at 2026-11-21T05:30:41Z.
+
+**Disposition:** the production schema already enforces the sole 2.5% rate for new allocations. The work here corrects test coverage and proves the existing guard; it does not change production schema, allocation behavior, order lifecycle, or financial state. No merge or deployment.

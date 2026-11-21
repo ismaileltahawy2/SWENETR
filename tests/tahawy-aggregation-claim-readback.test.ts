@@ -55,6 +55,15 @@ const commerceSource = readFileSync(
   "utf8",
 );
 
+test("the TAHAWY claim endpoint rejects customer accounts before reading or writing an entitlement", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+
+  expect(endpoint).toContain('if (actor.role !== "merchant")');
+  expect(endpoint).toContain("حساب العميل لا يكتسب عمولة إحالة");
+});
+
 test("the claim endpoint reads back the exact inserted primary-ledger row before returning success", () => {
   const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
   const end = commerceSource.indexOf("export const createStockoutReferral", start);

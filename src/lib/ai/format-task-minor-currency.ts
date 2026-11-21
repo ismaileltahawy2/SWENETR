@@ -1,32 +1,16 @@
+import { formatMinorCurrency } from "../commerce/format-minor-currency";
+
+const UNAVAILABLE = "القيمة غير متاحة — دقة العملة غير محددة";
+
+/**
+ * AI task-result presentation must use the same exact minor-unit formatter as
+ * commerce routes. Precision is a persisted snapshot (0..4), never inferred
+ * from Intl defaults; unsafe amounts and invalid currency metadata fail closed.
+ */
 export function formatAiTaskMinorCurrency(
   minorAmount: number,
   currency: string,
   currencyMinorDigits: number | null,
 ): string {
-  if (
-    !Number.isSafeInteger(minorAmount) ||
-    !Number.isInteger(currencyMinorDigits) ||
-    currencyMinorDigits === null ||
-    currencyMinorDigits < 0 ||
-    currencyMinorDigits > 6
-  ) {
-    return "القيمة غير متاحة — دقة العملة غير محددة";
-  }
-
-  const amount = minorAmount / (10 ** currencyMinorDigits);
-  try {
-    return currency
-      ? new Intl.NumberFormat("ar-EG", {
-          style: "currency",
-          currency,
-          minimumFractionDigits: currencyMinorDigits,
-          maximumFractionDigits: currencyMinorDigits,
-        }).format(amount)
-      : new Intl.NumberFormat("ar-EG", {
-          minimumFractionDigits: currencyMinorDigits,
-          maximumFractionDigits: currencyMinorDigits,
-        }).format(amount);
-  } catch {
-    return amount.toFixed(currencyMinorDigits) + (currency ? " " + currency : "");
-  }
+  return formatMinorCurrency(minorAmount, currency, currencyMinorDigits, "ar-EG") ?? UNAVAILABLE;
 }

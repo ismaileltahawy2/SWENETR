@@ -9,17 +9,17 @@ describe("AI task result API read boundaries", () => {
   test("task history maps the selected creation timestamp", () => {
     expect(source).toContain("r.created_at AS task_created_at");
     expect(source).toContain("createdAt: row.task_created_at");
-    expect(source).toContain("CASE WHEN r.state='succeeded' THEN x.status ELSE NULL END AS result_status");
+    expect(source).toContain("CASE WHEN r.state IN ('succeeded','failed','rejected') THEN x.status ELSE NULL END AS result_status");
   });
 
-  test("stored result retrieval requires the task to be succeeded", () => {
+  test("stored result retrieval requires a terminal task state", () => {
     const start = source.indexOf("export const getMyAiTaskResult");
     const end = source.indexOf("/** Admin-only queue", start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const handler = source.slice(start, end);
     expect(handler).toContain("r.state,x.result_json");
-    expect(handler).toContain('if (row.state !== "succeeded" || !row.result_json)');
+    expect(handler).toContain('if (!["succeeded","failed","rejected"].includes(row.state) || !row.result_json)');
   });
   test("task event history is scoped to the authenticated task owner", () => {
     const start = source.indexOf("export const listMyAiTaskStateEvents");

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import {
 canOriginMerchantMutateStockoutReferral,
 hasExactProductMatch,
@@ -446,4 +447,160 @@ test("exact product match rejects duplicate specification keys after normalizati
 
   expect(hasExactProductMatch(ambiguousSpecifications, exactProduct)).toBe(false);
   expect(hasExactProductMatch(exactProduct, ambiguousSpecifications)).toBe(false);
+});
+
+
+import { readFileSync } from "node:fs";
+
+test("the three-route limit is counted within the current restock epoch, not across all history", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const createStockoutReferral");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain(
+    "WHERE original_product_id=? AND source_restock_epoch=?",
+  );
+  expect(endpoint).toContain(
+    ".bind(origin.id,origin.source_restock_epoch)",
+  );
+});
+
+
+test("a prior source chain blocks only its current restock epoch, while an active incoming chain remains continuable", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const createStockoutReferral");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+  const lineageStart = endpoint.indexOf("const existingLineage");
+  const lineageEnd = endpoint.indexOf("if (existingLineage)", lineageStart);
+  const lineageGuard = endpoint.slice(lineageStart, lineageEnd);
+
+  expect(lineageGuard).toContain("source_hop.source_product_id=?");
+  expect(lineageGuard).toContain("source_hop.source_restock_epoch=?");
+  expect(lineageGuard).toContain("active_hop.chain_id=ch.id) < 3");
+  expect(lineageGuard).toContain("last_hop.receiving_product_id");
+  expect(lineageGuard).toContain(
+    ".bind(origin.id,origin.source_restock_epoch,origin.id,actor.id)",
+  );
+  expect(lineageGuard).not.toContain("ch.root_product_id=?");
+});
+
+
+test("route creation persists root, source, and receiving restock epoch snapshots", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const createStockoutReferral");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain("root_restock_epoch");
+  expect(endpoint).toContain("source_restock_epoch,receiving_restock_epoch");
+  expect(endpoint).toContain("origin.source_restock_epoch,receiver.receiving_restock_epoch");
+  expect(endpoint).toContain("receiving_restock_epoch");
+});
+
+test("candidate discovery scopes receiver membership to its current epoch and blocks unknown legacy epochs", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const listStockoutReferralCandidates");
+  const end = source.indexOf("\nexport const ", start + 40);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain("prior_hop.receiving_restock_epoch IS NULL");
+  expect(endpoint).toContain("prior_membership.source_restock_epoch IS NULL");
+  expect(endpoint).toContain("prior_membership.receiving_restock_epoch IS NULL");
+  expect(endpoint).toContain("origin.source_restock_epoch");
+});
+
+test("restock lineage SQL distinguishes renewed epochs, active incoming chains, and completed chains", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("const existingLineage = await db.prepare(");
+  const end = source.indexOf(".bind(origin.id,origin.source_restock_epoch,origin.id,actor.id)", start);
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  const sqlStart = source.indexOf("`", start);
+  const sqlEnd = source.indexOf("`", sqlStart + 1);
+  const query = source.slice(sqlStart + 1, sqlEnd);
+
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE stockout_route_chains (id TEXT PRIMARY KEY);
+      CREATE TABLE stockout_route_hops (
+        chain_id TEXT NOT NULL,
+        source_product_id TEXT,
+        source_restock_epoch INTEGER,
+        sequence_no INTEGER NOT NULL,
+        receiving_product_id TEXT,
+        receiving_merchant_id TEXT
+      );
+      INSERT INTO stockout_route_chains(id) VALUES
+        ('old-source'),('current-source'),('active-incoming'),('completed-incoming');
+      INSERT INTO stockout_route_hops VALUES
+        ('old-source','product-a',0,1,'product-b','merchant-b'),
+        ('current-source','product-a',1,1,'product-b','merchant-b'),
+        ('active-incoming','product-x',4,1,'product-y','merchant-y'),
+        ('active-incoming','product-y',4,2,'product-a','merchant-a'),
+        ('completed-incoming','product-x',4,1,'product-b','merchant-b'),
+        ('completed-incoming','product-b',4,2,'product-c','merchant-c'),
+        ('completed-incoming','product-c',4,3,'product-a','merchant-a');
+    `);
+
+    const findLineage = (epoch: number) => db.query(query).get(
+      "product-a", epoch, "product-a", "merchant-a",
+    ) as { id: string } | null;
+
+    expect(findLineage(0)).toEqual({ id: "old-source" });
+    expect(findLineage(1)).toEqual({ id: "current-source" });
+    // An incoming active chain blocks a parallel new chain regardless of
+    // the receiver product's newly advanced source epoch.
+    expect(findLineage(2)).toEqual({ id: "active-incoming" });
+    expect(findLineage(4)).toEqual({ id: "active-incoming" });
+
+    db.query("DELETE FROM stockout_route_hops WHERE chain_id='current-source'").run();
+    db.query("DELETE FROM stockout_route_chains WHERE id='current-source'").run();
+    db.query("INSERT INTO stockout_route_hops VALUES ('active-incoming','product-x',4,1,'product-a','merchant-a')").run();
+    expect(findLineage(1)).toEqual({ id: "active-incoming" });
+
+    db.query("DELETE FROM stockout_route_hops WHERE chain_id='active-incoming'").run();
+    db.query("DELETE FROM stockout_route_chains WHERE id='active-incoming'").run();
+    expect(findLineage(4)).toBeNull();
+    expect(findLineage(1)).toBeNull();
+  } finally {
+    db.close();
+  }
+});
+
+
+test("candidate discovery scopes the three-route limit to the current source restock epoch", () => {
+  const source = readFileSync(
+    new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export const listStockoutReferralCandidates");
+  const end = source.indexOf("\nexport const listMyStockoutReferrals", start);
+  const endpoint = source.slice(start, end);
+
+  expect(endpoint).toContain("AS source_restock_epoch");
+  expect(endpoint).toContain("r.source_restock_epoch=COALESCE((SELECT MAX(re.restock_epoch)");
+  expect(endpoint).toContain("source_hop.source_restock_epoch=?");
+  expect(endpoint).toContain("active_hop.chain_id=ch.id) < 3");
+  expect(endpoint).toContain("last_hop.receiving_product_id");
+  expect(endpoint).toContain("last_hop.receiving_merchant_id");
+  expect(endpoint).not.toContain("ch.root_product_id=?");
+  expect(endpoint).not.toContain("(h.source_product_id=? OR h.receiving_product_id=?)");
 });

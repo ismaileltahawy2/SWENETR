@@ -1,3 +1,7 @@
+> **Superseding implementation and owner-policy note — 2026-11-21:** No sales or completed transactions have occurred. The active rate is **2.5% (250bp) from public launch**, beginning with the first transaction, allocated **50/20/20/10**. There is no historical 1% delta, buyer/project liability, or retroactive correction. Any 1% / 100bp / 50-40-10 material in this dated inventory is historical schema/test-fixture evidence only, not a current operational path. On 2026-11-21 the deprecated 1% operational calculators were removed, current-policy tests/source guards replaced their old arithmetic tests, and migration 0171's 250bp admission trigger was added to local D1 smoke assertions. See the current commission policy and execution register for exact evidence.
+
+> **Owner clarification — 2026-11-21 (controls over this dated audit/design):** No sales or completed transactions have occurred. The only active commission policy is **2.5% (250bp) of eligible gross sale value**, applied prospectively from SWENETR public launch beginning with the first transaction, with the existing **50/20/20/10** allocation. No retroactive 1.5% difference, historical buyer receivable, project liability, ledger correction, reserve adjustment, or collection is required or authorized. Any 1% / 100bp / 50-40-10 content below is historical policy, schema-migration compatibility, or synthetic test evidence only; it is not an active procedure and must not be used for new transactions.
+
 # PDSE Commission Pipeline Lineage and Retroactivity Gap — 2026-11-11
 
 ## Status
@@ -11,7 +15,7 @@ Inspected HEAD: `bab2790133c1ea82a30987f234d5862e94583ec7`
 
 The current implementation uses **2.5% (250 basis points) for new commission accruals** and the **50/20/20/10** split for new allocation paths. The database migration and its tests explicitly preserve historical 1% (100-basis-point) allocation snapshots. The historical commission helper also remains exported as a deprecated 1% / 50-40-10 compatibility path.
 
-This is a confirmed policy/implementation divergence if the controlling owner instruction is that 2.5% applies retroactively to prior transactions. It is not safe to silently rewrite old allocation rows: the source contains financial-fact immutability guards, rate snapshot immutability, ledger conservation constraints, and compensating-entry patterns. A retroactive adjustment therefore needs a separately approved reconciliation/adjustment design that preserves original facts and records any delta transparently. No such retroactive delta workflow is established by the source inspected here.
+The owner clarified on 2026-11-21 that no sales or completed transactions have occurred. Therefore there is no historical 1% transaction population to reconcile and no policy/implementation divergence on retroactive sales. The 2.5% policy is prospective from public launch. The historical design discussion below is retained as a dated engineering record only and is not an active work item.
 
 ## 2. Direct commission accrual path
 

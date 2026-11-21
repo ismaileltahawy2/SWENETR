@@ -148,3 +148,17 @@ The two candidates requiring the most careful distinction are:
 A candidate is a bounded context only when its ownership boundary is supported by a coherent domain purpose, invariants, commands, authoritative facts and explicit dependencies. A role, route, table family, AI capability or audit event alone does not establish a context. Registry v1 therefore remains 16 candidates with an unfrozen count and mixed evidence maturity. A later architecture decision may merge or split candidates only with an explicit rationale and an impact map for aggregate ownership, data authority, command/query boundaries, tests and migration path.
 
 No deployable service, team boundary, database schema split, or authorization boundary is implied by the 16-record registry.
+
+
+## 2026-11-21 — Provisional context dependency-edge audit
+
+A structural read of `schemas/swenetr-core-bounded-context-registry-v1.json` confirms 16 provisional candidate records, no dangling dependency IDs, and two strongly connected dependency components:
+
+- A ten-context cycle spanning Identity & Access, Merchant & Business Workspace, Supplier Workspace, Product & Catalog, Inventory & Availability, Order Management, Route & Fulfillment, Pricing & Currency, Attribution & Commission, and Financial Ledger. Demand & Customer is not in this strongly connected component.
+- A two-context cycle between Governance & Trust and Independent Assurance.
+
+The cycles are not automatically defects in a bounded-context interaction map: contexts may exchange facts and coordinate without being implementation prerequisites for one another. However, the current `dependencies` field is an untyped list and therefore cannot safely be interpreted as a DAG, module-import dependency order, or task-execution prerequisite graph. Do not feed it directly into a topological scheduler or PDSE execution planner.
+
+**Required G-02 clarification before contract freeze:** classify each edge by meaning (for example, fact-consumption/interaction, authorization dependency, command coordination, or strict implementation prerequisite), identify the direction and authoritative fact owner, and only derive an acyclic prerequisite graph from edges explicitly classified as such. Preserve the 16 candidates and the unfrozen context count until owner review; do not delete or merge candidates to remove cycles.
+
+This is a static graph-structure finding from the checked-in JSON. No registry/schema/runtime change, test, module extraction, owner decision, merge or deployment was made.

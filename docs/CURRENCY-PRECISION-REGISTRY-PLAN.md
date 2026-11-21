@@ -1,8 +1,8 @@
 # Currency Precision Registry — Draft Implementation Plan
 
-**Status:** Owner-approved architecture/evidence direction — design and inventory only; not implemented, seeded, or activated.  
-**Branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft)  
-**Updated:** 2026-11-04
+**Status:** Owner-authorized source artifact; offline validator, regression tests and pure resolver are implemented. Registry storage, import, activation writer and production wiring remain unimplemented, unseeded and inactive. Exact-head CI status must be checked against the current commit; historical success is not evidence for later commits.  
+**Branch:** `docs/execution-control-index-20261120` (PR #77 Draft)  
+**Updated:** 2026-11-21
 
 ## 1. Purpose
 
@@ -24,9 +24,9 @@ This plan addresses the gap documented by migration `0050_commerce_currency_code
 
 1. **Initial supported-currency allowlist (lowest-cost/safest scope):** only explicitly reviewed currencies are enabled for a given use. Current product creation is EGP-only. Unsupported currencies fail closed.
 2. **Unicode CLDR:** pinned releases and its Unicode-3.0 data license are attractive for display metadata. However, CLDR says formatting fraction digits may deviate from ISO minor units; do not use its values as an unqualified accounting authority.
-3. **SIX Group / ISO 4217 List One:** owner-approved external evidence authority (approved 2026-11-04) for currency codes and minor-unit metadata. SIX is evidence only; SWENETR's immutable, versioned internal registry remains the operational source of truth. The raw artifact must be acquired byte-for-byte, hashed, parsed, classified, reviewed, and approved per release. Applicable reuse/licensing terms must be clarified before bundling or redistribution.
+3. **SIX Group / ISO 4217 List One:** owner-approved external evidence authority (approved 2026-11-04) for currency codes and minor-unit metadata. SIX is evidence only; SWENETR's immutable, versioned internal registry remains the operational source of truth. The raw artifact is now owner-authorized for repository inclusion and commercial use within SWENETR, with the owner's responsibility statement recorded alongside the exact source bytes. Each release must still be parsed, classified, versioned, reviewed, and separately approved before operational activation.
 
-**Source selection is approved; no internal registry release or activation is approved.** Do not vendor data, seed a registry, create a new EGP release, or enable currencies until the raw artifact and owner review gates are complete.
+**Source selection and repository artifact inclusion are approved; no internal registry release or activation is approved.** The exact owner-authorized source snapshot is committed under `data/reference/iso-4217/`. Continue with parser validation, classification, immutable release design, migration impact review, and owner review before any production seed or activation.
 
 ## 4. Proposed data model — subject to full impact review
 
@@ -48,7 +48,7 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 ## 6. Rollout gates
 
 1. Complete the source/import/write/read/consumer inventory, including every currency-bearing table, server function, route, test fixture, and migration.
-2. Approve source scope, licensing, effective-date semantics, rounding semantics, and current-vs-historical currency policy.
+2. Record the owner's source-artifact inclusion/use authorization (completed 2026-11-21); finalize effective-date semantics, accounting-versus-cash rounding boundaries, and current-vs-historical currency policy before release design.
 3. Define registry lookup API and immutable release contract; keep it pure and testable.
 4. Add unit tests for EGP (2 digits), JPY-like zero-digit, KWD-like three-digit, four-digit precision if supported, funds/precious-metal codes, unsupported codes, missing version, and code/digits mismatch.
 5. Add migration tests on a clean database and a populated pre-registry database. Assert old order totals, commission basis, ledger amounts, idempotency keys, and statuses remain unchanged; legacy rows receive explicit unknown provenance rather than fabricated versions.
@@ -68,12 +68,13 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 ## 8. Remaining decisions and evidence gates
 
 - External evidence authority is selected: SIX Group / ISO 4217 Maintenance Agency Secretariat. This does not authorize treating SIX as runtime authority; the operational source remains an immutable SWENETR registry release.
-- Obtain original SIX List One artifact bytes through a byte-preserving route; retain retrieval headers/time, source URL, published date, byte length, SHA-256, parser version, schema validation, selected/excluded rows, and licensing/reuse review.
-- Submit the initial release proposal and EGP row evidence for separate owner review. Existing EGP/2/egp-v1 remains unchanged; do not create egp-v2 or alter existing product/order snapshots by implication.
+- The owner-authorized List One artifact is committed byte-for-byte at `data/reference/iso-4217/list-one.xml`; its source URL, embedded publication date, byte length, SHA-256, Git blob identity and owner responsibility statement are recorded in the adjacent README. The owner authorization supersedes the earlier no-vendoring disposition; it is not an independent legal opinion or a SIX-issued licence.
+- Complete parser/importer tests and normalized row classification, then prepare an immutable initial-release proposal and EGP row evidence for separate owner review. Existing EGP/2/egp-v1 remains unchanged; do not create egp-v2 or alter existing product/order snapshots by implication.
+- The immutable release schema and activation-event proposal is now detailed in `docs/CURRENCY-REGISTRY-IMMUTABLE-RELEASE-SCHEMA-DESIGN-20261121.md`; it is a design artifact only and does not authorize a migration or runtime resolver.
 - The 155-migration source inventory and principal runtime writer audit are now recorded in CURRENCY-PRECISION-WRITER-INVENTORY.md. Remaining coverage includes every currency-bearing read model, export/UI formatter, fixture, and less-central writer, plus structured FK/trigger dependency analysis.
 - Replace runtime ICU/Intl as precision authority only after the registry contract and complete writer/reader impact review. Runtime metadata may remain diagnostic only; it must never infer legacy historical precision.
 - Legacy rows without verifiable provenance remain readable as legacy_unknown; precision-dependent FX/TAHAWY/settlement paths must fail closed until authoritative evidence or audited correction exists.
-- No migration, seed, backfill, currency activation, FX settlement, TAHAWY claim, payout, or money movement is authorized by this plan update.
+- No registry migration, seed, backfill, currency activation, FX settlement, TAHAWY claim, payout, or money movement is authorized by this plan update. The artifact validator is offline/read-only and now runs in the CircleCI verify job.
 
 
 ## SIX XML access checkpoint — 2026-11-05
@@ -399,3 +400,106 @@ The official XML link was followed on 2026-11-12, but the retrieval interface re
 Migrations 0183 and 0184 are now present in the checked-in architecture branch. 0184 adds immutable product/order currency precision snapshots (currently EGP-only); 0183 adds immutable source precision fields to Association minor-unit, Association TAHAWY and Referral Tree reward rows. Fulfillment writes Association source digits from the exact order; the Referral Tree settlement writer writes its source digits from the order joined through the exact allocation. Migrations 0181/0182 enforce Association paired precision and Referral Tree claim/source precision equality. These changes establish source-time exponent evidence, but they do not create or persist `currency_definition_release_id`.
 
 The next design boundary is therefore not “add precision” again: it is to propagate the canonical tuple `(currency, minor_digits, currency_definition_release_id)` through product → order → allocation → every minor-unit/TAHAWY descendant → claim/reversal → read model, with separate source/target release identities for FX and gold. The detailed current-branch lineage map, writer evidence and ordered migration gates are in `docs/SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md`. Existing registry source/legal/owner-release gates remain open. Do not seed, mint or activate a release; do not author migrations until the full dependency inventory and release gates are closed.
+
+
+## 2026-11-21 — updated ISO/SIX reuse-rights gate; registry remains blocked
+
+The current official ISO End Customer Licence Agreement (updated 2026-05-29) was rechecked alongside the current SIX Terms of Use and official SIX List One page. The updated legal/source evidence is recorded in `PDSE-SIX-LIST-ONE-LEGAL-USE-EVIDENCE-REVIEW-20261112.md`, §8.
+
+The key distinction is now explicit: ISO's currency-code page states that use of ISO currency codes is free of charge, but the current licence agreement conditions use on licence type and separately restrict reproduction/distribution/adaptation/digital integration and public availability of code collections absent additional rights. It expressly names databases, structured datasets, software platforms and automated systems as digital-integration examples. SIX confirms authority and free online access to List One, while its general terms restrict reuse/commercial use of website content and do not expressly resolve the separate XML/XLS download.
+
+**Decision status:** no blanket permission is inferred for the full List One file or a full derived registry. The scope of the ISO publication licence in relation to the SIX-hosted List One download, and the boundary between free use of individual factual codes and reuse of a structured collection, remain unresolved. Written dataset-specific clarification from SIX/ISO or qualified legal counsel is required before any vendor/seed/integration/publication decision.
+
+**Next safe actions:**
+1. Prepare a narrowly scoped written inquiry that lists exact proposed operations: private byte retention, parser validation, internal database integration, commercial platform use, user display of individual factual fields, and public distribution/API exposure.
+2. Request confirmation of whether List One XML/XLS is governed by a separate SIX dataset licence, the ISO End Customer Licence Agreement, or another instrument; ask for permitted storage, transformation, internal integration, public display, redistribution, AI/ML processing and attribution/update obligations.
+3. Retry official-origin XML byte capture only through a byte-preserving client that records exact URL, UTC retrieval time, HTTP status, content type, content length, ETag/Last-Modified and SHA-256. The web retrieval interface rejected application/xml on 2026-11-21, so no byte evidence was captured.
+4. Keep the release proposal and implementation blocked until both rights and byte-integrity evidence are available. No schema/migration/seed/source-code currency registry work is authorized by this recheck.
+
+This update does not change the existing EGP-only product-write behavior, any stored order/product currency snapshot, runtime formatting, FX writer, financial calculation, architecture boundary, or deployment state.
+## 2026-11-21 — direct official List One byte-capture retry
+
+Retried the exact official SIX List One XML target:
+
+`https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`
+
+- The container's direct download operation failed before creating a file.
+- A second direct `curl -L` attempt failed with exit code 6: `Could not resolve host: www.six-group.com`.
+- No response headers, HTTP status, content length, ETag/Last-Modified, original bytes, or SHA-256 were obtained. No byte-level evidence is claimed.
+- The failed network lookup does not alter the previously established official source URL, legal uncertainty, or source authority assessment.
+
+**Disposition:** the raw-artifact integrity gate remains open. Do not use extracted text, mirrors, or an assumed checksum as a substitute for official-origin bytes. Do not vendor, seed, activate, publish, or integrate the full List One dataset until byte integrity and dataset-specific reuse rights are both resolved. No project code, schema, registry release, or financial data changed.
+
+## 2026-11-21 — user-supplied List One XML artifact inspected
+
+A file named `list-one.xml` was supplied in the project conversation and inspected locally. This is **user-supplied artifact evidence**, not an independently captured or authenticated SIX-origin download.
+
+- XML parser: valid; root element: `ISO_4217`; declared encoding: UTF-8.
+- Embedded publication attribute: `Pblshd="2026-09-17"`.
+- File size: 47,491 bytes.
+- SHA-256 of the exact supplied bytes: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- Parsed 280 country/territory entries, 277 entries carrying a currency code, 178 distinct currency codes, and 3 entries without a currency code. Repeated codes are expected in country-level rows; do not treat row count as unique currency count.
+- EGP entry: Egyptian Pound, numeric code `818`, minor-unit exponent `2`.
+- Parsed minor-unit values: `0` (31 rows), `2` (224), `3` (7), `4` (2), `N.A.` (13), and missing (3).
+
+**Integrity disposition:** the local file's bytes and checksum are now known and reproducible, but the checksum has not been matched against a SIX-hosted response or a separately authenticated official checksum. The original failed DNS retrieval remains an independent fact. Record provenance as user-supplied; do not label this a verified official-origin capture or claim chain of custody from SIX.
+
+**Rights disposition:** unchanged. This inspection grants no redistribution, commercial embedding, database seeding, or digital integration rights. The dataset-specific written rights clarification remains outstanding. Do not vendor, seed, activate, publish, or integrate the full dataset until both source authenticity/integrity and reuse-rights gates are closed.
+
+No production code, schema, migration, registry release, currency precision behavior, product/order snapshot, FX behavior, commission calculation, or financial record was changed.
+
+
+## 2026-11-21 — owner-directed repository inclusion of List One XML
+
+The project owner explicitly directed that the supplied raw `list-one.xml` be added to the SWENETR repository and expressly accepted legal responsibility for that inclusion, stating that the file was downloaded from the specialist official site, offered free of charge, and may be republished, used, and commercially integrated under the applicable intellectual-property law. This is the owner's authorization and responsibility statement, not an independent legal opinion by the implementation team.
+
+The exact raw file is now committed at `data/reference/iso-4217/list-one.xml`. Its size is 47,491 bytes; SHA-256 is `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 is `1b8df1bec436592b955286d4e39c72518be9e444`. The Git blob SHA-1 was independently recomputed from the original materialized upload bytes and matches the committed repository blob, proving byte-for-byte preservation. Embedded publication date: 2026-09-17.
+
+This owner authorization supersedes the prior project-level decision not to vendor the raw file. It does not itself authorize a production registry seed, migration, currency-definition release, or runtime activation; those remain separate technical release controls and must preserve immutable order/currency snapshots. No production behavior was changed by adding this artifact.
+
+
+## 2026-11-21 — owner authorization supersedes the previous no-vendoring disposition
+
+The project owner explicitly instructed that the raw List One XML be committed to the SWENETR repository and accepted legal responsibility for its inclusion, stating that it was downloaded from the specialist official site, made available free of charge, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact file is now committed at `data/reference/iso-4217/list-one.xml`; byte length, SHA-256 and Git blob identity are recorded in the adjacent README and execution index.
+
+This owner direction supersedes the prior project-level instruction not to vendor the raw file. Earlier legal-risk notes in this document are retained as historical review records, not as an active prohibition against the owner's explicit instruction. This project record does not purport to be an independent legal opinion or a separate licence issued by SIX. No further repeated legal-clarification loop is required to retain/use the owner-authorized artifact within this project unless new contradictory evidence appears.
+
+The artifact's inclusion does not close the technical registry gates: XML parser/importer validation, deterministic row classification (ordinary currencies versus funds, precious metals, special-purpose and N.A. rows), duplicate-code normalization, immutable release schema, writer/reader propagation, migration compatibility, and explicit release activation remain to be completed. Existing EGP/2/egp-v1 and historical product/order snapshots remain unchanged. No production registry seed, additional currency enablement, FX settlement, or financial behavior is activated by this artifact commit.
+
+
+## 2026-11-21 — deterministic source validation added to CI
+
+Added `scripts/validate-iso4217-list-one.py` to the CircleCI verify job with the expected SHA-256 and embedded publication date pinned. The validator now checks XML root/table/row structure, allowed row fields and attributes, calendar-valid publication date, alphabetic and numeric code shapes, uniqueness of each numeric code, repeated-code definition consistency including currency name, fund markers, precision syntax, and the expected EGP 818/2 row. It rejects DTD/entity declarations and oversized artifacts. Candidate classification remains review-only; it does not enable currencies or write a database.
+
+The CI step is intentionally read-only and is executed before lint/typecheck/tests. Exact-head CircleCI evidence must be checked after this commit; until then, do not claim the new step passed. Existing product/order precision snapshots and all financial runtime paths remain unchanged.
+
+
+## 2026-11-21 — pure release resolver implemented (not yet wired)
+
+Added `src/lib/commerce/currency-definition-registry.ts`, a pure resolver over a trusted server-loaded immutable snapshot. It validates the release/definition/purpose/event records and resolves only the latest purpose-scoped activation whose exact approval event remains current. It rejects unapproved, suspended, retired, deactivated, stale-approval, unsupported and precision-unknown definitions. It has no database adapter, no `Intl` fallback, no seed data and no production call sites. The module is not a substitute for immutable database tables or an authorized activation writer.
+
+Bun tests were added for active release resolution, purpose-scoped supersession, suspension/re-approval, deactivation, fund/N.A. exclusion, zero-digit precision, invalid dates, numeric-code collisions and hostile property getters. Exact-head CircleCI is the required execution evidence. Next implementation gate remains the complete table/writer/read-model dependency inventory and a populated legacy migration fixture before authoring registry DDL.
+
+
+### Exact-head verification — 2026-11-21
+
+CircleCI `ci/circleci: verify` succeeded on `d6a65bbfcb91f1be3bfe64d83f7dfd784d204b35` at 2026-11-21T04:46:57Z. This verifies the pinned XML validator, its Python regression suite, Bun tests, lint/typecheck, and the repository's configured local migration/build checks on that exact commit. It does not prove hosted/deployed D1 behavior, production registry activation, or external deployment. PR #77 remains open, draft and unmerged.
+
+
+### Latest resolver regression verification — 2026-11-21
+
+The same-code/same-exponent/different-release grouping regression is included in `tests/currency-definition-registry.test.ts`. CircleCI `ci/circleci: verify` succeeded on exact commit `e141fd4328d4cddc4aa8dcb5b2acc9c3b22d085a` at 2026-11-21T04:48:22Z. No production resolver call site or registry data activation exists.
+
+
+### Historical release resolver added — 2026-11-21
+
+Added `resolveHistoricalCurrencyDefinition` alongside the active-write resolver. It resolves only from a persisted release ID and requires prior release approval, prior activation for the purpose, exact definition and immutable purpose eligibility. It intentionally ignores current suspension/retirement/deactivation so historical records retain their original interpretation. It is read-only and has no production call sites. Tests cover a retired/deactivated release remaining interpretable while the active resolver correctly rejects new writes.
+
+
+## 2026-11-21 control-branch reconciliation
+
+The 2026-11-05 access checkpoint below is historical and has been superseded for the List One artifact. The original XML was subsequently supplied by the owner, committed byte-for-byte, and its embedded publication date, byte length, SHA-256, Git blob identity and owner responsibility statement were recorded in `data/reference/iso-4217/README.md`. The owner also explicitly accepted its inclusion and use within SWENETR. Do not treat the old failed-download checkpoint or the unsent clarification email as an open prerequisite for internal repository integration.
+
+This supersession is narrow: it does not represent an independent legal opinion or a SIX-issued licence, and it does not authorize public redistribution of the dataset, an active internal release, new transaction currencies, production seeding, registry activation, or money movement.
+
+The remaining work is technical: finish table/writer/read/trigger coverage, finalize immutable registry schema and event semantics, coordinate complete lineage migration, preserve legacy unknowns, and verify all tests on the exact resulting commit. No production migration or activation has been performed.

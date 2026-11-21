@@ -41,7 +41,7 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 ### D. Fulfillment and commission ledger
 - Place and accept an order through the real handlers, then fulfill it.
 - Assert the order transitions once and exactly one allocation/idempotency key exists.
-- Assert gross amount, 1% commission, 50/40/10 shares, currency, reserves, and event rows reconcile in integer minor units.
+- Assert gross amount, **2.5% commission of gross sale value**, and **50/20/20/10** project / referral-tree / transaction-referral / Association components, with currency, reserves, and event rows reconciling in integer minor units.
 - Retry fulfillment and race two fulfillment requests; no duplicate allocation, event, reward, or reserve may be created.
 - Inject a deterministic SQL/batch failure after an earlier write and prove that order state, allocation, reserves, rewards, and events all roll back together.
 - Assert zero-row conditional writes trigger the sentinel rollback and cannot leave an orphan allocation.
@@ -51,6 +51,10 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 - Change membership/listing/identity eligibility between candidate discovery and the reward write. The ineligible reward must not be inserted.
 - Assert the reserve equals the Association pool minus the sum of actually inserted rewards, including races and fractional-minor-unit remainder.
 - Assert no reward can be paid or released by this integration suite; payout is out of scope.
+
+## Current commission-policy invariant — 2026-11-21
+
+The only active commission policy for new orders is **2.5% of gross sale value**, effective from the first transaction after public launch, allocated **50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Association**. The project has had no completed sales before launch; therefore no historical 1% population, delta receivable, buyer charge, project liability, or restatement/correction workflow is applicable. Any historical 1%/50-40-10 wording below is retained solely as a dated record of prior test documentation and must never be used as an expected value, runtime fallback, or new-write rule. Existing migration history is immutable; active writers, replay checks, database admission guards, test fixtures, and user-facing projections must all use the 2.5% / 50-20-20-10 policy. This policy correction must not alter order lifecycle, ledger ownership, reserve architecture, or other existing domain boundaries.
 
 ## Stockout referral lifecycle — Worker/RPC coverage checkpoint
 
@@ -63,7 +67,7 @@ Verified by the current test script:
 4. A valid route is created through RPC. Persisted state checks `restock_notified`, attempt 1, three fulfilled sales, and two recipient notifications.
 5. Exact idempotent replay returns the existing route without duplicating route or notifications. Reusing the key with a different origin or receiving product is rejected without changing persisted state.
 6. A valid routed checkout is created through RPC. The route intent is bound to the order, product, merchant, and creation event; stock is reserved once. Same-payload retry does not duplicate the order, intent, or stock reservation.
-7. The receiving merchant accepts and fulfills the routed order through RPC. The test reads back one fulfilled order, one commission allocation, and one immutable fulfilled-route evidence row. The allocation fixture checks the currently implemented 1% gross-sale rate and 50/20/20/10 component split.
+7. The receiving merchant accepts and fulfills the routed order through RPC. The test reads back one fulfilled order, one commission allocation, and one immutable fulfilled-route evidence row. The allocation fixture checks the currently implemented **2.5% gross-sale rate** and **50/20/20/10** component split.
 8. Repeated fulfillment is rejected safely and does not duplicate allocation, route evidence, or component accruals.
 
 **New Worker/RPC cases added and CI-verified on commit `6ef3f50feeedeeb4f6860fa8398a667220ae557c`:**
@@ -143,3 +147,23 @@ This plan contains historical 2026-10-26 test checkpoints and examples that refe
 Any new or revised integration fixture must derive expected values from the current versioned commission policy and its exact implementation contract. Existing historical test evidence remains evidence of the code and policy at its named commit only; it does not prove the current 2.5% policy. This notice does not itself change commission calculations, historical allocations, reserves, entitlements, settlement, payout or production data.
 
 **Verification boundary:** documentation-only correction. No tests run and no financial behavior changed.
+
+## 2026-11-21 — direct stockout epoch and TAHAWY status Worker/RPC regressions
+
+**Implementation:** `scripts/test-http-rpc-security.mjs` commit `d86ef124f2d728253c25375a0cdd61cbbe6ea5a9` added two actual built-Worker RPC regressions using the existing isolated local D1 harness (script commit `bafc0cce544ea304a3274db668082caf97614e80`).
+
+1. **Direct stockout order-intent epoch revalidation:** after a valid route/hop and order snapshot exist, the harness temporarily drops only the route-row immutability trigger inside disposable D1, changes the route source epoch while leaving its linked hop unchanged, and submits a new `placeOrder` RPC using that route ID. It then changes only the receiver epoch and repeats. Both requests must be rejected as an invalid route before stock reservation/order/intent creation. The harness restores the exact original epoch values and recreates the exact immutability trigger SQL extracted from migration 0222, then verifies route/stock/order/intent state is byte-for-byte equivalent at the query-output level. This deliberately exercises the direct route-ID path, not merely public route discovery.
+2. **TAHAWY aggregation status:** the harness calls `getMyTahawyAggregationLedgerStatus` through actual GET RPC. Unauthenticated access must be denied; an authenticated account with an empty book must receive planning-only output with issuance, live-currency settlement and market trading disabled; a merchant with a non-empty legacy book must fail closed with the currency-definition audit-required message.
+
+**Safety:** the trigger alteration and epoch mutation occur only in the fresh temporary D1 created by this test invocation. The exact route facts and trigger are restored before the test proceeds. A positive-stock receiver precondition is asserted before either mismatch request so unrelated stockout rejection cannot create a false positive. No production migration or schema change is introduced. No remote/preview D1 is accessed.
+
+**Verification:** CircleCI `ci/circleci: verify` was pending for the branch head when this section was written. Do not treat these Worker cases as passed until the exact branch HEAD containing both regressions reports success. The local harness remains the supported acceptance layer; hosted D1/production behavior remains unverified.
+
+### Association evidence reviewer boundary — 2026-11-21
+
+The same isolated Worker/RPC harness now inserts a disposable duplicate-candidate evidence row linking two existing test canonical identities and calls `getCanonicalIdentityAssociationLedgerEvidence` through the real GET transport. It verifies: unauthenticated denial; ordinary merchant denial without active reviewer delegation; configured admin denial when the requested canonical identity is not a member of the candidate pair; and configured admin success for the exact candidate/identity pair with the PII-exclusion, monetary-unit separation and correction-ledger-scope metadata present. The response must include allocation-grain `live_pool_snapshot` evidence.
+
+All candidate and ledger rows belong to the fresh disposable local D1 test database. The test does not merge identities, mutate products/orders, or perform any settlement. Exact-head CI remains the verification gate.
+**Exact-head CI result — 2026-11-21:** CircleCI `ci/circleci: verify` reports **success** for commit `7985232898d6278f57712ed546c283bc9da77b71`, including the direct route epoch mismatch RPC cases, empty/non-empty TAHAWY status RPC cases, and Association reviewer evidence RPC cases. Run: `https://app.circleci.com/workflow/a5c60a1a-332b-4991-a105-7210b6bdd96f/job/00215d08-e22e-4999-b2e2-c6d28dd2704a`. This is local Worker + disposable D1 CI evidence only; hosted D1 and production remain unverified.
+
+**Reviewer delegation extension — exact-head CI success:** the Association evidence RPC case now also appends a temporary reviewer grant event for `rpc-merchant-c`, verifies that this currently delegated reviewer can read the evidence, appends a later revoke event, and verifies the same session is denied immediately after revocation. This proves the endpoint follows the latest append-only authorization event rather than a stale grant. CircleCI `ci/circleci: verify` reports **success** for exact commit `1520c3dbe057f6f86255fea03c4cab06f46be45d`: `https://app.circleci.com/workflow/3750c27a-0012-4f9b-8804-3d8ae5648689/job/211176b7-2ce6-4c98-a27e-a4ec517ab6a0`.

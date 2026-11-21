@@ -180,3 +180,21 @@ Important distinction: the 15-workstream consumer registry and its pure resolver
 Next P0 work is to reconcile exact source hashes and current branch pointers, review consumer evidence individually, resolve existing v2 migration decisions, and continue the source-backed monetary writer/read-model/export/UI lineage inventory. The 3,299-line currency writer inventory is explicitly partial and carries a historical branch/checkpoint header; its size must not be treated as completeness or current-head verification. The 0184 numeric precision snapshot does not establish currency-definition release provenance.
 
 No runtime behavior, financial policy, migration, manifest, test, production data, merge, or deployment was changed by this documentation reconciliation.
+
+
+## Current dependency queue reconciliation — 2026-11-21
+
+The 2026-11-18 comprehensive architecture inventory remains the controlling dependency order. The current navigation and evidence sources are:
+
+1. `SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md` — Phase A–G and G-01 through G-14.
+2. `SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md` — P0 G-01 through G-11 source/contract/test/journey map.
+3. `SWENETR-ARCHITECTURE-DECISION-INDEX-20261121.md` — approved, proposed, superseded and blocked decision status.
+4. `SWENETR-EXECUTION-CONTROL-INDEX-20261120.md`, `EXECUTION-REGISTER.md` and `ERROR-TRIAGE.md` — live branch/PR/CI, implementation evidence and defect status.
+
+**Current work order:** finish G-01 pointer/decision reconciliation; continue G-02 system context, bounded-context and aggregate ownership evidence; then G-03 identity/authorization, G-04 product/offer/inventory and G-05 order/route lifecycle. G-06 currency provenance and G-07 financial source-family closure follow those dependencies; G-08–G-11 migration, Worker/D1, recovery/security and read-model/UI acceptance remain separate gates. Do not expand AI Mission DAG, autonomous dispatch, supplier workflows, external connectors or UI breadth ahead of the core dependencies.
+
+The approved 2026-11-21 vertical referral allocation decision is ADR-009 in the decision index and is implemented in the PR #77 review branch. The 2.5% commission applies from the first post-launch transaction; the owner confirmed no sales have occurred. No retrospective adjustment, payout, reserve release or settlement activation is in scope.
+
+Branch topology remains unchanged: PR #77 is Draft/open/unmerged and stacked on PR #76; PR #76 currently has a failing CircleCI verify status whose exact failure detail is not available from the status response. PR #81 remains a separate Draft against main with its documented test-discovery/migration-source contradiction. Do not merge, retarget, rebase or delete these branches as part of pointer reconciliation.
+
+This is an execution-order update only. It authorizes no schema or runtime change, merge, deployment, publication, financial operation or paid dependency.

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
-import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
+import { formatMinorCurrency, formatMinorCurrencyExact } from "@/lib/commerce/format-minor-currency";
 import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -15,6 +15,7 @@ import {
   logoutAccount,
   markMyNotificationRead,
   updateOrderStatus,
+  updateMerchantProduct,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
 function listedPriceMinor(priceMinor: number): number {
@@ -65,6 +66,7 @@ function DashboardPage() {
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
   const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [scenarioPrice, setScenarioPrice] = useState("500");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
@@ -76,6 +78,9 @@ function DashboardPage() {
   const candidateRequestVersion = useRef(0);
   const referralIdempotencyKeys = useRef(new Map<string, string>());
   const restockIdempotencyKeys = useRef(new Map<string, string>());
+  const productCreationIdempotencyKeys = useRef(new Map<string, string>());
+  const productUpdateIdempotencyKeys = useRef(new Map<string, string>());
+  const productDeleteIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -122,34 +127,57 @@ function DashboardPage() {
       setMessage("المخزون يجب أن يكون عددًا صحيحًا من صفر إلى 1,000,000.");
       return;
     }
+
+    const productPayload = {
+      title: String(f.get("title") || ""),
+      description: String(f.get("description") || ""),
+      category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
+      brand: String(f.get("brand") || "").trim(),
+      model: String(f.get("model") || "").trim(),
+      manufacturingYear: String(f.get("manufacturingYear") || "").trim(),
+      variant: String(f.get("variant") || "").trim(),
+      capacitySpec: String(f.get("capacitySpec") || "").trim(),
+      memorySpec: String(f.get("memorySpec") || "").trim(),
+      color: String(f.get("color") || "").trim(),
+      condition: String(f.get("condition") || "other") as "new" | "used" | "refurbished" | "other",
+      regionVersion: String(f.get("regionVersion") || "").trim(),
+      barcode: String(f.get("barcode") || "").trim(),
+      price,
+      stock,
+    };
+    const payloadSignature = JSON.stringify(productPayload);
+    const storageKey = `sw-enetr:product-create:${payloadSignature}`;
+    let idempotencyKey = productCreationIdempotencyKeys.current.get(payloadSignature);
+    if (!idempotencyKey) {
+      try {
+        const storedKey = window.sessionStorage.getItem(storageKey);
+        if (storedKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedKey)) {
+          idempotencyKey = storedKey;
+        }
+      } catch {
+        // In-memory retry protection remains available when session storage is blocked.
+      }
+      idempotencyKey ??= crypto.randomUUID();
+      productCreationIdempotencyKeys.current.set(payloadSignature, idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey, idempotencyKey); } catch {
+        // The same mounted form still retains the key in its ref map.
+      }
+    }
+
     setBusy(true);
     try {
-      const r = await createProduct({
-        data: {
-          title: String(f.get("title") || ""),
-          description: String(f.get("description") || ""),
-          category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
-          brand: String(f.get("brand") || "").trim(),
-          model: String(f.get("model") || "").trim(),
-          manufacturingYear: String(f.get("manufacturingYear") || "").trim(),
-          variant: String(f.get("variant") || "").trim(),
-          capacitySpec: String(f.get("capacitySpec") || "").trim(),
-          memorySpec: String(f.get("memorySpec") || "").trim(),
-          color: String(f.get("color") || "").trim(),
-          condition: String(f.get("condition") || "other") as "new" | "used" | "refurbished" | "other",
-          regionVersion: String(f.get("regionVersion") || "").trim(),
-          barcode: String(f.get("barcode") || "").trim(),
-          price,
-          stock,
-        },
-      });
+      const r = await createProduct({ data: { ...productPayload, idempotencyKey } });
       if (r.ok) {
-        setMessage("تمت إضافة المنتج بنجاح.");
+        productCreationIdempotencyKeys.current.delete(payloadSignature);
+        try { window.sessionStorage.removeItem(storageKey); } catch {
+          // A stale key is harmless: a subsequent intentional submission has a different payload or new key.
+        }
+        setMessage(r.replayed ? "تم تأكيد إضافة المنتج السابق دون إنشاء نسخة مكررة." : "تمت إضافة المنتج بنجاح.");
         el.reset();
         await refresh();
       } else setMessage(r.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج.");
+      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج. أعد المحاولة بالبيانات نفسها.");
     } finally {
       setBusy(false);
     }
@@ -161,10 +189,16 @@ function DashboardPage() {
       return;
     }
     const requestIdentity = JSON.stringify([productId, quantity]);
+    const storageKey = `sw-enetr:product-restock:${requestIdentity}`;
     let idempotencyKey = restockIdempotencyKeys.current.get(requestIdentity);
     if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
-      restockIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      restockIdempotencyKeys.current.set(requestIdentity,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
     }
     setBusy(true);
     setMessage("");
@@ -174,6 +208,7 @@ function DashboardPage() {
       });
       if (result.ok) {
         restockIdempotencyKeys.current.delete(requestIdentity);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
         setRestockQuantities((items) => ({ ...items, [productId]: "" }));
         setMessage(result.repeated
           ? "تم التحقق من إضافة المخزون السابقة دون تكرارها."
@@ -190,16 +225,81 @@ function DashboardPage() {
       setBusy(false);
     }
   }
-  async function removeProduct(id: string, title: string) {
-    if (!window.confirm(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`)) return;
+  async function editProduct(e: FormEvent<HTMLFormElement>, productId: string) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const price = Number(form.get("price") || 0);
+    if (!Number.isFinite(price) || price < 0.01 || price > 100000000) {
+      setMessage("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.");
+      return;
+    }
+    const payload = {
+      productId,
+      title: String(form.get("title") || ""),
+      description: String(form.get("description") || ""),
+      category: String(form.get("category") || ""),
+      price,
+    };
+    const signature = JSON.stringify(payload);
+    const storageKey = `sw-enetr:product-update:${signature}`;
+    let idempotencyKey = productUpdateIdempotencyKeys.current.get(signature);
+    if (!idempotencyKey) {
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      productUpdateIdempotencyKeys.current.set(signature,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
+    }
     setBusy(true);
     setMessage("");
     try {
-      const r = await deleteMerchantProduct({ data: { productId: id } });
-      setMessage(r.ok ? "تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض." : r.message);
-      if (r.ok) await refresh();
+      const result = await updateMerchantProduct({ data: { ...payload,idempotencyKey } });
+      if (result.ok) {
+        productUpdateIdempotencyKeys.current.delete(signature);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
+        setEditingProductId(null);
+        setMessage(result.replayed
+          ? "تم تأكيد التعديل السابق دون تكرار العملية."
+          : "تم تحديث بيانات العرض. الطلبات السابقة تحتفظ بأسعارها وبيانات عملتها الأصلية.");
+        await refresh();
+      } else {
+        setMessage(result.message);
+      }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر حذف المنتج.");
+      setMessage(err instanceof Error ? err.message : "تعذر تأكيد تعديل المنتج. أعد المحاولة بالبيانات نفسها.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeProduct(id: string, title: string) {
+    if (!window.confirm(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`)) return;
+    const storageKey = `sw-enetr:product-delete:${id}`;
+    let idempotencyKey = productDeleteIdempotencyKeys.current.get(id);
+    if (!idempotencyKey) {
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      productDeleteIdempotencyKeys.current.set(id,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await deleteMerchantProduct({ data: { productId:id,idempotencyKey } });
+      if (r.ok) {
+        productDeleteIdempotencyKeys.current.delete(id);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
+        setMessage(r.replayed
+          ? "تم تأكيد الحذف السابق دون تكرار العملية."
+          : "تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض.");
+        await refresh();
+      } else setMessage(r.message);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر حذف المنتج. أعد المحاولة للعملية نفسها.");
     } finally {
       setBusy(false);
     }
@@ -269,10 +369,16 @@ function DashboardPage() {
     }
     const routeChainId = activeChainIds[0];
     const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId]);
+    const storageKey = `sw-enetr:stockout-referral:${requestIdentity}`;
     let idempotencyKey = referralIdempotencyKeys.current.get(requestIdentity);
     if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
-      referralIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      referralIdempotencyKeys.current.set(requestIdentity,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
     }
     setBusy(true);
     setMessage("");
@@ -288,6 +394,7 @@ function DashboardPage() {
       setMessage(result.ok ? result.message ?? "تم تسجيل الإحالة." : result.message);
       if (result.ok) {
         referralIdempotencyKeys.current.delete(requestIdentity);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
         setRouteOriginId("");
         setRouteReceiverId("");
         await refresh();
@@ -464,7 +571,7 @@ function DashboardPage() {
                     {data.stats.salesByCurrency.length > 0
                       ? data.stats.salesByCurrency.map((entry) => (
                           <span key={`${entry.currency}:${entry.currency_minor_digits ?? "unknown"}`} className="sw-dashboard-sales-total">
-                            {formatMinorCurrency(entry.salesMinor, entry.currency, entry.currency_minor_digits) ?? `قيمة غير معروضة — دقة ${entry.currency} غير محددة`}
+                            {formatMinorCurrencyExact(entry.salesMinorExact, entry.currency, entry.currency_minor_digits) ?? `قيمة غير معروضة — دقة ${entry.currency} غير محددة`}
                           </span>
                         ))
                       : "لا توجد مبيعات مكتملة"}
@@ -669,8 +776,23 @@ function DashboardPage() {
                           <small>
                             {p.category} · مخزون: {p.stock}
                           </small>
+                          <small>
+                            {p.latest_restock_epoch == null
+                              ? "لم يُسجل حدث إعادة تخزين بعد"
+                              : `${p.canonical_product_id ? "حقبة المخزون المشتركة للهوية القياسية" : "حقبة المخزون للعروض غير المرتبطة بهوية قياسية"}: ${p.latest_restock_epoch} · آخر حدث: ${p.latest_restock_event_kind === "restock_epoch_started" ? "بدء حقبة بعد نفاد المخزون" : "إضافة كمية"} · ${p.latest_restock_at ? new Date(p.latest_restock_at.replace(" ", "T") + (p.latest_restock_at.endsWith("Z") ? "" : "Z")).toLocaleString("ar-EG") : "وقت غير متاح"}`}
+                          </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><label>إضافة كمية<input aria-label={`كمية مخزون إضافية للمنتج ${p.title}`} type="number" min="1" max="1000000" step="1" value={restockQuantities[p.id] ?? ""} disabled={busy || p.status !== "active"} onChange={(event) => setRestockQuantities((items) => ({ ...items, [p.id]: event.target.value }))} /></label><button type="button" disabled={busy || p.status !== "active" || !restockQuantities[p.id]} onClick={() => void replenishProductStock(p.id)}>إضافة للمخزون</button><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><label>إضافة كمية<input aria-label={`كمية مخزون إضافية للمنتج ${p.title}`} type="number" min="1" max="1000000" step="1" value={restockQuantities[p.id] ?? ""} disabled={busy || p.status !== "active"} onChange={(event) => setRestockQuantities((items) => ({ ...items, [p.id]: event.target.value }))} /></label><button type="button" disabled={busy || p.status !== "active" || !restockQuantities[p.id]} onClick={() => void replenishProductStock(p.id)}>إضافة للمخزون</button><button type="button" disabled={busy || p.deleted_at != null} onClick={() => setEditingProductId(editingProductId === p.id ? null : p.id)}>{editingProductId === p.id ? "إغلاق التعديل" : "تعديل العرض"}</button><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        {editingProductId === p.id ? (
+                          <form className="sw-form" onSubmit={(event) => void editProduct(event, p.id)}>
+                            <label>اسم المنتج<input name="title" required minLength={2} maxLength={100} defaultValue={p.title} /></label>
+                            <label>التصنيف<input name="category" required minLength={2} maxLength={120} defaultValue={p.category} /></label>
+                            <label>سعر البيع بالجنيه<input name="price" type="number" required min="0.01" max="100000000" step="0.01" defaultValue={(p.price_minor / 100).toFixed(2)} /></label>
+                            <label>الوصف<input name="description" maxLength={600} defaultValue={p.description ?? ""} /></label>
+                            <p className="sw-form-hint">يؤثر التعديل على العروض والطلبات الجديدة فقط. لا تتغير لقطات الأسعار أو العملات للطلبات السابقة، ولا يمكن تغيير الهوية القياسية أو المخزون من هذا النموذج.</p>
+                            <button className="sw-button sw-button-gold" type="submit" disabled={busy}>حفظ التعديلات</button>
+                          </form>
+                        ) : null}
                       </div>
                     ))
                   ) : (

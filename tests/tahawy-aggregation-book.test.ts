@@ -244,6 +244,15 @@ describe("isolated TAHAWY aggregation book", () => {
       .run("source-entitlement-1")).toThrow(/reserved in TAHAWY aggregation book/);
   });
 
+  test("rejects TAHAWY aggregation claims for customer accounts at the database boundary", () => {
+    seedReferralEntitlement(claim());
+    db.query("UPDATE users SET role='customer' WHERE id=?").run("aggregation-user");
+
+    expect(() => insertEntry(claim(), false)).toThrow(/requires merchant account/);
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+  });
+
   test("rejects route claims while the source order is not fulfilled", () => {
     seedReferralEntitlement(claim(), "accepted");
     expect(() => insertEntry(claim(), false)).toThrow(/requires a fulfilled source order/);

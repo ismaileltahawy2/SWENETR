@@ -1,3 +1,5 @@
+> **Owner clarification — 2026-11-21 (controls over this dated audit/design):** No sales or completed transactions have occurred. The only active commission policy is **2.5% (250bp) of eligible gross sale value**, applied prospectively from SWENETR public launch beginning with the first transaction, with the existing **50/20/20/10** allocation. No retroactive 1.5% difference, historical buyer receivable, project liability, ledger correction, reserve adjustment, or collection is required or authorized. Any 1% / 100bp / 50-40-10 content below is historical policy, schema-migration compatibility, or synthetic test evidence only; it is not an active procedure and must not be used for new transactions.
+
 # SWENETR Commission Policy — Owner Approved
 Initial policy date: 2026-10-26  
 Current commission amendments through: 2026-11-11
@@ -11,7 +13,7 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 - The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
 - The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. Under the approved buyer-pays policy, checkout must disclose it as a separate line item and include it in the buyer's payable total.
 - The buyer bears the commission under the approved checkout policy; the merchant-listed price remains unchanged.
-- The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`. Historical source allocations retain their original rate/version and immutable amounts; the retroactive 2.5% policy is evaluated through a separately approved, append-only adjustment process, never by rewriting or relabeling those historical facts.
+- The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`. Historical schema/test artifacts retain their original rate/version for compatibility only. The owner confirms no sales have occurred; 2.5% applies from public launch, and no retroactive adjustment or buyer/project liability is required or authorized.
 - Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
 - The 50/20/20/10 distribution below applies to the resulting commission amount, not to gross sale value.
 
@@ -268,21 +270,19 @@ This dated decision supersedes the 2026-10-30 "Commission-rate activation gate" 
 - New eligible ordinary sales use a commission rate of **2.5% (250 basis points)** of the immutable eligible gross merchant-listed sale basis. This is the total commission rate, not 2.5% per payer and not a percentage of merchant profit.
 - **The buyer bears the commission.** Keep the merchant-listed product price unchanged and disclose the commission as a separate checkout line item; do not silently alter the merchant's listed price or hide the fee in it.
 - Allocate the resulting commission using the fixed **50% project / 20% registration-referral tree / 20% transaction-referral / 10% Merchant Association** split. The project's 50% remains protected from automated or delegated changes.
-- New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their original immutable source snapshots. Eligible historical transactions remain in scope for the approved retroactive 2.5% policy, assessed through read-only reconciliation and resolved only through separately authorized append-only adjustment entries.
+- New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their original immutable source snapshots. No historical transactions exist; 2.5% applies from public launch beginning with the first transaction. No retroactive adjustments or liabilities are in scope.
 - Minor-unit commission calculation uses exact integer arithmetic and the approved half-up rounding rule. TAHAWY accrual uses its exact integer precision path and preserves source-currency context.
 - This approval does not authorize payout, reserve release, live-money movement, production migration, or deployment. All beneficiary amounts remain held until attribution, settlement, reversals, reconciliation, legal/accounting and operational acceptance gates pass.
 - Implementation evidence currently present on the 2026-11-03 atomic-writer branch: `calculateCurrentCommissionFee`, `calculateFixedCommissionComponents`, `commission_rate_basis_points`, `commission_rate_version`, migration `0151_commission_rate_250bp_versioned.sql`, and the fulfillment allocation call site. This is source-level evidence only; verify exact-head CI and runtime/database acceptance separately before declaring the rate fully released.
 
 
-## Owner-approved retroactive 2.5% commission clarification — 2026-11-11
+## Superseded historical retroactive proposal — 2026-11-11
 
-This clarification supersedes the 2026-11-03 statement that historical allocations are never recalculated **only to the extent that it could be read as excluding historical transactions from the 2.5% policy target**. The 2.5% rate replaces the prior 1% procedures retroactively for eligible historical transactions as well as new transactions.
+This dated proposal is superseded for live business use by the owner's 2026-11-21 clarification: no sales or completed transactions have occurred. The 2.5% rate applies prospectively from public launch beginning with the first transaction.
 
-The original order, allocation, reserve, reward, payout and ledger facts remain immutable. No historical row is overwritten, relabeled or silently recalculated in place. Historical policy alignment must be assessed using a read-only, allocation-scoped reconciliation and, only after separately approved funding/liability and source-family decisions, append-only compensating adjustments.
+There is no historical 1% transaction population, 1.5% difference, buyer receivable, project liability, reserve adjustment, or compensating entry to calculate or post. Do not implement or execute the read-only historical population scan or financial correction workflow on the current facts.
 
-The dedicated design contract is `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md`. It does not authorize a buyer debit, merchant/referrer/Association clawback, new receivable/payable, payout, reserve release or any other financial write. In particular, the current unpaid checkout flow does not prove that historical buyers paid or can now be charged the commission.
-
-Until the read-only historical population and its source evidence are reconciled, historical target differences are proposed policy deltas, not established collectible amounts or beneficiary entitlements. Missing currency provenance, route attribution, refund/settlement status or complete destination evidence remains unresolved/unverifiable.
+The original design contract `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md` is retained as historical engineering research only. Historical 1% references in migration fixtures and immutable compatibility tests are not real sales and must never be used for new allocations.
 
 ## 2026-11-05 new-allocation 1% schema-default hardening gap
 

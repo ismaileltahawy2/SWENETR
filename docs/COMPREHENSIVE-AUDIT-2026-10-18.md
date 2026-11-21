@@ -1,3 +1,5 @@
+> **Policy supersession — 2026-11-21:** This audit is a dated historical snapshot. Its 1% commission proposal is not an active policy, requirement, implementation target, or financial obligation. SWENETR's sole active commission is **2.5% of eligible gross sale value**, effective from public launch beginning with the first transaction, allocated **50/20/20/10**. No sales have occurred; no retroactive adjustment or financial liability exists. Do not use the former 1% proposal for current or future work.
+
 # SWENETR — Comprehensive Conversation / Plan / Architecture Audit
 **Audit checkpoint:** 2026-10-18 20:34 UTC  
 **Scope:** Available prior-conversation memory/search results, project-library master documents v0.3–v0.7, current repository master plan and source tree, current GitHub Actions verification. This is a consolidated audit of retrievable material in this session; it is not a claim that every historical chat transcript was exported verbatim.
