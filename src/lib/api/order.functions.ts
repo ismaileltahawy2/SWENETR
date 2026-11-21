@@ -60,7 +60,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       buyerPayableTotalMinor: prior.buyer_payable_total_minor,
       sellerNetMinor: prior.seller_net_minor,
     })) return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة حساب العمولة أو إنشاء طلب جديد." };
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: prior.commission_snapshot_required === 1 ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
   }
   // Prevent a stale page from submitting without a visible fee (or with a stale preview) if the owner changes the launch switch mid-session.
   if (data.commissionLaunchEnabled !== commissionLaunchEnabled) {
@@ -286,7 +286,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutJourneyId: data.journeyId ?? null,
     });
     if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
-      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.buyer_commission_minor !== null ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
