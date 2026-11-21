@@ -585,8 +585,8 @@ The storefront, merchant dashboard and owner Budget Surplus screens are now mapp
 
 ### Evidence-map update and validation boundary
 
-- The source evidence map now contains 52 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
-- The P0-A map now contains 10 flows, 86 nodes and 64 edges. The new read-display flow contains 12 nodes (11 source-backed nodes plus one unverified test-coverage gap) and 7 edges, with both the currency-definition release gap and missing dedicated display-test coverage retained explicitly. Its node kinds and edge metadata were aligned to the repository validator's declared schema.
+- The source evidence map now contains 53 file records and pins the reviewed source snapshot `9e92ad7250f106a4e1106b751761502054c10f6c`; three additional source records cover the shared formatter, public catalog query and merchant dashboard query.
+- The P0-A map now contains 10 flows, 87 nodes and 69 edges. The new read-display flow contains 13 nodes (12 source-backed nodes plus one unverified route-integration gap) and 12 edges, with both the currency-definition release gap and missing dedicated display-test coverage retained explicitly. Its node kinds and edge metadata were aligned to the repository validator's declared schema.
 - The map updates were committed as `ed6ba9e01e426d94d502b37593609da1079fdf28` and `c79d043b3db83e0d53e4a083c2507bf438bf97f9`. No application code, financial writer, migration, policy percentage, or runtime UI behavior was changed.
 - These counts and references are a model-side structural inventory. Repository-local Bun validators have not been run manually in this session; the exact current-head CircleCI verify result remains the authority for configured validation.
 - This work does not establish currency-definition release IDs, a registry authority, an FX quote provider, a home-currency UI consumer, or permission for settlement conversion. The maps remain `audited_partial`; PR #77 remains Draft and unmerged.
@@ -600,3 +600,12 @@ A follow-up structural reconciliation found seven pre-existing reciprocal layer-
 ### 27.2 Read-display test coverage boundary
 
 The existing `tests/currency-minor-units.test.ts` (23 lines) verifies runtime Intl precision for USD, EGP, JPY and KWD and rejects malformed/unsupported codes. It does not exercise `formatMinorCurrency` / `formatMinorCurrencyExact`, any storefront component, merchant sales grouping by currency and precision, or owner Budget Surplus formatting. The indexed `tests/merchant-dashboard-attribution.test.ts` checks attribution SQL shape and a single aggregate fixture; it is not evidence for the current `getMerchantDashboardReadModel` exact currency/precision grouping. The owner ledger tests exercise ledger invariants and currency matching but do not establish the owner UI's precision rendering. Accordingly, the new P0-A read-display flow carries an explicit `currency-read-display-test-gap`; no test coverage is inferred from neighboring financial tests. These source files were inspected but not manually executed in this session.
+
+
+### 27.3 Shared formatter hardening and unit tests
+
+The read-side review exposed two concrete issues in the shared presentation helper: the ordinary-number formatter accepted precision up to 6 while the exact formatter and persisted commerce precision contract are bounded at 4; and Intl construction/formatting exceptions could escape into a read-only React render. The shared helper now uses one 0..4 maximum for both paths and returns `null` when Intl formatting fails, preserving the UI's existing unavailable-value fallback rather than throwing. No currency is guessed and no amount, ledger, order, commission or snapshot is rewritten.
+
+The existing `tests/format-minor-currency.test.ts` was expanded to cover EGP (2 digits), JPY (0), KWD (3), null/undefined precision, the 0..4 bound, unsafe/non-integer inputs, malformed codes, invalid locale handling, and exact BigInt formatting beyond JavaScript's safe-integer range. The test file is now indexed in the source evidence map and linked to the new P0-A read-display flow. These are formatter unit tests only: the route-level integration gap remains explicitly open, as does any authenticated currency-definition release lineage.
+
+Implementation commit: `5b1a0cb29072e845ed96dabfc153352d9fcdf75a`; exact-amount regex correction: `68aa8f73abeb46c1ff40cee6258b902efaf54e32`; formatter tests: `47bcbbdf16f19747430673a56c78a5f0376b41e1`. The test suite has not been run manually in this session. CircleCI must validate the exact final PR head before the change is considered tested.
