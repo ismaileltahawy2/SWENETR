@@ -3019,7 +3019,7 @@ test("a new durable root restock epoch is still blocked from starting a fresh ro
 });
 
 
-test("populated route, hop, legacy link, order intent and order snapshot survive a child-first DDL rebuild", () => {
+test("populated route, hop, order, allocation and fulfillment evidence survive a child-first DDL rebuild", () => {
   const db = createDatabase();
   const graphTables = [
     "stockout_referral_routes",
@@ -3098,6 +3098,31 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
       INSERT INTO stockout_route_order_snapshot_hops
         (order_id,sequence_no,snapshot_id,chain_id,hop_id)
       VALUES ('rebuild-order',1,'rebuild-snapshot','rebuild-chain','rebuild-hop')
+    `).run();
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='rebuild-order'").run();
+    db.query(`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+         referral_tree_share_minor,transaction_referral_share_minor,
+         commission_rate_basis_points,commission_rate_version)
+      VALUES ('rebuild-allocation','rebuild-order','rebuild-allocation-key',
+              'EGP',10000,250,125,100,25,'commission-split-v2-50-20-20-10',
+              50,50,250,'commission-rate-v2-250bp')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+      VALUES ('rebuild-route-fulfilled','route-1','rebuild-order','rebuild-allocation',
+              'rebuild-intent','canonical-1','receiver-product','merchant-b')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('rebuild-order-fulfilled','rebuild-snapshot','rebuild-order',
+              'rebuild-allocation','rebuild-chain','rebuild-hop',1)
     `).run();
 
     const before = new Map<string, Array<Record<string, unknown>>>();
