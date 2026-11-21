@@ -368,3 +368,14 @@ Before any proposal is promoted to implementation, complete the normal change-co
 A design-only recovery protocol is recorded in `docs/P0-MIGRATION-ROLLBACK-RECOVERY-REHEARSAL.md`. It distinguishes forward corrective migrations from destructive whole-database point-in-time restore, requires populated legacy fixtures and deterministic failure injection, and keeps every hosted/production operation behind a separate owner authorization. Cloudflare Time Travel/export limitations and database-version checks are recorded with official references.
 
 **Status:** DESIGN RECORDED; no restore, export, remote query, migration, or recovery rehearsal has been executed. Next: expand populated pre-migration fixtures for each relevant table rebuild/backfill and rehearse deterministic interruption/forward repair against disposable local D1. Hosted D1 concurrency and production Worker default-off inspection remain separate gates.
+
+
+## 2026-11-21 — Repository integration graph checkpoint
+
+The active repository has 79 branches and 58 open PRs, all draft. The current recorded PR dependency graph is acyclic and every PR head branch exists, but 33 PRs have recorded base SHAs that differ from the current head of the named base branch. Twenty-one branches have no open PR. These facts require a controlled per-chain reconciliation; they do not authorize mass merge, rebase, retarget, close, or branch deletion.
+
+Integration acceptance order:
+1. Refresh the exact head/base references and compare each stacked PR against its intended parent.
+2. Identify superseded branches and duplicate work by content comparison, not by branch name or age alone.
+3. Re-run exact-head CI after any base refresh/rebase.
+4. Integrate only the dependency-ready chain, preserving the active target branch as the validated integration baseline until an explicit owner-approved integration decision.
