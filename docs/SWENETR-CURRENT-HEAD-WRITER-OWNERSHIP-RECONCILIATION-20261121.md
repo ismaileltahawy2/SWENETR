@@ -790,3 +790,12 @@ The server-side precision producer was traced as well as the display consumers:
 - `createOrderReportingConversion` reads the fulfilled order's stored source `currency_minor_digits` and resolves target digits using `getCurrencyMinorDigits(snapshot.target_currency)`, then delegates to the immutable conversion writer. Thus the conversion source precision is the order snapshot; target precision is runtime ICU/Intl. The conversion record currently lacks independent source and target currency-definition release IDs. This is reporting/display conversion only; the database guard against settlement-purpose conversion remains in force.
 
 The future registry cutover must replace runtime precision resolution at the product writer and FX target boundary with purpose-scoped, owner-approved release resolution. Existing order precision remains immutable; historical rows with unknown release identity must not be retroactively assigned a release ID.
+
+
+## 36. Customer order-history currency consumer added to lineage
+
+A complete branch-tree route scan found another persisted-currency UI consumer omitted from the initial three-surface review: `src/routes/orders.tsx`. The customer workspace displays both unit price and order total using `formatMinorCurrency(order.unit_price_minor/order.total_minor, order.currency, order.currency_minor_digits)`; unknown precision renders an explicit unavailable label. Its server path is `getMyCustomerOrders` (first-primary authenticated customer session) → `listCustomerOrders` (ownership predicate `orders.customer_user_id = ?`, returns order currency/precision snapshots) → customer order cards. The query tests are `tests/customer-order-queries.test.ts`.
+
+The PDSE source map now indexes the customer order query, its test source and the rendered route. The P0-A currency read-display flow now includes API → query → UI → formatter-test lineage. This customer DTO also lacks `currency_definition_release_id`; the release-identity gap therefore applies to customer history as well. Query ownership and projection tests are mapped, but a rendered customer-route integration test is not established.
+
+The same route-tree scan found no additional route rendering FX conversion results. `src/routes/ai.tsx` formats numeric currency fields in stored AI task results using the accompanying currency/precision values, but this remains a separate generic task-result projection rather than a verified reporting-FX consumer; do not treat it as evidence that a conversion screen exists.
