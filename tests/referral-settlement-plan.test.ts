@@ -80,7 +80,8 @@ test("an exhausted horizontal cohort redirects only the transaction pool to Budg
     verifiedEligibleMerchantIds: [],
   });
 
-  expect(plan.merchantTreePaths).toHaveLength(0);
+  expect(plan.merchantTreePaths).toHaveLength(1);
+  expect(plan.merchantTreePaths[0]).toMatchObject({ merchantId: "seller-merchant", shareMinor: 20 });
   expect(plan.transactionRewards).toEqual([]);
   expect(plan.treeSurplusMinor).toBe(0);
   expect(plan.transactionSurplusMinor).toBe(20);
@@ -296,7 +297,7 @@ test("seller-side 20% fallback is split equally across active merchant ancestrie
       { merchantId: "merchant-b", rootToLeafUserIds: [] },
       { merchantId: "merchant-c", rootToLeafUserIds: ["c-root"] },
     ],
-    verifiedVerticalMerchantIds: ["merchant-a", "merchant-b"],
+    verifiedVerticalMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
   });
   expect(plan.merchantTreePaths.map((path) => [path.merchantId, path.shareMinor])).toEqual([
