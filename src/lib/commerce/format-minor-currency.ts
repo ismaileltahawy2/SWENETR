@@ -41,7 +41,7 @@ export function formatMinorCurrencyExact(
   minorDigits: number | null | undefined,
   locale = "ar-EG",
 ): string | null {
-  if (!/^(0|[1-9]\\d*)$/.test(amountMinorExact)) return null;
+  if (!/^(0|[1-9]\d*)$/.test(amountMinorExact)) return null;
   if (!Number.isInteger(minorDigits) || minorDigits! < 0 || minorDigits! > MAX_CURRENCY_MINOR_DIGITS) return null;
   if (!/^[A-Z]{3}$/.test(currency)) return null;
 
