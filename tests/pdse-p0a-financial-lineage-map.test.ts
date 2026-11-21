@@ -112,6 +112,7 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "P0A-CURRENCY-PRECISION-READ-DISPLAY",
     ]);
   });
 
@@ -148,7 +149,8 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
 
   test("rejects source line ranges beyond the pinned source file", () => {
     const tampered = structuredClone(map);
-    tampered.flows[0].nodes.find((node) => node.node_id === "storefront-api").line_end = 999999;
+    tampered.flows.find((flow) => flow.flow_id === "P0A-PUBLIC-STOREFRONT-PRICE")
+      .nodes.find((node) => node.node_id === "storefront-api").line_end = 999999;
     expect(verifyPdseP0AFinancialLineageMap(tampered, sourceMap)).toContain(
       "flow P0A-PUBLIC-STOREFRONT-PRICE node storefront-api line range exceeds its pinned source file",
     );
