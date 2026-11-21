@@ -85,3 +85,36 @@ Migration 0172 defines a restock epoch by **merchant + canonical_product_id** (w
 - Preserve the global three-hop maximum per chain, the exact parent-hop sequence, and append-only evidence. Epoch renewal permits a new chain only where the relevant merchant/canonical identity has a new durable epoch; it does not permit forks or reuse inside an unchanged epoch.
 
 This inventory is source-level evidence only. It does not prove a migration rebuild strategy is safe under the deployed D1 SQLite configuration. No schema or API code was changed.
+
+## Migration strategy assessment after full direct-FK review
+
+### Preferred path to prototype (not yet approved for production)
+
+A controlled in-place rebuild of `stockout_referral_routes` is the smallest conceptual change because all four existing direct dependents can retain the same route primary keys and table name. The rebuilt schema would replace the table-level `UNIQUE(original_product_id, attempt_no)` with an epoch-aware unique key and retain all existing columns, checks, status semantics, and IDs. The migration must recreate every route trigger and index, including the guards introduced by 0109, 0112/0113, 0115, 0117, 0166, 0173, and any later migration that replaces those triggers.
+
+This is only a prototype candidate. It is **not** safe to assume that a sequence such as create-copy-drop-rename works in D1 with foreign keys enabled or under the repository's migration transaction wrapper. Before adopting it, a migration-chain regression must prove that the existing child rows in `stockout_route_order_intents`, `stockout_route_fulfilled_evidence`, `stockout_route_legacy_hop_links`, and `stockout_horizontal_entitlements` still reference the recreated parent table, and that `PRAGMA foreign_key_check` returns no violations. The test must run the actual full migration chain with representative rows inserted before the rebuild, not merely an isolated toy schema.
+
+### Why a v2 sidecar is not the default
+
+A parallel v2 route ledger would avoid rebuilding the legacy parent, but it would also require parallel order-intent, fulfilled-evidence, notification linkage, and entitlement proof paths because current tables and settlement guards hard-reference the legacy route table. A partial sidecar would create two competing route authorities and could bypass the exact evidence chain enforced by 0174/0176/0178. It should be selected only if the D1 rebuild prototype fails and only with a complete v2 migration of every dependent evidence path plus explicit read compatibility for legacy rows.
+
+### Required prototype test matrix
+
+- Apply migrations through 0178 (and the latest repository migration) using the same migration runner used by the existing `tests/stockout-referral-routes-migration.test.ts`.
+- Seed legacy routes with attempt numbers 1–3, including NULL source epochs, and seed every direct child relation with valid FK-linked rows.
+- Run the candidate rebuild, then assert all original route IDs and child FK values are unchanged.
+- Run `PRAGMA foreign_key_check`; assert zero rows.
+- Assert all old append-only and no-replace protections still reject UPDATE, DELETE, and conflicting INSERT OR REPLACE.
+- Assert legacy rows remain non-renewable and no receiver epoch is fabricated.
+- Insert new epoch-aware routes with attempts 1–3 in a later source epoch; reject duplicate attempt within the same epoch.
+- Assert route status notifications and intent/fulfilled evidence still resolve by the original route ID.
+- Assert entitlement creation and settlement commit still require the exact route/hop/snapshot/fulfillment evidence and preserve the existing three-per-beneficiary-epoch cap.
+- Test failed migration atomicity: force a deliberate constraint failure and prove the pre-migration schema/data remain intact.
+
+### Additional issue found in current API
+
+The candidate query excludes any receiver merchant appearing in any historical route for the origin product, without filtering by source epoch. That is an application-level global exclusion independent of the database's global receiver guard. Both must be changed together; otherwise a database migration alone will not make a previously used receiver visible after a legitimate new epoch.
+
+### Implementation decision
+
+Do not implement the rebuild yet. The repository test file confirms an in-memory Bun SQLite migration harness with foreign keys enabled and sequential application of all migration files, but no test has yet proven the D1 migration transaction semantics or a parent-table rebuild with populated dependent FKs. The next concrete engineering action is a disposable migration prototype and full-chain regression, not a production migration or API switch.
