@@ -16,6 +16,9 @@ export type MerchantDashboardProduct = {
   fulfilled_sales: number;
   identity_verification_status: string | null;
   manufacturing_year: string | null;
+  latest_restock_epoch: number | null;
+  latest_restock_event_kind: string | null;
+  latest_restock_at: string | null;
 };
 
 export type MerchantOrderTimelineEvent = {
@@ -88,7 +91,16 @@ export async function getMerchantDashboardReadModel(
     db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_digits,p.stock,p.status,p.created_at,p.canonical_product_id,
         CASE WHEN p.canonical_product_id IS NOT NULL THEN (SELECT COUNT(*) FROM orders o WHERE o.merchant_id=p.owner_id AND o.canonical_product_id=p.canonical_product_id AND o.status='fulfilled') ELSE 0 END AS fulfilled_sales,
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
-        (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
+        (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year,
+        (SELECT r.restock_epoch FROM product_inventory_restock_events r
+         WHERE r.merchant_id=p.owner_id AND r.canonical_product_id IS p.canonical_product_id
+         ORDER BY r.rowid DESC LIMIT 1) AS latest_restock_epoch,
+        (SELECT r.event_kind FROM product_inventory_restock_events r
+         WHERE r.merchant_id=p.owner_id AND r.canonical_product_id IS p.canonical_product_id
+         ORDER BY r.rowid DESC LIMIT 1) AS latest_restock_event_kind,
+        (SELECT r.created_at FROM product_inventory_restock_events r
+         WHERE r.merchant_id=p.owner_id AND r.canonical_product_id IS p.canonical_product_id
+         ORDER BY r.rowid DESC LIMIT 1) AS latest_restock_at
         FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(merchantId).all<MerchantDashboardProduct>(),
     db.prepare(`SELECT
       orders.id,
