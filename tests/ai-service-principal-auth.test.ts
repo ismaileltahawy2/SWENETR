@@ -128,6 +128,21 @@ describe("AI service-principal bearer authentication", () => {
       .toEqual({ ok: false, reason: "invalid_credential" });
   });
 
+  test("rejects credential revocation evidence dated before credential creation", async () => {
+    sqlite = new Database(":memory:");
+    sqlite.exec("PRAGMA foreign_keys=ON");
+    sqlite.exec(readFileSync(new URL("../migrations/0186_ai_task_state_ledger.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../migrations/0210_ai_service_principal_delegation_foundation.sql", import.meta.url), "utf8"));
+    await seedPrincipal();
+    await seedCredential();
+    expect(() => sqlite.query(`INSERT INTO ai_service_credential_revocations
+      (revocation_id,credential_id,reason_code,actor_kind,actor_id,revoked_at)
+      VALUES ('credential-backdated-revocation','credential-finance','rotation','human','owner-1',?)`)
+      .run(BEFORE)).toThrow("credential revocation must not predate credential creation");
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_service_credential_revocations").get())
+      .toEqual({ count: 0 });
+  });
+
   test("rejects suspended service principals", async () => {
     sqlite = new Database(":memory:");
     sqlite.exec("PRAGMA foreign_keys=ON");
