@@ -1765,7 +1765,7 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added `getCanonicalIdentityReviewerRoster`, which exposes only the latest immutable grant/revoke event per reviewer account to the configured owner admin.
 - Linked the workspace from the AI task center and admin approval page.
 - Added `tests/admin-product-identity-review-route.test.ts` for route/API wiring, owner-only UI gates, no merge/financial action surface, idempotency-key retention and bounded evidence labeling.
-- Refreshed the server-export inventory from 46 to 47 declarations; current source blob: `93d6ce6b39da32efcdc7d4edbf0f5609f7acf26f`.
+- Refreshed the server-export inventory from 47 to 48 declarations; current source blob: `ae1f5db444dae53c3c1492215d76ced159b36071`.
 - Source files are committed; build, typecheck, tests, generated route tree, browser behavior and D1 integration are not yet verified on this exact source SHA.
 - No product merge, order reassignment, financial correction, reserve movement, payout or deployment was performed.
 
