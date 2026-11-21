@@ -1111,3 +1111,12 @@ No schema or application code was changed for this finding. Do not describe rest
 - Corrected the epoch model: migration 0172 defines epoch by merchant + canonical identity, not individual product listing. New receiver epoch must be captured at that same grain, and the next source hop must match the prior hop's receiver epoch.
 - Confirmed that table-level `UNIQUE(original_product_id, attempt_no)` requires a safe rebuild or compatibility redesign before epoch-scoped attempt numbers can work; additive indexes alone cannot solve it.
 - No schema/API changes. Migration strategy remains gated on preserving stable legacy route IDs and all FK targets. No D1 replay, typecheck, lint, build, browser acceptance, merge, or deployment.
+
+## 90. Stockout route parent-table rebuild assessment (2026-11-21)
+
+- Expanded the renewal design at commit `ab81f4be740f7b84766f88f73a390c8e0cda3140`.
+- Assessed the controlled rebuild of `stockout_referral_routes` as the smallest conceptual path because the four direct child relations can retain stable route IDs/table name if FK integrity is proven.
+- Rejected a partial v2 sidecar as the default: existing order-intent, fulfilled-evidence, notification, and entitlement/settlement proof paths hard-reference the legacy route ledger; a partial parallel path risks split authority and weakened proof.
+- Added a full-chain prototype matrix requiring pre-existing rows in every direct child, unchanged route IDs, `PRAGMA foreign_key_check`, append-only/no-replace regression, legacy NULL-epoch preservation, same-epoch duplicate rejection, cross-epoch renewal, and settlement-entitlement proof.
+- Found the candidate API has a second global receiver exclusion: it rejects a receiver appearing in any historical route for the origin product, regardless of source epoch. This must change together with the database guard.
+- Implementation remains blocked pending a disposable migration prototype that proves parent-table rebuild/FK behavior under the actual migration runner. No schema/API implementation, D1 replay, merge, or deployment.
