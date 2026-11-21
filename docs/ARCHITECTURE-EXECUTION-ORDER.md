@@ -1519,3 +1519,13 @@ Corrected the isolated test path only: `wrangler.http-rpc-test.jsonc` explicitly
 **Exact-head evidence:** CircleCI `ci/circleci: verify` passed on code/test commit `dcb21054e04b3e9510ea9794a444949667493f71` (Worker/D1 harness included by the active branch filter): https://app.circleci.com/workflow/888b608f-8406-4e4f-a306-21b6c3e8e0a1/job/06ade723-647c-40e9-afcf-804ded55d774. The subsequent documentation correction commit `8fd29c1f4d44e27162d9f2e14fc652cc2d5cbabe` also passed: https://app.circleci.com/workflow/cffc9445-ade3-43e3-974e-6c9a1b503542/job/cdb76896-85b6-45ca-bc50-605e1663dc00.
 
 **Disposition:** the test harness is now aligned and the exact-head CircleCI run is green. This verifies the configured isolated local Worker/D1 scenario and repository CI at those commits only. It does not change the rule that commission remains off until explicit launch, prove the deployed Worker binding value, authorize payment collection, or establish hosted/production D1 behavior. Continue Phase 1 by checking the latest exact head after each code change; do not switch on the production launch binding.
+
+### Phase 1 — identity registration boundary / referral-domain command extraction — 2026-11-21
+
+Moved `registerAccount` from the `commerce.functions.ts` compatibility façade into `identity.functions.ts`. Registration-code lookup and referral-edge statement construction now live in `src/lib/commerce/registration-referral-command.ts`; the identity handler owns IP throttling, email/password validation, user creation, initial session creation, and the single D1 batch.
+
+Preserved the original transaction boundary and SQL contract: user row, 30-day session, verified registration edge, and the fail-closed missing-edge guard are submitted in the same `db.batch`. Invalid/inactive referral codes still reject before account persistence. The commerce façade re-exports `registerAccount` for compatibility, so existing consumers need no import-path change.
+
+Added `tests/registration-referral-command.test.ts` covering no-code registration, invalid/inactive code rejection, verified-edge statement construction, and the atomic rollback guard. Exact code/test head `371082bd46e653ab9e7eea28a3211d43ba37e762` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/3766a633-f66b-4494-8ae1-077d4156b33e/job/8f033b12-cab7-46f7-bc5f-6f0a81be4cd3.
+
+**Disposition:** IDENTITY REGISTRATION EXTRACTION CODED / TARGETED REGRESSION INCLUDED / EXACT-HEAD CI SUCCESS. No referral policy, registration eligibility, role, rate-limit threshold, session lifetime, commission rule, database migration, or financial behavior was changed. Continue with the next identity-owned operation only after checking its authorization and atomicity boundary.
