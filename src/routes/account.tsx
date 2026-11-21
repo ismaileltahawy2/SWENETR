@@ -1,13 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  getAccount,
-  getMyDisplayCurrencyPreference,
-  getMyOrders,
-  getMyOrderDetails,
-  logoutAccount,
-  setMyDisplayCurrencyPreference,
-} from "@/lib/api/commerce.functions";
+import { getAccount, logoutAccount } from "@/lib/api/identity.functions";
+import { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "@/lib/api/fx-display.functions";
+import { getMyOrders, getMyOrderDetails } from "@/lib/api/customer-orders.functions";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { CUSTOMER_DISPLAY_CURRENCY_CODES, type CustomerDisplayCurrency } from "@/lib/commerce/customer-display-currency";
 
