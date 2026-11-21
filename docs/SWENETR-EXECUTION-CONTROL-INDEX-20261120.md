@@ -1234,3 +1234,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - The initial migration filename matcher was over-escaped and was corrected in commit `50d6ef93306a25ea111e930dddf422b8ca75505f`. The follow-up commit `8f85b547de74ccde47b54b5c89b5c82566070df7` clarified that this first pass is a schema/DDL round-trip with an empty graph; it is not the required populated evidence-preservation prototype.
 - Exact-head CircleCI status for `8f85b547de74ccde47b54b5c89b5c82566070df7`: pending at the time of this entry. Do not claim the test passed until CI reports success on this SHA.
 - Remaining gates: execute the test successfully; add linked populated route/chain/hop/order/allocation/snapshot/fulfillment/reward/entitlement fixtures; verify IDs and values survive the rebuild; exercise immutable evidence and fail-closed settlement guards. No production migration, API change, hosted D1 operation, merge, deployment, or financial operation was made.
+
+
+## 104. Rebuild prototype source correction (2026-11-21)
+
+- Re-inspected the exact source after the previous CI success and found that the explanatory comment and the `tableDdl` declaration had been accidentally written as one physical line containing literal `\\n` sequences. This commented out the declaration and means the prior CI success must not be treated as proof that the intended rebuild test body executed correctly.
+- Split the comment and declaration into actual source lines in commit `71a3885b3cf0adacf2168462060f018d336324c6`.
+- Exact-head CircleCI for `71a3885b3cf0adacf2168462060f018d336324c6` is pending at this entry. The corrected test remains unverified until this exact SHA completes successfully.
+- This correction does not add populated route/evidence fixtures. The prototype still covers an empty migration-created graph and schema/DDL round-tripping only. Do not claim populated data preservation, settlement-guard execution, or restock-epoch renewal acceptance.
