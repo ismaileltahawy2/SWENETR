@@ -803,3 +803,18 @@ Commits:
 - Execution-register reconciliation: `c82c0bd8e9ec4df25cc8f53b58174e1baed34e0b`.
 
 Documentation only. No runtime code, tests, schema, migrations, financial rules, UI behavior or role model changed. No merge, rebase, cherry-pick, deployment, production migration, AI dispatch, payout, reserve release or settlement was performed.
+
+
+## 66. Current server-export surface refresh — 2026-11-21
+
+A static scan of current documentation-branch source `src/lib/api/commerce.functions.ts` found 46 `createServerFn` exports in blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`, compared with the historical 38-export inventory tied to blob `2d787526d320582e9b404977b825fc8c76ab94d2`.
+
+Eight added exports were identified and classified in the refreshed actor-authorization and direct-SQL/delegated-write map addenda. Key finding: canonical-identity reviewer APIs exist in the server layer, but no route/component consumer was found in the inspected developer/dashboard routes. The reviewer journey is therefore backend-only in the inspected UI and remains open. `updateMerchantProduct` is the only one of the eight additions found imported by the inspected product routes.
+
+Commits:
+- Actor/authorization refresh: `00a92af1918f24e68c7e8f925ac622d8d1cc7d4c`.
+- Direct SQL/delegated-write refresh: `a7ae790401aba603f2d5b621596c5f001f6f0aa2`.
+- Core matrix current-source addendum: `b01434553fe2435793435249e8f79c80379cd717`.
+- Execution-register note: `b9adcf4b5f940d265607699e0edc482afb509362`.
+
+This is static inspection only. It does not prove route-tree reachability, all authorization predicates, helper/trigger SQL closure, tests run, D1 runtime behavior or reviewer UI acceptance. No runtime code, schema, financial behavior, reviewer grant, duplicate merge, UI exposure, deployment or release was performed.
