@@ -1713,3 +1713,13 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Strengthened the owner read-model contract test to require pagination and reject SQL `SUM(e.amount_minor)`. The helper separately tests grouping by currency/bucket/precision, exact totals beyond JS safe integer, and invalid values.
 - Exact HEAD `0a76fc7f86e300c5b6851e78e46f2c0d5a153e3a` passed CircleCI `ci/circleci: verify` at 2026-11-21T05:43:54Z.
 - No financial writes, settlement, payout, policy change, merge or deployment. PR #77 remains draft/open/unmerged.
+
+
+
+## 105. Populated route rebuild fixture now carries fulfilled allocation evidence — 2026-11-21
+
+- Extended the populated child-first route-graph rebuild test on branch `test/populated-stockout-rebuild-20261121` to include a fulfilled order, its immutable 250bp / `commission-rate-v2-250bp` allocation snapshot, legacy `stockout_route_fulfilled_evidence`, and `stockout_route_order_fulfillment_evidence`.
+- The existing row-snapshot/DDL-round-trip assertions now preserve and compare both fulfillment-evidence rows through the rebuild, in addition to the route, chain, hop, compatibility link, order intent, order snapshot and snapshot-hop evidence.
+- Exact code HEAD `e16e6006607c4f5dcbc6762d0e95830abdd4abd2` passed CircleCI `ci/circleci: verify` at 2026-11-21T17:17:43Z.
+- This remains a disposable SQLite migration-harness test. The fixture does not yet populate horizontal entitlements or transaction-referral reward rows, does not execute the complete settlement guard after rebuild, and does not prove hosted D1 migration-runner behavior. The production route-graph migration remains unauthorized and unimplemented.
+- No commission policy, production schema, ledger balance, payout, settlement, merge or deployment changed.
