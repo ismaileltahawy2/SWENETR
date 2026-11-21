@@ -65,6 +65,52 @@ test("merchant dashboard projection pages exact sales amounts and separates curr
     },
   });
 });
+
+test("merchant dashboard exact lifetime sales aggregation reads every 500-row page up to its captured ceiling", async () => {
+  const pageBindings: unknown[][] = [];
+  const rows = Array.from({ length: 501 }, (_, index) => ({
+    source_rowid: index + 1,
+    currency: "EGP",
+    currency_minor_digits: 2,
+    amount_minor_text: index === 500 ? "7" : "1",
+  }));
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async all<T>() {
+              if (sql.includes("CAST(total_minor AS TEXT)")) {
+                pageBindings.push(values);
+                const afterRowId = values[1] as number;
+                return {
+                  results: (afterRowId === 0 ? rows.slice(0, 500) : rows.slice(500)) as T[],
+                };
+              }
+              return { results: [] as T[] };
+            },
+            async first<T>() {
+              if (sql.includes("MAX(rowid)")) return { max_rowid: 501 } as T;
+              return { products: 0, orders: 0, pending: 0 } as T;
+            },
+          };
+        },
+      };
+    },
+  } as never;
+
+  const result = await getMerchantDashboardReadModel(db, "merchant-501");
+
+  expect(pageBindings).toEqual([
+    ["merchant-501", 0, 501, 500],
+    ["merchant-501", 500, 501, 500],
+  ]);
+  expect(result.stats.salesByCurrency).toEqual([
+    { currency: "EGP", currency_minor_digits: 2, salesMinorExact: "507", salesMinor: 507 },
+  ]);
+});
+
+
 test("merchant order timeline is scoped by merchant and order and excludes internal event types", async () => {
   let statement = "";
   let bound: unknown[] = [];
