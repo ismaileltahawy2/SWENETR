@@ -1585,3 +1585,11 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Remaining P0 work is explicit: complete semantic table/writer/read-model/trigger inventory; populated pre-registry migration-tail fixture; immutable registry tables and activation writer; tuple propagation through all financial descendants, FX/gold and TAHAWY; read-model and UI adoption; separate hosted D1 evidence.
 - Exact current HEAD `d35f32298400908f2933525a7c172ea2c6bb7884` reports CircleCI verify **success** at 2026-11-21T04:49:40Z. PR #77 remains draft/open/unmerged.
 - No production schema, currency seed, release activation, historical backfill, financial behavior, 2.5% commission logic, merge, deployment or public launch changed.
+
+
+## 60. Historical currency-definition resolver and lifecycle regression — 2026-11-21
+
+- Added `resolveHistoricalCurrencyDefinition` to the pure registry module. It resolves an exact persisted release/currency/purpose tuple using prior approval and prior purpose activation evidence; it does not consult the current active pointer.
+- Historical lookup deliberately continues to interpret records after release suspension, retirement, supersession or deactivation. New-write resolution remains fail-closed unless the latest purpose activation is active and references the latest approval event.
+- Added tests proving historical interpretation survives suspension/retirement/deactivation, while the active resolver rejects the same release for new writes; tests also reject missing approval or activation evidence.
+- No DB adapter, schema/migration, release seed, activation writer, production call site, backfill or currency enablement was added.
