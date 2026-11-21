@@ -1,3 +1,5 @@
+> **Current controlling commission policy — 2026-11-21:** The former 1% gross-sale rate is replaced by 2.5% for qualifying transactions after explicit SWENETR launch. Component split: 50% project / 20% registration-referral tree / 20% transaction referral / 10% Association. No qualifying sales/completed transactions have occurred and no commission has been collected; therefore no historical restatement, correction entry, reserve, receivable, buyer price difference, or project charge is due or authorized. Preserve the architecture and historical evidence; this is a rate-only policy replacement. The buyer-pays-separate-commission choice applies only after launch and must not create a pre-launch charge. Historical 1% entries below remain historical evidence, not active instructions.
+
 ## 2026-11-20 — Merchant order command input validation
 
 - [x] Bounded and trimmed the merchant order-status command's order identifier (`1..120` characters) before any status transition.
@@ -39,7 +41,7 @@
 
 ## Owner-approved pricing clarification — 2026-10-25
 
-> **Superseded rate notice — 2026-11-05:** The 1% rate and 50/40/10 distribution described in this historical section are retained only as dated decision/implementation history. They are not active policy and must not be used for new calculations, approvals, reserves, or tests. The current owner-approved policy is 2.5% of eligible gross sale value, borne separately by the buyer, with 50/20/20/10 distribution. Retroactive application is approved through append-only, auditable restatement entries; original orders, allocation snapshots, and historical ledger rows remain immutable. No live restatement or money movement is authorized by this documentation update.
+> **Superseded rate notice — 2026-11-21:** The 1% rate and 50/40/10 distribution described in this historical section are dated decision/implementation history only. The current owner-approved policy is 2.5% of eligible gross sale value with 50/20/20/10 distribution, activated only when SWENETR is explicitly launched and qualifying transactions begin. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement/correction is due. The earlier retroactive-restatement wording is withdrawn; do not create synthetic orders, buyer/project receivables, reserves, price differences, or backdated entitlements. The approved buyer-pays-separate-commission rule is dormant until launch and does not authorize a current charge.
 
 
 - [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
