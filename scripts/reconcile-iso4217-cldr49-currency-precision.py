@@ -40,8 +40,8 @@ def reconcile(iso: dict[str, Any], cldr: dict[str, Any]) -> dict[str, Any]:
     require_review_only(cldr, "CLDR 49")
 
     iso_rows = iso.get("currency_definitions")
-    cldr_rows = cldr.get("precision_entries")
-    default_digits = cldr.get("default_minor_digits")
+    cldr_rows = cldr.get("display_precision_entries")
+    default_digits = cldr.get("default_display_digits")
     if not isinstance(iso_rows, list) or not isinstance(cldr_rows, list):
         fail("missing normalized ISO currency definitions or CLDR precision entries")
     if type(default_digits) is not int or not 0 <= default_digits <= 4:
@@ -69,7 +69,7 @@ def reconcile(iso: dict[str, Any], cldr: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(row, dict):
             fail("CLDR precision entry must be an object")
         code = row.get("currency_code")
-        digits = row.get("minor_digits")
+        digits = row.get("display_digits")
         if not isinstance(code, str) or len(code) != 3 or not code.isascii() or not code.isalpha() or code != code.upper():
             fail(f"malformed CLDR currency code: {code!r}")
         if type(digits) is not int or not 0 <= digits <= 4:
@@ -80,7 +80,7 @@ def reconcile(iso: dict[str, Any], cldr: dict[str, Any]) -> dict[str, Any]:
 
     comparisons: list[dict[str, Any]] = []
     for code, row in sorted(iso_by_code.items()):
-        iso_digits = row.get("minor_digits")
+        iso_digits = row.get("display_digits")
         if type(iso_digits) is not int or not 0 <= iso_digits <= 4:
             fail(f"ISO precision for {code} is not a supported integer")
         explicit = code in cldr_by_code
