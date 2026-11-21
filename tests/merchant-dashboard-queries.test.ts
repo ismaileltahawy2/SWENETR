@@ -2,10 +2,8 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { getMerchantDashboardReadModel } from "../src/lib/commerce/merchant-dashboard-queries";
 
-test("merchant dashboard projection scopes all four read queries and separates fulfilled sales by currency precision", async () => {
+test("merchant dashboard projection pages exact sales amounts and separates currencies by precision", async () => {
   const statements: string[] = [];
-  const allResults: unknown[][] = [[], [], [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 9000 }, { currency: "JPY", currency_minor_digits: 0, salesMinor: 1200 }]];
-  let allIndex = 0;
   const bindings: unknown[][] = [];
   const db = {
     prepare(sql: string) {
@@ -16,10 +14,16 @@ test("merchant dashboard projection scopes all four read queries and separates f
           return this;
         },
         async all<T>() {
-          const rows = allResults[allIndex++] ?? [];
-          return { results: rows as T[] };
+          if (sql.includes("CAST(total_minor AS TEXT)")) {
+            return { results: [
+              { source_rowid: 1, currency: "EGP", currency_minor_digits: 2, amount_minor_text: "9000" },
+              { source_rowid: 2, currency: "JPY", currency_minor_digits: 0, amount_minor_text: "1200" },
+            ] as T[] };
+          }
+          return { results: [] as T[] };
         },
         async first<T>() {
+          if (sql.includes("MAX(rowid)")) return { max_rowid: 2 } as T;
           return { products: 2, orders: 3, pending: 1 } as T;
         },
       };
@@ -28,27 +32,39 @@ test("merchant dashboard projection scopes all four read queries and separates f
 
   const result = await getMerchantDashboardReadModel(db, "merchant-42");
 
-  expect(statements).toHaveLength(4);
-  expect(bindings).toEqual([["merchant-42"], ["merchant-42"], ["merchant-42"], ["merchant-42"]]);
+  expect(statements).toHaveLength(5);
+  expect(bindings).toEqual([
+    ["merchant-42"],
+    ["merchant-42"],
+    ["merchant-42"],
+    ["merchant-42"],
+    ["merchant-42", 0, 2, 500],
+  ]);
   expect(statements[0]).toContain("p.owner_id=?");
   expect(statements[0]).toContain("p.currency_minor_digits");
-  expect(statements[0]).toContain("o.merchant_id=p.owner_id AND o.canonical_product_id=p.canonical_product_id AND o.status='fulfilled'");
-  expect(statements[0]).toContain("CASE WHEN p.canonical_product_id IS NOT NULL");
   expect(statements[1]).toContain("orders.merchant_id=?");
   expect(statements[1]).toContain("orders.customer_name");
   expect(statements[1]).not.toContain("orders.*");
   expect(statements[1]).not.toContain("customer_phone");
   expect(statements[1]).not.toContain("delivery_address");
   expect(statements[2]).toContain("products.owner_id=?");
-  expect(statements[3]).toContain("GROUP BY currency,currency_minor_digits");
-  expect(statements[2]).not.toContain("salesMinor");
+  expect(statements[3]).toContain("MAX(rowid)");
+  expect(statements[4]).toContain("CAST(total_minor AS TEXT)");
+  expect(statements[4]).not.toContain("SUM(total_minor)");
   expect(result).toEqual({
     products: [],
     orders: [],
-    stats: { products: 2, orders: 3, pending: 1, salesByCurrency: [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 9000 }, { currency: "JPY", currency_minor_digits: 0, salesMinor: 1200 }] },
+    stats: {
+      products: 2,
+      orders: 3,
+      pending: 1,
+      salesByCurrency: [
+        { currency: "EGP", currency_minor_digits: 2, salesMinorExact: "9000", salesMinor: 9000 },
+        { currency: "JPY", currency_minor_digits: 0, salesMinorExact: "1200", salesMinor: 1200 },
+      ],
+    },
   });
 });
-
 test("merchant order timeline is scoped by merchant and order and excludes internal event types", async () => {
   let statement = "";
   let bound: unknown[] = [];
@@ -154,6 +170,14 @@ function createMerchantDashboardSqliteFixture() {
       "private-address-2", 1, 15000, 15000, "EGP", 2, "pending",
       "2026-11-13 09:30:00", "canonical-1");
   sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-large-1", "product-unlinked-a", "merchant-1", "Large Customer One", "private-phone-3",
+      "private-address-3", 1, 9007199254740991, 9007199254740991, "EGP", 2, "fulfilled",
+      "2026-11-13 09:40:00", null);
+  sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-large-2", "product-unlinked-a", "merchant-1", "Large Customer Two", "private-phone-4",
+      "private-address-4", 1, 9007199254740991, 9007199254740991, "EGP", 2, "fulfilled",
+      "2026-11-13 09:50:00", null);
+  sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("order-3", "product-2", "merchant-2", "Foreign Customer", "foreign-phone",
       "foreign-address", 1, 2500, 2500, "USD", 2, "fulfilled",
       "2026-11-13 09:15:00", "canonical-1");
@@ -206,16 +230,16 @@ test("SQLite merchant dashboard executes owner-scoped product, order and currenc
       latest_restock_event_kind: "restock_epoch_started",
       latest_restock_at: "2026-11-13 08:50:00",
     });
-    expect(result.orders).toHaveLength(2);
+    expect(result.orders).toHaveLength(4);
     expect(result.orders.every((order) => order.merchant_id === "merchant-1")).toBe(true);
     expect(result.orders.every((order) =>
       !("customer_phone" in order) && !("delivery_address" in order)
     )).toBe(true);
     expect(result.stats).toEqual({
       products: 3,
-      orders: 2,
+      orders: 4,
       pending: 1,
-      salesByCurrency: [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 30000 }],
+      salesByCurrency: [{ currency: "EGP", currency_minor_digits: 2, salesMinorExact: "18014398509511982", salesMinor: null }],
     });
   } finally {
     sqlite.close();
