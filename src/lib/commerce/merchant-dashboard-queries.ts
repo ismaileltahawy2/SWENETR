@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { CurrencyMinorTotalAccumulator, type CurrencyMinorSourceRow } from "./exact-minor-totals";
+import { CurrencyMinorTotalAccumulator } from "./exact-minor-totals";
 
 export type MerchantDashboardProduct = {
   id: string;
