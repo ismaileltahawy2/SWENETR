@@ -110,6 +110,16 @@ WHEN NEW.sequence<>COALESCE((
 ),0)
 BEGIN SELECT RAISE(ABORT, 'service principal status sequence must be contiguous'); END;
 
+CREATE TRIGGER IF NOT EXISTS trg_ai_service_principal_status_time_monotonic
+BEFORE INSERT ON ai_service_principal_status_events
+WHEN EXISTS (
+  SELECT 1 FROM ai_service_principal_status_events previous
+  WHERE previous.principal_id=NEW.principal_id
+    AND previous.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=NEW.principal_id)
+    AND julianday(NEW.occurred_at)<julianday(previous.occurred_at)
+)
+BEGIN SELECT RAISE(ABORT, 'service principal status timestamp must be monotonic'); END;
+
 CREATE TRIGGER IF NOT EXISTS trg_ai_service_principal_revoked_is_terminal
 BEFORE INSERT ON ai_service_principal_status_events
 WHEN EXISTS (
