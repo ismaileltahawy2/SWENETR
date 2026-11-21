@@ -1,6 +1,6 @@
 # Buyer-Paid 2.50% Commission — Order Snapshot Contract
 
-**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. CircleCI `ci/circleci: verify` passed for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`. A subsequent audit added explicit coverage for the separately guarded authenticated customer identity link. CircleCI `ci/circleci: verify` passed on that test commit `ab2a1b2affd327996e7c8470ab164221d64aa918`. CircleCI `ci/circleci: verify` passed on code/test head `961203f423a25b88378187e8716a1f79967512f6` and documentation head `99b04010c087560b7b3c14332b625cde1e33c73b`. Production D1 upgrade/concurrency and payment collection remain unverified. Production D1 upgrade/concurrency and payment collection remain unverified.  
+**Status:** Implemented in branch code as the prepared post-launch buyer-paid 2.5% order contract, including API, database guards, checkout display, and local Worker/D1 regression coverage. The project is not launched; no qualifying sales/completed transactions have occurred and no commission has been collected. This contract must not be treated as an active pre-launch charge. CircleCI `ci/circleci: verify` passed for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`. A subsequent audit added explicit coverage for the separately guarded authenticated customer identity link. CircleCI `ci/circleci: verify` passed on that test commit `ab2a1b2affd327996e7c8470ab164221d64aa918`. CircleCI `ci/circleci: verify` passed on code/test head `961203f423a25b88378187e8716a1f79967512f6` and documentation head `99b04010c087560b7b3c14332b625cde1e33c73b`. Production D1 upgrade/concurrency and payment collection remain unverified. Production D1 upgrade/concurrency and payment collection remain unverified.  
 **Scope:** Ordinary completed sales only. Auction policy remains separately gated.
 
 ## 1. Governing policy
@@ -81,7 +81,7 @@ The migration must:
 ## 7. Explicit non-goals and gates
 
 - No auction rate or auction payer/allocation is inferred here.
-- No historical buyer charge is created. The approved historical 1.00% → 2.50% adjustment remains a separate append-only restatement/reconciliation path that preserves original ledger rows.
+- No historical buyer charge or restatement is due. No qualifying historical sales/completed transactions exist. The 1.00% → 2.50% change is a forward launch-policy replacement only; preserve historical schema/records without creating correction entries, receivables, reserves, or backdated entitlements.
 - No real-money collection, payout, reserve release, FX, TAHAWY conversion, or production migration is authorized.
 - Do not integrate the separate PR #50/#51/#52 equal buyer/seller split unchanged; it conflicts with the buyer-pays decision.
 
@@ -94,7 +94,7 @@ The migration must:
 - Unsupported non-EGP order currencies fail closed until the currency precision registry is approved and propagated.
 - Added database migration regression coverage for valid, partial, invalid-payer, invalid-rate, incorrect-fee, incorrect-total, immutable, legacy-null, and unsupported-currency cases.
 - Exact working-branch head `241b1c3713a0b174442da1abda6a1f8e6949a89f` reports CircleCI `ci/circleci: verify = success`.
-- **Still not done:** real payment collection, payment-provider integration, production D1 migration, live concurrency acceptance, seller payout, historical financial restatement execution, auction fee implementation, or FX/currency-registry activation.
+- **Still not done:** project launch/public release, real payment collection, payment-provider integration, production D1 migration, live concurrency acceptance, seller payout, auction fee implementation, or FX/currency-registry activation. No historical financial restatement is required or authorized because there are no qualifying historical sales.
 
 
 ## Fulfillment binding implementation checkpoint — 2026-11-05
