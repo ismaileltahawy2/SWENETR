@@ -36,7 +36,7 @@ export function aggregateBudgetSurplusMinorTotals(
       && (!Number.isInteger(row.currency_minor_digits) || row.currency_minor_digits < 0 || row.currency_minor_digits > 4)) {
       throw new Error("Invalid Budget Surplus currency precision");
     }
-    if (!/^(0|[1-9]\d*)$/.test(row.amount_minor_text)) {
+    if (!/^[1-9]\d*$/.test(row.amount_minor_text)) {
       throw new Error("Invalid Budget Surplus minor-unit amount");
     }
 
