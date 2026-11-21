@@ -29,5 +29,12 @@ export async function acceptMerchantOrderAtomically(
   } catch {
     return null;
   }
-  return Boolean(results[0]?.meta?.changes);
+  if (results[0]?.meta?.changes) return true;
+
+  // A lost response may cause the same merchant to retry after acceptance
+  // committed. The persisted actor-bound event, not status alone, proves replay.
+  const replay = await db.prepare(
+    "SELECT 1 AS matched FROM orders o JOIN order_events e ON e.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='accepted' AND e.event_type='accepted' AND e.actor_user_id=? LIMIT 1",
+  ).bind(orderId, merchantId, merchantId).first<{ matched: number }>();
+  return Boolean(replay?.matched);
 }
