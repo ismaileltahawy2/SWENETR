@@ -215,7 +215,7 @@ describe("resolveActiveCurrencyDefinition", () => {
     });
     expect(() =>
       resolveActiveCurrencyDefinition(notApplicable, "commerce_transaction", "XAU"),
-    ).toThrow("not eligible");
+    ).toThrow("not an ordinary precision-bearing currency");
   });
 
   test("keeps zero-digit currencies distinct from missing precision", () => {
