@@ -603,3 +603,10 @@ Implemented on the isolated control branch:
 - It distinguishes an old source epoch from a renewed source epoch, confirms an active incoming chain blocks a parallel route independent of the receiver's next source epoch, and confirms a completed three-hop chain does not block future route creation.
 - CircleCI `ci/circleci: verify` passed for test commit `1608a7e9e511818b0238e7a42321c8da8eb9043f`.
 - This verifies the exact query fixture and repository CI at that SHA; it does not constitute a production migration or live inventory test.
+
+
+### Cross-workstream integration boundary — PR #78 — 2026-11-21
+- Compared the current execution branch with `feat/budget-surplus-linked-corrections-20261120`: the histories are diverged (current branch 374 commits ahead of the common base; PR #78 branch 130 commits ahead of that base and 374 behind current).
+- The workstreams overlap in `src/lib/api/commerce.functions.ts`, `src/routes/dashboard.tsx`, `src/routes/developer.tsx`, and execution documentation. PR #78 currently reports `mergeable=false`.
+- No rebase, cherry-pick, merge, conflict resolution, or branch rewrite was attempted. Its correction workflow remains separate and fail-closed; do not treat its changes as integrated into this branch.
+- Current branch CI passed for documentation commit `9c2754bd559a05f508c964343c80d6e8f8a2d2f5`. PR #77 remains an open draft.
