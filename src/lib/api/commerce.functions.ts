@@ -2636,11 +2636,11 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
           (id,original_product_id,original_merchant_id,receiving_product_id,
            receiving_merchant_id,canonical_product_id,manufacturing_year,
            confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-           attempt_no,idempotency_key,source_restock_epoch)
-         VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?)`,
+           attempt_no,idempotency_key,source_restock_epoch,receiving_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?,?)`,
       ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
         origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-        attemptNo,data.idempotencyKey,origin.source_restock_epoch),
+        attemptNo,data.idempotencyKey,origin.source_restock_epoch,receiver.receiving_restock_epoch),
       db.prepare(
         "INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id) VALUES (?,?,?)",
       ).bind(routeId,routeChainId,hopId),
