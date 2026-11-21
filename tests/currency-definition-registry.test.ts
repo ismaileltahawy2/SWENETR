@@ -389,6 +389,34 @@ describe("resolveActiveCurrencyDefinition", () => {
     ).toThrow("not an ordinary precision-bearing currency");
   });
 
+  test("rejects historical fund definitions even when a malformed snapshot marks them eligible", () => {
+    const fund = snapshot({
+      definitions: [{
+        releaseId: "release-2026-09",
+        currencyCode: "CLF",
+        numericCode: "990",
+        currencyName: "Unidad de Fomento",
+        minorDigits: 4,
+        classification: "fund",
+      }],
+      purposePolicies: [{
+        releaseId: "release-2026-09",
+        currencyCode: "CLF",
+        purpose: "commerce_transaction",
+        eligibility: "eligible",
+      }],
+    });
+
+    expect(() =>
+      resolveHistoricalCurrencyDefinition(
+        fund,
+        "release-2026-09",
+        "commerce_transaction",
+        "CLF",
+      ),
+    ).toThrow("not an ordinary precision-bearing currency");
+  });
+
   test("keeps zero-digit currencies distinct from missing precision", () => {
     const zeroDigit = snapshot({
       definitions: [{
