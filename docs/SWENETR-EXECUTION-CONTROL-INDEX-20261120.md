@@ -949,7 +949,7 @@ Added owner-admin reviewer roster readback from the latest immutable grant/revok
 - Follow-up adjudication UI: `789f6cf2fe2067236f7d6f564a7753bf85810973`.
 - Regression test additions: `d5fe2a6c5d2eab141124757434eb2ae7974fbf8f`, `02731eef14760d56af0cd2b7d939dd42515e0a9b`.
 
-The endpoint uses the same latest-event ordering as the active-reviewer view and returns at most 100 reviewer accounts. The current 47-export inventory is recorded in the authorization matrix. No authorization policy, historical evidence, product/order references or financial state was changed.
+The endpoint uses the same latest-event ordering as the active-reviewer view and returns at most 100 reviewer accounts. The then-current 47-export inventory was recorded in the authorization matrix and has since been superseded by the 48-export inventory. No authorization policy, historical evidence, product/order references or financial state was changed.
 
 
 ## 77. Reviewer roster read-model security regression strengthened — 2026-11-21
@@ -968,3 +968,20 @@ Extended the identity-review route test to assert that the reviewer roster endpo
 - caps the result at 100 reviewer accounts.
 
 The test regex boundaries were corrected in a follow-up test-only commit. Latest test commit: `4a3a2eb6fcda8b10c030dfc9f1d1fea06f98fcea`. This remains authored test coverage until exact-HEAD CI confirms it.
+
+
+## 79. Complete duplicate-case history read model and UI — 2026-11-21
+
+Added `getCanonicalProductIdentityDuplicateCaseHistory`, an owner/active-reviewer-only, case-scoped read model that returns the immutable candidate record plus adjudication and disposition histories in append order. Each history ledger is bounded to 100 rows and reports truncation explicitly. It returns no email, phone or address fields and performs no writes.
+
+Connected the endpoint to `/admin/product-identity-review` with a full-history panel showing the original submission, every adjudication and its reviewer/rationale, and every disposition linked to its adjudication. The UI explicitly labels the history as evidence only; it cannot merge identities or alter products, orders or balances.
+
+- History API commit: `91fec1e2d9a367c6d1934dad52d66aa91dc12c33`.
+- History UI commit: `20564ba7767643ad53bcc482aab3aa50059255d2`.
+- Regression test commit: `34a5615cf83860dd58e5f66cacf1f43fae7db05c`.
+- Updated 48-export inventory commit: `abdd81dbce21902a3fc875b34da845d9b1d5e68a`.
+- Updated decision index: `eb0acb946623b258979dd95af81f6cac20d77f74`.
+- Updated core gap matrix and historical reviewer-journey reconciliation: `dbdb912b21722a7cbb58ce03e993e22379bdea35`, `60a16ece9c64c26459e6f436b5c1829d7643bf06`.
+- Updated execution register: `2f51e3116877513134bac5be746157e6538c6aed`.
+
+These new source/test commits have not yet been verified by CircleCI on their exact HEAD. The previously successful route-containing SHA remains `2e93f358fcbb28628fc71363fda22912b6259979`; this newer history feature must not be described as CI-passed until its exact current PR #77 HEAD reports success.
