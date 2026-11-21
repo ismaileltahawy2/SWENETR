@@ -1338,3 +1338,8 @@ No schema or application code was changed for this finding. Do not describe rest
 - The harness also continues to verify the independent rate arithmetic and split triggers, so a present-but-stale admission trigger is not sufficient evidence.
 - Exact code/test SHA `624d641f21d5ea4a65a86c32bfca75269d16809b`: CircleCI `ci/circleci: verify` **success**, including the isolated clean local-D1 migration replay and schema smoke.
 - No historical ledger correction was executed; the read-only analyzer is not exposed as an API command and does not authorize financial action.
+
+
+## 16. Owner clarification — commission policy effective from launch (2026-11-21)
+
+The owner confirms that no sales or completed transactions have occurred. The approved **2.5% (250bp) of eligible gross sale value** is the sole current commission policy and becomes operational from SWENETR public launch, applying from the first transaction. The allocation remains **50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Association**. No historical 1% sale exists to correct; no buyer receivable, project liability, 1.5% difference, retroactive adjustment, reserve change, or collection is authorized or required. All active policy, product, checkout, allocation, reporting and future operational procedures must use 2.5% and the current split. Old 1% references may remain only where required to preserve dated historical decisions, immutable schema/migration compatibility, or explicit regression evidence; they must be clearly labeled historical/non-operative and must never be used for new calculations or new transactions.
