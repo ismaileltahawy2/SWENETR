@@ -332,9 +332,9 @@ function AdminProductIdentityReviewPage() {
                     <div><strong>آخر تحكيم:</strong> {selectedCase.latest_outcome ?? "لم يُحسم بعد"} {selectedCase.latest_rationale ? "— " + selectedCase.latest_rationale : ""}</div>
                     <div><strong>مسار المعالجة:</strong> {selectedCase.disposition ?? "لم يُسجل"}</div>
 
-                    {!selectedCase.latest_adjudication_id && (
+                    {(!selectedCase.latest_adjudication_id || Boolean(selectedCase.latest_disposition_id)) && (
                       <div style={{ display: "grid", gap: 10, borderTop: "1px solid currentColor", paddingTop: 12 }}>
-                        <h3>قرار المراجع المستقل</h3>
+                        <h3>{selectedCase.latest_adjudication_id ? "قرار تحكيم متابعة جديد" : "قرار المراجع المستقل"}</h3>
                         <label>النتيجة
                           <select value={outcome} onChange={(event) => { setOutcome(event.target.value as typeof outcome); setAdjudicationKey(null); }} style={fieldStyle}>
                             <option value="duplicate_confirmed">تكرار مؤكد</option>
