@@ -33,12 +33,20 @@ def document(*, version: str = "49", default_digits: str = "2", extra: dict | No
 
 
 class ClDR49CurrencyDataValidatorTests(unittest.TestCase):
-    def run_validator(self, raw: bytes, *, expected_sha: str | None = None) -> tuple[subprocess.CompletedProcess[str], dict | None]:
+    def run_validator(
+        self,
+        raw: bytes,
+        *,
+        expected_sha: str | None = None,
+        expected_blob_sha1: str | None = None,
+    ) -> tuple[subprocess.CompletedProcess[str], dict | None]:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "currencyData.json"
             manifest_path = Path(directory) / "manifest.json"
             source.write_bytes(raw)
             digest = expected_sha or hashlib.sha256(raw).hexdigest()
+            blob_header = f"blob {len(raw)}\\0".encode("ascii")
+            blob_sha1 = expected_blob_sha1 or hashlib.sha1(blob_header + raw).hexdigest()
             result = subprocess.run(
                 [
                     sys.executable,
@@ -48,6 +56,8 @@ class ClDR49CurrencyDataValidatorTests(unittest.TestCase):
                     digest,
                     "--expected-bytes",
                     str(len(raw)),
+                    "--expected-blob-sha1",
+                    blob_sha1,
                     "--manifest-output",
                     str(manifest_path),
                 ],
@@ -109,6 +119,32 @@ class ClDR49CurrencyDataValidatorTests(unittest.TestCase):
         result, _ = self.run_validator(raw, expected_sha="0" * 64)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("SHA-256 does not match", result.stderr)
+
+    def test_rejects_wrong_upstream_git_blob_fingerprint(self) -> None:
+        raw = json.dumps(document(), sort_keys=True).encode("utf-8")
+        result, _ = self.run_validator(raw, expected_blob_sha1="0" * 40)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Git blob SHA-1 does not match", result.stderr)
+
+    def test_validates_checked_in_upstream_artifact_with_pinned_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path = Path(directory) / "manifest.json"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(VALIDATOR),
+                    str(ROOT / "data" / "reference" / "cldr-49" / "currencyData.json"),
+                    "--manifest-output",
+                    str(manifest_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["source"]["artifact_git_blob_sha1"], "3f66e0733c578ddea370fdcd2829263f31b40dfc")
+            self.assertEqual(manifest["source"]["artifact_sha256"], "c187138fb1a91508056924caa7e11a63d4d579c2f34176949afa817f7ed63715")
 
     def test_rejects_duplicate_json_keys(self) -> None:
         raw = b'{"supplemental":{"version":{"_cldrVersion":"49","_unicodeVersion":"16.0.0"},"currencyData":{"fractions":{"DEFAULT":{"_digits":"2","_digits":"3","_rounding":"0"}},"region":{}}}}'
