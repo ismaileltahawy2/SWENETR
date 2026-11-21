@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
-import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
+import { formatMinorCurrency, formatMinorCurrencyExact } from "@/lib/commerce/format-minor-currency";
 import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -571,7 +571,7 @@ function DashboardPage() {
                     {data.stats.salesByCurrency.length > 0
                       ? data.stats.salesByCurrency.map((entry) => (
                           <span key={`${entry.currency}:${entry.currency_minor_digits ?? "unknown"}`} className="sw-dashboard-sales-total">
-                            {formatMinorCurrency(entry.salesMinor, entry.currency, entry.currency_minor_digits) ?? `قيمة غير معروضة — دقة ${entry.currency} غير محددة`}
+                            {formatMinorCurrencyExact(entry.salesMinorExact, entry.currency, entry.currency_minor_digits) ?? `قيمة غير معروضة — دقة ${entry.currency} غير محددة`}
                           </span>
                         ))
                       : "لا توجد مبيعات مكتملة"}
