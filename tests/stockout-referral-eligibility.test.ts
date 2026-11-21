@@ -469,7 +469,7 @@ test("the three-route limit is counted within the current restock epoch, not acr
 });
 
 
-test("a historical route chain does not permanently block a new source restock epoch", () => {
+test("a prior source chain blocks only its current restock epoch, while an active incoming chain remains continuable", () => {
   const source = readFileSync(
     new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
     "utf8",
@@ -481,11 +481,12 @@ test("a historical route chain does not permanently block a new source restock e
   const lineageEnd = endpoint.indexOf("if (existingLineage)", lineageStart);
   const lineageGuard = endpoint.slice(lineageStart, lineageEnd);
 
-  expect(lineageGuard).toContain("h.source_product_id=?");
-  expect(lineageGuard).toContain("h.source_restock_epoch=?");
-  expect(lineageGuard).not.toContain("ch.root_product_id=?");
-  expect(lineageGuard).not.toContain("h.receiving_product_id=?");
+  expect(lineageGuard).toContain("source_hop.source_product_id=?");
+  expect(lineageGuard).toContain("source_hop.source_restock_epoch=?");
+  expect(lineageGuard).toContain("active_hop.chain_id=ch.id) < 3");
+  expect(lineageGuard).toContain("last_hop.receiving_product_id");
   expect(lineageGuard).toContain(
-    ".bind(origin.id,origin.source_restock_epoch)",
+    ".bind(origin.id,origin.source_restock_epoch,origin.id)",
   );
+  expect(lineageGuard).not.toContain("ch.root_product_id=?");
 });
