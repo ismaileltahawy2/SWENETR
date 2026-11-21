@@ -1013,3 +1013,14 @@ Regression coverage was added to the existing SQLite-backed `tests/merchant-dash
 - Removed redundant static-only test after folding coverage into the existing SQLite suite: `b087b939f4fc8eded418b96e1ee161e31900f5cb`.
 
 At the time of this entry, CircleCI verification for the latest PR #77 HEAD is pending. No schema migration or write-path behavior was changed; this is a read-model/UI projection of existing append-only restock evidence. Hosted D1 and browser acceptance remain separate.
+
+
+## 82. Isolate restock history for listings without canonical identity — 2026-11-21
+
+A focused review of section 81 found a null-identity grouping defect: SQL `IS p.canonical_product_id` treats every unlinked listing owned by the same merchant as one null-key group. That could expose one unlinked listing's restock epoch on another listing. Corrected all three dashboard projections so verified/canonical listings share history by merchant + canonical identity, while listings without a canonical identity read only their own `product_id` event history.
+
+Expanded the existing SQLite dashboard regression fixture with two unlinked listings and distinct restock events (epochs 1 and 4), asserting each listing receives only its own event. The test also asserts the dashboard product count includes both active unlinked listings. No schema or mutation behavior changed.
+
+- Query isolation fix: `be0a9da04c35e0d7d67b2c3d3c8148be27ca1f41`.
+- SQLite regression: `57fc55363a0a748745c6b75906bb204e58a587fe`, with stats expectation correction in `fa3ac874b8b27d4bb7ae1e8fe4bc70f71db008fa`.
+- Exact latest PR #77 HEAD CI status must be recorded only after CircleCI returns a terminal result. No merge, deploy, or hosted D1/browser acceptance is implied.
