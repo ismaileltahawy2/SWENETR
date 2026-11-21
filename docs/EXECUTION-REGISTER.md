@@ -1888,3 +1888,10 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Extended local D1 schema smoke checks for source and receiver epoch guards and four dependent route-parent foreign keys.
 - Exact code/test SHA `8cda9a02dbf7a1be32e47d9fb27f47a1d0b874a0`: CircleCI `ci/circleci: verify` **success**, including full Bun tests and local D1 replay/smoke.
 - Hosted D1, production migration, merge and deployment remain unperformed.
+
+
+### Retire obsolete 1% commission calculators — 2026-11-21
+- Removed the deprecated 100bp / 50-40-10 commission function and the deprecated 1% TAHAWY function/constants from operational calculation modules.
+- Replaced the legacy calculator assertions with current 250bp / 50-20-20-10 tests and source guards against reintroduction.
+- Exact code/test SHA `d5a595dc8de5c28636350b6938d1ef5794d79533`: CircleCI `ci/circleci: verify` **success**.
+- Historical 1% allocation rows remain unchanged as source evidence. The retroactive analyzer remains read-only; no historical buyer liability, reward, reserve, or surplus ledger adjustment was posted. A separate correction workflow is still open.
