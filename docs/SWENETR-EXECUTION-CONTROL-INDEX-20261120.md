@@ -563,3 +563,15 @@ Implemented on the isolated control branch:
 - Ran a bounded in-memory SQLite query smoke test: the merchant-scoped row returned the required order fields and did not include customer phone/address; a mismatched merchant row was excluded by the join.
 
 **Verification boundary:** the isolated SQLite query smoke test passed. Bun tests, typecheck, lint, build, D1 runtime and browser acceptance have NOT yet been executed for this change. The preceding code-only commit for the TAHAWY role guard had a successful exact-SHA CircleCI check; that result does not cover this later dashboard change. No customer data was changed, copied or disclosed. No production data or deployment was touched.
+
+
+## 50. Stockout referral ceiling resets after verified restock — 2026-11-21
+
+A lifecycle mismatch was found in `createStockoutReferral`: the maximum of three routes was counted across every historical route for the original product. That permanently blocked further referrals after the first three, even when the source merchant restocked and became eligible again under the approved rule.
+
+Implemented on the isolated control branch:
+- Scoped the route-count query to both `original_product_id` and the current `source_restock_epoch`.
+- Preserved prior route rows and their audit evidence; no historical route is rewritten or deleted.
+- Added a regression contract test proving the count uses the current restock epoch and binds the source epoch read from the primary session.
+
+**Verification boundary:** code and regression test are committed; Bun tests and full CI for these latest commits have not yet been confirmed. No stock, order, route, commission, reward or wallet data was changed. This enables a fresh three-route window only when the existing restock-epoch mechanism advances; it does not weaken the three-prior-sales, exact-identity, in-stock receiver or three-route-per-epoch requirements.
