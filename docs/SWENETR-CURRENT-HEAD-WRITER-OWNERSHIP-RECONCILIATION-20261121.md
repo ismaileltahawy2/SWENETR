@@ -314,3 +314,47 @@ The current-head FX writer and tests were rechecked as part of the ownership rev
 - These tests were not executed in this review. The source shows strong immutability/idempotency boundaries, but does not close the missing `currency_release_id` lineage from product/order to allocation, reward, reserve, FX and TAHAWY/read-model rows.
 
 **Decision boundary:** keep this FX writer reporting/comparison-only. Do not enable settlement conversion, do not infer release identity from ISO currency code or minor digits, and do not replace runtime target precision until immutable release storage, activation authorization/writer, and end-to-end lineage propagation are implemented and verified together.
+
+
+## 15. Current-head migration inventory refresh and effective-trigger history
+
+A fresh GitHub directory listing at this branch head returned **241 SQL migration files** in `migrations/`. This supersedes the older 213-file count recorded in the 2026-11-14 source-reconciliation snapshot for purposes of current directory inventory. The 241 count is a file-list count, not proof that all 241 migrations have been applied to any deployed database.
+
+A targeted second/third migration-body scan reviewed the order-state, early commission/Association immutability, stockout route, referral reserve, settlement snapshot, route-chain, and append-only families. It identified multiple generations of trigger replacement rather than one static trigger set.
+
+### Replacement history directly confirmed
+
+| Trigger family | Migration history | Reconciliation implication |
+|---|---|---|
+| `trg_order_status_transition_guard` | `0010_order_state_machine.sql` | Order state transition guard is an explicit lifecycle boundary. |
+| `trg_association_pool_rewards_financial_facts_immutable` and `trg_association_pool_rewards_no_delete` | `0031_association_reward_ledger_immutable.sql` | Association ledger facts are protected from mutation/deletion. |
+| `trg_association_reward_pool_cap`, `trg_association_reserve_pool_cap` | `0032_association_pool_conservation.sql` | Association pool and reserve caps are separate insert-side constraints. |
+| `trg_referral_tree_reward_aggregate_share_cap_insert`, `trg_transaction_referral_reward_aggregate_share_cap_insert`, update variants | created in `0103_referral_rewards_share_pool_conservation.sql`; dropped/replaced in `0123_referral_reserve_net_pool_conservation.sql` | Earlier caps were replaced by net-pool conservation/reclassification guards. Do not count both generations as simultaneously effective. |
+| `trg_budget_surplus_referral_cap` | created in `0104_budget_surplus_referral_share_conservation.sql`; dropped/replaced in `0123_referral_reserve_net_pool_conservation.sql` | Surplus cap semantics must be read from the later migration. |
+| `trg_stockout_notification_identity_immutable`, `trg_stockout_notification_no_delete` | created in `0118_stockout_notifications_are_append_only.sql`; dropped/recreated in `0119_scope_notification_audit_guards.sql` | The effective trigger definition is the scoped 0119 version, not the original 0118 definition. |
+| `trg_referral_tree_reward_identity_immutable`, `trg_transaction_referral_reward_identity_immutable` | created in `0131_referral_reward_attribution_immutable.sql`; dropped/recreated in `0132_referral_reward_attribution_immutable_after_settlement.sql` | Attribution immutability changed to account for post-settlement state. |
+| `trg_commission_referral_settlement_attribution_snapshot_valid` | created in `0136_referral_settlement_attribution_snapshot_json_contract.sql`; dropped/recreated in `0137_referral_settlement_role_evidence_snapshot_v2.sql`, then again in `0139_referral_settlement_ancestry_snapshot_evidence_guard.sql` | Current validation incorporates the later role and ancestry evidence contract. |
+| `trg_commission_referral_settlement_seller_ancestry_snapshot_valid` | created in `0144_referral_settlement_seller_ancestry_snapshot_guard.sql`; dropped/recreated in `0145_referral_settlement_multi_merchant_ancestry_guard.sql` | Multi-merchant ancestry supersedes the earlier single-seller snapshot form. |
+| Route final-attempt hide triggers | `0146_stockout_route_chains_and_order_snapshots.sql` drops and recreates `trg_stockout_route_hide_requires_final_notified_attempt` and `trg_stockout_final_route_hides_origin_product` after introducing route chains/snapshots | Route-chain evidence changes the final-route visibility guard contract. |
+
+### Additional effective families identified
+
+- Order and product ownership: `0010`, `0011`, `0013`.
+- Reserve lifecycle/reversal/identity: `0014`–`0017`, `0029`, `0033`, `0036`.
+- Currency conversion identity/rate snapshots: `0018`–`0027`.
+- Allocation and Association immutability/conservation: `0030`–`0039`.
+- Stockout notification, route sequence, identity, year/fulfilled-sales, final attempt and order evidence: `0108`–`0120`.
+- Referral settlement idempotency, attribution/role/ancestry snapshots, beneficiary cohorts and audit commit: `0134`–`0145`.
+- Route chains, hops, order snapshots and fulfillment evidence: `0146`–`0147`.
+
+### Limits of this inventory
+
+- This pass did **not** fetch and replay every one of the 241 migration bodies in a single exhaustive migration-order interpreter.
+- It did not establish the production-applied migration ledger or prove deployed database state.
+- SQL regex landmarks are useful for locating CREATE/DROP statements but are not a substitute for parsing SQLite trigger bodies and their full DML side effects.
+- Duplicate numeric prefixes are present (e.g. 0116, 0117, 0118, 0119, 0122, 0123, 0221 and 0222). The repository's authoritative migration runner ordering must be inspected before inferring chronological effective state from lexical filenames.
+- Therefore, this is a **current-head inventory refresh plus verified replacement samples**, not yet a closed effective-trigger register.
+
+## 16. Next bounded review
+
+Continue with the financial migration families after 0147, then the 016x–017x no-replace/restock/entitlement guards, and finally the 020x–0235 AI/canonical-identity/product-creation families. For each migration, record exact file identity, CREATE/DROP/rebuild operations, trigger body read/write tables, initiating command, test source, and whether the invariant is covered by an executed current-head CI run. Keep production-application status explicitly unknown unless the migration ledger is available.
