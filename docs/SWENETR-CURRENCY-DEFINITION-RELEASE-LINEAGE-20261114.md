@@ -111,3 +111,18 @@ Static inspection of current source and migrations only. Migrations 0181–0184 
 ## 8. Read-model consumer audit addendum — 2026-11-14
 
 The focused consumer audit is recorded in `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-LINEAGE-AUDIT-20261114.md`. It confirms that the merchant dashboard currently groups fulfilled sales by `(currency, currency_minor_digits)` without a release identity; this becomes a merge risk once multiple releases with the same code/exponent exist. The generic `money-amount.ts` tuple validator is explicitly not imported by production paths, so its correct semantics do not establish production adoption. Budget Surplus entries inherit currency through allocation FK and are protected by immutable/no-delete and pool-conservation guards, but the checked-in guards compare currency code only and do not yet prove release lineage. Owner-only access is a separate authorization gate. No runtime or schema changes; tests not run.
+
+
+## 9. Owner-authorized source artifact and current implementation boundary — 2026-11-21
+
+The project owner explicitly authorized repository inclusion and commercial use of the supplied List One XML within SWENETR and accepted legal responsibility for that instruction. The raw artifact is committed at `data/reference/iso-4217/list-one.xml`; its exact bytes, SHA-256, Git blob identity, embedded publication date and owner statement are documented in `data/reference/iso-4217/README.md`. This supersedes the earlier no-vendoring/legal-clarification gate as a project instruction. It is not an independent legal opinion or a claim that SIX issued SWENETR a separate licence.
+
+An offline structural validator is implemented at `scripts/validate-iso4217-list-one.py` and is wired into CircleCI's verify job with the artifact SHA-256 and publication date pinned. It rejects malformed or unexpected XML structure, DTD/entity declarations, conflicting repeated currency definitions, conflicting numeric-code mappings, invalid precision syntax and an unexpected EGP definition. It reports 155 distinct ordinary-currency candidates for review from 178 distinct codes; this is not a production allowlist. The validator writes no database state.
+
+### Revised gate state
+
+- **Closed:** owner direction to include the source file; exact byte-preserving repository inclusion; checksum identity; offline parser/structural validator implementation; CircleCI wiring (execution result remains pending until exact-head status reports success).
+- **Still open:** deterministic normalized import output and review classification; immutable release schema and append-only activation-event contract; complete schema/writer/reader dependency review; migration compatibility on populated historical databases; full tuple propagation; read-model/export/UI adoption; distinct-release replay/grouping tests; explicit owner approval of a concrete release ID and operational purpose.
+- **Unchanged:** current product creation remains EGP-only; existing EGP/2 snapshots remain unchanged; 0183/0184 exponent snapshots remain in force; no historical backfill, registry seed, currency enablement, FX settlement, TAHAWY cash settlement, payout or money movement has occurred.
+
+The next implementation must be additive and narrow. Do not change the existing order lifecycle, commission allocation, stock compare-and-swap, idempotency, ledger conservation, terminal-state guards or historical snapshots. A release merely being parsed or imported is never active; the active release must be selected by a separate owner-authorized, purpose-scoped event.
