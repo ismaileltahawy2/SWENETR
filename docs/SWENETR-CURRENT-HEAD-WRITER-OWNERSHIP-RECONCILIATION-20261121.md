@@ -100,3 +100,30 @@ The current migration directory includes distinct families for:
 ## 7. Explicit non-authorization
 
 This addendum authorizes no schema migration, table ownership transfer, trigger change, data backfill, writer extraction, API/route change, commission adjustment, settlement/payout, currency activation, AI dispatch, merge, deployment or public release. PR #77 remains Draft and unmerged.
+
+
+## 8. Trigger-side-effect spot check — current-head migration bodies
+
+The following migration bodies were directly fetched and scanned for DDL/DML landmarks in this pass. This is a targeted trigger review, not a complete trigger closure.
+
+| Full migration filename | Tables / trigger family | Side effect or invariant visible in the fetched body | Owning logical context(s) |
+|---|---|---|---|
+| `0172_product_inventory_restock_events.sql` | `product_inventory_restock_events`; validation, apply, immutable/no-delete triggers | AFTER INSERT applies the recorded resulting stock to `products`; the event row is guarded and append-only. This is a cross-table Inventory event → product quantity effect. | Inventory & Availability; Product & Catalog |
+| `0173_stockout_route_restock_epoch_snapshot.sql` | `stockout_route_hops`, `stockout_referral_routes`, legacy-hop link | Insert guards bind route evidence to the source merchant/product's restock epoch. | Route & Fulfillment; Inventory & Availability |
+| `0174_stockout_horizontal_entitlement_epoch_cap.sql` | `stockout_horizontal_entitlements`, `transaction_referral_rewards` | Reward insert can create the matching entitlement record; cap and immutable/no-delete controls are separate triggers. This is a financial-attribution evidence insert causing a route-eligibility ledger side effect. | Attribution & Commission; Route & Fulfillment |
+| `0183_tahawy_source_currency_precision_snapshot.sql` | Association pool, Association TAHAWY, referral-tree reward rows | Precision snapshot fields are protected against later update; this migration does not add currency release identity. | TAHAWY & Association; Attribution & Commission |
+| `0184_product_order_currency_precision_snapshot.sql` | `products`, `orders` | Existing product/order rows are backfilled; insert guards validate precision and order/product consistency; precision and currency/product snapshot fields are immutable. No currency-definition release ID is introduced. | Product & Catalog; Order Management; Pricing & Currency |
+| `0151_commission_rate_250bp_versioned.sql` | `commission_allocations` | Allocation rate/version snapshot must match the versioned fee and is immutable. This is a policy-evidence guard, not a new commission computation path. | Attribution & Commission |
+| `0122_referral_reserve_reclassification_ledger.sql` | Settlement header and reserve reclassification rows | Validates reserve reclassification source/destination and guards the preparing→committed transition against required settlement evidence; settlement facts are immutable and no-delete. | Financial Ledger & Settlement; Attribution & Commission |
+| `0146_stockout_route_chains_and_order_snapshots.sql` | Route chain/hop/link, order snapshots, snapshot hops, fulfillment evidence | Insert guards validate route chain and order snapshot linkage; route/fulfillment evidence is append-only. Final route status can hide the origin product through a trigger side effect. | Route & Fulfillment; Order Management; Product & Catalog |
+| `0211_canonical_product_identity_lifecycle_guards.sql` | `canonical_product_identities` | Core specification fields are immutable after identity creation; referenced canonical identities cannot be deleted. | Product & Catalog |
+
+### Trigger-ownership consequences
+
+1. A table's application writer is not necessarily its only physical state mutator. The restock event table's insert trigger changes `products.stock`; route status changes can hide a product; transaction-referral reward insertion can create a horizontal entitlement.
+2. These cross-table trigger effects must be included in the command's transaction and recovery contract. They cannot be discovered by scanning application DML alone.
+3. Currency precision immutability and currency-definition lineage are different controls. Migrations 0183/0184 protect digits/snapshot fields but do not pin an immutable currency release ID.
+4. The 250bp rate snapshot guard preserves policy evidence. It does not authorize changing the user's current commission policy, and no commission policy or ledger was modified by this pass.
+5. The current-head migration filenames contain duplicate numeric prefixes; migration references must always use the full filename.
+
+**Remaining closure:** enumerate every trigger definition/replacement/drop across all migration files, then map each trigger's read/write tables and effects to its initiating command and tests. The nine files above are a deliberate high-risk sample, not a claim that other trigger families are absent.
