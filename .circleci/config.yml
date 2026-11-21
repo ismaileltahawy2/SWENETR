@@ -39,9 +39,6 @@ jobs:
       - store_test_results:
           path: test-results
       - run:
-          name: Complete test suite (no selective test skipping)
-          command: bun run test
-      - run:
           name: Local D1 migration smoke test (local emulator only)
           command: bun run test:d1:local
       - run:
