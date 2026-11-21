@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-07  
 **Branch:** `fix/commission-reserve-terminal-states`  
-**Status:** Owner policy clarified; pure evaluator and tests exist; persistence and Worker integration not implemented.
+**Status:** Owner policy approved; stockout episode/restock persistence and fulfillment-time eligibility decisions are implemented on the active branch. V2 held-reward integration is verified locally; V3 remains opt-in/unactivated, and hosted D1 concurrency plus full V3 financial acceptance remain open.
 
 ## Controlling owner policy
 
@@ -93,11 +93,14 @@ Sales and eligibility are scoped to the exact canonical product, not the product
 
 ## Current implementation evidence
 
-- Pure evaluator: `src/lib/commerce/horizontal-referral-eligibility.ts`.
-- Boundary tests: `tests/stockout-referral-eligibility.test.ts`.
-- Exact-head CircleCI verify passed for implementation commit `640dfcc4da89af56c422236d7a87580159c221f2`.
-- The evaluator is not wired into the active horizontal attribution or settlement writer.
-- No restock API, inventory event ledger, stockout episode ledger, or post-stockout entitlement ledger exists in the inspected active API/schema.
+- Pure policy evaluator and ordered beneficiary resolver: `src/lib/commerce/horizontal-referral-eligibility.ts`; tests: `tests/horizontal-referral-eligibility.test.ts`.
+- Migration `0162_merchant_product_stockout_episodes_and_restock_events.sql` creates append-only `merchant_product_restock_events` and merchant/canonical-product `merchant_product_stockout_episodes`. It opens episodes only when aggregate stock reaches zero, closes them only on explicit restock/new-listing stock evidence, and distinguishes cancellation restoration from replenishment.
+- Authenticated restock API: `src/lib/api/inventory.functions.ts` (`restockMerchantProduct`), with ownership checks, safe integer bounds, idempotency, atomic stock/event writes, and exact replay reconciliation.
+- Migrations 0163/0164 add the per-order/per-merchant horizontal eligibility decision ledger, immutable allocation snapshots, and database guards over order, allocation, route-hop, verified identity, prior sales, aggregate stock, active episode, count-before and entitlement sequence.
+- Fulfillment persists one decision for each verified prior merchant in the journey, excluding the final executor. V2 held-reward materialization consumes the persisted eligible set; the V3 path remains opt-in and is not the active default settlement path.
+- Migration/Worker RPC tests cover aggregate stock depletion, cancellation restoration, explicit restock, episode reset, immutable evidence, replay, three entitlement slots, fourth-attempt rejection, and multi-hop per-merchant eligibility.
+- Exact local Worker/D1 RPC verification passed on code/test head `6f55e9632cf6ba25ae07a0b8867bdb192b02d187`; later exact-head checkpoints are recorded in this document and the execution register.
+- **Remaining gates:** hosted D1 concurrent-writer/isolation tests, independent financial/legal review, and complete V3 vertical-merchant / vertical-customer / horizontal mechanism-ledger and reserve acceptance. No payout, reserve release, production migration, or deployment is authorized.
 
 
 ## Clarification — cancellation restoration after allowance exhaustion
