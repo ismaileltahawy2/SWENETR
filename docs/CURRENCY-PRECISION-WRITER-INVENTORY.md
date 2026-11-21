@@ -3381,3 +3381,8 @@ Scope limitation: this is a targeted fixture for migrations 0183/0184, not yet a
 ### Commission-policy non-interference regression — 2026-11-21
 
 The populated 0183/0184 fixture now asserts that an existing commission allocation's basis, amount, 250bp rate, rate version `commission-rate-v2-250bp`, split version `commission-split-v2-50-20-20-10` and status are unchanged by currency precision migrations. Exact commit `2ad511da4734f26ab74326d0bc072b5a9e844738` passed CircleCI at 2026-11-21T05:08:53Z. This is a regression guard only; the active commission logic itself was not modified.
+
+
+### Expanded precision migration non-interference fixture — 2026-11-21
+
+The populated 0183/0184 migration fixture now additionally includes existing `exchange_rate_snapshots`, `currency_conversions`, and `tahawy_aggregation_book_entries` records. It asserts exact row preservation for both FX currency legs, both precision exponents, the source rate snapshot, conversion rule, and TAHAWY source amount/currency/exponent. Together with the earlier assertions, this protects product/order price snapshots, Association/Referral reward rows, TAHAWY source claims, and the active 250bp commission allocation from unrelated precision migration changes. Exact commit `11cd672fcfb8938cc678988d9c3b6b39b7ed4df2` passed CircleCI at 2026-11-21T05:11:45Z.
