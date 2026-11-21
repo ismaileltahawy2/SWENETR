@@ -516,6 +516,39 @@ describe("resolveActiveCurrencyDefinition", () => {
     ).toThrow("numeric code maps to multiple currencies");
   });
 
+  test("keeps release and activation event sequence domains independent", () => {
+    const independentlySequenced = snapshot({
+      releaseEvents: [
+        { sequence: 900, releaseId: "release-2026-09", eventType: "review_approved" },
+      ],
+      activationEvents: [
+        {
+          sequence: 2,
+          purpose: "commerce_transaction",
+          releaseId: "release-2026-09",
+          action: "activate",
+          approvalEventSequence: 900,
+        },
+      ],
+    });
+
+    expect(
+      resolveActiveCurrencyDefinition(
+        independentlySequenced,
+        "commerce_transaction",
+        "EGP",
+      ).definitionReleaseId,
+    ).toBe("release-2026-09");
+    expect(
+      resolveHistoricalCurrencyDefinition(
+        independentlySequenced,
+        "release-2026-09",
+        "commerce_transaction",
+        "EGP",
+      ).minorDigits,
+    ).toBe(2);
+  });
+
   test("does not invoke caller getters while reading the snapshot", () => {
     let getterCalled = false;
     const source = snapshot();
