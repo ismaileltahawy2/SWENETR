@@ -28,9 +28,21 @@ function manifest(overrides: Record<string, unknown> = {}) {
       publication_date: "2026-09-17",
     },
     normalization_policy_version: "iso4217-list-one-review-v1",
-    row_count: 4,
+    row_count: 5,
     distinct_currency_code_count: 3,
-    unassigned_country_rows: [],
+    unassigned_country_rows: [
+      {
+        row: 5,
+        country_or_territory: "ANTARCTICA",
+        currency_name: "No universal currency",
+        currency_code: null,
+        numeric_code: null,
+        minor_units: null,
+        is_fund: false,
+        candidate_for_review: false,
+        exclusion_reason: "missing_currency_or_numeric_code",
+      },
+    ],
     currency_definitions: [
       definition(),
       definition({
@@ -92,7 +104,7 @@ describe("currency definition review candidate adapter", () => {
   test("preserves source precision outside the operational storage policy without coercion", () => {
     const baseDefinitions = manifest().currency_definitions as Record<string, unknown>[];
     const candidate = parseCurrencyDefinitionReviewCandidate(manifest({
-      row_count: 5,
+      row_count: 6,
       distinct_currency_code_count: 4,
       currency_definitions: [
         ...baseDefinitions,
@@ -119,6 +131,15 @@ describe("currency definition review candidate adapter", () => {
         commercial_currency_enablement: false,
       },
     }))).toThrow("must not claim release creation, seeding or activation");
+  });
+
+  test("rejects malformed unassigned source-row evidence", () => {
+    const baseRows = manifest().unassigned_country_rows as Record<string, unknown>[];
+    expect(() => parseCurrencyDefinitionReviewCandidate(manifest({
+      unassigned_country_rows: [
+        { ...baseRows[0], candidate_for_review: true },
+      ],
+    }))).toThrow("invalid source classification");
   });
 
   test("rejects source row-count drift and duplicate numeric mappings", () => {
