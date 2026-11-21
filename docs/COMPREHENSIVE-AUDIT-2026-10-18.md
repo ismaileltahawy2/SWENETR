@@ -2,6 +2,10 @@
 **Audit checkpoint:** 2026-10-18 20:34 UTC  
 **Scope:** Available prior-conversation memory/search results, project-library master documents v0.3–v0.7, current repository master plan and source tree, current GitHub Actions verification. This is a consolidated audit of retrievable material in this session; it is not a claim that every historical chat transcript was exported verbatim.
 
+
+
+> **Current policy supersession — 2026-11-21:** The 1% gross-sale commission statement in this 2026-10-18 audit is a dated historical proposal and is not current policy. The owner-approved current rate is 2.5% of gross sale value, split 50% project / 20% registration-referral tree / 20% transaction referral / 10% Association, effective when SWENETR is explicitly launched and qualifying transactions begin. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement or correction ledger entry is due. No commission or price difference is to be charged before launch. Preserve this audit's original date and historical wording; use the current Master Project Plan and Commission Policy documents for present instructions.
+
 ## Non-negotiable historical and governance rules
 - Preserve all approved ideas cumulatively. Do not silently delete or replace prior concepts; phase them and record status/dependencies.
 - First historical milestone remains **2026-10-01 — «ولادة الفكرة واختيار الاسم»**. 17 October is not the founding event.
