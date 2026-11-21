@@ -24,9 +24,9 @@ This plan addresses the gap documented by migration `0050_commerce_currency_code
 
 1. **Initial supported-currency allowlist (lowest-cost/safest scope):** only explicitly reviewed currencies are enabled for a given use. Current product creation is EGP-only. Unsupported currencies fail closed.
 2. **Unicode CLDR:** pinned releases and its Unicode-3.0 data license are attractive for display metadata. However, CLDR says formatting fraction digits may deviate from ISO minor units; do not use its values as an unqualified accounting authority.
-3. **SIX Group / ISO 4217 List One:** owner-approved external evidence authority (approved 2026-11-04) for currency codes and minor-unit metadata. SIX is evidence only; SWENETR's immutable, versioned internal registry remains the operational source of truth. The raw artifact must be acquired byte-for-byte, hashed, parsed, classified, reviewed, and approved per release. Applicable reuse/licensing terms must be clarified before bundling or redistribution.
+3. **SIX Group / ISO 4217 List One:** owner-approved external evidence authority (approved 2026-11-04) for currency codes and minor-unit metadata. SIX is evidence only; SWENETR's immutable, versioned internal registry remains the operational source of truth. The raw artifact is now owner-authorized for repository inclusion and commercial use within SWENETR, with the owner's responsibility statement recorded alongside the exact source bytes. Each release must still be parsed, classified, versioned, reviewed, and separately approved before operational activation.
 
-**Source selection is approved; no internal registry release or activation is approved.** Do not vendor data, seed a registry, create a new EGP release, or enable currencies until the raw artifact and owner review gates are complete.
+**Source selection and repository artifact inclusion are approved; no internal registry release or activation is approved.** The exact owner-authorized source snapshot is committed under `data/reference/iso-4217/`. Continue with parser validation, classification, immutable release design, migration impact review, and owner review before any production seed or activation.
 
 ## 4. Proposed data model — subject to full impact review
 
@@ -455,3 +455,12 @@ The project owner explicitly directed that the supplied raw `list-one.xml` be ad
 The exact raw file is now committed at `data/reference/iso-4217/list-one.xml`. Its size is 47,491 bytes; SHA-256 is `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; Git blob SHA-1 is `1b8df1bec436592b955286d4e39c72518be9e444`. The Git blob SHA-1 was independently recomputed from the original materialized upload bytes and matches the committed repository blob, proving byte-for-byte preservation. Embedded publication date: 2026-09-17.
 
 This owner authorization supersedes the prior project-level decision not to vendor the raw file. It does not itself authorize a production registry seed, migration, currency-definition release, or runtime activation; those remain separate technical release controls and must preserve immutable order/currency snapshots. No production behavior was changed by adding this artifact.
+
+
+## 2026-11-21 — owner authorization supersedes the previous no-vendoring disposition
+
+The project owner explicitly instructed that the raw List One XML be committed to the SWENETR repository and accepted legal responsibility for its inclusion, stating that it was downloaded from the specialist official site, made available free of charge, and may be republished, used and commercially integrated under applicable intellectual-property law. The exact file is now committed at `data/reference/iso-4217/list-one.xml`; byte length, SHA-256 and Git blob identity are recorded in the adjacent README and execution index.
+
+This owner direction supersedes the prior project-level instruction not to vendor the raw file. Earlier legal-risk notes in this document are retained as historical review records, not as an active prohibition against the owner's explicit instruction. This project record does not purport to be an independent legal opinion or a separate licence issued by SIX. No further repeated legal-clarification loop is required to retain/use the owner-authorized artifact within this project unless new contradictory evidence appears.
+
+The artifact's inclusion does not close the technical registry gates: XML parser/importer validation, deterministic row classification (ordinary currencies versus funds, precious metals, special-purpose and N.A. rows), duplicate-code normalization, immutable release schema, writer/reader propagation, migration compatibility, and explicit release activation remain to be completed. Existing EGP/2/egp-v1 and historical product/order snapshots remain unchanged. No production registry seed, additional currency enablement, FX settlement, or financial behavior is activated by this artifact commit.
