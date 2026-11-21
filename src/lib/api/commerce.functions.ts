@@ -3388,6 +3388,38 @@ export const getCanonicalProductIdentityLifecycle = createServerFn({ method: "GE
 });
 
 
+/** Owner-admin read model for the latest append-only reviewer authorization event per account. */
+export const getCanonicalIdentityReviewerRoster = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, message: "سجل صلاحيات المراجعين متاح لمالك المشروع المخوّل فقط." };
+  }
+  try {
+    const rows = await db.prepare(
+      `SELECT e.id,e.reviewer_user_id,e.actor_admin_user_id,e.action,e.reason,e.created_at
+       FROM canonical_identity_reviewer_authorization_events e
+       WHERE e.rowid=(
+         SELECT latest.rowid
+         FROM canonical_identity_reviewer_authorization_events latest
+         WHERE latest.reviewer_user_id=e.reviewer_user_id
+         ORDER BY latest.rowid DESC
+         LIMIT 1
+       )
+       ORDER BY e.rowid DESC
+       LIMIT 100`,
+    ).all<{
+      id:string;reviewer_user_id:string;actor_admin_user_id:string;
+      action:"grant"|"revoke";reason:string;created_at:string;
+    }>();
+    return { ok: true as const, rows: rows.results, limit: 100 };
+  } catch {
+    return { ok: false as const, message: "تعذر قراءة سجل صلاحيات المراجعين من قاعدة البيانات الأساسية." };
+  }
+});
+
+
 /**
  * Records a reviewer-supplied suspicion that two canonical identities may
  * describe the same specification. Evidence only: no merge or reassignment.
