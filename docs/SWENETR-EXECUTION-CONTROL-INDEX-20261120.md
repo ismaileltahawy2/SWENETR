@@ -1694,3 +1694,13 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - This complements the existing full-tail assertions for product/order precision, 250bp commission allocation, Association/Referral rewards and TAHAWY source claims. The full-tail fixture is broader but remains curated rather than exhaustive across every currency-bearing table.
 - Exact commit `b1ae76f097f0fc18ce847a2a5d4a577795f984ff` reports CircleCI verify **success** at 2026-11-21T05:29:18Z.
 - No registry DDL/seed/release activation, inferred historical release ID, FX settlement, TAHAWY settlement, payout, merge or deployment.
+
+
+## 73. Exact owner Budget Surplus totals and currency-separated merchant sales read model — 2026-11-21
+
+- Merchant dashboard review confirmed fulfilled sales are grouped by \`currency,currency_minor_digits\` and rendered as separate currency/precision rows; no cross-currency scalar aggregation is performed. Existing query tests cover EGP and JPY with different precision.
+- Found a precision hazard in the owner-only Budget Surplus read model: individual entries are bounded by migration 0081, but SQLite SUM over multiple safe-integer entries can exceed JavaScript's safe-integer range. The prior D1 result type was a JS number and could lose minor units.
+- Added \`src/lib/commerce/exact-minor-totals.ts\`: source amounts are read as decimal text, grouped by currency/bucket/precision, and summed using BigInt. The API returns exact \`amount_minor_exact\` decimal strings; \`amount_minor\` remains a number only when safe, otherwise NULL. No TAHAWY values are converted or mixed into this live-currency aggregation.
+- Integrated this helper into the owner-only \`getOwnerBudgetSurplusLedger\` read path. It remains read-only and primary-session/owner-authorized; no ledger writes, settlement, payout or policy changes.
+- Added \`tests/exact-minor-totals.test.ts\` and strengthened \`tests/owner-financial-read-model-contract.test.ts\` for grouped exact totals, values above Number.MAX_SAFE_INTEGER, invalid inputs, and removal of SQL SUM.
+- Exact-head CircleCI verification is pending; no merge or deployment.
