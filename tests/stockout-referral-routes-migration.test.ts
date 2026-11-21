@@ -3172,6 +3172,56 @@ test("a new durable root restock epoch can start a fresh route chain without reu
 });
 
 
+test("root-chain exclusivity is merchant-and-canonical-epoch scoped across separate product listings", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+      VALUES ('root-identity-chain','origin-product','merchant-a','canonical-1','2025',
+              0,'merchant-a','manual','root-identity-chain-key')
+    `).run();
+
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,manufacturing_year)
+      VALUES ('origin-product-alt','merchant-a','Origin alternate listing',100,0,'active','canonical-1','2025')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+      VALUES ('root-identity-chain-duplicate','origin-product-alt','merchant-a','canonical-1','2025',
+              0,'merchant-a','manual','root-identity-chain-duplicate-key')
+    `).run()).toThrow(/UNIQUE constraint failed: stockout_route_chains.root_merchant_id, stockout_route_chains.canonical_product_id, stockout_route_chains.root_restock_epoch/);
+
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('root-identity-restock-epoch-one','origin-product-alt','merchant-a','merchant-a','canonical-1',
+              0,5,5,'restock_epoch_started',1,'root-identity-restock-epoch-one-key')
+    `).run();
+
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+      VALUES ('root-identity-chain-epoch-one','origin-product-alt','merchant-a','canonical-1','2025',
+              1,'merchant-a','manual','root-identity-chain-epoch-one-key')
+    `).run();
+
+    expect(db.query(
+      "SELECT root_restock_epoch FROM stockout_route_chains WHERE root_merchant_id='merchant-a' AND canonical_product_id='canonical-1' ORDER BY root_restock_epoch",
+    ).all()).toEqual([{ root_restock_epoch: 0 }, { root_restock_epoch: 1 }]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
 test("a route hop must snapshot the receiving merchant's current restock epoch", () => {
   const db = createDatabase();
   try {
