@@ -90,6 +90,7 @@ class ListOneValidatorTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             summary = json.loads(result.stdout)
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["source"]["artifact_path"], source.as_posix())
 
         self.assertEqual(summary["row_count"], 8)
         self.assertEqual(summary["distinct_currency_codes"], 6)
