@@ -163,7 +163,6 @@ export async function persistCurrencyConversion(
   if (
     !INITIAL_FX_CURRENCY_CODES.has(snapshot.sourceCurrency)
     || !INITIAL_FX_CURRENCY_CODES.has(snapshot.targetCurrency)
-    || snapshot.sourceCurrency === snapshot.targetCurrency
   ) {
     throw new Error("Only the initially reviewed USD/EGP reporting conversion pair is supported");
   }
