@@ -489,7 +489,7 @@ Do not mark the reserve `released` or `reversed`. Its financial facts remain imm
 
 ### Explicitly excluded from this slice
 
-No historical 1%→2.5% restatement is performed here; that remains a separate append-only preview/reconciliation/reversal workflow. No cancellation, return, refund, post-fulfillment clawback, beneficiary cash payout, reserve release, live-currency settlement, SWENETR issuance, or production deployment is added. Those require separate approved contracts and tests.
+No historical 1%→2.5% restatement is performed here. The earlier restatement workflow is superseded and inert: no qualifying historical sales exist, no restatement is due, and preview/restatement records must not be created under the current owner direction. No cancellation, return, refund, post-fulfillment clawback, beneficiary cash payout, reserve release, live-currency settlement, SWENETR issuance, or production deployment is added. Those require separate approved contracts and tests.
 
 
 ### Database-trigger contract review — 2026-11-05
