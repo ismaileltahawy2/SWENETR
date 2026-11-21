@@ -1202,3 +1202,10 @@ No schema or application code was changed for this finding. Do not describe rest
 - Added a focused regression to `tests/stockout-referral-routes-migration.test.ts` documenting the remaining chain-level schema gaps: `stockout_route_chains.root_restock_epoch` is absent; `stockout_route_hops.receiving_restock_epoch` is absent while `source_restock_epoch` exists; chain root uniqueness remains global; and legacy route attempt uniqueness remains global.
 - New commit: `8996f2d0569dfa57a59413aeea0b39e990e136c2`. No CI status had been reported for this new SHA at documentation time.
 - This is a schema-contract regression, not a completed populated-data rebuild. The coordinated rebuild prototype remains outstanding; production migrations and APIs are unchanged.
+
+## 100. Reproduced chain renewal rejection after a real restock epoch (2026-11-21)
+
+- Added a migration-harness regression that creates an epoch-0 route chain and first hop, records a durable `restock_epoch_started` event for the root product at epoch 1, then attempts to create a fresh chain for that same root.
+- The current schema rejects the second chain at the global unique index on `stockout_route_chains(root_product_id)`, despite the durable epoch advancing to 1. The test asserts the epoch event remains present and only the original chain exists.
+- New test commit: `2f204483d0120beec55d433caed9503f84b178b4`. CI status was not yet reported for this SHA at documentation time.
+- This confirms the chain-root global uniqueness blocker with populated migration-harness rows. It does not implement the fix or establish a safe multi-table rebuild. No production migration/API behavior was changed.
