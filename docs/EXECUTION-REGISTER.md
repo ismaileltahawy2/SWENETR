@@ -1894,13 +1894,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Removed the deprecated 100bp / 50-40-10 commission function and the deprecated 1% TAHAWY function/constants from operational calculation modules.
 - Replaced the legacy calculator assertions with current 250bp / 50-20-20-10 tests and source guards against reintroduction.
 - Exact code/test SHA `d5a595dc8de5c28636350b6938d1ef5794d79533`: CircleCI `ci/circleci: verify` **success**.
-- Historical 1% allocation rows remain unchanged as source evidence. The retroactive analyzer remains read-only; no historical buyer liability, reward, reserve, or surplus ledger adjustment was posted. A separate correction workflow is still open.
+- Historical 1% references in migrations and synthetic compatibility fixtures remain unchanged as software-history evidence. The owner confirmed that no real sales or completed transactions have occurred; there is no historical buyer liability, reward, reserve, or surplus adjustment to perform. The former retroactive correction workflow is superseded and is not an active requirement.
 
 
 ### Current 2.5% commission admission D1 smoke — 2026-11-21
 - Added a local-D1 assertion for the migration-0171 current-policy admission trigger and its exact 250bp / 50-20-20-10 version predicates.
 - Exact code/test SHA `624d641f21d5ea4a65a86c32bfca75269d16809b`: CircleCI `ci/circleci: verify` **success**, including isolated local D1 replay/smoke.
-- Historical 1% ledger rows remain unchanged as audit evidence; no retroactive ledger posting or collection has occurred.
+- No real historical 1% sale/allocation population exists per owner confirmation. Legacy 1% rows in synthetic tests or compatibility fixtures are not customer transactions and remain only where needed to test historical migration behavior; no retroactive ledger posting or collection is required or authorized.
 
 
 ### 2026-11-21 — Owner clarification: 2.5% effective from public launch
@@ -1911,3 +1911,10 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - No retrospective 1.5% difference, buyer receivable, project liability, reserve correction, compensating entry, or collection is required or authorized.
 - All active policies and future operating procedures must use 2.5%. Historical 1% references remain only as clearly labeled, non-operative software/policy history or immutable compatibility evidence.
 - The former retroactive adjustment proposal is superseded for live business use; no historical database scan or financial adjustment workflow is required on the facts confirmed by the owner.
+
+
+### 2026-11-21 — Supersede historical commission-adjustment workstream
+- Owner confirmed no sales or completed transactions have occurred. The only active sale commission is 2.5% (250bp) of eligible gross sale value from public launch, beginning with the first transaction; the approved split remains 50/20/20/10.
+- No retrospective 1.5% difference, buyer/project liability, transaction population scan, adjustment writer, reserve change, debit/credit, collection, or payout is in scope. The former retroactive analyzer/adjustment proposal is non-operative historical research, not a pending deliverable.
+- Active specifications, implementation tasks, UI copy and new-sale tests must use 2.5%. Historical 1% material may remain only as dated non-operative policy history or immutable migration/synthetic-fixture compatibility evidence. No production or real financial records are to be fabricated or altered to simulate nonexistent sales.
+- This documentation correction does not mean buyer checkout/fee collection is implemented; it remains a separate product/runtime acceptance gate. No merge, deployment or public launch is authorized by this entry.
