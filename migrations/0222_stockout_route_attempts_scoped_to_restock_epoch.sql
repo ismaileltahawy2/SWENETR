@@ -547,7 +547,7 @@ WHEN NOT EXISTS (
     AND r.receiving_restock_epoch IS NOT NULL
 )
 BEGIN
-  SELECT RAISE(ABORT, 'legacy route compatibility link must match exact hop identity and both restock epochs');
+  SELECT RAISE(ABORT, 'legacy route compatibility link must match its exact sequential hop identity and both restock epochs');
 END;
 
 CREATE TRIGGER trg_stockout_route_legacy_hop_link_immutable
