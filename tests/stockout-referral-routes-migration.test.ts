@@ -2498,7 +2498,7 @@ test("a product cannot start or join a second route chain", () => {
       INSERT INTO stockout_route_chains
         (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
          root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
-      VALUES ('exclusive-chain-b','receiver-product','merchant-b','canonical-1','2025',0,'merchant-a','manual','exclusive-chain-b-key')
+      VALUES ('exclusive-chain-b','receiver-product','merchant-b','canonical-1','2025',0,'merchant-b','manual','exclusive-chain-b-key')
     `).run()).toThrow(/already belongs to another chain/);
 
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
@@ -2506,7 +2506,7 @@ test("a product cannot start or join a second route chain", () => {
       INSERT INTO stockout_route_chains
         (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
          root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
-      VALUES ('exclusive-chain-c','receiver-product-c','merchant-c','canonical-1','2025',0,'merchant-a','manual','exclusive-chain-c-key')
+      VALUES ('exclusive-chain-c','receiver-product-c','merchant-c','canonical-1','2025',0,'merchant-c','manual','exclusive-chain-c-key')
     `).run();
 
     expect(() => db.query(`
