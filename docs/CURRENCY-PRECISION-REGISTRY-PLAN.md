@@ -1,8 +1,8 @@
 # Currency Precision Registry — Draft Implementation Plan
 
-**Status:** Owner-approved architecture/evidence direction — design and inventory only; not implemented, seeded, or activated.  
-**Branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft)  
-**Updated:** 2026-11-04
+**Status:** Owner-authorized source artifact; offline validator and pure resolver implemented; registry storage, import, activation writer and production wiring remain unimplemented, unseeded and inactive.  
+**Branch:** `docs/execution-control-index-20261120` (PR #77 Draft)  
+**Updated:** 2026-11-21
 
 ## 1. Purpose
 
