@@ -878,3 +878,13 @@ Commit SHAs:
 - Execution register link: `45b64d26b370e246cc86deae5a0a9965f60ee524`.
 
 This is a governance consolidation only. It does not approve the baseline contracts, resolve open owner decisions, or authorize code, schema, financial, AI execution, deployment or release changes.
+
+
+## 71. Full 46-export declaration inventory recorded — 2026-11-21
+
+Added a complete ordered 46-export/method/high-level actor-class inventory to Section 4 of `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`, tied to current source blob `4f6d42f077bdc379474f989b5b65cc43b5ee8303`. The historical 38-row source-line matrix is preserved as a dated baseline; current line numbers and full row-level authorization predicates must be refreshed before extraction or policy-engine work.
+
+- Inventory commit: `7491c2d98fd20072df2f01abaf9bfd6406bb2824`.
+- The inventory explicitly labels public, session, merchant, customer, supplier, owner/admin, active-reviewer and AI-preflight access classes.
+- It is not proof of route registration, full SQL/trigger/helper coverage, DTO privacy or runtime authorization acceptance.
+- No code, route, schema, policy, reviewer grant or financial behavior changed.
