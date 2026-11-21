@@ -969,3 +969,35 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
   ).run("assoc-no-identity-tahawy-reward", "assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\"identity\":null}"))
     .toThrow();
 });
+
+
+test("product creation idempotency receipt is complete and immutable while listing fields remain mutable", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("creation-receipt-merchant", "Creation Receipt Merchant", "creation-receipt@example.test", "hash", "salt", "merchant");
+  const fingerprint = "A".repeat(43) + "=";
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,creation_idempotency_key,creation_payload_hash) VALUES (?,?,?,'General',10000,'EGP',5,'active',?,?)",
+  ).run("creation-receipt-product", "creation-receipt-merchant", "Original title", "creation-key-1", fingerprint);
+
+  // Later offer edits and inventory movements must not rewrite the creation receipt.
+  db.query("UPDATE products SET title='Edited title',price_minor=12000,stock=2 WHERE id='creation-receipt-product'").run();
+  expect(db.query("SELECT title,price_minor,stock FROM products WHERE id='creation-receipt-product'").get())
+    .toEqual({ title: "Edited title", price_minor: 12000, stock: 2 });
+
+  expect(() => db.query("UPDATE products SET creation_payload_hash=? WHERE id='creation-receipt-product'")
+    .run("B".repeat(43) + "=")).toThrow();
+  expect(() => db.query("UPDATE products SET creation_idempotency_key='creation-key-2' WHERE id='creation-receipt-product'").run())
+    .toThrow();
+  expect(db.query("SELECT creation_idempotency_key,creation_payload_hash FROM products WHERE id='creation-receipt-product'").get())
+    .toEqual({ creation_idempotency_key: "creation-key-1", creation_payload_hash: fingerprint });
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,creation_idempotency_key) VALUES (?,?,?,'General',10000,'EGP',1,'active',?)",
+  ).run("creation-receipt-incomplete", "creation-receipt-merchant", "Incomplete receipt", "creation-key-incomplete")).toThrow();
+
+  // Legacy rows without an idempotency receipt remain valid and unchanged.
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("creation-receipt-legacy", "creation-receipt-merchant", "Legacy product");
+  expect(db.query("SELECT creation_idempotency_key,creation_payload_hash FROM products WHERE id='creation-receipt-legacy'").get())
+    .toEqual({ creation_idempotency_key: null, creation_payload_hash: null });
+});
