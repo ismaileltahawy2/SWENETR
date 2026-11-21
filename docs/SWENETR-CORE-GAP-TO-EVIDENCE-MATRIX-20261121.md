@@ -113,6 +113,12 @@ The key safety boundary in this schema family is that duplicate adjudication/dis
 
 ### Identity-review administration UI implementation — 2026-11-21
 
+### Merchant inventory restock epoch read model — 2026-11-21
+
+The merchant dashboard now reads the latest `product_inventory_restock_events` event by merchant + canonical product identity and exposes `latest_restock_epoch`, `latest_restock_event_kind` and `latest_restock_at`. The product list remains scoped to the authenticated merchant and excludes soft-deleted listings. The UI labels the epoch as shared by canonical identity and distinguishes epoch start from ordinary replenishment.
+
+SQLite coverage in `tests/merchant-dashboard-queries.test.ts` verifies that a later event on a deleted duplicate listing in the same identity group is visible for the remaining listing, while a later event from another merchant is excluded. UI coverage is in `tests/merchant-inventory-restock-ui.test.ts`. The exact latest PR #77 HEAD still requires CI confirmation; hosted D1/browser acceptance remains open.
+
 The workspace now also exposes the full append-only case history through `getCanonicalProductIdentityDuplicateCaseHistory`: original candidate, all adjudications and all dispositions, bounded to 100 rows per ledger with an explicit truncation flag. The endpoint is restricted to the configured owner admin or an active reviewer and is read-only. Test coverage is in `tests/admin-product-identity-review-route.test.ts`; the history additions are included in PR #77 HEAD `479ba31afae0786d9918899c70fa7e6a59c07a7e`, for which CircleCI `verify` passed. Browser-level and hosted D1 acceptance remain open.
 The bounded query selects the latest 100 rows from each event ledger and reorders that window chronologically; the total counts and truncation flag prevent the latest-window excerpt from being misrepresented as the entire history.
 
