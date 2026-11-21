@@ -71,13 +71,23 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
     });
     expect(registry.nodes.filter((node) => node.kind === "unverified_gap").map((node) => node.node_id)).toEqual([
       "official-six-artifact-origin-gap",
-      "currency-artifact-fingerprint-gap",
       "currency-source-reuse-rights-gap",
       "currency-registry-persistence-gap",
       "currency-owner-approval-activation-gap",
       "currency-writer-release-propagation-gap",
     ]);
+    expect(registry.nodes.find((node) => node.node_id === "iso4217-list-one-artifact-validator")).toMatchObject({
+      kind: "pure_validator",
+      file_id: "SRC-ISO4217-LIST-ONE-VALIDATOR",
+      status: "source_verified",
+    });
+    expect(registry.nodes.find((node) => node.node_id === "currency-artifact-ci-pipeline")).toMatchObject({
+      kind: "verification_pipeline",
+      file_id: "CI-CIRCLECI",
+      status: "source_verified",
+    });
     expect(registry.limitations.join(" ")).toMatch(/does not prove direct capture from the official SIX endpoint/);
+    expect(registry.limitations.join(" ")).toMatch(/field-level commercial reuse rights remain separate open gates/);
   });
 
   test("projects only flows intersecting the impacted domain layers", () => {
