@@ -497,7 +497,7 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          target_minor_digits,rounding_rule,conversion_rule_version)
       VALUES
         ('association-history-fx-conversion','association-history-fx','reporting',
-         'test_fixture','association-history','100','EGP','2','USD',2,2,'half_up','fx-v1')
+         'test_fixture','association-history','100','EGP','2','USD',2,2,'half_up','fx-minor-units-v1')
     \`).run();
     db.query(\`
       INSERT INTO gold_reference_price_snapshots
