@@ -82,7 +82,7 @@ def validate_document(document: Any) -> dict[str, Any]:
             if not isinstance(cash_rounding, str) or not cash_rounding.isdigit() or int(cash_rounding) > 100:
                 fail(f"malformed _cashRounding for {code}")
         if code != "DEFAULT":
-            entries.append({"currency_code": code, "minor_digits": int(digits)})
+            entries.append({"currency_code": code, "display_digits": int(digits)})
 
     if not isinstance(currency_data.get("region"), dict):
         fail("currencyData.region must remain present in the pinned source artifact")
@@ -90,9 +90,9 @@ def validate_document(document: Any) -> dict[str, Any]:
     return {
         "cldr_version": EXPECTED_CLDR_VERSION,
         "unicode_version": EXPECTED_UNICODE_VERSION,
-        "default_minor_digits": int(fractions["DEFAULT"]["_digits"]),
+        "default_display_digits": int(fractions["DEFAULT"]["_digits"]),
         "fraction_entry_count": len(entries),
-        "precision_entries": entries,
+        "display_precision_entries": entries,
     }
 
 
@@ -139,7 +139,7 @@ def validate_artifact(
             "license_path": "data/reference/cldr-49/LICENSE",
         },
         **normalized,
-        "field_scope": "currencyData.fractions._digits only; _cashDigits and region data do not authorize transaction currencies",
+        "field_scope": "currencyData.fractions._digits only as CLDR display digits; ISO 4217 CcyMnrUnts remains authoritative for stored minor-unit exponents",
         "activation": {
             "active": False,
             "release_created": False,
@@ -180,7 +180,7 @@ def main() -> int:
         "byte_length": manifest["source"]["artifact_byte_length"],
         "cldr_version": manifest["cldr_version"],
         "fraction_entry_count": manifest["fraction_entry_count"],
-        "default_minor_digits": manifest["default_minor_digits"],
+        "default_display_digits": manifest["default_display_digits"],
         "manifest_status": manifest["manifest_status"],
         "operational_effect": "none; candidate manifest only",
         "manifest_output": str(args.manifest_output) if args.manifest_output else None,
