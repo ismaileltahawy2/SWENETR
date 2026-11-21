@@ -195,3 +195,10 @@ Compared the numbered migration filenames at the exact heads of PR #75, #77, #78
 ### Exact-head verification after the cross-workstream collision audit
 - Commit `a6ec75f5ecf264abc0bf2179de99dae0ae99172d` is the current head of `fix/commission-reserve-terminal-states`.
 - CircleCI `ci/circleci: verify` completed **success** on that exact SHA. This verifies the documentation-only audit update on the active branch; it does not validate the isolated PR #72/#74/#75/#77/#78 feature stacks or resolve their migration collisions.
+
+### Per-branch migration inventory cross-check
+- PR #75: 233 numbered SQL files, 223 unique prefixes, highest prefix 0226; nine duplicate-prefix groups. In addition to inherited duplicates, its own new groups include 0201 (AI action manifest / completed-read output) and 0202 (AI exact evidence / stockout three-sales guard).
+- PR #77: 241 numbered SQL files, 229 unique prefixes, highest prefix 0235; eleven duplicate-prefix groups, including newly introduced 0221 and 0222 pairs documented above.
+- PR #78: 217 numbered SQL files, 207 unique prefixes, highest prefix 0210; nine duplicate-prefix groups, all observed groups inherited from its base history.
+- Active branch: 258 numbered SQL files, 250 unique prefixes, highest prefix 0269; seven duplicate-prefix groups (six inherited groups plus the two-file 0268 pair, which count as one duplicate group).
+- This inventory confirms that migration numbering is branch-local across the divergent workstreams. Do not infer that a file is absent from the project simply because it is absent from one branch; use the selected integration lineage and exact commit tree as the source of truth.
