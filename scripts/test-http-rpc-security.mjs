@@ -2536,7 +2536,31 @@ VALUES
     throw new Error("Configured admin could not read the bounded, PII-excluded Association evidence DTO: " +
       configuredAdminAssociationEvidence.body.slice(0, 1500));
   }
-  const associationEvidenceRows = configuredAdminAssociationEvidence.body.match(/"rows":\\[/)?.[0];
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES ('rpc-worker-reviewer-grant','rpc-merchant-c','rpc-admin-ai','grant','Temporary integration reviewer grant for Association evidence RPC.');"]);
+  const delegatedReviewerEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-merchant-c",
+    data: associationEvidenceRequest,
+  });
+  if (delegatedReviewerEvidence.response.status >= 500 ||
+      delegatedReviewerEvidence.okValue?.s !== 2 ||
+      !delegatedReviewerEvidence.body.includes("piiExcluded")) {
+    throw new Error("Currently delegated reviewer could not read Association evidence over Worker RPC: " +
+      delegatedReviewerEvidence.body.slice(0, 1200));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES ('rpc-worker-reviewer-revoke','rpc-merchant-c','rpc-admin-ai','revoke','Temporary integration reviewer revocation after successful evidence read.');"]);
+  const revokedReviewerEvidence = await getServerFunction(associationLedgerEvidenceId, {
+    cookie: "swenetr_session=rpc-session-merchant-c",
+    data: associationEvidenceRequest,
+  });
+  if (revokedReviewerEvidence.response.status >= 500 ||
+      revokedReviewerEvidence.okValue?.s !== 3 ||
+      !revokedReviewerEvidence.body.includes("المراجعين المفوضين فقط")) {
+    throw new Error("Revoked reviewer retained Association evidence access over Worker RPC: " +
+      revokedReviewerEvidence.body.slice(0, 1200));
+  }
+  const associationEvidenceRows = configuredAdminAssociationEvidence.body.match(/"rows":\[/)?.[0];
   if (!associationEvidenceRows || !configuredAdminAssociationEvidence.body.includes("live_pool_snapshot")) {
     throw new Error("Association evidence RPC did not return the expected allocation-grain source rows: " +
       configuredAdminAssociationEvidence.body.slice(0, 1500));
