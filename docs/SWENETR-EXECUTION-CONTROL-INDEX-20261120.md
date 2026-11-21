@@ -1723,3 +1723,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Exact code HEAD `e16e6006607c4f5dcbc6762d0e95830abdd4abd2` passed CircleCI `ci/circleci: verify` at 2026-11-21T17:17:43Z.
 - This remains a disposable SQLite migration-harness test. The fixture does not yet populate horizontal entitlements or transaction-referral reward rows, does not execute the complete settlement guard after rebuild, and does not prove hosted D1 migration-runner behavior. The production route-graph migration remains unauthorized and unimplemented.
 - No commission policy, production schema, ledger balance, payout, settlement, merge or deployment changed.
+
+
+## 106. Populated rebuild also asserts external order/allocation immutability — 2026-11-21
+
+- Extended the populated route-graph rebuild fixture to snapshot the complete `orders` row and its `commission_allocations` row before the child-first DDL round-trip, then assert exact row equality afterward.
+- This proves the rebuild fixture preserves the external order and allocation records referenced by the route fulfillment evidence, in addition to preserving all ten route/evidence graph tables and their captured schema objects.
+- Exact code HEAD `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136` passed CircleCI `ci/circleci: verify` at 2026-11-21T17:18:39Z.
+- Remaining populated-fixture gaps are horizontal entitlement and transaction-referral reward rows, explicit post-rebuild settlement-guard replay, and hosted D1 migration-runner acceptance. The current work remains test-only; no production route schema/API change is authorized or implemented.
+- No commission policy, production ledger, financial balance, payout, settlement, merge or deployment changed.
