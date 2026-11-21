@@ -228,6 +228,32 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
     } finally { db.close(); }
   });
 
+  test("rejects malformed timestamps in workload status, credential and delegation records", () => {
+    const db = createDatabase();
+    try {
+      insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
+      expect(() => db.query(`INSERT INTO ai_service_principal_status_events
+        (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
+        VALUES ('status-invalid-time','workload-orchestrator',1,'suspended','security_hold','human','owner-1',?)`)
+        .run("not-a-timestamp")).toThrow();
+      expect(() => db.query(`INSERT INTO ai_service_principal_credentials
+        (credential_id,principal_id,credential_digest,not_before,expires_at,created_at)
+        VALUES ('credential-invalid-time','workload-orchestrator',?,?,?,?)`)
+        .run(digest, "not-a-timestamp", later, now)).toThrow();
+      seedRoot(db);
+      expect(() => insertGrant(db, {
+        grantId: "55555555-5555-4555-8555-555555555555",
+        parentTaskId, childTaskId, expiresAt: "not-a-timestamp",
+      })).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_service_principal_status_events").get())
+        .toEqual({ count: 1 });
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_service_principal_credentials").get())
+        .toEqual({ count: 0 });
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_delegation_grants").get())
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  });
+
   test("rejects backdated service-principal status events", () => {
     const db = createDatabase();
     try {
