@@ -21,3 +21,10 @@ Do not seed, activate or use this file to admit a transaction currency until a b
 - SIX ISO 4217 Maintenance Agency and current List One links: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
 
 CLDR is the candidate source for minor-unit precision only. ISO/SIX remains the separate authority for currency-code designation; the SIX full-file redistribution question remains open.
+
+
+## Important field-semantics correction — CLDR digits are not ISO minor units
+
+CLDR `currencyData.fractions._digits` is retained as CLDR currency-display precision, not as the authoritative stored minor-unit exponent. SWENETR must use ISO 4217 List One `CcyMnrUnts` for the ISO minor-unit exponent. The CLDR values are only a comparison signal for display behavior; they must never overwrite ISO values, define database precision, or grant commerce eligibility.
+
+A read-only cross-source comparison found 15 differences among the ISO ordinary-currency candidates in the pinned source snapshots. These are expected to require explicit review, not silent substitution. The adjacent CI reconciliation report lists each difference and leaves all candidates ineligible. This artifact is therefore a licensed CLDR display-data reference and cross-check only.
