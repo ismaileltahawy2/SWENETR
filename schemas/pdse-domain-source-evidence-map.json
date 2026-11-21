@@ -476,16 +476,17 @@
     {
       "file_id": "SRC-CURRENCY-CONVERSION",
       "path": "src/lib/commerce/currency-conversion-writer.ts",
-      "git_blob_sha": "f199ea7f06e27138404683de1ee4e34187f6bdfb",
+      "git_blob_sha": "57759ce2902cf94c4b8d83f517a54ac860c330f1",
       "evidence_kind": "implementation_source",
       "layer_ids": [
         "L3",
         "L8"
       ],
       "evidence_refs": [
-        "docs/PDSE-P0A-FINANCIAL-DESCENDANT-PROVENANCE-AUDIT-20261110.md"
+        "docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md#2026-11-21--initial-fx-pair-guard-after-iso-cldr-comparison",
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#42-fx-reporting-writer-bounded-to-the-initially-reviewed-usd-egp-pair"
       ],
-      "scope": "Persists currency conversion records and references rate snapshots; does not establish a gold quote provider."
+      "scope": "Persists immutable reporting/comparison conversion records, verifies the stored order/rate snapshot tuple and now rejects any rate pair outside the initially reviewed USD/EGP pair before target precision resolution; no settlement or general currency-registry authority."
     },
     {
       "file_id": "SRC-CURRENCY-MINOR-UNITS",
@@ -592,8 +593,8 @@
         "L8",
         "L11"
       ],
-      "git_blob_sha": "529d15a2941b4f4bea70fed14088d6d836b8471a",
-      "scope": "Reporting/comparison conversion writer idempotency, exact retry, source amount/currency/precision matching, readback and settlement exclusion; release-ID provenance remains untested.",
+      "git_blob_sha": "e004708aeb5e1cd38e40f7914eb896ed51f20e8e",
+      "scope": "SQLite-backed reporting conversion tests cover immutable retry/readback, source snapshot matching, settlement exclusion, and rejection of EGP-to-AFN outside the initially reviewed USD/EGP pair.",
       "evidence_refs": [
         "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md"
       ]
