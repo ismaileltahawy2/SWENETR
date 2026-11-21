@@ -818,3 +818,10 @@ The PDSE source map and P0-A read-display flow now include the AI task-result ro
 ## 39. Exact-head CI verification after AI currency formatter fix
 
 PR #77 head `e186528d4990b1490c1bd1865ce377ef8f7d5209` reports `ci/circleci: verify = success` on the exact current head (job: https://app.circleci.com/workflow/f0d4ecd3-af71-4937-8812-d40b14443cff/job/f08b27bc-5f1e-4f00-a70e-4e477f86bbe7). This follows the AI formatter's switch to the shared exact 0..4-digit formatter, explicit AI route import, extended formatter tests and PDSE source-to-consumer assertions. No local Bun run is claimed. PR #77 remains Draft and unmerged.
+
+
+## 40. Official SIX XML link and direct-byte capture limitation
+
+The SIX Financial Data Standards page exposes the official List One XML link at `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml` and states that SIX is the official ISO 4217 Maintenance Agency and that code lists are available online free of charge. ISO separately permits free-of-charge use of ISO currency-code values. The official link was identified, but direct XML retrieval was rejected by the web reader because the response is `application/xml`; the current container network could not resolve the host either. No official response bytes, headers, last-modified metadata or direct SHA-256 comparison were obtained.
+
+This does not invalidate the repository artifact's own pinned digest or offline CI check. It keeps official-source byte provenance and commercial redistribution rights open. The currency precision contract now records the exact official URL and the capture limitation; no source-origin claim, registry seed or activation is made.
