@@ -50,3 +50,9 @@ The historical resolver establishes that a persisted release has approval eviden
 ## Scope and safeguards
 
 This is a design clarification only. No schema, migration, writer, resolver, product/order precision, commission, ledger, settlement, payout, or production state changed. Currency release identity remains unimplemented in persisted commerce rows, and EGP-only product creation remains unchanged. The 2.5% gross-sale commission policy and its 50/20/20/10 allocation are unaffected.
+
+## 2026-11-21 — pure-resolver non-aligned sequence regression verified
+
+The pure resolver regression in `tests/currency-definition-registry.test.ts` now uses deliberately independent event identity values: the release approval has sequence `900`, while the activation has sequence `2` and references approval sequence `900`. It asserts that both active and historical resolution succeed. This verifies the adapter/resolver does not compare the numeric values of the two independent event domains.
+
+Exact branch-head commit `ef04c866df5b2e8908a96a7ad0e56916be5bc464` passed the configured CircleCI check `ci/circleci: verify` (status: success; observed 2026-11-21). This is CI evidence for the pure TypeScript regression and configured workflow only. It does **not** verify a SQLite FK/trigger, serialized activation writer, populated registry-schema migration, concurrency behavior, or production activation; those components remain unimplemented and gated as described above.
