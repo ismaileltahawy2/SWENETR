@@ -3350,3 +3350,10 @@ A focused current-branch trace of `getCurrencyMinorDigits` found these direct pr
 The helper itself is `src/lib/commerce/currency-minor-units.ts`; its tests exercise USD/EGP/JPY/KWD and malformed/unsupported codes. This current-path trace does not establish that every possible import in the entire repository has been exhaustively searched, but it identifies the direct product and target-FX precision authorities that must be replaced by purpose-scoped registry resolution in the coordinated migration.
 
 **Required future replacement:** product create/update use `commerce_transaction`; reporting FX target legs use `fx_target_display`; any source leg must inherit the exact order tuple rather than re-resolve current metadata. No code path may use runtime Intl to reconstruct a historical tuple. Preserve the current EGP-only product restriction and keep reporting FX non-settling. No runtime code changed in this audit.
+
+
+## Typed review-candidate adapter — 2026-11-21
+
+Added `src/lib/commerce/currency-definition-candidate.ts` to validate and normalize the pinned offline review manifest into a typed candidate object. This closes the manifest-to-domain-review-candidate boundary without minting an operational release ID or purpose policy. The adapter preserves source precision exactly (including zero, N.A./missing as NULL, and values above the operational precision range), verifies row-count reconciliation and EGP 818/2 provenance, and fails closed on activation claims or malformed source metadata. Tests are in `tests/currency-definition-candidate.test.ts`.
+
+No registry database row, release, purpose eligibility, approval/activation event, seed, migration, product/order writer integration or new currency enablement is created. Exact-head CircleCI remains the verification gate.
