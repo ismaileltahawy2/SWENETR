@@ -950,3 +950,15 @@ Added owner-admin reviewer roster readback from the latest immutable grant/revok
 - Regression test additions: `d5fe2a6c5d2eab141124757434eb2ae7974fbf8f`, `02731eef14760d56af0cd2b7d939dd42515e0a9b`.
 
 The endpoint uses the same latest-event ordering as the active-reviewer view and returns at most 100 reviewer accounts. The current 47-export inventory is recorded in the authorization matrix. No authorization policy, historical evidence, product/order references or financial state was changed.
+
+
+## 77. Reviewer roster read-model security regression strengthened — 2026-11-21
+
+Extended the identity-review route test to assert that the reviewer roster endpoint:
+- explicitly enforces the configured owner-admin identity;
+- is read-only (no INSERT/UPDATE/DELETE statement);
+- excludes email, phone and address fields;
+- returns the latest event per reviewer using the same rowid ordering as the active-reviewer view; and
+- caps the result at 100 reviewer accounts.
+
+The test regex boundaries were corrected in a follow-up test-only commit. Latest test commit: `4a3a2eb6fcda8b10c030dfc9f1d1fea06f98fcea`. This remains authored test coverage until exact-HEAD CI confirms it.
