@@ -1195,3 +1195,10 @@ No schema or application code was changed for this finding. Do not describe rest
 - Migration inspection confirms the epoch-renewal problem is not isolated to `stockout_referral_routes`: migration 0147 adds a global unique index on `stockout_route_chains(root_product_id)` and global product-exclusivity triggers across chains/hops; 0146 adds per-chain receiver uniqueness and exact lineage; 0173 stores only each hop's source epoch, leaving no durable receiver-epoch snapshot. Migrations 0109 and 0113 also enforce legacy attempt sequencing/notification using historical global attempt numbers.
 - Therefore a production change limited to the legacy route table would remain blocked by chain-level global exclusivity and could not safely establish a receiver's epoch at the time it was routed. The rebuild design must evaluate coordinated scope for legacy routes, chains, and hops, and preserve every order/evidence child table and settlement proof path. Do not relax 0174/0176/0178 entitlement or settlement guards.
 - No production migration, API change, or data rewrite has been made. The new regression is still schema inventory, not yet a populated data-preservation rebuild prototype.
+
+## 99. Prior dependency inventory CI passed; explicit chain epoch blocker regression added (2026-11-21)
+
+- CircleCI `ci/circleci: verify` returned **success** for commit `717ec0aca40a6ed8259fe624b58f3287c72592e4`. This confirms the test suite on that exact SHA only.
+- Added a focused regression to `tests/stockout-referral-routes-migration.test.ts` documenting the remaining chain-level schema gaps: `stockout_route_chains.root_restock_epoch` is absent; `stockout_route_hops.receiving_restock_epoch` is absent while `source_restock_epoch` exists; chain root uniqueness remains global; and legacy route attempt uniqueness remains global.
+- New commit: `8996f2d0569dfa57a59413aeea0b39e990e136c2`. No CI status had been reported for this new SHA at documentation time.
+- This is a schema-contract regression, not a completed populated-data rebuild. The coordinated rebuild prototype remains outstanding; production migrations and APIs are unchanged.
