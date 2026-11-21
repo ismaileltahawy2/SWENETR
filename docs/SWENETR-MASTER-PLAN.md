@@ -733,7 +733,7 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 1. **P0 — Governance/source-of-truth reconciliation:** reconcile the root `AGENTS.md` website-template instructions with the SWENETR commerce architecture; preserve the file until its intended scope is resolved rather than silently rewriting it. Align stale policy references and outdated work queues while preserving historical records.
 2. **P0 — Baseline and migration integrity:** verify exact branch head/CI status, migration ordering, immutable snapshots and local-only migration chain; do not claim an unknown CI failure cause.
 3. **P0 — Server security and transaction correctness:** authenticated Worker/RPC access, owner/tenant authorization, session/origin/CSRF protections, idempotency, concurrency, atomic rollback and order terminal states.
-4. **P1 — Financial invariants:** merchant-listed-price basis, retroactive 2.5% gross commission policy and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
+4. **P1 — Financial invariants:** 2.5% gross-sale commission effective from public launch and current 50/20/20/10 split, merchant-listed-price basis, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates. No retroactive correction is required because no sales have occurred.
 5. **P1 — Local Worker/D1 acceptance:** finish missing race, rollback, reversal-compensation, and wallet/ledger non-mutation assertions before closing the relevant foundation tasks.
 6. **P2 — Core commerce acceptance and operations:** product/order/stock workflows, privacy, reconciliation, backup/restore, support and legal/accounting gates.
 7. **P3 — Approved UI/Store OS modules:** only after stable contracts and tests; no UI may imply an unavailable integration is live.
@@ -1270,7 +1270,7 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 
 ### Read-boundary architecture — stockout and financial analysis
 - Preserve distinct public route discovery, merchant route operations, order route snapshots and fulfillment evidence. A discovered route ID is never an authorization or stock reservation.
-- Keep retroactive commission analysis non-operative until scan completeness, currency release provenance, reviewed authority and append-only compensation are all established. See `SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md`.
+- Do not run retroactive commission analysis or build a historical adjustment workflow: the owner confirmed no sales have occurred and 2.5% applies from public launch. Preserve historical 1% schema/test artifacts only as non-operative compatibility evidence.
 
 
 ### Read-model payload discipline
@@ -1330,7 +1330,7 @@ The AI subsystem is an orchestration/read-projection/preparation/approval-eviden
 
 
 ### Commission policy versioning and retroactivity — 2026-11-14
-Current new allocations are 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts; historical 100bp/v1 rows are preserved unchanged. Treat retroactive project-policy adoption separately from adjustments to already persisted transactions: the latter require an approved reconciliation/compensation design and must not be implemented by rewriting historical facts. See `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
+Current and future allocations use 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts. The owner confirmed no sales have occurred; 2.5% applies from public launch beginning with the first transaction. Historical 100bp/v1 references survive only in immutable schema/test compatibility evidence and are not active procedures. No retroactive reconciliation, buyer/project liability, or financial adjustment is required or authorized.
 
 
 ### Bounded-context registry interpretation — 2026-11-14
