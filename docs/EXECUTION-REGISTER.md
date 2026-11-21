@@ -7625,3 +7625,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Confirmed the branch's CircleCI `verify` job executes the complete `bun run test` suite and `bun run test:d1:local`; this branch also runs the Cloudflare Worker build, server-transport check, currency-precision runtime test, HTTP-RPC security test, and production bundle build.
 - **Status:** CI VERIFIED for the exact code commit and the recorded head. The D1 check is the local Wrangler emulator only; this does not establish hosted/production D1 state, production financial activation, payout, or deployment acceptance.
 - **CircleCI job:** https://app.circleci.com/workflow/3876463b-475a-45f5-8d0e-9254caac655d/job/5d04520c-0bdb-4299-8327-67a31053c307
+
+
+## 2026-11-21 — Merchant order status command lost-response replay
+
+- [x] Acceptance retries now return idempotent success only when the order is still accepted and an `accepted` event for that same order and merchant is persisted.
+- [x] Cancellation retries now return idempotent success only when the order is cancelled and a `cancelled` event for that same order and merchant is persisted.
+- [x] Replay checks are read-only and run only after the guarded transition reports zero changed rows; they do not repeat stock restoration, order events, commission allocation, or route writes.
+- [x] Added focused tests for matching actor identity, mismatched actor identity, and the successful first-transition path.
+- [ ] Run focused Bun test, full Bun suite, and exact-head CircleCI; runtime acceptance remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No migration, order row, inventory, commission ledger, reserve, wallet, or production database was changed.
+- **Code/test commits:** `5cc26e51c811d276c42084b549c9a37cec149cb6`, `9a71e4a44c7d918fd5e9e896b689aae81a735f2d`, `c7f01da19d3d089ff51a3b69c59a71e4717646bf`, `2f20d49d1e65b7523269b1a9e203d3d4bc5edf5e`.
