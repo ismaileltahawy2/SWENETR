@@ -7767,3 +7767,12 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Direct lookup confirms those three modules exist on PR68 but are absent (404) from PR69 and PR70.
 - [x] PR69/70 instead carry the older atomic-batch revision and the full `referral-settlement-writer.ts` file; PR70 adds the automatic fulfillment/recovery path around that implementation.
 - **Implication:** PR70's green status cannot be treated as validation of PR68's newer modular settlement design, and PR68's green status cannot be treated as validation of PR70's automatic fulfillment recovery. No code was copied or merged in this comparison.
+
+
+### Commission-rate migration compatibility audit — 2026-11-21
+
+- [x] Confirmed active code calculates new allocations at 250bp / `commission-rate-v2-250bp`.
+- [x] Confirmed active migration 0133 uses `commission_rate_rule_version`, requires the new 50/20/20/10 split to use 250bp, and retains v1 only for pre-existing source rows.
+- [x] Confirmed active migration 0134 and owner-only endpoints create/read restatement previews only; their financial boundary explicitly disables receivables, collections, payables, settlement, and balance movement.
+- [x] Identified PR68–PR70 migration 0151 as a second schema using `commission_rate_basis_points` / `commission_rate_version`, with 100bp legacy defaults and 250bp current version. It must not be layered onto active migration 0133 without schema normalization.
+- **Status:** New-sale 2.5% calculation is the active policy. Historical 1% source compatibility is separate from new-sale pricing; restatement preview is non-financial. No current commission collection or buyer/project charge was initiated.
