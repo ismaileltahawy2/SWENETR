@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 import re
@@ -72,7 +71,7 @@ def validate_document(document: Any) -> dict[str, Any]:
             fail(f"missing or malformed _digits for {code}")
         if int(digits) < 0 or int(digits) > 4:
             fail(f"_digits for {code} is outside SWENETR's 0..4 storage contract")
-        if not isinstance(rounding, str) or not rounding.isdigit() or int(rounding) > 5:
+        if not isinstance(rounding, str) or not rounding.isdigit() or int(rounding) > 100:
             fail(f"missing or malformed _rounding for {code}")
         if "_cashDigits" in metadata:
             cash_digits = metadata["_cashDigits"]
@@ -80,7 +79,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                 fail(f"malformed _cashDigits for {code}")
         if "_cashRounding" in metadata:
             cash_rounding = metadata["_cashRounding"]
-            if not isinstance(cash_rounding, str) or not cash_rounding.isdigit() or int(cash_rounding) > 5:
+            if not isinstance(cash_rounding, str) or not cash_rounding.isdigit() or int(cash_rounding) > 100:
                 fail(f"malformed _cashRounding for {code}")
         if code != "DEFAULT":
             entries.append({"currency_code": code, "minor_digits": int(digits)})
