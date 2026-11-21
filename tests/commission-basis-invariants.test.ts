@@ -10,8 +10,7 @@ function createDatabaseWithAcceptedOrder() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name)
-      && name !== "0171_commission_allocation_current_policy_admission.sql")
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
