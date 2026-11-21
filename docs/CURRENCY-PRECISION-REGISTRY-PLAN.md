@@ -416,3 +416,15 @@ The key distinction is now explicit: ISO's currency-code page states that use of
 4. Keep the release proposal and implementation blocked until both rights and byte-integrity evidence are available. No schema/migration/seed/source-code currency registry work is authorized by this recheck.
 
 This update does not change the existing EGP-only product-write behavior, any stored order/product currency snapshot, runtime formatting, FX writer, financial calculation, architecture boundary, or deployment state.
+## 2026-11-21 — direct official List One byte-capture retry
+
+Retried the exact official SIX List One XML target:
+
+`https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`
+
+- The container's direct download operation failed before creating a file.
+- A second direct `curl -L` attempt failed with exit code 6: `Could not resolve host: www.six-group.com`.
+- No response headers, HTTP status, content length, ETag/Last-Modified, original bytes, or SHA-256 were obtained. No byte-level evidence is claimed.
+- The failed network lookup does not alter the previously established official source URL, legal uncertainty, or source authority assessment.
+
+**Disposition:** the raw-artifact integrity gate remains open. Do not use extracted text, mirrors, or an assumed checksum as a substitute for official-origin bytes. Do not vendor, seed, activate, publish, or integrate the full List One dataset until byte integrity and dataset-specific reuse rights are both resolved. No project code, schema, registry release, or financial data changed.
