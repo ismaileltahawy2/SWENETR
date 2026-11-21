@@ -40,7 +40,7 @@ describe("owner and TAHAWY financial read-model boundaries", () => {
   });
 
   test("TAHAWY choice cannot settle live currency and derives source facts server-side", () => {
-    const write = handler("recordMyTahawyAggregationChoice", "getCanonicalIdentityLifecycle");
+    const write = handler("recordMyTahawyAggregationChoice", "createStockoutReferral");
     expect(write).toContain('actor.role !== "merchant"');
     expect(write).toContain('data.routeChoice === "direct_live_currency"');
     expect(write).toContain("لم يُسجل أي اختيار أو تحويل");
