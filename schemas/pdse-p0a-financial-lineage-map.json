@@ -1179,6 +1179,326 @@
         "No release-aware UI consumer is established by this source slice.",
         "Direct live-currency settlement remains rejected; this map does not authorize issuance or conversion."
       ]
+    },
+    {
+      "flow_id": "P0A-ASSOCIATION-PAIRED-LEDGER-CONSERVATION",
+      "title": "Association live-currency and TAHAWY paired ledger eligibility, conservation and duplicate-identity holds",
+      "layer_ids": [
+        "L1",
+        "L4",
+        "L6",
+        "L7",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "SRC-COMMISSION-TAHAWY",
+        "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+        "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+        "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+        "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+        "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+        "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+        "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+        "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+        "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+        "TEST-ASSOCIATION-POOL",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL"
+      ],
+      "nodes": [
+        {
+          "node_id": "association-allocation-and-reward-writer",
+          "kind": "financial_writer",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "Association live and TAHAWY reward inserts after fulfilled-order and exact-product eligibility checks",
+          "line_start": 765,
+          "line_end": 794,
+          "status": "source_verified",
+          "layer_ids": [
+            "L4",
+            "L7"
+          ],
+          "evidence_refs": [
+            "src/lib/api/commerce.functions.ts#Association-reward-inserts"
+          ]
+        },
+        {
+          "node_id": "association-tahawy-exact-split",
+          "kind": "financial_writer",
+          "file_id": "SRC-COMMISSION-TAHAWY",
+          "symbol": "BigInt TAHAWY commission calculation and 50/20/20/10 largest-remainder split",
+          "line_start": 1,
+          "line_end": 72,
+          "status": "source_verified",
+          "layer_ids": [
+            "L4",
+            "L7"
+          ],
+          "evidence_refs": [
+            "src/lib/commerce/commission-tahawy.ts#splitCommissionTahawy"
+          ]
+        },
+        {
+          "node_id": "association-decimal-pool-cap",
+          "kind": "schema_migration",
+          "file_id": "MIG-0159-EXACT-ASSOCIATION-TAHAWY-DECIMAL-POOL-SUM",
+          "symbol": "Digit-wise arbitrary-precision aggregate cap for TAHAWY Association rewards and surplus",
+          "line_start": 1,
+          "line_end": 102,
+          "status": "source_verified",
+          "layer_ids": [
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0159_exact_association_tahawy_decimal_pool_sum.sql"
+          ]
+        },
+        {
+          "node_id": "association-in-stock-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0180-ASSOCIATION-REQUIRES-IN-STOCK-MATCHING-PRODUCT",
+          "symbol": "Live and TAHAWY Association reward inserts require active in-stock matching product",
+          "line_start": 1,
+          "line_end": 33,
+          "status": "source_verified",
+          "layer_ids": [
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0180_association_requires_in_stock_matching_product.sql"
+          ]
+        },
+        {
+          "node_id": "association-paired-claim-lock",
+          "kind": "schema_migration",
+          "file_id": "MIG-0181-TAHAWY-ASSOCIATION-CLAIM-LOCKS-PAIRED-PROJECTION",
+          "symbol": "Exact held paired minor-unit projection required before TAHAWY Association claim",
+          "line_start": 1,
+          "line_end": 56,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0181_tahawy_association_claim_locks_paired_projection.sql"
+          ]
+        },
+        {
+          "node_id": "duplicate-identity-financial-impact-view",
+          "kind": "schema_migration",
+          "file_id": "MIG-0221-CANONICAL-IDENTITY-DUPLICATE-FINANCIAL-IMPACT-INVENTORY",
+          "symbol": "Read-only financial impact view for duplicate canonical product identities",
+          "line_start": 1,
+          "line_end": 72,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0221_canonical_identity_duplicate_financial_impact_inventory.sql"
+          ]
+        },
+        {
+          "node_id": "duplicate-identity-association-hold",
+          "kind": "schema_migration",
+          "file_id": "MIG-0222-CONFIRMED-DUPLICATE-ASSOCIATION-FINANCIAL-HOLD",
+          "symbol": "Blocks new Association rewards and surplus while identity review is unresolved",
+          "line_start": 1,
+          "line_end": 112,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0222_confirmed_duplicate_association_financial_hold.sql"
+          ]
+        },
+        {
+          "node_id": "association-ledger-evidence-view",
+          "kind": "schema_migration",
+          "file_id": "MIG-0225-ASSOCIATION-ALLOCATION-GRAIN-LEDGER-EVIDENCE",
+          "symbol": "Allocation-grain Association live and TAHAWY evidence view",
+          "line_start": 1,
+          "line_end": 61,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0225_association_allocation_grain_ledger_evidence.sql"
+          ]
+        },
+        {
+          "node_id": "association-ledger-evidence-provenance",
+          "kind": "schema_migration",
+          "file_id": "MIG-0226-ASSOCIATION-LEDGER-EVIDENCE-STATE-AND-PROVENANCE",
+          "symbol": "Replaces Association evidence view with state and reconciliation provenance",
+          "line_start": 1,
+          "line_end": 76,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0226_association_ledger_evidence_state_and_provenance.sql"
+          ]
+        },
+        {
+          "node_id": "association-reversal-fail-closed",
+          "kind": "schema_migration",
+          "file_id": "MIG-0227-TAHAWY-ASSOCIATION-REVERSAL-INSERT-GUARDS",
+          "symbol": "Blocks unreviewed reversed TAHAWY Association reward and component accrual writes",
+          "line_start": 1,
+          "line_end": 25,
+          "status": "source_verified",
+          "layer_ids": [
+            "L6",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0227_tahawy_association_reversal_insert_guards.sql"
+          ]
+        },
+        {
+          "node_id": "tahawy-merchant-claim-guard",
+          "kind": "schema_migration",
+          "file_id": "MIG-0234-TAHAWY-AGGREGATION-CLAIM-MERCHANT-ONLY",
+          "symbol": "Database guard restricts TAHAWY aggregation claims to merchant accounts",
+          "line_start": 1,
+          "line_end": 15,
+          "status": "source_verified",
+          "layer_ids": [
+            "L1",
+            "L7"
+          ],
+          "evidence_refs": [
+            "migrations/0234_tahawy_aggregation_claim_merchant_only.sql"
+          ]
+        },
+        {
+          "node_id": "association-guard-tests",
+          "kind": "test_source",
+          "file_id": "TEST-ASSOCIATION-POOL",
+          "symbol": "Exact-product three-sale eligibility, in-stock checks and TAHAWY pool-cap test suite",
+          "line_start": 1,
+          "line_end": 245,
+          "status": "partial_test_only",
+          "layer_ids": [
+            "L7",
+            "L11"
+          ],
+          "evidence_refs": [
+            "tests/association-tahawy-pool-guard.test.ts"
+          ]
+        },
+        {
+          "node_id": "association-migration-tail-tests",
+          "kind": "test_source",
+          "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
+          "symbol": "Migration-tail replay and historical Association/TAHAWY preservation checks",
+          "line_start": 443,
+          "line_end": 755,
+          "status": "partial_test_only",
+          "layer_ids": [
+            "L7",
+            "L11"
+          ],
+          "evidence_refs": [
+            "tests/migration-historical-backfill.test.ts"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-tahawy-exact-split",
+          "relation": "writer_uses_exact_tahawy_component_arithmetic",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-decimal-pool-cap",
+          "relation": "reward_and_surplus_insert_pool_cap",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-in-stock-guard",
+          "relation": "database_enforces_active_in_stock_product",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-allocation-and-reward-writer",
+          "to": "association-paired-claim-lock",
+          "relation": "TAHAWY_claim_requires_paired_live_projection",
+          "status": "source_verified"
+        },
+        {
+          "from": "association-decimal-pool-cap",
+          "to": "association-guard-tests",
+          "relation": "exact_decimal_pool_and_aggregate_guard_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-in-stock-guard",
+          "to": "association-guard-tests",
+          "relation": "in_stock_and_exact_product_guard_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-paired-claim-lock",
+          "to": "association-guard-tests",
+          "relation": "paired_projection_claim_guard_source_covered",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "duplicate-identity-financial-impact-view",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_view_query_assertion_not_independently_verified",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "duplicate-identity-association-hold",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_and_historical_row_preservation_only",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-ledger-evidence-view",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_view_result_not_independently_asserted",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-ledger-evidence-provenance",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_replacement_view_not_independently_asserted",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "association-reversal-fail-closed",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_reversal_guard_not_independently_asserted",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "tahawy-merchant-claim-guard",
+          "to": "association-migration-tail-tests",
+          "relation": "migration_replay_only_role_guard_not_independently_asserted",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "Association database triggers enforce eligibility, exact decimal pool conservation, in-stock matching, paired claims and fail-closed reversal boundaries; these are not payout or bank-transfer controls.",
+        "The migration-tail test source replays migrations and preserves historical rows, but its cited range does not independently assert every newly mapped trigger or read-only view. Those edges remain partial coverage.",
+        "The Association evidence view is an inventory/reconciliation projection, not a production reconciliation job or proof that the underlying duplicate identity cases have been adjudicated.",
+        "Currency-definition release identity remains absent from the commission allocation and full descendant ledger lineage; TAHAWY source context alone does not close that gap."
+      ]
     }
   ]
 }
