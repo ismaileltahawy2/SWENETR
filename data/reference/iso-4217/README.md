@@ -31,3 +31,7 @@ python scripts/validate-iso4217-list-one.py data/reference/iso-4217/list-one.xml
 ```
 
 The validator rejects DTD/entity declarations, malformed XML/rows, duplicate field names, conflicting repeated currency definitions, and an unexpected EGP definition. It reports candidate rows for review while excluding funds, precious-metal/special-purpose codes, N.A. precision, and missing metadata. A candidate is not an enabled transaction currency. The tool performs no database writes or registry activation.
+
+## Deterministic review manifest
+
+The CircleCI verify job runs the offline validator with the pinned source SHA-256 and publication date, and stores the generated `list-one-review-manifest.json` as a build artifact. The manifest is normalized to one row per distinct alphabetic currency code and records numeric code, name, minor digits (NULL for N.A./missing), source classification, source country/territory rows and review-candidate status. It explicitly sets all `eligible_for_commerce` values to false and records that no release, database seed or activation occurred. The generated manifest is a review artifact, not an operational allowlist.
