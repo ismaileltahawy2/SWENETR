@@ -157,3 +157,9 @@ The simple in-place parent rebuild is rejected as an unproven migration strategy
 ### Repository regression guard added
 
 Added `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `c0bcc617a67d5cfd1ef59bdbbf479aefbfe00578`. It codifies two SQLite constraints in the Bun test suite: (1) replacing a referenced parent table inside a transaction fails at commit even when deferred FK checking is enabled, despite an apparently clean in-transaction `foreign_key_check`; (2) `PRAGMA foreign_keys=OFF` is ignored inside an active transaction. The test also verifies rollback preserves the original parent and child rows. This is a safety regression guard, not proof of the full D1 migration runner and not a production schema change. It remains unexecuted until CI reports against the exact commit.
+
+### Dependency-ordered rebuild prototype added
+
+Extended `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `895e2dc2b1623b11d1ef439b57bd53737987998a` with a positive disposable SQLite prototype. It preserves copies of a route parent, its direct dependents, and a dependent-of-dependent fulfillment evidence row; drops FK leaves before parents; recreates the parent; restores dependents in FK order; and asserts every ID/link survives with zero `foreign_key_check` rows before and after commit.
+
+This establishes a viable SQLite *pattern* when all dependent tables are included and restored in dependency order. It does not yet prove that the full production graph has been exhaustively enumerated, that every existing trigger/index/check/unique constraint has been faithfully recreated, or that Wrangler D1 accepts the same migration. The test remains pending exact-SHA CI.
