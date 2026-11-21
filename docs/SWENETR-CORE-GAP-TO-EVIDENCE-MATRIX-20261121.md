@@ -157,3 +157,7 @@ The dashboard restock-event subqueries now avoid treating all NULL canonical ide
 ### Stockout candidate epoch consistency — 2026-11-21
 
 Candidate discovery now uses the current durable source restock epoch for the three-route cap and lineage guard. A product that is a source in the current epoch cannot start a parallel chain; a product at the end of an active chain must continue that chain; historical source epochs and completed chains do not permanently block renewed eligibility. Receiver eligibility remains gated by three fulfilled sales. Implementation/test evidence: `8e97c9663bc18e3a80c3a944c7db19e2e4b97d54`, `1c3d61601cdefe4eb5511f9ee6289cc299c33b52`, `4818523d89c5c975b371eeedb3019cde1d212dd8`. CI on latest PR head is pending.
+
+### Exact-head CI evidence — 2026-11-21
+
+CircleCI `ci/circleci: verify` succeeded on PR #77 exact HEAD `11ff5a549b702483af58e2b3e227a3a118c3151a`, which includes the restock epoch and candidate-discovery changes above. Hosted D1 and browser acceptance remain open; no merge or deployment occurred.
