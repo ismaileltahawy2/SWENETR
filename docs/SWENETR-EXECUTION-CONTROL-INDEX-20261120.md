@@ -635,3 +635,18 @@ Implemented only on PR #78's separate branch:
 - PR #78 remains separate and draft. After these commits, comparison with the current branch reports 132 commits ahead and 376 behind the common base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`; it remains `mergeable=false`.
 
 No merge, rebase, cherry-pick, production migration, correction execution, payout, reserve release or settlement was performed. D1 production behavior remains NOT VERIFIED.
+
+## 54. Budget Surplus approval idempotency-key collision guard — isolated PR #78 — 2026-11-21
+
+A follow-up review found a classification gap in owner approval retries: because approval idempotency keys are globally unique, reusing a key already committed for a different correction request caused the database insert to fail, but the workflow's request-specific readback found no row and reported `unverified`. The persisted receipt actually proves a deterministic key conflict.
+
+Implemented only on PR #78's separate branch:
+- The owner decision workflow now reads an existing approval by idempotency key before attempting a new decision.
+- An exact prior receipt for the same request, owner, decision and reason is returned as a replay; a key attached to another request or a different payload returns `idempotency_conflict`.
+- Added a regression with two eligible source entries and two correction requests: after approving the first, reusing its approval key for the second is rejected and the second request remains pending.
+- Updated the correction-ledger implementation note with the key-scope rule.
+- Commits: workflow `ea517423d5e874616b4e31e1337316ca9e556c38`; regression `d9394dbac8f2fd0a9e986577991042aec5aa9ef6`; documentation `f9ed882ac093f9d46010d1497efbd58a81d21176`.
+- CircleCI `ci/circleci: verify` passed for exact PR #78 HEAD `f9ed882ac093f9d46010d1497efbd58a81d21176`. This is repository CI evidence only; no independent local Bun run or production D1 acceptance is claimed.
+- Latest comparison: PR #78 is 136 commits ahead and 377 behind `docs/execution-control-index-20261120`, with common base `4eea8fda4e8c42ca154cc49d77ff56d7dbdeec59`; GitHub still reports `mergeable=false`. PR #77 remains open/draft at `83a519eb209b986d2c534ca28fa0a60cc9ccd5c7`, with CircleCI success for that exact SHA.
+
+No rebase, cherry-pick, merge, conflict resolution, production migration, correction execution, payout, reserve release or settlement was performed. Execution/audit RPCs remain fail-closed pending authenticated service-principal/delegation integration.
