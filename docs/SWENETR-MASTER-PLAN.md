@@ -1707,3 +1707,15 @@ Source review identified that the recursive dependency-cycle predicate in migrat
 
 
 - TypeScript execution-plan resource lookup now uses collision-safe tuple keys rather than `type:id` concatenation; regression covers a colon-containing identifier collision and expected-version mismatch. Source `32107bae`, test `37561412`. Bun test not run.
+
+
+## Current architecture and execution evidence pointer — 2026-11-21
+
+The full product vision and historical ledger in this Master Plan remain cumulative. For current implementation ordering and evidence, use:
+- `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md` for exact active documentation branch, PR/HEAD/CI snapshots, completed work and tested-versus-untested boundaries.
+- `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md` for the controlling Phase A–G dependency order.
+- `docs/SWENETR-CORE-GAP-TO-EVIDENCE-MATRIX-20261121.md` for G-01 through G-11 source/contract/test/route closure evidence.
+- `docs/ARCHITECTURE-EXECUTION-ORDER.md` for the single ordered architecture queue.
+- `docs/EXECUTION-REGISTER.md` for cumulative work and evidence; `docs/ERROR-TRIAGE.md` for defect history and triage.
+
+The current queue remains Phase A/B closure followed by identity, product/inventory and order/route authority. The service-principal/delegation work is isolated experimental persistence, not a replacement for commerce-core priorities. Historical SHIPPED/DEPLOYED language elsewhere in this cumulative plan must be interpreted under the explicit current release gate at the top of this document; no public deployment or release is authorized without the owner's explicit command.
