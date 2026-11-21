@@ -478,8 +478,12 @@ export function resolveHistoricalCurrencyDefinition(
   const definition = snapshot.definitions.find(
     (item) => item.releaseId === releaseId && item.currencyCode === currencyCode,
   );
-  if (!definition || definition.minorDigits === null) {
-    throw new RangeError("persisted currency definition is missing or has no applicable precision");
+  if (
+    !definition ||
+    definition.classification !== "ordinary_currency" ||
+    definition.minorDigits === null
+  ) {
+    throw new RangeError("persisted currency definition is not an ordinary precision-bearing currency");
   }
 
   const policy = snapshot.purposePolicies.find(
