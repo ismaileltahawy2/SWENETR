@@ -1848,3 +1848,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Verified entitlement identity and values after rebuild, foreign-key integrity, immutable/append-only entitlement behavior, fail-closed settlement rejection when the entitlement is absent, and successful settlement commit after restoring the exact entitlement.
 - Exact code/test SHA `7af04af6d8543cd21589d59e298876016e1beecb`: CircleCI `ci/circleci: verify` **success**.
 - This is synthetic SQLite migration-chain evidence only; hosted D1, payouts, deployment, and cross-epoch renewal acceptance remain unverified/not authorized. PR #77 remains draft and unmerged.
+
+
+### Restock-epoch route renewal migrations — 2026-11-21
+- Added migration 0221 for root and receiver merchant/canonical restock-epoch membership snapshots and epoch-scoped cross-chain exclusivity. Historical NULL epochs remain unknown/non-renewable.
+- Added migration 0222 to replace the global legacy route attempt uniqueness with source-epoch-scoped indexes and sequential guards. It persists receiving epochs and preserves all four direct dependent evidence tables/rows and their guards through child-first rebuild.
+- Updated route creation and candidate discovery to use durable source and receiver epochs.
+- Added regressions for chain renewal after source restock, stale receiver epoch rejection, route attempt renewal after both source/receiver restock, and fail-closed handling of historical NULL source epochs.
+- Exact code/test SHA `ab41aba809e7dc5f58c310fecface45bd6e16e31`: CircleCI `ci/circleci: verify` **success**.
+- Hosted D1/production migration, browser acceptance, merge and deployment remain unperformed. PR #77 remains draft and unmerged.
