@@ -735,3 +735,10 @@ A deeper read of the existing CircleCI workflow found that the repository alread
 The PDSE source map now indexes the XML as a `reference_artifact_candidate`, the Python validator and regression tests, the Bun manifest adapter, and the CircleCI verification path. The P0-A currency registry flow now distinguishes verified repository-byte hashing/normalization from the still-open direct SIX source-origin and field-level commercial reuse gates. The previous fingerprint-gap node was removed because that check already exists in CI; the official-origin, reuse-rights, DB persistence, owner approval and writer-propagation gaps remain.
 
 The corrected CircleCI config commit is `7380c101df9d3933dcb9c5a28387f33fd68c4cf4`. This current-head configuration still requires a fresh exact-head CircleCI result after the additional PDSE/test updates; no CI success is inferred from the earlier head.
+
+
+## 33. Exact-head CircleCI verification — 2026-11-21 21:33 UTC
+
+GitHub PR #77 currently points to head `d83845b5b369e8a723b37478861092bd9039b647`. The combined commit status for that exact SHA reports `ci/circleci: verify = success` (job: https://app.circleci.com/workflow/cc397c04-fb67-4e07-a9d7-a5e8d9aae68d/job/724197b4-712a-478f-920e-73805ce83171). This is the first exact-head success recorded after the ISO artifact-adapter invocation correction and the subsequent PDSE schema/test updates. It validates the configured CircleCI verify workflow on this head; it does not establish official SIX response provenance, commercial redistribution rights, registry persistence/owner authorization, or a production currency release.
+
+PR #77 remains Draft and unmerged. No release, deployment or production data change is authorized.
