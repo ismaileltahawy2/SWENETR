@@ -1816,3 +1816,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - CircleCI `ci/circleci: verify` combined status: **success** on code/test SHA `66da8f321da098bd29c44b990bed93a0c264ef2ad`; PR #77 was open and mergeable at verification.
 - One earlier attempt failed; subsequent runs on the same SHA succeeded and the combined status resolved to success.
 - This evidence covers configured CI only; hosted D1 and browser acceptance remain open. No merge/deployment.
+
+
+### Stockout epoch admission versus database constraints — 2026-11-21
+- Identified a cross-layer mismatch: API candidate/create logic scopes the three-route count to the current restock epoch, but migrations 0108/0109 retain global (original_product_id, attempt_no) uniqueness and all-history sequential/receiver guards; migration 0147 retains global one-chain-per-root-product and product-chain exclusivity.
+- Migrations 0173/0174 add epoch snapshots and per-beneficiary entitlement caps, but do not replace those legacy route/chain guards.
+- Result: post-restock API eligibility can conflict with D1 admission. This is documented as an unresolved database-boundary gap; it is not reported as a reproduced hosted-D1 failure.
+- Evidence blobs: API acf25cc3d7aa6186d7aa1574d55b2f0f3426a91c; migrations 0108 28d2269a9e87a42cb5f46a650054216fddedaff8, 0109 3e26154e77bf21da03765bcef29db3895808a55a, 0147 8522fb9161f5966833c9e1af15a8a6e5f81e7cdd, 0173 97365bb4241bd0cfaec996c8ef624900fd49a5d7, 0174 b063208608067a0a0b2c1a6334e7cff4903f7f95.
+- Next: prepare a forward-only, history-preserving migration and SQLite migration-chain regressions before claiming end-to-end restock renewal. No D1 replay, merge or deployment.
