@@ -5,6 +5,14 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 
 > **Policy precedence (2026-10-27):** The final “Owner decision clarification — 2026-10-27: denomination, threshold choice, and no trading” section controls over all conflicting earlier wallet/denomination wording. Earlier 100,000,000-TAHAWY-per-SWENETR statements are retained as history only, not active rules.
 
+
+
+## Current total commission rate — owner-approved supersession
+
+The active total commission rate is **2.5% of gross sale value**, replacing the former 1% rate. The fixed component split below applies to this 2.5% total: 50% project / 20% registration-referral tree / 20% transaction referral / 10% Merchant Association. The former 1% rate is historical only and must not be used for new policy, UI copy, calculations, or future qualifying transactions.
+
+This is a launch-time policy setting, not a current collection event. No qualifying sales or completed transactions have occurred, no commission has been collected, and no historical restatement/correction entry is due. Do not add commission to merchant-listed prices, charge a buyer, create reserves/receivables, or move money before explicit launch. At launch, apply 2.5% to qualifying transactions under the already-approved architecture and split; do not redesign or mutate unrelated workflows.
+
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
 - 20% referral-code registration/login tree.
