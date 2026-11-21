@@ -164,9 +164,11 @@ def main() -> int:
         fail("expected exactly one EGP definition with numeric code 818 and minor-unit exponent 2")
 
     country_names_by_code: dict[str, set[str]] = defaultdict(set)
+    source_row_count_by_code: dict[str, int] = defaultdict(int)
     for row in rows:
         if row["currency_code"]:
             country_names_by_code[row["currency_code"]].add(row["country_or_territory"])
+            source_row_count_by_code[row["currency_code"]] += 1
 
     precious_metal_codes = {"XAU", "XPD", "XPT", "XAG"}
     special_purpose_codes = {"XTS", "XXX"}
@@ -196,7 +198,7 @@ def main() -> int:
             "source_classification": classification,
             "candidate_for_owner_review": classification == "ordinary_currency_candidate",
             "eligible_for_commerce": False,
-            "source_row_count": len(country_names_by_code[code]),
+            "source_row_count": source_row_count_by_code[code],
             "source_country_or_territory_names": sorted(country_names_by_code[code]),
         })
 
