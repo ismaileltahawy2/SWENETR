@@ -522,7 +522,6 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
       INSERT INTO stockout_route_hops VALUES
         ('old-source','product-a',0,1,'product-b'),
         ('current-source','product-a',1,1,'product-b'),
-        ('active-incoming','product-x',4,1,'product-a'),
         ('completed-incoming','product-x',4,1,'product-b'),
         ('completed-incoming','product-b',4,2,'product-c'),
         ('completed-incoming','product-c',4,3,'product-a');
@@ -541,6 +540,7 @@ test("restock lineage SQL distinguishes renewed epochs, active incoming chains, 
 
     db.query("DELETE FROM stockout_route_hops WHERE chain_id='current-source'").run();
     db.query("DELETE FROM stockout_route_chains WHERE id='current-source'").run();
+    db.query("INSERT INTO stockout_route_hops VALUES ('active-incoming','product-x',4,1,'product-a')").run();
     expect(findLineage(1)).toEqual({ id: "active-incoming" });
 
     db.query("DELETE FROM stockout_route_hops WHERE chain_id='active-incoming'").run();
