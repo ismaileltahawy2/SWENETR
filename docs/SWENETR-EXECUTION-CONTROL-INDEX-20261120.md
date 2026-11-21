@@ -1261,3 +1261,13 @@ No schema or application code was changed for this finding. Do not describe rest
 - Repository tree at this SHA contains 163 files matching `tests/*.test.ts`; `bun run test` expands to that complete glob, with no selective test skipping in the pipeline's explicit full-suite step.
 - The populated stockout route rebuild regression now also asserts that rebuilt chain, hop, order-intent, snapshot, snapshot-hop, route-fulfillment, and order-fulfillment immutability triggers still reject updates. The successful exact-head CI run verifies the configured test and build pipeline including these assertions.
 - Scope remains bounded: this does not establish populated horizontal-entitlement/reward preservation, successful post-rebuild settlement-guard acceptance, hosted D1 acceptance, browser acceptance, or restock-epoch renewal. No merge, deployment, payout, or production financial operation was performed.
+
+
+## 107. Populated horizontal entitlement/reward rebuild and settlement-guard acceptance (2026-11-21)
+
+- Extended the populated child-first rebuild fixture to include a complete held referral reserve, exact tree and transaction reward reclassification destinations, a transaction referral reward marked `horizontalEntitlementRequired`, and its automatically recorded `stockout_horizontal_entitlements` row.
+- The fixture now captures and restores the entitlement row together with the ten-table route/evidence graph, including its reward, allocation, order, beneficiary, source product, canonical identity, source restock epoch, legacy route, chain, hop, order snapshot, and fulfillment evidence identities.
+- After rebuilding, the test verifies the entitlement values and foreign keys survive. It temporarily removes only the entitlement delete guard in the synthetic SQLite fixture, removes the entitlement, and proves migration 0178 rejects settlement commit while the settlement remains `preparing`. It then restores the exact entitlement, reinstates the delete guard, and proves the same settlement can commit.
+- The rebuilt entitlement is also verified immutable and append-only. The fixture conserves the full held referral pool: 50 minor units to the tree reward and 50 to the transaction reward against a 100-unit reserve and allocation referral share.
+- Exact code/test SHA: `7af04af6d8543cd21589d59e298876016e1beecb`; CircleCI `ci/circleci: verify`: **success** on this exact SHA.
+- Scope: this is synthetic SQLite migration-chain acceptance. It does not prove hosted D1 behavior, execute real payouts, authorize financial operations, or resolve the separate cross-epoch schema-renewal blockers. PR #77 remains draft/open/unmerged; no deployment.
