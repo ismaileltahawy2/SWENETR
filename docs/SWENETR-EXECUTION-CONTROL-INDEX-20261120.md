@@ -1138,3 +1138,11 @@ No schema or application code was changed for this finding. Do not describe rest
 - The test asserts rollback preserves original parent/child rows and leaves `PRAGMA foreign_key_check` clean.
 - Design note updated at `9828587acbb15467e7150fe681eadadc1dc0b566`.
 - Status: test authored, not yet executed; no production schema/API migration. Await exact-SHA CI before calling this guard verified.
+
+## 93. Dependency-ordered route evidence rebuild prototype (2026-11-21)
+
+- Extended `tests/stockout-route-rebuild-migration-safety.test.ts` at commit `895e2dc2b1623b11d1ef439b57bd53737987998a`.
+- Added a positive disposable SQLite case that snapshots a parent + four dependent evidence tables, drops FK leaves before parents, recreates the parent, restores dependents in FK order, and asserts all legacy IDs/links survive with zero FK violations.
+- Design updated at `541095cbc2df59b034a71d8d4538e9f73cda70d2`.
+- This validates a generic SQLite dependency-ordered rebuild pattern only. It does not prove the complete production dependency graph, trigger/index recreation, or D1 migration-runner acceptance.
+- Test status: authored, awaiting exact-SHA CI. No production migration or API behavior changed.
