@@ -3414,3 +3414,27 @@ Reconciled two currency-sensitive read-model boundaries. The merchant dashboard 
 The owner-only Budget Surplus read model previously used SQLite \`SUM(e.amount_minor)\`. Each entry is constrained to a JavaScript-safe integer by migration 0081, but the sum of multiple individually safe entries can exceed JavaScript's safe-integer range and be rounded when returned as a JS number. Replaced that aggregate with decimal-text source rows and \`aggregateBudgetSurplusMinorTotals\`, which groups by currency, bucket and minor-unit precision using BigInt. It returns \`amount_minor_exact\` as a decimal string and retains \`amount_minor\` only when the total is a safe JS integer; otherwise the numeric field is NULL. Invalid currency, bucket, precision and non-positive/malformed amount inputs fail closed. TAHAWY totals remain un-summed decimal text and are not mixed with live-currency minor units.
 
 Regression coverage: \`tests/exact-minor-totals.test.ts\` covers currency/bucket/precision separation, totals above Number.MAX_SAFE_INTEGER, and malformed source facts. \`tests/owner-financial-read-model-contract.test.ts\` asserts the API reads exact decimal text and does not use SQLite SUM. Exact commit `d55bd48299e28dfe00a359489a4914db148bbd48` passed CircleCI `ci/circleci: verify` at 2026-11-21T05:39:15Z.
+
+
+## Control-branch reconciliation — 2026-11-21 (release identity propagation)
+
+A focused source re-check on the current control branch confirms the following distinctions. This addendum supersedes earlier statements in this inventory only where it explicitly identifies a later implementation.
+
+### Closed at pure-helper level; persistence propagation remains open
+
+- `src/lib/commerce/tahawy-aggregation.ts` now requires `source_currency_definition_release_id` on each currency-context entry, validates it as non-empty and trimmed, and groups by the complete tuple `(source_currency, source_minor_digits, source_currency_definition_release_id)`.
+- `tests/tahawy-aggregation.test.ts` covers separation of identical currency/exponent contexts across distinct release IDs, and fail-closed behavior for missing or malformed release IDs.
+- This closes the pure aggregation-key defect only. It does **not** prove that the production TAHAWY claim ledger persists that field or that its database reader supplies trusted source-time evidence. The migration-backed TAHAWY book currently persists source currency and digits but no definition-release ID; do not treat the helper contract as end-to-end lineage.
+
+### Still open at production boundaries
+
+- `src/lib/commerce/currency-conversion-writer.ts` binds the source currency and precision to the fulfilled order snapshot, but obtains target precision through runtime `getCurrencyMinorDigits()`. Neither source nor target definition-release identity is stored in the conversion payload/readback. `currency-conversion-idempotency.ts` therefore cannot compare those release IDs on retries. Existing reporting/comparison-only purpose restriction and database settlement rejection must remain unchanged.
+- `src/lib/commerce/merchant-dashboard-queries.ts` still aggregates sales by `(currency, currency_minor_digits)`; the owner Budget Surplus helper likewise groups by currency/bucket/precision. Both require the full tuple before more than one definition release can be activated for the same currency/exponent.
+- Product and order source schemas still do not persist a release ID. The current EGP-only product writer and immutable order precision snapshot are not evidence of a registry-bound release.
+- Historical rows without source-time release evidence remain `legacy_unknown`. No active release may be backfilled into products, orders, rewards, FX rows, gold quotes, reserves, surplus entries, claims, or reversals.
+
+### Next implementation gate
+
+Do not add isolated release-ID columns to only the conversion writer, dashboard, or TAHAWY claim reader. First complete the table/trigger/writer/reader dependency inventory and close the authoritative-source licensing/review gate. Then implement the additive product → order → allocation → descendant lineage as a coordinated migration sequence, followed by FX/gold two-leg identity, TAHAWY claim/reversal identity, and full-tuple read models. Preserve existing idempotency, no-replace, terminal-state, exact-readback, and settlement fail-closed controls.
+
+Verification classification for this addendum: static source and test-file inspection only; no local Bun execution, hosted D1 rehearsal, production write, registry activation, financial conversion, claim, reversal, payout, merge, or deployment is claimed.
