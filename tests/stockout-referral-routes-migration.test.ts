@@ -2958,6 +2958,68 @@ test("route attempts restart at one only after both source and receiver restock 
   }
 });
 
+test("a pre-epoch legacy route chain with unknown NULL membership epochs cannot be reused after restock", () => {
+  const db = createDatabase(172);
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('legacy-null-chain','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','legacy-null-chain-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('legacy-null-hop','legacy-null-chain',1,NULL,'origin-product','merchant-a',
+              'receiver-product','merchant-b','canonical-1','2025',
+              'merchant-a','manual','legacy-null-hop-key')
+    `).run();
+
+    const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+    for (const file of readdirSync(migrationDir)
+      .filter((name) => /^\d+_.*\.sql$/.test(name)
+        && Number(name.slice(0, 4)) > 172
+        && Number(name.slice(0, 4)) <= 221)
+      .sort()) {
+      const migration = readFileSync(join(migrationDir, file), "utf8");
+      if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
+    }
+
+    expect(db.query(
+      "SELECT root_restock_epoch FROM stockout_route_chains WHERE id='legacy-null-chain'",
+    ).get()).toEqual({ root_restock_epoch: null });
+    expect(db.query(
+      "SELECT source_restock_epoch,receiving_restock_epoch FROM stockout_route_hops WHERE id='legacy-null-hop'",
+    ).get()).toEqual({ source_restock_epoch: null, receiving_restock_epoch: null });
+
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('legacy-chain-source-restock','origin-product','merchant-a','merchant-a','canonical-1',
+              0,5,5,'restock_epoch_started',1,'legacy-chain-source-restock-key')
+    `).run();
+    db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
+
+    expect(() => db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         root_restock_epoch,created_by_user_id,creation_source,idempotency_key)
+      VALUES ('renewed-legacy-chain','origin-product','merchant-a','canonical-1','2025',
+              1,'merchant-a','manual','renewed-legacy-chain-key')
+    `).run()).toThrow(/unknown legacy epoch/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_chains WHERE root_product_id='origin-product'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
 test("a historical NULL route epoch remains non-renewable after the epoch-scoped route rebuild", () => {
   const db = createDatabase(221);
   try {
