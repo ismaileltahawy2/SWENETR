@@ -66,8 +66,8 @@ test("owner reviewer roster reports the latest immutable authorization event onl
   const handler = api.slice(start, end < 0 ? api.length : end);
   expect(handler).toContain("SWENETR_ADMIN_USER_ID");
   expect(handler).toContain("actor.id !== configuredAdminId");
-  expect(handler).not.toMatch(/\\b(?:INSERT|UPDATE|DELETE)\\b/i);
-  expect(handler).not.toMatch(/\\b(?:email|phone|address)\\b/i);
+  expect(handler).not.toMatch(/\b(?:INSERT|UPDATE|DELETE)\b/i);
+  expect(handler).not.toMatch(/\b(?:email|phone|address)\b/i);
   expect(handler).toContain("canonical_identity_reviewer_authorization_events");
   expect(handler).toContain("ORDER BY latest.rowid DESC");
   expect(handler).toContain("LIMIT 100");
