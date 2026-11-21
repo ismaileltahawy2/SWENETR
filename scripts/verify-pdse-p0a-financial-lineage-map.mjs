@@ -4,8 +4,8 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DOMAIN_IDS = Array.from({ length: 13 }, (_, index) => `L${index}`);
-const NODE_KINDS = new Set(["api_projection", "ui_consumer", "test_source", "financial_writer", "schema_migration", "unverified_gap"]);
-const NODE_STATUSES = new Set(["source_verified", "consumer_verified", "partial_test_only", "missing_verified_runtime_source", "not_mapped"]);
+const NODE_KINDS = new Set(["api_projection", "ui_consumer", "test_source", "financial_writer", "schema_migration", "pure_validator", "reference_artifact", "unverified_gap"]);
+const NODE_STATUSES = new Set(["source_verified", "consumer_verified", "partial_test_only", "candidate_only", "missing_verified_runtime_source", "not_mapped"]);
 const EDGE_STATUSES = new Set(["source_verified", "partial_coverage", "coverage_gap"]);
 
 function isRecord(value) {
