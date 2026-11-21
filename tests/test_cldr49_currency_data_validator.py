@@ -98,7 +98,7 @@ class ClDR49CurrencyDataValidatorTests(unittest.TestCase):
         raw = json.dumps(document(extra={"BAD": {"_digits": "5", "_rounding": "0"}}), sort_keys=True).encode("utf-8")
         result, _ = self.run_validator(raw)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("outside SWENETR's 0..4 storage contract", result.stderr)
+        self.assertIn("outside the supported 0..4 display range", result.stderr)
 
     def test_rejects_malformed_currency_code_key(self) -> None:
         raw = json.dumps(document(extra={"bad": {"_digits": "2", "_rounding": "0"}}), sort_keys=True).encode("utf-8")
