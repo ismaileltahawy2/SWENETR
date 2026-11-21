@@ -2,16 +2,23 @@ import { expect, test } from "bun:test";
 import { acceptMerchantOrderAtomically } from "../src/lib/api/order-acceptance.functions";
 import { cancelMerchantOrderAtomically } from "../src/lib/api/order-cancellation.functions";
 
-function replayDatabase(matched: boolean) {
+function replayDatabase(expectedOrderId: string, expectedMerchantId: string) {
   return {
     batch: async () => [{ meta: { changes: 0 } }],
     prepare: (sql: string) => ({
-      bind: (..._values: unknown[]) => ({
+      bind: (...values: unknown[]) => ({
         first: async () => {
-          if (!sql.includes("JOIN order_events")) {
-            throw new Error("Unexpected replay query");
+          if (!sql.includes("JOIN order_events")
+            || !sql.includes("o.status='accepted'") && !sql.includes("o.status='cancelled'")
+            || !sql.includes("e.actor_user_id=?")) {
+            throw new Error("Replay query must bind the terminal status and original actor event");
           }
-          return matched ? { matched: 1 } : null;
+          const [orderId, merchantId, actorId] = values;
+          return orderId === expectedOrderId
+            && merchantId === expectedMerchantId
+            && actorId === expectedMerchantId
+            ? { matched: 1 }
+            : null;
         },
       }),
     }),
@@ -19,8 +26,8 @@ function replayDatabase(matched: boolean) {
 }
 
 test("acceptance retry succeeds only when the same merchant has a persisted accepted event", async () => {
-  const sameActor = replayDatabase(true);
-  const differentOrMissingActor = replayDatabase(false);
+  const sameActor = replayDatabase("order-1", "merchant-1");
+  const differentOrMissingActor = replayDatabase("order-1", "merchant-2");
 
   await expect(
     acceptMerchantOrderAtomically(sameActor as never, "order-1", "merchant-1", "retry"),
@@ -31,8 +38,8 @@ test("acceptance retry succeeds only when the same merchant has a persisted acce
 });
 
 test("cancellation retry succeeds only when the same merchant has a persisted cancelled event", async () => {
-  const sameActor = replayDatabase(true);
-  const differentOrMissingActor = replayDatabase(false);
+  const sameActor = replayDatabase("order-1", "merchant-1");
+  const differentOrMissingActor = replayDatabase("order-1", "merchant-2");
 
   await expect(
     cancelMerchantOrderAtomically(sameActor as never, "order-1", "merchant-1", "retry"),
