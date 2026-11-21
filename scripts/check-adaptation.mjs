@@ -27,9 +27,26 @@ for (const [label, pattern] of [
   if (!pattern.test(home)) failures.push(`src/routes/index.tsx is missing the SWENETR contract: ${label}`);
 }
 
-const commerceApi = readdirSync(join(root, "src/lib/api"))
-  .filter((file) => file.endsWith(".functions.ts"))
-  .sort()
+const DOMAIN_API_FILES = [
+  "identity.functions.ts",
+  "order.functions.ts",
+  "notification.functions.ts",
+  "customer-orders.functions.ts",
+  "fx-display.functions.ts",
+  "product.functions.ts",
+  "route.functions.ts",
+  "inventory.functions.ts",
+  "merchant-dashboard.functions.ts",
+  "order-fulfillment.functions.ts",
+  "public-message.functions.ts",
+  "public-stats.functions.ts",
+  "referral-settlement.functions.ts",
+  "commission.functions.ts",
+  "budget-surplus.functions.ts",
+  "owner-policy.functions.ts",
+  "tahawy.functions.ts",
+];
+const commerceApi = DOMAIN_API_FILES
   .map((file) => read(`src/lib/api/${file}`))
   .join("\n");
 const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
