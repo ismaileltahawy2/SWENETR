@@ -431,7 +431,7 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
       },
     );
     expect(plannedEvidenceInsert).not.toBeNull();
-    if (!plannedEvidenceInsert) throw new Error("Expected route-present evidence to be plannable before fulfillment");
+    if (!plannedEvidenceInsert) throw new Error("Expected verified-absent-path evidence to be plannable before fulfillment");
 
     sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
     const persistedHorizontal = await loadReferralV3HorizontalMerchantEvidence(
