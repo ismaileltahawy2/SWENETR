@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { getAccount, logoutAccount } from "@/lib/api/identity.functions";
 import { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "@/lib/api/fx-display.functions";
 import { getMyOrders, getMyOrderDetails } from "@/lib/api/customer-orders.functions";
@@ -7,6 +7,15 @@ import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed
 import { CUSTOMER_DISPLAY_CURRENCY_CODES, type CustomerDisplayCurrency } from "@/lib/commerce/customer-display-currency";
 
 export const Route = createFileRoute("/account")({ component: AccountPage });
+
+function getStoredAccountLanguage(): "ar" | "en" {
+  if (typeof window === "undefined") return "ar";
+  return window.localStorage.getItem("swenetr-language") === "en" ? "en" : "ar";
+}
+
+function subscribeToAccountLanguage(): () => void {
+  return () => undefined;
+}
 
 type CustomerOrder = {
   id: string;
@@ -77,7 +86,7 @@ const CURRENCY_LABELS: Record<CustomerDisplayCurrency, { ar: string; en: string 
 };
 
 function AccountPage() {
-  const [language, setLanguage] = useState<"ar" | "en">("ar");
+  const language = useSyncExternalStore(subscribeToAccountLanguage, getStoredAccountLanguage, () => "ar");
   const [displayCurrency, setDisplayCurrency] = useState<CustomerDisplayCurrency | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,13 +101,6 @@ function AccountPage() {
   const isArabic = language === "ar";
   const direction = isArabic ? "rtl" : "ltr";
   const t = (arabic: string, english: string) => isArabic ? arabic : english;
-
-  useEffect(() => {
-    const savedLanguage = window.localStorage.getItem("swenetr-language");
-    if (savedLanguage !== null) {
-      setLanguage(savedLanguage === "ar" ? "ar" : "en");
-    }
-  }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
