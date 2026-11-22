@@ -23,6 +23,8 @@ import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement
 import { verifyReferralSettlementMaterialization } from "../commerce/referral-settlement-materialization-verifier";
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
+import { toVerifiedRoleAncestry } from "../commerce/referral-role-ancestry";
+import { resolveHorizontalReferralEligibilityEvidence } from "../commerce/horizontal-referral-eligibility-evidence";
 
 export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
@@ -649,6 +651,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
       heldTreeRewardCount:0,heldTransactionRewardCount:0,heldSurplusCount:0,heldVerticalComponentCount:0,
       financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
   }
+  if (!preview.reserveId) return { ok:false as const, reason:"settlement_reserve_missing" as const };
   let materialization: ReferralSettlementMaterialization;
   try {
     materialization = await buildReferralSettlementMaterialization(preview);
@@ -709,6 +712,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
 
     const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,true);
     if (!preview.ok) return preview;
+    if (!preview.reserveId) return { ok:false as const, reason:"settlement_reserve_missing" as const };
     if (header.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion
       || header.referral_distribution_policy_version !== preview.internal.source.order_referral_distribution_policy_version) {
       return { ok:false as const, reason:"settlement_readback_mismatch" as const };
@@ -764,10 +768,17 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     const treeRows = treeRewards.results ?? [];
     const transactionRows = transactionRewards.results ?? [];
     const surplusRows = surplus.results ?? [];
+    const expectedReferralShareMinor = preview.internal.source.referral_share_minor;
+    const expectedReferralTreeShareMinor = preview.internal.source.referral_tree_share_minor;
+    const expectedTransactionReferralShareMinor = preview.internal.source.transaction_referral_share_minor;
+    if (expectedReferralShareMinor === null || expectedReferralTreeShareMinor === null
+      || expectedTransactionReferralShareMinor === null) {
+      return { ok:false as const, reason:"settlement_allocation_snapshot_incomplete" as const };
+    }
     const reconciliation = reconcileHeldReferralSettlement({
-      expectedReferralShareMinor: preview.internal.source.referral_share_minor,
-      expectedReferralTreeShareMinor: preview.internal.source.referral_tree_share_minor,
-      expectedTransactionReferralShareMinor: preview.internal.source.transaction_referral_share_minor,
+      expectedReferralShareMinor,
+      expectedReferralTreeShareMinor,
+      expectedTransactionReferralShareMinor,
       reserve,
       reclassifications: reclassificationRows,
       heldComponents: heldComponentRows,
