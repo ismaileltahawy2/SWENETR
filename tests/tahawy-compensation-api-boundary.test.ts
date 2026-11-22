@@ -13,6 +13,14 @@ function queueHandler() {
   return source.slice(start, end);
 }
 
+function compensationSourceLoader() {
+  const start = source.indexOf("async function loadTahawyV3CompensationSource");
+  const end = source.indexOf("\n}", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  return source.slice(start, end);
+}
+
 function requestHandler() {
   const start = source.indexOf("export const requestMyTahawyAggregationCompensation");
   const end = source.indexOf("export const approveOwnerTahawyAggregationCompensation", start);
@@ -72,7 +80,8 @@ test("owner compensation queue is read-only and revalidates every pending eviden
   expect(handler).toContain("current.snapshotJson!==row.evidence_snapshot_json");
   expect(handler).toContain("current.snapshotSha256!==row.evidence_snapshot_sha256");
   expect(handler).toContain("current.reserveId!==row.reserve_id");
-  expect(handler).toContain("NOT EXISTS (\n            SELECT 1 FROM commission_reserves cr\n            WHERE cr.allocation_id=s.allocation_id AND cr.bucket_key='referral'\n          ) LIMIT 1");
+  const sourceLoader = compensationSourceLoader();
+  expect(sourceLoader).toContain("AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=s.allocation_id AND cr.bucket_key='referral') LIMIT 2");
   expect(handler).toContain("current.holdId!==row.hold_id || current.holdLineId!==row.hold_line_id");
   expect(handler).toContain("c.reserve_id,c.hold_id,c.hold_line_id");
   expect(handler).toContain("reserveId:row.reserve_id");
