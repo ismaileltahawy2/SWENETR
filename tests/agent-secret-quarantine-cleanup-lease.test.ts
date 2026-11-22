@@ -802,6 +802,13 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
               idempotencyKey: `${family}-expired-failure-0001`,
             });
         await started;
+        // Expire the persisted lease using the database clock, rather than
+        // Date.now(), which SQLite's unixepoch() does not observe.
+        db!.query(`
+          UPDATE agent_secret_quarantine_cleanup_leases
+          SET lease_expires_at_epoch_seconds=0
+          WHERE secret_kind=? AND credential_reference=?
+        `).run(family, reference);
         clockSeconds = 1121;
         releaseDelete();
         await expect(retry).rejects.toThrow(reference);
