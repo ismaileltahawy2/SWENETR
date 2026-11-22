@@ -9,13 +9,14 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "./horizontal-refer
 import { resolveHorizontalReferralEligibilityEvidence, type ReferralChannelAvailabilityEvidence } from "./horizontal-referral-eligibility-evidence";
 import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snapshot";
 
+type OrderReferralChannelAvailabilityStatement = {
+  bind(...values: unknown[]): OrderReferralChannelAvailabilityStatement;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
+};
+
 export type OrderReferralChannelAvailabilityDb = {
-  prepare(sql: string): {
-    bind(...values: unknown[]): {
-      first<T>(): Promise<T | null>;
-      all<T>(): Promise<{ results: T[] }>;
-    };
-  };
+  prepare(sql: string): OrderReferralChannelAvailabilityStatement;
 };
 
 export async function loadOrderReferralChannelAvailability(
