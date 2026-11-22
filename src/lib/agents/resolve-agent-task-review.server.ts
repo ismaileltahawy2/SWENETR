@@ -140,7 +140,7 @@ export async function resolveAgentTaskReview(
     return { status: "rejected" };
   }
 
-  let verified = false;
+  let verified: boolean;
   try {
     verified = await verifyEvidence({
       taskId:input.taskId, missionId:task.mission_id, resolution:input.resolution,
