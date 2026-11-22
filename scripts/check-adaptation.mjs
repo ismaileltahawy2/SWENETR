@@ -31,6 +31,16 @@ for (const sourcePath of collectSourceFiles(join(root, "src"))) {
   }
 }
 
+const legacyFacadeReference = /commerce\\.functions(?:\\.[cm]?[jt]sx?)?/;
+for (const directory of ["tests", "scripts"]) {
+  for (const sourcePath of collectSourceFiles(join(root, directory))) {
+    if (sourcePath === join(root, "scripts/check-adaptation.mjs")) continue;
+    if (legacyFacadeReference.test(readFileSync(sourcePath, "utf8"))) {
+      failures.push("Test or script still depends on the legacy commerce facade: " + sourcePath.slice(root.length + 1));
+    }
+  }
+}
+
 // SWENETR's public homepage is a commerce network, not the generic Higgsfield
 // landing-page template. Keep this check aligned with the actual route contract.
 const home = read("src/routes/index.tsx");
