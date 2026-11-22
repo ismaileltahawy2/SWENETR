@@ -164,6 +164,8 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
     } catch (error) {
       // Recovery is already durable and audited; an unreleased lease is safe
       // to reclaim after expiry and must not turn a confirmed recovery into failure.
+      // The cleanup error is intentionally surfaced when recovery is not durable.
+      // eslint-disable-next-line no-unsafe-finally
       if (!recoveryCommitted) throw error;
     }
   }
