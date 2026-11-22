@@ -92,30 +92,36 @@ describe("currency conversion database idempotency", () => {
       { target_currency: "GBP" },
     ];
 
-    for (const overrides of conflicts) {
-      const db = createMigratedDatabase();
-      try {
-        insertConversion(db);
-        expect(() => insertConversion(db, {
-          id: "conversion-conflict",
-          ...overrides,
-        })).toThrow();
-        expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-          .toEqual({ count: 1 });
-        expect(db.query("SELECT source_amount_minor, target_amount_minor, source_currency, target_currency, source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version FROM currency_conversions WHERE id = 'conversion-1'").get())
-          .toEqual({
-            source_amount_minor: 1000,
-            target_amount_minor: 50000,
-            source_currency: "USD",
-            target_currency: "EGP",
-            source_minor_digits: 2,
-            target_minor_digits: 2,
-            rounding_rule: "half_up",
-            conversion_rule_version: "fx-minor-units-v1",
-          });
-      } finally {
-        db.close();
+    const db = createMigratedDatabase();
+    try {
+      for (const overrides of conflicts) {
+        db.exec("SAVEPOINT currency_conflict_case");
+        try {
+          insertConversion(db);
+          expect(() => insertConversion(db, {
+            id: "conversion-conflict",
+            ...overrides,
+          })).toThrow();
+          expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+            .toEqual({ count: 1 });
+          expect(db.query("SELECT source_amount_minor, target_amount_minor, source_currency, target_currency, source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version FROM currency_conversions WHERE id = 'conversion-1'").get())
+            .toEqual({
+              source_amount_minor: 1000,
+              target_amount_minor: 50000,
+              source_currency: "USD",
+              target_currency: "EGP",
+              source_minor_digits: 2,
+              target_minor_digits: 2,
+              rounding_rule: "half_up",
+              conversion_rule_version: "fx-minor-units-v1",
+            });
+        } finally {
+          db.exec("ROLLBACK TO currency_conflict_case");
+          db.exec("RELEASE currency_conflict_case");
+        }
       }
+    } finally {
+      db.close();
     }
   });
 
@@ -127,15 +133,21 @@ describe("currency conversion database idempotency", () => {
       { reference_id: "order-1 " },
     ];
 
-    for (const overrides of invalidIdentities) {
-      const db = createMigratedDatabase();
-      try {
-        expect(() => insertConversion(db, overrides)).toThrow();
-        expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-          .toEqual({ count: 0 });
-      } finally {
-        db.close();
+    const db = createMigratedDatabase();
+    try {
+      for (const overrides of invalidIdentities) {
+        db.exec("SAVEPOINT currency_identity_case");
+        try {
+          expect(() => insertConversion(db, overrides)).toThrow();
+          expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+            .toEqual({ count: 0 });
+        } finally {
+          db.exec("ROLLBACK TO currency_identity_case");
+          db.exec("RELEASE currency_identity_case");
+        }
       }
+    } finally {
+      db.close();
     }
   });
 
@@ -162,15 +174,21 @@ describe("currency conversion database idempotency", () => {
       { rounding_rule: "bankers" },
     ];
 
-    for (const overrides of invalidOverrides) {
-      const db = createMigratedDatabase();
-      try {
-        expect(() => insertConversion(db, overrides)).toThrow();
-        expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-          .toEqual({ count: 0 });
-      } finally {
-        db.close();
+    const db = createMigratedDatabase();
+    try {
+      for (const overrides of invalidOverrides) {
+        db.exec("SAVEPOINT currency_payload_case");
+        try {
+          expect(() => insertConversion(db, overrides)).toThrow();
+          expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+            .toEqual({ count: 0 });
+        } finally {
+          db.exec("ROLLBACK TO currency_payload_case");
+          db.exec("RELEASE currency_payload_case");
+        }
       }
+    } finally {
+      db.close();
     }
   });
 
