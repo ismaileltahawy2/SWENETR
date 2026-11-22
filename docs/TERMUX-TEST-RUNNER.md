@@ -19,7 +19,7 @@ Only these task names are accepted: `check:ui`, `check:adapted`, `typecheck`, `t
 
 Only these refs are accepted in this bootstrap: `fix/commission-reserve-terminal-states`, `ops/termux-test-runner-bootstrap-20261122`, and the isolated verification branch `fix/termux-verification-defects-20261122`. The runner fetches the named remote branch and requires its current commit to equal the requested SHA. It then creates a detached temporary Git worktree at that exact commit. It shares the already-installed root `node_modules` directory by symlink; it does not run install scripts or modify the lockfile.
 
-The runner claims each issue with a comment, posts the command output and exit code, then closes the issue. A completed `SWENETR_TERMUX_RESULT:` is terminal and is never re-run. A claim without a result is not reclaimed automatically. If the Termux process was interrupted, the repository owner may post a new issue comment after the latest claim:
+The runner claims each issue with a comment, posts the command output and exit code, then closes the issue. A completed `SWENETR_TERMUX_RESULT:` is terminal and is never re-run. If a process stops after publishing that durable result but before closing the GitHub issue, the next poll detects the owner-authored result and closes the still-open issue without executing the task again. A claim without a result is not reclaimed automatically. If the Termux process was interrupted, the repository owner may post a new issue comment after the latest claim:
 
 ```text
 SWENETR_TERMUX_RETRY: Termux process stopped before publishing a result
