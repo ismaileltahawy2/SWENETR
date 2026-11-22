@@ -180,6 +180,15 @@ test("hidden terminal state keeps earlier alternatives eligible as journey start
              AND terminal.original_merchant_id=r.original_merchant_id
              AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
          ))
+       JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
+         AND initial_receiving.owner_id=r.receiving_merchant_id
+         AND initial_receiving.canonical_product_id=r.canonical_product_id
+         AND ((initial_receiving.status='active' AND initial_receiving.deleted_at IS NULL) OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=initial_receiving.id
+             AND terminal.original_merchant_id=initial_receiving.owner_id
+             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+         ))
        WHERE r.id IN ('origin-to-intermediate')
          AND (r.route_status='listing_hidden'
            OR (origin.owner_id=r.original_merchant_id AND origin.status='active'
@@ -206,6 +215,15 @@ test("hidden terminal state keeps earlier alternatives eligible as journey start
            SELECT 1 FROM stockout_referral_routes terminal
            WHERE terminal.original_product_id=r.original_product_id
              AND terminal.original_merchant_id=r.original_merchant_id
+             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+         ))
+       JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
+         AND initial_receiving.owner_id=r.receiving_merchant_id
+         AND initial_receiving.canonical_product_id=r.canonical_product_id
+         AND ((initial_receiving.status='active' AND initial_receiving.deleted_at IS NULL) OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=initial_receiving.id
+             AND terminal.original_merchant_id=initial_receiving.owner_id
              AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
          ))
        WHERE r.id IN ('origin-to-intermediate','intermediate-route-1','intermediate-route-2','intermediate-route-3')
