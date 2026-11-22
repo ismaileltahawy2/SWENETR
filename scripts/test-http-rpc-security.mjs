@@ -4023,10 +4023,17 @@ INSERT INTO orders (
     "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + hiddenIntermediateOrderKey + "';"]);
   const hiddenIntermediateOrderId = hiddenIntermediateOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!hiddenIntermediateOrderId) throw new Error("Could not recover hidden-intermediate journey order ID: " + hiddenIntermediateOrderIdOutput);
+  const hiddenIntermediateStockBeforeOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'STOCK='||stock||'=END' FROM products WHERE id='rpc-product-stockout-receiver-c';"]);
+  const hiddenIntermediateStockBefore = Number(hiddenIntermediateStockBeforeOutput.match(/STOCK=(\\d+)=END/)?.[1]);
+  if (!Number.isSafeInteger(hiddenIntermediateStockBefore) || hiddenIntermediateStockBefore < 1) {
+    throw new Error("Hidden-intermediate journey final product C was not in stock before checkout: " + hiddenIntermediateStockBeforeOutput);
+  }
   const hiddenIntermediateOrderEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_route_order_intents i WHERE i.order_id='" + hiddenIntermediateOrderId + "' AND i.journey_id='" + hiddenIntermediateJourneyId + "' AND i.receiving_product_id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND hop_index IN (1,2))||'|'||(SELECT json_array_length(path_snapshot_json) FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
-  if (!hiddenIntermediateOrderEvidence.includes("1|2|2|pending|4")) {
-    throw new Error("Hidden-intermediate checkout did not persist the two-hop immutable snapshot and reserve only final C: " + hiddenIntermediateOrderEvidence);
+  const expectedHiddenIntermediateStockAfter = hiddenIntermediateStockBefore - 1;
+  if (!hiddenIntermediateOrderEvidence.includes("1|2|2|pending|" + expectedHiddenIntermediateStockAfter)) {
+    throw new Error("Hidden-intermediate checkout did not persist the two-hop immutable snapshot and reserve exactly one unit from final C: " + hiddenIntermediateOrderEvidence);
   }
   const hiddenIntermediateAccepted = await postServerFunction(id, { orderId: hiddenIntermediateOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
   if (hiddenIntermediateAccepted.response.status >= 500
