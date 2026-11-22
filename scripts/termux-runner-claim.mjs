@@ -15,12 +15,17 @@ export function shouldProcessTermuxRunnerIssue(comments, ownerLogin) {
     return false;
   }
 
-  if (comments.some((comment) => (comment.body ?? "").startsWith(RESULT_MARKER))) {
+  const isOwnerComment = (comment) => comment.user?.login === ownerLogin;
+  if (comments.some((comment) =>
+    isOwnerComment(comment) && (comment.body ?? "").startsWith(RESULT_MARKER),
+  )) {
     return false;
   }
 
   const latestByMarker = (marker) => comments
-    .filter((comment) => (comment.body ?? "").startsWith(marker))
+    .filter((comment) =>
+      isOwnerComment(comment) && (comment.body ?? "").startsWith(marker),
+    )
     .reduce((latest, comment) => {
       if (!latest) return comment;
       const latestTime = Date.parse(latest.created_at ?? "");
