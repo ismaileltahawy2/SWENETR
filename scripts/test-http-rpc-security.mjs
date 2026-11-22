@@ -4019,6 +4019,56 @@ INSERT INTO orders (
     throw new Error("Final receiver C did not have a verified restock and closed stockout episode before the hidden-intermediate journey: "
       + hiddenIntermediateRestockEvidence);
   }
+
+  const hiddenIntermediateAppendKey = "10000000-0000-4000-8000-000000000072";
+  const hiddenIntermediateAppend = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: hiddenAppendJourneyId,
+    predecessorHopId: hiddenAppendPredecessorId,
+    routeId: downstreamRouteId,
+    idempotencyKey: hiddenIntermediateAppendKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (hiddenIntermediateAppend.response.status >= 500
+    || !(hiddenIntermediateAppend.okValue?.t === 2 && hiddenIntermediateAppend.okValue?.s === 2)
+    || hiddenIntermediateAppend.okValue?.d?.hopIndex !== 2) {
+    throw new Error("Authenticated merchant B could not append B -> C after B reached its third-route listing_hidden state: "
+      + hiddenIntermediateAppend.body.slice(0, 1100));
+  }
+  const hiddenIntermediateAppendEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "' AND status='resolved' AND order_id IS NULL)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h1 JOIN stockout_route_chain_hops h2 ON h2.journey_id=h1.journey_id AND h2.hop_index=2 WHERE h1.journey_id='" + hiddenAppendJourneyId + "' AND h1.hop_index=1 AND h2.predecessor_hop_id=h1.id AND h1.receiving_product_id=h2.original_product_id AND h1.receiving_merchant_id=h2.original_merchant_id AND h2.route_id='" + downstreamRouteId + "' AND h2.original_product_id='rpc-product-stockout-receiver' AND h2.receiving_product_id='rpc-product-stockout-receiver-c' AND h2.route_status_snapshot IN ('restock_notified','listing_hidden'))||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "');"]);
+  if (!hiddenIntermediateAppendEvidence.includes("1|2|1|1")) {
+    throw new Error("Hidden-intermediate append did not persist a continuous A -> hidden B -> active C chain with one append idempotency record: "
+      + hiddenIntermediateAppendEvidence);
+  }
+  const hiddenIntermediateAppendReplay = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: hiddenAppendJourneyId,
+    predecessorHopId: hiddenAppendPredecessorId,
+    routeId: downstreamRouteId,
+    idempotencyKey: hiddenIntermediateAppendKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (hiddenIntermediateAppendReplay.response.status >= 500
+    || !(hiddenIntermediateAppendReplay.okValue?.t === 2 && hiddenIntermediateAppendReplay.okValue?.s === 2)
+    || !hiddenIntermediateAppendReplay.okValue?.d?.repeated) {
+    throw new Error("Exact retry of the hidden-intermediate append did not return its original hop: "
+      + hiddenIntermediateAppendReplay.body.slice(0, 900));
+  }
+  const hiddenIntermediateAppendMismatch = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: hiddenAppendJourneyId,
+    predecessorHopId: hiddenAppendPredecessorId,
+    routeId: persistedRouteId,
+    idempotencyKey: hiddenIntermediateAppendKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (hiddenIntermediateAppendMismatch.response.status >= 500 || hiddenIntermediateAppendMismatch.okValue?.s !== 3) {
+    throw new Error("Hidden-intermediate append key reuse with a different route was not rejected: "
+      + hiddenIntermediateAppendMismatch.body.slice(0, 900));
+  }
+  const hiddenIntermediateAppendFinalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM orders WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
+  if (!hiddenIntermediateAppendFinalState.includes("2|1|1|0")) {
+    throw new Error("Exact or mismatched hidden-intermediate append replay changed the durable hop/event/order state: "
+      + hiddenIntermediateAppendFinalState);
+  }
+  console.log("[http-rpc-security] hidden B accepted as an intermediate source for authenticated B -> C append; exact retry stable and mismatched route rejected.");
+
   // A hidden node is traversable only as an intermediate; it must not be
   // accepted as the terminal purchase destination through the real Worker RPC.
   const hiddenFinalDestinationKey = "10000000-0000-4000-8000-000000000070";
