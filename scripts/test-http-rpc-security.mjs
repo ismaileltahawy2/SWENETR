@@ -4037,6 +4037,15 @@ INSERT INTO orders (
       + hiddenIntermediateRestockEvidence);
   }
 
+  const hiddenIntermediatePublicOptions = await getServerFunction(publicRouteOptionsId);
+  if (hiddenIntermediatePublicOptions.response.status >= 500
+    || !hiddenIntermediatePublicOptions.body.includes(persistedRouteId)
+    || !hiddenIntermediatePublicOptions.body.includes(downstreamRouteId)
+    || !hiddenIntermediatePublicOptions.body.includes("rpc-product-stockout-receiver-c")) {
+    throw new Error("Public route discovery did not retain the earlier A -> hidden B -> active C path after B's third route hid its listing: HTTP "
+      + hiddenIntermediatePublicOptions.response.status + " " + hiddenIntermediatePublicOptions.body.slice(0, 1200));
+  }
+
   const hiddenIntermediateAppendKey = "10000000-0000-4000-8000-000000000072";
   const hiddenIntermediateAppend = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
     journeyId: hiddenAppendJourneyId,
