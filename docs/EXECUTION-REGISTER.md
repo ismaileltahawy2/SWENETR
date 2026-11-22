@@ -7879,5 +7879,6 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 
 - [x] Extended the isolated authenticated Worker/D1 RPC harness to submit an incorrect password for a real fixture account.
 - [x] The harness requires an application-level rejection and reads D1 afterward to confirm that the failed login created no additional session.
-- [ ] Exact-head CircleCI result for code/test commit `d93d075ce5e9cf992899628a351b2d84a3c9f365` is pending; the Worker/D1 harness has not yet been confirmed green on this commit.
+- [x] Latest documentation head `d6f8da13d730f4f641a915d61937ba34420847a9`, which includes this code/test change, reports CircleCI `ci/circleci: verify = success`.
+- [!] The code/test commit itself `d93d075ce5e9cf992899628a351b2d84a3c9f365` reports CircleCI failure. Its CircleCI log is inaccessible from the available connection, so the failure cause is unknown; do not attribute it to this test or claim the exact code commit passed. The later successful head is the available verification of the combined tree.
 - **Scope:** disposable local Worker/D1 test only. No production authentication behavior, password policy, session policy, rate-limit threshold, database migration, or live account was changed.
