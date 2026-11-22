@@ -75,7 +75,7 @@ function parseJob(body) {
 }
 
 function issueComments(number) {
-  const result = gh(["api", `repos/${REPO}/issues/${number}/comments`, "-F", "per_page=100"]);
+  const result = gh(["api", "--method", "GET", `repos/${REPO}/issues/${number}/comments`, "-f", "per_page=100"]);
   assertOk(result, "Reading issue comments");
   return JSON.parse(result.stdout || "[]");
 }
