@@ -7966,3 +7966,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Candidate script commit: `0c5652bb7822cebfab032c5674d318c66b682e3c`; read-back blob `6b2b577be8fe619b7e2b258aa4a4df84561ed733`.
 - [!] This is a source-level conflict-free three-way reconciliation, not runtime proof. Exact candidate CircleCI is currently **pending** at https://app.circleci.com/workflow/4145328f-f931-4c69-a271-6508a3e4a23e/job/a6c9d2bc-72fa-4e7a-a0e3-d9a1c295febf. Do not mark the candidate verified until that exact-head result is final.
 - **Candidate disposition:** all seven PR #83 repair paths are now staged on the separate candidate branch with active-base content preserved in the two shared files. Existing implementation and repair branches, and draft PR #83, remain untouched. Production/hosted D1 remains unverified.
+
+### Candidate CI verification follow-up — 2026-11-22
+
+- [x] Exact candidate head `e20340ee837419481cbb395da5519c52b2e373c6`: CircleCI `ci/circleci: verify` = **success** — https://app.circleci.com/workflow/f3f45fb3-4906-4aca-978a-df8f04a5dc07/job/5fd915bb-8549-469a-b664-8b6767cd8d57.
+- [x] This exact successful head contains the selectively reconciled Worker/RPC harness, route handler, focused hidden-intermediate regression, migration regression additions, CircleCI Worker diagnostic allowlist entry, and repair evidence document. The earlier failure on code-only checkpoint `0c5652bb7822cebfab032c5674d318c66b682e3c` remains a historical failed run; its inaccessible logs do not establish a cause. The later exact candidate head passed.
+- [x] Candidate comparison against the active implementation branch is **8 commits ahead / 0 behind**, with exactly the seven PR #83 repair paths in its net diff. The candidate includes the latest active-base head as its merge base.
+- [!] Scope of success: configured CircleCI job only, including the Worker/RPC harness on this candidate branch. It exercises the isolated local Worker/D1 fixture, not hosted/production D1. No live database or deployment validation is implied.
+- **Disposition:** selective candidate is CI-verified for its current exact head and ready for owner review. Existing branches and draft PR #83 remain untouched; no merge or retarget has been performed.
