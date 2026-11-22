@@ -23,6 +23,7 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
 
     const modulePath = join(dirname(facadePath), `${match[2].slice(2)}.ts`);
     expect(existsSync(modulePath), `Compatibility target does not exist: ${modulePath}`).toBe(true);
+    const moduleSource = readFileSync(modulePath, "utf8");
 
     for (const entry of match[1].split(",")) {
       const symbol = entry.trim();
@@ -31,7 +32,12 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
       expect(symbolMatch, `Invalid named re-export: ${symbol}`).not.toBeNull();
       if (!symbolMatch) continue;
 
-      const exportedName = symbolMatch[2] ?? symbolMatch[1];
+      const sourceName = symbolMatch[1];
+      const exportedName = symbolMatch[2] ?? sourceName;
+      const declarationPattern = new RegExp(
+        `export\\s+(?:const|let|var|async\\s+function|function|class|type|interface)\\s+${sourceName}\\b|export\\s*\\{[^}]*\\b${sourceName}\\b[^}]*\\}`,
+      );
+      expect(declarationPattern.test(moduleSource), `Missing named export ${sourceName} in ${modulePath}`).toBe(true);
       expect(exportedNames.has(exportedName), `Duplicate compatibility export: ${exportedName}`).toBe(false);
       exportedNames.add(exportedName);
     }
