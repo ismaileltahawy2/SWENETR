@@ -7874,7 +7874,7 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Updated public route discovery, journey path resolution, journey-hop persistence, and hop append guards to permit a hidden intermediate only when the same product/merchant has a notified third route in `listing_hidden`.
 - [x] Kept final destination active/in-stock and preserved current open-episode, zero-aggregate-stock, identity, fulfilled-sales, and route-hop constraints.
 - [x] Added regressions for all three alternatives after terminal hide and for a two-hop journey through a hidden intermediate.
-- [x] Exact code/test head `11963dd113af868ba8770e6446f74f902ef7b0f7`: CircleCI `ci/circleci: verify` = **success**.
+- [x] Final code/test head `c8d23252ef8d4bda429c53d02278980b1ea30ad4`: CircleCI `ci/circleci: verify` = **success**. A follow-up guard correction also permits earlier alternatives as journey starting edges, with a focused SQLite regression.
 - [ ] Live Worker/D1 and browser end-to-end behavior remain unverified.
 - [ ] Three-attempt route cap reset scope remains unresolved: current schema scopes the count to `original_product_id`, not `stockout_episode_id`; no policy change was made.
 - **Boundary:** no migration, financial policy, ledger, order, production data, merge, or deployment changed.
