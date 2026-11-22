@@ -283,3 +283,15 @@ Static inspection of the added test body (lines 3022–3193) identifies a second
 - It does not snapshot/recreate views or triggers attached to tables outside the ten-table graph, nor does it validate a real populated database backup/restore. Those are outside the demonstrated test scope and should not be inferred as covered.
 
 **Evidence classification:** if its fixture were made executable, this test could support the narrow claim that the selected route-graph table DDL, rows, table-owned indexes/triggers, and listed linked records survive this manually scripted SQLite round-trip. It would not by itself prove a production D1 migration/rebuild is safe or that all dependent schema objects/data are preserved. Keep a real D1 migration replay and populated fixture as a separate release gate.
+
+### Active-branch restock-cycle eligibility reconciliation — 2026-11-22
+
+The active execution branch (`fix/commission-reserve-terminal-states`) contains a newer episode-based model that is not present in PR #81's old `main` base:
+
+- Migration 0162 creates `merchant_product_stockout_episodes` keyed by merchant + canonical product, with a sequential episode number and a partial unique index allowing only one open episode. Only an immutable, stock-verified merchant restock event closes an episode; the next genuine depletion opens the next episode number. Cancellation-style stock restoration does not close the episode.
+- Migration 0163 persists horizontal eligibility decisions and gives each episode its own 1–3 entitlement sequence through `UNIQUE(stockout_episode_id, entitlement_sequence)`. Migration 0164 validates the current episode and counts prior eligible decisions in that same episode before accepting another decision.
+- The active tests verify that explicit restock closes episode 1, a later depletion opens episode 2, and the eligibility helper can reactivate when the new episode counter is zero. The DB guard ties each decision to the persisted active episode, so the reset is not solely caller-controlled.
+
+**Important policy boundary still requiring an explicit interpretation:** the older stockout route edge table from migration 0108 still caps `attempt_no` at 1–3 and has `UNIQUE(original_product_id, attempt_no)`; migration 0109 counts all prior routes for that product, without scoping by stockout episode. `stockout_referral_routes` has no episode ID. Thus the active branch clearly resets the *per-merchant horizontal entitlement allowance* on verified restock, but does not reset the *number of distinct route edges* for the same original product. This may be intentional if the three-route cap is lifetime per listing, or a gap if the three-reroute limit is meant to restart for each new stockout episode. No code or schema change was made. Keep the two counters distinct and do not silently infer that one resets the other.
+
+PR #81's base (`main`) lacks migrations 0162–0164 and therefore does not test this active-branch episode model. Its global-root route assertions must not be used as evidence about the newer episode-based eligibility implementation.
