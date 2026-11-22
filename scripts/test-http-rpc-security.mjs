@@ -3996,6 +3996,25 @@ INSERT INTO orders (
     throw new Error("Final receiver C did not have a verified restock and closed stockout episode before the hidden-intermediate journey: "
       + hiddenIntermediateRestockEvidence);
   }
+  // A hidden node is traversable only as an intermediate; it must not be
+  // accepted as the terminal purchase destination through the real Worker RPC.
+  const hiddenFinalDestinationKey = "10000000-0000-4000-8000-000000000070";
+  const hiddenFinalDestinationAttempt = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: hiddenFinalDestinationKey,
+  });
+  if (hiddenFinalDestinationAttempt.response.status >= 500
+    || hiddenFinalDestinationAttempt.okValue?.s !== 3) {
+    throw new Error("Worker journey resolver accepted hidden B as a final destination instead of failing closed: "
+      + hiddenFinalDestinationAttempt.body.slice(0, 1000));
+  }
+  const hiddenFinalDestinationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + hiddenFinalDestinationKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN stockout_route_chain_sessions s ON s.id=h.journey_id WHERE s.idempotency_key='stockout-journey-start:" + hiddenFinalDestinationKey + "');"]);
+  if (!hiddenFinalDestinationState.includes("0|0")) {
+    throw new Error("Rejected hidden final destination left a partial journey session or hop: " + hiddenFinalDestinationState);
+  }
+
   const hiddenIntermediateJourneyKey = "10000000-0000-4000-8000-000000000067";
   const hiddenIntermediateJourney = await postServerFunction(startJourneyId, {
     routeId: persistedRouteId,
