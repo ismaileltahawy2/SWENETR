@@ -1472,6 +1472,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!notificationFailureState.includes("2|0|4")) throw new Error("Receiver-notification failure did not roll back the route and both notification writes: " + notificationFailureState);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_stockout_receiver_notification;"]);
 
+  const startJourneyId = findRpcId("startStockoutRouteJourney");
   // Production Worker regression: a merchant whose third route hides its listing
   // must remain traversable as an intermediate node in an earlier A -> B -> C path.
   const hiddenIntermediateRoute = await postServerFunction(createStockoutReferralId, {
@@ -1523,7 +1524,6 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Public route discovery did not expose the complete A-to-B-to-C option: HTTP " + publicRouteOptions.response.status + " " + publicRouteOptions.body.slice(0, 1200));
   }
 
-  const startJourneyId = findRpcId("startStockoutRouteJourney");
   const failedJourneyStartKey = "10000000-0000-4000-8000-000000000036";
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "CREATE TRIGGER rpc_fail_journey_start_event BEFORE INSERT ON stockout_route_chain_events WHEN NEW.idempotency_key='stockout-journey-start:" + failedJourneyStartKey + ":resolved' BEGIN SELECT RAISE(ABORT,'injected journey-start event failure'); END;"]);
