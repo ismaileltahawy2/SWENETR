@@ -21,8 +21,12 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
          ON receiving.id=r.receiving_product_id
         AND receiving.owner_id=r.receiving_merchant_id
         AND receiving.canonical_product_id=r.canonical_product_id
-        AND receiving.status='active'
-        AND receiving.deleted_at IS NULL
+        AND ((receiving.status='active' AND receiving.deleted_at IS NULL) OR EXISTS (
+          SELECT 1 FROM stockout_referral_routes terminal
+          WHERE terminal.original_product_id=receiving.id
+            AND terminal.original_merchant_id=receiving.owner_id
+            AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+        ))
        JOIN products origin ON origin.id=r.original_product_id
         AND origin.owner_id=r.original_merchant_id
         AND origin.canonical_product_id=r.canonical_product_id
@@ -96,9 +100,12 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
        JOIN products next_receiving
          ON next_receiving.id=next.receiving_product_id
         AND next_receiving.owner_id=next.receiving_merchant_id
-        AND next_receiving.status='active'
-        AND next_receiving.deleted_at IS NULL
-        AND next_receiving.stock>0
+        AND ((next_receiving.status='active' AND next_receiving.deleted_at IS NULL AND next_receiving.stock>0) OR EXISTS (
+          SELECT 1 FROM stockout_referral_routes terminal
+          WHERE terminal.original_product_id=next_receiving.id
+            AND terminal.original_merchant_id=next_receiving.owner_id
+            AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+        ))
         AND next_receiving.canonical_product_id=next.canonical_product_id
        JOIN users next_owner
          ON next_owner.id=next.receiving_merchant_id
@@ -420,7 +427,12 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
            AND initial_receiving.owner_id=r.receiving_merchant_id
            AND initial_receiving.canonical_product_id=r.canonical_product_id
-           AND initial_receiving.status='active' AND initial_receiving.deleted_at IS NULL
+           AND ((initial_receiving.status='active' AND initial_receiving.deleted_at IS NULL) OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=initial_receiving.id
+               AND terminal.original_merchant_id=initial_receiving.owner_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))
          JOIN users initial_owner ON initial_owner.id=r.original_merchant_id
            AND initial_owner.role='merchant'
          JOIN canonical_product_identities c ON c.id=r.canonical_product_id
@@ -474,8 +486,12 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN products receiving
            ON receiving.id=next.receiving_product_id
           AND receiving.owner_id=next.receiving_merchant_id
-          AND receiving.stock>0 AND receiving.status='active'
-          AND receiving.deleted_at IS NULL
+          AND ((receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.stock>0) OR EXISTS (
+            SELECT 1 FROM stockout_referral_routes terminal
+            WHERE terminal.original_product_id=receiving.id
+              AND terminal.original_merchant_id=receiving.owner_id
+              AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+          ))
           AND receiving.canonical_product_id=next.canonical_product_id
          WHERE p.hop_count<4
            AND (SELECT COUNT(*) FROM orders eligible
@@ -561,8 +577,13 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                   AND inventory.deleted_at IS NULL)=0
          JOIN users origin_owner ON origin_owner.id=r.original_merchant_id AND origin_owner.role='merchant'
          JOIN products receiving ON receiving.id=r.receiving_product_id
-           AND receiving.owner_id=r.receiving_merchant_id AND receiving.status='active'
-           AND receiving.deleted_at IS NULL AND receiving.canonical_product_id=r.canonical_product_id
+           AND receiving.owner_id=r.receiving_merchant_id
+           AND ((receiving.status='active' AND receiving.deleted_at IS NULL) OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=receiving.id
+               AND terminal.original_merchant_id=receiving.owner_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           )) AND receiving.canonical_product_id=r.canonical_product_id
          JOIN users receiving_owner ON receiving_owner.id=r.receiving_merchant_id AND receiving_owner.role='merchant'
          JOIN canonical_product_identities identity ON identity.id=r.canonical_product_id
            AND identity.verification_status='verified'
