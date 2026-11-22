@@ -7945,3 +7945,47 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] This green result verifies the repository's configured CI for the documentation-only inspection checkpoint. It does not validate a combined PR #83 tree, because no repair-branch source or test changes were integrated into this commit.
 - [!] GitHub Actions workflow-run lookup returned no PR-triggered runs for this commit; CircleCI is the applicable observed verification.
 - **Next safe action:** continue preparing a selective integration patch on a separate candidate branch only after the source/test dependency map is complete. Do not merge or rewrite either existing branch as part of preparation.
+
+## 2026-11-22 — PR #83 selective integration candidate (staged, not complete)
+
+- Created isolated branch `integration/pr83-selective-candidate-20261122` from the active implementation branch head; the two existing branches and draft PR #83 were not modified.
+- Ported the route-handler changes after comparing the complete source files: the candidate relaxes active/non-deleted checks only for a node carrying the exact owner's `attempt_no=3` + `listing_hidden` evidence. The final journey destination remains required to be active, non-deleted, and in stock.
+- Ported the migration regression file after confirming every line in the active-base version is present in the repair version; the repair version adds 32 distinct lines and removes none of the active-base content.
+- Added the new focused hidden-intermediate route regression file.
+- Ported the additive CircleCI allowlist entry and the P0-A route-repair evidence document.
+- **Not yet ported:** the hidden-intermediate Worker/RPC scenarios in `scripts/test-http-rpc-security.mjs`. The active-base script has newer Budget Surplus correction/rollback coverage that must remain intact; the repair script has the hidden journey, appended checkout, cancellation, and replay coverage. This file remains an explicit integration blocker; the candidate is not a complete reproduction of PR #83.
+- **Validation:** no CI result is claimed for this candidate yet. The existing Worker harness will run because the candidate is in the CircleCI allowlist, but until the hidden-route scenarios are ported it does not verify the new route path end-to-end. The focused Bun and migration tests still require the candidate CI result.
+- **Safety:** candidate-only branch; no change to either existing branch, no merge or PR retarget, no production D1, no migration execution against hosted data, no commission or ledger changes, no deployment or publication.
+- **Next:** reconcile the Worker/RPC script using a three-way comparison against merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9`, preserve both sets of scenarios, then run exact-head CircleCI before any integration recommendation.
+
+### Worker/RPC harness selective three-way reconciliation — 2026-11-22
+
+- [x] Reconciled `scripts/test-http-rpc-security.mjs` against the actual common-ancestor file at merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9` (file blob `84e6e4df9a8f02cb2b577dca7cbfdf2488423efe`), rather than replacing either branch's full script.
+- [x] The three-way line-level comparison produced 9 active-base edit hunks and 4 repair-branch edit hunks with **zero overlapping hunks**. The candidate combines both sets of edits over the common ancestor.
+- [x] Read-back confirms the combined script retains the active-base Budget Surplus correction/rollback RPC coverage and CSRF/session security checks, alongside repair-branch hidden-intermediate journey replay, appended checkout, cancellation, and post-replay D1 state assertions.
+- [x] Candidate script commit: `0c5652bb7822cebfab032c5674d318c66b682e3c`; read-back blob `6b2b577be8fe619b7e2b258aa4a4df84561ed733`.
+- [!] This is a source-level conflict-free three-way reconciliation, not runtime proof. Exact candidate CircleCI is currently **pending** at https://app.circleci.com/workflow/4145328f-f931-4c69-a271-6508a3e4a23e/job/a6c9d2bc-72fa-4e7a-a0e3-d9a1c295febf. Do not mark the candidate verified until that exact-head result is final.
+- **Candidate disposition:** all seven PR #83 repair paths are now staged on the separate candidate branch with active-base content preserved in the two shared files. Existing implementation and repair branches, and draft PR #83, remain untouched. Production/hosted D1 remains unverified.
+
+### Candidate CI verification follow-up — 2026-11-22
+
+- [x] Exact candidate head `e20340ee837419481cbb395da5519c52b2e373c6`: CircleCI `ci/circleci: verify` = **success** — https://app.circleci.com/workflow/f3f45fb3-4906-4aca-978a-df8f04a5dc07/job/5fd915bb-8549-469a-b664-8b6767cd8d57.
+- [x] This exact successful head contains the selectively reconciled Worker/RPC harness, route handler, focused hidden-intermediate regression, migration regression additions, CircleCI Worker diagnostic allowlist entry, and repair evidence document. The earlier failure on code-only checkpoint `0c5652bb7822cebfab032c5674d318c66b682e3c` remains a historical failed run; its inaccessible logs do not establish a cause. The later exact candidate head passed.
+- [x] Candidate comparison against the active implementation branch is **8 commits ahead / 0 behind**, with exactly the seven PR #83 repair paths in its net diff. The candidate includes the latest active-base head as its merge base.
+- [!] Scope of success: configured CircleCI job only, including the Worker/RPC harness on this candidate branch. It exercises the isolated local Worker/D1 fixture, not hosted/production D1. No live database or deployment validation is implied.
+- **Disposition:** selective candidate is CI-verified for its current exact head and ready for owner review. Existing branches and draft PR #83 remain untouched; no merge or retarget has been performed.
+
+### CI scope correction and Worker diagnostic allowlist fix — 2026-11-22
+
+- [x] A post-pass inspection of the exact `.circleci/config.yml` revealed that the candidate branch name was **not** in the Worker diagnostic allowlist. Therefore the earlier successful CircleCI result on `e20340ee837419481cbb395da5519c52b2e373c6` proves the configured general verify job passed, but **does not prove** that `bun run test:http-rpc-security` or the Cloudflare Worker diagnostic block ran on that branch. The earlier statement that this successful run included the Worker/RPC harness was too strong and is superseded by this correction.
+- [x] Added `integration/pr83-selective-candidate-20261122` to the exact Worker diagnostic branch allowlist without changing the existing branch entries.
+- [x] Allowlist-fix commit: `02c101307ac6534a9505ab6f36cdbabad2aac802`. CircleCI `ci/circleci: verify` = **success**: https://app.circleci.com/workflow/4be9214f-9ec7-4b64-bc84-a4ca599b356a/job/9689fb9e-b639-4673-9091-2e19601af198.
+- [x] The exact candidate branch is now present in the Worker diagnostic `case` allowlist, and CircleCI reports the complete `verify` job successful on both the allowlist-fix commit and the subsequent register commit `275cd8a3e61b6b943827f72c3e4bec6e76cf4bf5`: https://app.circleci.com/workflow/6f718f03-2ac8-49da-af71-c04974d296e2/job/fe677dd2-6fc7-4c5d-8c60-16a979043a93. Given the exact branch match in the checked-in config, the Worker build/security diagnostic branch is selected rather than the skip branch. The CircleCI artifact itself is not independently readable through the connected tools, so its JSON payload was not separately inspected.
+- **Safety:** candidate branch only; existing branches and PR #83 unchanged; no production D1, live migration, commission, ledger, deployment, or publication changes.
+
+### Candidate verification checkpoint after Worker allowlist correction — 2026-11-22
+
+- [x] CircleCI `ci/circleci: verify` succeeded on the exact allowlist-fix code commit `02c101307ac6534a9505ab6f36cdbabad2aac802` and the subsequent documentation-only commit `275cd8a3e61b6b943827f72c3e4bec6e76cf4bf5`.
+- [x] Confirmed the exact branch name appears in the Worker diagnostic `case "$CIRCLE_BRANCH"` allowlist. Therefore this run selects `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:currency-precision-runtime`, and `bun run test:http-rpc-security` rather than the diagnostic skip branch. The CircleCI artifact JSON was not independently downloaded/inspected; the conclusion is based on the committed branch selector and successful complete verify job.
+- [x] Current compare against `fix/commission-reserve-terminal-states`: **11 commits ahead / 0 behind**, with exactly the seven intended PR #83 paths in the net diff.
+- **Disposition:** candidate's configured CI verification is green after the branch-selector correction. This remains isolated local Worker/D1 verification; Hosted/production D1 is not tested. No merge, PR retarget, deployment, or publication.
