@@ -8,6 +8,8 @@ import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-p
 import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
+import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
+import { REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 const uuid = () => crypto.randomUUID();
