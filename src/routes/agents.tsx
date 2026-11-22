@@ -219,13 +219,19 @@ function AgentControlPlanePage() {
     }
   }
 
-  async function retryVerifierSecretCleanup(reference: string) {
+  async function retryVerifierSecretCleanup(item: VerifierQuarantine) {
+    const quarantineId = `${item.verifier_id}:${item.verifier_version}:${item.credential_version}`;
     if (!window.confirm("سيُعاد تنفيذ حذف السر المعزول. سيظل الاعتماد مبطلاً حتى لو فشلت إعادة المحاولة. هل تريد المتابعة؟")) return;
-    setBusyId(reference);
+    setBusyId(quarantineId);
     setActionMessage(null);
     try {
       const result = await retryAgentVerifierSecretQuarantineCleanup({
-        data: { credentialReference: reference, idempotencyKey: crypto.randomUUID() },
+        data: {
+          verifierId: item.verifier_id,
+          verifierVersion: item.verifier_version,
+          credentialVersion: Number(item.credential_version),
+          idempotencyKey: crypto.randomUUID(),
+        },
       });
       await refreshOverview();
       setActionMessage(result.status === "recovered" || result.status === "already_recovered"
@@ -546,19 +552,22 @@ function AgentControlPlanePage() {
             <table className="sw-data-table">
               <thead><tr><th>المُحقِّق</th><th>إصدار الاعتماد</th><th>سبب العزل</th><th>محاولات الحذف</th><th>آخر محاولة</th><th>الإجراء</th></tr></thead>
               <tbody>
-                {verifierQuarantine.map((item) => (
-                  <tr key={item.credential_reference}>
-                    <td>{String(item.verifier_id)} / {String(item.verifier_version)}</td>
-                    <td>{String(item.credential_version)}</td>
-                    <td>{String(item.reason_code)}</td>
-                    <td>{String(item.cleanup_attempts)}</td>
-                    <td>{new Date(Number(item.last_failure_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
-                    <td><button type="button" disabled={busyId === item.credential_reference}
-                      onClick={() => void retryVerifierSecretCleanup(item.credential_reference)}>
-                      {busyId === item.credential_reference ? "جارٍ التحقق..." : "إعادة محاولة الحذف"}
-                    </button></td>
-                  </tr>
-                ))}
+                {verifierQuarantine.map((item) => {
+                  const quarantineId = `${item.verifier_id}:${item.verifier_version}:${item.credential_version}`;
+                  return (
+                    <tr key={quarantineId}>
+                      <td>{String(item.verifier_id)} / {String(item.verifier_version)}</td>
+                      <td>{String(item.credential_version)}</td>
+                      <td>{String(item.reason_code)}</td>
+                      <td>{String(item.cleanup_attempts)}</td>
+                      <td>{new Date(Number(item.last_failure_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
+                      <td><button type="button" disabled={busyId === quarantineId}
+                        onClick={() => void retryVerifierSecretCleanup(item)}>
+                        {busyId === quarantineId ? "جارٍ التحقق..." : "إعادة محاولة الحذف"}
+                      </button></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
