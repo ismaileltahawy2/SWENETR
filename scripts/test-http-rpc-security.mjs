@@ -940,6 +940,43 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!registrationState.includes("account-session-ok")) throw new Error("Registration cookie does not match the persisted account/session: " + registrationState);
   console.log("[http-rpc-security] registration created account+session atomically and issued the matching cookie.");
 
+  // Registration throttling is IP-wide: five distinct account creations are
+  // allowed, while the sixth is rejected before either account or session write.
+  const registrationLimitIp = "198.51.100.88";
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const limitedRegistration = await postServerFunction(registerId, {
+      fullName: "Registration Limit Fixture " + attempt,
+      email: "register-ip-limit-" + attempt + "@example.invalid",
+      password: registrationPassword,
+      role: "customer",
+      referralCode: "",
+    }, { clientIp: registrationLimitIp });
+    if (limitedRegistration.response.status >= 500
+      || !(limitedRegistration.okValue?.t === 2 && limitedRegistration.okValue?.s === 2)) {
+      throw new Error("Registration IP limiter rejected an allowed attempt " + attempt + ": HTTP "
+        + limitedRegistration.response.status + " " + limitedRegistration.body.slice(0, 900));
+    }
+  }
+  const sixthRegistration = await postServerFunction(registerId, {
+    fullName: "Registration Limit Fixture 6",
+    email: "register-ip-limit-6@example.invalid",
+    password: registrationPassword,
+    role: "customer",
+    referralCode: "",
+  }, { clientIp: registrationLimitIp });
+  if (sixthRegistration.response.status >= 500
+    || !(sixthRegistration.okValue?.t === 2 && sixthRegistration.okValue?.s === 3)
+    || !sixthRegistration.body.includes("تم تجاوز عدد محاولات إنشاء الحساب")) {
+    throw new Error("Registration IP limiter did not reject attempt 6: HTTP "
+      + sixthRegistration.response.status + " " + sixthRegistration.body.slice(0, 1000));
+  }
+  const registrationLimitState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM users WHERE email LIKE 'register-ip-limit-%@example.invalid')||'|'||(SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email LIKE 'register-ip-limit-%@example.invalid') AS state;"]);
+  if (!registrationLimitState.includes("5|5")) {
+    throw new Error("Registration IP limiter did not preserve exactly five account/session pairs: " + registrationLimitState);
+  }
+  console.log("[http-rpc-security] registration IP limit allowed five account/session pairs and rejected the sixth without partial creation.");
+
   const login = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword });
   if (login.response.status >= 500 || !(login.okValue?.t === 2 && login.okValue?.s === 2)) {
     throw new Error("Login RPC failed for the freshly registered account: HTTP " + login.response.status + " " + login.body.slice(0, 1000));
