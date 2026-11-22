@@ -1389,6 +1389,162 @@ test("public route options keep earlier alternatives after the third route hides
 });
 
 
+test("a hidden intermediate listing remains traversable when its third route is hidden", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db, {
+      id: "origin-to-intermediate",
+      receivingProductId: "receiver-product",
+      receivingMerchantId: "merchant-b",
+      idempotencyKey: "origin-to-intermediate-key",
+    });
+    markRouteNotified(db, "origin-to-intermediate");
+
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('merchant-e','Merchant E','merchant-e@example.invalid','test-hash','test-salt','merchant')",
+    ).run();
+    db.query(
+      `INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+       VALUES ('receiver-product-e','merchant-e','Receiver E',100,4,'active','canonical-1')`,
+    ).run();
+
+    for (let index = 1; index <= 3; index += 1) {
+      const orderId = `merchant-b-fulfilled-${index}`;
+      db.query(
+        `INSERT INTO orders
+          (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+           quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+           canonical_product_id,idempotency_key,status,commission_snapshot_required,
+           commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+           commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+           commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+           seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
+         VALUES (?,'receiver-product','merchant-b','Customer','01000000000','Address',
+           1,10000,10000,10000,'EGP','canonical-1',?,'accepted',1,
+           'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+           'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
+           'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+      ).run(orderId, `merchant-b-order-key-${index}`);
+      db.query(
+        `INSERT INTO commission_allocations
+          (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+           commission_rate_rule_version,project_share_minor,referral_share_minor,
+           association_pool_minor,rule_version,referral_tree_share_minor,
+           transaction_referral_share_minor,referral_channel_rule_version)
+         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp', 125,
+           100, 25, 'commission-split-v2-50-20-20-10', 50, 50,
+           'referral-channel-v2-full-share-to-sole-verified-path')`,
+      ).run(`merchant-b-allocation-${index}`, orderId, `merchant-b-allocation-key-${index}`);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    }
+
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-b'").run();
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+
+    for (const [attemptNo, id, receivingProductId, receivingMerchantId] of [
+      [1, "intermediate-route-1", "receiver-product-c", "merchant-c"],
+      [2, "intermediate-route-2", "receiver-product-d", "merchant-d"],
+      [3, "intermediate-route-3", "receiver-product-e", "merchant-e"],
+    ] as const) {
+      insertRoute(db, {
+        id,
+        originalProductId: "receiver-product",
+        originalMerchantId: "merchant-b",
+        receivingProductId,
+        receivingMerchantId,
+        attemptNo,
+        idempotencyKey: `intermediate-route-key-${attemptNo}`,
+      });
+      markRouteNotified(db, id);
+    }
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='intermediate-route-3'",
+    ).run();
+
+    const traversed = db.query(
+      `WITH RECURSIVE paths AS (
+         SELECT r.id AS starting_route_id,r.id AS terminal_route_id,
+                r.receiving_product_id,r.receiving_merchant_id,
+                r.canonical_product_id,r.manufacturing_year,1 AS hop_count
+         FROM stockout_referral_routes r
+         JOIN products receiving ON receiving.id=r.receiving_product_id
+           AND receiving.owner_id=r.receiving_merchant_id
+           AND receiving.canonical_product_id=r.canonical_product_id
+           AND ((receiving.status='active' AND receiving.deleted_at IS NULL) OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=receiving.id
+               AND terminal.original_merchant_id=receiving.owner_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))
+         JOIN products origin ON origin.id=r.original_product_id
+           AND origin.owner_id=r.original_merchant_id
+           AND origin.canonical_product_id=r.canonical_product_id
+           AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=origin.id
+               AND terminal.original_merchant_id=origin.owner_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))
+         WHERE r.id='origin-to-intermediate'
+           AND r.route_status IN ('restock_notified','listing_hidden')
+           AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
+             WHERE episode.merchant_id=r.original_merchant_id
+               AND episode.canonical_product_id=r.canonical_product_id
+               AND episode.status='open')=1
+           AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+             WHERE inventory.owner_id=r.original_merchant_id
+               AND inventory.canonical_product_id=r.canonical_product_id
+               AND inventory.deleted_at IS NULL)=0
+         UNION ALL
+         SELECT next.id,next.id,next.receiving_product_id,next.receiving_merchant_id,
+                next.canonical_product_id,next.manufacturing_year,p.hop_count+1
+         FROM paths p
+         JOIN stockout_referral_routes next
+           ON next.original_product_id=p.receiving_product_id
+          AND next.original_merchant_id=p.receiving_merchant_id
+          AND next.canonical_product_id=p.canonical_product_id
+          AND next.manufacturing_year=p.manufacturing_year
+          AND next.route_status IN ('restock_notified','listing_hidden')
+         JOIN products source ON source.id=next.original_product_id
+           AND source.owner_id=next.original_merchant_id
+           AND ((source.status='active' AND source.deleted_at IS NULL) OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=source.id
+               AND terminal.original_merchant_id=source.owner_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))
+           AND source.stock=0
+           AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
+             WHERE episode.merchant_id=next.original_merchant_id
+               AND episode.canonical_product_id=next.canonical_product_id
+               AND episode.status='open')=1
+           AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+             WHERE inventory.owner_id=source.owner_id
+               AND inventory.canonical_product_id=source.canonical_product_id
+               AND inventory.deleted_at IS NULL)=0
+         JOIN products next_receiving ON next_receiving.id=next.receiving_product_id
+           AND next_receiving.owner_id=next.receiving_merchant_id
+           AND next_receiving.canonical_product_id=next.canonical_product_id
+           AND ((next_receiving.status='active' AND next_receiving.deleted_at IS NULL
+             AND next_receiving.stock>0) OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=next_receiving.id
+               AND terminal.original_merchant_id=next_receiving.owner_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))
+         WHERE p.hop_count<4
+       )
+       SELECT terminal_route_id,hop_count FROM paths
+       WHERE terminal_route_id='intermediate-route-1'`,
+    ).get<{ terminal_route_id: string; hop_count: number }>();
+    expect(traversed).toEqual({ terminal_route_id: "intermediate-route-1", hop_count: 2 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("0121 permits one referral Budget Surplus destination per distinct reason", () => {
   const db = createDatabase(120);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
