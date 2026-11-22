@@ -7882,3 +7882,10 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Latest documentation head `d6f8da13d730f4f641a915d61937ba34420847a9`, which includes this code/test change, reports CircleCI `ci/circleci: verify = success`.
 - [!] The code/test commit itself `d93d075ce5e9cf992899628a351b2d84a3c9f365` reports CircleCI failure. Its CircleCI log is inaccessible from the available connection, so the failure cause is unknown; do not attribute it to this test or claim the exact code commit passed. The later successful head is the available verification of the combined tree.
 - **Scope:** disposable local Worker/D1 test only. No production authentication behavior, password policy, session policy, rate-limit threshold, database migration, or live account was changed.
+
+
+## 2026-11-22 — Malformed session-cookie fail-closed regression
+
+- [x] Extended the actual local Worker/RPC security harness to call the authenticated account-read endpoint with malformed percent-encoding in the session cookie. The expected behavior is a successful unauthenticated read (user is null), not an HTTP 500 and not an authenticated session.
+- [ ] Await the CircleCI result for the exact code commit; Bun/Worker runtime was not run in this environment. If the harness fails, inspect the exact job logs before attributing a cause.
+- **Scope:** test harness only. No authentication runtime, cookie policy, session lifetime, rate-limit threshold, migration, commission policy, financial ledger, or production data changed.
