@@ -156,6 +156,9 @@ const resolver = {
       verifierVersion: "1.0.0",
       credentialReference: "secret-ref:verifier:v1",
       credentialVersion: 1,
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
     });
     resolvedVerifierSecret = new Uint8Array(secret);
     return resolvedVerifierSecret;
@@ -275,9 +278,10 @@ describe("encrypted verifier credential secret envelopes", () => {
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
-       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,1,'active',?,?,?,'owner:test','verifier-orphaned-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
@@ -312,9 +316,10 @@ describe("encrypted verifier credential secret envelopes", () => {
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
-       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,1,'active',?,?,?,'owner:test','verifier-unconfirmed-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     const unconfirmedD1 = {
@@ -428,7 +433,7 @@ describe("encrypted verifier credential secret envelopes", () => {
       UPDATE agent_verifier_credential_version_allocators
       SET last_version=1
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
-    `).run()).toThrow(/cannot decrease/);
+    `).run()).toThrow(/must advance exactly one version/);
     expect(sqlite.query(`
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
@@ -992,9 +997,10 @@ describe("independent verifier bearer authentication", () => {
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
-       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,1,'active',?,?,?,'owner:test','verifier-concurrent-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
