@@ -2,17 +2,15 @@
 
 ## Current refs
 
-- Integration base: `fix/commission-reserve-terminal-states`
-- Repair branch: `fix/stockout-hidden-terminal-route-journey`
-- Base head observed: `9a43c0ba2638c1bfe2f534ace9939ebb342c38ea`
-- Repair head observed: `c4e38a39c5fa1e4c11385ca6039c155cb506ddb4`
-- Merge base: `1313adf9e46189204171e79e6a4df0c2a96b85f9`
-- GitHub compare: repair branch is 88 commits ahead and 43 behind; status `diverged`.
+- Integration base at audit commit: `13faa0b821638e4c8f08751a0847f46a40e2d8af` on `fix/commission-reserve-terminal-states`.
+- Repair branch observed: `c4e38a39c5fa1e4c11385ca6039c155cb506ddb4` on `fix/stockout-hidden-terminal-route-journey`.
+- Merge base: `1313adf9e46189204171e79e6a4df0c2a96b85f9`.
+- Latest compare: repair branch is 88 commits ahead and 44 behind; status `diverged`.
 - PR #83 remains open and draft; no integration operation was performed.
 
 ## Net repair diff
 
-GitHub compare reports seven changed paths:
+GitHub comparison reports seven changed paths:
 
 1. `.circleci/config.yml`
 2. `docs/EXECUTION-REGISTER.md`
@@ -28,8 +26,8 @@ No migration, commission policy, allocation, ledger, or product/order schema fil
 
 Both branches changed two paths that require explicit three-way reconciliation:
 
-- `docs/EXECUTION-REGISTER.md`: the base branch contains newer API façade compatibility and integration-readiness records; the repair branch contains the hidden-terminal route evidence and earlier ancestry checkpoints. A blind whole-file choice would discard valid records from one side.
-- `scripts/test-http-rpc-security.mjs`: the base branch contains later security and financial-correction RPC scenarios; the repair branch contains the hidden-intermediate route discovery/append/checkout/cancellation/replay scenario. A blind whole-file choice would lose test coverage from one side.
+- `docs/EXECUTION-REGISTER.md`: the base branch contains newer API façade compatibility and integration-readiness records; the repair branch contains hidden-terminal route evidence and earlier ancestry checkpoints. A blind whole-file choice would discard valid records from one side.
+- `scripts/test-http-rpc-security.mjs`: the base branch contains later security and financial-correction RPC scenarios; the repair branch contains hidden-intermediate route discovery/append/checkout/cancellation/replay coverage. A blind whole-file choice would lose test coverage from one side.
 
 The remaining five paths are repair-specific according to the compare result, but still require validation against the combined tree.
 
@@ -37,12 +35,13 @@ The remaining five paths are repair-specific according to the compare result, bu
 
 - Repair branch execution register records CircleCI success for code/test checkpoint `55eba063ef8cec863faae5995fe8ad54e88f1759`.
 - Repair branch execution register records CircleCI success for documentation checkpoint `c4e38a39c5fa1e4c11385ca6039c155cb506ddb4`.
-- These checks apply to their exact historical SHAs, not to a hypothetical reconciled tree.
+- Those results apply only to their exact historical SHAs, not to a reconciled tree.
+- CircleCI status for the audit documentation commit `13faa0b821638e4c8f08751a0847f46a40e2d8af` is **failure**. The available status points to workflow `67aba36d-3465-414c-a7ae-6f9474beeb6d`, job `449abeef-085e-4621-a27a-f50c46344467`. The job log is not available through the connected interface; cause remains unknown. Do not attribute this failure to a source defect or claim this commit passed.
 - Worker/D1 evidence is from the isolated local harness. Hosted/production D1 remains unverified.
 - The current base and repair branch heads have not been shown to pass the full suite as a single combined tree.
 
 ## Disposition
 
-**Integration remains blocked pending a controlled reconciliation and fresh CI on the resulting candidate.** Preserve both branches and the draft PR. Do not merge, rebase, reset, force-push, retarget the PR, deploy, or publish based on this audit. This record does not authorize any of those actions.
+**Integration remains blocked pending controlled reconciliation and fresh CI on the resulting candidate.** Preserve both branches and the draft PR. Do not merge, rebase, reset, force-push, retarget the PR, deploy, or publish based on this audit. This record does not authorize any of those actions.
 
 No application code, migration, financial policy, ledger, production data, or deployment configuration was changed by this audit.
