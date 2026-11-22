@@ -2524,7 +2524,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          'journey-append-hop-1','receiver-product','merchant-b',
          'receiver-product-c','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-3')`,
-    ).run()).toThrow(/UNIQUE constraint failed/);
+    ).run()).toThrow(/journey hop requires exact same-session predecessor and route snapshot/);
 
     db.query(
       `INSERT INTO stockout_route_chain_sessions
