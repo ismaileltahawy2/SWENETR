@@ -58,3 +58,11 @@ The current Bun regression file uses an in-memory SQLite fixture that reproduces
 ### Remaining validation gate
 
 Before treating this route lifecycle as production-verified, add an integration-level test that executes the actual production SQL/handler path against a schema built from the relevant migrations, including the full persisted journey and order snapshot. Then verify the same path in a controlled Worker/D1 environment. Until those checks exist, retain the status as **CI-verified / production-D1-unverified**.
+
+## Follow-up regression checkpoint — 2026-11-22
+
+- Added a negative regression in `tests/stockout-hidden-intermediate-route.test.ts`: even when a paused/deleted final candidate has its own attempt-3 `listing_hidden` terminal route, it must not be returned as the final journey destination.
+- The test deliberately exercises the distinction between a hidden node that may be traversed as an intermediate and a final destination, which must remain active, non-deleted, and in stock.
+- Test-only commit: `a8831bc31177cb2984ad18b71c1ece8c7cf7d81a`.
+- CircleCI `ci/circleci: verify` for that commit: **success**.
+- This is still isolated Bun SQLite regression coverage. It does not close the production-handler / exact D1 batch integration gap described above.
