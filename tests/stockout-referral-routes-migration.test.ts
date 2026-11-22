@@ -1390,7 +1390,7 @@ test("public route options keep earlier alternatives after the third route hides
 
 
 test("a hidden intermediate listing remains traversable when its third route is hidden", () => {
-  const db = createDatabase();
+  const db = createDatabase(164);
   try {
     insertRoute(db, {
       id: "origin-to-intermediate",
