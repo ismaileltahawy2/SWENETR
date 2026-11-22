@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 test("storefront exposes only verified, available stockout route choices", () => {
-  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
 
   expect(api).toContain("export const listPublicStockoutRouteOptions");
@@ -23,7 +23,7 @@ test("storefront exposes only verified, available stockout route choices", () =>
 });
 
 test("route-aware order retries must preserve the same route identity", () => {
-  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
 
   expect(api).toContain("stockoutRouteId: z.string().trim().min(1).max(120).optional()");
   expect(api).toContain("matchesOrderPlacementRequest(prior, {");
@@ -36,7 +36,7 @@ test("route-aware order retries must preserve the same route identity", () => {
 
 
 test("journey APIs isolate each traversal and restrict downstream appends to the intermediate merchant", () => {
-  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
   const migration = readFileSync(join(import.meta.dir, "../migrations/0136_stockout_route_journey_sessions.sql"), "utf8");
 
   expect(api).toContain("export const startStockoutRouteJourney");
