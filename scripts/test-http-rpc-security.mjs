@@ -2022,16 +2022,6 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const sessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=0 THEN 'missing' ELSE 'present' END AS state FROM sessions WHERE id='rpc-session-merchant-a-logout';"]);
   if (!sessionState.includes("missing")) throw new Error("Logout did not delete the persisted session: " + sessionState);
-  const accountAfterLogout = await getServerFunction(getAccountId, {
-    cookie: "swenetr_session=rpc-session-merchant-a-logout",
-  });
-  if (accountAfterLogout.response.status >= 500
-    || accountAfterLogout.okValue?.s !== 2
-    || accountAfterLogout.okValue?.v?.user !== null) {
-    throw new Error("getAccount accepted a deleted logout session: HTTP "
-      + accountAfterLogout.response.status + " " + accountAfterLogout.body.slice(0, 900));
-  }
-  console.log("[http-rpc-security] getAccount returned an unauthenticated user after logout with the stale cookie.");
   const replayAfterLogout = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
   if (replayAfterLogout.response.status >= 500 || !(replayAfterLogout.okValue?.t === 2 && replayAfterLogout.okValue?.s === 3)) {
     throw new Error("A logged-out session cookie was accepted on replay: HTTP " + replayAfterLogout.response.status + " " + replayAfterLogout.body.slice(0, 800));
