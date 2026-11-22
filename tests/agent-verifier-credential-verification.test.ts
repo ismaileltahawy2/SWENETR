@@ -1426,7 +1426,7 @@ describe("independent verifier bearer authentication", () => {
     )).toThrow();
   });
 
-  test("surfaces the verifier secret reference when quarantine persistence also fails", async () => {
+  test("withholds the verifier secret reference when quarantine persistence also fails", async () => {
     const timestamp = now();
     let attemptedReference = "";
     let quarantineBatchPrepared = false;
@@ -1473,7 +1473,8 @@ describe("independent verifier bearer authentication", () => {
       failure = error;
     }
     expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toContain(attemptedReference);
+    expect((failure as Error).message).not.toContain(attemptedReference);
+    expect((failure as Error).message).toContain("locator was withheld");
     expect(attemptedReference).toContain("swenetr/agent-verifiers/");
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
