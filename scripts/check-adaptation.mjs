@@ -80,6 +80,12 @@ const commerceApi = DOMAIN_API_FILES
   .join("\n");
 const requestSecurity = read("src/lib/server/request-security.server.ts");
 const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
+const orderCancellation = read("src/lib/api/order-cancellation.functions.ts");
+const allocationInsertPlan = read("src/lib/commerce/commission-allocation-insert-plan.ts");
+const fulfillmentAtomicPlan = read("src/lib/commerce/order-fulfillment-atomic-statement-plan.ts");
+const fulfillmentTransitionWriter = read("src/lib/commerce/order-fulfillment-transition-writer.ts");
+const routeFulfilledEvidenceWriter = read("src/lib/commerce/route-fulfilled-evidence-writer.ts");
+const terminalFulfillmentGuardWriter = read("src/lib/commerce/terminal-fulfillment-guard-writer.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
 const publicMerchantEnd = commerceApi.indexOf("export const ", publicMerchantStart + 1);
@@ -147,7 +153,9 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
     !orderHandler.includes('if (product.currency !== "EGP")') ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
-    !orderHandler.includes("AND o.commission_snapshot_required=1 AND o.buyer_payable_total_minor IS NOT NULL") ||
+    !orderHandler.includes("o.commission_snapshot_required=?") ||
+    !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
+    !orderHandler.includes("commissionSnapshotRequired") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
@@ -227,7 +235,7 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number; buyer_payable_total_minor: number; commission_policy_version: string } | null;") ||
+    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;") ||
     !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
@@ -374,7 +382,7 @@ if (!singleRestatementHandler.includes('createServerFn({ method: "GET" })') ||
 }
 
 const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
-const batchRestatementEnd = commerceApi.indexOf("/**\n * Owner-only view of Budget Surplus", batchRestatementStart + 1);
+const batchRestatementEnd = commerceApi.indexOf("export const ", batchRestatementStart + 1);
 const batchRestatementHandler = batchRestatementStart >= 0
   ? commerceApi.slice(batchRestatementStart, batchRestatementEnd > batchRestatementStart ? batchRestatementEnd : undefined)
   : "";
@@ -526,18 +534,23 @@ const statusHandler = statusStart >= 0
   ? commerceApi.slice(statusStart, statusEnd > statusStart ? statusEnd : undefined)
   : "";
 if (!statusHandler.includes("merchant_id=?") ||
-    !statusHandler.includes("status IN ('pending','accepted')") ||
-    !statusHandler.includes("stock=stock+(SELECT quantity FROM orders") ||
-    !statusHandler.includes("WHERE changes()=1")) {
+    !statusHandler.includes("status='accepted'") ||
+    !statusHandler.includes("cancelMerchantOrderAtomically") ||
+    !orderCancellation.includes("status IN ('pending','accepted')") ||
+    !orderCancellation.includes("stock=stock+(SELECT quantity FROM orders") ||
+    !orderCancellation.includes("WHERE changes()=1") ||
+    !orderCancellation.includes("results[0]?.meta?.changes")) {
   failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
 }
 
-const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
-const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
-if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
+const fulfillmentTransition = fulfillmentTransitionWriter;
+const allocationInsert = allocationInsertPlan;
+if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
+    !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!statusHandler.includes("const fulfillmentTransitionResultIndex = 1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length;") ||
+if (!fulfillmentAtomicPlan.includes("const fulfillmentTransitionResultIndex =") ||
+    !fulfillmentAtomicPlan.includes("1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length") ||
     !statusHandler.includes("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1;") ||
     !statusHandler.includes("results[actualFulfillmentTransitionResultIndex]?.meta?.changes")) {
   failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
@@ -548,14 +561,18 @@ const fulfilledEvidenceTrigger = routeEvidenceMigration.slice(
   routeEvidenceMigration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_valid_insert"),
   routeEvidenceMigration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_immutable"),
 );
-if (!statusHandler.includes("INSERT INTO stockout_route_fulfilled_evidence") ||
+if (!routeFulfilledEvidenceWriter.includes("INSERT INTO stockout_route_fulfilled_evidence") ||
+    !routeFulfilledEvidenceWriter.includes("o.status='fulfilled'") ||
+    !routeFulfilledEvidenceWriter.includes("o.merchant_id=i.receiving_merchant_id") ||
+    !routeFulfilledEvidenceWriter.includes("o.product_id=i.receiving_product_id") ||
+    !routeFulfilledEvidenceWriter.includes("a.id=? AND a.order_id=o.id") ||
     !fulfilledEvidenceTrigger.includes("c.verification_status = 'verified'") ||
     !fulfilledEvidenceTrigger.includes("a.id = NEW.allocation_id") ||
     !fulfilledEvidenceTrigger.includes("o.merchant_id = i.receiving_merchant_id") ||
     !fulfilledEvidenceTrigger.includes("o.product_id = i.receiving_product_id") ||
-    !statusHandler.includes("stockout_route_fulfilled_evidence fe") ||
-    !statusHandler.includes("fe.allocation_id=a.id") ||
-    !statusHandler.includes("fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id)")) {
+    !fulfillmentAtomicPlan.includes("buildRouteFulfilledEvidenceStatement") ||
+    !terminalFulfillmentGuardWriter.includes("fe.allocation_id=a.id") ||
+    !terminalFulfillmentGuardWriter.includes("fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id)")) {
   failures.push("Routed order fulfillment must persist verified evidence for the exact route intent, receiving merchant/product, and commission allocation, or roll back");
 }
 const acceptedMerchantOrderGuard = /WHERE EXISTS\s*\(\s*SELECT 1 FROM orders WHERE id=\?\s+AND merchant_id=\?\s+AND status='accepted'/i.test(allocationInsert);
@@ -576,8 +593,8 @@ const registrationStatements = registrationStatementListStart >= 0 && registrati
   : "";
 if (!registrationStatements.includes('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)') ||
     !registrationStatements.includes('INSERT INTO sessions (id,user_id,expires_at)') ||
-    !registrationStatements.includes('.bind(id,data.fullName,email,hash,salt,data.role)') ||
-    !registrationStatements.includes('.bind(token,id)') ||
+    !/\.bind\(\s*id\s*,\s*data\.fullName\s*,\s*email\s*,\s*hash\s*,\s*salt\s*,\s*data\.role\s*\)/.test(registrationStatements) ||
+    !/\.bind\(\s*token\s*,\s*id\s*\)/.test(registrationStatements) ||
     !registerHandler.includes("await db.batch(statements)") ||
     registerHandler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)") < registrationBatchCall) {
   failures.push("Account creation and initial session must be assembled into one atomic D1 batch, with the session cookie issued only after the batch succeeds");
