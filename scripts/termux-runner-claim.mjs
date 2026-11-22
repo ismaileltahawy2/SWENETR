@@ -52,3 +52,11 @@ export function shouldProcessTermuxRunnerIssue(comments, ownerLogin) {
   const retryTime = Date.parse(latestOwnerRetry.created_at ?? "");
   return Number.isFinite(claimTime) && Number.isFinite(retryTime) && retryTime > claimTime;
 }
+
+/** Fail closed if the named branch no longer points at the task's exact SHA. */
+export function assertExactTermuxTargetSha(requestedSha, fetchedSha) {
+  if (!/^[a-f0-9]{40}$/.test(requestedSha) || fetchedSha !== requestedSha) {
+    throw new Error(`SHA mismatch: requested ${requestedSha}, remote branch currently resolves to ${fetchedSha}.`);
+  }
+  return true;
+}
