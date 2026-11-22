@@ -1842,6 +1842,45 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'transaction-reward-reclass-success',50,'EGP','reclass-transaction-success-key')`,
     ).run();
 
+    const installedTreeAggregateGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_aggregate_share_cap_insert'",
+    ).get() as { sql: string } | null;
+    expect(installedTreeAggregateGuard?.sql).toContain("commission_referral_reserve_balances");
+    expect(installedTreeAggregateGuard?.sql).toContain("destination_id=NEW.id");
+
+    const treeRewardAggregateBeforeInsert = db.query(
+      `SELECT
+         COALESCE((
+           SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+           FROM commission_referral_reserve_balances b
+           WHERE b.allocation_id='allocation-reserve-reclass-success'
+         ),0)
+         - COALESCE((
+           SELECT SUM(rc.amount_minor)
+           FROM commission_reserve_reclassifications rc
+           WHERE rc.allocation_id='allocation-reserve-reclass-success'
+             AND rc.destination_kind='referral_tree_reward'
+             AND rc.destination_id='tree-reward-reclass-success'
+             AND NOT EXISTS (
+               SELECT 1 FROM referral_tree_rewards d WHERE d.id=rc.destination_id
+             )
+         ),0)
+         + COALESCE((
+           SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
+           WHERE r.allocation_id='allocation-reserve-reclass-success'
+         ),0)
+         + COALESCE((
+           SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
+           WHERE r.allocation_id='allocation-reserve-reclass-success'
+         ),0)
+         + COALESCE((
+           SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs
+           WHERE bs.allocation_id='allocation-reserve-reclass-success' AND bs.bucket_key='referral'
+         ),0)
+         + 50 AS aggregate_minor`,
+    ).get();
+    expect(treeRewardAggregateBeforeInsert).toEqual({ aggregate_minor: 100 });
+
     db.query(
       `INSERT INTO referral_tree_rewards
         (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
