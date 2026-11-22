@@ -39,3 +39,22 @@ The three relevant counters remain separate and unchanged:
 - Horizontal commission entitlement is separately counted per merchant + canonical product + stockout episode; verified restock closes that episode and a later episode receives a fresh three-entitlement allowance.
 
 Preserve these independent scopes in future changes. Do not reinterpret route `attempt_no` as journey `hop_index` or as the per-episode commission entitlement sequence.
+
+
+## Follow-up lifecycle audit
+
+A follow-up source inspection covered the journey start resolver, journey-hop batch persistence, append preflight and batch, order binding, and the home-page route selector.
+
+- `startStockoutRouteJourney` accepts a hidden initial receiving node only when the exact product + merchant has an attempt-3 `listing_hidden` route; recursive source/receiving checks use the same terminal-state exception. Its final-product join still requires an active, non-deleted, positive-stock destination.
+- Journey-hop persistence retains the hidden-terminal exception for both origin and receiving nodes. The positive-stock guard is applied to the final hop only; the preceding edge and route continuity checks keep hidden nodes intermediate rather than final.
+- `appendStockoutRouteJourneyHop` checks the hidden-terminal exception in both its server preflight and conditional insert SQL. The next receiving product must still be active, non-deleted, and in stock.
+- `order.functions.ts` validates the persisted ordered hop chain, predecessor links, route snapshots, canonical product identity, and final receiving product. It does not impose an active-listing requirement on intermediate hop products; ordinary order creation and final fulfillment still require the actual ordered product to be active and available.
+- `src/routes/index.tsx` selects route options by the final `receiving_product_id`; it does not expose a hidden intermediate listing as the selected purchase destination.
+
+### Verification qualification
+
+The current Bun regression file uses an in-memory SQLite fixture that reproduces the relevant recursive SQL predicates and preflight condition. It does **not** invoke the production server-function handlers or execute the exact production D1 batch statements. Therefore it is useful isolated regression coverage, but it is not a production-query integration test. CircleCI success confirms the configured repository job passed; it does not close this test-provenance gap or establish live Worker/D1 behavior.
+
+### Remaining validation gate
+
+Before treating this route lifecycle as production-verified, add an integration-level test that executes the actual production SQL/handler path against a schema built from the relevant migrations, including the full persisted journey and order snapshot. Then verify the same path in a controlled Worker/D1 environment. Until those checks exist, retain the status as **CI-verified / production-D1-unverified**.
