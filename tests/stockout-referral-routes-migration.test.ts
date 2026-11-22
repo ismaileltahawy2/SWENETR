@@ -1676,7 +1676,7 @@ test("referral reserve reclassification schema stays held until destinations rec
           (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
            destination_id,amount_minor,currency,idempotency_key)
          VALUES ('reclass-tree-over-cap','settlement-reclass','allocation-reserve-reclass','reserve-reclass',
-           'referral_tree','referral_tree_reward','another-missing-tree-reward',1,'EGP','reclass-tree-over-cap-key')`,
+           'referral_tree','referral_tree_reward','another-missing-tree-reward',31,'EGP','reclass-tree-over-cap-key')`,
       ).run(),
     ).toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
 
