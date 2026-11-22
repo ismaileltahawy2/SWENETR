@@ -7897,3 +7897,14 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] The harness checks that the denied correct-password attempt creates no additional session in D1.
 - [x] Exact code/test commit `1f4100cc9c545338f5d8b356f4d97d77af1352fe`: CircleCI `ci/circleci: verify` = **success** — https://app.circleci.com/workflow/4fcc9581-ef4e-4589-a918-85d71e1a5b4c/job/bb693b07-3215-4903-a5c7-d43b2afc2b9d.
 - **Scope:** test harness only. Existing 10-attempt account and 30-attempt IP thresholds, 15-minute window, successful-login reset behavior, authentication runtime, schema, commission policy, financial ledgers, and production data were not changed. Verification is limited to the isolated Worker/D1 fixture; hosted production remains unverified.
+
+## 2026-11-22 — Repository-wide commerce façade boundary and compatibility verification
+
+- [x] Added an automated source-boundary guard: no module under `src` may import the legacy `commerce.functions.ts` façade.
+- [x] Extended the guard across `tests`, `scripts`, and workspace `packages` so new code and test tooling cannot silently reintroduce direct façade coupling. The dedicated compatibility-contract test constructs the filename without triggering this dependency guard.
+- [x] Added `tests/commerce-api-compatibility-facade.test.ts`: validates that the façade contains only named re-exports, each target module exists, no exported name is duplicated, and the compatibility export set remains unchanged.
+- [x] Compared the pre-reduction façade at parent commit `b9bb23514727daffaf866a9cf069a897632ad338` with the current façade: all 46 named exports are preserved exactly; no missing or extra public names were found.
+- [x] Exact test head `53509a7d6abcae92612d52b2ef9de214898ca4c0`: CircleCI `ci/circleci: verify` = **success**.
+- [x] GitHub Actions attempt on `6b05459b0d4ac0d357d9d3f1dabecd0232efb6bf` ended before execution: workflow job had `runner_id=0` and an empty steps array. Treat this as runner allocation/startup failure, not a source-test failure; CircleCI independently passed that exact earlier head.
+- **Scope:** static boundary checks and compatibility regression coverage only. No runtime API behavior, route authorization, identity/session policy, commission 2.5% policy, financial allocation, migration, database, production binding, deployment, or public release changed.
+- **Next:** retain the compatibility façade until external consumers can be inventoried. Do not delete or narrow the 46-export surface based only on the in-repository import scan.
