@@ -84,11 +84,15 @@ describe("agent control-plane API boundary", () => {
     expect(retryStart).toBeGreaterThan(listStart);
     expect(listHandler).toContain("await requireConfiguredOwner()");
     expect(listHandler).toContain("WHERE status='pending'");
+    expect(listHandler).not.toContain("credential_reference");
     expect(retryHandler).toContain("requireSameOriginRequest()");
     expect(retryHandler).toContain("await requireConfiguredOwner()");
+    expect(retryHandler).toContain("WHERE verifier_id=? AND verifier_version=? AND credential_version=? AND status='pending'");
+    expect(retryHandler).not.toContain("credentialReference: data.");
     expect(retryHandler).toContain("new D1AgentVerifierSecretEnvelopeDeleter(db)");
     expect(retryHandler).toContain("retryVerifierSecretCleanup(");
     expect(page).toContain("verifierQuarantine.map");
+    expect(page).not.toContain("credential_reference");
     expect(page).toContain("إعادة محاولة الحذف");
   });
 
