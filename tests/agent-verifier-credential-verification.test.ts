@@ -1474,7 +1474,7 @@ describe("independent verifier bearer authentication", () => {
     }
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).not.toContain(attemptedReference);
-    expect((failure as Error).message).toContain("locator was withheld");
+    expect((failure as Error).message).toContain("secret cleanup and durable quarantine are both unconfirmed");
     expect(attemptedReference).toContain("swenetr/agent-verifiers/");
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
