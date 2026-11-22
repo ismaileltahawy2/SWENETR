@@ -271,10 +271,21 @@ beforeEach(() => {
 });
 afterEach(() => sqlite.close());
 
+function reserveNextVerifierCredentialVersion() {
+  const result = sqlite.query(`
+    UPDATE agent_verifier_credential_version_allocators
+    SET last_version=last_version+1
+    WHERE verifier_id='verifier:provider-readback'
+      AND verifier_version='1.0.0'
+  `).run();
+  if (result.changes !== 1) throw new Error("Expected one verifier credential version reservation.");
+}
+
 describe("encrypted verifier credential secret envelopes", () => {
   test("preserves the orphaned reference when revoked-secret deletion and quarantine persistence both fail", async () => {
     const timestamp = now();
     const reference = "secret-ref:verifier:orphaned-revocation";
+    reserveNextVerifierCredentialVersion();
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
@@ -302,7 +313,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     await expect(revokeAgentVerifierCredential(failingD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:1,
+      credentialVersion:2,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-orphaned-revoke-0001",
@@ -313,6 +324,7 @@ describe("encrypted verifier credential secret envelopes", () => {
   test("fails closed when D1 does not confirm verifier revocation and audit", async () => {
     const timestamp = now();
     const reference = "secret-ref:verifier:unconfirmed-revocation";
+    reserveNextVerifierCredentialVersion();
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
@@ -336,7 +348,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     await expect(revokeAgentVerifierCredential(unconfirmedD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:1,
+      credentialVersion:2,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-unconfirmed-revoke-0001",
@@ -344,7 +356,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     })).rejects.toThrow(/revocation.*batch.*confirmed/i);
     expect(deleteCalls).toBe(0);
     expect(sqlite.query(
-      "SELECT status FROM agent_verifier_credentials WHERE credential_version=1",
+      "SELECT status FROM agent_verifier_credentials WHERE credential_version=2",
     ).get()).toEqual({status:"active"});
   });
 
@@ -994,6 +1006,7 @@ describe("independent verifier bearer authentication", () => {
   test("cleans a pending quarantine when a concurrent revocation wins the D1 status race", async () => {
     const timestamp = now();
     const reference = "secret-ref:verifier:concurrent-revocation";
+    reserveNextVerifierCredentialVersion();
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
@@ -1019,7 +1032,7 @@ describe("independent verifier bearer authentication", () => {
           (credential_reference,verifier_id,verifier_version,credential_version,reason_code,
            status,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,
            recovered_at_epoch_seconds,last_error_code)
-          VALUES (?,?,?,1,'revocation_cleanup_failed','pending',1,?,?,NULL,'secret_delete_failed')
+          VALUES (?,?,?,2,'revocation_cleanup_failed','pending',1,?,?,NULL,'secret_delete_failed')
         `).run(reference,"verifier:provider-readback","1.0.0",timestamp,timestamp);
         return [
           { success: true, meta: { changes: 0 } },
@@ -1037,7 +1050,7 @@ describe("independent verifier bearer authentication", () => {
     const result = await revokeAgentVerifierCredential(racingD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:1,
+      credentialVersion:2,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-concurrent-revoke-0001",
