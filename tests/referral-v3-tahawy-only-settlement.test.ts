@@ -523,16 +523,16 @@ test("TAHAWY-only settlement preparer guard binds the canonical plan and existin
     db.exec(migration("0263_tahawy_only_settlement_preparer_audit.sql"));
 
     db.query(
-      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('valid','{\\"preparedByUserId\\":\\"owner-a\\"}','owner-a')",
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('valid','{\"preparedByUserId\":\"owner-a\"}','owner-a')",
     ).run();
     expect(() => db.query(
       "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('missing','{}',NULL)",
     ).run()).toThrow(/authenticated preparer/);
     expect(() => db.query(
-      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('mismatch','{\\"preparedByUserId\\":\\"other\\"}','owner-a')",
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('mismatch','{\"preparedByUserId\":\"other\"}','owner-a')",
     ).run()).toThrow(/authenticated preparer/);
     expect(() => db.query(
-      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('unknown','{\\"preparedByUserId\\":\\"ghost\\"}','ghost')",
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('unknown','{\"preparedByUserId\":\"ghost\"}','ghost')",
     ).run()).toThrow();
     expect(() => db.query(
       "UPDATE commission_referral_v3_tahawy_only_settlements SET prepared_by_user_id='other' WHERE id='valid'",
