@@ -148,7 +148,7 @@ export async function resolveAgentTaskReview(
       evidenceSha256:input.reconciliationEvidenceSha256, reviewerUserId:reviewer.userId,
     }) === true;
   } catch {
-    verified = false;
+    return { status: "rejected" };
   }
   if (!verified) return { status: "rejected" };
 
