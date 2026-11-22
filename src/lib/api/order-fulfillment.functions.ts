@@ -61,7 +61,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
         commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
-        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string;
+        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       if (!hasValidBuyerPaidCommissionOrderSnapshot({
