@@ -7974,3 +7974,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Candidate comparison against the active implementation branch is **8 commits ahead / 0 behind**, with exactly the seven PR #83 repair paths in its net diff. The candidate includes the latest active-base head as its merge base.
 - [!] Scope of success: configured CircleCI job only, including the Worker/RPC harness on this candidate branch. It exercises the isolated local Worker/D1 fixture, not hosted/production D1. No live database or deployment validation is implied.
 - **Disposition:** selective candidate is CI-verified for its current exact head and ready for owner review. Existing branches and draft PR #83 remain untouched; no merge or retarget has been performed.
+
+### CI scope correction and Worker diagnostic allowlist fix — 2026-11-22
+
+- [x] A post-pass inspection of the exact `.circleci/config.yml` revealed that the candidate branch name was **not** in the Worker diagnostic allowlist. Therefore the earlier successful CircleCI result on `e20340ee837419481cbb395da5519c52b2e373c6` proves the configured general verify job passed, but **does not prove** that `bun run test:http-rpc-security` or the Cloudflare Worker diagnostic block ran on that branch. The earlier statement that this successful run included the Worker/RPC harness was too strong and is superseded by this correction.
+- [x] Added `integration/pr83-selective-candidate-20261122` to the exact Worker diagnostic branch allowlist without changing the existing branch entries.
+- [!] Allowlist-fix commit: `02c101307ac6534a9505ab6f36cdbabad2aac802`. Its CircleCI `ci/circleci: verify` job is **pending**: https://app.circleci.com/workflow/4be9214f-9ec7-4b64-bc84-a4ca599b356a/job/9689fb9e-b639-4673-9091-2e19601af198.
+- **Verification gate:** do not claim Worker/RPC execution or mark the candidate fully CI-verified until this exact commit's CircleCI result is final and the Worker diagnostic block is confirmed to have run. If CircleCI succeeds, inspect the stored `test-results/currency-precision-runtime.json` artifact or job output for non-skipped Worker diagnostic evidence.
+- **Safety:** candidate branch only; existing branches and PR #83 unchanged; no production D1, live migration, commission, ledger, deployment, or publication changes.
