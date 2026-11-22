@@ -522,6 +522,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
+  const getAccountId = findRpcId("getAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const requestTahawyCompensationId = findRpcId("requestMyTahawyAggregationCompensation");
   const approveOwnerTahawyCompensationId = findRpcId("approveOwnerTahawyAggregationCompensation");
@@ -556,6 +557,19 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
+  // Malformed percent-encoding in an untrusted session cookie must fail closed
+  // as an unauthenticated read, not throw and turn the account endpoint into HTTP 500.
+  const malformedSessionCookieRead = await getServerFunction(getAccountId, {
+    cookie: "swenetr_session=%E0%A4%A",
+  });
+  if (malformedSessionCookieRead.response.status >= 500
+    || malformedSessionCookieRead.okValue?.s !== 2
+    || malformedSessionCookieRead.okValue?.v?.user !== null) {
+    throw new Error("Malformed session cookie did not resolve to an unauthenticated account read: HTTP "
+      + malformedSessionCookieRead.response.status + " " + malformedSessionCookieRead.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] malformed percent-encoded session cookie failed closed to an unauthenticated account read.");
 
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
