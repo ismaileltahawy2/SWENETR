@@ -4261,6 +4261,24 @@ INSERT INTO orders (
   }
   console.log("[http-rpc-security] appended hidden-intermediate journey successfully bound a pending order with a two-hop immutable snapshot.");
 
+  const hiddenAppendCancellation = await postServerFunction(id, {
+    orderId: hiddenAppendCheckoutOrderId,
+    status: "cancelled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (hiddenAppendCancellation.response.status >= 500
+    || !(hiddenAppendCancellation.okValue?.t === 2 && hiddenAppendCancellation.okValue?.s === 2)) {
+    throw new Error("Merchant C could not cancel the pending order bound to the appended hidden-intermediate journey: "
+      + hiddenAppendCancellation.body.slice(0, 1100));
+  }
+  const hiddenAppendCancelledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=(SELECT id FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "'));"]);
+  if (!hiddenAppendCancelledState.includes("cancelled|cancelled|" + hiddenAppendStockBefore + "|2|0")) {
+    throw new Error("Cancellation did not restore final-C stock and cancel the appended two-hop journey without a commission allocation: "
+      + hiddenAppendCancelledState);
+  }
+  console.log("[http-rpc-security] cancellation of appended hidden-intermediate journey restored final receiver stock and cancelled the bound journey.");
+
+
 
 
 
