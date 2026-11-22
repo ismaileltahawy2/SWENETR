@@ -1892,31 +1892,40 @@ test("full referral reserve can be atomically reclassified to exact held reward 
            '{"source":"verified-test-fixture"}')`,
       ).run();
     } catch (error) {
+      const captureDiagnostic = <T,>(label: string, read: () => T): T | { diagnosticQueryError: string } => {
+        try {
+          return read();
+        } catch (diagnosticError) {
+          return {
+            diagnosticQueryError: `${label}: ${diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError)}`,
+          };
+        }
+      };
       const diagnosticSnapshot = {
         originalError: error instanceof Error ? error.message : String(error),
-        installedTrigger: db.query(
+        installedTrigger: captureDiagnostic("installedTrigger", () => db.query(
           "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_aggregate_share_cap_insert'",
-        ).get(),
-        reserveBalances: db.query(
+        ).get()),
+        reserveBalances: captureDiagnostic("reserveBalances", () => db.query(
           "SELECT reserve_id,allocation_id,gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY reserve_id",
-        ).all(),
-        reclassifications: db.query(
+        ).all()),
+        reclassifications: captureDiagnostic("reclassifications", () => db.query(
           `SELECT id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency
            FROM commission_reserve_reclassifications
            WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id`,
-        ).all(),
-        treeRewards: db.query(
+        ).all()),
+        treeRewards: captureDiagnostic("treeRewards", () => db.query(
           "SELECT id,amount_minor,currency FROM referral_tree_rewards WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id",
-        ).all(),
-        transactionRewards: db.query(
+        ).all()),
+        transactionRewards: captureDiagnostic("transactionRewards", () => db.query(
           "SELECT id,amount_minor,currency FROM transaction_referral_rewards WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id",
-        ).all(),
-        referralSurplus: db.query(
+        ).all()),
+        referralSurplus: captureDiagnostic("referralSurplus", () => db.query(
           "SELECT id,amount_minor,currency FROM budget_surplus_entries WHERE allocation_id='allocation-reserve-reclass-success' AND bucket_key='referral' ORDER BY id",
-        ).all(),
-        allocationShare: db.query(
+        ).all()),
+        allocationShare: captureDiagnostic("allocationShare", () => db.query(
           "SELECT referral_share_minor FROM commission_allocations WHERE id='allocation-reserve-reclass-success'",
-        ).get(),
+        ).get()),
       };
       throw new Error(
         `Referral tree reward insert failed with SQLite state snapshot: ${JSON.stringify(diagnosticSnapshot)}`,
