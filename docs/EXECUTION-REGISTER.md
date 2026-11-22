@@ -7874,3 +7874,10 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Exact test commit: `e7de25f2c320d2aba84da3da2835541143f3206a`.
 - [ ] Exact-head CircleCI result is pending; the test has not been executed locally in this environment.
 - **Scope:** test-only. No identity handler, registration behavior, referral policy, commission rule, migration, database, or financial state was changed. The test inspects prepared SQL/parameters; it does not independently execute the full registration batch against D1.
+
+## 2026-11-22 — Worker login negative-path regression
+
+- [x] Extended the isolated authenticated Worker/D1 RPC harness to submit an incorrect password for a real fixture account.
+- [x] The harness requires an application-level rejection and reads D1 afterward to confirm that the failed login created no additional session.
+- [ ] Exact-head CircleCI result for code/test commit `d93d075ce5e9cf992899628a351b2d84a3c9f365` is pending; the Worker/D1 harness has not yet been confirmed green on this commit.
+- **Scope:** disposable local Worker/D1 test only. No production authentication behavior, password policy, session policy, rate-limit threshold, database migration, or live account was changed.
