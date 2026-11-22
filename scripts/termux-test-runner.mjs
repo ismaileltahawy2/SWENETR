@@ -8,7 +8,7 @@ import { mkdtempSync, existsSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { shouldProcessTermuxRunnerIssue } from "./termux-runner-claim.mjs";
+import { assertExactTermuxTargetSha, shouldProcessTermuxRunnerIssue } from "./termux-runner-claim.mjs";
 
 const REPO = "ismaileltahawy2/SWENETR";
 const ORIGIN = "origin";
@@ -101,9 +101,7 @@ function runTask(job) {
     assertOk(fetch, "Fetching target branch");
     const fetchedSha = git(["rev-parse", "FETCH_HEAD"]);
     assertOk(fetchedSha, "Resolving fetched target");
-    if (fetchedSha.stdout.trim() !== job.sha) {
-      throw new Error(`SHA mismatch: requested ${job.sha}, remote branch currently resolves to ${fetchedSha.stdout.trim()}.`);
-    }
+    assertExactTermuxTargetSha(job.sha, fetchedSha.stdout.trim());
     const add = git(["worktree", "add", "--detach", worktree, job.sha]);
     assertOk(add, "Creating isolated worktree");
 
