@@ -138,6 +138,21 @@ export function validateReferralSettlementEvidence(
     }
   }
 
+  if (
+    !/^\d+$/.test(allocation.referralTreeShareTahawy)
+    || !/^\d+$/.test(allocation.transactionReferralShareTahawy)
+    || !Number.isSafeInteger(allocation.referralShareMinor) || allocation.referralShareMinor < 0
+    || !Number.isSafeInteger(allocation.referralTreeShareMinor) || allocation.referralTreeShareMinor < 0
+    || !Number.isSafeInteger(allocation.transactionReferralShareMinor) || allocation.transactionReferralShareMinor < 0
+    || allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor !== allocation.referralShareMinor
+    || BigInt(allocation.referralTreeShareTahawy) !== BigInt(allocation.referralTreeShareMinor) * 100_000_000n
+    || BigInt(allocation.transactionReferralShareTahawy) !== BigInt(allocation.transactionReferralShareMinor) * 100_000_000n
+    || attribution.allocationReferralShareMinor !== allocation.referralShareMinor
+    || attribution.referralTreeShareMinor !== allocation.referralTreeShareMinor
+    || attribution.transactionReferralShareMinor !== allocation.transactionReferralShareMinor
+  ) return fail("referral_pool_mismatch");
+
+
   const expectedComponents = new Map([
     ["project", { minor: allocation.projectShareMinor, tahawy: allocation.projectShareTahawy }],
     ["referral_tree", { minor: allocation.referralTreeShareMinor, tahawy: allocation.referralTreeShareTahawy }],
@@ -163,20 +178,6 @@ export function validateReferralSettlementEvidence(
     })
     || new Set(componentAccruals.map((item) => item.componentKey)).size !== 4
   ) return fail("component_accrual_mismatch");
-
-  if (
-    !/^\d+$/.test(allocation.referralTreeShareTahawy)
-    || !/^\d+$/.test(allocation.transactionReferralShareTahawy)
-    || !Number.isSafeInteger(allocation.referralShareMinor) || allocation.referralShareMinor < 0
-    || !Number.isSafeInteger(allocation.referralTreeShareMinor) || allocation.referralTreeShareMinor < 0
-    || !Number.isSafeInteger(allocation.transactionReferralShareMinor) || allocation.transactionReferralShareMinor < 0
-    || allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor !== allocation.referralShareMinor
-    || BigInt(allocation.referralTreeShareTahawy) !== BigInt(allocation.referralTreeShareMinor) * 100_000_000n
-    || BigInt(allocation.transactionReferralShareTahawy) !== BigInt(allocation.transactionReferralShareMinor) * 100_000_000n
-    || attribution.allocationReferralShareMinor !== allocation.referralShareMinor
-    || attribution.referralTreeShareMinor !== allocation.referralTreeShareMinor
-    || attribution.transactionReferralShareMinor !== allocation.transactionReferralShareMinor
-  ) return fail("referral_pool_mismatch");
 
   if (allocation.referralShareMinor === 0) {
     if (referralReserve !== null) return fail("reserve_mismatch");
