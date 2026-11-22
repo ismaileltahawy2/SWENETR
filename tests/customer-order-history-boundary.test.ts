@@ -2,10 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
 const api = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
-const exports = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const login = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
-const commerceApi = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+const identityApi = readFileSync(new URL("../src/lib/api/identity.functions.ts", import.meta.url), "utf8");
 
 describe("customer-owned order history boundary", () => {
   test("derives the customer from the authenticated session and rejects other roles", () => {
@@ -31,7 +30,8 @@ describe("customer-owned order history boundary", () => {
   });
 
   test("exports the query and renders history only in the customer account journey", () => {
-    expect(exports).toContain('export { getMyOrders, getMyOrderDetails } from "./customer-orders.functions"');
+    expect(api).toContain("export const getMyOrders");
+    expect(api).toContain("export const getMyOrderDetails");
     expect(account).toContain("getMyOrders()");
     expect(account).toContain("setOrders(history.orders)");
     expect(account).toContain("customer-order-history-title");
@@ -43,8 +43,8 @@ describe("customer-owned order history boundary", () => {
     expect(login).not.toContain('role === "supplier"');
     expect(login).toContain('name="role" disabled');
     expect(login).toContain("قريبًا بعد استكمال التوثيق");
-    expect(commerceApi).toContain('role: z.enum(["customer", "merchant"])');
-    expect(commerceApi).not.toContain('role: z.enum(["customer", "merchant", "supplier"])');
+    expect(identityApi).toContain('role: z.enum(["customer", "merchant"])');
+    expect(identityApi).not.toContain('role: z.enum(["customer", "merchant", "supplier"])');
   });
 
 
