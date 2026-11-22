@@ -21,7 +21,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(acceptance).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
     expect(acceptance).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
     expect(acceptance).toContain("acceptance_guard");
-    expect(acceptance).toContain("return Boolean(results[0]?.meta?.changes)");
+    expect(acceptance).toContain("if (results[0]?.meta?.changes) return true;");
     expect(acceptance).toContain("return null");
   });
 
@@ -30,7 +30,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(cancellation).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
     expect(cancellation).toContain("AND changes()=1");
     expect(cancellation).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
-    expect(cancellation).toContain("return Boolean(results[0]?.meta?.changes)");
+    expect(cancellation).toContain("if (results[0]?.meta?.changes) return true;");
     expect(cancellation).toContain("return null");
   });
 
