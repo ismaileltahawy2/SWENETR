@@ -7893,3 +7893,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - Added a focused regression proving that a hidden row at attempt 2 or a hidden attempt-3 row attributed to another merchant does not satisfy the terminal-evidence predicate; the exact merchant's third hidden route does.
 - Exact source checkpoint `ddf307547ba1deb9612ca923ef2509ecdff4d824` and test checkpoint `b41cf5bff3fcab4311dc1464458cc3e23d01cd09`: CircleCI `ci/circleci: verify` = **success** (statuses rechecked after initial transient failure reports).
 - **Boundary:** one discovery SQL predicate plus focused regression only. No migration, route policy, entitlement count, journey cap, order, commission, or ledger behavior changed. Production/hosted D1 remains unverified.
+
+### Worker/RPC verification — public route discovery through hidden intermediate — 2026-11-22
+
+- Extended the real local Worker/D1 integration path to call `listPublicStockoutRouteOptions` after merchant B's third route has durably set B to paused/deleted/zero-stock and after C's authenticated verified restock closes C's stockout episode.
+- The test requires public discovery to retain the complete A → hidden B → active/in-stock C path, including the original A→B starting route, B→C terminal route, and C product ID. This directly exercises the production server-function query rather than only the focused SQLite predicate fixture.
+- Exact Worker/RPC code/test checkpoint `1f64d7d2f0b6f8e65bb8f207c3f6eacf6337b7d2`: CircleCI `ci/circleci: verify` = **success**. The branch's CircleCI allowlist runs the Cloudflare Worker build, server transport check, currency runtime test, and HTTP/RPC security harness.
+- **Status:** public discovery through hidden intermediate + authenticated append + checkout/cancellation/replay invariants = CI-verified in isolated local Worker/D1. Production/hosted D1 remains unverified.
+- No migration, commission, referral percentage, eligibility, route cap, order policy, financial ledger, merge, or deployment changed.
