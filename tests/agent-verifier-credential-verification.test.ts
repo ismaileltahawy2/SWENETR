@@ -242,7 +242,7 @@ function seed() {
     (verifier_id,verifier_version,issuer,audience,credential_reference,
      credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,
      created_at_epoch_seconds,issued_by_user_id,idempotency_key)
-    VALUES (?,?,?,?,?,1,'active',?,?,?,?,?,?)
+    VALUES (?,?,?,?,?,1,'active',?,?,?,?,?)
   `).run(
     "verifier:provider-readback","1.0.0","swenetr-verifier-issuer",
     "swenetr-effect-verification","secret-ref:verifier:v1",
