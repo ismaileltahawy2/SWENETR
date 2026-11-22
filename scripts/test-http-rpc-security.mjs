@@ -4002,6 +4002,48 @@ INSERT INTO orders (
       + hiddenIntermediateJourneyEvidence);
   }
   console.log("[http-rpc-security] third-route hidden intermediate B remained traversable in the actual Worker/D1 journey resolver; exact two-hop A -> B -> C evidence persisted while final C stayed active and in stock.");
+  const hiddenIntermediateOrderKey = "10000000-0000-4000-8000-000000000068";
+  const hiddenIntermediateCheckout = await postOrder({
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: persistedRouteId,
+    journeyId: hiddenIntermediateJourneyId,
+    customerName: "Hidden Intermediate Journey Checkout",
+    phone: "01000000068",
+    address: "Local hidden intermediate Worker test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: hiddenIntermediateOrderKey,
+  });
+  if (hiddenIntermediateCheckout.response.status >= 500
+    || !(hiddenIntermediateCheckout.okValue?.t === 2 && hiddenIntermediateCheckout.okValue?.s === 2)) {
+    throw new Error("Checkout could not bind final C to the journey traversing hidden B: "
+      + hiddenIntermediateCheckout.body.slice(0, 1200));
+  }
+  const hiddenIntermediateOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + hiddenIntermediateOrderKey + "';"]);
+  const hiddenIntermediateOrderId = hiddenIntermediateOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!hiddenIntermediateOrderId) throw new Error("Could not recover hidden-intermediate journey order ID: " + hiddenIntermediateOrderIdOutput);
+  const hiddenIntermediateOrderEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_order_intents i WHERE i.order_id='" + hiddenIntermediateOrderId + "' AND i.journey_id='" + hiddenIntermediateJourneyId + "' AND i.receiving_product_id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND hop_index IN (1,2))||'|'||(SELECT json_array_length(path_snapshot_json) FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
+  if (!hiddenIntermediateOrderEvidence.includes("1|2|2|pending|4")) {
+    throw new Error("Hidden-intermediate checkout did not persist the two-hop immutable snapshot and reserve only final C: " + hiddenIntermediateOrderEvidence);
+  }
+  const hiddenIntermediateAccepted = await postServerFunction(id, { orderId: hiddenIntermediateOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (hiddenIntermediateAccepted.response.status >= 500
+    || !(hiddenIntermediateAccepted.okValue?.t === 2 && hiddenIntermediateAccepted.okValue?.s === 2)) {
+    throw new Error("Final merchant C could not accept the hidden-intermediate journey order: " + hiddenIntermediateAccepted.body.slice(0, 900));
+  }
+  const hiddenIntermediateFulfilled = await postServerFunction(id, { orderId: hiddenIntermediateOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (hiddenIntermediateFulfilled.response.status >= 500
+    || !(hiddenIntermediateFulfilled.okValue?.t === 2 && hiddenIntermediateFulfilled.okValue?.s === 2)) {
+    throw new Error("Final merchant C could not fulfill the hidden-intermediate journey order: " + hiddenIntermediateFulfilled.body.slice(0, 900));
+  }
+  const hiddenIntermediateTerminalEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + hiddenIntermediateOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + hiddenIntermediateOrderId + "');"]);
+  if (!hiddenIntermediateTerminalEvidence.includes("fulfilled|1|1|fulfilled|1")) {
+    throw new Error("Hidden-intermediate journey fulfillment did not close the exact route, persist terminal-edge evidence, and allocate commission once: " + hiddenIntermediateTerminalEvidence);
+  }
+  console.log("[http-rpc-security] hidden-terminal intermediate A -> B -> C path completed checkout and merchant-C fulfillment with full snapshot and terminal route evidence.");
 
   console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
 } finally {
