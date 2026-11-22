@@ -320,3 +320,41 @@ test("a hidden terminal listing can never be exposed as the final journey destin
     db.close();
   }
 });
+
+test("only the exact owner's third hidden route unlocks a paused origin", () => {
+  const db = createDatabase();
+  const hasTerminalRoute = () => db.query(
+    `SELECT COUNT(*) AS count
+     FROM stockout_referral_routes terminal
+     WHERE terminal.original_product_id='intermediate-b'
+       AND terminal.original_merchant_id='merchant-b'
+       AND terminal.attempt_no=3
+       AND terminal.route_status='listing_hidden'`,
+  ).get<{count:number}>()?.count ?? 0;
+  try {
+    db.query(
+      `INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,route_status,attempt_no)
+       VALUES ('wrong-attempt-hidden','intermediate-b','merchant-b','alternate-d',
+         'merchant-d','canonical-a','2025','listing_hidden',2)`,
+    ).run();
+    expect(hasTerminalRoute()).toBe(0);
+
+    db.query(
+      `INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,route_status,attempt_no)
+       VALUES ('wrong-owner-hidden','intermediate-b','merchant-a','alternate-d',
+         'merchant-d','canonical-a','2025','listing_hidden',3)`,
+    ).run();
+    expect(hasTerminalRoute()).toBe(0);
+
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='intermediate-route-3'",
+    ).run();
+    expect(hasTerminalRoute()).toBe(1);
+  } finally {
+    db.close();
+  }
+});
