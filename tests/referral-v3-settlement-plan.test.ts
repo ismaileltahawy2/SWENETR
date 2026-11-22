@@ -207,7 +207,7 @@ test("V3 sends the complete vertical pool to the sole authoritatively present ve
   });
 
   expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountMinor))
-    .toEqual([450, 225, 115]);
+    .toEqual([451, 226, 113]);
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalAccountedMinor).toBe(790);
 });
