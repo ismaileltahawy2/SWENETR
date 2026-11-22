@@ -4067,6 +4067,24 @@ INSERT INTO orders (
     throw new Error("Exact or mismatched hidden-intermediate append replay changed the durable hop/event/order state: "
       + hiddenIntermediateAppendFinalState);
   }
+
+  const foreignHiddenIntermediateAppend = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: hiddenAppendJourneyId,
+    predecessorHopId: hiddenAppendPredecessorId,
+    routeId: downstreamRouteId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000073",
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (foreignHiddenIntermediateAppend.response.status >= 500 || foreignHiddenIntermediateAppend.okValue?.s !== 3) {
+    throw new Error("A non-owning merchant was allowed to append from hidden B's inventory/route: "
+      + foreignHiddenIntermediateAppend.body.slice(0, 900));
+  }
+  const foreignHiddenAppendState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE append_idempotency_key='stockout-journey-hop:10000000-0000-4000-8000-000000000073')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
+  if (!foreignHiddenAppendState.includes("2|0|0")) {
+    throw new Error("Foreign-merchant hidden-intermediate append changed the journey or created an append/order-intent record: "
+      + foreignHiddenAppendState);
+  }
+
   console.log("[http-rpc-security] hidden B accepted as an intermediate source for authenticated B -> C append; exact retry stable and mismatched route rejected.");
 
   // A hidden node is traversable only as an intermediate; it must not be
