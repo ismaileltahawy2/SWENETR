@@ -2547,3 +2547,175 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
   }
 });
 
+
+
+test("full migration schema persists a hidden intermediate hop and binds the final pending order snapshot", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('merchant-e','merchant-e','merchant-e@example.invalid','test-hash','test-salt','merchant')",
+    ).run();
+    db.query(
+      `INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+       VALUES ('receiver-product-e','merchant-e','Receiver E',100,4,'active','canonical-1')`,
+    ).run();
+
+    insertRoute(db, { id: "journey-route-1" });
+    markRouteNotified(db, "journey-route-1");
+
+    for (let index = 1; index <= 3; index += 1) {
+      const orderId = `merchant-b-journey-sale-${index}`;
+      db.query(
+        `INSERT INTO orders
+          (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+           quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+           canonical_product_id,idempotency_key,commission_snapshot_required,
+           commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+           commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+           commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+           seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
+         VALUES (?, 'receiver-product','merchant-b','Test Customer','0123456789',
+           'Test delivery address',1,10000,10000,10000,'EGP','accepted','canonical-1',?,1,
+           'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+           'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+           'commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+      ).run(orderId, `merchant-b-journey-sale-key-${index}`);
+      db.query(
+        `INSERT INTO commission_allocations
+          (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+           commission_rate_rule_version,project_share_minor,referral_share_minor,
+           association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+           rule_version,referral_channel_rule_version)
+         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp',
+           125,100,25,50,50,'commission-split-v2-50-20-20-10',
+           'referral-channel-v2-full-share-to-sole-verified-path')`,
+      ).run(`merchant-b-journey-allocation-${index}`, orderId, `merchant-b-journey-allocation-key-${index}`);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    }
+
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    for (const [id, attemptNo, receivingProductId, receivingMerchantId] of [
+      ["journey-route-2", 1, "receiver-product-c", "merchant-c"],
+      ["journey-route-3", 2, "receiver-product-d", "merchant-d"],
+      ["journey-route-4", 3, "receiver-product-e", "merchant-e"],
+    ] as const) {
+      insertRoute(db, {
+        id,
+        originalProductId: "receiver-product",
+        originalMerchantId: "merchant-b",
+        receivingProductId,
+        receivingMerchantId,
+        attemptNo,
+        idempotencyKey: `${id}-key`,
+      });
+      markRouteNotified(db, id);
+    }
+
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='journey-route-4'",
+    ).run();
+    expect(db.query(
+      "SELECT status,deleted_at IS NOT NULL AS is_deleted FROM products WHERE id='receiver-product'",
+    ).get()).toEqual({ status: "paused", is_deleted: 1 });
+
+    db.query(
+      `INSERT INTO stockout_route_chain_sessions
+        (id,starting_route_id,idempotency_key,resolution_policy_version)
+       VALUES ('hidden-intermediate-journey','journey-route-1',
+         'hidden-intermediate-journey-key','stockout-route-resolution-v1')`,
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_events
+        (id,journey_id,to_status,idempotency_key,note)
+       VALUES ('hidden-intermediate-resolved','hidden-intermediate-journey',
+         'resolved','hidden-intermediate-resolved-key','resolved path')`,
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot)
+       VALUES ('hidden-intermediate-hop-1','hidden-intermediate-journey',1,
+         'journey-route-1',NULL,'origin-product','merchant-a','receiver-product',
+         'merchant-b','canonical-1','2025','restock_notified')`,
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot,append_idempotency_key)
+       VALUES ('hidden-intermediate-hop-2','hidden-intermediate-journey',2,
+         'journey-route-2','hidden-intermediate-hop-1','receiver-product',
+         'merchant-b','receiver-product-c','merchant-c','canonical-1','2025',
+         'restock_notified','hidden-intermediate-hop-append-key')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         canonical_product_id,idempotency_key,commission_snapshot_required,
+         commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+         commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+         commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+         seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
+       VALUES ('hidden-intermediate-order','receiver-product-c','merchant-c','Test Customer',
+         '0123456789','Test delivery address',1,10000,10000,10000,'EGP','pending',
+         'canonical-1','hidden-intermediate-order-key',1,
+         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+         'commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+    ).run();
+
+    const snapshotHash = "a".repeat(64);
+    const snapshotJson = JSON.stringify([
+      { hopIndex: 1, routeId: "journey-route-1", receivingProductId: "receiver-product" },
+      { hopIndex: 2, routeId: "journey-route-2", receivingProductId: "receiver-product-c" },
+    ]);
+    db.query(
+      `INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,
+         journey_id,terminal_hop_id,path_snapshot_sha256)
+       VALUES ('hidden-intermediate-intent','journey-route-2','hidden-intermediate-order',
+         'hidden-intermediate-order-key','receiver-product','merchant-b',
+         'receiver-product-c','merchant-c','canonical-1','2025',
+         'hidden-intermediate-journey','hidden-intermediate-hop-2',?)`,
+    ).run(snapshotHash);
+    db.query(
+      `UPDATE stockout_route_chain_sessions
+       SET status='order_pending',order_id='hidden-intermediate-order',
+           terminal_hop_id='hidden-intermediate-hop-2',path_snapshot_json=?,
+           path_snapshot_sha256=?
+       WHERE id='hidden-intermediate-journey'`,
+    ).run(snapshotJson, snapshotHash);
+    db.query(
+      `INSERT INTO stockout_route_chain_events
+        (id,journey_id,order_id,from_status,to_status,idempotency_key,note)
+       VALUES ('hidden-intermediate-order-pending','hidden-intermediate-journey',
+         'hidden-intermediate-order','resolved','order_pending',
+         'hidden-intermediate-order-pending-key','bound immutable path snapshot')`,
+    ).run();
+
+    expect(db.query(
+      `SELECT s.status,s.order_id,h.hop_index,h.original_product_id,h.receiving_product_id,
+              i.path_snapshot_sha256
+       FROM stockout_route_chain_sessions s
+       JOIN stockout_route_chain_hops h ON h.id=s.terminal_hop_id
+       JOIN stockout_route_order_intents i ON i.journey_id=s.id
+       WHERE s.id='hidden-intermediate-journey'`,
+    ).get()).toEqual({
+      status: "order_pending",
+      order_id: "hidden-intermediate-order",
+      hop_index: 2,
+      original_product_id: "receiver-product",
+      receiving_product_id: "receiver-product-c",
+      path_snapshot_sha256: snapshotHash,
+    });
+  } finally {
+    db.close();
+  }
+});
