@@ -7886,3 +7886,10 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - Exact latest documentation checkpoint `dca6962e4411faa899e98de19432c1d91babd34f`: CircleCI `ci/circleci: verify` = **success**. The code/test checkpoint remains `36cb7067991e45a41f0da147fa15f38f76217261`, also **success**.
 - This resolves compatibility/ancestry relative to the intended implementation base only. A separate comparison against `main` still reports a diverged history; do not infer that `main` is safe to merge/rebase from this result. No PR was opened, and no merge, rebase, reset, force-push, deployment, or production D1 operation was performed.
 - **Disposition:** repair branch is ready for a controlled review against `fix/commission-reserve-terminal-states`; actual integration remains a separate approval gate. Production/hosted D1 remains unverified.
+
+### Follow-up hardening — exact hidden-terminal evidence scope — 2026-11-22
+
+- Tightened the public route-option discovery predicate so a paused/deleted origin is unlocked only by a `listing_hidden` route for the **same original product, same original merchant, and attempt_no=3**. This makes the discovery-side terminal evidence predicate match the exact terminal guard already used by the recursive path resolver and append preflight.
+- Added a focused regression proving that a hidden row at attempt 2 or a hidden attempt-3 row attributed to another merchant does not satisfy the terminal-evidence predicate; the exact merchant's third hidden route does.
+- Exact source checkpoint `ddf307547ba1deb9612ca923ef2509ecdff4d824` and test checkpoint `b41cf5bff3fcab4311dc1464458cc3e23d01cd09`: CircleCI `ci/circleci: verify` = **success** (statuses rechecked after initial transient failure reports).
+- **Boundary:** one discovery SQL predicate plus focused regression only. No migration, route policy, entitlement count, journey cap, order, commission, or ledger behavior changed. Production/hosted D1 remains unverified.
