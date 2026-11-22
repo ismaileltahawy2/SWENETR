@@ -35,9 +35,9 @@ const isolatedFinancialModules = [
 describe("customer FX display / financial subsystem isolation", () => {
 
   test("keeps the optional CBE display fetch inside the customer product-list read path", () => {
-    const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+    const api = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
     const start = api.indexOf("export const listProducts =");
-    const end = api.indexOf("export const listPublicStockoutRouteOptions", start);
+    const end = api.indexOf("export const createProduct", start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const block = api.slice(start, end);
