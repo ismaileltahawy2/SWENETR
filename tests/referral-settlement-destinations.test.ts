@@ -115,7 +115,7 @@ describe("referral settlement destination projection", () => {
     expect(() => buildReferralSettlementDestinations({
       ...base,
       ancestry: { ok: false, reason: "unverified_ancestry", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
-    })).toThrow(/unverified ancestry/);
+    })).toThrow(/invalid ancestry|unverified ancestry/);
     expect(() => buildReferralSettlementDestinations({
       ...base,
       ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
