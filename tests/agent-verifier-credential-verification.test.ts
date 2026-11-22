@@ -281,7 +281,7 @@ describe("encrypted verifier credential secret envelopes", () => {
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
        issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,'owner:test','verifier-orphaned-revoke-seed-0001',NULL)
+       'swenetr-effect-verification',?,2,'active',?,?,?,'owner:test','verifier-orphaned-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
@@ -319,7 +319,7 @@ describe("encrypted verifier credential secret envelopes", () => {
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
        issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,'owner:test','verifier-unconfirmed-revoke-seed-0001',NULL)
+       'swenetr-effect-verification',?,2,'active',?,?,?,'owner:test','verifier-unconfirmed-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     const unconfirmedD1 = {
@@ -929,7 +929,7 @@ describe("independent verifier bearer authentication", () => {
     let lookupCount=0;
     const result=await recordAgentEffectVerificationEvidence(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
-      {async resolve(){return issuedSecret;}},
+      {async resolve(){return issuedSecret ? new Uint8Array(issuedSecret) : null;}},
       {
         sourceSystem:"provider-x",
         implementationSha256:"c".repeat(64),
@@ -958,7 +958,7 @@ describe("independent verifier bearer authentication", () => {
     expect(result.status).toBe("recorded");
     const replay=await recordAgentEffectVerificationEvidence(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
-      {async resolve(){return issuedSecret;}},
+      {async resolve(){return issuedSecret ? new Uint8Array(issuedSecret) : null;}},
       {
         sourceSystem:"provider-x",implementationSha256:"c".repeat(64),
         async readOnlyLookup() {
@@ -1000,7 +1000,7 @@ describe("independent verifier bearer authentication", () => {
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
        issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,'owner:test','verifier-concurrent-revoke-seed-0001',NULL)
+       'swenetr-effect-verification',?,2,'active',?,?,?,'owner:test','verifier-concurrent-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
