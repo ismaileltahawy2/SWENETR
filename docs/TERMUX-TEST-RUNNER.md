@@ -25,7 +25,7 @@ The runner claims each issue with a comment, posts the command output and exit c
 SWENETR_TERMUX_RETRY: Termux process stopped before publishing a result
 ```
 
-Only a retry marker authored by the repository owner and newer than the latest claim permits one recovery attempt. The recovery attempt posts a new claim, which consumes the previous retry marker; another interruption requires another owner-authored retry marker. Exact branch/SHA validation still runs on every attempt, so a changed remote branch is rejected. Use one runner instance per repository; the marker is an explicit owner-controlled recovery, not an automatic heartbeat or multi-runner lease.
+Only runner claim/result markers authored by the repository owner are trusted, and only a retry marker authored by the repository owner and newer than the latest claim permits one recovery attempt. Comments that merely imitate a marker from another account are ignored. The recovery attempt posts a new claim, which consumes the previous retry marker; another interruption requires another owner-authored retry marker. Exact branch/SHA validation still runs on every attempt, so a changed remote branch is rejected. Use one runner instance per repository; the marker is an explicit owner-controlled recovery, not an automatic heartbeat or multi-runner lease.
 
 ## Termux setup
 
