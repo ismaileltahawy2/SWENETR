@@ -1255,6 +1255,29 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const fourHopInitialState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "';"]);
   if (!fourHopInitialState.includes("1|1|1")) throw new Error("Four-hop journey did not begin with exactly one persisted starting hop: " + fourHopInitialState);
+  // Keep a separate one-hop A -> B journey open while B is still active.
+  // After B later becomes a hidden stockout terminal, its own merchant must
+  // still be able to append the B -> C edge to this already-resolved journey.
+  const hiddenAppendJourneyKey = "10000000-0000-4000-8000-000000000071";
+  const hiddenAppendJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: hiddenAppendJourneyKey,
+  });
+  if (hiddenAppendJourneyStart.response.status >= 500
+    || !(hiddenAppendJourneyStart.okValue?.t === 2 && hiddenAppendJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not prepare the one-hop A -> B journey for later hidden-intermediate append coverage: "
+      + hiddenAppendJourneyStart.body.slice(0, 900));
+  }
+  const hiddenAppendJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + hiddenAppendJourneyKey + "';"]);
+  const hiddenAppendJourneyId = hiddenAppendJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!hiddenAppendJourneyId) throw new Error("Could not recover the prepared hidden-append journey ID: " + hiddenAppendJourneyOutput);
+  const hiddenAppendPredecessorOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND hop_index=1;"]);
+  const hiddenAppendPredecessorId = hiddenAppendPredecessorOutput.match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!hiddenAppendPredecessorId) throw new Error("Could not recover the A -> B predecessor for the hidden-intermediate append scenario.");
+
   const routedCheckoutPayload = {
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
