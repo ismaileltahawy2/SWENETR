@@ -534,7 +534,7 @@ const statusHandler = statusStart >= 0
   ? commerceApi.slice(statusStart, statusEnd > statusStart ? statusEnd : undefined)
   : "";
 if (!statusHandler.includes("merchant_id=?") ||
-    !statusHandler.includes("status='accepted'") ||
+    !fulfillmentTransitionWriter.includes("status='accepted'") ||
     !statusHandler.includes("cancelMerchantOrderAtomically") ||
     !orderCancellation.includes("status IN ('pending','accepted')") ||
     !orderCancellation.includes("stock=stock+(SELECT quantity FROM orders") ||
