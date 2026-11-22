@@ -14,7 +14,7 @@ test("merchant dashboard describes the approved commission split", () => {
 
 test("checkout shows the full buyer-paid commission separately from merchant gross", () => {
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
-  const commerceApi = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const orderApi = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
 
   expect(storefront).toContain("إجمالي سعر التاجر");
   expect(storefront).toContain("عمولة SWENETR 2.5% — يتحملها المشتري");
@@ -24,7 +24,7 @@ test("checkout shows the full buyer-paid commission separately from merchant gro
   expect(storefront).toContain("buyerFeePreview.buyerPayableTotalMinor");
   expect(storefront).toContain("calculateBuyerPaidCommissionOrderPrice");
   expect(storefront).toContain("return priceMinor");
-  expect(commerceApi).toContain('buyerCommissionPrice.sellerCommissionMinor');
-  expect(commerceApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
-  expect(commerceApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
+  expect(orderApi).toContain('buyerCommissionPrice.sellerCommissionMinor');
+  expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
+  expect(orderApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
 });
