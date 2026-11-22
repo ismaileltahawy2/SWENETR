@@ -57,6 +57,7 @@ describe("verifier credential reservation historical upgrade", () => {
     expect(db.query(`
       SELECT credential_version,allocated_at_epoch_seconds
       FROM agent_verifier_credential_version_reservations
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
       ORDER BY credential_version
     `).all()).toEqual([
       { credential_version: 1, allocated_at_epoch_seconds: 100 },
