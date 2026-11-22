@@ -32,6 +32,10 @@ export type ReferralSettlementAttributionSnapshot = {
     routeParticipants: Array<{
       evidenceId: string;
       routeId: string;
+      orderSnapshotId: string;
+      chainId: string;
+      hopId: string;
+      sequenceNo: number;
       orderId: string;
       allocationId: string;
       originalMerchantId: string;
@@ -129,6 +133,9 @@ export function buildReferralSettlementAttributionSnapshot(
     for (const [key, value] of Object.entries({
       evidenceId: participant.evidenceId,
       routeId: participant.routeId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
@@ -140,14 +147,22 @@ export function buildReferralSettlementAttributionSnapshot(
     if (!Number.isSafeInteger(participant.attemptNo) || participant.attemptNo < 1 || participant.attemptNo > 3) {
       throw new RangeError("route participant attemptNo must be an integer from 1 through 3");
     }
+    if (!Number.isSafeInteger(participant.sequenceNo) || participant.sequenceNo < 1 || participant.sequenceNo > 3
+      || participant.sequenceNo !== participant.attemptNo || participant.hopId !== participant.routeId) {
+      throw new RangeError("route participant explicit hop identity must match the legacy routeId/attemptNo projection");
+    }
     return {
       evidenceId: participant.evidenceId,
       routeId: participant.routeId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
       receivingMerchantId: participant.receivingMerchantId,
       attemptNo: participant.attemptNo,
+      sequenceNo: participant.sequenceNo,
     };
   });
 
@@ -193,6 +208,28 @@ export function buildReferralSettlementAttributionSnapshot(
   const evidenceIds = routeParticipants.map((participant) => participant.evidenceId);
   if (new Set(evidenceIds).size !== evidenceIds.length) {
     throw new TypeError("transaction-referral route participant evidence IDs must be unique");
+  }
+  const sequenceNumbers = routeParticipants.map((participant) => participant.sequenceNo);
+  if (new Set(sequenceNumbers).size !== sequenceNumbers.length
+    || sequenceNumbers.some((sequenceNo, index) => sequenceNo !== index + 1)) {
+    throw new RangeError("transaction-referral hop evidence must be contiguous and ordered from sequence one");
+  }
+  if (routeParticipants.some((participant) =>
+    participant.orderId !== attribution.orderId
+    || participant.allocationId !== attribution.allocationId
+    || participant.hopId !== participant.routeId
+    || participant.sequenceNo !== participant.attemptNo
+  )) {
+    throw new RangeError("transaction-referral participant identities must match the settlement source and explicit hop contract");
+  }
+  if (routeParticipants.length > 0) {
+    const snapshotId = routeParticipants[0].orderSnapshotId;
+    const chainId = routeParticipants[0].chainId;
+    if (routeParticipants.some((participant) =>
+      participant.orderSnapshotId !== snapshotId || participant.chainId !== chainId
+    )) {
+      throw new RangeError("transaction-referral participants must belong to one immutable order snapshot and route chain");
+    }
   }
   const participantRouteIds = [...new Set(routeParticipants.map((participant) => participant.routeId))].sort();
   const participantMerchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();

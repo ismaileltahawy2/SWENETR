@@ -670,3 +670,40 @@ The route-attribution review in `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` supers
 The horizontal beneficiary policy itself is settled: equal shares among distinct original/receiving merchants actually evidenced in the sale's route. The missing prerequisite is the evidence model: explicit chain/hop lineage and an immutable order-specific ordered route snapshot, with each hop recording source and destination merchant/product. The settlement resolver must read only that order-specific snapshot. The writer remains blocked until route orchestration and migration tests prove A → B → C attribution while excluding other orders, unrelated chains, and later hops. System-recommended routes must create the same authenticated chain/hop and order-snapshot evidence as manually selected routes.
 
 This route-lineage gate is independent of the tree reward path-persistence gate and the unresolved `referred_to_merchant_id` row semantics. All three must be resolved before transaction reward persistence is enabled.
+
+
+## Additive path-contribution ledger — 2026-11-02
+
+The earlier statement that no migration had been added is superseded by this additive design. Migration `0148_referral_tree_path_contributions.sql` preserves the existing one-financial-reward-per-beneficiary constraint and adds an append-only child evidence ledger; it does not rebuild or weaken `referral_tree_rewards`.
+
+- One aggregate `referral_tree_rewards` row remains the only financial destination for each (allocation, beneficiary).
+- `referral_tree_reward_path_contributions` records one row for each distinct customer or merchant ancestry path contributing to that aggregate. It stores settlement/allocation/order, aggregate reward ID, beneficiary, path kind, merchant subject (null only for customer), normalized subject key, immediate child/path endpoint, depth, exact geometric weight numerator, amount, currency, reward rule version, ordered edge IDs, ordered rule versions, and a versioned path snapshot.
+- Deterministic path identity is the canonical JSON tuple `[allocation_id,path_kind,subject_path_key,beneficiary_user_id]`; the idempotency key is the same identity. A unique constraint prevents retries or duplicate paths from creating duplicate contribution rows.
+- The immediate child is the next user in the upstream ancestry; at the final depth it is the customer account or merchant subject endpoint. The existing singular `child_user_id` and `depth_from_root` on the aggregate reward remain compatibility projections of the first deterministic path (customer first, then merchant subject ascending). The child ledger is authoritative for all paths.
+- Migration 0148 replaces the older customer-only beneficiary snapshot guard so merchant ancestry beneficiaries are accepted only when present in the exact immutable `merchantAncestries` snapshot.
+- Each path row must match the preparing settlement, held aggregate reward, reserve reclassification, and exact customer/merchant ancestry arrays in the immutable snapshot. It cannot invent or substitute edge IDs, rule versions, beneficiary, child, subject, depth, or weight.
+- Settlement commit is blocked unless every aggregate reward has one or more path rows, the path amounts sum exactly to that aggregate reward, the aggregate compatibility projection matches the deterministic primary path, and there are no orphan or extra path rows. Path rows are explanatory evidence only; they are not separate financial destinations and do not change the 50/20/20/10 split.
+- Existing historical reward rows are not backfilled with fabricated paths. A settlement containing a legacy aggregate reward without path evidence cannot pass the new commit gate; historical facts remain untouched.
+- Pure helper `materializeReferralTreePathContributions` derives deterministic rows from planner aggregates plus the resolver-produced schema-v2 attribution snapshot. Tests cover one beneficiary shared across customer and multiple merchant paths, merchant-only ancestry, mismatched amounts, missing snapshot paths, invalid weights, and deterministic identities.
+
+**Current boundary:** schema and pure row materialization are implemented on the #62 branch; the atomic settlement writer is still not implemented. No reserve reclassification, settlement commit, release, payout, production migration, or financial activation is enabled by this work. Issue #63's immutable `referred_to_merchant_id` semantics remain a separate blocker for transaction-referral reward rows.
+
+
+## Transaction-referral target semantics audit — 2026-11-02
+
+Issue #63 remains a policy/schema decision gate; no migration or writer change is made for it in this checkpoint.
+
+Source findings:
+- Migration 0064 defines one aggregate `transaction_referral_rewards` row per `(allocation_id, beneficiary_merchant_id)`, but requires `referred_to_merchant_id NOT NULL`.
+- The same migration makes `referred_to_merchant_id` immutable. The settlement writer is still not implemented, and no application consumer was found in the reviewed branch that currently reads this field.
+- Snapshot v2 stores role-specific route evidence (`routeId`, `originalMerchantId`, `receivingMerchantId`, local `attemptNo`) and the distinct horizontal cohort. It does not retain the chain/hop ID or chain sequence in each route participant entry.
+- Under the approved equal-share horizontal cohort, one merchant can be both a receiver on hop N and the source on hop N+1. The aggregate reward row is intentionally unique per merchant, so a single mandatory target field cannot preserve all participant roles. A terminal receiver also has no outgoing merchant to target.
+
+Owner-approved semantics (2026-11-02):
+- Define `referred_to_merchant_id` as the direct receiving merchant for the first ordered hop in which this beneficiary is the source merchant.
+- Make this field nullable. If the beneficiary is only a receiver and has no outgoing hop in this order's immutable snapshot, its value is `NULL`; do not use a self-reference or synthetic merchant.
+- Add an append-only `transaction_referral_reward_route_participants` child ledger with one row per exact beneficiary/hop/role, storing route/chain/hop IDs, sequence, source and receiving merchants, role (`source` or `receiver`), and deterministic idempotency identity. This child ledger preserves all roles while the aggregate reward remains the only financial destination.
+- Extend the order-specific settlement snapshot evidence to include chain ID, hop ID, and chain sequence for every route participant. Validate the child rows only against the exact immutable order snapshot; never infer from product/year/attempt cohorts.
+- Keep the 20% transaction-referral pool equally divided among distinct original and receiving merchants, each merchant once. The participant child rows explain eligibility; they do not multiply or change the equal-share amount.
+
+This approved interpretation gives the existing column a precise direct-next-hop meaning, handles terminal receivers without inventing a target, and retains every source/receiver role in an append-only relation. Implementation is tracked in `docs/P1-TRANSACTION-REFERRAL-TARGET-SEMANTICS.md` and migrations 0150–0151. Historical scalar targets must be preserved in the legacy archive; do not synthesize backfills. No runtime writer or payout is enabled until exact-head verification and end-to-end acceptance are complete.

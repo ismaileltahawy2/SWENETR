@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadVerifiedReferralSettlementAttribution } from "../src/lib/commerce/referral-settlement-attribution";
+import { buildReferralSettlementAttributionSnapshot } from "../src/lib/commerce/referral-settlement-snapshot";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -208,6 +209,8 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       ["receiver-product-b", "merchant-b", 5],
       ["receiver-product-c", "merchant-c", 5],
       ["receiver-product-d", "merchant-d", 5],
+      ["receiver-product-b-terminal", "merchant-b", 5],
+      ["product-without-route", "merchant-a", 5],
     ] as const) {
       db.query(
         `INSERT INTO products
@@ -341,6 +344,459 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
+  } finally {
+    db.close();
+  }
+});
+
+test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement database guard", async () => {
+  const db = createDatabase();
+  try {
+    for (const id of ["merchant-a", "merchant-b", "merchant-c", "merchant-d"]) insertUser(db, id, "merchant");
+    db.query(
+      `INSERT INTO canonical_product_identities
+        (id,brand,model,condition,canonical_key,verification_status,verified_at)
+       VALUES ('canonical-1','Fixture','Model','new',
+         '[\"fixture\",\"model\",\"2025\",\"\",\"\",\"\",\"\",\"new\",\"\",\"\"]',
+         'verified','2026-11-03T00:00:00Z')`,
+    ).run();
+
+    for (const [id, ownerId, stock] of [
+      ["origin-product", "merchant-a", 0],
+      ["origin-product-other", "merchant-a", 0],
+      ["origin-product-terminal", "merchant-a", 0],
+      ["receiver-product-b", "merchant-b", 5],
+      ["receiver-product-c", "merchant-c", 5],
+      ["receiver-product-d", "merchant-d", 5],
+    ] as const) {
+      db.query(
+        `INSERT INTO products
+          (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+         VALUES (?,?,?,10000,?,'active','canonical-1')`,
+      ).run(id, ownerId, id, stock);
+    }
+
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-a-b-c','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-key-a-b-c')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-a-b','chain-a-b-c',1,NULL,'origin-product','merchant-a',
+              'receiver-product-b','merchant-b','canonical-1','2025',
+              'merchant-a','manual','hop-key-a-b')
+    `).run();
+
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-a-d-other','origin-product-other','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-key-a-d-other')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-a-d-other','chain-a-d-other',1,NULL,'origin-product-other','merchant-a',
+              'receiver-product-d','merchant-d','canonical-1','2025',
+              'merchant-a','manual','hop-key-a-d-other')
+    `).run();
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-b'").run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-b-c','chain-a-b-c',2,'hop-a-b','receiver-product-b','merchant-b',
+              'receiver-product-c','merchant-c','canonical-1','2025',
+              'merchant-b','system_recommended','hop-key-b-c')
+    `).run();
+
+    insertOrder(db, {
+      id: "order-a-b-c",
+      productId: "receiver-product-c",
+      merchantId: "merchant-c",
+      status: "pending",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-a-b-c','order-a-b-c','chain-a-b-c','hop-b-c',2,
+              'origin-product','merchant-a','canonical-1','2025','snapshot-key-a-b-c')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-c',1,'snapshot-a-b-c','chain-a-b-c','hop-a-b')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-c',2,'snapshot-a-b-c','chain-a-b-c','hop-b-c')
+    `).run();
+
+    fulfillOrder(db, "order-a-b-c");
+    insertAllocation(db, {
+      id: "allocation-a-b-c",
+      orderId: "order-a-b-c",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-a-b-c','snapshot-a-b-c','order-a-b-c',
+              'allocation-a-b-c','chain-a-b-c','hop-b-c',2)
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-a-b-c','allocation-a-b-c','referral',40,'held_for_review')
+    `).run();
+
+    const attribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-a-b-c",
+    );
+    expect(attribution).toMatchObject({
+      ok: true,
+      orderId: "order-a-b-c",
+      eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+      routeIds: ["hop-a-b", "hop-b-c"],
+      routeParticipants: [
+        { evidenceId: "fulfillment-a-b-c:hop-a-b", routeId: "hop-a-b", attemptNo: 1 },
+        { evidenceId: "fulfillment-a-b-c:hop-b-c", routeId: "hop-b-c", attemptNo: 2 },
+      ],
+    });
+    if (!attribution.ok) throw new Error("Expected verified v2 route attribution.");
+
+    const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
+    expect(snapshot.transactionReferral.beneficiaryMerchantIds)
+      .toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c",
+      "EGP",
+      JSON.stringify(snapshot),
+      "preparing",
+      null,
+    )).not.toThrow();
+
+    const stored = db.query(
+      "SELECT attribution_snapshot FROM commission_referral_settlements WHERE id='settlement-a-b-c'",
+    ).get() as { attribution_snapshot: string };
+    expect(JSON.parse(stored.attribution_snapshot)).toEqual(snapshot);
+
+    const forgedSnapshot = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot;
+    forgedSnapshot.transactionReferral.routeParticipants =
+      forgedSnapshot.transactionReferral.routeParticipants.map((participant, index) =>
+        index === 0 ? { ...participant, evidenceId: "unrelated-fulfillment:hop-a-b" } : participant);
+    const insertRejectedSnapshot = (candidate: typeof snapshot, suffix: string) => {
+      expect(() => db.query(
+        `INSERT INTO commission_referral_settlements
+          (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+      ).run(
+        `settlement-a-b-c-rejected-${suffix}`,
+        "allocation-a-b-c",
+        "order-a-b-c",
+        "reserve-a-b-c",
+        `settlement-key-a-b-c-rejected-${suffix}`,
+        "EGP",
+        JSON.stringify(candidate),
+        "preparing",
+        null,
+      )).toThrow(/referral settlement attribution snapshot must be valid versioned JSON matching its source/);
+    };
+
+    insertRejectedSnapshot(forgedSnapshot, "forged-evidence");
+
+    const missingHopSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.slice(0, 1),
+      },
+    };
+    insertRejectedSnapshot(missingHopSnapshot, "missing-hop");
+
+    const reorderedRouteSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeIds: [...snapshot.transactionReferral.routeIds].reverse(),
+        routeParticipants: [...snapshot.transactionReferral.routeParticipants].reverse(),
+      },
+    };
+    insertRejectedSnapshot(reorderedRouteSnapshot, "reordered-route-chain");
+
+    const reorderedRouteIdsSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeIds: [...snapshot.transactionReferral.routeIds].reverse(),
+      },
+    };
+    insertRejectedSnapshot(reorderedRouteIdsSnapshot, "reordered-route-ids");
+
+    const unrelatedOrderSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant) => ({
+          ...participant,
+          orderId: "unrelated-order",
+        })),
+      },
+    };
+    insertRejectedSnapshot(unrelatedOrderSnapshot, "unrelated-order");
+
+    const wrongAllocationSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant) => ({
+          ...participant,
+          allocationId: "unrelated-allocation",
+        })),
+      },
+    };
+    insertRejectedSnapshot(wrongAllocationSnapshot, "wrong-allocation");
+
+    const wrongChainSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0
+            ? {
+                ...participant,
+                evidenceId: "fulfillment-a-b-c:hop-a-d-other",
+                routeId: "hop-a-d-other",
+                receivingMerchantId: "merchant-d",
+              }
+            : participant),
+      },
+    };
+    insertRejectedSnapshot(wrongChainSnapshot, "wrong-chain-hop");
+
+    const forgedExplicitChainSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, chainId: "chain-a-d-other" } : participant),
+      },
+    };
+    insertRejectedSnapshot(forgedExplicitChainSnapshot, "forged-explicit-chain");
+
+    const forgedExplicitHopSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, hopId: "hop-b-c" } : participant),
+      },
+    };
+    insertRejectedSnapshot(forgedExplicitHopSnapshot, "forged-explicit-hop");
+
+    const forgedSequenceSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, sequenceNo: 2 } : participant),
+      },
+    };
+    insertRejectedSnapshot(forgedSequenceSnapshot, "forged-explicit-sequence");
+
+    // A separate order whose route ends at B must be accepted as a one-hop chain.
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-a-b-terminal','origin-product-terminal','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-key-a-b-terminal')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-a-b-terminal','chain-a-b-terminal',1,NULL,'origin-product-terminal','merchant-a',
+              'receiver-product-b-terminal','merchant-b','canonical-1','2025',
+              'merchant-a','manual','hop-key-a-b-terminal')
+    `).run();
+    insertOrder(db, {
+      id: "order-a-b-terminal",
+      productId: "receiver-product-b-terminal",
+      merchantId: "merchant-b",
+      status: "pending",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-a-b-terminal','order-a-b-terminal','chain-a-b-terminal',
+              'hop-a-b-terminal',1,'origin-product-terminal','merchant-a','canonical-1',
+              '2025','snapshot-key-a-b-terminal')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-terminal',1,'snapshot-a-b-terminal',
+              'chain-a-b-terminal','hop-a-b-terminal')
+    `).run();
+    fulfillOrder(db, "order-a-b-terminal");
+    insertAllocation(db, {
+      id: "allocation-a-b-terminal",
+      orderId: "order-a-b-terminal",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-a-b-terminal','snapshot-a-b-terminal',
+              'order-a-b-terminal','allocation-a-b-terminal',
+              'chain-a-b-terminal','hop-a-b-terminal',1)
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-a-b-terminal','allocation-a-b-terminal','referral',40,'held_for_review')
+    `).run();
+
+    const terminalBAttribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-a-b-terminal",
+    );
+    expect(terminalBAttribution).toMatchObject({
+      ok: true,
+      orderId: "order-a-b-terminal",
+      eligibleMerchantIds: ["merchant-a", "merchant-b"],
+      routeIds: ["hop-a-b-terminal"],
+      routeParticipants: [{
+        evidenceId: "fulfillment-a-b-terminal:hop-a-b-terminal",
+        routeId: "hop-a-b-terminal",
+        originalMerchantId: "merchant-a",
+        receivingMerchantId: "merchant-b",
+        attemptNo: 1,
+      }],
+    });
+    if (!terminalBAttribution.ok) throw new Error("Expected terminal-B route attribution.");
+    const terminalBSnapshot = buildReferralSettlementAttributionSnapshot(terminalBAttribution);
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-terminal",
+      "allocation-a-b-terminal",
+      "order-a-b-terminal",
+      "reserve-a-b-terminal",
+      "settlement-key-a-b-terminal",
+      "EGP",
+      JSON.stringify(terminalBSnapshot),
+      "preparing",
+      null,
+    )).not.toThrow();
+
+    // A fulfilled ordinary sale without route evidence must produce explicit empty route attribution.
+    insertOrder(db, {
+      id: "order-without-route",
+      productId: "product-without-route",
+      merchantId: "merchant-a",
+      status: "pending",
+    });
+    fulfillOrder(db, "order-without-route");
+    insertAllocation(db, {
+      id: "allocation-without-route",
+      orderId: "order-without-route",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-without-route','allocation-without-route','referral',40,'held_for_review')
+    `).run();
+
+    const noRouteAttribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-without-route",
+    );
+    expect(noRouteAttribution).toMatchObject({
+      ok: true,
+      orderId: "order-without-route",
+      eligibleMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+      hasTransactionAttribution: false,
+    });
+    if (!noRouteAttribution.ok) throw new Error("Expected explicit empty route attribution.");
+    const noRouteSnapshot = buildReferralSettlementAttributionSnapshot(noRouteAttribution);
+    expect(noRouteSnapshot.transactionReferral).toMatchObject({
+      merchantIds: [],
+      beneficiaryMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+    });
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-without-route",
+      "allocation-without-route",
+      "order-without-route",
+      "reserve-without-route",
+      "settlement-key-without-route",
+      "EGP",
+      JSON.stringify(noRouteSnapshot),
+      "preparing",
+      null,
+    )).not.toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0150 preserves legacy target evidence and makes the live target nullable", () => {
+  const db = createDatabase();
+  try {
+    const columns = db.query("PRAGMA table_info('transaction_referral_rewards')").all() as Array<{
+      name: string;
+      notnull: number;
+    }>;
+    expect(columns.find((column) => column.name === "referred_to_merchant_id")?.notnull).toBe(0);
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='transaction_referral_reward_legacy_targets'").get())
+      .toEqual({ name: "transaction_referral_reward_legacy_targets" });
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='transaction_referral_reward_route_participants'").get())
+      .toEqual({ name: "transaction_referral_reward_route_participants" });
+    for (const trigger of [
+      "trg_transaction_referral_reward_target_matches_first_outgoing_hop",
+      "trg_transaction_referral_route_participant_source_guard",
+      "trg_commission_referral_settlement_route_participants_commit_guard",
+      "trg_commission_referral_settlement_explicit_route_hop_identity_guard",
+    ]) {
+      expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name=?").get(trigger))
+        .toEqual({ name: trigger });
+    }
   } finally {
     db.close();
   }

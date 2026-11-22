@@ -319,3 +319,44 @@ test("a referrer shared by customer and merchant registration paths is aggregate
   expect(plan.treeBeneficiaryAggregates.reduce((sum, item) => sum + item.totalAmountMinor, 0)).toBe(20);
   expect(plan.totalReclassifiedMinor).toBe(20);
 });
+
+test("settlement planner caps ancestry at the deepest SQLite-persistable geometric weight", () => {
+  const maxDepthAncestry = Array.from({ length: 53 }, (_, index) => `customer-ancestor-${index}`);
+  const maxSafePool = Number.MAX_SAFE_INTEGER;
+  const boundary = buildReferralSettlementPlan({
+    allocationReferralShareMinor: maxSafePool,
+    referralTreeShareMinor: maxSafePool,
+    transactionReferralShareMinor: 0,
+    verifiedCustomerRootToLeafUserIds: maxDepthAncestry,
+    verifiedMerchantAncestries: [],
+    verifiedEligibleMerchantIds: [],
+  });
+
+  expect(boundary.customerTreeRewards[boundary.customerTreeRewards.length - 1]).toEqual({
+    userId: "customer-ancestor-52",
+    depthFromRoot: 52,
+    weight: 1n << 52n,
+    amountMinor: 4503599627370496,
+  });
+
+  expect(() => buildReferralSettlementPlan({
+    allocationReferralShareMinor: 1,
+    referralTreeShareMinor: 1,
+    transactionReferralShareMinor: 0,
+    verifiedCustomerRootToLeafUserIds: [...maxDepthAncestry, "customer-ancestor-53"],
+    verifiedMerchantAncestries: [],
+    verifiedEligibleMerchantIds: [],
+  })).toThrow(/customer referral ancestry exceeds the persisted depth limit of 52/);
+
+  expect(() => buildReferralSettlementPlan({
+    allocationReferralShareMinor: 1,
+    referralTreeShareMinor: 1,
+    transactionReferralShareMinor: 0,
+    verifiedCustomerRootToLeafUserIds: [],
+    verifiedMerchantAncestries: [{
+      merchantId: "merchant-a",
+      rootToLeafUserIds: Array.from({ length: 54 }, (_, index) => `merchant-ancestor-${index}`),
+    }],
+    verifiedEligibleMerchantIds: [],
+  })).toThrow(/merchant referral ancestry exceeds the persisted depth limit of 52/);
+});

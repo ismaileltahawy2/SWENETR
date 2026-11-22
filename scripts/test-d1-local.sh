@@ -116,11 +116,31 @@ done
 # Referral settlement schema smoke checks: verify the actual local D1 migration result,
 # including the conservation view and all append-only/commit guards. This does not
 # claim that a settlement writer or payout path exists.
-for TABLE in stockout_route_chains stockout_route_hops stockout_route_order_snapshots stockout_route_order_snapshot_hops stockout_route_order_fulfillment_evidence commission_referral_settlements commission_reserve_reclassifications; do
+for TABLE in stockout_route_chains stockout_route_hops stockout_route_order_snapshots stockout_route_order_snapshot_hops stockout_route_order_fulfillment_evidence commission_referral_settlements commission_reserve_reclassifications referral_tree_reward_path_contributions transaction_referral_reward_legacy_targets transaction_referral_reward_route_participants; do
   SETTLEMENT_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$SETTLEMENT_TABLE_CHECK"
   printf '%s' "$SETTLEMENT_TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: referral settlement table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+# Verify the append-only tree-path evidence schema exposes every persisted attribution fact.
+for COLUMN in settlement_id allocation_id order_id aggregate_reward_id beneficiary_user_id path_kind subject_merchant_id subject_path_key child_user_id depth_from_root weight_numerator amount_minor currency rule_version ordered_edge_ids_json ordered_rule_versions_json path_snapshot_json path_identity idempotency_key; do
+  PATH_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('referral_tree_reward_path_contributions') WHERE name='$COLUMN';")"
+  printf '%s\n' "$PATH_COLUMN_CHECK"
+  printf '%s' "$PATH_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: referral_tree_reward_path_contributions.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+# Verify normalized horizontal route-role evidence columns and the historical target archive.
+for COLUMN in settlement_id reward_id allocation_id order_id beneficiary_merchant_id chain_id order_snapshot_id hop_id sequence_no participant_role source_merchant_id receiving_merchant_id evidence_id rule_version participant_snapshot_json participant_identity idempotency_key; do
+  ROUTE_ROLE_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('transaction_referral_reward_route_participants') WHERE name='$COLUMN';")"
+  printf '%s\n' "$ROUTE_ROLE_COLUMN_CHECK"
+  printf '%s' "$ROUTE_ROLE_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: transaction_referral_reward_route_participants.$COLUMN is missing" >&2
     exit 1
   }
 done
@@ -133,11 +153,28 @@ printf '%s' "$SETTLEMENT_VIEW_CHECK" | grep -Fq "$SETTLEMENT_VIEW" || {
   exit 1
 }
 
-for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification trg_referral_tree_reward_aggregate_share_cap_insert trg_transaction_referral_reward_aggregate_share_cap_insert trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_budget_surplus_referral_cap trg_referral_tree_reward_update_requires_reclassification trg_transaction_referral_reward_update_requires_reclassification trg_referral_tree_reward_identity_immutable trg_transaction_referral_reward_identity_immutable trg_commission_referral_settlement_commit_timestamp_canonical trg_commission_referral_settlement_idempotency_key_canonical trg_commission_reserve_reclassification_idempotency_key_canonical; do
+for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_referral_settlement_attribution_snapshot_valid trg_referral_tree_path_contribution_source_guard trg_referral_tree_path_contributions_immutable trg_referral_tree_path_contributions_no_delete trg_commission_referral_settlement_path_contributions_commit_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification trg_referral_tree_reward_aggregate_share_cap_insert trg_transaction_referral_reward_aggregate_share_cap_insert trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_budget_surplus_referral_cap trg_referral_tree_reward_update_requires_reclassification trg_transaction_referral_reward_update_requires_reclassification trg_referral_tree_reward_identity_immutable trg_transaction_referral_reward_identity_immutable trg_commission_referral_settlement_commit_timestamp_canonical trg_commission_referral_settlement_idempotency_key_canonical trg_commission_reserve_reclassification_idempotency_key_canonical trg_transaction_referral_reward_target_matches_first_outgoing_hop trg_transaction_referral_route_participant_source_guard trg_transaction_referral_route_participants_immutable trg_transaction_referral_route_participants_no_delete trg_commission_referral_settlement_route_participants_commit_guard trg_commission_referral_settlement_explicit_route_hop_identity_guard trg_transaction_referral_reward_legacy_targets_immutable trg_transaction_referral_reward_legacy_targets_no_delete; do
   SETTLEMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$SETTLEMENT_TRIGGER_CHECK"
   printf '%s' "$SETTLEMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: referral settlement guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# The live transaction-referral target is nullable for terminal route participants.
+TARGET_NULLABILITY_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT \"notnull\" FROM pragma_table_info('transaction_referral_rewards') WHERE name='referred_to_merchant_id';")"
+printf '%s\n' "$TARGET_NULLABILITY_CHECK"
+printf '%s' "$TARGET_NULLABILITY_CHECK" | grep -Eq '(^|[^0-9])0([^0-9]|$)' || {
+  echo "D1 smoke check failed: transaction_referral_rewards.referred_to_merchant_id must be nullable" >&2
+  exit 1
+}
+
+for COLUMN in reward_id legacy_referred_to_merchant_id; do
+  LEGACY_TARGET_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('transaction_referral_reward_legacy_targets') WHERE name='$COLUMN';")"
+  printf '%s\n' "$LEGACY_TARGET_COLUMN_CHECK"
+  printf '%s' "$LEGACY_TARGET_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: legacy target archive column $COLUMN is missing" >&2
     exit 1
   }
 done

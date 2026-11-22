@@ -2102,3 +2102,160 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] A live Worker test for a D1 batch that commits but loses its internal acknowledgement is still outstanding; the generic batch/readback helper has isolated unit tests for commit-then-ack-loss.
 - [ ] PR #60 base candidate `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` still reports CircleCI failure. PR #64 remains draft/open/unmerged pending base-stack diagnosis and review.
 - **Safety:** #58 settlement writer remains blocked. No release, payout, production migration, deployment, or public financial activation.
+
+
+## #62 append-only tree path contribution ledger checkpoint — 2026-11-02 22:40 UTC
+
+- [x] Added migration `0148_referral_tree_path_contributions.sql` with one append-only child row per customer/merchant ancestry path, linked to the single aggregate financial reward.
+- [x] Preserved `UNIQUE(allocation_id, beneficiary_user_id)` on aggregate rewards. Path rows are evidence only, not additional financial destinations.
+- [x] Added deterministic path identity/idempotency key, path kind, merchant subject, immediate child/path endpoint, depth, exact geometric weight, amount, currency, reward rule version, ordered edge/rule arrays, and versioned path snapshot.
+- [x] Replaced the customer-only beneficiary guard so a merchant-ancestry-only beneficiary can be inserted only when present in the exact verified settlement snapshot.
+- [x] Added path-row source validation against the preparing settlement, held aggregate reward, reserve reclassification, and exact customer/merchant ancestry snapshot.
+- [x] Added append-only update/delete guards and a settlement commit gate requiring every aggregate reward's path amounts to sum exactly to its amount, with no orphan/extra path rows and a deterministic primary-path projection for legacy child/depth columns.
+- [x] Added pure helper `materializeReferralTreePathContributions` to derive deterministic child rows from planner aggregates plus resolver-produced schema-v2 snapshot evidence.
+- [x] Added unit and SQLite migration tests for a shared beneficiary across customer/merchant paths, merchant-only ancestry, exact path/aggregate conservation, missing path commit rejection, duplicate identity, wrong child rejection, unsafe weights, snapshot mismatch, and append-only behavior.
+- [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `6d4b278b7e44bda07644e0e5b90457ceeedce62d`. The branch is included in the Worker/D1 CI matrix. No GitHub Actions run exists and no local Bun run is claimed.
+- [ ] No settlement writer has been implemented; materialized path rows are not yet written by a live finance workflow. The atomic writer #58 remains blocked until #63's transaction-referral target semantics are resolved and the full stack is reviewed.
+- **Safety:** no reserve reclassification, settlement commit in production, release, payout, production migration, deployment, or public financial activation.
+
+
+## #63 transaction-referral target semantics — owner decision required
+
+- [x] Audited migration 0064: `transaction_referral_rewards` has one aggregate row per allocation/beneficiary and requires immutable `referred_to_merchant_id NOT NULL`.
+- [x] Audited schema-v2 route participant snapshot: it records route ID, original/receiving merchant IDs, local attempt number, and distinct horizontal cohort, but not chain ID/hop ID/chain sequence.
+- [x] Confirmed a single mandatory target cannot express a terminal receiver with no outgoing hop, or preserve all roles when a merchant is both receiver on hop N and source on hop N+1.
+- [x] Documented recommended direct-next-hop semantics and a normalized append-only participant child ledger in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`.
+- [ ] Await owner approval before any schema change: make `referred_to_merchant_id` nullable, set it to the direct receiving merchant for the beneficiary's first ordered source hop, and use NULL for a terminal receiver with no outgoing hop. Preserve all source/receiver roles in a child ledger linked to exact chain/hop snapshot evidence.
+- **Safety:** no #63 migration or transaction-referral writer change made. #58 remains blocked pending this decision and full stack review.
+
+## #61 v2 settlement-snapshot guard integration checkpoint — 2026-11-02 22:16 UTC
+
+- [x] Added forward migration `0149_referral_settlement_v2_route_snapshot_guard.sql` after migration 0148. It replaces the active settlement-header INSERT validation while retaining the legacy route-evidence compatibility branch.
+- [x] Added v2 validation against the exact order snapshot, chain identity, ordered snapshot-hop rows, route-hop source/receiver facts, allocation, fulfilled order, and terminal product/merchant. Composite `fulfillmentEvidenceId:hopId` is matched to the resolver output.
+- [x] Requires the v2 participant count to equal the immutable snapshot hop count and requires each ordered hop to have a corresponding participant; empty route participants are rejected when a v2 route snapshot exists.
+- [x] Added SQLite end-to-end A→B→C coverage that runs the production attribution resolver, builds the immutable settlement snapshot, and inserts the actual settlement header.
+- [x] Added negative assertions for forged composite evidence, omitted hop, unrelated order ID, unrelated allocation ID, and a **real valid hop belonging to a separate route chain** (same root product/merchant and canonical identity, different receiver).
+- [x] CircleCI `ci/circleci: verify` returned **success** on exact latest PR #65 head `56a27b70aa2c3b7ab57fa36c331fa274b84c6a27`. A same-context failure status was posted immediately before the CircleCI bot's completed success record; the bot's later record for this SHA is success.
+- [ ] No local Bun run is claimed. No GitHub Actions workflow run exists for this SHA.
+- [ ] Actual Worker/D1 settlement-writer atomicity, retry, concurrency, rollback and populated-database migration acceptance remain outstanding. SQLite tests are supplementary for this gate.
+- **Owner decision remains open:** do not change `referred_to_merchant_id` or write transaction-referral rewards until #63 is explicitly approved.
+- **Safety:** PR #65 remains Draft/unmerged. No settlement writer, reserve release, payout, production migration, deployment, or public financial activation.
+
+## #61 route-snapshot boundary acceptance expansion — 2026-11-02 22:19 UTC
+
+- [x] Added a one-hop A→B order that terminates at B. The production resolver returns A and B only, and the generated immutable snapshot is accepted by the actual settlement-header INSERT guard.
+- [x] Added an ordinary fulfilled no-route order. The resolver and snapshot preserve empty transaction-referral merchant/route/participant arrays rather than inventing horizontal beneficiaries; the settlement-header INSERT is accepted only with no legacy route intent and no v2 order-route snapshot.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact implementation/test head `7cf0e63932b336873be306a970a7606086f1f018` (combined status success).
+- [ ] No local Bun run is claimed. Real Worker/D1 atomic writer, retry, concurrency, rollback, and populated-database migration acceptance remain open.
+- **Owner decision remains open:** do not modify `referred_to_merchant_id` or create transaction-referral reward rows until Issue #63 is explicitly approved.
+- **Safety:** no settlement writer, reserve release, payout, production migration, deployment, or public financial activation.
+
+## Fixture integrity correction — 2026-11-02 22:20 UTC
+
+- [x] Corrected the secondary-chain fixtures in the referral settlement integration test to use distinct root products. Migration 0147 enforces one chain per root product; reusing the A→B→C root product for an unrelated chain would violate that invariant.
+- [x] The separate wrong-chain fixture remains a real, valid chain/hop with the same root merchant and canonical product identity, but now uses its own distinct root product as required by the schema.
+- [x] The terminal-at-B fixture likewise has its own root product, so it tests the terminal boundary without violating cross-chain product exclusivity.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact test head `5a862082c45b18960d87349d8d4d7b8cee57f303`.
+- [ ] No local Bun run is claimed. Real Worker/D1 writer acceptance remains outstanding.
+
+## Local D1 migration smoke coverage — 2026-11-02 22:22 UTC
+
+- [x] Extended `scripts/test-d1-local.sh` to require the migration-created `referral_tree_reward_path_contributions` table.
+- [x] Added explicit schema-column checks for settlement/allocation/order/reward/beneficiary identity, path kind and subject, child/depth/weight/amount, currency/rule version, ordered edge/rule JSON, path snapshot, path identity, and idempotency key.
+- [x] Added required-trigger checks for the v2 settlement snapshot validator, path source guard, append-only update/delete guards, and aggregate-to-path commit guard.
+- [x] CircleCI `ci/circleci: verify` passed on exact script implementation head `d006b4433461811a1c6bb520d1b22c0f53b8ec31`, including the configured local-only Wrangler D1 migration smoke step.
+- [ ] This validates local D1 migration/schema presence, not the unimplemented authenticated settlement writer's atomic batch, ambiguous-ack readback, concurrent retry, or rollback semantics.
+- [ ] No local Bun run is claimed; no production/remote D1 migration was executed.
+
+## Terminal-chain fixture metadata alignment — 2026-11-02 22:25 UTC
+
+- [x] Corrected the terminal-at-B integration fixture so the immutable order snapshot's `root_product_id` exactly matches its route chain's root product (`origin-product-terminal`), rather than the unrelated A→B→C fixture root.
+- [x] This keeps the test faithful to migration 0146's chain/snapshot root-identity guard and migration 0149's settlement-header chain join. The previous fixture mixed the two roots and could not serve as a valid terminal-chain acceptance case.
+- [ ] CircleCI result for exact correction head `e03f6f51b1420757ffadff83136d36de7cfd11ed` is pending.
+- [ ] No local Bun run is claimed; the test remains subject to the exact-head CircleCI result.
+
+## Route-chain root identity rejection test — 2026-11-02 22:26 UTC
+
+- [x] Added a dedicated migration integration case proving an order snapshot is rejected when its claimed `root_product_id` differs from the immutable route chain's root product, even when the terminal hop/order otherwise match.
+- [x] Corrected the terminal-at-B positive fixture's snapshot root product to match its own chain.
+- [x] CircleCI `ci/circleci: verify` passed on exact code/test head `c3ad3b5c4a3b7f4dee1dd3e43c0c0504a6f59751`.
+- [ ] No local Bun run is claimed; no remote D1 migration or runtime settlement writer was run.
+
+## Referral path rule-version integrity test — 2026-11-02 22:29 UTC
+
+- [x] Added a negative SQLite migration test that attempts to insert an otherwise correctly shaped customer path contribution with a forged edge rule version (`forged-tree-v9`) instead of the immutable ancestry snapshot's verified `tree-v1`.
+- [x] The database source guard rejects the contribution because ordered edge-rule versions and path snapshot must exactly match the settlement's immutable verified ancestry.
+- [x] CircleCI `ci/circleci: verify` passed on exact test head `77ac9f4ecdbb93d30b85acbdba52b55ea61dce26`.
+- [ ] No local Bun run is claimed. No authenticated runtime writer, remote D1 migration, reserve release, or payout was executed.
+
+## Path-source identity and merchant rule-version rejection tests — 2026-11-02 22:30 UTC
+
+- [x] Added a negative SQLite migration test rejecting a customer path whose snapshot `subjectId` is changed from the fulfilled order's actual customer to a merchant identity.
+- [x] Added a negative SQLite migration test rejecting a merchant ancestry path whose ordered rule version and path snapshot claim a forged `forged-merchant-tree-v9` instead of the exact verified edge rule version.
+- [x] Earlier customer forged-rule-version negative test remains covered.
+- [x] CircleCI `ci/circleci: verify` passed on exact combined test head `ddfa19214cf526d60996a3b8f83bf8f05d55f287`.
+- [ ] No local Bun run is claimed. These are SQLite migration/source-guard tests; authenticated runtime writer, atomic D1 batch, readback, concurrency, rollback, remote migration, and payout remain unimplemented/unverified.
+
+## Sequential route snapshot ordering guard — 2026-11-02 22:32 UTC
+
+- [x] Strengthened migration 0149 so v2 settlement snapshot validation binds each JSON `routeParticipants` array index to the corresponding immutable snapshot hop's `sequence_no - 1`.
+- [x] The same guard now requires `transactionReferral.routeIds[index]` to equal that exact hop ID; a set-equivalent but reordered route list is rejected.
+- [x] Added negative integration tests for both a reversed participant list with reversed route IDs and route-ID-only order drift.
+- [x] CircleCI `ci/circleci: verify` passed on migration implementation head `55891bfdd5153c5bf195a41b6831ff2e90e2d343`, participant-order test head `885ebffc41b958eedce1c10703ab25472d134d7a`, and route-ID-order test head `0d67c3c1360b8c1ccd6096078b11ad7cdcaae75b`.
+- [ ] No local Bun run is claimed. This validates immutable SQLite snapshot ordering only; it does not implement or verify the authenticated runtime writer, atomic D1 batch, retries, concurrency, rollback, or payout.
+
+## Referral ancestry persistence depth boundary — 2026-11-03 23:00 UTC
+
+- [x] Aligned the pure settlement planner with migration 0148's SQLite persistence constraints: maximum depth is 52 (53 ancestors indexed 0–52), because `weight_numerator` is stored as a SQLite INTEGER and constrained to at most `2^52`.
+- [x] Added a boundary test proving depth 52 is accepted with exact weight `2^52` and amount `4503599627370496` when the pool equals the maximum safe integer.
+- [x] Added negative tests proving both customer and merchant ancestry paths deeper than 52 are rejected before a settlement plan can be materialized.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation head `c8083b084259145e0743c28525d2b47f8ba95be6`, boundary-test head `f1b7f1c8aa356a075b63076d7633ecfbfa954268`, and latest compatibility-adjusted test head `d754cc09bd5f18c78f2c9e77c5f8db3a93f6a381`.
+- [ ] No local Bun run is claimed. This validates planner/persistence compatibility only; it does not implement or verify authenticated settlement writes, D1 atomic batch/readback, retries, concurrency, rollback, reserve release, or payout.
+
+## Referral path over-allocation conservation regression — 2026-11-04
+
+- [x] Added a negative SQLite migration test with individually valid customer and merchant path rows whose combined amount (201 minor units) exceeds their single aggregate reward (200).
+- [x] Verified the settlement commit guard rejects the over-allocated aggregate and leaves the settlement in `preparing`.
+- [x] CircleCI `ci/circleci: verify` passed on exact test head `6b2c65456055c07747b4dca23eac92dfa3bcd8e2`.
+- [ ] No local Bun run is claimed. This is SQLite migration/commit-guard coverage only; no authenticated runtime writer, remote D1 migration, reserve release, or payout was executed.
+
+## Owner-approved horizontal target and route-role evidence — 2026-11-04
+
+- [x] Recorded the owner's 2026-11-02 approval: `referred_to_merchant_id` is the direct receiving merchant on the beneficiary's first ordered outgoing hop; it is `NULL` for a terminal-only receiver; every source/receiver role is preserved separately.
+- [x] Added forward migration 0150. It archives historical non-null targets in append-only `transaction_referral_reward_legacy_targets` without synthetic backfill, makes the live target nullable, and adds the normalized `transaction_referral_reward_route_participants` ledger.
+- [x] Added database target guard: for v2 rows the scalar must match the first outgoing receiver in the exact fulfilled order snapshot, or be NULL when no outgoing hop exists.
+- [x] Added participant source guard and immutable append-only protections. Each row binds to the exact settlement, reward, allocation, fulfilled order, chain, immutable order snapshot, hop, sequence, source/receiver IDs, role, evidence identity, and rule version.
+- [x] Added settlement commit guard requiring every expected source/receiver role for each aggregate reward and exact direct-next-hop target semantics.
+- [x] Added migration 0151 explicit snapshot guard. Route participants now carry `orderSnapshotId`, `chainId`, `hopId`, and `sequenceNo`; the database verifies them against the exact order snapshot and contiguous hop order. Legacy `routeId`/`attemptNo` fields remain compatibility projections and must agree.
+- [x] Updated the read-only attribution resolver and snapshot builder to emit and validate explicit chain/hop identities, order/allocation identity, contiguous ordering, and one-chain/one-snapshot consistency.
+- [x] Added pure materialization for the approved mapping and participant roles. The A→B→C regression proves A→B, B→C, C→NULL; B retains both receiver-on-hop-1 and source-on-hop-2 roles. Single-hop terminal and no-route cases are covered.
+- [x] Added SQLite migration acceptance for legacy target preservation, nullable terminal targets, wrong-target rejection, wrong-role rejection, incomplete-role commit rejection, complete-role commit acceptance, and append-only archive/participant behavior.
+- [x] Extended the local-only D1 smoke script to verify nullable target metadata, both new tables, the role-evidence columns, and all target/participant/snapshot commit guards.
+- [x] CircleCI `ci/circleci: verify` passed on migration heads `57d7f91678634d3a351f8fabfb373dcabbd82cb7`, `adb201ab6dc228fcaf608af14ff18a5731948d8f`, `ff89ecc96f26c19d594d7b45126eba990a09ddba`; resolver/snapshot/planner heads `cd4c1ff21100c6d7db266f116d6a41b0c2aad707`, `455b0b9d6b1f8fd59635d930a941e4843a45ce56`, `71ca166de08587ca0af11addafd54e9df8c00ac5`; migration/smoke test heads `d69f6f219b76834f222db3dcc5136873e51d4b77`, `ea821aaf416acabbd953de9a071989fd347ebaed`, `6262d6e4103996d7707035aab9f448891b35a349`; and full target/role migration acceptance head `97518896c87f8ba60fffc3dbd577a73aba870ae5`.
+- [ ] No authenticated transaction-referral reward writer, atomic Worker/D1 batch, retry/readback/concurrency/rollback acceptance, reserve release, payout, remote migration, or deployment is implemented or verified. The pure materializer and database guards are not a live settlement workflow.
+
+## Parallel commission-version branch compatibility gate — 2026-11-04
+
+- [x] Located PR #70, branch `feat/automatic-referral-settlement-after-fulfillment-20261103`, based on `feat/commission-250bp-referral-writer-integration-20261103` at `fa488e1ba16467da4312f0ab9d4faffe71728d0e`. It contains the automatic authenticated settlement writer and Worker/D1 acceptance matrix on the 2.5% commission branch.
+- [x] PR #70 exact Worker/D1 code head `2a8707d9dcbec99a19559dc1ddfd0a6d21c1516e` reports CircleCI success. Its latest head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` differs from that green code head by a docs-only execution-register commit and currently reports CircleCI failure (build 3377); the failure cause is not confirmed.
+- [x] Confirmed migration-number collision between the parallel stacks: PR #70's base already contains `0150_transaction_referral_target_and_route_roles.sql` and `0151_commission_rate_250bp_versioned.sql`; this PR #65 stack now contains distinct migrations 0150/0151 for nullable target/participant evidence and explicit route-hop snapshot validation.
+- [ ] Do not merge, cherry-pick, or combine PR #65 and PR #70 migrations until the authoritative commission-rate branch and migration renumber/reconciliation plan are explicitly selected. No cross-branch copy was performed in this checkpoint.
+
+## Explicit route-hop identity resolver alignment — 2026-11-04
+
+- [x] Resolver SQL now selects the immutable order snapshot ID, chain ID, hop ID, and ordered sequence number from the exact v2 order-snapshot hop join.
+- [x] Resolver rejects missing or inconsistent explicit identity fields and retains the legacy `routeId` / `attemptNo` fields only as compatibility projections.
+- [x] Snapshot serialization carries explicit `orderSnapshotId`, `chainId`, `hopId`, and `sequenceNo`; migration 0151 validates these identities against the exact fulfilled order evidence.
+- [x] Existing SQLite acceptance tests cover valid A→B→C snapshots, forged chain/hop/sequence identities, missing hops, reordered hops, wrong order/allocation, and terminal-B route snapshots.
+- [x] CircleCI `ci/circleci: verify` passed on exact resolver head `78bf823780e9fed494302a63ae552bc572d22c0a`.
+- [ ] No local Bun execution is claimed. Migration 0150/0151 creates schema guards and evidence tables only; no authenticated runtime participant writer, atomic settlement writer, reserve release, or payout is active.
+
+
+## Referral target approval record reconciliation and idempotency scope — 2026-11-04
+
+- [x] Reconciled the historical Issue #63 entries above: the earlier "owner decision required / approval remains open" checkboxes are superseded by the explicit owner approval recorded on 2026-11-02 and implemented in migration 0150. The approved mapping is direct receiver on the beneficiary's first ordered outgoing hop; NULL for a terminal-only receiver; retain every source/receiver role in the append-only participant ledger.
+- [x] Rechecked the pure participant materializer against migration 0150's identity constraint. Its serialized identity is exactly `[settlementId, allocationId, beneficiaryMerchantId, chainId, orderSnapshotId, hopId, participantRole]`; `idempotencyKey` equals that identity, matching SQLite `json_array(...)` and the unique constraint.
+- [x] Added a regression test proving identical route evidence under two distinct settlement IDs produces distinct participant identities and idempotency keys, and that an untrimmed settlement ID is rejected.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact pre-test head `b6b28d212d0aa2c15c8b5520bbd050cee90e3df9`. The new identity-scope test is committed separately and its CI result must be checked on the resulting head before it is marked passing.
+- [ ] No participant/reward database writer is implemented. The pure helper still only prepares deterministic rows; mapping to aggregate reward IDs and inserting all participant rows in the same authenticated Worker/D1 atomic settlement batch remains outstanding.
+- **Safety:** PR #65 remains Draft/unmerged. No live settlement writer, reserve reclassification, reserve release, payout, remote migration, production deployment, or public financial activation.

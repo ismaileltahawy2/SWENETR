@@ -2059,7 +2059,26 @@ test("order route snapshots reject mutation and fulfillment without the complete
               'canonical-1','2025','snapshot-guard-header-key')
     `).run();
 
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order'").run();
+    // A snapshot cannot claim a different root product even when its terminal hop is valid.
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES ('snapshot-guard-wrong-root-order','receiver-product','merchant-b','Test Customer',
+              '01000000000','Test Address',1,10000,10000,10000,'EGP',
+              'canonical-1','snapshot-guard-wrong-root-order-key','pending')
+    `).run();
+    expect(() => db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-guard-wrong-root-header','snapshot-guard-wrong-root-order',
+              'chain-snapshot-guard','snapshot-guard-hop',1,'receiver-product','merchant-a',
+              'canonical-1','2025','snapshot-guard-wrong-root-header-key')
+    `).run()).toThrow(/complete verified route terminal/);
+
+        db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order'").run();
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
