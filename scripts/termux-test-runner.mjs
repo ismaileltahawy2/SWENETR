@@ -15,6 +15,7 @@ const ORIGIN = "origin";
 const ALLOWED_REFS = new Set([
   "fix/commission-reserve-terminal-states",
   "ops/termux-test-runner-bootstrap-20261122",
+  "fix/termux-verification-defects-20261122",
 ]);
 const TASKS = Object.freeze({
   "check:ui": { command: "bun", args: ["run", "check:ui"], timeout: 5 * 60_000 },
