@@ -106,9 +106,9 @@ export async function completeAgentTask(
 
   const resultJson = canonicalJson(input.result);
   if (!resultJson) return { status: "rejected" };
-  let outputValid = false;
+  let outputValid: boolean;
   try { outputValid = validateOutput(input.outputSchemaVersion,input.result) === true; }
-  catch { outputValid = false; }
+  catch { return { status: "rejected" }; }
   if (!outputValid) return { status: "rejected" };
   const resultSha256 = await sha256Hex(resultJson);
   const tokenHash = await sha256Hex(input.leaseToken);
