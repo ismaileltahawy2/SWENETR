@@ -4062,7 +4062,7 @@ INSERT INTO orders (
       + hiddenIntermediateAppendMismatch.body.slice(0, 900));
   }
   const hiddenIntermediateAppendFinalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM orders WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
   if (!hiddenIntermediateAppendFinalState.includes("2|1|1|0")) {
     throw new Error("Exact or mismatched hidden-intermediate append replay changed the durable hop/event/order state: "
       + hiddenIntermediateAppendFinalState);
