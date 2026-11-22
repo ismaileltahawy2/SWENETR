@@ -21,7 +21,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       try {
         applyTestMigration(db, file, sql);
       } catch (error) {
-        throw new Error(`migration ${file} failed: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`migration ${file} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
     }
   }
