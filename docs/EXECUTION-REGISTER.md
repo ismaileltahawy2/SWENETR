@@ -7866,3 +7866,38 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Read back direct domain imports in the six migrated UI consumers: login, account, dashboard, public index, developer, and public information component.
 - [ ] Repository-wide remaining-import inventory is still open. Default-branch GitHub code search is not evidence for this feature branch; retain the facade until a feature-branch-wide scan is available.
 - **Status:** CODED / CI VERIFIED for commit `f7c41b0`; consumer migration scope is verified for the six named files only. No production behavior or financial state was changed.
+
+## 2026-11-22 — Hidden-terminal multi-hop route cancellation replay verification
+
+- [x] Extended the authenticated local Worker/RPC integration path for an already-open A → B journey after B becomes paused, deleted, and terminal-hidden; merchant B appends B → C, the resulting two-hop journey is bound to checkout, and merchant C cancels the pending order.
+- [x] Added a post-replay D1 state assertion: order and journey remain `cancelled`; final-C stock equals the measured pre-checkout value; both route hops remain; commission allocations remain zero; exactly one cancellation event exists after replay.
+- [x] Confirmed the cancellation replay is actor-bound: the existing cancellation handler recognizes the original merchant's committed cancellation event and returns idempotent success without re-running the stock-restoration batch.
+- [x] Exact code/test checkpoint `36cb7067991e45a41f0da147fa15f38f76217261`: CircleCI `ci/circleci: verify` = **success**. This branch is included in the Worker diagnostic allowlist, so the configured job includes the local Worker/RPC integration path.
+- [x] Updated `docs/P0-A-STOCKOUT-HIDDEN-TERMINAL-ROUTE-REPAIR-20261122.md` with the assertion and evidence. Documentation checkpoint `237ad8f84948765aa8896fa6c417b5e733378f20`: CircleCI `ci/circleci: verify` = **success**.
+- **Status:** HIDDEN-INTERMEDIATE APPEND → CHECKOUT → CANCELLATION → EXACT REPLAY AND POST-REPLAY D1 INVARIANTS = CI-VERIFIED in the isolated local Worker/D1 harness. **Production/hosted D1 remains unverified.**
+- **Boundary:** test and documentation only in this checkpoint. No commission policy, rate, allocation logic, route caps, eligibility rule, production data, merge, deployment, or public release changed.
+- **Historical CI note:** commit `531b0f82d7de6ab4d0212a6888a4d4e5a1f7f3f5` reported CircleCI failure with inaccessible logs. Subsequent commits with the same persisted-state assertion passed; the historical failure cause is therefore left **unconfirmed**, not retroactively attributed to a specific assertion.
+
+## 2026-11-22 — Hidden-terminal repair branch ancestry reconciliation
+
+- Compared `fix/stockout-hidden-terminal-route-journey` against the recorded active implementation base `fix/commission-reserve-terminal-states`: GitHub reports **78 commits ahead / 0 behind**, with merge base exactly `1313adf9e46189204171e79e6a4df0c2a96b85f9`. This confirms the repair branch contains the current base history and has no missing commits from that intended integration base at this checkpoint.
+- The complete diff against that base is limited to seven paths: `.circleci/config.yml`, `src/lib/api/route.functions.ts`, `scripts/test-http-rpc-security.mjs`, `tests/stockout-referral-routes-migration.test.ts`, the new `tests/stockout-hidden-intermediate-route.test.ts`, and the two hidden-terminal repair/execution documents. No migration file, commission policy, allocation, ledger, or product/order schema changed in this diff.
+- The only CI configuration delta is adding this repair branch to the existing Cloudflare Worker diagnostic allowlist. The current Worker/RPC harness therefore runs on this branch rather than being silently skipped.
+- Exact latest documentation checkpoint `dca6962e4411faa899e98de19432c1d91babd34f`: CircleCI `ci/circleci: verify` = **success**. The code/test checkpoint remains `36cb7067991e45a41f0da147fa15f38f76217261`, also **success**.
+- This resolves compatibility/ancestry relative to the intended implementation base only. A separate comparison against `main` still reports a diverged history; do not infer that `main` is safe to merge/rebase from this result. No PR was opened, and no merge, rebase, reset, force-push, deployment, or production D1 operation was performed.
+- **Disposition:** repair branch is ready for a controlled review against `fix/commission-reserve-terminal-states`; actual integration remains a separate approval gate. Production/hosted D1 remains unverified.
+
+### Follow-up hardening — exact hidden-terminal evidence scope — 2026-11-22
+
+- Tightened the public route-option discovery predicate so a paused/deleted origin is unlocked only by a `listing_hidden` route for the **same original product, same original merchant, and attempt_no=3**. This makes the discovery-side terminal evidence predicate match the exact terminal guard already used by the recursive path resolver and append preflight.
+- Added a focused regression proving that a hidden row at attempt 2 or a hidden attempt-3 row attributed to another merchant does not satisfy the terminal-evidence predicate; the exact merchant's third hidden route does.
+- Exact source checkpoint `ddf307547ba1deb9612ca923ef2509ecdff4d824` and test checkpoint `b41cf5bff3fcab4311dc1464458cc3e23d01cd09`: CircleCI `ci/circleci: verify` = **success** (statuses rechecked after initial transient failure reports).
+- **Boundary:** one discovery SQL predicate plus focused regression only. No migration, route policy, entitlement count, journey cap, order, commission, or ledger behavior changed. Production/hosted D1 remains unverified.
+
+### Worker/RPC verification — public route discovery through hidden intermediate — 2026-11-22
+
+- Extended the real local Worker/D1 integration path to call `listPublicStockoutRouteOptions` after merchant B's third route has durably set B to paused/deleted/zero-stock and after C's authenticated verified restock closes C's stockout episode.
+- The test requires public discovery to retain the complete A → hidden B → active/in-stock C path, including the original A→B starting route, B→C terminal route, and C product ID. This directly exercises the production server-function query rather than only the focused SQLite predicate fixture.
+- Exact Worker/RPC code/test checkpoint `1f64d7d2f0b6f8e65bb8f207c3f6eacf6337b7d2`: CircleCI `ci/circleci: verify` = **success**. The branch's CircleCI allowlist runs the Cloudflare Worker build, server transport check, currency runtime test, and HTTP/RPC security harness.
+- **Status:** public discovery through hidden intermediate + authenticated append + checkout/cancellation/replay invariants = CI-verified in isolated local Worker/D1. Production/hosted D1 remains unverified.
+- No migration, commission, referral percentage, eligibility, route cap, order policy, financial ledger, merge, or deployment changed.
