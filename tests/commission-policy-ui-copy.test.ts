@@ -24,7 +24,7 @@ test("checkout shows the full buyer-paid commission separately from merchant gro
   expect(storefront).toContain("buyerFeePreview.buyerPayableTotalMinor");
   expect(storefront).toContain("calculateBuyerPaidCommissionOrderPrice");
   expect(storefront).toContain("return priceMinor");
-  expect(orderApi).toContain('buyerCommissionPrice.sellerCommissionMinor');
+  expect(orderApi).toContain('buyerCommissionPrice?.sellerCommissionMinor');
   expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
   expect(orderApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
 });
