@@ -571,6 +571,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] malformed percent-encoded session cookie failed closed to an unauthenticated account read.");
 
+  // An expired session must be unauthenticated on the account endpoint even
+  // while its database row remains present for independent cleanup.
+  const expiredSessionAccountRead = await getServerFunction(getAccountId, {
+    cookie: "swenetr_session=rpc-session-expired",
+  });
+  if (expiredSessionAccountRead.response.status >= 500
+    || expiredSessionAccountRead.okValue?.s !== 2
+    || expiredSessionAccountRead.okValue?.v?.user !== null) {
+    throw new Error("Expired session did not resolve to an unauthenticated account read: HTTP "
+      + expiredSessionAccountRead.response.status + " " + expiredSessionAccountRead.body.slice(0, 1000));
+  }
+  const expiredSessionPersistence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id||'|'||CASE WHEN expires_at<=datetime('now') THEN 'expired' ELSE 'active' END FROM sessions WHERE id='rpc-session-expired';"]);
+  if (!expiredSessionPersistence.includes("rpc-session-expired|expired")) {
+    throw new Error("Expired-session account check did not retain the expired fixture row for the persistence assertion: " + expiredSessionPersistence);
+  }
+  console.log("[http-rpc-security] expired session resolved to an unauthenticated account while its expired D1 row remained present.");
+
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
