@@ -22,9 +22,11 @@ const DOMAIN_API_FILES = [
   "owner-policy.functions.ts",
   "tahawy.functions.ts",
 ];
-const api = DOMAIN_API_FILES
-  .map((file) => readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8"))
-  .join("\n");
+const api = [
+  ...DOMAIN_API_FILES.map((file) => readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8")),
+  readFileSync(new URL("../src/lib/server/identity-context.server.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../src/lib/server/request-security.server.ts", import.meta.url), "utf8"),
+].join("\n");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 
 function extractPreparedSql(source: string): string[] {
