@@ -30,7 +30,7 @@ export async function loadOrderReferralChannelAvailability(
 ): Promise<ReferralChannelAvailabilityEvidence> {
   const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";
   let merchantAncestry = resolveOrderReferralAncestry(executingMerchantId, []);
-  let customerAncestry = resolveOrderReferralAncestry(order.customer_user_id, []);
+  let customerAncestry: ReturnType<typeof resolveOrderReferralAncestry>;
   if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2 && !skipVerticalEvidence) {
     const [merchantRolePath, customerRolePath] = verticalEvidenceSnapshot
       ? [verticalEvidenceSnapshot.merchant, verticalEvidenceSnapshot.customer]
