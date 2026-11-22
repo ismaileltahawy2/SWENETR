@@ -14,7 +14,7 @@
     "build:cloudflare": "SWENETR_CLOUDFLARE=1 vite build",
     "preview": "vite preview",
     "postinstall": "node scripts/verify-install.mjs",
-    "lint": "eslint .",
+    "lint": "node --version && bun --version && eslint --version && eslint .",
     "format": "prettier --write .",
     "typecheck": "tsr generate && tsc --noEmit",
     "check:ui": "node scripts/check-ui.mjs",
