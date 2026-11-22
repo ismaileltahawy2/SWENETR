@@ -315,7 +315,7 @@ export async function verifyAgentVerifierBearerCredential(
     return null;
   }
 
-  let valid = false;
+  let valid: boolean;
   try {
     const key = await crypto.subtle.importKey(
       "raw", cryptoBuffer(secretBytes), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
