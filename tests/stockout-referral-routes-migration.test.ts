@@ -22,6 +22,25 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     }
   }
 
+  const requiredTables = [
+    "stockout_referral_routes",
+    "stockout_route_order_intents",
+    "stockout_route_fulfilled_evidence",
+    ...(maxMigration >= 136
+      ? ["stockout_route_chain_sessions", "stockout_route_chain_hops", "stockout_route_chain_events"]
+      : []),
+  ];
+  const existingTables = new Set(
+    (db.query("SELECT name FROM sqlite_schema WHERE type='table'").all() as Array<{ name: string }>)
+      .map(({ name }) => name),
+  );
+  const missingTables = requiredTables.filter((name) => !existingTables.has(name));
+  if (missingTables.length > 0) {
+    throw new Error(
+      `Stockout migration test setup is incomplete; missing tables: ${missingTables.join(", ")}`,
+    );
+  }
+
   for (const [id, role] of [
     ["merchant-a", "merchant"],
     ["merchant-b", "merchant"],
