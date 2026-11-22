@@ -4288,6 +4288,13 @@ INSERT INTO orders (
       + hiddenAppendCancellationReplay.body.slice(0, 900));
   }
   console.log("[http-rpc-security] exact cancellation replay returned success without repeating the cancellation operation.");
+  const hiddenAppendCancellationReplayStock = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'STOCK='||stock||'=END' FROM products WHERE id='rpc-product-stockout-receiver-c';"]);
+  if (!hiddenAppendCancellationReplayStock.includes("STOCK=" + hiddenAppendStockBefore + "=END")) {
+    throw new Error("Cancellation replay changed final receiver stock after the first cancellation: "
+      + hiddenAppendCancellationReplayStock);
+  }
+
 
 
 
