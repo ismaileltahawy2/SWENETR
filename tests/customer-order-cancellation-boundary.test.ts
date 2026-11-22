@@ -5,7 +5,6 @@ const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.fun
 const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const customerOrders = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
-const commerceExports = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
 describe("order cancellation authority and inventory boundary", () => {
   test("merchant cancellation is restricted to the authenticated merchant and owned order", () => {
@@ -99,6 +98,6 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(customerOrders).toContain("WHERE o.customer_user_id = ?");
     expect(customerOrders).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
     expect(customerOrders).not.toMatch(/UPDATE orders|INSERT INTO orders|DELETE FROM orders/i);
-    expect(commerceExports).not.toMatch(/cancelMyOrder|cancelCustomerOrder/);
+    expect(customerOrders).not.toMatch(/cancelMyOrder|cancelCustomerOrder/);
   });
 });
