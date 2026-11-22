@@ -1,6 +1,6 @@
 # Commission launch gate — default closed
 
-**Status:** implemented on `fix/commission-reserve-terminal-states`; verification pending.
+**Status:** implementation and configured CI verification passed on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`. The later documentation-only head `b9f9826fba6c6bfa9e5c878cd2aa1c353ebdcfa2` reports CircleCI failure; its cause is unknown because the job log is inaccessible. No deployment or financial activation is authorized.
 **Decision date:** 2026-11-21.
 
 ## Purpose
@@ -84,4 +84,4 @@ A further bounded inspection covered `commission.functions.ts`, `referral-settle
 - The configured verify workflow runs the repository's `bun run test`, typecheck, lint, UI/adaptation checks, Worker build, server transport, currency precision runtime, HTTP/RPC security, local D1 migration/rollback/backup-restore rehearsals, and production bundle build. The focused `tests/commission-launch-gate.test.ts` is included by the repository test glob.
 - This is CI verification of the code on the stated PR head, not a production launch or a Worker deployment. The protected setting remains unset/false by default; no real order, commission snapshot, reserve, reward, or payout was created.
 - The detailed per-test CircleCI log is not currently available through the connected GitHub interface. Therefore this checkpoint records the successful configured suite, but does not claim a separately inspected per-test transcript.
-- **Disposition:** implementation and configured CI verification are recorded; operational launch, real-money collection, fulfillment reconciliation for snapshotless pre-launch orders, merge, and deployment remain separately gated.
+- **Current-head qualification:** the subsequent documentation-only commit `b9f9826fba6c6bfa9e5c878cd2aa1c353ebdcfa2` changed only this document (eight insertions) and CircleCI reports failure on that exact head: https://app.circleci.com/workflow/de89d83c-ef2c-45c4-8b90-00fa24075864/job/2a8ac30a-18a2-4fca-ba4a-c9d729bd8288. Its log is inaccessible through the connected GitHub interface; do not infer a cause. The successful source/test checkpoint above remains valid for its exact SHA, but the current branch head is not green.
