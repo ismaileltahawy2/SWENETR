@@ -52,7 +52,7 @@ jobs:
           command: |
             mkdir -p test-results
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|fix/stockout-hidden-terminal-route-journey|chore/enable-smarter-testing)
+              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|fix/stockout-hidden-terminal-route-journey|integration/pr83-selective-candidate-20261122|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 bun run check:server-transport
                 bun run test:currency-precision-runtime
