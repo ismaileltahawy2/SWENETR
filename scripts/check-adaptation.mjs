@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.cwd();
@@ -11,6 +11,25 @@ const read = (relativePath) => {
   }
   return readFileSync(path, "utf8");
 };
+
+ 
+// Keep the legacy commerce facade as a compatibility surface only. New source
+// modules must import their domain API directly; do not remove the facade until
+// this repository-wide source scan and external-consumer review are complete.
+const collectSourceFiles = (directory) =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return collectSourceFiles(path);
+    return /\.(?:[cm]?[jt]sx?)$/.test(entry.name) ? [path] : [];
+  });
+const legacyCommerceFacade = join(root, "src/lib/api/commerce.functions.ts");
+const legacyFacadeImport = /\b(?:from|import|require)\s*\(?\s*(["'])[^"']*commerce\.functions\1/;
+for (const sourcePath of collectSourceFiles(join(root, "src"))) {
+  if (sourcePath === legacyCommerceFacade) continue;
+  if (legacyFacadeImport.test(readFileSync(sourcePath, "utf8"))) {
+    failures.push("Source module still imports the legacy commerce facade: " + sourcePath.slice(root.length + 1));
+  }
+}
 
 // SWENETR's public homepage is a commerce network, not the generic Higgsfield
 // landing-page template. Keep this check aligned with the actual route contract.
