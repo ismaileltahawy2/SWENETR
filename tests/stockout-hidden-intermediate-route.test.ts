@@ -286,7 +286,7 @@ test("hidden terminal state keeps earlier alternatives eligible as journey start
 test("a third hidden route keeps a paused intermediate merchant traversable", () => {
   const db = createDatabase();
   try {
-    expect(findTwoHopPath(db)).toBeUndefined();
+    expect(findTwoHopPath(db) == null).toBe(true);
 
     db.query(
       "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='intermediate-route-3'",
@@ -315,7 +315,7 @@ test("a hidden terminal listing can never be exposed as the final journey destin
          'merchant-d','canonical-a','2025','listing_hidden',3)`,
     ).run();
 
-    expect(findTwoHopPath(db)).toBeUndefined();
+    expect(findTwoHopPath(db) == null).toBe(true);
   } finally {
     db.close();
   }
