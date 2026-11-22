@@ -103,10 +103,11 @@ export async function revokeAgentVerifierCredential(
           reasonCode: "revocation_cleanup_failed",
           nowEpochSeconds: now,
         });
-      } catch {
+      } catch (error) {
         throw new Error(
           "Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed; reference: " +
           row.credential_reference,
+          { cause: error },
         );
       }
       throw new Error(
