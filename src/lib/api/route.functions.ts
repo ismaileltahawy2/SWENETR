@@ -57,6 +57,8 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
            OR EXISTS (
              SELECT 1 FROM stockout_referral_routes terminal
              WHERE terminal.original_product_id=r.original_product_id
+               AND terminal.original_merchant_id=r.original_merchant_id
+               AND terminal.attempt_no=3
                AND terminal.route_status='listing_hidden'
            )
          )
