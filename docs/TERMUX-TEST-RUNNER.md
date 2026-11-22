@@ -17,9 +17,15 @@ Create a GitHub issue whose title starts with `[TERMUX-RUNNER]` and whose entire
 
 Only these task names are accepted: `check:ui`, `check:adapted`, `typecheck`, `test`, `lint`.
 
-Only these refs are accepted in this bootstrap: `fix/commission-reserve-terminal-states` and `ops/termux-test-runner-bootstrap-20261122`. The runner fetches the named remote branch and requires its current commit to equal the requested SHA. It then creates a detached temporary Git worktree at that exact commit. It shares the already-installed root `node_modules` directory by symlink; it does not run install scripts or modify the lockfile.
+Only these refs are accepted in this bootstrap: `fix/commission-reserve-terminal-states`, `ops/termux-test-runner-bootstrap-20261122`, and the isolated verification branch `fix/termux-verification-defects-20261122`. The runner fetches the named remote branch and requires its current commit to equal the requested SHA. It then creates a detached temporary Git worktree at that exact commit. It shares the already-installed root `node_modules` directory by symlink; it does not run install scripts or modify the lockfile.
 
-The runner claims each issue with a comment, posts the command output and exit code, then closes the issue. Issues with an existing claim/result marker are skipped. Use one runner instance per repository to avoid claim races.
+The runner claims each issue with a comment, posts the command output and exit code, then closes the issue. A completed `SWENETR_TERMUX_RESULT:` is terminal and is never re-run. A claim without a result is not reclaimed automatically. If the Termux process was interrupted, the repository owner may post a new issue comment after the latest claim:
+
+```text
+SWENETR_TERMUX_RETRY: Termux process stopped before publishing a result
+```
+
+Only runner claim/result markers authored by the repository owner are trusted, and only a retry marker authored by the repository owner and newer than the latest claim permits one recovery attempt. Comments that merely imitate a marker from another account are ignored. The recovery attempt posts a new claim, which consumes the previous retry marker; another interruption requires another owner-authored retry marker. Exact branch/SHA validation still runs on every attempt, so a changed remote branch is rejected. Use one runner instance per repository; the marker is an explicit owner-controlled recovery, not an automatic heartbeat or multi-runner lease.
 
 ## Termux setup
 
