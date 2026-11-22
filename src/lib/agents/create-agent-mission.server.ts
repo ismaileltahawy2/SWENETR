@@ -86,20 +86,19 @@ export async function createAgentMissionDraft(
   const missionInputJson = canonicalMissionJson(proposal.input);
   if (missionInputJson === null) return { status: "invalid_plan" };
 
-  let missionInputValid = false;
+  let missionInputValid: boolean;
   try { missionInputValid = schemas.validateInput(proposal.inputSchemaVersion, proposal.input) === true; }
-  catch { missionInputValid = false; }
+  catch { return { status: "schema_rejected" }; }
   if (!missionInputValid) return { status: "schema_rejected" };
 
   for (const task of proposal.tasks) {
-    let taskInputValid = false;
-    let outputSchemaValid = false;
+    let taskInputValid: boolean;
+    let outputSchemaValid: boolean;
     try {
       taskInputValid = schemas.validateInput(task.inputSchemaVersion, task.input) === true;
       outputSchemaValid = schemas.isOutputSchemaRegistered(task.outputSchemaVersion) === true;
     } catch {
-      taskInputValid = false;
-      outputSchemaValid = false;
+      return { status: "schema_rejected" };
     }
     if (!taskInputValid || !outputSchemaValid) return { status: "schema_rejected" };
   }
