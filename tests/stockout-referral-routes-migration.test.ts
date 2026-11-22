@@ -893,7 +893,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "DELETE FROM user_notifications WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit records cannot be deleted/);
+    ).toThrow(/stockout notification audit evidence cannot be deleted/);
 
     db.query(
       "UPDATE user_notifications SET read_at=datetime('now') WHERE id='notification-origin' AND user_id='merchant-a'",
@@ -1403,7 +1403,7 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
     db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-       VALUES ('transaction-remainder','allocation-1','referral',30,'EGP',
+       VALUES ('transaction-remainder','allocation-1','referral',29,'EGP',
          'referral_minor_unit_remainder','transaction-remainder-key')`,
     ).run();
 
@@ -1415,7 +1415,7 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
     ]);
     expect(db.query(
       "SELECT SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral'",
-    ).get()).toEqual({ amount_minor: 40, entries: 2 });
+    ).get()).toEqual({ amount_minor: 39, entries: 2 });
     expect(() => db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
