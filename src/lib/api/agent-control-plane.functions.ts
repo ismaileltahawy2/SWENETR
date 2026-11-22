@@ -28,7 +28,7 @@ function requireSameOriginRequest() {
   const origin = getRequestHeader("origin");
   const host = getRequestHeader("host");
   if (!origin || !host) throw new Error("Same-origin request is required.");
-  let originHost = "";
+  let originHost: string;
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
