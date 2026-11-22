@@ -10,6 +10,8 @@ import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
 import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-display-price";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 
+const uuid = () => crypto.randomUUID();
+
 /** Public, cache-disabled read of the protected commission launch switch. */
 export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
