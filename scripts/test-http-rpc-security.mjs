@@ -434,7 +434,7 @@ VALUES
    'RPC-SETTLEMENT-POSITIVE','verified','referral-tree-v1-parent-half-child');
 `]);
 
-  const stockoutSalesSeedPath = join(tempDir, "stockout-sales-seed.sql");
+  const stockoutSalesSeedPath = join(persistDir, "stockout-sales-seed.sql");
   writeFileSync(stockoutSalesSeedPath, `
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-history','rpc-merchant-a','RPC stockout completed-sale history fixture',1000,'EGP',3,'active','rpc-canonical-stockout');
