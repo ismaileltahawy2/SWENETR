@@ -2177,11 +2177,10 @@ test("0136 preserves populated legacy route intent and fulfillment evidence with
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-         rule_version,referral_channel_rule_version)
+         rule_version)
        VALUES ('legacy-route-allocation','legacy-route-order','legacy-route-allocation-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
-         'commission-split-v2-50-20-20-10',
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'commission-split-v2-50-20-20-10')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-route-order'").run();
     db.query(
