@@ -1035,6 +1035,47 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] IP-wide login limit blocked attempt 31 across 30 distinct account identifiers without creating a session.");
 
+  // A successful login clears only the account bucket, never the shared IP
+  // bucket. The subsequent distinct-account attempts must still reach IP limit 30.
+  const ipLimitAfterSuccessIp = "198.51.100.100";
+  const initialIpLimitedSuccess = await postServerFunction(loginId, {
+    email: "rpc-register@example.invalid",
+    password: registrationPassword,
+  }, { clientIp: ipLimitAfterSuccessIp });
+  if (initialIpLimitedSuccess.response.status >= 500
+    || !(initialIpLimitedSuccess.okValue?.t === 2 && initialIpLimitedSuccess.okValue?.s === 2)) {
+    throw new Error("Fresh-IP valid login failed before IP-counter persistence test: HTTP "
+      + initialIpLimitedSuccess.response.status + " " + initialIpLimitedSuccess.body.slice(0, 900));
+  }
+  for (let attempt = 1; attempt <= 29; attempt++) {
+    const distinctAccountAttempt = await postServerFunction(loginId, {
+      email: "post-success-ip-limit-" + attempt + "@example.invalid",
+      password: "Definitely-Wrong-Password-123!",
+    }, { clientIp: ipLimitAfterSuccessIp });
+    if (distinctAccountAttempt.response.status >= 500
+      || !(distinctAccountAttempt.okValue?.t === 2 && distinctAccountAttempt.okValue?.s === 3)
+      || distinctAccountAttempt.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+      throw new Error("IP-wide counter after successful login behaved unexpectedly at distinct account attempt "
+        + attempt + ": HTTP " + distinctAccountAttempt.response.status + " " + distinctAccountAttempt.body.slice(0, 900));
+    }
+  }
+  const correctPasswordAfterSuccessfulLogin = await postServerFunction(loginId, {
+    email: "rpc-register@example.invalid",
+    password: registrationPassword,
+  }, { clientIp: ipLimitAfterSuccessIp });
+  if (correctPasswordAfterSuccessfulLogin.response.status >= 500
+    || !(correctPasswordAfterSuccessfulLogin.okValue?.t === 2 && correctPasswordAfterSuccessfulLogin.okValue?.s === 3)
+    || !correctPasswordAfterSuccessfulLogin.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+    throw new Error("Successful login reset the shared IP limiter or allowed attempt 31: HTTP "
+      + correctPasswordAfterSuccessfulLogin.response.status + " " + correctPasswordAfterSuccessfulLogin.body.slice(0, 1000));
+  }
+  const postSuccessIpSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT CASE WHEN COUNT(*)=3 THEN 'one-valid-session-only' ELSE 'unexpected-session-count' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
+  if (!postSuccessIpSessionState.includes("one-valid-session-only")) {
+    throw new Error("IP-wide limiter persistence test created an unexpected additional session: " + postSuccessIpSessionState);
+  }
+  console.log("[http-rpc-security] successful login cleared only its account limiter; the IP-wide counter still blocked attempt 31.");
+
   const missingIpLogin = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword }, { clientIp: "" });
   if (missingIpLogin.response.status >= 500 || !(missingIpLogin.okValue?.t === 2 && missingIpLogin.okValue?.s === 3)) {
     throw new Error("Login did not fail closed when cf-connecting-ip was empty: HTTP " + missingIpLogin.response.status + " " + missingIpLogin.body.slice(0, 800));
