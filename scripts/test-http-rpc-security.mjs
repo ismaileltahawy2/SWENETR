@@ -3980,6 +3980,22 @@ INSERT INTO orders (
   if (!hiddenIntermediateState.includes("listing_hidden|3|paused|1|0")) {
     throw new Error("B was not durably hidden by its third route before the intermediate-journey regression: " + hiddenIntermediateState);
   }
+  const hiddenIntermediateFinalRestock = await postServerFunction(restockMerchantProductId, {
+    productId: "rpc-product-stockout-receiver-c",
+    quantity: 5,
+    idempotencyKey: "10000000-0000-4000-8000-000000000069",
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (hiddenIntermediateFinalRestock.response.status >= 500
+    || hiddenIntermediateFinalRestock.okValue?.s !== 2) {
+    throw new Error("Final receiver C could not be restocked through its authenticated Worker endpoint before the hidden-intermediate journey: "
+      + hiddenIntermediateFinalRestock.body.slice(0, 1000));
+  }
+  const hiddenIntermediateRestockEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT p.stock||'|'||e.status||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events r WHERE r.product_id=p.id) FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id WHERE p.id='rpc-product-stockout-receiver-c';"]);
+  if (!hiddenIntermediateRestockEvidence.includes("5|closed|1")) {
+    throw new Error("Final receiver C did not have a verified restock and closed stockout episode before the hidden-intermediate journey: "
+      + hiddenIntermediateRestockEvidence);
+  }
   const hiddenIntermediateJourneyKey = "10000000-0000-4000-8000-000000000067";
   const hiddenIntermediateJourney = await postServerFunction(startJourneyId, {
     routeId: persistedRouteId,
