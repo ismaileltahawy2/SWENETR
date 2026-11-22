@@ -93,7 +93,7 @@ export async function failAgentTask(
       evidenceSha256: input.reconciliationEvidenceSha256,
     }) === true;
   } catch {
-    evidenceVerified = false;
+    return { status: "rejected" };
   }
   if (!evidenceVerified) return { status: "rejected" };
 
