@@ -4228,6 +4228,40 @@ INSERT INTO orders (
   }
   console.log("[http-rpc-security] fulfilled hidden-intermediate journey exact replay is stable; mismatched terminal-route key reuse fails closed.");
 
+  // Verify that a journey extended by the authenticated intermediate merchant remains
+  // eligible for checkout and that checkout snapshots both persisted hops.
+  const hiddenAppendStockBeforeOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'STOCK='||stock||'=END' FROM products WHERE id='rpc-product-stockout-receiver-c';"]);
+  const hiddenAppendStockBefore = Number(hiddenAppendStockBeforeOutput.match(/STOCK=([0-9]+)=END/)?.[1]);
+  if (!Number.isSafeInteger(hiddenAppendStockBefore) || hiddenAppendStockBefore < 1) {
+    throw new Error("Final receiver C had no stock for appended hidden-intermediate checkout: " + hiddenAppendStockBeforeOutput);
+  }
+  const hiddenAppendCheckoutKey = "10000000-0000-4000-8000-000000000076";
+  const hiddenAppendCheckout = await postOrder({
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: persistedRouteId,
+    journeyId: hiddenAppendJourneyId,
+    customerName: "Hidden Intermediate Appended Checkout",
+    phone: "01000000076",
+    address: "Local hidden intermediate appended checkout test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: hiddenAppendCheckoutKey,
+  });
+  if (hiddenAppendCheckout.response.status >= 500
+    || !(hiddenAppendCheckout.okValue?.t === 2 && hiddenAppendCheckout.okValue?.s === 2)) {
+    throw new Error("Checkout could not bind the appended hidden-intermediate journey: "
+      + hiddenAppendCheckout.body.slice(0, 1200));
+  }
+  const hiddenAppendCheckoutOrder = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN orders o ON o.idempotency_key='" + hiddenAppendCheckoutKey + "' WHERE h.journey_id=(SELECT journey_id FROM stockout_route_order_intents WHERE order_id=o.id) AND h.hop_index IN (1,2))||'|'||(SELECT json_array_length(s.path_snapshot_json) FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id JOIN orders o ON o.id=i.order_id WHERE o.idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
+  if (!hiddenAppendCheckoutOrder.includes("pending|2|2|" + (hiddenAppendStockBefore - 1))) {
+    throw new Error("Checkout did not bind the appended two-hop snapshot and reserve exactly one final-C unit: "
+      + hiddenAppendCheckoutOrder);
+  }
+  console.log("[http-rpc-security] appended hidden-intermediate journey successfully bound a pending order with a two-hop immutable snapshot.");
+
+
 
 
   console.log("[http-rpc-security] hidden-terminal intermediate A -> B -> C path completed checkout and merchant-C fulfillment with full snapshot and terminal route evidence.");
