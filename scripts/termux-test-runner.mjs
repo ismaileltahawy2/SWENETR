@@ -8,6 +8,7 @@ import { mkdtempSync, existsSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { shouldProcessTermuxRunnerIssue } from "./termux-runner-claim.mjs";
 
 const REPO = "ismaileltahawy2/SWENETR";
 const ORIGIN = "origin";
@@ -131,7 +132,7 @@ function runTask(job) {
 async function processIssue(issue) {
   const number = issue.number;
   const comments = issueComments(number);
-  if (comments.some((comment) => /SWENETR_TERMUX_(CLAIM|RESULT):/.test(comment.body ?? ""))) return false;
+  if (!shouldProcessTermuxRunnerIssue(comments, REPO.split("/")[0])) return false;
 
   const claim = `SWENETR_TERMUX_CLAIM: ${RUNNER_ID}\nClaimed by the authorized Termux runner. A task is now in progress.`;
   postComment(number, claim);
