@@ -7957,3 +7957,12 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - **Validation:** no CI result is claimed for this candidate yet. The existing Worker harness will run because the candidate is in the CircleCI allowlist, but until the hidden-route scenarios are ported it does not verify the new route path end-to-end. The focused Bun and migration tests still require the candidate CI result.
 - **Safety:** candidate-only branch; no change to either existing branch, no merge or PR retarget, no production D1, no migration execution against hosted data, no commission or ledger changes, no deployment or publication.
 - **Next:** reconcile the Worker/RPC script using a three-way comparison against merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9`, preserve both sets of scenarios, then run exact-head CircleCI before any integration recommendation.
+
+### Worker/RPC harness selective three-way reconciliation — 2026-11-22
+
+- [x] Reconciled `scripts/test-http-rpc-security.mjs` against the actual common-ancestor file at merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9` (file blob `84e6e4df9a8f02cb2b577dca7cbfdf2488423efe`), rather than replacing either branch's full script.
+- [x] The three-way line-level comparison produced 9 active-base edit hunks and 4 repair-branch edit hunks with **zero overlapping hunks**. The candidate combines both sets of edits over the common ancestor.
+- [x] Read-back confirms the combined script retains the active-base Budget Surplus correction/rollback RPC coverage and CSRF/session security checks, alongside repair-branch hidden-intermediate journey replay, appended checkout, cancellation, and post-replay D1 state assertions.
+- [x] Candidate script commit: `0c5652bb7822cebfab032c5674d318c66b682e3c`; read-back blob `6b2b577be8fe619b7e2b258aa4a4df84561ed733`.
+- [!] This is a source-level conflict-free three-way reconciliation, not runtime proof. Exact candidate CircleCI is currently **pending** at https://app.circleci.com/workflow/4145328f-f931-4c69-a271-6508a3e4a23e/job/a6c9d2bc-72fa-4e7a-a0e3-d9a1c295febf. Do not mark the candidate verified until that exact-head result is final.
+- **Candidate disposition:** all seven PR #83 repair paths are now staged on the separate candidate branch with active-base content preserved in the two shared files. Existing implementation and repair branches, and draft PR #83, remain untouched. Production/hosted D1 remains unverified.
