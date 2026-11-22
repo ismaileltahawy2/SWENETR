@@ -20,12 +20,12 @@ The final customer destination remains required to be active, not deleted, and i
 ## Regression coverage
 
 - `tests/stockout-referral-routes-migration.test.ts`: confirms all three route alternatives remain discoverable after attempt three hides the origin and checks journey seed eligibility for all three.
-- `tests/stockout-hidden-intermediate-route.test.ts`: a focused Bun SQLite regression confirms a two-hop route can traverse a paused/deleted intermediate product only after its third route reaches `listing_hidden`.
+- `tests/stockout-hidden-intermediate-route.test.ts`: focused Bun SQLite regressions confirm (1) a two-hop route can traverse a paused/deleted intermediate product only after its third route reaches `listing_hidden`, and (2) earlier alternatives become valid journey starting edges only after the same terminal state exists.
 
 ## Verification and boundaries
 
-- Exact head: `11963dd113af868ba8770e6446f74f902ef7b0f7`.
-- CircleCI `ci/circleci: verify`: **success** for that exact head.
+- Exact final code/test head: `c8d23252ef8d4bda429c53d02278980b1ea30ad4` (source guard correction: `cf9dd90750adc78395a2fad1affe73afd969037e`).
+- CircleCI `ci/circleci: verify`: **success** for final code/test head `c8d23252ef8d4bda429c53d02278980b1ea30ad4`.
 - No migration, commission rate, referral percentage, eligibility threshold, three-route cap, ledger, order, or production data was changed.
 - No merge, deployment, public release, or production D1 operation was performed.
 - Live Worker/D1 and browser end-to-end behavior remain unverified; this checkpoint records repository CI and isolated Bun SQLite regression coverage only.
