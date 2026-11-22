@@ -300,3 +300,23 @@ test("a third hidden route keeps a paused intermediate merchant traversable", ()
     db.close();
   }
 });
+
+test("a hidden terminal listing can never be exposed as the final journey destination", () => {
+  const db = createDatabase();
+  try {
+    db.query(
+      "UPDATE products SET status='paused',deleted_at='2026-11-22',stock=0 WHERE id='final-c'",
+    ).run();
+    db.query(
+      `INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,route_status,attempt_no)
+       VALUES ('final-c-hidden-terminal','final-c','merchant-c','alternate-d',
+         'merchant-d','canonical-a','2025','listing_hidden',3)`,
+    ).run();
+
+    expect(findTwoHopPath(db)).toBeUndefined();
+  } finally {
+    db.close();
+  }
+});
