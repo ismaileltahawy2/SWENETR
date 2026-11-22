@@ -574,7 +574,7 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(() => insertEntry(claim({
       id: "missing-source-minor-amount",
       source_entitlement_id: "source-missing-minor-amount",
-      source_amount_minor: "1000",
+      source_amount_minor: null,
       idempotency_key: "aggregate:source-missing-minor-amount",
     }))).toThrow(/must preserve its exact source minor amount and currency/);
 
