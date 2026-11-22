@@ -75,3 +75,21 @@ test("registration prepares verified ancestry and an atomic missing-edge rollbac
   expect(captured[2]?.sql).toContain("WHERE NOT EXISTS");
   expect(captured[2]?.values).toEqual(["new-user", "new-user"]);
 });
+
+test("registration self-referral prepares a batch guard that prevents account creation", async () => {
+  const { db, captured } = fakeDatabase("new-user");
+  const result = await prepareRegistrationReferral(db as never, {
+    userId: "new-user",
+    sessionId: "new-session",
+    referralCode: "OWN-CODE",
+  });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.statements).toHaveLength(2);
+  expect(captured[1]?.sql).toContain("user_referral_codes.user_id<>?");
+  expect(captured[1]?.values.at(-1)).toBe("new-user");
+  expect(captured[2]?.sql).toContain("WHERE NOT EXISTS");
+  expect(captured[2]?.sql).toContain("registration_edge_guard");
+  expect(captured[2]?.values).toEqual(["new-user", "new-user"]);
+});
