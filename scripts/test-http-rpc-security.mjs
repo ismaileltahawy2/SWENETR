@@ -4268,6 +4268,13 @@ INSERT INTO orders (
     throw new Error("Checkout did not bind the appended two-hop snapshot and reserve exactly one final-C unit: "
       + hiddenAppendCheckoutOrder);
   }
+  const hiddenAppendCheckoutOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "';"]);
+  const hiddenAppendCheckoutOrderId = hiddenAppendCheckoutOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!hiddenAppendCheckoutOrderId) {
+    throw new Error("Could not recover the order ID for appended hidden-intermediate cancellation coverage: "
+      + hiddenAppendCheckoutOrderIdOutput);
+  }
   console.log("[http-rpc-security] appended hidden-intermediate journey successfully bound a pending order with a two-hop immutable snapshot.");
 
   const hiddenAppendCancellation = await postServerFunction(id, {
