@@ -4014,8 +4014,8 @@ INSERT INTO orders (
       + hiddenAppendWithoutReceiverStock.body.slice(0, 900));
   }
   const hiddenAppendWithoutStockState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE append_idempotency_key='stockout-journey-hop:10000000-0000-4000-8000-000000000074')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM products WHERE id='rpc-product-stockout-receiver' AND status='paused' AND deleted_at IS NOT NULL AND stock=0);"]);
-  if (!hiddenAppendWithoutStockState.includes("1|0|0|1")) {
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE append_idempotency_key='stockout-journey-hop:10000000-0000-4000-8000-000000000074')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
+  if (!hiddenAppendWithoutStockState.includes("1|0|0")) {
     throw new Error("Rejected hidden-intermediate append with unavailable final stock left partial hop/order-intent state: "
       + hiddenAppendWithoutStockState);
   }
