@@ -151,7 +151,7 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 // the buyer pays the full 2.50% fee as a separate immutable snapshot.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
-    !orderHandler.includes('if (product.currency !== "EGP")') ||
+    !orderHandler.includes('if (commissionLaunchEnabled && product.currency !== "EGP")') ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("o.commission_snapshot_required=?") ||
     !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
