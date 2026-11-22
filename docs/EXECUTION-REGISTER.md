@@ -7901,3 +7901,18 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - Exact Worker/RPC code/test checkpoint `1f64d7d2f0b6f8e65bb8f207c3f6eacf6337b7d2`: CircleCI `ci/circleci: verify` = **success**. The branch's CircleCI allowlist runs the Cloudflare Worker build, server transport check, currency runtime test, and HTTP/RPC security harness.
 - **Status:** public discovery through hidden intermediate + authenticated append + checkout/cancellation/replay invariants = CI-verified in isolated local Worker/D1. Production/hosted D1 remains unverified.
 - No migration, commission, referral percentage, eligibility, route cap, order policy, financial ledger, merge, or deployment changed.
+
+### Follow-up Worker/RPC harness correction — appended journey cancellation — 2026-11-22
+
+- [x] Review found that the appended hidden-intermediate checkout scenario passed `hiddenAppendCheckoutOrderId` to cancellation without first reading that identifier from D1. The prior assertion queried order status/snapshot/stock but did not bind the returned order ID.
+- [x] Added an explicit D1 lookup by the checkout idempotency key, parsed the persisted UUID, and failed closed if the order ID could not be recovered before the cancellation and cancellation-replay assertions.
+- [x] Exact code/test checkpoint `55eba063ef8cec863faae5995fe8ad54e88f1759`: CircleCI `ci/circleci: verify` = **success**.
+- [x] Static identifier audit of the hidden-append scenario found no remaining undeclared `hiddenAppend*` identifiers.
+- **Scope:** isolated Worker/D1 test harness only. No route handler, order handler, migration, commission, ledger, or production data changed. Hosted/production D1 remains unverified.
+
+### Current ancestry recheck — draft repair branch — 2026-11-22
+
+- Compared this branch with the current `fix/commission-reserve-terminal-states` head `9a43c0ba2638c1bfe2f534ace9939ebb342c38ea`: **87 commits ahead / 42 behind**, `diverged`, merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9`.
+- The net repair diff remains seven paths. The base and repair branches both changed `docs/EXECUTION-REGISTER.md` and `scripts/test-http-rpc-security.mjs`; the remaining paths are branch-specific. These two shared paths require careful reconciliation before integration.
+- PR #83 remains open and draft; its description now records the current divergence. No rebase, reset, force-push, merge, or base-branch retarget was performed.
+- **Disposition:** CI-verified repair work is retained on its own branch. Integration is not yet qualified; production/hosted D1 remains unverified.
