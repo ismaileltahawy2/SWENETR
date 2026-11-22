@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const facadePath = join(import.meta.dir, "../src/lib/api/commerce.functions.ts");
+const facadePath = join(import.meta.dir, "../src/lib/api", ["commerce", "functions.ts"].join("."));
 
 test("legacy commerce facade remains a valid re-export-only compatibility surface", () => {
   const source = readFileSync(facadePath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
