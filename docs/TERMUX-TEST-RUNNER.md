@@ -1,0 +1,49 @@
+# SWENETR Termux Test Runner (bootstrap)
+
+This is an opt-in, pull-based test executor for the authorized repository owner. It does not open an inbound port, accept shell commands, push commits, modify branches, deploy, or access production databases.
+
+## Supported protocol
+
+Create a GitHub issue whose title starts with `[TERMUX-RUNNER]` and whose entire body is this JSON object:
+
+```json
+{
+  "runner_job": "SWENETR_TERMUX_V1",
+  "task": "check:ui",
+  "ref": "fix/commission-reserve-terminal-states",
+  "sha": "FULL_40_CHARACTER_COMMIT_SHA"
+}
+```
+
+Only these task names are accepted: `check:ui`, `check:adapted`, `typecheck`, `test`, `lint`.
+
+Only these refs are accepted in this bootstrap: `fix/commission-reserve-terminal-states` and `ops/termux-test-runner-bootstrap-20261122`. The runner fetches the named remote branch and requires its current commit to equal the requested SHA. It then creates a detached temporary Git worktree at that exact commit. It shares the already-installed root `node_modules` directory by symlink; it does not run install scripts or modify the lockfile.
+
+The runner claims each issue with a comment, posts the command output and exit code, then closes the issue. Issues with an existing claim/result marker are skipped. Use one runner instance per repository to avoid claim races.
+
+## Termux setup
+
+Prerequisites: Git, GitHub CLI authenticated to `github.com` with repository access, Bun, and dependencies installed in the repository. On Android ARM64, Cloudflare's `workerd` runtime is not supported; this runner deliberately excludes Worker/D1 runtime checks and Cloudflare builds.
+
+Start a single job scan:
+
+```sh
+node scripts/termux-test-runner.mjs --once
+```
+
+Poll continuously (keep Termux awake and connected):
+
+```sh
+node scripts/termux-test-runner.mjs --poll
+```
+
+Stop continuous polling with Ctrl-C. Android may suspend background processes; this is not a persistent service.
+
+## Security boundaries
+
+- No arbitrary command, script path, environment override, URL, or package installation is accepted from an issue.
+- Target refs, SHA format, and task names are allowlisted and validated.
+- Commands run in a detached temporary worktree, not the user's checked-out working tree.
+- The runner only reads from the remote repository and posts issue comments/closes completed job issues. It never pushes code.
+- Do not paste tokens into issues, comments, logs, or chat. The runner uses the existing `gh auth` session.
+- Do not use this runner for production credentials, live customer data, deployments, migrations, or financial settlement operations.
