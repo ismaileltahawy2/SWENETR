@@ -92,7 +92,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       db.query(`
         INSERT INTO orders (
           id, product_id, merchant_id, customer_name, customer_phone,
-          delivery_address, quantity, unit_price_minor, total_minor, currency,
+          delivery_address, quantity, unit_price_minor, total_minor, commission_basis_minor, currency,
           status, canonical_product_id, commission_snapshot_required,commission_policy_version,
           commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
           commission_payer_rule_version,commission_payer,commission_split_rule_version,
