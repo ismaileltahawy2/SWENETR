@@ -41,8 +41,8 @@ test("Budget Surplus reversal guards preserve referral reserve reclassification 
     expect([...byName.keys()].sort()).toEqual([...names].sort());
     for (const name of names) {
       const sql = byName.get(name);
-      expect(sql, name).toBeDefined();
-      expect(sql, name).toContain("commission_referral_reserve_balances");
+      expect(sql).toBeDefined();
+      expect(sql).toContain("commission_referral_reserve_balances");
       expect(sql, name).toContain("budget_surplus_cash_net_by_allocation_bucket");
     }
 
@@ -51,7 +51,7 @@ test("Budget Surplus reversal guards preserve referral reserve reclassification 
       "trg_referral_tree_reward_aggregate_share_cap_insert",
       "trg_transaction_referral_reward_aggregate_share_cap_insert",
     ]) {
-      expect(byName.get(name), name).toContain("destination_id=NEW.id");
+      expect(byName.get(name)).toContain("destination_id=NEW.id");
     }
   } finally {
     db.close();
