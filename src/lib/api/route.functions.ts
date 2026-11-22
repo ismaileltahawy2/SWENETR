@@ -685,17 +685,21 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
                  AND inventory.deleted_at IS NULL) AS merchant_product_stock,
               (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
                WHERE episode.merchant_id=p.owner_id AND episode.canonical_product_id=p.canonical_product_id
-                 AND episode.status='open') AS open_stockout_episode_count
+                 AND episode.status='open') AS open_stockout_episode_count,
+              (SELECT COUNT(*) FROM stockout_referral_routes terminal
+               WHERE terminal.original_product_id=p.id AND terminal.original_merchant_id=p.owner_id
+                 AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden') AS has_hidden_terminal_route
        FROM products p JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
     ).bind(predecessor.receiving_product_id).first<{
       id:string;owner_id:string|null;stock:number;status:string;deleted_at:string|null;
       canonical_product_id:string|null;verification_status:string;manufacturing_year:string|null;fulfilled_sales:number;
-      merchant_product_stock:number;open_stockout_episode_count:number;
+      merchant_product_stock:number;open_stockout_episode_count:number;has_hidden_terminal_route:number;
     }>();
     if (!source || source.owner_id !== actor.id || source.stock !== 0
       || source.merchant_product_stock !== 0 || source.open_stockout_episode_count !== 1
-      || source.status !== "active" || source.deleted_at !== null
+      || ((source.status !== "active" || source.deleted_at !== null)
+        && source.has_hidden_terminal_route !== 1)
       || source.verification_status !== "verified"
       || source.canonical_product_id !== predecessor.canonical_product_id
       || source.manufacturing_year !== predecessor.manufacturing_year
