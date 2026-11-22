@@ -55,6 +55,15 @@ function findRpcId(functionName) {
   throw new Error("Could not derive server-function ID from this build: " + functionName);
 }
 
+function assertSessionCookieSecurity(cookie, context) {
+  const normalized = String(cookie ?? "").toLowerCase();
+  for (const attribute of ["path=/", "httponly", "secure", "samesite=lax"]) {
+    if (!normalized.split(";").some((part) => part.trim() === attribute)) {
+      throw new Error(context + " session cookie is missing required " + attribute + " attribute: " + String(cookie ?? "missing Set-Cookie"));
+    }
+  }
+}
+
 function decodeOkValue(wire) {
   const keys = wire?.p?.v?.[0]?.p?.k;
   const values = wire?.p?.v?.[0]?.p?.v;
@@ -889,6 +898,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Registration RPC failed: HTTP " + registration.response.status + " " + registration.body.slice(0, 1000));
   }
   const registrationCookie = registration.response.headers.get("set-cookie") ?? "";
+  assertSessionCookieSecurity(registrationCookie, "Registration");
   const registrationToken = registrationCookie.match(/swenetr_session=([^;]+)/)?.[1];
   if (!registrationToken || !registrationCookie.includes("Max-Age=2592000")) {
     throw new Error("Registration did not issue a persistent session cookie: " + registrationCookie);
@@ -903,6 +913,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Login RPC failed for the freshly registered account: HTTP " + login.response.status + " " + login.body.slice(0, 1000));
   }
   const loginCookie = login.response.headers.get("set-cookie") ?? "";
+  assertSessionCookieSecurity(loginCookie, "Login");
   const loginToken = loginCookie.match(/swenetr_session=([^;]+)/)?.[1];
   if (!loginToken || !loginCookie.includes("Max-Age=2592000")) throw new Error("Login did not issue a persistent session cookie: " + loginCookie);
   if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(loginToken))) throw new Error("Login returned a malformed session token.");
@@ -1960,6 +1971,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
     throw new Error("Logout RPC failed: HTTP " + logout.response.status + " " + logout.body.slice(0, 800));
   }
+  assertSessionCookieSecurity(logout.response.headers.get("set-cookie"), "Logout");
   if (!(logout.response.headers.get("set-cookie") ?? "").includes("Max-Age=0")) {
     throw new Error("Logout RPC did not expire the session cookie: " + (logout.response.headers.get("set-cookie") ?? "missing Set-Cookie"));
   }
