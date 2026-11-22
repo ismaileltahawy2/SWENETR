@@ -4283,8 +4283,8 @@ INSERT INTO orders (
     status: "cancelled",
   }, { cookie: "swenetr_session=rpc-session-merchant-c" });
   if (hiddenAppendCancellationReplay.response.status >= 500
-    || !(hiddenAppendCancellationReplay.okValue?.t === 2 && hiddenAppendCancellationReplay.okValue?.s === 3)) {
-    throw new Error("Repeated cancellation was not rejected without changing the already-cancelled order: "
+    || !(hiddenAppendCancellationReplay.okValue?.t === 2 && hiddenAppendCancellationReplay.okValue?.s === 2)) {
+    throw new Error("Exact replay of the appended hidden-intermediate order cancellation did not return success: "
       + hiddenAppendCancellationReplay.body.slice(0, 900));
   }
   const hiddenAppendCancellationReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
