@@ -2440,7 +2440,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
   try {
     insertRoute(db);
     markRouteNotified(db, "route-1");
-    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    db.query("UPDATE products SET stock=0 WHERE owner_id='merchant-b' AND canonical_product_id='canonical-1'").run();
 
     for (const [index, id] of ["merchant-b-sale-1", "merchant-b-sale-2", "merchant-b-sale-3"].entries()) {
       db.query(
