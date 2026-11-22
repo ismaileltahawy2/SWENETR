@@ -43,7 +43,7 @@ test("Budget Surplus reversal guards preserve referral reserve reclassification 
       const sql = byName.get(name);
       expect(sql).toBeDefined();
       expect(sql).toContain("commission_referral_reserve_balances");
-      expect(sql, name).toContain("budget_surplus_cash_net_by_allocation_bucket");
+      expect(sql).toContain("budget_surplus_cash_net_by_allocation_bucket");
     }
 
     for (const name of [
