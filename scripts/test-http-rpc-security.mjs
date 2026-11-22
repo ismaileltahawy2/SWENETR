@@ -4085,6 +4085,41 @@ INSERT INTO orders (
   if (!hiddenIntermediateTerminalEvidence.includes("fulfilled|1|1|fulfilled|1")) {
     throw new Error("Hidden-intermediate journey fulfillment did not close the exact route, persist terminal-edge evidence, and allocate commission once: " + hiddenIntermediateTerminalEvidence);
   }
+  const hiddenIntermediateJourneyReplay = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: hiddenIntermediateJourneyKey,
+  });
+  if (hiddenIntermediateJourneyReplay.response.status >= 500
+    || !(hiddenIntermediateJourneyReplay.okValue?.t === 2 && hiddenIntermediateJourneyReplay.okValue?.s === 2)
+    || hiddenIntermediateJourneyReplay.okValue?.d?.journeyId !== hiddenIntermediateJourneyId
+    || !hiddenIntermediateJourneyReplay.okValue?.d?.repeated) {
+    throw new Error("Exact replay of the fulfilled hidden-intermediate journey did not return its original durable result: HTTP "
+      + hiddenIntermediateJourneyReplay.response.status + " " + hiddenIntermediateJourneyReplay.body.slice(0, 1000));
+  }
+  const hiddenIntermediateJourneyMismatchReplay = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: hiddenIntermediateJourneyKey,
+  });
+  if (hiddenIntermediateJourneyMismatchReplay.response.status >= 500
+    || hiddenIntermediateJourneyMismatchReplay.okValue?.s !== 3) {
+    throw new Error("Reusing a fulfilled journey-start idempotency key with a different terminal route was not rejected: HTTP "
+      + hiddenIntermediateJourneyMismatchReplay.response.status + " " + hiddenIntermediateJourneyMismatchReplay.body.slice(0, 1000));
+  }
+  const hiddenIntermediateReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='"
+      + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='"
+      + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='"
+      + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM orders WHERE id='"
+      + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='"
+      + hiddenIntermediateOrderId + "');"]);
+  if (!hiddenIntermediateReplayState.includes("1|2|2|1|1")) {
+    throw new Error("Exact or mismatched journey replay changed the fulfilled journey, order, or commission allocation: "
+      + hiddenIntermediateReplayState);
+  }
+  console.log("[http-rpc-security] fulfilled hidden-intermediate journey exact replay is stable; mismatched terminal-route key reuse fails closed.");
+
   console.log("[http-rpc-security] hidden-terminal intermediate A -> B -> C path completed checkout and merchant-C fulfillment with full snapshot and terminal route evidence.");
 
   console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
