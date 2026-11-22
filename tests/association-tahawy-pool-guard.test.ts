@@ -636,6 +636,6 @@ describe("TAHAWY Association unearned pool disposition", () => {
         'association-no-eligible-overflow', 'association-allocation', 'association', '1',
         'EGP', 'confirmed_unearned', 'budget-surplus-tahawy:association-allocation:association-no-eligible-overflow'
       )
-    ).toThrow();
+    `).run()).toThrow();
   });
 });
