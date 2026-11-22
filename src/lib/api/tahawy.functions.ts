@@ -252,6 +252,7 @@ async function loadTahawyV3CompensationSource(
     vertical_source_pool_tahawy:string; horizontal_source_pool_tahawy:string;
     reserve_status:string; reserve_amount_minor:number; reserve_bucket_key:string; reserve_reason:string;
     hold_id:string; hold_status:string; hold_enrollment_id:string; hold_evidence_snapshot_id:string;
+    hold_status:string; hold_enrollment_id:string; hold_evidence_snapshot_id:string;
     hold_evidence_snapshot_sha256:string; hold_allocation_id:string; hold_order_id:string;
     hold_line_id:string; hold_line_source_mechanism:string; hold_line_amount_tahawy:string;
     order_status:string;
