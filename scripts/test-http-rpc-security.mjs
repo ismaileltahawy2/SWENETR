@@ -1000,6 +1000,41 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] per-account login limit blocked the 11th attempt before session creation.");
 
+  // The independent IP-wide limiter must span distinct account identifiers.
+  // Use a fresh client IP and a different unknown email for each of 30 attempts
+  // so the per-account limiter cannot mask the IP-wide threshold.
+  const ipLimitFixtureIp = "198.51.100.99";
+  for (let attempt = 1; attempt <= 30; attempt++) {
+    const distinctAccountAttempt = await postServerFunction(loginId, {
+      email: "ip-limit-" + attempt + "@example.invalid",
+      password: "Definitely-Wrong-Password-123!",
+    }, { clientIp: ipLimitFixtureIp });
+    if (distinctAccountAttempt.response.status >= 500
+      || !(distinctAccountAttempt.okValue?.t === 2 && distinctAccountAttempt.okValue?.s === 3)) {
+      throw new Error("IP-wide limiter fixture attempt " + attempt + " returned an uncontrolled result: HTTP "
+        + distinctAccountAttempt.response.status + " " + distinctAccountAttempt.body.slice(0, 800));
+    }
+    if (distinctAccountAttempt.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+      throw new Error("IP-wide limiter rejected before the approved 30-attempt threshold at attempt " + attempt);
+    }
+  }
+  const correctPasswordAfterIpLimit = await postServerFunction(loginId, {
+    email: "rpc-register@example.invalid",
+    password: registrationPassword,
+  }, { clientIp: ipLimitFixtureIp });
+  if (correctPasswordAfterIpLimit.response.status >= 500
+    || !(correctPasswordAfterIpLimit.okValue?.t === 2 && correctPasswordAfterIpLimit.okValue?.s === 3)
+    || !correctPasswordAfterIpLimit.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+    throw new Error("IP-wide limiter did not block the 31st attempt across distinct accounts: HTTP "
+      + correctPasswordAfterIpLimit.response.status + " " + correctPasswordAfterIpLimit.body.slice(0, 1000));
+  }
+  const ipLimitedSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT CASE WHEN COUNT(*)=2 THEN 'ip-limit-no-session' ELSE 'ip-limit-created-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
+  if (!ipLimitedSessionState.includes("ip-limit-no-session")) {
+    throw new Error("IP-limited correct-password login created a session: " + ipLimitedSessionState);
+  }
+  console.log("[http-rpc-security] IP-wide login limit blocked attempt 31 across 30 distinct account identifiers without creating a session.");
+
   const missingIpLogin = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword }, { clientIp: "" });
   if (missingIpLogin.response.status >= 500 || !(missingIpLogin.okValue?.t === 2 && missingIpLogin.okValue?.s === 3)) {
     throw new Error("Login did not fail closed when cf-connecting-ip was empty: HTTP " + missingIpLogin.response.status + " " + missingIpLogin.body.slice(0, 800));
