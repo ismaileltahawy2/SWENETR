@@ -910,6 +910,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
 
+  const rejectedPasswordLogin = await postServerFunction(loginId, {
+    email: "rpc-register@example.invalid",
+    password: "Definitely-Wrong-Password-123!",
+  });
+  if (rejectedPasswordLogin.response.status >= 500
+    || !(rejectedPasswordLogin.okValue?.t === 2 && rejectedPasswordLogin.okValue?.s === 3)) {
+    throw new Error("Login did not reject an incorrect password: HTTP "
+      + rejectedPasswordLogin.response.status + " " + rejectedPasswordLogin.body.slice(0, 800));
+  }
+  const rejectedPasswordState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT CASE WHEN COUNT(*)=2 THEN 'no-extra-session' ELSE 'unexpected-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
+  if (!rejectedPasswordState.includes("no-extra-session")) {
+    throw new Error("Incorrect-password login created a session: " + rejectedPasswordState);
+  }
+  console.log("[http-rpc-security] incorrect password was rejected without creating a session.");
+
   const missingIpLogin = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword }, { clientIp: "" });
   if (missingIpLogin.response.status >= 500 || !(missingIpLogin.okValue?.t === 2 && missingIpLogin.okValue?.s === 3)) {
     throw new Error("Login did not fail closed when cf-connecting-ip was empty: HTTP " + missingIpLogin.response.status + " " + missingIpLogin.body.slice(0, 800));
