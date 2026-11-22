@@ -241,12 +241,13 @@ function seed() {
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
      credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,
-     created_at_epoch_seconds)
-    VALUES (?,?,?,?,?,1,'active',?,?,?)
+     created_at_epoch_seconds,issued_by_user_id,idempotency_key)
+    VALUES (?,?,?,?,?,1,'active',?,?,?,?,?,?)
   `).run(
     "verifier:provider-readback","1.0.0","swenetr-verifier-issuer",
     "swenetr-effect-verification","secret-ref:verifier:v1",
     timestamp - 30,timestamp + 600,timestamp,
+    "system:test-seed","verifier-credential-seed:provider-readback:v1",
   );
   sqlite.exec(versionAllocatorMigration);
   sqlite.exec(versionReservationMigration);
