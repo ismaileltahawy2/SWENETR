@@ -7866,3 +7866,14 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Read back direct domain imports in the six migrated UI consumers: login, account, dashboard, public index, developer, and public information component.
 - [ ] Repository-wide remaining-import inventory is still open. Default-branch GitHub code search is not evidence for this feature branch; retain the facade until a feature-branch-wide scan is available.
 - **Status:** CODED / CI VERIFIED for commit `f7c41b0`; consumer migration scope is verified for the six named files only. No production behavior or financial state was changed.
+
+## 2026-11-22 — Hidden-terminal multi-hop route cancellation replay verification
+
+- [x] Extended the authenticated local Worker/RPC integration path for an already-open A → B journey after B becomes paused, deleted, and terminal-hidden; merchant B appends B → C, the resulting two-hop journey is bound to checkout, and merchant C cancels the pending order.
+- [x] Added a post-replay D1 state assertion: order and journey remain `cancelled`; final-C stock equals the measured pre-checkout value; both route hops remain; commission allocations remain zero; exactly one cancellation event exists after replay.
+- [x] Confirmed the cancellation replay is actor-bound: the existing cancellation handler recognizes the original merchant's committed cancellation event and returns idempotent success without re-running the stock-restoration batch.
+- [x] Exact code/test checkpoint `36cb7067991e45a41f0da147fa15f38f76217261`: CircleCI `ci/circleci: verify` = **success**. This branch is included in the Worker diagnostic allowlist, so the configured job includes the local Worker/RPC integration path.
+- [x] Updated `docs/P0-A-STOCKOUT-HIDDEN-TERMINAL-ROUTE-REPAIR-20261122.md` with the assertion and evidence. Documentation checkpoint `237ad8f84948765aa8896fa6c417b5e733378f20`: CircleCI `ci/circleci: verify` = **success**.
+- **Status:** HIDDEN-INTERMEDIATE APPEND → CHECKOUT → CANCELLATION → EXACT REPLAY AND POST-REPLAY D1 INVARIANTS = CI-VERIFIED in the isolated local Worker/D1 harness. **Production/hosted D1 remains unverified.**
+- **Boundary:** test and documentation only in this checkpoint. No commission policy, rate, allocation logic, route caps, eligibility rule, production data, merge, deployment, or public release changed.
+- **Historical CI note:** commit `531b0f82d7de6ab4d0212a6888a4d4e5a1f7f3f5` reported CircleCI failure with inaccessible logs. Subsequent commits with the same persisted-state assertion passed; the historical failure cause is therefore left **unconfirmed**, not retroactively attributed to a specific assertion.
