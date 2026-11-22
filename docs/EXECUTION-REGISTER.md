@@ -7889,3 +7889,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Extended the actual local Worker/RPC security harness to call the authenticated account-read endpoint with malformed percent-encoding in the session cookie. The expected behavior is a successful unauthenticated read (user is null), not an HTTP 500 and not an authenticated session.
 - [ ] Await the CircleCI result for the exact code commit; Bun/Worker runtime was not run in this environment. If the harness fails, inspect the exact job logs before attributing a cause.
 - **Scope:** test harness only. No authentication runtime, cookie policy, session lifetime, rate-limit threshold, migration, commission policy, financial ledger, or production data changed.
+
+
+## 2026-11-22 — Worker login rate-limit enforcement regression
+
+- [x] Extended the isolated authenticated Worker/D1 RPC harness to exercise the per-account login throttle: after ten failed attempts in the same 15-minute window, a subsequent correct-password attempt must still be denied by the rate limit.
+- [x] The harness checks that the denied correct-password attempt creates no additional session in D1.
+- [x] Exact code/test commit `1f4100cc9c545338f5d8b356f4d97d77af1352fe`: CircleCI `ci/circleci: verify` = **success** — https://app.circleci.com/workflow/4fcc9581-ef4e-4589-a918-85d71e1a5b4c/job/bb693b07-3215-4903-a5c7-d43b2afc2b9d.
+- **Scope:** test harness only. Existing 10-attempt account and 30-attempt IP thresholds, 15-minute window, successful-login reset behavior, authentication runtime, schema, commission policy, financial ledgers, and production data were not changed. Verification is limited to the isolated Worker/D1 fixture; hosted production remains unverified.
