@@ -7938,3 +7938,10 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] The remaining repair-specific paths are `docs/P0-A-STOCKOUT-HIDDEN-TERMINAL-ROUTE-REPAIR-20261122.md`, `src/lib/api/route.functions.ts`, `tests/stockout-hidden-intermediate-route.test.ts`, and `tests/stockout-referral-routes-migration.test.ts`; the CircleCI config is additive as described above. Each still requires combined-tree validation after controlled integration.
 - [!] CircleCI status for audit commit `13faa0b821638e4c8f08751a0847f46a40e2d8af` was **failure** with inaccessible job logs; cause is unknown. The correction record at `723f072453ce9c46a654c72d98db1a5a52df3439` was **pending** at the latest check. Neither status is a green verification of a reconciled tree.
 - **Disposition:** integration remains unqualified. This entry records source inspection only; it does not authorize a branch merge or alter runtime behavior. Production/hosted D1 remains unverified.
+
+### CI result follow-up — shared-file inspection record — 2026-11-22
+
+- [x] Rechecked the exact documentation commit `49ec4719a7fae9a04d55231c644a35b5403f3bc0`: CircleCI `ci/circleci: verify` = **success**. Exact job: https://app.circleci.com/workflow/1af67132-d928-417d-a2d0-710bfcadf66d/job/158f09ba-8e7b-467a-b968-4878bceae1e3.
+- [x] This green result verifies the repository's configured CI for the documentation-only inspection checkpoint. It does not validate a combined PR #83 tree, because no repair-branch source or test changes were integrated into this commit.
+- [!] GitHub Actions workflow-run lookup returned no PR-triggered runs for this commit; CircleCI is the applicable observed verification.
+- **Next safe action:** continue preparing a selective integration patch on a separate candidate branch only after the source/test dependency map is complete. Do not merge or rewrite either existing branch as part of preparation.
