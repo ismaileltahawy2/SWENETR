@@ -7866,3 +7866,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Read back direct domain imports in the six migrated UI consumers: login, account, dashboard, public index, developer, and public information component.
 - [ ] Repository-wide remaining-import inventory is still open. Default-branch GitHub code search is not evidence for this feature branch; retain the facade until a feature-branch-wide scan is available.
 - **Status:** CODED / CI VERIFIED for commit `f7c41b0`; consumer migration scope is verified for the six named files only. No production behavior or financial state was changed.
+
+## 2026-11-22 — Registration self-referral regression coverage
+
+- [x] Added a focused regression case for a referral code owned by the account being registered.
+- [x] The test verifies that the referral-edge insert excludes parent=child and that the same atomic-batch rollback guard remains present when the self-referral cannot produce an edge.
+- [x] Exact test commit: `e7de25f2c320d2aba84da3da2835541143f3206a`.
+- [ ] Exact-head CircleCI result is pending; the test has not been executed locally in this environment.
+- **Scope:** test-only. No identity handler, registration behavior, referral policy, commission rule, migration, database, or financial state was changed. The test inspects prepared SQL/parameters; it does not independently execute the full registration batch against D1.
