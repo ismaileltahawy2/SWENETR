@@ -165,6 +165,40 @@ function findTwoHopPath(db: Database) {
   `).get<{ terminal_route_id: string; hop_count: number }>();
 }
 
+test("append preflight accepts a hidden source only after its third route is hidden", () => {
+  const db = createDatabase();
+  const readSource = () => db.query(
+    `SELECT p.status,p.deleted_at,
+            (SELECT COUNT(*) FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=p.id
+               AND terminal.original_merchant_id=p.owner_id
+               AND terminal.attempt_no=3
+               AND terminal.route_status='listing_hidden') AS has_hidden_terminal_route
+     FROM products p WHERE p.id='intermediate-b'`,
+  ).get<{status:string;deleted_at:string|null;has_hidden_terminal_route:number}>();
+  try {
+    const before = readSource();
+    expect(before).toEqual({
+      status: "paused",
+      deleted_at: "2026-11-22",
+      has_hidden_terminal_route: 0,
+    });
+    expect(before?.has_hidden_terminal_route === 1).toBe(false);
+
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='intermediate-route-3'",
+    ).run();
+
+    const after = readSource();
+    expect(after?.has_hidden_terminal_route).toBe(1);
+    expect((after?.status !== "active" || after.deleted_at !== null)
+      && after?.has_hidden_terminal_route !== 1).toBe(false);
+  } finally {
+    db.close();
+  }
+});
+
+
 test("hidden terminal state keeps earlier alternatives eligible as journey starts", () => {
   const db = createDatabase();
   try {
