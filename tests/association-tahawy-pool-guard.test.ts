@@ -591,7 +591,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
 
     expect(() => insertAssociationReward(
       "1", "association-floor-overallocation", "held", "association-merchant-two", "association-floor-product-2",
-    ).toThrow();
+    )).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 3 });
     expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder'").get())
       .toEqual({ amount_tahawy: "1" });
