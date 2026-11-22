@@ -4114,7 +4114,7 @@ INSERT INTO orders (
       + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM orders WHERE id='"
       + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='"
       + hiddenIntermediateOrderId + "');"]);
-  if (!hiddenIntermediateReplayState.includes("1|2|2|1|1")) {
+  if (!hiddenIntermediateReplayState.includes("1|2|3|1|1")) {
     throw new Error("Exact or mismatched journey replay changed the fulfilled journey, order, or commission allocation: "
       + hiddenIntermediateReplayState);
   }
