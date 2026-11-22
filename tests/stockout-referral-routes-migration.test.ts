@@ -1323,8 +1323,12 @@ test("public route options keep earlier alternatives after the third route hides
        JOIN products origin ON origin.id=r.original_product_id
         AND origin.owner_id=r.original_merchant_id
         AND origin.canonical_product_id=r.canonical_product_id
-        AND ((r.route_status='listing_hidden' AND r.attempt_no=3)
-          OR (origin.status='active' AND origin.deleted_at IS NULL))
+        AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (
+          SELECT 1 FROM stockout_referral_routes terminal
+          WHERE terminal.original_product_id=r.original_product_id
+            AND terminal.original_merchant_id=r.original_merchant_id
+            AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+        ))
        JOIN users original_owner
          ON original_owner.id=r.original_merchant_id
         AND original_owner.role='merchant'
@@ -1356,13 +1360,17 @@ test("public route options keep earlier alternatives after the third route hides
        JOIN products origin ON origin.id=r.original_product_id
          AND origin.owner_id=r.original_merchant_id
          AND origin.canonical_product_id=r.canonical_product_id
-         AND ((r.route_status='listing_hidden' AND r.attempt_no=3)
-           OR (origin.status='active' AND origin.deleted_at IS NULL))
+         AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.original_merchant_id=r.original_merchant_id
+             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+         ))
        JOIN products receiving ON receiving.id=r.receiving_product_id
          AND receiving.owner_id=r.receiving_merchant_id
          AND receiving.canonical_product_id=r.canonical_product_id
          AND receiving.status='active' AND receiving.deleted_at IS NULL
-       WHERE r.id='route-3' AND r.route_status IN ('restock_notified','listing_hidden')
+       WHERE r.id IN ('route-1','route-2','route-3') AND r.route_status IN ('restock_notified','listing_hidden')
          AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
            WHERE episode.merchant_id=r.original_merchant_id
              AND episode.canonical_product_id=r.canonical_product_id
@@ -1371,8 +1379,10 @@ test("public route options keep earlier alternatives after the third route hides
            WHERE inventory.owner_id=r.original_merchant_id
              AND inventory.canonical_product_id=r.canonical_product_id
              AND inventory.deleted_at IS NULL)=0`,
-    ).get<{ route_id: string }>();
-    expect(terminalJourneySeed).toEqual({ route_id: "route-3" });
+    ).all<{ route_id: string }>();
+    expect(terminalJourneySeed.map((row) => row.route_id).sort()).toEqual([
+      "route-1", "route-2", "route-3",
+    ]);
   } finally {
     db.close();
   }
