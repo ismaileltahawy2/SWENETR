@@ -326,7 +326,7 @@ export async function readAgentTaskReconciliationEvidence(
     const effect = item.row;
     const attempts = Array.from(item.attempts.values());
     const verifications = Array.from(item.verifications.values());
-    let assessment: EffectAssessment = "unknown";
+    let assessment: EffectAssessment;
 
     if (item.invalid) {
       assessment = "partial_or_conflicting";
