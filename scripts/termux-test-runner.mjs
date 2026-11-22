@@ -8,7 +8,7 @@ import { mkdtempSync, existsSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { assertExactTermuxTargetSha, shouldProcessTermuxRunnerIssue } from "./termux-runner-claim.mjs";
+import { assertExactTermuxTargetSha, hasOwnerTermuxRunnerResult, shouldProcessTermuxRunnerIssue } from "./termux-runner-claim.mjs";
 
 const REPO = "ismaileltahawy2/SWENETR";
 const ORIGIN = "origin";
@@ -131,7 +131,14 @@ function runTask(job) {
 async function processIssue(issue) {
   const number = issue.number;
   const comments = issueComments(number);
-  if (!shouldProcessTermuxRunnerIssue(comments, REPO.split("/")[0])) return false;
+  const ownerLogin = REPO.split("/")[0];
+  if (hasOwnerTermuxRunnerResult(comments, ownerLogin)) {
+    // The result comment is the durable completion record. If the prior
+    // process stopped before closing the issue, finish that idempotent step.
+    closeIssue(number);
+    return false;
+  }
+  if (!shouldProcessTermuxRunnerIssue(comments, ownerLogin)) return false;
 
   const claim = `SWENETR_TERMUX_CLAIM: ${RUNNER_ID}\nClaimed by the authorized Termux runner. A task is now in progress.`;
   postComment(number, claim);
