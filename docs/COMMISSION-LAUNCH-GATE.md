@@ -85,3 +85,9 @@ A further bounded inspection covered `commission.functions.ts`, `referral-settle
 - This is CI verification of the code on the stated PR head, not a production launch or a Worker deployment. The protected setting remains unset/false by default; no real order, commission snapshot, reserve, reward, or payout was created.
 - The detailed per-test CircleCI log is not currently available through the connected GitHub interface. Therefore this checkpoint records the successful configured suite, but does not claim a separately inspected per-test transcript.
 - **Documentation-head reconciliation:** the intermediate documentation-only head `b9f9826fba6c6bfa9e5c878cd2aa1c353ebdcfa2` reported CircleCI failure; the following documentation-only head `d300f1b62e217014d484c632e4b8680c67b7c48b` reports CircleCI success: https://app.circleci.com/workflow/074fb6b7-2c4b-434c-9fe2-f37b359e497c/job/a1489d4d-cf37-42af-baeb-7f0890371278. The exact cause of the intermediate failure remains unknown because its log was inaccessible. No source/test files changed between the successful source/test checkpoint and these documentation-only commits.
+
+## Latest documentation-head status — 2026-11-22
+
+- Current PR #97 head `f9d325631c9f8876fd93d59654ff83184135a3bf` reports CircleCI `ci/circleci: verify = failure`; the exact failed-job log is inaccessible, so the cause remains unknown.
+- Compared with the green source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`, the only changed file is this document. Compared with the preceding docs-only green head `d300f1b62e217014d484c632e4b8680c67b7c48b`, the only delta is two documentation-line edits.
+- This status does not change the independently green source/test checkpoint, but the current exact PR head is not considered green until its own verify job succeeds.
