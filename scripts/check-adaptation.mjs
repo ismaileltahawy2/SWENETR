@@ -46,11 +46,10 @@ const DOMAIN_API_FILES = [
   "owner-policy.functions.ts",
   "tahawy.functions.ts",
 ];
-const commerceApi = [
-  ...DOMAIN_API_FILES.map((file) => read(`src/lib/api/${file}`)),
-  read("src/lib/server/identity-context.server.ts"),
-  read("src/lib/server/request-security.server.ts"),
-].join("\n");
+const commerceApi = DOMAIN_API_FILES
+  .map((file) => read(`src/lib/api/${file}`))
+  .join("\n");
+const requestSecurity = read("src/lib/server/request-security.server.ts");
 const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
@@ -573,10 +572,10 @@ if (!publicMessageHandler.includes("const ip = requestIp();") ||
     !publicMessageHandler.includes("incrementRateLimit(requireDb(), rateKey) > 5")) {
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
-if (!commerceApi.includes("incrementRateLimit")) {
+if (!requestSecurity.includes("export async function incrementRateLimit")) {
   failures.push("src/lib/server/request-security.server.ts is missing: shared rate-limit helper");
 }
-if (!commerceApi.includes("function requestIp(): string | null") || commerceApi.includes('"unknown-ip"')) {
+if (!requestSecurity.includes("export function requestIp(): string | null") || requestSecurity.includes('"unknown-ip"')) {
   failures.push("src/lib/server/request-security.server.ts must not use a shared fallback IP rate-limit bucket");
 }
 if ((commerceApi.match(/if \(!ip\) return \{ ok: false as const/g) ?? []).length < 4) {
