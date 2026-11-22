@@ -83,7 +83,7 @@ describe("ordered D1 commerce migrations", () => {
       "../src/lib/api/order-acceptance.functions.ts",
       "../src/lib/api/order-cancellation.functions.ts",
       "../src/lib/api/order-fulfillment.functions.ts",
-    ].map((path) => readFileSync(join(import.meta.dir, path), "utf8")).join("\\n");
+    ].map((path) => readFileSync(join(import.meta.dir, path), "utf8")).join("");
 
     expect(source).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
     for (const guard of ["acceptance_guard", "cancellation_guard", "fulfillment_guard"]) {
