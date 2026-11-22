@@ -26,7 +26,7 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
        JOIN products origin ON origin.id=r.original_product_id
         AND origin.owner_id=r.original_merchant_id
         AND origin.canonical_product_id=r.canonical_product_id
-        AND origin.status='active' AND origin.deleted_at IS NULL
+        AND ((r.route_status='listing_hidden' AND r.attempt_no=3) OR (origin.status='active' AND origin.deleted_at IS NULL))
        JOIN users original_owner
          ON original_owner.id=r.original_merchant_id
         AND original_owner.role='merchant'
@@ -412,7 +412,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN products origin ON origin.id=r.original_product_id
            AND origin.owner_id=r.original_merchant_id
            AND origin.canonical_product_id=r.canonical_product_id
-           AND origin.status='active' AND origin.deleted_at IS NULL
+           AND ((r.route_status='listing_hidden' AND r.attempt_no=3) OR (origin.status='active' AND origin.deleted_at IS NULL))
          JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
            AND initial_receiving.owner_id=r.receiving_merchant_id
            AND initial_receiving.canonical_product_id=r.canonical_product_id
@@ -543,7 +543,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          FROM stockout_referral_routes r
          JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved'
          JOIN products origin ON origin.id=r.original_product_id AND origin.owner_id=r.original_merchant_id
-           AND origin.status='active' AND origin.deleted_at IS NULL
+           AND ((r.route_status='listing_hidden' AND r.attempt_no=3) OR (origin.status='active' AND origin.deleted_at IS NULL))
            AND origin.canonical_product_id=r.canonical_product_id
            AND (r.route_status='listing_hidden' OR origin.stock=0)
            AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
