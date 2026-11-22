@@ -25,7 +25,7 @@ The final customer destination remains required to be active, not deleted, and i
 ## Verification and boundaries
 
 - Exact final code/test head: `04f1d73846c219877514fbb9beaf4a0599473f67` (append-preflight correction: `3f1083aedf8598ecfedd5304e3db18470a7d123e`).
-- CircleCI `ci/circleci: verify`: **success** for final code/test head `c8d23252ef8d4bda429c53d02278980b1ea30ad4`.
+- CircleCI `ci/circleci: verify`: **success** for final code/test head `04f1d73846c219877514fbb9beaf4a0599473f67`.
 - No migration, commission rate, referral percentage, eligibility threshold, three-route cap, ledger, order, or production data was changed.
 - No merge, deployment, public release, or production D1 operation was performed.
 - Live Worker/D1 and browser end-to-end behavior remain unverified; this checkpoint records repository CI and isolated Bun SQLite regression coverage only.
