@@ -48,7 +48,7 @@ describe("provider-neutral FX product display contract", () => {
 
 
   test("never invokes any currently blocked candidate adapter", async () => {
-    for (const sourceId of Object.keys(FX_DISPLAY_SOURCE_POLICIES) as Array<keyof typeof FX_DISPLAY_SOURCE_POLICIES>) {
+    for (const sourceId of (Object.keys(FX_DISPLAY_SOURCE_POLICIES) as Array<keyof typeof FX_DISPLAY_SOURCE_POLICIES>).filter((id) => FX_DISPLAY_SOURCE_POLICIES[id].status === "blocked")) {
       let calls = 0;
       const adapter: FxDisplayProviderAdapter = {
         sourceId,
@@ -77,7 +77,7 @@ describe("provider-neutral FX product display contract", () => {
 
   test("keeps the commercial rights gate ahead of all quote validation", async () => {
     const adapter: FxDisplayProviderAdapter = {
-      sourceId: "cbe_official_page",
+      sourceId: "frankfurter_blended_egp",
       async fetchQuote() {
         return {
           dataClass: "market_daily" as const,
