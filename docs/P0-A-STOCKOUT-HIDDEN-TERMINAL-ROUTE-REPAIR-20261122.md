@@ -13,18 +13,18 @@ On branch `fix/stockout-hidden-terminal-route-journey`, `src/lib/api/route.funct
 - Public route-option discovery, including prior alternatives and recursive intermediate nodes.
 - Customer journey path resolution, including the initial receiving product and recursive hops.
 - Atomic journey-hop persistence.
-- Appending a route hop after an intermediate product has been hidden.
+- Appending a route hop after an intermediate product has been hidden, including the server preflight that runs before its atomic SQL batch.
 
 The final customer destination remains required to be active, not deleted, and in stock. Existing open-episode, aggregate-zero-stock, canonical identity, fulfilled-sales, route-status, notification, and hop-count checks remain in place.
 
 ## Regression coverage
 
 - `tests/stockout-referral-routes-migration.test.ts`: confirms all three route alternatives remain discoverable after attempt three hides the origin and checks journey seed eligibility for all three.
-- `tests/stockout-hidden-intermediate-route.test.ts`: focused Bun SQLite regressions confirm (1) a two-hop route can traverse a paused/deleted intermediate product only after its third route reaches `listing_hidden`, and (2) earlier alternatives become valid journey starting edges only after the same terminal state exists.
+- `tests/stockout-hidden-intermediate-route.test.ts`: focused Bun SQLite regressions confirm (1) a two-hop route can traverse a paused/deleted intermediate product only after its third route reaches `listing_hidden`, (2) earlier alternatives become valid journey starting edges only after the same terminal state exists, and (3) the append preflight admits a hidden source only when that terminal route exists.
 
 ## Verification and boundaries
 
-- Exact final code/test head: `c8d23252ef8d4bda429c53d02278980b1ea30ad4` (source guard correction: `cf9dd90750adc78395a2fad1affe73afd969037e`).
+- Exact final code/test head: `04f1d73846c219877514fbb9beaf4a0599473f67` (append-preflight correction: `3f1083aedf8598ecfedd5304e3db18470a7d123e`).
 - CircleCI `ci/circleci: verify`: **success** for final code/test head `c8d23252ef8d4bda429c53d02278980b1ea30ad4`.
 - No migration, commission rate, referral percentage, eligibility threshold, three-route cap, ledger, order, or production data was changed.
 - No merge, deployment, public release, or production D1 operation was performed.
