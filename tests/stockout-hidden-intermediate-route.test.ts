@@ -165,6 +165,72 @@ function findTwoHopPath(db: Database) {
   `).get<{ terminal_route_id: string; hop_count: number }>();
 }
 
+test("hidden terminal state keeps earlier alternatives eligible as journey starts", () => {
+  const db = createDatabase();
+  try {
+    expect(db.query(
+      `SELECT r.id AS route_id
+       FROM stockout_referral_routes r
+       JOIN products origin ON origin.id=r.original_product_id
+         AND origin.owner_id=r.original_merchant_id
+         AND origin.canonical_product_id=r.canonical_product_id
+         AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.original_merchant_id=r.original_merchant_id
+             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+         ))
+       WHERE r.id IN ('origin-to-intermediate')
+         AND (r.route_status='listing_hidden'
+           OR (origin.owner_id=r.original_merchant_id AND origin.status='active'
+             AND origin.deleted_at IS NULL AND origin.stock=0)
+           OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=r.original_product_id
+               AND terminal.original_merchant_id=r.original_merchant_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))`,
+    ).all()).toEqual([]);
+
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='intermediate-route-3'",
+    ).run();
+
+    expect(db.query(
+      `SELECT r.id AS route_id
+       FROM stockout_referral_routes r
+       JOIN products origin ON origin.id=r.original_product_id
+         AND origin.owner_id=r.original_merchant_id
+         AND origin.canonical_product_id=r.canonical_product_id
+         AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.original_merchant_id=r.original_merchant_id
+             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+         ))
+       WHERE r.id IN ('origin-to-intermediate','intermediate-route-1','intermediate-route-2','intermediate-route-3')
+         AND (r.route_status='listing_hidden'
+           OR (origin.owner_id=r.original_merchant_id AND origin.status='active'
+             AND origin.deleted_at IS NULL AND origin.stock=0)
+           OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=r.original_product_id
+               AND terminal.original_merchant_id=r.original_merchant_id
+               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
+           ))
+       ORDER BY r.id`,
+    ).all<{route_id:string}>()).toEqual([
+      {route_id:"intermediate-route-1"},
+      {route_id:"intermediate-route-2"},
+      {route_id:"intermediate-route-3"},
+      {route_id:"origin-to-intermediate"},
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+
 test("a third hidden route keeps a paused intermediate merchant traversable", () => {
   const db = createDatabase();
   try {
