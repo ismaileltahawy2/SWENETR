@@ -4003,6 +4003,23 @@ INSERT INTO orders (
   if (!hiddenIntermediateState.includes("listing_hidden|3|paused|1|0")) {
     throw new Error("B was not durably hidden by its third route before the intermediate-journey regression: " + hiddenIntermediateState);
   }
+  const hiddenAppendWithoutReceiverStock = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: hiddenAppendJourneyId,
+    predecessorHopId: hiddenAppendPredecessorId,
+    routeId: downstreamRouteId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000074",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (hiddenAppendWithoutReceiverStock.response.status >= 500 || hiddenAppendWithoutReceiverStock.okValue?.s !== 3) {
+    throw new Error("Hidden intermediate B appended a downstream edge while final receiver C had no available stock: "
+      + hiddenAppendWithoutReceiverStock.body.slice(0, 900));
+  }
+  const hiddenAppendWithoutStockState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE append_idempotency_key='stockout-journey-hop:10000000-0000-4000-8000-000000000074')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
+  if (!hiddenAppendWithoutStockState.includes("1|0|0")) {
+    throw new Error("Rejected hidden-intermediate append with unavailable final stock left partial hop/order-intent state: "
+      + hiddenAppendWithoutStockState);
+  }
+
   const hiddenIntermediateFinalRestock = await postServerFunction(restockMerchantProductId, {
     productId: "rpc-product-stockout-receiver-c",
     quantity: 5,
