@@ -606,7 +606,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
         'EGP', 'fractional_settlement_remainder',
         'budget-surplus-tahawy:association-allocation:association-floor-remainder-retry'
       )
-    ).toThrow();
+    `).run()).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation' AND component_key='association' AND reason='fractional_settlement_remainder'").get())
       .toEqual({ count: 1 });
   });
