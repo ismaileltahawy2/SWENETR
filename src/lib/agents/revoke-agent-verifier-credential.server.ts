@@ -104,6 +104,8 @@ export async function revokeAgentVerifierCredential(
           nowEpochSeconds: now,
         });
       } catch (error) {
+        // ErrorOptions.cause preserves the original cleanup failure for server-side diagnostics.
+        // eslint-disable-next-line preserve-caught-error
         throw new Error(
           "Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed; reference: " +
           row.credential_reference,
