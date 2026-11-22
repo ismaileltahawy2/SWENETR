@@ -90,7 +90,8 @@ function createDatabase() {
       stock INTEGER NOT NULL DEFAULT 0, deleted_at TEXT
     );
     CREATE TABLE canonical_product_identities (
-      id TEXT PRIMARY KEY, verification_status TEXT NOT NULL
+      id TEXT PRIMARY KEY, brand TEXT, model TEXT, condition TEXT, canonical_key TEXT,
+      verification_status TEXT NOT NULL, verified_at TEXT
     );
     CREATE TABLE stockout_referral_routes (
       id TEXT PRIMARY KEY, original_product_id TEXT, original_merchant_id TEXT,
@@ -954,6 +955,11 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     `).run();
     sqlite.query("INSERT INTO canonical_product_identities(id,verification_status) VALUES ('canonical-product','verified')").run();
     sqlite.query("INSERT INTO products(id,owner_id,canonical_product_id) VALUES ('product-origin','merchant-b','canonical-product'),('product-middle','merchant-c','canonical-product'),('product-executor','merchant-a','canonical-product')").run();
+    sqlite.query(`
+      INSERT INTO merchant_product_stockout_episodes(id,merchant_id,canonical_product_id,episode_number,status,opening_reason)
+      VALUES ('episode-b','merchant-b','canonical-product',1,'open','stock_depletion'),
+             ('episode-c','merchant-c','canonical-product',1,'open','stock_depletion')
+    `).run();
     sqlite.query(`
       INSERT INTO stockout_referral_routes(
         id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
