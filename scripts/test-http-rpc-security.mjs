@@ -1472,6 +1472,50 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!notificationFailureState.includes("2|0|4")) throw new Error("Receiver-notification failure did not roll back the route and both notification writes: " + notificationFailureState);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_stockout_receiver_notification;"]);
 
+  // Production Worker regression: a merchant whose third route hides its listing
+  // must remain traversable as an intermediate node in an earlier A -> B -> C path.
+  const hiddenIntermediateRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-receiver",
+    receivingProductId: thirdAttemptReceiver,
+    idempotencyKey: "10000000-0000-4000-8000-000000000066",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (hiddenIntermediateRoute.response.status >= 500
+    || !(hiddenIntermediateRoute.okValue?.t === 2 && hiddenIntermediateRoute.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant B could not commit its third route and terminal hidden state: "
+      + hiddenIntermediateRoute.body.slice(0, 1000));
+  }
+  const hiddenIntermediateRouteIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000066';"]);
+  const hiddenIntermediateRouteId = hiddenIntermediateRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!hiddenIntermediateRouteId) throw new Error("Could not recover B's third hidden-terminal route ID: " + hiddenIntermediateRouteIdOutput);
+  const hiddenIntermediateState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.route_status||'|'||r.attempt_no||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.id='" + hiddenIntermediateRouteId + "';"]);
+  if (!hiddenIntermediateState.includes("listing_hidden|3|paused|1|0")) {
+    throw new Error("B was not durably hidden by its third route before the intermediate-journey regression: " + hiddenIntermediateState);
+  }
+  const hiddenIntermediateJourneyKey = "10000000-0000-4000-8000-000000000067";
+  const hiddenIntermediateJourney = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: hiddenIntermediateJourneyKey,
+  });
+  if (hiddenIntermediateJourney.response.status >= 500
+    || !(hiddenIntermediateJourney.okValue?.t === 2 && hiddenIntermediateJourney.okValue?.s === 2)) {
+    throw new Error("Worker could not resolve A -> hidden B -> active C after B's third route: "
+      + hiddenIntermediateJourney.body.slice(0, 1200));
+  }
+  const hiddenIntermediateJourneyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + hiddenIntermediateJourneyKey + "';"]);
+  const hiddenIntermediateJourneyId = hiddenIntermediateJourneyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!hiddenIntermediateJourneyId) throw new Error("Could not recover the hidden-intermediate journey ID: " + hiddenIntermediateJourneyIdOutput);
+  const hiddenIntermediateJourneyEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id='" + hiddenIntermediateJourneyId + "' AND h.hop_index=1 AND h.route_id='" + persistedRouteId + "' AND h.receiving_product_id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id='" + hiddenIntermediateJourneyId + "' AND h.hop_index=2 AND h.route_id='" + downstreamRouteId + "' AND h.original_product_id='rpc-product-stockout-receiver' AND h.receiving_product_id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN stockout_referral_routes r ON r.id=h.route_id WHERE h.journey_id='" + hiddenIntermediateJourneyId + "' AND h.hop_index=2 AND h.route_status_snapshot=r.route_status)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "' AND status='resolved' AND order_id IS NULL);"]);
+  if (!hiddenIntermediateJourneyEvidence.includes("2|1|2|1|1|1|1")) {
+    throw new Error("Production Worker did not persist the complete immutable A -> hidden B -> active C two-hop journey: "
+      + hiddenIntermediateJourneyEvidence);
+  }
+  console.log("[http-rpc-security] third-route hidden intermediate B remained traversable in the actual Worker/D1 journey resolver; exact two-hop A -> B -> C evidence persisted while final C stayed active and in stock.");
+
   const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
   const publicRouteOptions = await getServerFunction(publicRouteOptionsId);
   if (publicRouteOptions.response.status >= 500 || !publicRouteOptions.body.includes(persistedRouteId)
