@@ -46,5 +46,5 @@ test("legacy V2 materialization refuses V3-enrolled allocations before building 
   expect(enrollmentRead).toBeGreaterThanOrEqual(0);
   expect(v3Guard).toBeGreaterThan(enrollmentRead);
   expect(legacyWriter).toBeGreaterThan(v3Guard);
-  expect(legacy.slice(v3Guard, legacyWriter)).toContain("v3_enrollment_ambiguous");
+  expect(legacy.slice(enrollmentRead, v3Guard)).toContain("v3_enrollment_ambiguous");
 });
