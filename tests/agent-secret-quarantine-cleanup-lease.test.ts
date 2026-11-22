@@ -664,9 +664,9 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
                 idempotencyKey: key, nowEpochSeconds: now,
               });
 
-        const first = retry(firstStore, 1000, `${family}-overlap-first-0001`);
+        const first = retry(firstStore, 1000, `${family}-overlap-first-${completionOrder}-0001`);
         await firstGate.started;
-        const second = retry(secondStore, 1121, `${family}-overlap-second-0001`);
+        const second = retry(secondStore, 1121, `${family}-overlap-second-${completionOrder}-0001`);
         await secondGate.started;
         expect(deleteCount).toBe(2);
 
@@ -939,6 +939,10 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
 
   test("rejects quarantine batches whose D1 result is not explicitly successful", async () => {
     const adapter = {
+      prepare() {
+        const statement = { bind() { return statement; } };
+        return statement;
+      },
       async batch() {
         return [
           { success: false, meta: { changes: 1 } },
