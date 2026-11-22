@@ -32,7 +32,7 @@ for (const sourcePath of collectSourceFiles(join(root, "src"))) {
 }
 
 const legacyFacadeReference = /commerce\.functions(?:\.[cm]?[jt]sx?)?/;
-for (const directory of ["tests", "scripts"]) {
+for (const directory of ["tests", "scripts", "packages"]) {
   for (const sourcePath of collectSourceFiles(join(root, directory))) {
     if (sourcePath === join(root, "scripts/check-adaptation.mjs")) continue;
     if (legacyFacadeReference.test(readFileSync(sourcePath, "utf8"))) {
