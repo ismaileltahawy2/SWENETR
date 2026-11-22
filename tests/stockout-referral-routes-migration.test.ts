@@ -1881,15 +1881,48 @@ test("full referral reserve can be atomically reclassified to exact held reward 
     ).get();
     expect(treeRewardAggregateBeforeInsert).toEqual({ aggregate_minor: 100 });
 
-    db.query(
-      `INSERT INTO referral_tree_rewards
-        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
-         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
-       VALUES ('tree-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-a','merchant-b',0,50,'EGP',
-         'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
-         '{"source":"verified-test-fixture"}')`,
-    ).run();
+    try {
+      db.query(
+        `INSERT INTO referral_tree_rewards
+          (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+           amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
+         VALUES ('tree-reward-reclass-success','allocation-reserve-reclass-success',
+           'order-reserve-reclass-success','merchant-a','merchant-b',0,50,'EGP',
+           'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
+           '{"source":"verified-test-fixture"}')`,
+      ).run();
+    } catch (error) {
+      const diagnosticSnapshot = {
+        originalError: error instanceof Error ? error.message : String(error),
+        installedTrigger: db.query(
+          "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_aggregate_share_cap_insert'",
+        ).get(),
+        reserveBalances: db.query(
+          "SELECT reserve_id,allocation_id,gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY reserve_id",
+        ).all(),
+        reclassifications: db.query(
+          `SELECT id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency
+           FROM commission_reserve_reclassifications
+           WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id`,
+        ).all(),
+        treeRewards: db.query(
+          "SELECT id,amount_minor,currency FROM referral_tree_rewards WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id",
+        ).all(),
+        transactionRewards: db.query(
+          "SELECT id,amount_minor,currency FROM transaction_referral_rewards WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id",
+        ).all(),
+        referralSurplus: db.query(
+          "SELECT id,amount_minor,currency FROM budget_surplus_entries WHERE allocation_id='allocation-reserve-reclass-success' AND bucket_key='referral' ORDER BY id",
+        ).all(),
+        allocationShare: db.query(
+          "SELECT referral_share_minor FROM commission_allocations WHERE id='allocation-reserve-reclass-success'",
+        ).get(),
+      };
+      throw new Error(
+        `Referral tree reward insert failed with SQLite state snapshot: ${JSON.stringify(diagnosticSnapshot)}`,
+        { cause: error },
+      );
+    }
     db.query(
       `INSERT INTO transaction_referral_rewards
         (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
