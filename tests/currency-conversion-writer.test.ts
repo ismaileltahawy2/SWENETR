@@ -72,6 +72,20 @@ const historicalRequest = {
 
 function insertHistoricalConversion(sqlite: Database) {
   sqlite.query(`
+    INSERT INTO exchange_rate_snapshots
+      (id,source_currency,target_currency,rate_scaled,rate_scale,rate_source,effective_at,captured_at)
+    VALUES (?,?,?,?,?,?,?,?)
+  `).run(
+    "fx-writer-usd-egp",
+    "USD",
+    "EGP",
+    5_000_000_000,
+    100_000_000,
+    "test-fixture",
+    "2026-11-22T00:00:00.000Z",
+    "2026-11-22T00:00:00.000Z",
+  );
+  sqlite.query(`
     INSERT INTO currency_conversions
       (id, rate_snapshot_id, purpose, reference_type, reference_id,
        source_amount_minor, source_currency, target_amount_minor, target_currency,
