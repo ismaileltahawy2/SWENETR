@@ -30,6 +30,12 @@ The final customer destination remains required to be active, not deleted, and i
 - No merge, deployment, public release, or production D1 operation was performed.
 - Live Worker/D1 and browser end-to-end behavior remain unverified; this checkpoint records repository CI and isolated Bun SQLite regression coverage only.
 
-## Follow-up
+## Counter boundaries retained
 
-Continue with the stockout route-cap scope audit. Current migrations count attempts against `original_product_id`; the route rows are not keyed to `stockout_episode_id`. Do not change whether the three-attempt cap resets after restock until the intended reset scope is explicitly resolved.
+The three relevant counters remain separate and unchanged:
+
+- `attempt_no` is a per-origin-product route-edge counter (`UNIQUE(original_product_id, attempt_no)`, attempts 1–3); it is not an entitlement counter and is not reset by the stockout-episode table.
+- Customer journey length is separately capped at four total hops (the initial edge plus up to three downstream edges).
+- Horizontal commission entitlement is separately counted per merchant + canonical product + stockout episode; verified restock closes that episode and a later episode receives a fresh three-entitlement allowance.
+
+Preserve these independent scopes in future changes. Do not reinterpret route `attempt_no` as journey `hop_index` or as the per-episode commission entitlement sequence.
