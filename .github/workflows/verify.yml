@@ -1,9 +1,9 @@
-# CI smoke check: this workflow is intentionally stored as .yml (a supported GitHub Actions extension).
+# CI verification for the SWENETR source and full regression suite.
 name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency, fix/commission-reserve-terminal-states]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency, fix/commission-reserve-terminal-states, fix/termux-verification-defects-20261122]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -14,28 +14,52 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: swenetr-verify-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.4"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check UI contract
         run: bun run check:ui
       - name: Check SWENETR adaptation contract
         run: bun run check:adapted
+      - name: Lint
+        run: bun run lint
       - name: Typecheck
         run: bun run typecheck
-      - name: Run automated tests
+      - name: Run complete automated test suite
         run: bun run test
+      - name: Local D1 migration smoke test
+        run: bun run test:d1:local
+      - name: Interrupted D1 migration rollback rehearsal
+        run: bun run test:d1:interrupted
+      - name: D1 backup and restore rehearsal
+        run: bun run test:d1:backup-restore
       - name: Build Cloudflare Worker bundle
-        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.head_ref == 'fix/fulfillment-ledger-invariant' || github.head_ref == 'fix/commission-order-ledger-consistency' || github.head_ref == 'fix/commission-reserve-terminal-states' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-ledger-invariant' || github.ref_name == 'fix/commission-order-ledger-consistency' || github.ref_name == 'fix/commission-reserve-terminal-states'
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.head_ref == 'fix/fulfillment-ledger-invariant' || github.head_ref == 'fix/commission-order-ledger-consistency' || github.head_ref == 'fix/commission-reserve-terminal-states' || github.head_ref == 'fix/termux-verification-defects-20261122' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-ledger-invariant' || github.ref_name == 'fix/commission-order-ledger-consistency' || github.ref_name == 'fix/commission-reserve-terminal-states' || github.ref_name == 'fix/termux-verification-defects-20261122'
         run: bun run build:cloudflare
-      - name: Build existing production bundle
+      - name: Verify server function transport
+        if: github.head_ref == 'fix/termux-verification-defects-20261122' || github.ref_name == 'fix/termux-verification-defects-20261122'
+        run: bun run check:server-transport
+      - name: Verify currency precision runtime
+        if: github.head_ref == 'fix/termux-verification-defects-20261122' || github.ref_name == 'fix/termux-verification-defects-20261122'
+        run: bun run test:currency-precision-runtime
+      - name: Verify HTTP and RPC security
+        if: github.head_ref == 'fix/termux-verification-defects-20261122' || github.ref_name == 'fix/termux-verification-defects-20261122'
+        run: bun run test:http-rpc-security
+      - name: Build production bundle
         run: bun run build
