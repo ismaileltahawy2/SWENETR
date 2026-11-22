@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { assertExactTermuxTargetSha, shouldProcessTermuxRunnerIssue } from "../scripts/termux-runner-claim.mjs";
+import { assertExactTermuxTargetSha, hasOwnerTermuxRunnerResult, shouldProcessTermuxRunnerIssue } from "../scripts/termux-runner-claim.mjs";
 
 const owner = "ismaileltahawy2";
 const claim = {
@@ -73,4 +73,32 @@ test("a forged result comment from a non-owner cannot suppress a pending job", (
     user: { login: "untrusted-user" },
   };
   expect(shouldProcessTermuxRunnerIssue([forgedResult], owner)).toBe(true);
+});
+
+test("a durable owner-authored result is recognized for idempotent issue closure", () => {
+  const result = {
+    body: "SWENETR_TERMUX_RESULT: runner-a\\nExit code: 0",
+    created_at: "2026-11-22T10:30:00.000Z",
+    user: { login: owner },
+  };
+  expect(hasOwnerTermuxRunnerResult([result], owner)).toBe(true);
+});
+
+test("a forged result from a non-owner cannot trigger task closure", () => {
+  const forgedResult = {
+    body: "SWENETR_TERMUX_RESULT: attacker",
+    created_at: "2026-11-22T10:30:00.000Z",
+    user: { login: "untrusted-user" },
+  };
+  expect(hasOwnerTermuxRunnerResult([forgedResult], owner)).toBe(false);
+});
+
+test("an interrupted close after result publication remains terminal and is eligible for close recovery", () => {
+  const result = {
+    body: "SWENETR_TERMUX_RESULT: runner-a\\nExit code: 1",
+    created_at: "2026-11-22T10:30:00.000Z",
+    user: { login: owner },
+  };
+  expect(hasOwnerTermuxRunnerResult([claim, result], owner)).toBe(true);
+  expect(shouldProcessTermuxRunnerIssue([claim, result], owner)).toBe(false);
 });
