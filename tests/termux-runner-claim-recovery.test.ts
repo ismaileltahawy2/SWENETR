@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { shouldProcessTermuxRunnerIssue } from "../scripts/termux-runner-claim.mjs";
+import { assertExactTermuxTargetSha, shouldProcessTermuxRunnerIssue } from "../scripts/termux-runner-claim.mjs";
 
 const owner = "ismaileltahawy2";
 const claim = {
@@ -48,4 +48,15 @@ test("a completed result remains terminal even when a later retry marker exists"
 test("a recovery claim consumes the prior retry marker", () => {
   const recoveryClaim = { ...claim, body: "SWENETR_TERMUX_CLAIM: runner-b", created_at: "2026-11-22T10:11:00.000Z" };
   expect(shouldProcessTermuxRunnerIssue([claim, ownerRetry, recoveryClaim], owner)).toBe(false);
+});
+
+test("the exact requested remote SHA is accepted", () => {
+  const sha = "a".repeat(40);
+  expect(assertExactTermuxTargetSha(sha, sha)).toBe(true);
+});
+
+test("a changed remote branch SHA fails closed during recovery", () => {
+  const requested = "a".repeat(40);
+  const movedRemote = "b".repeat(40);
+  expect(() => assertExactTermuxTargetSha(requested, movedRemote)).toThrow("SHA mismatch");
 });
