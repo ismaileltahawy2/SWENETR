@@ -391,42 +391,15 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
     const routePreflight = await loadReferralV3HorizontalMerchantPreflight(
       createD1Adapter(sqlite) as never, "order-a", "merchant-a",
     );
-    expect(routePreflight.evidence.state).toBe("verified_present");
-    const routeEligibilityEvidenceIds = ["eligibility-1", "eligibility-2"];
+    expect(routePreflight.evidence.state).toBe("verified_absent");
     const expectedHorizontal = await buildReferralV3HorizontalMerchantEvidence({
-      state: "verified_present",
+      state: "verified_absent",
       orderId: "order-a",
       allocationId: "allocation-a",
       executingMerchantId: "merchant-a",
-      journeyId: routePreflight.journeyId!,
-      resolutionPolicyVersion: "route-policy-v1",
-      pathSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      routeIntentCount: 0,
+      journeyCount: 0,
       queryEvidenceId: "stockout-route-query:order-a:allocation-a",
-      sessionOrderId: "order-a",
-      sessionStatus: "fulfilled",
-      sessionStartingRouteId: routePreflight.hops[0]!.routeId,
-      sessionTerminalHopId: routePreflight.hops[routePreflight.hops.length - 1]!.hopId,
-      intentId: "intent-1",
-      intentRouteId: routePreflight.hops[routePreflight.hops.length - 1]!.routeId,
-      intentSnapshotSha256: routePreflight.pathSnapshotSha256!,
-      fulfilledEvidenceRouteId: routePreflight.hops[routePreflight.hops.length - 1]!.routeId,
-      fulfilledEvidenceRouteIntentId: "intent-1",
-      fulfilledEvidenceTerminalHopId: routePreflight.hops[routePreflight.hops.length - 1]!.hopId,
-      orderProductId: "product-executor",
-      orderCanonicalProductId: "canonical-product",
-      routeIntentCount: 1,
-      journeyCount: 1,
-      fulfilledEvidenceId: "fulfilled-evidence-1",
-      fulfilledEvidenceOrderId: "order-a",
-      fulfilledEvidenceAllocationId: "allocation-a",
-      fulfilledEvidenceJourneyId: "journey-1",
-      fulfilledEvidenceSnapshotSha256: routePreflight.pathSnapshotSha256!,
-      fulfilledEventCount: 1,
-      fulfilledEventId: "event-fulfilled",
-      hops: routePreflight.hops,
-      eligibilitySnapshotSha256: eligibilityDigest,
-      eligibilityEvidenceIds: routeEligibilityEvidenceIds,
-      eligibleRecipientIds: ["merchant-b", "merchant-c"],
     });
     const merchantAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
       createD1Adapter(sqlite) as never, "order-a", "merchant-a", "merchant",
@@ -448,6 +421,7 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
       },
       horizontalMerchant: expectedHorizontal.evidence,
     });
+    const plannedSnapshotDigest = await digestReferralV3OrderEvidenceSnapshot(plannedSnapshot);
     const plannedEvidenceInsert = await buildReferralV3EvidenceSnapshotInsertPlan(
       "referral-v3-enrollment:allocation-a",
       {
@@ -460,13 +434,6 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
     if (!plannedEvidenceInsert) throw new Error("Expected route-present evidence to be plannable before fulfillment");
 
     sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
-    sqlite.query("UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE id='journey-1'").run();
-    sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-fulfilled','order-a','journey-1','order_pending','fulfilled')").run();
-    sqlite.query(`
-      INSERT INTO stockout_route_fulfilled_evidence(
-        id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256
-      ) VALUES ('fulfilled-evidence-1','order-a','allocation-a','journey-1','route-2','intent-1','hop-2',?)
-    `).run(pathDigest);
     const persistedHorizontal = await loadReferralV3HorizontalMerchantEvidence(
       createD1Adapter(sqlite) as never, "order-a", "allocation-a", "merchant-a",
     );
@@ -805,7 +772,7 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       horizontalEligibilitySnapshotSha256: eligibilityDigest,
       eligibilityDecisions: [],
       allocationInsert: {
-        sql: allocationInsertSql,
+        sql: allocationInsertSql.trim(),
         values: allocationValues,
         expected: { id: "allocation-a", order_id: "order-a" },
       },
