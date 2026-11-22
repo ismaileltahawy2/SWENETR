@@ -88,6 +88,5 @@ A further bounded inspection covered `commission.functions.ts`, `referral-settle
 
 ## Latest documentation-head status — 2026-11-22
 
-- Current PR #97 head `f9d325631c9f8876fd93d59654ff83184135a3bf` reports CircleCI `ci/circleci: verify = failure`; the exact failed-job log is inaccessible, so the cause remains unknown.
-- Compared with the green source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`, the only changed file is this document. Compared with the preceding docs-only green head `d300f1b62e217014d484c632e4b8680c67b7c48b`, the only delta is two documentation-line edits.
-- This status does not change the independently green source/test checkpoint, but the current exact PR head is not considered green until its own verify job succeeds.
+- PR #97 documentation-only heads `f9d325631c9f8876fd93d59654ff83184135a3bf` and `6a712872e763d767d03e3cd82b7c4ef1ee8a0773` both reported CircleCI verify failure; exact logs were inaccessible, so the cause is unknown.
+- The source/test checkpoint `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3` remains the last confirmed green source/test tree before the later targeted full-suite fixture corrections. The docs-only failures do not prove those source/test changes failed.
