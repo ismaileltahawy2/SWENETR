@@ -7945,3 +7945,15 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] This green result verifies the repository's configured CI for the documentation-only inspection checkpoint. It does not validate a combined PR #83 tree, because no repair-branch source or test changes were integrated into this commit.
 - [!] GitHub Actions workflow-run lookup returned no PR-triggered runs for this commit; CircleCI is the applicable observed verification.
 - **Next safe action:** continue preparing a selective integration patch on a separate candidate branch only after the source/test dependency map is complete. Do not merge or rewrite either existing branch as part of preparation.
+
+## 2026-11-22 — PR #83 selective integration candidate (staged, not complete)
+
+- Created isolated branch `integration/pr83-selective-candidate-20261122` from the active implementation branch head; the two existing branches and draft PR #83 were not modified.
+- Ported the route-handler changes after comparing the complete source files: the candidate relaxes active/non-deleted checks only for a node carrying the exact owner's `attempt_no=3` + `listing_hidden` evidence. The final journey destination remains required to be active, non-deleted, and in stock.
+- Ported the migration regression file after confirming every line in the active-base version is present in the repair version; the repair version adds 32 distinct lines and removes none of the active-base content.
+- Added the new focused hidden-intermediate route regression file.
+- Ported the additive CircleCI allowlist entry and the P0-A route-repair evidence document.
+- **Not yet ported:** the hidden-intermediate Worker/RPC scenarios in `scripts/test-http-rpc-security.mjs`. The active-base script has newer Budget Surplus correction/rollback coverage that must remain intact; the repair script has the hidden journey, appended checkout, cancellation, and replay coverage. This file remains an explicit integration blocker; the candidate is not a complete reproduction of PR #83.
+- **Validation:** no CI result is claimed for this candidate yet. The existing Worker harness will run because the candidate is in the CircleCI allowlist, but until the hidden-route scenarios are ported it does not verify the new route path end-to-end. The focused Bun and migration tests still require the candidate CI result.
+- **Safety:** candidate-only branch; no change to either existing branch, no merge or PR retarget, no production D1, no migration execution against hosted data, no commission or ledger changes, no deployment or publication.
+- **Next:** reconcile the Worker/RPC script using a three-way comparison against merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9`, preserve both sets of scenarios, then run exact-head CircleCI before any integration recommendation.
