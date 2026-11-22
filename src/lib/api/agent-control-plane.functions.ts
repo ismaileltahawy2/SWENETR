@@ -1307,36 +1307,46 @@ export const listAgentVerifierSecretQuarantine = createServerFn({ method: "GET" 
   .handler(async () => {
     await requireConfiguredOwner();
     const result = await requireDatabase().prepare(
-      `SELECT credential_reference,verifier_id,verifier_version,credential_version,
+      `SELECT verifier_id,verifier_version,credential_version,
         reason_code,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds
        FROM agent_verifier_secret_quarantine
        WHERE status='pending'
        ORDER BY last_failure_epoch_seconds ASC LIMIT 100`,
     ).all<{
-      credential_reference:string; verifier_id:string; verifier_version:string;
-      credential_version:number; reason_code:string; cleanup_attempts:number;
+      verifier_id:string; verifier_version:string; credential_version:number;
+      reason_code:string; cleanup_attempts:number;
       first_failure_epoch_seconds:number; last_failure_epoch_seconds:number;
     }>();
     return { quarantinedSecrets: result.results ?? [] };
   });
 
 const retryVerifierSecretCleanupInput = z.object({
-  credentialReference: z.string().trim().min(1).max(300),
+  verifierId: z.string().trim().min(1).max(160),
+  verifierVersion: z.string().trim().min(1).max(80),
+  credentialVersion: z.number().int().positive(),
   idempotencyKey: z.string().trim().min(12).max(160),
 });
 
-/** Owner-only retry: deletes the secret without loading encryption keys, then audits recovery. */
+/** Owner-only retry resolves the secret locator server-side from its immutable credential identity. */
 export const retryAgentVerifierSecretQuarantineCleanup = createServerFn({ method: "POST" })
   .validator(retryVerifierSecretCleanupInput)
   .handler(async ({ data }) => {
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
+    const matches = await db.prepare(
+      `SELECT credential_reference FROM agent_verifier_secret_quarantine
+       WHERE verifier_id=? AND verifier_version=? AND credential_version=? AND status='pending'
+       LIMIT 2`,
+    ).bind(data.verifierId,data.verifierVersion,data.credentialVersion).all<{credential_reference:string}>();
+    if (!Array.isArray(matches.results) || matches.results.length !== 1) {
+      throw new Error("Verifier quarantine identity is missing or ambiguous.");
+    }
     return retryVerifierSecretCleanup(
       db,
       new D1AgentVerifierSecretEnvelopeDeleter(db),
       {
-        credentialReference: data.credentialReference,
+        credentialReference: matches.results[0].credential_reference,
         actorUserId,
         idempotencyKey: data.idempotencyKey,
       },
