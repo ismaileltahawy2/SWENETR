@@ -46,9 +46,11 @@ const DOMAIN_API_FILES = [
   "owner-policy.functions.ts",
   "tahawy.functions.ts",
 ];
-const commerceApi = DOMAIN_API_FILES
-  .map((file) => read(`src/lib/api/${file}`))
-  .join("\n");
+const commerceApi = [
+  ...DOMAIN_API_FILES.map((file) => read(`src/lib/api/${file}`)),
+  read("src/lib/server/identity-context.server.ts"),
+  read("src/lib/server/request-security.server.ts"),
+].join("\n");
 const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
@@ -554,10 +556,10 @@ if (!registrationStatements.includes('INSERT INTO users (id,full_name,email,pass
 }
 
 if (!commerceApi.includes('digestKey("order:" + ip)')) {
-  failures.push("src/lib/api/commerce.functions.ts is missing: public order rate limiting");
+  failures.push("src/lib/api/order.functions.ts is missing: public order rate limiting");
 }
 if (!commerceApi.includes('digestKey("public-message:" + ip)')) {
-  failures.push("src/lib/api/commerce.functions.ts is missing: public message rate limiting");
+  failures.push("src/lib/api/public-message.functions.ts is missing: public message rate limiting");
 }
 
 const publicMessageStart = commerceApi.indexOf("export const submitPublicMessage");
@@ -572,13 +574,13 @@ if (!publicMessageHandler.includes("const ip = requestIp();") ||
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
 if (!commerceApi.includes("incrementRateLimit")) {
-  failures.push("src/lib/api/commerce.functions.ts is missing: shared rate-limit helper");
+  failures.push("src/lib/server/request-security.server.ts is missing: shared rate-limit helper");
 }
 if (!commerceApi.includes("function requestIp(): string | null") || commerceApi.includes('"unknown-ip"')) {
-  failures.push("src/lib/api/commerce.functions.ts must not use a shared fallback IP rate-limit bucket");
+  failures.push("src/lib/server/request-security.server.ts must not use a shared fallback IP rate-limit bucket");
 }
 if ((commerceApi.match(/if \(!ip\) return \{ ok: false as const/g) ?? []).length < 4) {
-  failures.push("src/lib/api/commerce.functions.ts must fail closed when client IP is unavailable on rate-limited endpoints");
+  failures.push("Domain API handlers must fail closed when client IP is unavailable on rate-limited endpoints");
 }
 
 const appRoute = read("src/routes/app.tsx");
