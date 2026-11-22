@@ -1,0 +1,39 @@
+import { expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+const facadePath = join(import.meta.dir, "../src/lib/api/commerce.functions.ts");
+
+test("legacy commerce facade remains a valid re-export-only compatibility surface", () => {
+  const source = readFileSync(facadePath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const statements = source
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+  const exportedNames = new Set<string>();
+
+  expect(statements.length).toBeGreaterThan(0);
+
+  for (const statement of statements) {
+    const match = statement.match(
+      /^export\s*\{([\s\S]*)\}\s*from\s*["'](\.\/[a-z0-9-]+\.functions)["']$/,
+    );
+    expect(match, `Unexpected non-re-export statement in compatibility facade: ${statement}`).not.toBeNull();
+    if (!match) continue;
+
+    const modulePath = join(dirname(facadePath), `${match[2].slice(2)}.ts`);
+    expect(existsSync(modulePath), `Compatibility target does not exist: ${modulePath}`).toBe(true);
+
+    for (const entry of match[1].split(",")) {
+      const symbol = entry.trim();
+      if (!symbol) continue;
+      const symbolMatch = symbol.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+      expect(symbolMatch, `Invalid named re-export: ${symbol}`).not.toBeNull();
+      if (!symbolMatch) continue;
+
+      const exportedName = symbolMatch[2] ?? symbolMatch[1];
+      expect(exportedNames.has(exportedName), `Duplicate compatibility export: ${exportedName}`).toBe(false);
+      exportedNames.add(exportedName);
+    }
+  }
+});
