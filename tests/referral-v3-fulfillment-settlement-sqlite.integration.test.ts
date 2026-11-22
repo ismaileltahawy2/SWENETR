@@ -54,6 +54,12 @@ function createDatabase() {
       status TEXT NOT NULL DEFAULT 'reserved'
     );
     CREATE TABLE commission_referral_settlements (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE commission_referral_held_components (
+      id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
+      reserve_id TEXT NOT NULL, component_key TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL, reason TEXT NOT NULL, evidence_sha256 TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL
+    );
     CREATE TABLE commission_reserve_reclassifications (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
     CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
     CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
