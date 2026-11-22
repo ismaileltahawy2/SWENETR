@@ -7919,3 +7919,11 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [!] GitHub Actions attempts on the preceding heads terminated without a runner assignment (`runner_id=0`, no steps). They are not evidence that the test source failed. CircleCI remains the active verification evidence.
 - **Disposition:** no in-repository source/test/script/package dependency on the façade remains according to the passing automated guard. The façade stays as a 46-name compatibility surface because external consumers cannot be exhaustively inventoried from this repository alone. Removal requires a separate owner-approved deprecation decision.
 - **Scope:** test and execution-register documentation only. No production/runtime API behavior, route authorization, identity/session policy, commission 2.5% policy, allocation, migration, database, production binding, deployment, or public release changed.
+
+### Integration readiness — hidden-terminal repair PR ancestry recheck — 2026-11-22
+
+- [x] Recompared draft PR #83 branch `fix/stockout-hidden-terminal-route-journey` against the current `fix/commission-reserve-terminal-states` head `fb47e8f51197481908c0d427a2bb66e1de843784`.
+- [x] GitHub comparison reports **86 commits ahead / 42 behind**, `diverged`, with merge base `1313adf9e46189204171e79e6a4df0c2a96b85f9`; the seven-path net diff remains the documented route repair scope.
+- [x] Corrected PR #83's verification description so it no longer claims zero commits behind. The PR remains open and draft.
+- [!] `mergeable=false`; do not merge or infer clean integration. No rebase, reset, force-push, branch retarget, or merge was performed. A controlled ancestry reconciliation is a separate integration task and must preserve the seven-path repair diff and its exact CI evidence.
+- **Safety:** documentation/PR metadata only. No source behavior, migration, commission policy, financial state, production binding, deployment, or public release changed.
