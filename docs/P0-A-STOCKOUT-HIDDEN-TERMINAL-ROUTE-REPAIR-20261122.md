@@ -111,3 +111,13 @@ A focused regression adds malformed-but-representable fixture rows for (1) attem
 - Focused regression commit: `b41cf5bff3fcab4311dc1464458cc3e23d01cd09` — CircleCI **success**.
 - Initial status polling briefly reported failure; subsequent exact-SHA status checks returned success for both commits. The CircleCI job logs were not accessible, so no cause is attributed to the transient status.
 - Production/hosted D1 behavior remains unverified. No merge, deployment, production data change, or financial policy change occurred.
+
+## Public discovery regression — hidden intermediate traversal — 2026-11-22
+
+The isolated Worker/D1 integration now exercises the public route-options endpoint after B has reached its third-route `listing_hidden` state and C has been restocked through the authenticated merchant endpoint. The endpoint must still return the complete A → hidden B → active/in-stock C path, with the original A→B route, B→C terminal route, and C product represented in its response. This closes the gap between the focused SQL predicate regression and the actual public server-function query.
+
+- Exact Worker/RPC test commit: `1f64d7d2f0b6f8e65bb8f207c3f6eacf6337b7d2` — CircleCI `ci/circleci: verify`: **success**.
+- Exact source predicate commit: `ddf307547ba1deb9612ca923ef2509ecdff4d824` — CircleCI **success**.
+- Focused predicate regression commit: `b41cf5bff3fcab4311dc1464458cc3e23d01cd09` — CircleCI **success**.
+- Documentation checkpoint `ece4a2fbb76bb9be686769870939bb18e9ffb046` reported CircleCI failure; its logs were inaccessible. The later exact Worker/RPC code/test checkpoint above passed. The documentation-only failure's cause remains unknown and is not attributed to the source/test change.
+- **Current validation:** public discovery, hidden-intermediate traversal, append, checkout, cancellation, exact replay and persisted D1 invariants are CI-verified in the isolated local Worker/D1 harness. **Production/hosted D1 remains unverified.**
