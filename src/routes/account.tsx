@@ -86,7 +86,7 @@ const CURRENCY_LABELS: Record<CustomerDisplayCurrency, { ar: string; en: string 
 };
 
 function AccountPage() {
-  const language = useSyncExternalStore(subscribeToAccountLanguage, getStoredAccountLanguage, () => "ar");
+  const language = useSyncExternalStore<"ar" | "en">(subscribeToAccountLanguage, getStoredAccountLanguage, () => "ar");
   const [displayCurrency, setDisplayCurrency] = useState<CustomerDisplayCurrency | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
