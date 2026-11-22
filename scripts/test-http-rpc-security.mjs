@@ -951,6 +951,37 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] incorrect password was rejected without creating a session.");
 
+  // The per-account limiter must stop even a correct password after ten
+  // attempts in the same 15-minute window. This proves the gate is enforced
+  // before password verification/session creation, not merely on bad passwords.
+  for (let attempt = 2; attempt <= 10; attempt++) {
+    const repeatedWrongPassword = await postServerFunction(loginId, {
+      email: "rpc-register@example.invalid",
+      password: "Definitely-Wrong-Password-123!",
+    });
+    if (repeatedWrongPassword.response.status >= 500
+      || !(repeatedWrongPassword.okValue?.t === 2 && repeatedWrongPassword.okValue?.s === 3)) {
+      throw new Error("Repeated incorrect-password attempt " + attempt + " did not return a controlled denial: HTTP "
+        + repeatedWrongPassword.response.status + " " + repeatedWrongPassword.body.slice(0, 800));
+    }
+  }
+  const correctPasswordAfterLimit = await postServerFunction(loginId, {
+    email: "rpc-register@example.invalid",
+    password: registrationPassword,
+  });
+  if (correctPasswordAfterLimit.response.status >= 500
+    || !(correctPasswordAfterLimit.okValue?.t === 2 && correctPasswordAfterLimit.okValue?.s === 3)
+    || !correctPasswordAfterLimit.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+    throw new Error("Correct password was not blocked by the exhausted per-account login limit: HTTP "
+      + correctPasswordAfterLimit.response.status + " " + correctPasswordAfterLimit.body.slice(0, 1000));
+  }
+  const rateLimitedSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT CASE WHEN COUNT(*)=2 THEN 'rate-limit-no-session' ELSE 'rate-limit-created-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
+  if (!rateLimitedSessionState.includes("rate-limit-no-session")) {
+    throw new Error("Rate-limited correct-password login created a session: " + rateLimitedSessionState);
+  }
+  console.log("[http-rpc-security] per-account login limit blocked the 11th attempt before session creation.");
+
   const missingIpLogin = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword }, { clientIp: "" });
   if (missingIpLogin.response.status >= 500 || !(missingIpLogin.okValue?.t === 2 && missingIpLogin.okValue?.s === 3)) {
     throw new Error("Login did not fail closed when cf-connecting-ip was empty: HTTP " + missingIpLogin.response.status + " " + missingIpLogin.body.slice(0, 800));
