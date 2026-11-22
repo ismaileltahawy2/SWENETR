@@ -4287,7 +4287,13 @@ INSERT INTO orders (
     throw new Error("Exact replay of the appended hidden-intermediate order cancellation did not return success: "
       + hiddenAppendCancellationReplay.body.slice(0, 900));
   }
-  console.log("[http-rpc-security] exact cancellation replay returned success without repeating the cancellation operation.");
+  const hiddenAppendCancellationReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=(SELECT id FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "'))||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=(SELECT id FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "') AND event_type='cancelled');"]);
+  if (!hiddenAppendCancellationReplayState.includes("cancelled|cancelled|" + hiddenAppendStockBefore + "|2|0|1")) {
+    throw new Error("Cancellation replay changed restored stock, terminal journey/order state, hop history, commission allocation, or cancellation-event count: "
+      + hiddenAppendCancellationReplayState);
+  }
+  console.log("[http-rpc-security] D1 state after cancellation replay proves stock restoration and cancellation event were not duplicated.");
 
 
 
