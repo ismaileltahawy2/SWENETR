@@ -295,3 +295,15 @@ The active execution branch (`fix/commission-reserve-terminal-states`) contains 
 **Important policy boundary still requiring an explicit interpretation:** the older stockout route edge table from migration 0108 still caps `attempt_no` at 1–3 and has `UNIQUE(original_product_id, attempt_no)`; migration 0109 counts all prior routes for that product, without scoping by stockout episode. `stockout_referral_routes` has no episode ID. Thus the active branch clearly resets the *per-merchant horizontal entitlement allowance* on verified restock, but does not reset the *number of distinct route edges* for the same original product. This may be intentional if the three-route cap is lifetime per listing, or a gap if the three-reroute limit is meant to restart for each new stockout episode. No code or schema change was made. Keep the two counters distinct and do not silently infer that one resets the other.
 
 PR #81's base (`main`) lacks migrations 0162–0164 and therefore does not test this active-branch episode model. Its global-root route assertions must not be used as evidence about the newer episode-based eligibility implementation.
+
+### Active 2.5% commission enforcement cross-check — 2026-11-22
+
+Read-only inspection of the active branch confirms the current new-allocation path is 250 basis points of gross eligible sale value:
+
+- `src/lib/commerce/commission-allocation.ts` defines `COMMISSION_RATE_BASIS_POINTS = 250` and rule version `commission-rate-v2-250bp`; the calculator applies it to gross sale value using integer minor units and BigInt arithmetic.
+- The active split helper is the approved 50/20/20/10 allocation and conserves every minor unit.
+- Migration 0133 preserves existing rows under the legacy 100bp version, but its database triggers reject every new allocation unless it uses `commission-split-v2-50-20-20-10`; a second trigger rejects that active split unless its rate version is `commission-rate-v2-250bp`. Omitting the rate version falls back to the legacy default and is rejected for a new active allocation.
+- `commission-rate-version-migration.test.ts` explicitly checks preservation of immutable legacy 1% source facts, acceptance of new 2.5% allocations, rejection of a 1% rate with the active split, and immutability of saved financial facts.
+- `commission-restatement-preview.ts` is a pure preview calculation; it does not itself write or restate ledger rows.
+
+**Interpretation:** the 100bp identifier remains only as a compatibility representation for pre-existing historical rows and migration provenance; it is not accepted for new allocations. Historical migration files and immutable financial snapshots must not be rewritten merely to erase legacy identifiers. Given the user's confirmation that no sales have occurred, there should be no actual legacy 1% transaction rows to restate. No financial data or policy was changed during this audit.
