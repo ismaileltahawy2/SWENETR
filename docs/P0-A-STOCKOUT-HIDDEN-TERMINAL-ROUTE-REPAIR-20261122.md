@@ -100,3 +100,14 @@ Before treating this route lifecycle as production-verified, add an integration-
 - The replay response expectation remains the handler's actor-bound idempotent success result. `cancelMerchantOrderAtomically` recognizes an already-committed cancellation only when the order, owning merchant, terminal status, and original actor-bound cancellation event match; replay does not re-run the stock restoration batch.
 - Test checkpoint: `36cb7067991e45a41f0da147fa15f38f76217261` (script-only change). CircleCI `ci/circleci: verify`: **success**.
 - This supersedes the earlier note that post-replay D1 stock non-duplication remained unverified: it is now asserted in the isolated local Worker/D1 harness and passed the configured CI job. It remains **production-D1-unverified**; no production database, merge, or deployment was involved.
+
+## Follow-up hardening — public route discovery terminal evidence — 2026-11-22
+
+The public route-option recursive query now requires a hidden terminal row to match all three identity dimensions: the same original product, the same original merchant, and `attempt_no=3`. This aligns the discovery query with the exact hidden-terminal predicate used in route resolution and append preflight, avoiding reliance on a merely matching product ID and status string.
+
+A focused regression adds malformed-but-representable fixture rows for (1) attempt 2 marked `listing_hidden` and (2) attempt 3 attributed to a different merchant. Neither is accepted as terminal evidence; only the exact merchant's third hidden route unlocks the paused intermediate. The broader Worker/RPC path remains covered by the isolated local D1 integration suite.
+
+- Source commit: `ddf307547ba1deb9612ca923ef2509ecdff4d824` — CircleCI **success**.
+- Focused regression commit: `b41cf5bff3fcab4311dc1464458cc3e23d01cd09` — CircleCI **success**.
+- Initial status polling briefly reported failure; subsequent exact-SHA status checks returned success for both commits. The CircleCI job logs were not accessible, so no cause is attributed to the transient status.
+- Production/hosted D1 behavior remains unverified. No merge, deployment, production data change, or financial policy change occurred.
