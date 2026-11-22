@@ -60,3 +60,17 @@ test("a changed remote branch SHA fails closed during recovery", () => {
   const movedRemote = "b".repeat(40);
   expect(() => assertExactTermuxTargetSha(requested, movedRemote)).toThrow("SHA mismatch");
 });
+
+test("a forged claim comment from a non-owner does not block the first authorized poll", () => {
+  const forgedClaim = { ...claim, user: { login: "untrusted-user" } };
+  expect(shouldProcessTermuxRunnerIssue([forgedClaim], owner)).toBe(true);
+});
+
+test("a forged result comment from a non-owner cannot suppress a pending job", () => {
+  const forgedResult = {
+    body: "SWENETR_TERMUX_RESULT: attacker",
+    created_at: "2026-11-22T10:30:00.000Z",
+    user: { login: "untrusted-user" },
+  };
+  expect(shouldProcessTermuxRunnerIssue([forgedResult], owner)).toBe(true);
+});
