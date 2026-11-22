@@ -271,3 +271,15 @@ This strengthens the source-level finding: the two tracked tests are not merely 
 GitHub's exact base-to-head comparison confirms PR #81 is three commits ahead of base and changes exactly one file: `tests/stockout-referral-routes-migration.test.ts` (+36/-2). It adds fulfilled order/allocation/route-fulfillment evidence to the populated DDL rebuild fixture and reorders the route notification transition before the legacy-hop link insertion. It does not add or modify any migration, fixture schema, test bootstrap helper, package test command, or CircleCI configuration.
 
 This confirms the review boundary: PR #81 is a test-only extension on a base whose tracked migrations do not satisfy the pre-existing test bootstrap. Its intended evidence-preservation assertions cannot be treated as executable validation until the shared fixture/schema lineage mismatch is resolved. The PR's single-file scope does not itself alter production runtime or finance behavior. Keep it draft/blocked pending the independent test bootstrap repair and exact-SHA JUnit evidence.
+
+### PR #81 populated rebuild test — scope of the evidence it actually proves — 2026-11-22
+
+Static inspection of the added test body (lines 3022–3193) identifies a second limitation independent of the bootstrap mismatch:
+
+- The test reads the current table SQL from `sqlite_master`, snapshots rows for ten hard-coded route-graph tables, and snapshots indexes/triggers whose `tbl_name` belongs to those same ten tables.
+- It then manually executes `DROP TABLE` in a hard-coded child-first order, recreates those tables from the just-captured DDL in reverse order, reinserts the captured rows, recreates the captured indexes/triggers, and checks row equality plus `PRAGMA foreign_key_check`.
+- It separately checks that one order snapshot, one legacy hop link, one order row, and one commission allocation survive. `orders` and `commission_allocations` themselves are not dropped/rebuilt; their rows are only compared before and after the route-graph rebuild.
+- The test does not invoke a checked-in production rebuild migration, migration runner, D1 export/import, or Cloudflare D1 runtime. The PR changes no migration or rebuild script. It is an in-memory Bun SQLite DDL round-trip simulation using the schema already present in the test database.
+- It does not snapshot/recreate views or triggers attached to tables outside the ten-table graph, nor does it validate a real populated database backup/restore. Those are outside the demonstrated test scope and should not be inferred as covered.
+
+**Evidence classification:** if its fixture were made executable, this test could support the narrow claim that the selected route-graph table DDL, rows, table-owned indexes/triggers, and listed linked records survive this manually scripted SQLite round-trip. It would not by itself prove a production D1 migration/rebuild is safe or that all dependent schema objects/data are preserved. Keep a real D1 migration replay and populated fixture as a separate release gate.
