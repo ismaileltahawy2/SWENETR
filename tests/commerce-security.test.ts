@@ -326,7 +326,7 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(handler).toContain('beneficiaryPayableCreatedByPreviewMinor: "0"');
   expect(handler).toContain("writesPerformed: false as const");
   expect(handler).toContain("monetaryTotalsAvailable: false as const");
-  expect(handler).toContain("minorUnitTotalsAvailable: false");
+  expect(handler).toContain("monetaryTotalsUnavailableReason:");
   expect(handler).toContain('precisionProvenance: "legacy_unknown" as const');
   expect(handler).not.toContain("customer_phone");
   expect(handler).not.toContain("delivery_address");
