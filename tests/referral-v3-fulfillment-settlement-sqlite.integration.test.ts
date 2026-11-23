@@ -5,6 +5,7 @@ import { prepareReferralV3FulfillmentSettlement } from "../src/lib/commerce/refe
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
 import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
+import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
@@ -1213,6 +1214,26 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       actorId: "merchant-a",
     });
     expect(terminalInvariantGuard).not.toBeNull();
+
+    const atomicBatch = buildReferralV3AtomicFulfillmentBatch(db as never, {
+      allocationInsert: {
+        sql: allocationInsertSql,
+        values: allocationValues,
+        expected: { id: "allocation-a", order_id: "order-a" },
+      },
+      enrollment: enrollmentPlan!,
+      preTransitionStatements,
+      fulfillmentTransition,
+      postTransitionStatements,
+      evidenceSnapshot: evidencePlan!,
+      batchGuards: {
+        verticalAncestry: ancestryGuard!,
+        horizontalRoute: horizontalRouteGuard!,
+        horizontalEligibility: horizontalEligibilityGuard!,
+        terminalInvariant: terminalInvariantGuard!,
+      },
+    });
+    expect(atomicBatch).not.toBeNull();
 
     const batch = await buildReferralV3FulfillmentBatchPlan(db as never, {
       orderId: "order-a",
