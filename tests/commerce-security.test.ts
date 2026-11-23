@@ -38,6 +38,7 @@ const api = [
 ].join("\n");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const FULFILLMENT_SUPPORT_FILES = [
+  "commission-allocation.ts",
   "commission-fulfillment-plan.ts",
   "commission-allocation-insert-plan.ts",
   "order-fulfillment-atomic-statement-plan.ts",
@@ -189,7 +190,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const handler = api.slice(start, end) + fulfillmentSupport;
   expect(api).toContain("calculateCommissionMinor");
   expect(api).toContain("calculateFixedCommissionComponents");
-  expect(api).toContain("distributeAssociationPool");
+  expect(fulfillmentSupport).toContain("distributeAssociationPool");
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
   expect(handler).toContain("calculateFixedCommissionComponents(commissionMinor)");
   expect(handler).toContain("commission_basis_minor=?");
