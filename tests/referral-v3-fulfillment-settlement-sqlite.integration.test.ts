@@ -1235,7 +1235,7 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
         && Number.isSafeInteger(enrollmentPlan!.expected.vertical_source_pool_minor + enrollmentPlan!.expected.horizontal_source_pool_minor),
       enrollmentTahawy: /^(0|[1-9][0-9]*)$/.test(enrollmentPlan!.expected.vertical_source_pool_tahawy)
         && /^(0|[1-9][0-9]*)$/.test(enrollmentPlan!.expected.horizontal_source_pool_tahawy),
-      enrollmentTreeRule: [ "registration-tree-weight-v1", "registration-tree-weight-v2" ].includes(enrollmentPlan!.expected.tree_weighting_rule_version),
+      enrollmentTreeRule: [ "registration-tree-v1-child-double-parent", "registration-tree-v2-parent-double-child" ].includes(enrollmentPlan!.expected.tree_weighting_rule_version),
       enrollmentHorizontalRule: enrollmentPlan!.expected.horizontal_referral_rule_version === HORIZONTAL_RULE,
       evidenceSqlAndValues: evidencePlan!.sql.length > 0 && evidencePlan!.values.length === 10,
       evidenceIdentities: evidencePlan!.expected.merchant_id === "merchant-a"
