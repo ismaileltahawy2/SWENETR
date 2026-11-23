@@ -8024,3 +8024,15 @@ Safety: these checks and test-fixture corrections do not change production data,
 - [!] CircleCI `ci/circleci: verify` reports failure on the same exact head. Its status identifies CircleCI job `b681304f-7eaa-401b-aabd-f4ee792434df`; the connected interfaces cannot read the failure report because the CircleCI page requires sign-in. The root cause is unknown and is not attributed to the passing Termux test.
 - [ ] Obtain the CircleCI failure report for job `b681304f-7eaa-401b-aabd-f4ee792434df` using an authenticated CircleCI CLI session, then fix only the evidenced failing step. Do not rerun the full Termux suite until the failure is classified.
 - **Disposition:** focused commerce-security verification is green on the exact head; repository CI is not green. PR #97 remains Draft/open/unmerged. No production migration, payout, reserve release, deployment, or public release is authorized.
+
+
+## 2026-11-23 — TAHAWY and referral V3 append-only evidence hardening
+
+- [x] Added migrations `0271`–`0273` and `0275` to reject SQLite `INSERT OR REPLACE` collisions against Association TAHAWY reward/accrual evidence, TAHAWY aggregation claims and referral-tree entitlements, Referral V3 TAHAWY holds/settlement evidence, and TAHAWY compensation cases/approvals/events/return legs.
+- [x] Added migration `0274` to permit a positive TAHAWY Association claim with a canonical zero minor-unit source only when no matching live-currency Association reward exists for that allocation/order/beneficiary. The API source loader now uses an exact-product/currency LEFT JOIN and rejects conflicting counterpart rows. This does not issue SWENETR or settle live currency.
+- [x] Added migration `0276` to protect immutable Referral V3 enrollment, evidence snapshot, settlement, pool-transfer, and settlement-line ledgers from `INSERT OR REPLACE`; added a SQLite behavior test for the five ledgers.
+- [x] Updated Termux runner task #167 to target exact head `ecf6997fbf0e014d755bf20be7d264a192191972` and six focused test files.
+- [!] CircleCI `ci/circleci: verify` reports failure on `ecf6997fbf0e014d755bf20be7d264a192191972`; failure report is not accessible through the connected interface. GitHub Actions run `45117104830` also failed immediately; the job exposed no steps and its log download returned no artifact. Root cause is unknown; do not attribute it to the new migration/test until a failure report is available.
+- [ ] Obtain targeted Termux runner result for issue #167. No runner comment/result has been posted as of this checkpoint.
+- [ ] Classify the exact CI failure before changing source or rerunning the full suite. Do not weaken ledger guards or financial invariants to force green status.
+- **Disposition:** PR #97 remains Draft/open/unmerged. No production deployment, public release, payout, reserve release, or live-currency settlement is authorized.
