@@ -603,10 +603,13 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
 });
 
 test("fulfilled-order reporting FX endpoint is disabled under the display-only FX policy", () => {
-  const start = api.indexOf("export const createOrderReportingConversion");
-  const end = api.indexOf("export const reviewCanonicalProductIdentity", start + 1);
-  const handler = api.slice(start, end);
+  const source = readFileSync(new URL("../src/lib/api/fx-display.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const createOrderReportingConversion");
+  const end = source.indexOf("\n});", start);
+  const handler = source.slice(start, end);
 
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
   expect(handler).toContain("تحويلات أسعار الصرف للتقارير المالية متوقفة");
   expect(handler).toContain("أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط");
   expect(handler).not.toContain("resolveFulfilledOrderReportingConversion");
