@@ -1004,6 +1004,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
 
+  const unknownEmailSessionCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'SESSION_COUNT='||COUNT(*)||'=END' FROM sessions;"]).match(/SESSION_COUNT=([0-9]+)=END/)?.[1];
+  if (unknownEmailSessionCountBefore === undefined) {
+    throw new Error("Could not read the pre-login session count for unknown-email isolation.");
+  }
   const unknownEmailLogin = await postServerFunction(loginId, {
     email: "rpc-no-such-account@example.invalid",
     password: "Definitely-Wrong-Password-123!",
@@ -1015,9 +1020,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + unknownEmailLogin.response.status + " " + unknownEmailLogin.body.slice(0, 900));
   }
   const unknownEmailState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-no-such-account@example.invalid')||'|'||(SELECT COUNT(*) FROM sessions WHERE id NOT IN (SELECT s.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid')) AS state;"]);
-  if (!unknownEmailState.includes("0|")) {
-    throw new Error("Unknown-email login unexpectedly created an account or unrelated session: " + unknownEmailState);
+    "SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-no-such-account@example.invalid')||'|'||(SELECT COUNT(*) FROM sessions)||'|'||(SELECT COUNT(*) FROM sessions WHERE user_id NOT IN (SELECT id FROM users)) AS state;"]);
+  const unknownEmailStateMatch = unknownEmailState.match(/([0-9]+)\\|([0-9]+)\\|([0-9]+)/);
+  if (!unknownEmailStateMatch || unknownEmailStateMatch[1] !== "0"
+    || unknownEmailStateMatch[2] !== unknownEmailSessionCountBefore
+    || unknownEmailStateMatch[3] !== "0") {
+    throw new Error("Unknown-email login created an account/session or changed session state: before="
+      + unknownEmailSessionCountBefore + " after=" + unknownEmailState);
   }
   console.log("[http-rpc-security] unknown-email login followed the controlled generic-denial path without account/session creation.");
 
