@@ -779,6 +779,20 @@ describe("TAHAWY aggregation REPLACE protection", () => {
     const original = claim();
     insertEntry(original);
 
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO referral_tree_rewards (
+        id, allocation_id, order_id, beneficiary_user_id, child_user_id,
+        depth_from_root, amount_minor, currency, rule_version, ancestry_snapshot,
+        attribution_evidence, status, amount_tahawy
+      )
+      SELECT id, allocation_id, order_id, beneficiary_user_id, child_user_id,
+        depth_from_root, 0, currency, rule_version, ancestry_snapshot,
+        attribution_evidence, status, '999'
+      FROM referral_tree_rewards WHERE id='source-entitlement-1'
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query("SELECT amount_tahawy FROM referral_tree_rewards WHERE id='source-entitlement-1'")
+      .get()).toEqual({ amount_tahawy: "200000" });
+
     const replaceSql = `
       INSERT OR REPLACE INTO tahawy_aggregation_book_entries (
         id, account_user_id, entry_kind, route_choice, source_entitlement_type,
