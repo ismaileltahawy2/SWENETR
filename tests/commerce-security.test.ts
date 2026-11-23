@@ -48,6 +48,7 @@ const FULFILLMENT_SUPPORT_FILES = [
   "terminal-fulfillment-guard-writer.ts",
   "association-fulfillment-plan.ts",
   "fulfilled-order-replay-integrity-reader.ts",
+  "fulfilled-order-replay-allocation-reader.ts",
 ];
 const fulfillmentSupport = FULFILLMENT_SUPPORT_FILES.map((file) =>
   readFileSync(new URL(`../src/lib/commerce/${file}`, import.meta.url), "utf8"),
@@ -425,9 +426,9 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   for (const componentKey of ["project", "referral_tree", "transaction_referral", "association"]) {
     expect(fulfillmentSupport).toContain(`ca.component_key='${componentKey}' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':${componentKey}' AND ca.amount_tahawy=?`);
   }
-  expect(fulfilledBranch).toContain("a.commission_rate_rule_version=?");
-  expect(fulfilledBranch).toContain("a.commission_tahawy=?");
-  expect(fulfilledBranch).toContain("a.tahawy_rule_version=?");
+  expect(fulfillmentSupport).toContain("a.commission_rate_rule_version=?");
+  expect(fulfillmentSupport).toContain("a.commission_tahawy=?");
+  expect(fulfillmentSupport).toContain("a.tahawy_rule_version=?");
   expect(fulfilledBranch).toContain("expectedTahawy.projectTahawy.toString(), expectedTahawy.referralTreeTahawy.toString()");
   expect(fulfilledBranch).toContain("expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),");
 
