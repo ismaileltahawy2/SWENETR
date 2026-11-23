@@ -279,9 +279,9 @@ test("legacy order snapshot gap preview is owner-only, paginated, and read-only"
 });
 
 test("persisted historical restatement preview writes only immutable preview rows", () => {
-  const start = api.indexOf("export const createOwnerCommissionRateRestatementPreview");
-  const end = api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", start + 1);
-  const handler = api.slice(start, end);
+  const source = readFileSync(new URL("../src/lib/api/commission.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const createOwnerCommissionRateRestatementPreview");
+  const handler = source.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "POST" })');
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
