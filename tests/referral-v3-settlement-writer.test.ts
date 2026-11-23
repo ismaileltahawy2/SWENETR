@@ -111,7 +111,7 @@ function createDatabase(options: {
     id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,
     vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,
     horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256,idempotency_key
-  ) VALUES ('enrollment-a','allocation-a','order-a',?,'EGP',?,?,?,?,?,?,?,'referral-v3-enrollment:allocation-a')`)
+  ) VALUES ('referral-v3-enrollment:allocation-a','allocation-a','order-a',?,'EGP',?,?,?,?,?,?,?,'referral-v3-enrollment:allocation-a')`)
     .run(POLICY, verticalMinor, horizontalMinor, verticalTahawy, horizontalTahawy, TREE_RULE, HORIZONTAL_RULE, "a".repeat(64));
   if (!options.omitEnrollment) sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
   if (!options.omitEvidence && !options.omitEnrollment) {
@@ -151,7 +151,7 @@ function createDatabase(options: {
     sqlite.query(`INSERT INTO commission_referral_v3_evidence_snapshots(
       id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,policy_version,
       snapshot_json,snapshot_sha256,idempotency_key
-    ) VALUES ('evidence-a','enrollment-a','allocation-a','order-a','merchant-a','customer-a',?,?,?,'referral-v3-evidence:allocation-a')`)
+    ) VALUES ('referral-v3-evidence:allocation-a','referral-v3-enrollment:allocation-a','allocation-a','order-a','merchant-a','customer-a',?,?,?,'referral-v3-evidence:allocation-a')`)
       .run(POLICY, snapshot, "d".repeat(64));
   
   }
@@ -224,7 +224,7 @@ test("cashless V3 settlement persists beneficiary lines against the independent 
       totalAccountedTahawy: "1000",
     };
     const input = {
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -268,7 +268,7 @@ test("TAHAWY-only writer recovers a committed batch after its acknowledgement is
     expect(hold.ok).toBe(true);
     if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
     const input = {
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -313,7 +313,7 @@ test("TAHAWY-only writer fails closed when its batch rolls back on a line insert
     expect(hold.ok).toBe(true);
     if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
     const input = {
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -356,7 +356,7 @@ test("TAHAWY-only settlement rolls back all plan rows when its final commit tran
     expect(hold.ok).toBe(true);
     if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
     const input = {
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -400,7 +400,7 @@ test("cashless V3 settlement preserves the original TAHAWY pool through a comple
     expect(hold.ok).toBe(true);
     if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
     const input = {
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -457,7 +457,7 @@ test("concurrent cashless V3 settlement writers converge on one exact committed 
     expect(hold.ok).toBe(true);
     if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
     const input = {
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -491,7 +491,7 @@ test("concurrent cashless V3 settlement writers converge on one exact committed 
       id: "referral-v3-tahawy-only-settlement:allocation-a",
       prepared_by_user_id: "merchant-a",
       hold_id: "referral-v3-tahawy-hold:allocation-a",
-      enrollment_id: "enrollment-a",
+      enrollment_id: "referral-v3-enrollment:allocation-a",
       status: "committed",
       vertical_source_pool_tahawy: "1000",
       horizontal_source_pool_tahawy: "0",
@@ -517,7 +517,7 @@ test("concurrent cashless V3 writers reject a conflicting but individually eligi
     expect(hold.ok).toBe(true);
     if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
     const makeInput = (recipientId: "merchant-b" | "merchant-c") => ({
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
@@ -550,7 +550,7 @@ test("concurrent cashless V3 writers reject a conflicting but individually eligi
       id: "referral-v3-tahawy-only-settlement:allocation-a",
       prepared_by_user_id: "merchant-a",
       hold_id: "referral-v3-tahawy-hold:allocation-a",
-      enrollment_id: "enrollment-a",
+      enrollment_id: "referral-v3-enrollment:allocation-a",
       status: "committed",
       vertical_source_pool_tahawy: "1000",
       horizontal_source_pool_tahawy: "0",
@@ -583,7 +583,7 @@ test("cashless V3 settlement SQL rejects a beneficiary outside the immutable evi
     const settlementId = "referral-v3-tahawy-only-settlement:allocation-a";
     const plan = {
       policyVersion: POLICY, orderId: "order-a", allocationId: "allocation-a",
-      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a", evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
       preparedByUserId: "merchant-a", currency: "EGP",
       sourcePools: { verticalTahawy: "1000", horizontalTahawy: "0" },
@@ -593,7 +593,7 @@ test("cashless V3 settlement SQL rejects a beneficiary outside the immutable evi
       INSERT INTO commission_referral_v3_tahawy_only_settlements(
         id,prepared_by_user_id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,?,'enrollment-a','evidence-a','allocation-a','order-a',?,'EGP','1000','0',?,? ,?,'preparing')
+      ) VALUES (?,?,?,'referral-v3-enrollment:allocation-a','referral-v3-evidence:allocation-a','allocation-a','order-a',?,'EGP','1000','0',?,? ,?,'preparing')
     `).run(settlementId,"merchant-a",hold.holdId,POLICY,JSON.stringify(plan),"c".repeat(64),settlementId);
     expect(() => sqlite.query(`
       INSERT INTO commission_referral_v3_tahawy_only_settlement_lines(
@@ -617,7 +617,7 @@ test("TAHAWY-only hold SQL guard rejects incomplete source-pool reservation", ()
         idempotency_key,status
       ) VALUES (?,?,?,?,?,?,?,?,?,?,'preparing')
     `).run(
-      "referral-v3-tahawy-hold:allocation-a","enrollment-a","evidence-a",
+      "referral-v3-tahawy-hold:allocation-a","referral-v3-enrollment:allocation-a","referral-v3-evidence:allocation-a",
       "allocation-a","order-a",POLICY,"1000","1000","d".repeat(64),
       "referral-v3-tahawy-hold:allocation-a",
     );
@@ -753,8 +753,8 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
 
 async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools = { vertical: 1000n, horizontal: 1000n }) {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
-    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "referral-v3-enrollment:allocation-a",
+    evidenceSnapshotId: "referral-v3-evidence:allocation-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion,
     minorPools: { vertical: 100, horizontal: 100 },
@@ -782,8 +782,8 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools =
 
 async function createTransferredPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
-    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "referral-v3-enrollment:allocation-a",
+    evidenceSnapshotId: "referral-v3-evidence:allocation-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
     minorPools: { vertical: 100, horizontal: 100 },
@@ -811,8 +811,8 @@ async function createTransferredPayload() {
 
 async function createHeldTransferredPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
-    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "referral-v3-enrollment:allocation-a",
+    evidenceSnapshotId: "referral-v3-evidence:allocation-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
     minorPools: { vertical: 100, horizontal: 100 },
@@ -838,8 +838,8 @@ async function createHeldTransferredPayload() {
 
 async function createFractionalHorizontalPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
-    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "referral-v3-enrollment:allocation-a",
+    evidenceSnapshotId: "referral-v3-evidence:allocation-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
     minorPools: { vertical: 0, horizontal: 199 },
@@ -875,7 +875,8 @@ test("V3 writer conserves mixed vertical no-attribution and horizontal fractiona
   });
   try {
     const payload = await createFractionalHorizontalPayload();
-    payload.minorPools.vertical = 100;
+    payload.settlement.verticalSourcePoolMinor = 100;
+    payload.settlement.horizontalSourcePoolMinor = 199;
     payload.minorPlan.totalInputMinor = 299;
     payload.minorPlan.totalAccountedMinor = 299;
     payload.minorPlan.lines.unshift({
@@ -929,8 +930,8 @@ test("V3 writer transfers an absent mechanism into an unverified path and keeps 
     const payload = await createHeldTransferredPayload();
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
     expect(result).toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 1 });
-    expect(sqlite.query("SELECT disposition,COUNT(*) AS count FROM commission_referral_v3_settlement_lines GROUP BY disposition").all())
-      .toEqual([{ disposition: "held", dispositionReason: "evidence_unverified", count: 4 }]);
+    expect(sqlite.query("SELECT disposition,disposition_reason,COUNT(*) AS count FROM commission_referral_v3_settlement_lines GROUP BY disposition,disposition_reason").all())
+      .toEqual([{ disposition: "held", disposition_reason: "evidence_unverified", count: 2 }]);
     expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved", amount_minor: 200 });
   } finally {
@@ -1112,7 +1113,7 @@ test("committed V3 settlement, transfer, and line facts reject mutation and dele
     const payload = await createTransferredPayload();
     const db = createD1Adapter(sqlite);
     expect(await persistReferralV3SettlementPlan(db, payload))
-      .toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 1 });
+      .toEqual({ ok: true, repeated: false, lineCount: 3, transferCount: 1 });
 
     expect(() => sqlite.query(
       "UPDATE commission_referral_v3_settlements SET plan_sha256=? WHERE id=?",
@@ -1360,9 +1361,9 @@ test("V3 fulfilled-order evidence snapshot writer persists immutable digest and 
       merchantId: "merchant-a", customerId: "customer-a", snapshot, snapshotDigest,
     };
     const db = createD1Adapter(sqlite);
-    const first = await persistReferralV3EvidenceSnapshot(db, "enrollment-a", evidence);
+    const first = await persistReferralV3EvidenceSnapshot(db, "referral-v3-enrollment:allocation-a", evidence);
     expect(first).toMatchObject({ ok: true, repeated: false, snapshotId: "referral-v3-evidence:allocation-a" });
-    const retry = await persistReferralV3EvidenceSnapshot(db, "enrollment-a", evidence);
+    const retry = await persistReferralV3EvidenceSnapshot(db, "referral-v3-enrollment:allocation-a", evidence);
     expect(retry).toMatchObject({ ok: true, repeated: true, snapshotId: "referral-v3-evidence:allocation-a" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get())
       .toEqual({ count: 1 });
@@ -1386,7 +1387,7 @@ test("V3 evidence snapshot writer fails closed when the canonical digest is alte
       verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
       horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
     });
-    const result = await persistReferralV3EvidenceSnapshot(createD1Adapter(sqlite), "enrollment-a", {
+    const result = await persistReferralV3EvidenceSnapshot(createD1Adapter(sqlite), "referral-v3-enrollment:allocation-a", {
       status: "resolved", orderId: "order-a", allocationId: "allocation-a",
       merchantId: "merchant-a", customerId: "customer-a", snapshot, snapshotDigest: "a".repeat(64),
     });
@@ -1418,7 +1419,7 @@ test("V3 evidence snapshot writer resolves a lost insert acknowledgement by exac
       snapshotDigest: await digestReferralV3OrderEvidenceSnapshot(snapshot),
     };
     const result = await persistReferralV3EvidenceSnapshot(
-      createD1Adapter(sqlite, { loseAcknowledgement: true }), "enrollment-a", evidence,
+      createD1Adapter(sqlite, { loseAcknowledgement: true }), "referral-v3-enrollment:allocation-a", evidence,
     );
     expect(result).toMatchObject({ ok: true, repeated: true, snapshotId: "referral-v3-evidence:allocation-a" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get())
@@ -1454,7 +1455,7 @@ test("V3 evidence writer persists an explicit unverified path so its full share 
       },
     });
     const snapshotDigest = await digestReferralV3OrderEvidenceSnapshot(snapshot);
-    const result = await persistReferralV3EvidenceSnapshot(createD1Adapter(sqlite), "enrollment-a", {
+    const result = await persistReferralV3EvidenceSnapshot(createD1Adapter(sqlite), "referral-v3-enrollment:allocation-a", {
       status: "unverified", orderId: "order-a", allocationId: "allocation-a",
       merchantId: "merchant-a", customerId: "customer-a", snapshot, snapshotDigest,
     });
