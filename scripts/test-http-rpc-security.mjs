@@ -2194,13 +2194,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] snapshotless legacy accepted order was quarantined from fulfillment without any financial or stock writes.");
 
-  const logout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
-  if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
-    throw new Error("Logout RPC failed: HTTP " + logout.response.status + " " + logout.body.slice(0, 800));
+  const legacyLogout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-legacyLogout" });
+  if (legacyLogout.response.status >= 500 || !(legacyLogout.okValue?.t === 2 && legacyLogout.okValue?.s === 2)) {
+    throw new Error("Logout RPC failed: HTTP " + legacyLogout.response.status + " " + legacyLogout.body.slice(0, 800));
   }
-  assertSessionCookieSecurity(logout.response.headers.get("set-cookie"), "Logout");
-  if (!(logout.response.headers.get("set-cookie") ?? "").includes("Max-Age=0")) {
-    throw new Error("Logout RPC did not expire the session cookie: " + (logout.response.headers.get("set-cookie") ?? "missing Set-Cookie"));
+  assertSessionCookieSecurity(legacyLogout.response.headers.get("set-cookie"), "Logout");
+  if (!(legacyLogout.response.headers.get("set-cookie") ?? "").includes("Max-Age=0")) {
+    throw new Error("Logout RPC did not expire the session cookie: " + (legacyLogout.response.headers.get("set-cookie") ?? "missing Set-Cookie"));
   }
   const sessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=0 THEN 'missing' ELSE 'present' END AS state FROM sessions WHERE id='rpc-session-merchant-a-logout';"]);
   if (!sessionState.includes("missing")) throw new Error("Logout did not delete the persisted session: " + sessionState);
