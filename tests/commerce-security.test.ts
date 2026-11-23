@@ -395,7 +395,7 @@ test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
   expect(handler).toContain("WHERE account_user_id=?");
-  expect(handler).toContain("SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits FROM tahawy_aggregation_book_entries");
+  expect(handler).toContain("SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context FROM tahawy_aggregation_book_entries");
   expect(handler).not.toContain("source_entitlement_id");
   expect(handler).not.toContain("full_name");
   expect(handler).not.toContain("email");
