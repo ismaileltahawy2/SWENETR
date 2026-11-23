@@ -29,7 +29,13 @@ function createReferralCapBehaviorDatabase() {
       referral_tree_share_minor INTEGER NOT NULL DEFAULT 0,
       transaction_referral_share_minor INTEGER NOT NULL DEFAULT 0,
       association_pool_minor INTEGER NOT NULL DEFAULT 0,
-      project_share_minor INTEGER NOT NULL DEFAULT 0
+      project_share_minor INTEGER NOT NULL DEFAULT 0,
+      rule_version TEXT,
+      currency TEXT
+    );
+    CREATE TABLE commission_referral_settlements (
+      id TEXT PRIMARY KEY,
+      status TEXT NOT NULL
     );
     CREATE TABLE commission_reserves (
       id TEXT PRIMARY KEY,
@@ -41,21 +47,26 @@ function createReferralCapBehaviorDatabase() {
     );
     CREATE TABLE commission_reserve_reclassifications (
       id TEXT PRIMARY KEY,
+      settlement_id TEXT NOT NULL,
       allocation_id TEXT NOT NULL,
       reserve_id TEXT NOT NULL,
+      component_key TEXT NOT NULL,
       destination_kind TEXT NOT NULL,
       destination_id TEXT NOT NULL,
-      amount_minor INTEGER NOT NULL
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL
     );
     CREATE TABLE referral_tree_rewards (
       id TEXT PRIMARY KEY,
       allocation_id TEXT NOT NULL,
-      amount_minor INTEGER NOT NULL
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL
     );
     CREATE TABLE transaction_referral_rewards (
       id TEXT PRIMARY KEY,
       allocation_id TEXT NOT NULL,
-      amount_minor INTEGER NOT NULL
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL
     );
     CREATE TABLE budget_surplus_entries (
       id TEXT PRIMARY KEY,
@@ -98,7 +109,7 @@ function createReferralCapBehaviorDatabase() {
     join(migrationDir, "0123_referral_reserve_net_pool_conservation.sql"),
     "utf8",
   );
-  db.exec(reserveViewMigration.split("-- With a full v2 reserve")[0]);
+  db.exec(reserveViewMigration);
 
   const cashNetViewMigration = readFileSync(
     join(migrationDir, "0259_budget_surplus_only_completed_reversals.sql"),
@@ -253,6 +264,72 @@ test("only a completed cash Budget Surplus reversal restores referral reserve ca
 });
 
 
+test("held V2 referral reward and surplus destinations require exact pending reclassification amount and currency", () => {
+  const db = createReferralCapBehaviorDatabase();
+  try {
+    db.query(
+      `INSERT INTO commission_allocations
+        (id, referral_share_minor, referral_tree_share_minor,
+         transaction_referral_share_minor, association_pool_minor, project_share_minor,
+         rule_version, currency)
+       VALUES ('allocation-exact', 200, 200, 0, 0, 0,
+         'commission-split-v2-50-20-20-10', 'EGP')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_reserves
+        (id, allocation_id, bucket_key, amount_minor, reason, status)
+       VALUES ('reserve-exact', 'allocation-exact', 'referral', 200,
+         'held_for_review', 'reserved')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_referral_settlements (id, status)
+       VALUES ('settlement-exact', 'preparing')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id, settlement_id, allocation_id, reserve_id, component_key,
+         destination_kind, destination_id, amount_minor, currency)
+       VALUES
+        ('tree-wrong-currency', 'settlement-exact', 'allocation-exact', 'reserve-exact',
+          'referral_tree', 'referral_tree_reward', 'tree-wrong-currency', 60, 'USD'),
+        ('tree-wrong-amount', 'settlement-exact', 'allocation-exact', 'reserve-exact',
+          'referral_tree', 'referral_tree_reward', 'tree-wrong-amount', 60, 'EGP'),
+        ('surplus-wrong-amount', 'settlement-exact', 'allocation-exact', 'reserve-exact',
+          'referral_tree', 'budget_surplus', 'surplus-wrong-amount', 60, 'EGP')`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO referral_tree_rewards (id, allocation_id, amount_minor, currency)
+         VALUES ('tree-wrong-currency', 'allocation-exact', 60, 'EGP')`,
+      ).run(),
+    ).toThrow(/exact reserve reclassification/);
+
+    expect(() =>
+      db.query(
+        `INSERT INTO referral_tree_rewards (id, allocation_id, amount_minor, currency)
+         VALUES ('tree-wrong-amount', 'allocation-exact', 59, 'EGP')`,
+      ).run(),
+    ).toThrow(/exact reserve reclassification/);
+
+    expect(() =>
+      db.query(
+        `INSERT INTO budget_surplus_entries
+          (id, allocation_id, bucket_key, amount_minor, currency)
+         VALUES ('surplus-wrong-amount', 'allocation-exact', 'referral', 59, 'EGP')`,
+      ).run(),
+    ).toThrow(/exact reserve reclassification/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("referral reward destinations replace their exact pending reclassifications without releasing the other component", () => {
   const db = createReferralCapBehaviorDatabase();
   try {
@@ -260,7 +337,8 @@ test("referral reward destinations replace their exact pending reclassifications
       `INSERT INTO commission_allocations
         (id, referral_share_minor, referral_tree_share_minor,
          transaction_referral_share_minor, association_pool_minor, project_share_minor)
-       VALUES ('allocation-rewards', 100, 60, 40, 0, 0)`,
+       VALUES ('allocation-rewards', 100, 60, 40, 0, 0,
+         'commission-split-v2-50-20-20-10', 'EGP')`,
     ).run();
     db.query(
       `INSERT INTO commission_reserves
@@ -281,11 +359,11 @@ test("referral reward destinations replace their exact pending reclassifications
 
     db.query(
       `INSERT INTO referral_tree_rewards (id, allocation_id, amount_minor)
-       VALUES ('tree-reward', 'allocation-rewards', 60)`,
+       VALUES ('tree-reward', 'allocation-rewards', 60, 'EGP')`,
     ).run();
     db.query(
       `INSERT INTO transaction_referral_rewards (id, allocation_id, amount_minor)
-       VALUES ('transaction-reward', 'allocation-rewards', 40)`,
+       VALUES ('transaction-reward', 'allocation-rewards', 40, 'EGP')`,
     ).run();
 
     const accounted = db.query(
