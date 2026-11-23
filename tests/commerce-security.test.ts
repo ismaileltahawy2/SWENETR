@@ -678,7 +678,10 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(handler).toContain("data.idempotencyKey");
   expect(handler).toContain("matchesOrderPlacementRequest(prior, {");
   expect(handler).toContain("matchesOrderPlacementRequest(concurrent, {");
-  expect(handler).toContain("o.referral_code,o.customer_user_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?");
+  expect(handler).toContain("o.referral_code,o.customer_user_id,COALESCE(");
+  expect(handler).toContain("AS stockout_route_id");
+  expect(handler).toContain("AS stockout_journey_id");
+  expect(handler).toContain("AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?");
   expect(handler).toContain("concurrent.has_created_event === 1");
 
   // Request identity comparison is centralized so both the initial replay and
