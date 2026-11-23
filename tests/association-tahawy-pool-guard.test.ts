@@ -760,7 +760,7 @@ describe("TAHAWY Budget Surplus source immutability", () => {
 
 
 describe("TAHAWY Association REPLACE protection", () => {
-  test("rejects REPLACE collisions against Association reward and surplus evidence", () => {
+  test("rejects REPLACE collisions against TAHAWY component accrual and Association reward evidence", () => {
     db.query(`
       INSERT INTO commission_component_accruals (
         id, allocation_id, order_id, component_key, amount_tahawy,
