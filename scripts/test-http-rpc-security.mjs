@@ -522,6 +522,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
+  const logoutId = findRpcId("logoutAccount");
   const getAccountId = findRpcId("getAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const requestTahawyCompensationId = findRpcId("requestMyTahawyAggregationCompensation");
@@ -952,6 +953,29 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const loginState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='" + decodeURIComponent(loginToken) + "') THEN 'login-session-ok' ELSE 'login-session-missing' END AS state;"]);
   if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
+
+  // Logout must revoke the exact persisted session and clear the browser cookie.
+  // A subsequent account read using the old token must resolve as unauthenticated.
+  const logout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=" + loginToken });
+  if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
+    throw new Error("Logout RPC failed for the newly issued login session: HTTP " + logout.response.status + " " + logout.body.slice(0, 900));
+  }
+  const logoutCookie = logout.response.headers.get("set-cookie") ?? "";
+  assertSessionCookieSecurity(logoutCookie, "Logout");
+  if (!/Max-Age=0(?:;|$)/i.test(logoutCookie)) {
+    throw new Error("Logout did not clear the session cookie with Max-Age=0: " + logoutCookie);
+  }
+  const logoutPersistence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT CASE WHEN COUNT(*)=0 THEN 'session-revoked' ELSE 'session-still-active' END AS state FROM sessions WHERE id='" + decodeURIComponent(loginToken) + "';"]);
+  if (!logoutPersistence.includes("session-revoked")) {
+    throw new Error("Logout did not revoke the persisted login session: " + logoutPersistence);
+  }
+  const accountAfterLogout = await getServerFunction(getAccountId, { cookie: "swenetr_session=" + loginToken });
+  if (accountAfterLogout.response.status >= 500 || accountAfterLogout.okValue?.s !== 2
+    || accountAfterLogout.okValue?.v?.user !== null) {
+    throw new Error("Revoked session remained authenticated after logout: HTTP " + accountAfterLogout.response.status + " " + accountAfterLogout.body.slice(0, 900));
+  }
+  console.log("[http-rpc-security] logout cleared the secure cookie, revoked its D1 session, and made the old token unauthenticated.");
 
   const rejectedPasswordLogin = await postServerFunction(loginId, {
     email: "rpc-register@example.invalid",
