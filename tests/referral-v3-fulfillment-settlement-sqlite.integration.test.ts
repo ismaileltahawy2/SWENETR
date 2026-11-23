@@ -1215,6 +1215,49 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     });
     expect(terminalInvariantGuard).not.toBeNull();
 
+    const atomicChecks = {
+      allocationIdentity: allocationValues[0] === "allocation-a" && allocationValues[1] === "order-a",
+      allocationSql: typeof allocationInsertSql === "string" && allocationInsertSql.trim().length > 0,
+      preTransitionStatements: preTransitionStatements.every((item) => typeof item?.bind === "function"),
+      fulfillmentTransition: typeof fulfillmentTransition?.bind === "function",
+      postTransitionStatements: postTransitionStatements.every((item) => typeof item?.bind === "function"),
+      ancestryGuard: typeof ancestryGuard?.bind === "function",
+      horizontalRouteGuard: typeof horizontalRouteGuard?.bind === "function",
+      horizontalEligibilityGuard: typeof horizontalEligibilityGuard?.bind === "function",
+      terminalInvariantGuard: typeof terminalInvariantGuard?.bind === "function",
+      enrollmentSqlAndValues: enrollmentPlan!.sql.length > 0
+        && enrollmentPlan!.values.length === 13
+        && enrollmentPlan!.values.every((value, index) => value === Object.values(enrollmentPlan!.expected)[index]),
+      enrollmentPolicy: enrollmentPlan!.expected.policy_version === POLICY,
+      enrollmentCurrencyAndPools: /^[A-Z]{3}$/.test(enrollmentPlan!.expected.currency)
+        && Number.isSafeInteger(enrollmentPlan!.expected.vertical_source_pool_minor)
+        && Number.isSafeInteger(enrollmentPlan!.expected.horizontal_source_pool_minor)
+        && Number.isSafeInteger(enrollmentPlan!.expected.vertical_source_pool_minor + enrollmentPlan!.expected.horizontal_source_pool_minor),
+      enrollmentTahawy: /^(0|[1-9][0-9]*)$/.test(enrollmentPlan!.expected.vertical_source_pool_tahawy)
+        && /^(0|[1-9][0-9]*)$/.test(enrollmentPlan!.expected.horizontal_source_pool_tahawy),
+      enrollmentTreeRule: [ "registration-tree-weight-v1", "registration-tree-weight-v2" ].includes(enrollmentPlan!.expected.tree_weighting_rule_version),
+      enrollmentHorizontalRule: enrollmentPlan!.expected.horizontal_referral_rule_version === HORIZONTAL_RULE,
+      evidenceSqlAndValues: evidencePlan!.sql.length > 0 && evidencePlan!.values.length === 10,
+      evidenceIdentities: evidencePlan!.expected.merchant_id === "merchant-a"
+        && evidencePlan!.expected.customer_user_id === "customer-a"
+        && evidencePlan!.expected.enrollment_id === enrollmentPlan!.expected.id
+        && evidencePlan!.expected.allocation_id === "allocation-a"
+        && evidencePlan!.expected.order_id === "order-a",
+      evidencePolicyAndDigest: evidencePlan!.expected.policy_version === POLICY
+        && /^[0-9a-f]{64}$/.test(evidencePlan!.expected.snapshot_sha256),
+      evidenceSnapshotCanonical: JSON.stringify(JSON.parse(evidencePlan!.expected.snapshot_json)) === evidencePlan!.expected.snapshot_json,
+      evidenceDigestAndIdempotency: evidencePlan!.expected.id === "referral-v3-evidence:allocation-a"
+        && evidencePlan!.expected.idempotency_key === evidencePlan!.expected.id,
+      enrollmentIdempotency: enrollmentPlan!.expected.id === "referral-v3-enrollment:allocation-a"
+        && enrollmentPlan!.expected.idempotency_key === enrollmentPlan!.expected.id
+        && /^[0-9a-f]{64}$/.test(enrollmentPlan!.expected.horizontal_eligibility_snapshot_sha256),
+      expectedLinks: enrollmentPlan!.expected.allocation_id === evidencePlan!.expected.allocation_id
+        && enrollmentPlan!.expected.order_id === evidencePlan!.expected.order_id
+        && enrollmentPlan!.expected.policy_version === evidencePlan!.expected.policy_version
+        && enrollmentPlan!.expected.id === evidencePlan!.expected.enrollment_id,
+    };
+    expect(atomicChecks).toEqual(Object.fromEntries(Object.keys(atomicChecks).map((key) => [key, true])));
+
     const atomicBatch = buildReferralV3AtomicFulfillmentBatch(db as never, {
       allocationInsert: {
         sql: allocationInsertSql,
