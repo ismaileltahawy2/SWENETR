@@ -990,7 +990,7 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
-    const holdId = persistMixedTahawyHoldForSqlGuard(sqlite);
+    persistMixedTahawyHoldForSqlGuard(sqlite);
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     const horizontalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "horizontal");
     if (!verticalLine || !horizontalLine) throw new Error("expected both TAHAWY source lines");
