@@ -31,3 +31,16 @@ WHEN NEW.unit_price_minor IS NOT OLD.unit_price_minor
 BEGIN
   SELECT RAISE(ABORT, 'merchant-listed order gross and currency snapshots are immutable');
 END;
+
+-- SQLite REPLACE can delete a prior order row before inserting its replacement.
+-- Reject primary-key and request-idempotency collisions before that can happen.
+CREATE TRIGGER IF NOT EXISTS trg_orders_no_replace_order_identity
+BEFORE INSERT ON orders
+WHEN EXISTS (
+  SELECT 1 FROM orders existing
+  WHERE existing.id=NEW.id
+     OR (NEW.idempotency_key IS NOT NULL AND existing.idempotency_key=NEW.idempotency_key)
+)
+BEGIN
+  SELECT RAISE(ABORT, 'existing order identity cannot be replaced');
+END;
