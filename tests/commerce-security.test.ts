@@ -145,11 +145,10 @@ test("product prices cannot round down to zero stored minor units", () => {
 });
 
 test("merchant restock is owner-authenticated, idempotent, safe-integer bounded, and recorded atomically", () => {
-  const start = api.indexOf("export const restockMerchantProduct");
-  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
-  const handler = api.slice(start, end);
+  const inventory = readFileSync(new URL("../src/lib/api/inventory.functions.ts", import.meta.url), "utf8");
+  const start = inventory.indexOf("export const restockMerchantProduct");
+  const handler = inventory.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(end).toBeGreaterThan(start);
   expect(handler).toContain('actor.role !== "merchant"');
   expect(handler).toContain("data.idempotencyKey");
   expect(handler).toContain("data.quantity");
