@@ -559,9 +559,12 @@ test("order state changes require the authenticated merchant to own the order", 
   expect(handler).toContain('WHERE id=? AND merchant_id=? AND status IN (\'pending\',\'accepted\')');
   expect(handler).toContain(".bind(data.orderId,user.id)");
   expect(handler).toContain("WHERE id=? AND merchant_id=?");
-  expect(handler).toContain("const acceptanceEventId = uuid()");
-  expect(handler).toContain("'acceptance_guard',NULL");
-  expect(handler).toContain("acceptanceEventId,data.orderId,user.id");
+  // Acceptance writes are delegated to the atomic writer; assert its actual
+  // actor-bound transition, conditional audit event, and rollback sentinel.
+  expect(api).toContain("const acceptanceEventId = crypto.randomUUID()");
+  expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
+  expect(api).toContain("SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS");
+  expect(api).toContain(".bind(crypto.randomUUID(), merchantId, acceptanceEventId, orderId, merchantId)");
 });
 
 test("registration and login fail closed when trusted edge client IP is absent", () => {
