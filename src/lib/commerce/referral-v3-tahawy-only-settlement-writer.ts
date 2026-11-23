@@ -182,7 +182,14 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
         SELECT id,settlement_id,source_mechanism,destination_mechanism,amount_tahawy,idempotency_key
         FROM commission_referral_v3_tahawy_only_pool_transfers WHERE settlement_id=? ORDER BY id
       `).bind(settlementId).all<PersistedTransfer>();
-      const expectedTransfers=[...transfers].sort((a,b)=>a.id.localeCompare(b.id));
+      const expectedTransfers=transfers.map((transfer)=>({
+        id:transfer.id,
+        settlement_id:transfer.settlementId,
+        source_mechanism:transfer.sourceMechanism,
+        destination_mechanism:transfer.destinationMechanism,
+        amount_tahawy:transfer.amountTahawy,
+        idempotency_key:transfer.idempotencyKey,
+      })).sort((a,b)=>a.id.localeCompare(b.id));
       if(JSON.stringify(transferRows.results??[])!==JSON.stringify(expectedTransfers)) return null;
       return {lines:lineRows.results??[],transfers:transferRows.results??[]};
     };
