@@ -224,8 +224,8 @@ export function buildReferralV3HorizontalRouteBatchGuard(
 
   const values = [
     ...hopValues,
-    ...absentValues,
     guardId, actorId, orderId, executingMerchantId, productId, canonicalProductId,
+    ...absentValues,
   ];
   return db.prepare(sql).bind(...values) as ReferralV3HorizontalRouteGuardStatement;
 }
