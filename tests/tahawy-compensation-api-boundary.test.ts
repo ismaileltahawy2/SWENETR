@@ -120,3 +120,16 @@ test("TAHAWY-only aggregation choice excludes allocations with a referral cash r
   expect(handler.split("b.source_entitlement_type <> 'referral_v3_tahawy_only_settlement_line'").length - 1).toBe(2);
   expect(handler).toContain("JOIN commission_reserves cr ON cr.allocation_id=s.allocation_id AND cr.bucket_key='referral'");
 });
+
+
+test("Association TAHAWY aggregation accepts a valid source with no minor-unit reward row", () => {
+  const start = aggregationChoiceSource.indexOf('data.sourceEntitlementType === "association_reward_tahawy"');
+  const end = aggregationChoiceSource.indexOf('data.sourceEntitlementType === "referral_v3_settlement_line"', start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const sourceLoader = aggregationChoiceSource.slice(start, end);
+  expect(sourceLoader).toContain("LEFT JOIN association_pool_rewards");
+  expect(sourceLoader).toContain("COALESCE(CAST(p.amount_minor AS TEXT),'0')");
+  expect(sourceLoader).toContain("mismatch.currency<>r.currency");
+  expect(sourceLoader).toContain("mismatch.matched_product_id<>r.matched_product_id");
+});
