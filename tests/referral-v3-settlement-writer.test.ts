@@ -21,6 +21,7 @@ const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`
 
 function createDatabase(options: {
   omitEvidence?: boolean;
+  omitEnrollment?: boolean;
   horizontalPresent?: boolean;
   horizontalUnverified?: boolean;
   horizontalBeneficiaries?: string[];
@@ -106,14 +107,14 @@ function createDatabase(options: {
     '{"policyVersion":"horizontal-referral-eligibility-v1","canonicalProductId":null,"executingMerchantId":"merchant-a","decisions":[]}',?
   )`).run(TREE_RULE, verticalMinor, horizontalMinor, totalMinor, verticalTahawy, horizontalTahawy, HORIZONTAL_RULE, "a".repeat(64));
   if (totalMinor > 0) sqlite.query("INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-a','allocation-a','referral',?,'held_for_review','reserved')").run(totalMinor);
-  sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+  if (!options.omitEnrollment) sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
     id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,
     vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,
     horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256,idempotency_key
   ) VALUES ('enrollment-a','allocation-a','order-a',?,'EGP',?,?,?,?,?,?,?,'referral-v3-enrollment:allocation-a')`)
     .run(POLICY, verticalMinor, horizontalMinor, verticalTahawy, horizontalTahawy, TREE_RULE, HORIZONTAL_RULE, "a".repeat(64));
-  sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
-  if (!options.omitEvidence) {
+  if (!options.omitEnrollment) sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+  if (!options.omitEvidence && !options.omitEnrollment) {
     const absent = (subjectId: string, source: string, id: string) => ({
       state: "verified_absent", orderId: "order-a", subjectId, source,
       evidenceIds: [id], beneficiaryIds: [], snapshotDigest: "b".repeat(64), authoritativeComplete: true,
@@ -590,10 +591,10 @@ test("cashless V3 settlement SQL rejects a beneficiary outside the immutable evi
     };
     sqlite.query(`
       INSERT INTO commission_referral_v3_tahawy_only_settlements(
-        id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+        id,prepared_by_user_id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,'enrollment-a','evidence-a','allocation-a','order-a',?,'EGP','1000','0',?,? ,?,'preparing')
-    `).run(settlementId,hold.holdId,POLICY,JSON.stringify(plan),"c".repeat(64),settlementId);
+      ) VALUES (?,?,?,'enrollment-a','evidence-a','allocation-a','order-a',?,'EGP','1000','0',?,? ,?,'preparing')
+    `).run(settlementId,"merchant-a",hold.holdId,POLICY,JSON.stringify(plan),"c".repeat(64),settlementId);
     expect(() => sqlite.query(`
       INSERT INTO commission_referral_v3_tahawy_only_settlement_lines(
         id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,
@@ -975,12 +976,12 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
     const header = payload.settlement;
     sqlite.query(`
       INSERT INTO commission_referral_v3_settlements(
-        id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
+        id,prepared_by_user_id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
         horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
     `).run(
-      header.id,header.enrollmentId,header.evidenceSnapshotId,header.reserveId,header.allocationId,
+      header.id,header.preparedByUserId,header.enrollmentId,header.evidenceSnapshotId,header.reserveId,header.allocationId,
       header.orderId,header.policyVersion,header.currency,header.verticalSourcePoolMinor,
       header.horizontalSourcePoolMinor,header.verticalSourcePoolTahawy,header.horizontalSourcePoolTahawy,
       header.planJson,header.planSha256,header.idempotencyKey,
@@ -1503,7 +1504,7 @@ test("a committed V3 plan blocks legacy V2 rewards, reclassification, settlement
     ).run()).toThrow(/V3 enrolled referral pool cannot post a legacy V2 transaction reward/);
     expect(() => sqlite.query(
       "UPDATE commission_reserves SET status='released' WHERE id='reserve-a'",
-    ).run()).toThrow(/V3 referral settlement keeps the legacy referral reserve locked/);
+    ).run()).toThrow(/V3 enrollment keeps the legacy referral reserve locked/);
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved" });
   } finally {
@@ -1512,7 +1513,7 @@ test("a committed V3 plan blocks legacy V2 rewards, reclassification, settlement
 });
 
 test("V3 settlement refuses an allocation with pre-existing legacy referral reward facts", async () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ omitEnrollment: true });
   try {
     sqlite.query("INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-tree-before-v3','allocation-a')").run();
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createPayload());
@@ -1558,7 +1559,7 @@ test("V3 writer rejects a settlement primary key that diverges from its idempote
 
 
 test("V3 enrollment locks the referral reserve before any legacy settlement writer can consume it", () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ omitEnrollment: true });
   try {
     sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
       id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
@@ -1617,7 +1618,7 @@ test("V3 enrollment blocks every legacy V2 referral posting family", () => {
 
 
 test("V3 enrollment permits one exact referral reserve insert in the fulfillment batch and rejects a second", () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ omitEnrollment: true });
   try {
     sqlite.exec("DELETE FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'");
     sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
@@ -1649,7 +1650,7 @@ test("V3 enrollment permits one exact referral reserve insert in the fulfillment
 
 
 test("zero minor-unit referral pools stay outside V3 enrollment and its reserve-backed settlement ledger", async () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ omitEnrollment: true });
   try {
     sqlite.exec("DELETE FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'; UPDATE commission_allocations SET referral_tree_share_minor=0,transaction_referral_share_minor=0,referral_share_minor=0,referral_tree_share_tahawy='0',transaction_referral_share_tahawy='0' WHERE id='allocation-a'");
     const result = await enrollAcceptedAllocationInReferralV3(createD1Adapter(sqlite), "allocation-a");
