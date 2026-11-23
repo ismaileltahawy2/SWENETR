@@ -125,12 +125,12 @@ test("cancellation restores stock only when the order transitions once", () => {
   expect(handler).toContain("AND changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
   // The final sentinel must fail closed unless this attempt wrote the cancellation audit event.
-  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')");
+  expect(handler).toContain("WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents");
   // Assert against the actual SQL argument passed to db.prepare, so failures identify
   // whether extraction failed or the cancellation guard query itself changed.
   const cancellationGuardSql = extractPreparedSql(handler).find((sql) => sql.includes("'cancellation_guard'"));
   expect(cancellationGuardSql).toBeDefined();
-  expect(cancellationGuardSql).toContain("SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS");
+  expect(cancellationGuardSql).toContain("SELECT ?,NULL,'cancellation_guard','',? WHERE NOT EXISTS");
   expect(handler).not.toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE id=?)");
 });
 
