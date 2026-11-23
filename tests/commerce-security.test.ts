@@ -37,6 +37,19 @@ const api = [
   readFileSync(new URL("../src/lib/server/request-security.server.ts", import.meta.url), "utf8"),
 ].join("\n");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+const FULFILLMENT_SUPPORT_FILES = [
+  "commission-fulfillment-plan.ts",
+  "commission-allocation-insert-plan.ts",
+  "order-fulfillment-atomic-statement-plan.ts",
+  "commission-allocated-event-writer.ts",
+  "referral-commission-reserve-writer.ts",
+  "terminal-fulfillment-guard-writer.ts",
+  "association-fulfillment-plan.ts",
+];
+const fulfillmentSupport = FULFILLMENT_SUPPORT_FILES.map((file) =>
+  readFileSync(new URL(`../src/lib/commerce/${file}`, import.meta.url), "utf8"),
+).join("\\n");
+
 
 function extractPreparedSql(source: string): string[] {
   return [...source.matchAll(/db\.prepare\("([^"]*)"\)/g)].map((match) => match[1]);
@@ -173,7 +186,7 @@ test("new listing stock is recorded as replenishment evidence in the product-cre
 test("fulfilled orders allocate the commission once and reserve unverified shares", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end);
+  const handler = api.slice(start, end) + fulfillmentSupport;
   expect(api).toContain("calculateCommissionMinor");
   expect(api).toContain("calculateFixedCommissionComponents");
   expect(api).toContain("distributeAssociationPool");
@@ -191,7 +204,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
 test("fulfillment fails closed unless every commission component and reserve pool reconciles", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end);
+  const handler = api.slice(start, end) + fulfillmentSupport;
   const fulfillmentGuardSql = extractPreparedSql(handler).find((sql) => sql.includes("'fulfillment_guard'"));
 
   expect(fulfillmentGuardSql).toBeDefined();
