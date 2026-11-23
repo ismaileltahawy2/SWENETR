@@ -760,6 +760,69 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       customerAncestry,
       routePreflight: horizontalPreflight,
     };
+    // Keep each pure planning stage observable: the public composer fails closed with null,
+    // so these assertions identify the exact builder that rejects this complete multi-hop fixture.
+    const evidencePlan = await buildReferralV3EvidenceSnapshotInsertPlan(
+      "referral-v3-enrollment:allocation-a",
+      {
+        status: "resolved", orderId: "order-a", allocationId: "allocation-a",
+        merchantId: "merchant-a", customerId: "customer-a",
+        snapshot: plannedSnapshot, snapshotDigest: plannedSnapshotDigest,
+      },
+    );
+    expect(evidencePlan).not.toBeNull();
+
+    const enrollmentPlan = buildReferralV3EnrollmentInsertPlan({
+      id: "referral-v3-enrollment:allocation-a", allocation_id: "allocation-a",
+      order_id: "order-a", policy_version: POLICY, currency: "EGP",
+      vertical_source_pool_minor: 100, horizontal_source_pool_minor: 50,
+      vertical_source_pool_tahawy: "1000", horizontal_source_pool_tahawy: "500",
+      tree_weighting_rule_version: TREE_RULE, horizontal_referral_rule_version: HORIZONTAL_RULE,
+      horizontal_eligibility_snapshot_sha256: eligibilityDigest,
+      idempotency_key: "referral-v3-enrollment:allocation-a",
+    });
+    expect(enrollmentPlan).not.toBeNull();
+
+    const ancestryGuard = buildReferralV3RoleAncestryBatchGuard(db as never, {
+      orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      actorId: "merchant-a", guardId: "referral-v3-ancestry-guard:allocation-a",
+      merchant: { role: "merchant", subjectId: "merchant-a", result: merchantAncestry },
+      customer: { role: "customer", subjectId: "customer-a", result: customerAncestry },
+    });
+    expect(ancestryGuard).not.toBeNull();
+
+    const horizontalRouteGuard = buildReferralV3HorizontalRouteBatchGuard(db as never, {
+      orderId: "order-a", executingMerchantId: "merchant-a",
+      productId: "product-executor", canonicalProductId: "canonical-product",
+      actorId: "merchant-a", guardId: "referral-v3-horizontal-route-guard:allocation-a",
+      fulfilledEventId: "event-fulfilled", fulfilledEvidenceId: "fulfilled-evidence-1",
+      allocationId: "allocation-a", preflight: routePreflight,
+    });
+    expect(horizontalRouteGuard).not.toBeNull();
+
+    const horizontalEligibilityGuard = buildReferralV3HorizontalEligibilityBatchGuard(db as never, {
+      orderId: "order-a", allocationId: "allocation-a", executingMerchantId: "merchant-a",
+      canonicalProductId: "canonical-product", actorId: "merchant-a",
+      guardId: "referral-v3-horizontal-eligibility-guard:allocation-a",
+      snapshotJson: eligibilitySnapshot, snapshotSha256: eligibilityDigest,
+      policyVersion: HORIZONTAL_RULE, preflight: routePreflight,
+      decisions: eligibilityDecisions.map(({ id, decision }) => ({
+        id, ...decision,
+        idempotencyKey: "horizontal-referral-eligibility:order-a:" + decision.merchantId,
+      })),
+    });
+    expect(horizontalEligibilityGuard).not.toBeNull();
+
+    const terminalInvariantGuard = buildReferralV3TerminalInvariantBatchGuard(db as never, {
+      orderId: "order-a", allocationId: "allocation-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a",
+      evidenceSnapshotId: "referral-v3-evidence:allocation-a",
+      merchantId: "merchant-a", customerId: "customer-a",
+      guardId: "referral-v3-terminal-invariant-guard:allocation-a",
+      actorId: "merchant-a",
+    });
+    expect(terminalInvariantGuard).not.toBeNull();
+
     const batch = await buildReferralV3FulfillmentBatchPlan(db as never, {
       orderId: "order-a",
       merchantId: "merchant-a",
