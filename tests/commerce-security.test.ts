@@ -461,7 +461,7 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfillmentSupport).toContain("=a.association_pool_minor");
 
 
-  expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق");
+  expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وتوزيع الجمعية وسجل التدقيق");
   expect(fulfilledBranch).toContain("تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق");
   expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/i);
 });
