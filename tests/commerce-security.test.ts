@@ -699,12 +699,37 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
-test("storefront keeps one idempotency key for retries and rotates it for a new order", () => {
+test("storefront persists one idempotency key per pending order and clears it only after confirmed success", () => {
   expect(storefront).toContain("const orderIdempotencyKey = useRef<string | null>(null)");
   expect(storefront).toContain("const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID()");
   expect(storefront).toContain("idempotencyKey,");
-  expect(storefront).toContain("orderIdempotencyKey.current = crypto.randomUUID(); setSelectedProduct(product);");
-  expect(storefront).toContain("orderIdempotencyKey.current = null; setSelectedProduct(null);");
+  expect(storefront).toContain('window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id)');
+  expect(storefront).toContain('window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey)');
+  expect(storefront).toContain('window.sessionStorage.getItem("swenetr-pending-order-key")');
+  expect(storefront).toContain('window.sessionStorage.getItem("swenetr-pending-order-product")');
+
+  const closeStart = storefront.indexOf("function closeOrderModal()");
+  const closeEnd = storefront.indexOf("async function handleOrder", closeStart);
+  const closeHandler = storefront.slice(closeStart, closeEnd);
+  expect(closeHandler).toContain("if (orderIdempotencyKey.current !== null)");
+  expect(closeHandler).toContain("return;");
+
+  const successStart = storefront.indexOf("if (result.ok) {");
+  const successEnd = storefront.indexOf("} else setMessage(result.message)", successStart);
+  const successHandler = storefront.slice(successStart, successEnd);
+  expect(successStart).toBeGreaterThanOrEqual(0);
+  expect(successEnd).toBeGreaterThan(successStart);
+  expect(successHandler).toContain("orderIdempotencyKey.current = null;");
+  expect(successHandler).toContain("pendingOrderProductId.current = null;");
+  expect(successHandler).toContain('window.sessionStorage.removeItem("swenetr-pending-order-key")');
+  expect(successHandler).toContain('window.sessionStorage.removeItem("swenetr-pending-order-product")');
+  expect(successHandler).toContain("setSelectedProduct(null);");
+
+  // An unsuccessful response or ambiguous network failure must retain the
+  // same key and product binding so a retry cannot create a second order.
+  const failureHandler = storefront.slice(successEnd);
+  expect(failureHandler).not.toContain("orderIdempotencyKey.current = null;");
+  expect(failureHandler).not.toContain("pendingOrderProductId.current = null;");
 });
 
 
