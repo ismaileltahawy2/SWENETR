@@ -786,7 +786,7 @@ describe("TAHAWY aggregation REPLACE protection", () => {
         attribution_evidence, status, amount_tahawy
       )
       SELECT id, allocation_id, order_id, beneficiary_user_id, child_user_id,
-        depth_from_root, 0, currency, rule_version, ancestry_snapshot,
+        depth_from_root, 1000, currency, rule_version, ancestry_snapshot,
         attribution_evidence, status, '999'
       FROM referral_tree_rewards WHERE id='source-entitlement-1'
     `).run()).toThrow(/cannot be replaced/);
