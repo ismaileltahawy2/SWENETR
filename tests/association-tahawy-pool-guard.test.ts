@@ -761,6 +761,29 @@ describe("TAHAWY Budget Surplus source immutability", () => {
 
 describe("TAHAWY Association REPLACE protection", () => {
   test("rejects REPLACE collisions against Association reward and surplus evidence", () => {
+    db.query(`
+      INSERT INTO commission_component_accruals (
+        id, allocation_id, order_id, component_key, amount_tahawy,
+        currency, rule_version, idempotency_key
+      ) VALUES (
+        'replace-protected-component-accrual', 'association-allocation', 'association-order',
+        'association', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'replace-protected-component-accrual-key'
+      )
+    `).run();
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_component_accruals (
+        id, allocation_id, order_id, component_key, amount_tahawy,
+        currency, rule_version, idempotency_key
+      ) VALUES (
+        'replace-protected-component-accrual', 'association-allocation', 'association-order',
+        'association', '999', 'EGP', 'commission-split-v2-50-20-20-10',
+        'replace-protected-component-accrual-key'
+      )
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query("SELECT amount_tahawy FROM commission_component_accruals WHERE id='replace-protected-component-accrual'").get())
+      .toEqual({ amount_tahawy: "1000" });
+
     insertAssociationReward("400", "replace-protected-association-reward");
     expect(() => db.query(`
       INSERT OR REPLACE INTO association_reward_tahawy (
