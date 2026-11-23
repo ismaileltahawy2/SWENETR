@@ -670,6 +670,31 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
+  test("allows a positive TAHAWY Association claim when no live-currency minor reward exists", () => {
+    const sourceId = "fractional-association-source";
+    seedAssociationEntitlement(sourceId, "association-beneficiary", false);
+
+    insertEntry(claim({
+      id: "fractional-association-claim",
+      account_user_id: "association-beneficiary",
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: sourceId,
+      amount_tahawy: "1000",
+      source_amount_minor: "0",
+      idempotency_key: "aggregate:fractional-association-source",
+    }), false);
+
+    expect(db.query(`
+      SELECT source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor
+      FROM tahawy_aggregation_book_entries WHERE id='fractional-association-claim'
+    `).get()).toEqual({
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: sourceId,
+      amount_tahawy: "1000",
+      source_amount_minor: "0",
+    });
+  });
+
   test("rejects claiming a reversed Association entitlement", () => {
     seedAssociationEntitlement("reversed-association-source");
     db.query(
