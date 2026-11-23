@@ -1026,6 +1026,9 @@ test("V3 SQL commit guard accepts exact multi-line TAHAWY sums with carry beyond
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
+    const hold = await persistReferralV3TahawyOnlyHold(createD1Adapter(sqlite), "allocation-a");
+    expect(hold.ok).toBe(true);
+    if (!hold.ok) throw new Error("TAHAWY source hold did not persist");
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     if (!verticalLine) throw new Error("expected vertical TAHAWY source line");
     const header = payload.settlement;
