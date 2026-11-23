@@ -207,7 +207,7 @@ test("fulfillment fails closed unless every commission component and reserve poo
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end) + fulfillmentSupport;
-  const fulfillmentGuardSql = extractPreparedSql(handler).find((sql) => sql.includes("'fulfillment_guard'"));
+  const fulfillmentGuardSql = fulfillmentSupport.match(/const TERMINAL_FULFILLMENT_GUARD_SQL = "([^"]*)"/)?.[1];
 
   expect(fulfillmentGuardSql).toBeDefined();
   expect(handler).toContain("const componentAccrualStatements = [");
