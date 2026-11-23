@@ -772,3 +772,53 @@ describe("isolated TAHAWY aggregation book", () => {
   });
 
 });
+
+
+describe("TAHAWY aggregation REPLACE protection", () => {
+  test("rejects replacement of both original claims and their compensating reversals", () => {
+    const original = claim();
+    insertEntry(original);
+
+    const replaceSql = `
+      INSERT OR REPLACE INTO tahawy_aggregation_book_entries (
+        id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+        source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+        source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+        source_fx_rate_source, source_fx_effective_at, source_fx_context,
+        choice_confirmed_at, choice_policy_version, idempotency_key, compensates_entry_id
+      ) VALUES (
+        $id, $account_user_id, $entry_kind, $route_choice, $source_entitlement_type,
+        $source_entitlement_id, $amount_tahawy, $source_amount_minor, $source_currency,
+        $source_minor_digits, $source_fx_snapshot_id, $source_fx_rule_version,
+        $source_fx_rate_source, $source_fx_effective_at, $source_fx_context,
+        $choice_confirmed_at, $choice_policy_version, $idempotency_key, $compensates_entry_id
+      )
+    `;
+
+    expect(() => db.query(replaceSql).run({
+      ...original,
+      route_choice: "direct_live_currency",
+    })).toThrow(/cannot be replaced/);
+    expect(db.query("SELECT route_choice,amount_tahawy FROM tahawy_aggregation_book_entries WHERE id=?")
+      .get(original.id)).toEqual({ route_choice: "swenetr_threshold", amount_tahawy: "200000" });
+
+    const reversal = {
+      ...original,
+      id: "aggregation-reversal-1",
+      entry_kind: "reversal",
+      idempotency_key: "aggregate-reversal:source-entitlement-1",
+      compensates_entry_id: original.id,
+    };
+    insertEntry(reversal, false);
+    expect(() => db.query(replaceSql).run({
+      ...reversal,
+      route_choice: "direct_live_currency",
+    })).toThrow(/cannot be replaced/);
+    expect(db.query("SELECT route_choice,entry_kind,compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id=?")
+      .get(reversal.id)).toEqual({
+        route_choice: "swenetr_threshold",
+        entry_kind: "reversal",
+        compensates_entry_id: original.id,
+      });
+  });
+});
