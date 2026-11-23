@@ -2194,7 +2194,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] snapshotless legacy accepted order was quarantined from fulfillment without any financial or stock writes.");
 
-  const legacyLogout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-legacyLogout" });
+  const legacyLogout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
   if (legacyLogout.response.status >= 500 || !(legacyLogout.okValue?.t === 2 && legacyLogout.okValue?.s === 2)) {
     throw new Error("Logout RPC failed: HTTP " + legacyLogout.response.status + " " + legacyLogout.body.slice(0, 800));
   }
