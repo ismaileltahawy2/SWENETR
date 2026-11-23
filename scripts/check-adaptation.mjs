@@ -324,6 +324,20 @@ if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUn
   failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the buyer-paid 250bp fee separate, and enforce gross immutability through the database lifecycle");
 }
 
+const customerOrderSnapshots = read("src/lib/api/customer-orders.functions.ts");
+if (!customerOrderSnapshots.includes("CAST(o.total_minor AS TEXT) AS total_minor") ||
+    !customerOrderSnapshots.includes("o.buyer_commission_minor") ||
+    !customerOrderSnapshots.includes("o.buyer_payable_total_minor") ||
+    !customerOrderSnapshots.includes("buyer_commission_minor: order.buyer_commission_minor") ||
+    !customerOrderSnapshots.includes("buyer_payable_total_minor: order.buyer_payable_total_minor") ||
+    !merchantDashboardHandler.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text")) {
+  failures.push("Customer and merchant order retrieval must return the stored merchant gross and buyer-paid commission snapshot without recalculating either value");
+}
+if (!merchantGrossSnapshotMigration.includes("trg_orders_no_replace_order_identity") ||
+    !merchantGrossSnapshotTests.includes("rejects INSERT OR REPLACE collisions on order identity and idempotency key")) {
+  failures.push("Order identity collisions must not replace the original merchant gross snapshot");
+}
+
 const buyerCommissionAllocationGuard = read("migrations/0154_commission_allocation_order_snapshot_guard.sql");
 if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_buyer_paid_order_snapshot") ||
     !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
