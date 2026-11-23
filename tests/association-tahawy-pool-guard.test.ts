@@ -776,9 +776,9 @@ describe("TAHAWY Association REPLACE protection", () => {
         id, allocation_id, order_id, component_key, amount_tahawy,
         currency, rule_version, idempotency_key
       ) VALUES (
-        'replace-protected-component-accrual', 'association-allocation', 'association-order',
+        'replacement-component-accrual-id', 'association-allocation', 'association-order',
         'association', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
-        'replace-protected-component-accrual-key'
+        'replacement-component-accrual-key'
       )
     `).run()).toThrow(/cannot be replaced/);
     expect(db.query("SELECT amount_tahawy FROM commission_component_accruals WHERE id='replace-protected-component-accrual'").get())
