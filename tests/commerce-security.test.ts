@@ -39,6 +39,7 @@ const api = [
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const FULFILLMENT_SUPPORT_FILES = [
   "commission-allocation.ts",
+  "commission-allocation-insert-plan.ts",
   "commission-fulfillment-plan.ts",
   "commission-allocation-insert-plan.ts",
   "order-fulfillment-atomic-statement-plan.ts",
