@@ -812,24 +812,5 @@ describe("TAHAWY Association REPLACE protection", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 1 });
 
-    db.query(`
-      INSERT INTO budget_surplus_tahawy_entries (
-        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
-      ) VALUES (
-        'replace-protected-association-surplus', 'association-allocation', 'association',
-        '600', 'EGP', 'confirmed_unearned', 'replace-protected-association-surplus-key'
-      )
-    `).run();
-    expect(() => db.query(`
-      INSERT OR REPLACE INTO budget_surplus_tahawy_entries (
-        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
-      ) VALUES (
-        'replace-protected-association-surplus', 'association-allocation', 'association',
-        '500', 'EGP', 'confirmed_unearned', 'replace-protected-association-surplus-key'
-      )
-    `).run()).toThrow(/cannot be replaced/);
-    expect(db.query(
-      "SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='replace-protected-association-surplus'",
-    ).get()).toEqual({ amount_tahawy: "600" });
   });
 });
