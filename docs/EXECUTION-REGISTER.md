@@ -8014,3 +8014,13 @@ Target branch: `fix/commission-reserve-terminal-states` at exact base commit `8c
 - [ ] Obtain a green CircleCI status on the exact current PR #97 head. The latest pre-test-update documentation-only head `6a712872e763d767d03e3cd82b7c4ef1ee8a0773` reported failure with inaccessible logs. The next commit includes a focused registration UUID-binding assertion so smarter testing selects a relevant test instead of a docs-only change.
 
 Safety: these checks and test-fixture corrections do not change production data, commission policy, ledger balances, reserves, payout states, deployments, or public availability. PR #97 and PR #140 remain Draft/unmerged.
+
+
+## 2026-11-23 — focused Termux security verification and CI status
+
+- [x] Exact tested source/test head: `9ca79b327ffdd64938aee41507789d6042863963`.
+- [x] Owner-run Termux command `bun test tests/commerce-security.test.ts` completed on Bun 1.4.5: **57 passed / 0 failed / 587 assertions / 96 ms**. This verifies this file only; it is not a full-suite result.
+- [!] GitHub Actions run #4020 on the exact head failed immediately. The failed job exposed no steps and no downloadable logs. Re-running the failed job produced the same immediate failure on attempt 2; the rerun is not a test result.
+- [!] CircleCI `ci/circleci: verify` reports failure on the same exact head. Its status identifies CircleCI job `b681304f-7eaa-401b-aabd-f4ee792434df`; the connected interfaces cannot read the failure report because the CircleCI page requires sign-in. The root cause is unknown and is not attributed to the passing Termux test.
+- [ ] Obtain the CircleCI failure report for job `b681304f-7eaa-401b-aabd-f4ee792434df` using an authenticated CircleCI CLI session, then fix only the evidenced failing step. Do not rerun the full Termux suite until the failure is classified.
+- **Disposition:** focused commerce-security verification is green on the exact head; repository CI is not green. PR #97 remains Draft/open/unmerged. No production migration, payout, reserve release, deployment, or public release is authorized.
