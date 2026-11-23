@@ -228,8 +228,13 @@ WHEN EXISTS (
     UNION ALL SELECT 2,0,'allocation-pool',a.association_share_tahawy
     UNION ALL SELECT 2,1,r.id,r.amount_text FROM budget_surplus_correction_reversal_entries r
       JOIN budget_surplus_correction_cases c ON c.id=r.case_id
-      WHERE c.source_kind='tahawy' AND c.allocation_id=NEW.allocation_id
+      JOIN budget_surplus_correction_approvals approval ON approval.case_id=c.id
+      JOIN budget_surplus_correction_events reversed
+        ON reversed.case_id=c.id AND reversed.event_type='reversed'
+       AND reversed.actor_user_id=approval.approver_user_id
+        WHERE c.source_kind='tahawy' AND c.allocation_id=NEW.allocation_id
         AND c.component_key='association' AND r.source_kind='tahawy'
+        AND r.source_entry_id=c.source_entry_id AND r.amount_text=c.correction_amount_text
   )
   ),
   sum_state(side,rn,digit_pos,sum_text,carry,partial_text) AS (
@@ -281,8 +286,13 @@ WHEN NEW.component_key='association'
      UNION ALL SELECT 2,0,'allocation-pool',a.association_share_tahawy
      UNION ALL SELECT 2,1,r.id,r.amount_text FROM budget_surplus_correction_reversal_entries r
        JOIN budget_surplus_correction_cases c ON c.id=r.case_id
-       WHERE c.source_kind='tahawy' AND c.allocation_id=NEW.allocation_id
+       JOIN budget_surplus_correction_approvals approval ON approval.case_id=c.id
+       JOIN budget_surplus_correction_events reversed
+         ON reversed.case_id=c.id AND reversed.event_type='reversed'
+        AND reversed.actor_user_id=approval.approver_user_id
+         WHERE c.source_kind='tahawy' AND c.allocation_id=NEW.allocation_id
          AND c.component_key='association' AND r.source_kind='tahawy'
+         AND r.source_entry_id=c.source_entry_id AND r.amount_text=c.correction_amount_text
     )
    ),
    sum_state(side,rn,digit_pos,sum_text,carry,partial_text) AS (
