@@ -708,7 +708,7 @@ describe("TAHAWY Association completed reversal capacity", () => {
 
 describe("TAHAWY Budget Surplus source immutability", () => {
   test("prevents changing or deleting an original TAHAWY surplus disposition", () => {
-    resetDatabase("1000", true, 2);
+    resetDatabase("1000", true, 3);
     db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
