@@ -15,6 +15,7 @@ jobs:
             curl -fsSL https://bun.com/install | bash -s "bun-v${BUN_VERSION}"
             echo 'export BUN_INSTALL="$HOME/.bun"' >> "$BASH_ENV"
             echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
+            source "$BASH_ENV"
             actual_version="$(bun --version)"
             echo "Pinned Bun: ${actual_version}"
             test "$actual_version" = "$BUN_VERSION"
