@@ -17,7 +17,19 @@ function rateLimitDatabase() {
       window_started_at TEXT NOT NULL
     )
   `);
-  return db as unknown as Parameters<typeof incrementRateLimit>[0];
+  const sqlite = db;
+  return {
+    prepare(sql: string) {
+      const statement = sqlite.prepare(sql);
+      return {
+        run: (...values: unknown[]) => statement.run(...values),
+        bind: (...values: unknown[]) => ({
+          run: () => statement.run(...values),
+          first: async <T>() => (statement.get(...values) as T | undefined) ?? null,
+        }),
+      };
+    },
+  } as unknown as Parameters<typeof incrementRateLimit>[0];
 }
 
 afterEach(() => {
@@ -44,7 +56,7 @@ test("rate limiter resets an expired 15-minute window and removes stale counters
   db!.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES ('stale-key',99,datetime('now','-3 days'))").run();
 
   expect(await incrementRateLimit(database, key)).toBe(1);
-  expect(db!.prepare("SELECT rate_key FROM rate_limits WHERE rate_key='stale-key'").first()).toBeNull();
+  expect(db!.prepare("SELECT rate_key FROM rate_limits WHERE rate_key='stale-key'").get()).toBeUndefined();
 });
 
 test("password hashing is deterministic for a fixed salt and separates distinct salts", async () => {
