@@ -470,34 +470,35 @@ test("fulfillment reports success only after both allocation and order transitio
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  const batchStart = handler.indexOf("results = await db.batch(statements)");
+  const atomicPlan = readFileSync(new URL("../src/lib/commerce/order-fulfillment-atomic-statement-plan.ts", import.meta.url), "utf8");
+  const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-fulfillment-transition-writer.ts", import.meta.url), "utf8");
+  const batchStart = handler.indexOf("results = await db.batch(batchStatements as never)");
   const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
-  const transitionIndexDeclaration = handler.indexOf("const fulfillmentTransitionResultIndex = 1 + componentAccrualStatements.length", batchStart);
-  const transitionFailure = handler.indexOf("if (!results[fulfillmentTransitionResultIndex]?.meta?.changes)", batchStart);
+  const transitionFailure = handler.indexOf("if (!results[actualFulfillmentTransitionResultIndex]?.meta?.changes)", batchStart);
   const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
+  const transitionIndexDeclaration = atomicPlan.indexOf("const fulfillmentTransitionResultIndex =");
+  const transitionIndexReturn = atomicPlan.indexOf("return { statements, fulfillmentTransitionResultIndex }");
 
   expect(batchStart).toBeGreaterThanOrEqual(0);
   expect(allocationFailure).toBeGreaterThan(batchStart);
-  expect(transitionIndexDeclaration).toBeGreaterThan(batchStart);
-  expect(transitionFailure).toBeGreaterThan(transitionIndexDeclaration);
   expect(transitionFailure).toBeGreaterThan(allocationFailure);
   expect(successResponse).toBeGreaterThan(transitionFailure);
-  expect(handler).toContain("const fulfillmentTransitionResultIndex = 1 + componentAccrualStatements.length");
-  expect(handler).toContain("results[fulfillmentTransitionResultIndex]?.meta?.changes");
+  expect(transitionIndexDeclaration).toBeGreaterThan(atomicPlan.indexOf("statements.push(buildCommissionAllocatedEventStatement"));
+  expect(transitionIndexReturn).toBeGreaterThan(transitionIndexDeclaration);
+  expect(atomicPlan).toContain("const fulfillmentTransitionResultIndex =\n    1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length");
+  expect(handler).toContain("const { statements, fulfillmentTransitionResultIndex } = atomicStatementPlan");
+  expect(handler).toContain("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1");
+  expect(handler).toContain("results[actualFulfillmentTransitionResultIndex]?.meta?.changes");
   expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
   expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
-  // The event ID is allocated before the atomic batch is assembled; assert its declaration
-  // and its use in the commission-allocation audit statement independently of batch execution.
-  expect(handler).toContain("const commissionEventId = uuid()");
-  expect(handler).toContain("statements.push(db.prepare(\"INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
-  expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
-  // These SQL statements and their IDs are assembled before db.batch is invoked.
-  expect(handler).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'");
-  expect(handler).toContain("'fulfillment_guard',NULL");
-  expect(handler).toContain("SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'");
-  expect(handler).toContain("SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id");
-  expect(handler).toContain("a.association_pool_minor");
-  expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
+  // The event ID and statement are assembled by the atomic plan before db.batch executes.
+  expect(atomicPlan).toContain("const commissionEventId = input.createId()");
+  expect(atomicPlan).toContain("buildCommissionAllocatedEventStatement({");
+  expect(atomicPlan).toContain("eventId: commissionEventId");
+  expect(atomicPlan).toContain("orderId: input.orderId");
+  expect(transitionWriter).toContain("UPDATE orders SET status='fulfilled'");
+  expect(transitionWriter).toContain("commission_allocation_id=?");
+  expect(atomicPlan).toContain("buildTerminalFulfillmentGuardStatement({");
   expect(handler.slice(batchStart, successResponse)).toContain("catch {");
   expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
 });
