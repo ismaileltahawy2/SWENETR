@@ -302,7 +302,7 @@ describe("TAHAWY Association pool context guard", () => {
         reason, status, idempotency_key
       ) VALUES (
         'association-review-hold', 'association-allocation', 'association-order',
-        'canonical-product', '900', 'EGP', 'commission-split-v2-50-20-20-10',
+        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
         'unverified', NULL, 'canonical_identity_needs_review', 'held',
         'association-tahawy-review-hold:association-allocation'
       )
@@ -777,7 +777,7 @@ describe("TAHAWY Association REPLACE protection", () => {
         currency, rule_version, idempotency_key
       ) VALUES (
         'replace-protected-component-accrual', 'association-allocation', 'association-order',
-        'association', '999', 'EGP', 'commission-split-v2-50-20-20-10',
+        'association', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
         'replace-protected-component-accrual-key'
       )
     `).run()).toThrow(/cannot be replaced/);
