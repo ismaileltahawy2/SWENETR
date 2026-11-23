@@ -196,7 +196,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("calculateFixedCommissionComponents(commissionMinor)");
   expect(handler).toContain("commission_basis_minor=?");
   expect(handler).toContain("INSERT INTO commission_allocations");
-  expect(handler).toContain('"commission:"+order.id');
+  expect(fulfillmentSupport).toContain('"commission:" + input.orderId');
   expect(handler).toContain("AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
   expect(handler).toContain("held_for_review");
   expect(handler).toContain("held_for_review");
