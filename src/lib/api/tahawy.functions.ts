@@ -130,7 +130,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       ).bind(data.sourceEntitlementId).first<Source>();
     } else if (data.sourceEntitlementType === "association_reward_tahawy") {
       source = await db.prepare(
-        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,COALESCE(CAST(p.amount_minor AS TEXT),'0') AS amount_minor,o.status AS order_status FROM association_reward_tahawy r LEFT JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.matched_product_id=r.matched_product_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? AND NOT EXISTS (SELECT 1 FROM association_pool_rewards mismatch WHERE mismatch.allocation_id=r.allocation_id AND mismatch.order_id=r.order_id AND mismatch.merchant_id=r.merchant_id AND (mismatch.currency<>r.currency OR mismatch.matched_product_id<>r.matched_product_id)) LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     } else if (data.sourceEntitlementType === "referral_v3_settlement_line") {
       // Cash-backed mixed-unit V3 reward lines require both their exact held
