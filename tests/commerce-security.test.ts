@@ -220,7 +220,9 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM budget_surplus_tahawy_entries bs WHERE bs.allocation_id=a.id AND bs.component_key='association')=?");
   expect(fulfillmentGuardSql).toContain("bs.reason<>?");
   expect(fulfillmentSupport).toContain("input.associationRemainderReason ?? \"\"");
-  expect(handler).toContain("expectedTahawyRewardCount,associationBaseTahawy.toString()");
+  expect(fulfillmentSupport).toContain("expectedTahawyRewardCount: associationPlan.expectedTahawyRewardCount");
+  expect(fulfillmentSupport).toContain("associationBaseTahawy: associationPlan.associationBaseTahawy");
+  expect(fulfillmentSupport).toContain("associationRemainderTahawy: associationPlan.associationRemainderTahawy");
   expect(handler).toContain("associationRemainderTahawy.toString()");
 
   expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
