@@ -368,12 +368,13 @@ test("canonical identity review is fail-closed and server-authorized", () => {
 });
 
 test("a supplied referral string is not treated as verified referral attribution", () => {
-  const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
-  const start = source.indexOf("export const updateOrderStatus");
+  const source = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const placeOrder");
   const handler = source.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(handler).toContain("held_for_review");
-  expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
+  expect(handler).toContain('data.referralCode ? "pending" : "not_applicable"');
+  expect(handler).not.toContain("data.referralCode ? \"eligible\"");
+  expect(handler).not.toContain("data.referralCode ? \"verified\"");
 });
 
 test("TAHAWY aggregation does not derive historical order precision from runtime Intl metadata", () => {
