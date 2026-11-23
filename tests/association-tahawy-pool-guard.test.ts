@@ -639,3 +639,68 @@ describe("TAHAWY Association unearned pool disposition", () => {
     `).run()).toThrow();
   });
 });
+
+
+describe("TAHAWY Association completed reversal capacity", () => {
+  test("does not restore Association pool capacity until the linked reversal has a terminal reversed event", () => {
+    resetDatabase("1000");
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-correction-source', 'association-allocation', 'association', '500',
+        'EGP', 'confirmed_unearned', 'association-correction-source-key'
+      )
+    `).run();
+
+    db.query(`
+      INSERT INTO budget_surplus_correction_cases (
+        id, source_kind, source_entry_id, allocation_id, component_key, currency,
+        source_amount_text, correction_amount_text, requester_user_id, request_reason, idempotency_key
+      ) VALUES (
+        'association-correction-case', 'tahawy', 'association-correction-source',
+        'association-allocation', 'association', 'EGP', '500', '300',
+        'independent-requester', 'Verified source entry requires partial correction',
+        'association-correction-request-key'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_events (id, case_id, event_type, actor_user_id)
+      VALUES ('association-correction-request-event', 'association-correction-case', 'requested', 'independent-requester')
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals (id, case_id, approver_user_id, approval_reason, idempotency_key)
+      VALUES ('association-correction-approval', 'association-correction-case', 'owner',
+        'Approved after independent review', 'association-correction-approval-key')
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_events (id, case_id, event_type, actor_user_id)
+      VALUES ('association-correction-approved-event', 'association-correction-case', 'approved', 'owner')
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_reversal_entries (
+        id, case_id, source_kind, source_entry_id, allocation_id, component_key, currency, amount_text, idempotency_key
+      ) VALUES (
+        'association-correction-reversal', 'association-correction-case', 'tahawy',
+        'association-correction-source', 'association-allocation', 'association', 'EGP', '300',
+        'association-correction-reversal-key'
+      )
+    `).run();
+
+    // The reversal row exists and is approved, but the terminal "reversed" event
+    // has not been written. Its 300 TAHAWY must not increase pool capacity.
+    expect(() => insertAssociationReward("800", "prematurely-restored-association-capacity"))
+      .toThrow(/TAHAWY Association rewards and net surplus exceed the remaining allocation pool/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+
+    db.query(`
+      INSERT INTO budget_surplus_correction_events (id, case_id, event_type, actor_user_id)
+      VALUES ('association-correction-reversed-event', 'association-correction-case', 'reversed', 'owner')
+    `).run();
+
+    insertAssociationReward("800", "completed-reversal-restored-association-capacity");
+    expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id='completed-reversal-restored-association-capacity'").get())
+      .toEqual({ amount_tahawy: "800" });
+  });
+});
