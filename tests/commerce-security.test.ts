@@ -311,7 +311,7 @@ test("persisted historical restatement preview writes only immutable preview row
 test("historical batch restatement preview is owner-only, paginated, and never posts financial entries", () => {
   const source = readFileSync(new URL("../src/lib/api/commission.functions.ts", import.meta.url), "utf8");
   const start = source.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
-  const end = source.indexOf("\\nconst uuid = () => crypto.randomUUID();", start + 1);
+  const end = source.indexOf("\nconst uuid = () => crypto.randomUUID();", start + 1);
   const handler = source.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
