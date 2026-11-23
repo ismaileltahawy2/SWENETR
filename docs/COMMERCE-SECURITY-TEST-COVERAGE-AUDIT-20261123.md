@@ -55,9 +55,20 @@ Relevant tests:
 - `tests/agent-capability-authorization-runtime.test.ts` covers agent capability authorization, not ordinary user login/session behavior.
 - `scripts/test-http-rpc-security.mjs` builds and starts the actual local Cloudflare Worker against disposable local D1, then sends real `/_serverFn/` HTTP requests. Its exercised scenarios verify downstream authenticated RPC behavior with seeded session cookies, CSRF/origin handling, role and merchant ownership, and persisted state after allowed/denied operations. This is **Worker HTTP/RPC integration evidence**, not merely a source-text contract.
 
-Gap: the reviewed set does not yet execute the complete **account authentication lifecycle** through the actual `registerAccount` and `loginAccount` handlers. In particular, it does not establish at runtime that trusted edge-IP extraction, IP/account rate-limit persistence and reset, password verification for known/unknown accounts, atomic user+session+referral creation, successful login session creation, cookie issuance, and logout revocation work together over HTTP. The existing Worker RPC integration test covers requests that already carry seeded sessions; it must not be described as proof of login or registration.
+The current Worker HTTP/RPC integration script already exercises substantial parts of the actual account lifecycle over disposable local D1:
+- registration failure caused by a forced session INSERT error, with proof that the account/session transaction leaves no partial user;
+- successful registration, matching persisted session token, and Secure/HttpOnly/SameSite cookie attributes and 30-day Max-Age;
+- successful login with the registered password, persisted session, and matching secure cookie;
+- incorrect-password rejection without creating a session;
+- per-account rate limiting, including blocking a correct password after the threshold;
+- IP-wide limiting across distinct account identifiers, remaining active after a successful login;
+- fail-closed login when the trusted `cf-connecting-ip` header is empty.
 
-Decision: retain all current authentication source-contract checks and the existing Worker HTTP/RPC integration coverage. Do not weaken edge-IP requirements, cookie attributes, rate limits, CSRF checks, or ownership checks. The next focused improvement is a disposable-D1 HTTP integration case for the real registration/login/logout handlers, including failure-path assertions and cookie attributes. This audit does not claim that lifecycle test has been implemented or passed.
+A targeted logout case has now been added to the same Worker script. It verifies that the actual `logoutAccount` HTTP RPC returns a cleared secure cookie with `Max-Age=0`, deletes the exact D1 session, and makes a subsequent `getAccount` request with the old token unauthenticated. This addition is committed but has **not yet been executed** in Termux or confirmed by CI at the time of this audit update.
+
+Remaining coverage gaps after that addition: HTTP integration for registration with a real verified referral code and ancestry writes; login for an unknown email (including the dummy-hash path); and execution evidence for the newly added logout assertions. Do not claim these gaps are covered by the existing helper-level referral tests or by source-contract checks.
+
+Decision: retain all current authentication source-contract checks and existing Worker HTTP/RPC integration coverage. Do not weaken edge-IP requirements, cookie attributes, rate limits, CSRF checks, or ownership checks. Verify the new logout case through the existing disposable-D1 Worker script before claiming it passes.
 
 ## 5. Owner previews, historical restatement, and Budget Surplus corrections
 
