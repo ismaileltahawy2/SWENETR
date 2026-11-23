@@ -761,7 +761,7 @@ test("account creation and initial session are persisted in one atomic batch bef
   expect(atomicStatements).toContain('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)');
   expect(atomicStatements).toContain('INSERT INTO sessions (id,user_id,expires_at)');
   expect(atomicStatements).toMatch(/\.bind\(id,\s*data\.fullName,\s*email,\s*hash,\s*salt,\s*data\.role\)/);
-  expect(atomicStatements).toContain('.bind(token,id)');
+  expect(atomicStatements).toMatch(/\.bind\(token,\s*id\)/);
   expect(handler.slice(0, batchCall)).toContain("statements.push(");
   expect(handler.slice(batchCall + "await db.batch(statements)".length, cookieIssue)).not.toContain("INSERT INTO users");
   expect(handler).not.toContain('await db.prepare("INSERT INTO users');
@@ -1015,8 +1015,6 @@ test("owner referral settlement audit is read-only and checks reserve conservati
 
 test("V2 fulfillment ancestry preflight queries the accepted order state, not the route-session state", () => {
   const helper = orderReferralChannelAvailability;
-  expect(start).toBeGreaterThanOrEqual(0);
-  expect(end).toBeGreaterThan(start);
   expect(helper).toContain('const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";');
   expect(helper).toContain('loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus)');
   expect(helper).toContain('loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)');
