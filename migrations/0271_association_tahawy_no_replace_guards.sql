@@ -24,3 +24,15 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY Association review hold evidence cannot be replaced');
 END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_component_accrual_no_replace
+BEFORE INSERT ON commission_component_accruals
+WHEN EXISTS (
+  SELECT 1 FROM commission_component_accruals
+  WHERE id=NEW.id
+     OR idempotency_key=NEW.idempotency_key
+     OR (allocation_id=NEW.allocation_id AND component_key=NEW.component_key)
+)
+BEGIN
+  SELECT RAISE(ABORT, 'TAHAWY component accrual facts cannot be replaced');
+END;
