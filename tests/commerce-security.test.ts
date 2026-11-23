@@ -255,9 +255,10 @@ test("fulfillment requires the complete immutable buyer-paid commission snapshot
 });
 
 test("legacy order snapshot gap preview is owner-only, paginated, and read-only", () => {
-  const start = api.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
-  const end = api.indexOf("/** Owner-only view of Budget Surplus", start + 1);
-  const handler = api.slice(start, end);
+  const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
+  const end = source.indexOf("/** Owner-only view of Budget Surplus", start + 1);
+  const handler = source.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
