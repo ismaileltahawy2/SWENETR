@@ -64,11 +64,17 @@ The current Worker HTTP/RPC integration script already exercises substantial par
 - IP-wide limiting across distinct account identifiers, remaining active after a successful login;
 - fail-closed login when the trusted `cf-connecting-ip` header is empty.
 
-A targeted logout case has now been added to the same Worker script. It verifies that the actual `logoutAccount` HTTP RPC returns a cleared secure cookie with `Max-Age=0`, deletes the exact D1 session, and makes a subsequent `getAccount` request with the old token unauthenticated. This addition is committed but has **not yet been executed** in Termux or confirmed by CI at the time of this audit update.
+The Worker script now also covers:
+- unknown-email login returning the same generic credential denial without creating an account or changing the total session count;
+- registration with an unknown referral code being rejected before any account or ancestry row is created;
+- registration with a real active referral code (submitted with different letter case) creating the account, initial session, and verified referral ancestry in the same registration flow, with the exact referrer, session provenance, code snapshot, and parent/child role snapshots checked;
+- logout returning a cleared secure cookie with `Max-Age=0`, deleting the exact D1 session, and making a subsequent `getAccount` request with the old token unauthenticated.
 
-Remaining coverage gaps after that addition: HTTP integration for registration with a real verified referral code and ancestry writes; login for an unknown email (including the dummy-hash path); and execution evidence for the newly added logout assertions. Do not claim these gaps are covered by the existing helper-level referral tests or by source-contract checks.
+**Execution evidence:** CircleCI `ci/circleci: verify` succeeded on commit `d82a2b0b83eb1c9bd4f7de3045cc97203d173a11`. The branch's CircleCI diagnostic step explicitly runs `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:currency-precision-runtime`, and `bun run test:http-rpc-security`; therefore the disposable-D1 Worker integration script, including the new account lifecycle cases, ran in CI on that commit. This is CI evidence, not a claim that the user's Termux checkout ran the test.
 
-Decision: retain all current authentication source-contract checks and existing Worker HTTP/RPC integration coverage. Do not weaken edge-IP requirements, cookie attributes, rate limits, CSRF checks, or ownership checks. Verify the new logout case through the existing disposable-D1 Worker script before claiming it passes.
+Remaining authentication-specific gap: the integration test observes the unknown-email generic denial and unchanged session state, but does not instrument the internal password-derivation call to prove the dummy-hash branch executed. The production handler currently selects the dummy salt for an unknown email and computes the candidate hash before returning the generic denial; source-contract coverage remains relevant for that implementation detail.
+
+Decision: retain all current authentication source-contract checks and Worker HTTP/RPC integration coverage. Do not weaken edge-IP requirements, cookie attributes, rate limits, CSRF checks, or ownership checks.
 
 ## 5. Owner previews, historical restatement, and Budget Surplus corrections
 
@@ -85,9 +91,9 @@ Decision: preserve endpoint source checks as a separate layer from pure calculat
 1. No reviewed source-contract test was deleted or weakened.
 2. No production code or financial policy was changed.
 3. Existing behavior tests were mapped to their actual evidence category; mirrored SQL is not described as production-handler execution.
-4. Authentication/session end-to-end execution remains the clearest coverage gap.
+4. Authentication/session end-to-end behavior is now exercised by the disposable-D1 Worker integration script in CI; the dummy-hash execution detail remains a source-level rather than instrumented runtime assertion.
 5. The earlier isolated referral-string assertion was not reproduced as a production defect: the checked source sets a supplied code to `pending`, and the existing verified-attribution planner has dedicated fail-closed tests. Do not alter that policy to silence a transient assertion failure.
 
 ## Verification status
 
-This is a repository-source audit only. No Bun/Termux test execution is claimed. Run the targeted tests on the user's Termux checkout after this documentation commit; record actual pass/fail output separately from this audit.
+Repository source was reviewed and the Worker HTTP/RPC integration command passed in CircleCI on commit `d82a2b0b83eb1c9bd4f7de3045cc97203d173a11`. No Bun/Termux test execution by the user is claimed. The subsequent audit-document-only commit does not change the tested script.
