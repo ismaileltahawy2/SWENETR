@@ -23,7 +23,16 @@ const DOMAIN_API_FILES = [
   "tahawy.functions.ts",
 ];
 const api = [
-  ...DOMAIN_API_FILES.map((file) => readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8")),
+  ...DOMAIN_API_FILES.flatMap((file) => [
+    readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8"),
+    ...(file === "order-fulfillment.functions.ts"
+      ? [
+          readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8"),
+          readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8"),
+          readFileSync(new URL("../src/lib/commerce/order-fulfillment-transition-writer.ts", import.meta.url), "utf8"),
+        ]
+      : []),
+  ]),
   readFileSync(new URL("../src/lib/server/identity-context.server.ts", import.meta.url), "utf8"),
   readFileSync(new URL("../src/lib/server/request-security.server.ts", import.meta.url), "utf8"),
 ].join("\n");
