@@ -8036,3 +8036,16 @@ Safety: these checks and test-fixture corrections do not change production data,
 - [ ] Obtain targeted Termux runner result for issue #167. No runner comment/result has been posted as of this checkpoint.
 - [ ] Classify the exact CI failure before changing source or rerunning the full suite. Do not weaken ledger guards or financial invariants to force green status.
 - **Disposition:** PR #97 remains Draft/open/unmerged. No production deployment, public release, payout, reserve release, or live-currency settlement is authorized.
+
+
+## 2026-11-23 — Adaptation contract: immutable merchant gross and buyer-paid fee snapshot
+
+- [x] Made merchant unit gross and order gross explicit outputs of calculateMerchantListedOrderPrice; compatibility aliases remain, and the helper does not include commission.
+- [x] Updated placeOrder to bind original merchant unit gross and gross order total directly to orders.unit_price_minor and orders.total_minor; commission_basis_minor remains equal to merchant gross.
+- [x] Buyer-paid 250bp fee is calculated at order placement and persisted separately in commission_total_minor, buyer_commission_minor, and buyer_payable_total_minor; seller commission remains zero. Retry/retrieval paths read the stored snapshot and do not recalculate it.
+- [x] Added migration 0277_immutable_order_merchant_gross_snapshot.sql: validates snapshot-required order gross arithmetic on insert, blocks changes to unit gross, quantity, gross total, commission basis and currency throughout the order lifecycle, and rejects INSERT OR REPLACE collisions on order ID/idempotency key.
+- [x] Added tests/order-merchant-gross-snapshot.test.ts for exact gross/fee persistence, retrieval projection, gross immutability, invalid gross rejection, allowed status transitions, and replacement collision protection.
+- [x] Extended scripts/check-adaptation.mjs to enforce explicit gross binding, database immutability, replacement protection, and stored snapshot retrieval.
+- [x] SQLite trigger smoke check executed against the migration SQL: valid insert succeeded; gross/currency mutations and replacement collisions were rejected; status transition remained allowed.
+- [ ] Bun test files and bun run check:adapted have not yet been executed on the Termux runner. Issue #167 updated to the exact latest commit for targeted verification.
+- **Disposition:** no commission amount is added to merchant gross; no live payment or payout is enabled; PR #97 remains Draft/open/unmerged.
