@@ -1040,12 +1040,12 @@ test("V3 SQL commit guard accepts exact multi-line TAHAWY sums with carry beyond
     const header = payload.settlement;
     sqlite.query(`
       INSERT INTO commission_referral_v3_settlements(
-        id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
+        id,prepared_by_user_id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
         horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
     `).run(
-      header.id,header.enrollmentId,header.evidenceSnapshotId,header.reserveId,header.allocationId,
+      header.id,header.preparedByUserId,header.enrollmentId,header.evidenceSnapshotId,header.reserveId,header.allocationId,
       header.orderId,header.policyVersion,header.currency,header.verticalSourcePoolMinor,
       header.horizontalSourcePoolMinor,header.verticalSourcePoolTahawy,header.horizontalSourcePoolTahawy,
       header.planJson,header.planSha256,header.idempotencyKey,
@@ -1326,7 +1326,7 @@ test("V3 writer rejects a different conserved plan that reuses a committed idemp
 
 
 test("V3 writer refuses an allocation already present in the V2 settlement ledger", async () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ omitEnrollment: true });
   try {
     sqlite.query("INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy-settlement','allocation-a')").run();
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createPayload());
@@ -1587,7 +1587,7 @@ test("V3 enrollment locks the referral reserve before any legacy settlement writ
 
 
 test("V3 enrollment blocks every legacy V2 referral posting family", () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ omitEnrollment: true });
   try {
     sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
       id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
