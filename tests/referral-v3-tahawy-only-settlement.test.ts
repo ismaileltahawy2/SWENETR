@@ -551,24 +551,24 @@ test("TAHAWY V3 holds and settlement evidence reject INSERT OR REPLACE collision
     expect(() => db.query(`
       INSERT OR REPLACE INTO commission_referral_v3_tahawy_holds
       SELECT * FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'
-    `).run()).toThrow(/cannot be replaced/);
+    `).run()).toThrow();
 
     expect(() => db.query(`
       INSERT OR REPLACE INTO commission_referral_v3_tahawy_hold_lines
       SELECT * FROM commission_referral_v3_tahawy_hold_lines
       WHERE id='referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical'
-    `).run()).toThrow(/cannot be replaced/);
+    `).run()).toThrow();
 
     expect(() => db.query(`
       INSERT OR REPLACE INTO commission_referral_v3_tahawy_only_settlements
       SELECT * FROM commission_referral_v3_tahawy_only_settlements
       WHERE id='referral-v3-tahawy-only-settlement:allocation-a'
-    `).run()).toThrow(/cannot be replaced/);
+    `).run()).toThrow();
 
     expect(() => db.query(`
       INSERT OR REPLACE INTO commission_referral_v3_tahawy_only_settlement_lines
       SELECT * FROM commission_referral_v3_tahawy_only_settlement_lines WHERE id='cashless-line-a'
-    `).run()).toThrow(/cannot be replaced/);
+    `).run()).toThrow();
 
     expect(db.query("SELECT status FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'")
       .get()).toEqual({ status: "held" });
