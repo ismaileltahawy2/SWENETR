@@ -251,3 +251,65 @@ test("only a completed cash Budget Surplus reversal restores referral reserve ca
     db.close();
   }
 });
+
+
+test("referral reward destinations replace their exact pending reclassifications without releasing the other component", () => {
+  const db = createReferralCapBehaviorDatabase();
+  try {
+    db.query(
+      `INSERT INTO commission_allocations
+        (id, referral_share_minor, referral_tree_share_minor,
+         transaction_referral_share_minor, association_pool_minor, project_share_minor)
+       VALUES ('allocation-rewards', 100, 60, 40, 0, 0)`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_reserves
+        (id, allocation_id, bucket_key, amount_minor, reason, status)
+       VALUES ('reserve-rewards', 'allocation-rewards', 'referral', 100,
+         'held_for_review', 'reserved')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id, allocation_id, reserve_id, destination_kind, destination_id, amount_minor)
+       VALUES
+        ('tree-reclass', 'allocation-rewards', 'reserve-rewards',
+          'referral_tree_reward', 'tree-reward', 60),
+        ('transaction-reclass', 'allocation-rewards', 'reserve-rewards',
+          'transaction_referral_reward', 'transaction-reward', 40)`,
+    ).run();
+
+    db.query(
+      `INSERT INTO referral_tree_rewards (id, allocation_id, amount_minor)
+       VALUES ('tree-reward', 'allocation-rewards', 60)`,
+    ).run();
+    db.query(
+      `INSERT INTO transaction_referral_rewards (id, allocation_id, amount_minor)
+       VALUES ('transaction-reward', 'allocation-rewards', 40)`,
+    ).run();
+
+    const accounted = db.query(
+      `SELECT
+         COALESCE((SELECT SUM(gross_minor-consumed_minor+pending_minor)
+           FROM commission_referral_reserve_balances
+           WHERE allocation_id='allocation-rewards'), 0)
+         + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards
+           WHERE allocation_id='allocation-rewards'), 0)
+         + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards
+           WHERE allocation_id='allocation-rewards'), 0)
+         AS amount_minor`,
+    ).get() as { amount_minor: number };
+
+    expect(accounted).toEqual({ amount_minor: 100 });
+    expect(() =>
+      db.query(
+        `INSERT INTO commission_reserves
+          (id, allocation_id, bucket_key, amount_minor, reason, status)
+         VALUES ('excess-after-rewards', 'allocation-rewards', 'referral', 1,
+           'fractional_minor_unit_remainder', 'reserved')`,
+      ).run(),
+    ).toThrow();
+  } finally {
+    db.close();
+  }
+});
