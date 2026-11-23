@@ -10,7 +10,7 @@ function createDatabase() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
@@ -106,7 +106,7 @@ function createReferralCapBehaviorDatabase() {
   );
   db.exec(
     cashNetViewMigration.split(
-      "\\nDROP TRIGGER IF EXISTS trg_association_reward_tahawy_aggregate_pool_cap;",
+      "\nDROP TRIGGER IF EXISTS trg_association_reward_tahawy_aggregate_pool_cap;",
     )[0],
   );
 
