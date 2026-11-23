@@ -704,3 +704,41 @@ describe("TAHAWY Association completed reversal capacity", () => {
       .toEqual({ amount_tahawy: "800" });
   });
 });
+
+
+describe("TAHAWY Budget Surplus source immutability", () => {
+  test("prevents changing or deleting an original TAHAWY surplus disposition", () => {
+    resetDatabase("1000", true, 2);
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'immutable-association-surplus', 'association-allocation', 'association', '1000',
+        'EGP', 'confirmed_unearned', 'immutable-association-surplus-key'
+      )
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE budget_surplus_tahawy_entries SET amount_tahawy='999' WHERE id='immutable-association-surplus'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE budget_surplus_tahawy_entries SET allocation_id='other-allocation' WHERE id='immutable-association-surplus'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "DELETE FROM budget_surplus_tahawy_entries WHERE id='immutable-association-surplus'",
+    ).run()).toThrow();
+
+    expect(db.query(`
+      SELECT id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key
+      FROM budget_surplus_tahawy_entries WHERE id='immutable-association-surplus'
+    `).get()).toEqual({
+      id: "immutable-association-surplus",
+      allocation_id: "association-allocation",
+      component_key: "association",
+      amount_tahawy: "1000",
+      currency: "EGP",
+      reason: "confirmed_unearned",
+      idempotency_key: "immutable-association-surplus-key",
+    });
+  });
+});
