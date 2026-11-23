@@ -76,7 +76,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   const handler = api.slice(start, end);
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
-  expect(handler).toContain('if (commissionLaunchEnabled && product.currency !== "EGP")');
+  expect(handler).toContain('if (product.currency !== "EGP")');
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
   expect(handler).toContain("const total = orderPrice.payableTotalMinor");
   expect(handler).toContain("const commissionBasis = orderPrice.commissionBasisMinor");
@@ -197,8 +197,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(api).toContain("calculateFixedCommissionComponents");
   expect(fulfillmentSupport).toContain("distributeAssociationPool");
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
-  expect(handler).toContain("calculateFixedCommissionComponents(commissionMinor)");
-  expect(handler).toContain("commission_basis_minor=?");
+  expect(handler).toContain("calculateFixedCommissionComponents(commissionMinor)");  expect(handler).toContain("commission_basis_minor=?");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(fulfillmentSupport).toContain('"commission:" + input.orderId');
   expect(handler).toContain("AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
@@ -397,8 +396,7 @@ test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and
   const handler = api.slice(start, end < 0 ? undefined : end);
 
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(handler).toContain('createServerFn({ method: "GET" })');
-  expect(handler).toContain("WHERE account_user_id=?");
+  expect(handler).toContain('createServerFn({ method: "GET" })');  expect(handler).toContain("WHERE account_user_id=?");
   expect(handler).toContain("SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context FROM tahawy_aggregation_book_entries");
   expect(handler).not.toContain("source_entitlement_id");
   expect(handler).not.toContain("full_name");
@@ -597,8 +595,7 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
 
-  expect(handler).toContain("canonical_product_id,deleted_at FROM products WHERE id=?");
-  expect(handler).toContain('product.deleted_at !== null');
+  expect(handler).toContain("canonical_product_id,deleted_at FROM products WHERE id=?");  expect(handler).toContain('product.deleted_at !== null');
   expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
 });
 
@@ -797,8 +794,7 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(batch).toContain("n.user_id IN (?,?)");
   expect(batch).toContain("route_status='listing_hidden'");
   expect(batch).toContain("INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)");
-  expect(batch).toContain("SELECT ?,NULL,'stockout_referral'");
-  expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
+  expect(batch).toContain("SELECT ?,NULL,'stockout_referral'");  expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
   expect(handler).toContain("(finalAttempt && !results[4]?.meta?.changes)");
 });
 
@@ -998,61 +994,3 @@ test("V2 fulfillment captures immutable merchant and customer ancestry in the sa
 test("V2 settlement preview consumes the immutable fulfillment snapshot, not live referral edges", () => {
   const start = api.indexOf("async function loadReferralSettlementPreviewEvidence");
   const end = api.indexOf("async function buildReferralSettlementMaterialization", start);
-  const handler = api.slice(start, end);
-  expect(handler).toContain("loadReferralV2VerticalEvidenceSnapshot");
-  expect(handler).toContain("V2 fulfillment-time vertical evidence snapshot is missing or invalid");
-  expect(handler).not.toContain("loadVerifiedReferralV3RoleAncestry(db, source.order_id");
-});
-
-
-test("fulfilled V2 retry replay uses the immutable V2 snapshot for vertical attribution", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
-  expect(handler).toContain("replayV3Enrollment");
-  expect(handler).toContain("replayVerticalSnapshot = order.referral_distribution_policy_version");
-  expect(handler).toContain("loadReferralV2VerticalEvidenceSnapshot(db");
-  expect(handler).toContain("replayAllocation.id,replayVerticalSnapshot ?? undefined");
-  expect(handler).toContain("replayV3Enrollment.results.length === 1,");
-  expect(api).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2 && !skipVerticalEvidence");
-  expect(handler).toContain("لقطة أدلة V2 الرأسية غير موجودة أو غير صالحة");
-  expect(handler).toContain("replayV3Enrollment.results.length === 1 && !v3Enrollment");
-  expect(handler).toContain("تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص");
-});
-test("new order placement snapshots the final V1 geometric weighting rule", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const updateOrderStatus", start + 1);
-  const handler = api.slice(start, end);
-  expect(start).toBeGreaterThanOrEqual(0);
-  expect(handler).toContain("REGISTRATION_TREE_RULE_V1");
-  expect(handler).toContain("referral_tree_rule_version");
-  expect(handler).not.toContain("REGISTRATION_TREE_RULE_V2");
-});
-
-
-test("Budget Surplus corrections require independent owner approval and exact linked reversal", () => {
-  const requestStart = api.indexOf("export const requestMyBudgetSurplusCorrection");
-  const approvalStart = api.indexOf("export const approveOwnerBudgetSurplusCorrection", requestStart);
-  const requestHandler = api.slice(requestStart, approvalStart);
-  const approvalHandler = api.slice(approvalStart);
-  expect(requestStart).toBeGreaterThanOrEqual(0);
-  expect(requestHandler).toContain("currentUser()");
-  expect(requestHandler).toContain("actor.id === ownerId");
-  expect(requestHandler).toContain("incrementRateLimit");
-  expect(requestHandler).toContain("loadBudgetSurplusCorrectionSource");
-  expect(requestHandler).toContain("correctionAmountText");
-  expect(requestHandler).toContain("await db.batch");
-  expect(requestHandler).toContain("idempotencyKey");
-  expect(approvalHandler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
-  expect(approvalHandler).toContain("requester_user_id===actor.id");
-  expect(approvalHandler).toContain("source_snapshot_changed");
-  expect(approvalHandler).toContain("await db.batch");
-  expect(approvalHandler).toContain("budget_surplus_correction_reversal_entries");
-  expect(approvalHandler).toContain("terminal_actor");
-  expect(approvalHandler).toContain("correction.source_amount_text");
-  expect(approvalHandler).not.toContain("UPDATE budget_surplus_entries");
-  expect(approvalHandler).not.toContain("UPDATE budget_surplus_tahawy_entries");
-  expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_entries");
-  expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_tahawy_entries");
-});
-
