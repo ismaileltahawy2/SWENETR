@@ -654,13 +654,13 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
 
-  expect(handler).toContain("await db.batch([");
+  expect(handler).toContain("await db.batch(statements)");
   expect(handler).toContain("UPDATE products SET stock=stock-?");
   expect(handler).toContain("WHERE changes()=1");
-  expect(handler).toContain("'order_creation_guard',NULL");
+  expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
   expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e");
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
-  expect(handler).toContain("let created: {id:string;buyer_commission_minor:number;buyer_payable_total_minor:number;commission_policy_version:string} | null;");
+  expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
