@@ -41,7 +41,7 @@ export function buildReferralV3AtomicFulfillmentBatch(
   if (!input || typeof input !== "object") return null;
   const { allocationInsert, enrollment, preTransitionStatements,
     fulfillmentTransition, postTransitionStatements, evidenceSnapshot, batchGuards } = input;
-  if (!cleanIdentity(allocationInsert?.sql) || !Array.isArray(allocationInsert.values)
+  if (typeof allocationInsert?.sql !== "string" || allocationInsert.sql.trim().length === 0 || !Array.isArray(allocationInsert.values)
     || !cleanIdentity(allocationInsert.expected?.id)
     || !cleanIdentity(allocationInsert.expected?.order_id)
     || allocationInsert.values[0] !== allocationInsert.expected.id
