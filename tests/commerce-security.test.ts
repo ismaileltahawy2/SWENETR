@@ -48,6 +48,8 @@ const FULFILLMENT_SUPPORT_FILES = [
   "terminal-fulfillment-guard-writer.ts",
   "association-fulfillment-plan.ts",
   "fulfilled-order-replay-integrity-reader.ts",
+  "association-reward-replay-reader.ts",
+  "association-reward-replay-validator.ts",
   "fulfilled-order-replay-allocation-reader.ts",
 ];
 const fulfillmentSupport = FULFILLMENT_SUPPORT_FILES.map((file) =>
@@ -429,23 +431,24 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfillmentSupport).toContain("a.commission_rate_rule_version=?");
   expect(fulfillmentSupport).toContain("a.commission_tahawy=?");
   expect(fulfillmentSupport).toContain("a.tahawy_rule_version=?");
-  expect(fulfilledBranch).toContain("expectedTahawy.projectTahawy.toString(), expectedTahawy.referralTreeTahawy.toString()");
-  expect(fulfilledBranch).toContain("expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),");
+  expect(fulfilledBranch).toContain("projectTahawy: expectedTahawy.projectTahawy.toString()");
+  expect(fulfilledBranch).toContain("referralTreeTahawy: expectedTahawy.referralTreeTahawy.toString()");
+  expect(fulfilledBranch).toContain("transactionReferralTahawy: expectedTahawy.transactionReferralTahawy.toString()");
+  expect(fulfilledBranch).toContain("associationTahawy: expectedTahawy.associationTahawy.toString()");
 
-  expect(fulfilledBranch).toContain("stockout_route_fulfilled_evidence");
-  expect(fulfilledBranch).toContain("FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)");
-  expect(fulfilledBranch).toContain("FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'");
-  expect(fulfilledBranch).toContain("expectedTahawy.associationTahawy / rewardCount");
-  expect(fulfilledBranch).toContain("expectedTahawy.associationTahawy % rewardCount");
-  expect(fulfilledBranch).toContain("associationDistributionValid = rewardsMatch && surplusMatch && rewardIdentityMatch");
-  expect(fulfilledBranch).toContain("row.status === \"held\"");
-  expect(fulfilledBranch).toContain("SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy");
-  expect(fulfilledBranch).toContain("SELECT merchant_id,matched_product_id FROM association_pool_rewards");
-  expect(fulfilledBranch).toContain("const rewardIdentityMatch = rewardRows.every");
-  expect(fulfilledBranch).toContain("const minorRecipientsHaveTahawyMatch = minorRewardRows.every");
-  expect(fulfilledBranch).toContain("minorRewardRows.length === 0");
-
-  expect(fulfilledBranch).toContain("associationDistributionValid = associationDistributionValid && rewardIdentityMatch");
+  expect(fulfillmentSupport).toContain("stockout_route_fulfilled_evidence");
+  expect(fulfillmentSupport).toContain("FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)");
+  expect(fulfillmentSupport).toContain("FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'");
+  expect(fulfillmentSupport).toContain("SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot FROM association_reward_tahawy");
+  expect(fulfillmentSupport).toContain("SELECT merchant_id,matched_product_id FROM association_pool_rewards");
+  expect(fulfillmentSupport).toContain("const expectedBase = input.associationTahawy / rewardCount");
+  expect(fulfillmentSupport).toContain("const expectedRemainder = input.associationTahawy % rewardCount");
+  expect(fulfillmentSupport).toContain("row.status === \"held\"");
+  expect(fulfillmentSupport).toContain("const tahawySnapshotsValid = rewardRows.every");
+  expect(fulfillmentSupport).toContain("const minorRecipientsCovered = validMinorRecipients");
+  expect(fulfillmentSupport).toContain("const validReviewHold = reviewHoldRows.length === 1");
+  expect(fulfillmentSupport).toContain("const validHeldReserve = input.associationPoolMinor > 0");
+  expect(fulfillmentSupport).toContain("return rewardsMatch && surplusMatch");
 
 
   expect(fulfilledBranch).toContain("commission_referral_reserve_balances");
