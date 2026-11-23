@@ -797,7 +797,7 @@ describe("TAHAWY aggregation REPLACE protection", () => {
 
     expect(() => db.query(replaceSql).run({
       ...original,
-      route_choice: "direct_live_currency",
+      choice_policy_version: "tampered-policy-v2",
     })).toThrow(/cannot be replaced/);
     expect(db.query("SELECT route_choice,amount_tahawy FROM tahawy_aggregation_book_entries WHERE id=?")
       .get(original.id)).toEqual({ route_choice: "swenetr_threshold", amount_tahawy: "200000" });
@@ -812,7 +812,7 @@ describe("TAHAWY aggregation REPLACE protection", () => {
     insertEntry(reversal, false);
     expect(() => db.query(replaceSql).run({
       ...reversal,
-      route_choice: "direct_live_currency",
+      choice_policy_version: "tampered-policy-v2",
     })).toThrow(/cannot be replaced/);
     expect(db.query("SELECT route_choice,entry_kind,compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id=?")
       .get(reversal.id)).toEqual({
