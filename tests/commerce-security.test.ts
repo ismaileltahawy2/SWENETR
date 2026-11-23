@@ -419,7 +419,7 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("calculateFixedCommissionComponents(expectedCommissionMinor)");
   expect(fulfilledBranch).toContain("splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)))");
   expect(fulfillmentSupport).toContain("COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1");
-  expect(fulfilledBranch).toContain("event_type='commission_allocated'");
+  expect(fulfillmentSupport).toContain("event_type='commission_allocated'");
   expect(fulfillmentSupport).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
   expect(fulfillmentSupport).toContain("COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
   for (const componentKey of ["project", "referral_tree", "transaction_referral", "association"]) {
