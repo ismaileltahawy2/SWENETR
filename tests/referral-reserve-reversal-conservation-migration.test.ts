@@ -358,11 +358,11 @@ test("referral reward destinations replace their exact pending reclassifications
     ).run();
 
     db.query(
-      `INSERT INTO referral_tree_rewards (id, allocation_id, amount_minor)
+      `INSERT INTO referral_tree_rewards (id, allocation_id, amount_minor, currency)
        VALUES ('tree-reward', 'allocation-rewards', 60, 'EGP')`,
     ).run();
     db.query(
-      `INSERT INTO transaction_referral_rewards (id, allocation_id, amount_minor)
+      `INSERT INTO transaction_referral_rewards (id, allocation_id, amount_minor, currency)
        VALUES ('transaction-reward', 'allocation-rewards', 40, 'EGP')`,
     ).run();
 
