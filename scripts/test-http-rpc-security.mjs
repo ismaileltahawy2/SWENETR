@@ -1021,7 +1021,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const unknownEmailState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-no-such-account@example.invalid')||'|'||(SELECT COUNT(*) FROM sessions)||'|'||(SELECT COUNT(*) FROM sessions WHERE user_id NOT IN (SELECT id FROM users)) AS state;"]);
-  const unknownEmailStateMatch = unknownEmailState.match(/([0-9]+)\\|([0-9]+)\\|([0-9]+)/);
+  const unknownEmailStateMatch = unknownEmailState.match(/([0-9]+)\|([0-9]+)\|([0-9]+)/);
   if (!unknownEmailStateMatch || unknownEmailStateMatch[1] !== "0"
     || unknownEmailStateMatch[2] !== unknownEmailSessionCountBefore
     || unknownEmailStateMatch[3] !== "0") {
