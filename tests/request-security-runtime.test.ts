@@ -52,8 +52,8 @@ test("rate limiter increments independently for each opaque key", async () => {
 test("rate limiter resets an expired 15-minute window and removes stale counters", async () => {
   const database = rateLimitDatabase();
   const key = await digestKey("login-account:203.0.113.11:user@example.test");
-  db!.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,7,datetime('now','-16 minutes'))").bind(key).run();
-  db!.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES ('stale-key',99,datetime('now','-3 days'))").run();
+  db!.query("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,7,datetime('now','-16 minutes'))").run(key);
+  db!.query("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES ('stale-key',99,datetime('now','-3 days'))").run();
 
   expect(await incrementRateLimit(database, key)).toBe(1);
   expect(db!.query("SELECT rate_key FROM rate_limits WHERE rate_key='stale-key'").get()).toBeUndefined();
