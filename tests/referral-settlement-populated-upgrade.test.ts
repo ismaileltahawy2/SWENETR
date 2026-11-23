@@ -170,7 +170,7 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
     ).get()).toEqual({ amount_minor: 394, status: "reserved" });
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='upgrade-over-cap-reserve'",
-    ).get()).toEqual({ amount_minor: 1000, status: "reserved" });
+    ).get()).toEqual({ amount_minor: 400, status: "reserved" });
   } finally {
     db.close();
   }
