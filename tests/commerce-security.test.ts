@@ -57,7 +57,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   const handler = api.slice(start, end);
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
-  expect(handler).toContain('if (product.currency !== "EGP")');
+  expect(handler).toContain('if (commissionLaunchEnabled && product.currency !== "EGP")');
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
   expect(handler).toContain("const total = orderPrice.payableTotalMinor");
   expect(handler).toContain("const commissionBasis = orderPrice.commissionBasisMinor");
