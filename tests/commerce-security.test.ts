@@ -37,6 +37,7 @@ const api = [
   readFileSync(new URL("../src/lib/server/request-security.server.ts", import.meta.url), "utf8"),
 ].join("\n");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+const orderPlacementIdempotency = readFileSync(new URL("../src/lib/commerce/order-placement-idempotency.ts", import.meta.url), "utf8");
 const FULFILLMENT_SUPPORT_FILES = [
   "commission-allocation.ts",
   "commission-allocation-insert-plan.ts",
@@ -675,21 +676,22 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(migration).toContain("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key");
   expect(migration).toContain("ALTER TABLE orders ADD COLUMN idempotency_key TEXT");
   expect(handler).toContain("data.idempotencyKey");
-  expect(handler).toContain("prior.customer_name === data.customerName");
-  expect(handler).toContain("prior.customer_phone === data.phone");
-  expect(handler).toContain("prior.delivery_address === data.address");
-  expect(handler).toContain("prior.quantity === data.quantity");
-  expect(handler).toContain("prior.referral_code === (data.referralCode || null)");
-  expect(handler).toContain("concurrent.product_id === data.productId");
-  expect(handler).toContain("concurrent.customer_name === data.customerName");
-  expect(handler).toContain("concurrent.customer_phone === data.phone");
-  expect(handler).toContain("concurrent.delivery_address === data.address");
-  expect(handler).toContain("concurrent.quantity === data.quantity");
-  expect(handler).toContain("concurrent.referral_code === (data.referralCode || null)");
+  expect(handler).toContain("matchesOrderPlacementRequest(prior, {");
+  expect(handler).toContain("matchesOrderPlacementRequest(concurrent, {");
   expect(handler).toContain("o.referral_code,o.customer_user_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?");
-  expect(handler).toContain("concurrent.customer_user_id === customerUserId");
-  expect(handler).toContain("مفتاح الطلب مستخدم لبيانات مختلفة");
   expect(handler).toContain("concurrent.has_created_event === 1");
+
+  // Request identity comparison is centralized so both the initial replay and
+  // the concurrent unique-key race enforce the same immutable payload contract.
+  expect(orderPlacementIdempotency).toContain("stored.product_id === request.productId");
+  expect(orderPlacementIdempotency).toContain("stored.customer_name === request.customerName");
+  expect(orderPlacementIdempotency).toContain("stored.customer_phone === request.phone");
+  expect(orderPlacementIdempotency).toContain("stored.delivery_address === request.address");
+  expect(orderPlacementIdempotency).toContain("stored.quantity === request.quantity");
+  expect(orderPlacementIdempotency).toContain("stored.referral_code === request.referralCode");
+  expect(orderPlacementIdempotency).toContain("stored.customer_user_id === request.customerUserId");
+  expect(orderPlacementIdempotency).toContain("stored.stockout_route_id === request.stockoutRouteId");
+  expect(orderPlacementIdempotency).toContain("stored.stockout_journey_id === request.stockoutJourneyId");
   expect(handler).toContain("لم يُخصم المخزون مرة أخرى");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
