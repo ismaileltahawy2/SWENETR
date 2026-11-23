@@ -129,9 +129,11 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   } catch {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
-  const unitPayableMinor = orderPrice.payableUnitMinor;
-  const total = orderPrice.payableTotalMinor;
-  const commissionBasis = orderPrice.commissionBasisMinor;
+  // Persist the merchant's listed gross unchanged. The buyer-paid commission
+  // is a separate immutable snapshot and is never folded into these values.
+  const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
+  const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
+  const commissionBasis = merchantGrossTotalMinor;
   let buyerCommissionPrice: ReturnType<typeof calculateBuyerPaidCommissionOrderPrice> | null = null;
   if (commissionLaunchEnabled) {
     try {
@@ -143,7 +145,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "تعذر مطابقة أساس العمولة مع إجمالي سعر التاجر." };
     }
   }
-  if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis < 1 || commissionBasis > total) {
+  if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
   if (data.journeyId && !routeIntent) {
@@ -219,7 +221,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     const statements = [
       db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,commissionSnapshotRequired,buyerCommissionPrice?.commissionPolicyVersion ?? null,buyerCommissionPrice?.commissionTransactionKind ?? null,buyerCommissionPrice?.commissionRateRuleVersion ?? null,buyerCommissionPrice?.commissionRateBasisPoints ?? null,buyerCommissionPrice?.payerRuleVersion ?? null,buyerCommissionPrice ? "buyer" : null,buyerCommissionPrice?.commissionSplitRuleVersion ?? null,buyerCommissionPrice?.commissionMinor ?? null,buyerCommissionPrice?.buyerCommissionMinor ?? null,buyerCommissionPrice?.sellerCommissionMinor ?? null,buyerCommissionPrice?.buyerPayableTotalMinor ?? null,buyerCommissionPrice ? total : null,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2),
+      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,commissionSnapshotRequired,buyerCommissionPrice?.commissionPolicyVersion ?? null,buyerCommissionPrice?.commissionTransactionKind ?? null,buyerCommissionPrice?.commissionRateRuleVersion ?? null,buyerCommissionPrice?.commissionRateBasisPoints ?? null,buyerCommissionPrice?.payerRuleVersion ?? null,buyerCommissionPrice ? "buyer" : null,buyerCommissionPrice?.commissionSplitRuleVersion ?? null,buyerCommissionPrice?.commissionMinor ?? null,buyerCommissionPrice?.buyerCommissionMinor ?? null,buyerCommissionPrice?.sellerCommissionMinor ?? null,buyerCommissionPrice?.buyerPayableTotalMinor ?? null,buyerCommissionPrice ? merchantGrossTotalMinor : null,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     ];
     if (routeIntent && journeySessionId && journeyHopId && journeySnapshotHash && journeyIdempotencyKey && journeySnapshotJson) {
@@ -265,7 +267,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (created) {
-    return { ok: true as const, orderId, totalMinor: total, buyerCommissionMinor: created.buyer_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب. عمولة SWENETR ظاهرة كبند منفصل يتحمله المشتري؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." : "تم تسجيل الطلب دون عمولة SWENETR؛ العمولة ولقطتها معطلتان حتى الإطلاق." };
+    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, buyerCommissionMinor: created.buyer_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب. عمولة SWENETR ظاهرة كبند منفصل يتحمله المشتري؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." : "تم تسجيل الطلب دون عمولة SWENETR؛ العمولة ولقطتها معطلتان حتى الإطلاق." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
