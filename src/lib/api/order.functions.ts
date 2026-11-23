@@ -117,7 +117,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
     return { ok: false as const, message: "تعذر التحقق من سعر المنتج بشكل آمن. تواصل مع التاجر." };
   }
-  if (commissionLaunchEnabled && product.currency !== "EGP") {
+  if (product.currency !== "EGP") {
     return { ok: false as const, message: "عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقة عملتها؛ لم يتم حجز المخزون." };
   }
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
