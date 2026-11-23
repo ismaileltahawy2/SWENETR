@@ -12,6 +12,7 @@ beforeEach(() => {
   db.exec(`
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
+      idempotency_key TEXT UNIQUE,
       unit_price_minor INTEGER NOT NULL,
       quantity INTEGER NOT NULL,
       total_minor INTEGER NOT NULL,
@@ -97,6 +98,29 @@ describe("immutable merchant gross order snapshot", () => {
         commission_basis_minor: 8_000,
         currency: "EGP",
       });
+  });
+
+  test("rejects INSERT OR REPLACE collisions on order identity and idempotency key", () => {
+    db.query(`
+      INSERT INTO orders (
+        id,idempotency_key,unit_price_minor,quantity,total_minor,commission_basis_minor,currency
+      ) VALUES ('replace-order','stable-order-key',1000,1,1000,1000,'EGP')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO orders (
+        id,idempotency_key,unit_price_minor,quantity,total_minor,commission_basis_minor,currency
+      ) VALUES ('replace-order','different-key',9000,1,9000,9000,'EGP')
+    `).run()).toThrow(/existing order identity cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO orders (
+        id,idempotency_key,unit_price_minor,quantity,total_minor,commission_basis_minor,currency
+      ) VALUES ('different-order','stable-order-key',9000,1,9000,9000,'EGP')
+    `).run()).toThrow(/existing order identity cannot be replaced/);
+
+    expect(db.query("SELECT id,unit_price_minor,total_minor,currency FROM orders").all()).toEqual([
+      { id: "replace-order", unit_price_minor: 1000, total_minor: 1000, currency: "EGP" },
+    ]);
   });
 
   test("rejects an order whose stored merchant gross differs from listed unit price times quantity", () => {
