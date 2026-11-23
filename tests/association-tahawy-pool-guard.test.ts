@@ -742,3 +742,43 @@ describe("TAHAWY Budget Surplus source immutability", () => {
     });
   });
 });
+
+
+describe("TAHAWY Association REPLACE protection", () => {
+  test("rejects REPLACE collisions against Association reward and surplus evidence", () => {
+    insertAssociationReward("400", "replace-protected-association-reward");
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO association_reward_tahawy (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_tahawy, currency, rule_version, eligibility_snapshot, status
+      ) VALUES (
+        'replace-protected-association-reward', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', '300', 'EGP',
+        'commission-split-v2-50-20-20-10', 'replacement-attempt', 'held'
+      )
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT amount_tahawy,eligibility_snapshot FROM association_reward_tahawy WHERE id='replace-protected-association-reward'",
+    ).get()).toEqual({ amount_tahawy: "400", eligibility_snapshot: "verified-product-and-membership" });
+
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'replace-protected-association-surplus', 'association-allocation', 'association',
+        '600', 'EGP', 'confirmed_unearned', 'replace-protected-association-surplus-key'
+      )
+    `).run();
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'replace-protected-association-surplus', 'association-allocation', 'association',
+        '500', 'EGP', 'confirmed_unearned', 'replace-protected-association-surplus-key'
+      )
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='replace-protected-association-surplus'",
+    ).get()).toEqual({ amount_tahawy: "600" });
+  });
+});
