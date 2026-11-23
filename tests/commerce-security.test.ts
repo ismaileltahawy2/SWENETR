@@ -39,6 +39,14 @@ const api = [
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const orderPlacementIdempotency = readFileSync(new URL("../src/lib/commerce/order-placement-idempotency.ts", import.meta.url), "utf8");
 const orderReferralChannelAvailability = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
+const registrationReferralCommand = readFileSync(new URL("../src/lib/commerce/registration-referral-command.ts", import.meta.url), "utf8");
+const routeFulfilledEvidenceWriter = readFileSync(new URL("../src/lib/commerce/route-fulfilled-evidence-writer.ts", import.meta.url), "utf8");
+const terminalFulfillmentGuardWriter = readFileSync(new URL("../src/lib/commerce/terminal-fulfillment-guard-writer.ts", import.meta.url), "utf8");
+const commissionComponentAccrualWriter = readFileSync(new URL("../src/lib/commerce/commission-component-accrual-writer.ts", import.meta.url), "utf8");
+const orderFulfillmentAtomicStatementPlan = readFileSync(new URL("../src/lib/commerce/order-fulfillment-atomic-statement-plan.ts", import.meta.url), "utf8");
+const settlementMaterializationVerifier = readFileSync(new URL("../src/lib/commerce/referral-settlement-materialization-verifier.ts", import.meta.url), "utf8");
+const referralV2FulfillmentEvidenceLoader = readFileSync(new URL("../src/lib/commerce/referral-v2-fulfillment-evidence-loader.ts", import.meta.url), "utf8");
+const referralV2FulfillmentEvidencePlan = readFileSync(new URL("../src/lib/commerce/referral-v2-fulfillment-evidence-plan.ts", import.meta.url), "utf8");
 const FULFILLMENT_SUPPORT_FILES = [
   "commission-allocation.ts",
   "commission-allocation-insert-plan.ts",
@@ -752,7 +760,7 @@ test("account creation and initial session are persisted in one atomic batch bef
   const atomicStatements = handler.slice(statementListStart, batchCall);
   expect(atomicStatements).toContain('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)');
   expect(atomicStatements).toContain('INSERT INTO sessions (id,user_id,expires_at)');
-  expect(atomicStatements).toContain('.bind(id,data.fullName,email,hash,salt,data.role)');
+  expect(atomicStatements).toMatch(/\.bind\(id,\s*data\.fullName,\s*email,\s*hash,\s*salt,\s*data\.role\)/);
   expect(atomicStatements).toContain('.bind(token,id)');
   expect(handler.slice(0, batchCall)).toContain("statements.push(");
   expect(handler.slice(batchCall + "await db.batch(statements)".length, cookieIssue)).not.toContain("INSERT INTO users");
@@ -770,11 +778,13 @@ test("registration-code ancestry is revalidated and inserted atomically with acc
   const cookie = handler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)");
   const atomicStatements = handler.slice(statementsStart, batch);
 
-  expect(handler).toContain("FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active'");
-  expect(atomicStatements).toContain("INSERT INTO referral_tree_edges");
-  expect(atomicStatements).toContain("'registration_code'");
-  expect(atomicStatements).toContain("WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?");
-  expect(atomicStatements).toContain("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard'");
+  expect(handler).toContain("prepareRegistrationReferral(db");
+  expect(registrationReferralCommand).toContain("FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active'");
+  expect(atomicStatements).toContain("...referral.statements");
+  expect(registrationReferralCommand).toContain("INSERT INTO referral_tree_edges");
+  expect(registrationReferralCommand).toContain("'registration_code'");
+  expect(registrationReferralCommand).toContain("WHERE user_referral_codes.user_id=? AND upper(user_referral_codes.referral_code)=upper(?) AND user_referral_codes.status='active' AND user_referral_codes.user_id<>?");
+  expect(registrationReferralCommand).toContain("registration_edge_guard");
   expect(batch).toBeGreaterThan(statementsStart);
   expect(cookie).toBeGreaterThan(batch);
 });
@@ -784,12 +794,13 @@ test("fulfillment does not create individual referral entitlements without verif
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
 
-  expect(handler).toContain("referral_tree_share_minor");
-  expect(handler).toContain("transaction_referral_share_minor");
-  expect(handler).toContain("held_for_review");
-  expect(handler).not.toMatch(/INSERT INTO referral_tree_rewards/i);
-  expect(handler).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
-  expect(handler).toContain("const componentAccrualStatements = [");
+  expect(handler).toContain("buildOrderFulfillmentAtomicStatementPlan");
+  expect(orderFulfillmentAtomicStatementPlan).toContain("buildCommissionComponentAccrualStatements");
+  expect(orderFulfillmentAtomicStatementPlan).toContain("componentAccrualStatements");
+  expect(commissionComponentAccrualWriter).toContain("commission_component_accruals");
+  expect(commissionComponentAccrualWriter).toContain("'held'");
+  expect(handler + orderFulfillmentAtomicStatementPlan + commissionComponentAccrualWriter).not.toMatch(/INSERT INTO referral_tree_rewards/i);
+  expect(handler + orderFulfillmentAtomicStatementPlan + commissionComponentAccrualWriter).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
 });
 
 test("stockout referral replay requires notifications for both distinct merchants", () => {
@@ -839,13 +850,13 @@ test("routed-order fulfillment persists matching stockout evidence and requires 
   const stockoutStart = api.indexOf("export const createStockoutReferral", fulfillmentStart + 1);
   const handler = api.slice(fulfillmentStart, stockoutStart > fulfillmentStart ? stockoutStart : undefined);
 
-  expect(handler).toContain("INSERT INTO stockout_route_fulfilled_evidence");
-  expect(handler).toContain("i.route_id");
-  expect(handler).toContain("i.id");
-  expect(handler).toContain("a.id=? AND a.order_id=o.id");
-  expect(handler).toContain("NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)");
-  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id");
-  expect(handler).toContain("i.route_id");
+  expect(orderFulfillmentAtomicStatementPlan).toContain("buildRouteFulfilledEvidenceStatement");
+  expect(routeFulfilledEvidenceWriter).toContain("INSERT INTO stockout_route_fulfilled_evidence");
+  expect(routeFulfilledEvidenceWriter).toContain("i.route_id");
+  expect(routeFulfilledEvidenceWriter).toContain("i.id");
+  expect(routeFulfilledEvidenceWriter).toContain("a.id=? AND a.order_id=o.id");
+  expect(routeFulfilledEvidenceWriter).toContain("NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)");
+  expect(terminalFulfillmentGuardWriter).toContain("EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id");
 });
 
 
@@ -864,7 +875,9 @@ test("stockout-routed order creation atomically binds the route intent to the ex
   expect(handler).toContain("routeIntent.canonical_product_id !== product.canonical_product_id");
   expect(handler).toContain("INSERT INTO stockout_route_order_intents");
   expect(handler).toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)");
-  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)");
+  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id");
+  expect(handler).toContain("i.order_id=o.id AND i.route_id=?");
+  expect(handler).toContain("s.path_snapshot_sha256=i.path_snapshot_sha256");
   expect(handler).toContain("const prior = await db.prepare");
   expect(handler).toContain("stockout_route_id: string | null");
   expect(handler).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
@@ -957,24 +970,23 @@ test("held referral settlement replay is owner-only and verifies every persisted
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
   expect(handler).toContain('if (existing?.status === "preparing")');
   expect(handler).toContain("if (existing)");
-  expect(handler).toContain("verifyReferralSettlementMaterialization(db,preview,materialization)");
+  expect(handler).toContain("verifyReferralSettlementMaterialization(db,{ allocationId:preview.allocationId");
+  expect(handler).toContain("},materialization)");
   expect(handler).toContain("created:false, repeated:true");
   expect(handler).toContain("writeReferralSettlementMaterialization(db,");
   expect(handler).toContain("financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false}");
 });
 
 test("settlement read-back binds every reclassification and reward to its original order and reserve", () => {
-  const start = api.indexOf("async function verifyReferralSettlementMaterialization");
-  const end = api.indexOf("/**", start);
-  const verifier = api.slice(start, end);
+  const verifier = settlementMaterializationVerifier;
   expect(verifier).toContain("settlement_id,allocation_id,reserve_id");
   expect(verifier).toContain("id,allocation_id,order_id,beneficiary_user_id");
   expect(verifier).toContain("id,allocation_id,order_id,beneficiary_merchant_id");
   expect(verifier).toContain("id,allocation_id,bucket_key,amount_minor");
-  expect(verifier).toContain("allocation_id:preview.allocationId");
+  expect(verifier).toContain("allocation_id:context.allocationId");
   expect(verifier).toContain("settlement_id:expected.settlementId");
-  expect(verifier).toContain("reserve_id:preview.reserveId");
-  expect(verifier).toContain("order_id:preview.orderId");
+  expect(verifier).toContain("reserve_id:context.reserveId");
+  expect(verifier).toContain("order_id:context.orderId");
 });
 
 
@@ -984,8 +996,8 @@ test("owner referral settlement audit is read-only and checks reserve conservati
   const handler = api.slice(start, end);
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
   expect(handler).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
-  expect(handler).toContain("verifyReferralSettlementMaterialization(db,preview,expected)");
-  const exactReadbackIndex = handler.indexOf("if (!await verifyReferralSettlementMaterialization(db,preview,expected))");
+  expect(handler).toContain("verifyReferralSettlementMaterialization(db,{ allocationId:preview.allocationId");
+  const exactReadbackIndex = handler.indexOf("if (!await verifyReferralSettlementMaterialization(db,{ allocationId:preview.allocationId");
   const aggregateReconciliationIndex = handler.indexOf("const reconciliation = reconcileHeldReferralSettlement({");
   expect(exactReadbackIndex).toBeGreaterThanOrEqual(0);
   expect(aggregateReconciliationIndex).toBeGreaterThan(exactReadbackIndex);
@@ -1002,9 +1014,7 @@ test("owner referral settlement audit is read-only and checks reserve conservati
 
 
 test("V2 fulfillment ancestry preflight queries the accepted order state, not the route-session state", () => {
-  const start = api.indexOf("async function loadOrderReferralChannelAvailability");
-  const end = api.indexOf("export const updateOrderStatus", start);
-  const helper = api.slice(start, end);
+  const helper = orderReferralChannelAvailability;
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   expect(helper).toContain('const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";');
@@ -1017,13 +1027,16 @@ test("V2 fulfillment captures immutable merchant and customer ancestry in the sa
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain("buildReferralV2VerticalEvidenceInsertPlan");
-  expect(handler).toContain("loadVerifiedReferralV3RoleAncestry(db, order.id, user.id, \"merchant\", \"accepted\")");
-  expect(handler).toContain("loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, \"customer\", \"accepted\")");
-  expect(handler).toContain("buildReferralV3RoleAncestryBatchGuard");
-  expect(handler).toContain("referralV2VerticalEvidencePlan.sql");
-  expect(handler).toContain("commission_referral_v2_vertical_evidence_snapshots");
-  expect(handler).toContain("statements.splice(fulfillmentTransitionResultIndex + 1");
+  expect(handler).toContain("prepareReferralV2FulfillmentEvidence");
+  expect(handler).toContain("referralV2FulfillmentEvidence");
+  expect(handler).toContain("buildOrderFulfillmentAtomicStatementPlan");
+  expect(referralV2FulfillmentEvidenceLoader).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.merchantId, "merchant", "accepted")');
+  expect(referralV2FulfillmentEvidenceLoader).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.customerId, "customer", "accepted")');
+  expect(referralV2FulfillmentEvidencePlan).toContain("buildReferralV2VerticalEvidenceInsertPlan");
+  expect(referralV2FulfillmentEvidencePlan).toContain("buildReferralV3RoleAncestryBatchGuard");
+  expect(orderFulfillmentAtomicStatementPlan).toContain("input.referralV2Evidence.evidenceInsert.sql");
+  expect(orderFulfillmentAtomicStatementPlan).toContain("input.referralV2Evidence.ancestryGuard");
+  expect(orderFulfillmentAtomicStatementPlan).toContain("statements.splice(fulfillmentTransitionResultIndex + 1");
 });
 
 test("V2 settlement preview consumes the immutable fulfillment snapshot, not live referral edges", () => {
