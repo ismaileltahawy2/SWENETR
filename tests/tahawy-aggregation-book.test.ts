@@ -151,7 +151,7 @@ function seedReferralEntitlement(
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 }
 
-function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "association-beneficiary") {
+function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "association-beneficiary", includeMinorReward = true) {
   insertUser(beneficiaryUserId, "merchant");
   db.query(`
     INSERT INTO canonical_product_identities (
@@ -242,13 +242,15 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
   }
 
-  db.query(`
-    INSERT INTO association_pool_rewards (
-      id, allocation_id, order_id, merchant_id, matched_product_id,
-      amount_minor, currency, status, eligibility_snapshot
-    ) VALUES (?, 'association-source-allocation', 'association-source-order',
-      ?, 'association-match-product', 1000, 'EGP', 'held', 'verified-product-and-membership')
-  `).run("association-legacy-reward-" + sourceId, beneficiaryUserId);
+  if (includeMinorReward) {
+    db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (?, 'association-source-allocation', 'association-source-order',
+        ?, 'association-match-product', 1000, 'EGP', 'held', 'verified-product-and-membership')
+    `).run("association-legacy-reward-" + sourceId, beneficiaryUserId);
+  }
   db.query(`
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
