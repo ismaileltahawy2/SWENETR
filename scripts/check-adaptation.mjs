@@ -305,6 +305,25 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
   failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
 }
 
+const merchantGrossSnapshotMigration = read("migrations/0277_immutable_order_merchant_gross_snapshot.sql");
+const merchantGrossSnapshotTests = read("tests/order-merchant-gross-snapshot.test.ts");
+const merchantListedPricing = read("src/lib/commerce/merchant-listed-price.ts");
+if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor") ||
+    !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
+    !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
+    !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
+    !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
+    !merchantListedPricing.includes("merchantGrossTotalMinor") ||
+    !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||
+    !merchantGrossSnapshotMigration.includes("NEW.total_minor IS NOT OLD.total_minor") ||
+    !merchantGrossSnapshotMigration.includes("NEW.unit_price_minor IS NOT OLD.unit_price_minor") ||
+    !merchantGrossSnapshotMigration.includes("NEW.commission_basis_minor IS NOT OLD.commission_basis_minor") ||
+    !merchantGrossSnapshotTests.includes("stores merchant gross and buyer-paid 250bp commission as separate order-time facts") ||
+    !merchantGrossSnapshotTests.includes("rejects mutation of every merchant gross and currency snapshot field")) {
+  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the buyer-paid 250bp fee separate, and enforce gross immutability through the database lifecycle");
+}
+
 const buyerCommissionAllocationGuard = read("migrations/0154_commission_allocation_order_snapshot_guard.sql");
 if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_buyer_paid_order_snapshot") ||
     !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
