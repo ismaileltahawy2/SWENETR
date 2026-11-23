@@ -210,7 +210,7 @@ test("fulfillment fails closed unless every commission component and reserve poo
   const fulfillmentGuardSql = fulfillmentSupport.match(/const TERMINAL_FULFILLMENT_GUARD_SQL = "([^"]*)"/)?.[1];
 
   expect(fulfillmentGuardSql).toBeDefined();
-  expect(handler).toContain("const componentAccrualStatements = [");
+  expect(handler).toContain("const componentAccrualStatements = buildCommissionComponentAccrualStatements({");
   expect(handler).toContain("statements.splice(1 + horizontalEligibilityDecisionStatements.length, 0, ...componentAccrualStatements)");
   expect(handler).toContain("results = await db.batch(statements)");
   expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
