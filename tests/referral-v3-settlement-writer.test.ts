@@ -714,7 +714,10 @@ test("TAHAWY-only V3 pools use a separate exact append-only hold ledger", async 
  * These SQL-guard tests need a committed hold while deliberately bypassing the
  * settlement writer so they can attempt their own malformed settlement rows.
  */
-function persistMixedTahawyHoldForSqlGuard(sqlite: Database) {
+function persistMixedTahawyHoldForSqlGuard(
+  sqlite: Database,
+  sourcePools: { vertical: string; horizontal: string },
+) {
   const holdId = "referral-v3-tahawy-hold:allocation-a";
   sqlite.query(`
     INSERT INTO commission_referral_v3_tahawy_holds(
@@ -724,9 +727,12 @@ function persistMixedTahawyHoldForSqlGuard(sqlite: Database) {
     ) VALUES (?,?,?,?,?,?,?,?,?,?,'preparing')
   `).run(
     holdId, "referral-v3-enrollment:allocation-a", "referral-v3-evidence:allocation-a",
-    "allocation-a", "order-a", POLICY, "1000", "1000", "d".repeat(64), holdId,
+    "allocation-a", "order-a", POLICY, sourcePools.vertical, sourcePools.horizontal, "d".repeat(64), holdId,
   );
-  for (const [source, amount] of [["vertical", "1000"], ["horizontal", "1000"]] as const) {
+  for (const [source, amount] of [
+    ["vertical", sourcePools.vertical], ["horizontal", sourcePools.horizontal],
+  ] as const) {
+    if (amount === "0") continue;
     const key = `referral-v3-tahawy-hold-line:${holdId}:${source}`;
     sqlite.query(`
       INSERT INTO commission_referral_v3_tahawy_hold_lines(
@@ -990,7 +996,7 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
-    persistMixedTahawyHoldForSqlGuard(sqlite);
+    persistMixedTahawyHoldForSqlGuard(sqlite, { vertical: vertical.toString(), horizontal: horizontal.toString() });
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     const horizontalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "horizontal");
     if (!verticalLine || !horizontalLine) throw new Error("expected both TAHAWY source lines");
@@ -1057,7 +1063,7 @@ test("V3 SQL commit guard accepts exact multi-line TAHAWY sums with carry beyond
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
-    const holdId = persistMixedTahawyHoldForSqlGuard(sqlite);
+    const holdId = persistMixedTahawyHoldForSqlGuard(sqlite, { vertical: vertical.toString(), horizontal: horizontal.toString() });
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     if (!verticalLine) throw new Error("expected vertical TAHAWY source line");
     const header = payload.settlement;
