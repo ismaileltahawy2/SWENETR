@@ -836,18 +836,21 @@ async function createHeldTransferredPayload() {
 
 
 
-async function createFractionalHorizontalPayload() {
+async function createFractionalHorizontalPayload(options: { verticalMinor?: number; verticalTahawy?: bigint } = {}) {
+  const verticalMinor = options.verticalMinor ?? 0;
+  const verticalTahawy = options.verticalTahawy ?? 0n;
   return buildReferralV3SettlementPersistencePayload({
     settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "referral-v3-enrollment:allocation-a",
     evidenceSnapshotId: "referral-v3-evidence:allocation-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
-    minorPools: { vertical: 0, horizontal: 199 },
-    tahawyPools: { vertical: 0n, horizontal: 2001n },
+    minorPools: { vertical: verticalMinor, horizontal: 199 },
+    tahawyPools: { vertical: verticalTahawy, horizontal: 2001n },
     minorPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a",
-      totalInputMinor: 199, totalAccountedMinor: 199, poolTransfers: [],
+      totalInputMinor: verticalMinor + 199, totalAccountedMinor: verticalMinor + 199, poolTransfers: [],
       lines: [
+        ...(verticalMinor > 0 ? [{ mechanism: "vertical" as const, subpath: null, recipientId: null, disposition: "budget_surplus" as const, dispositionReason: "verified_absent" as const, amountMinor: verticalMinor, depthFromRoot: null }] : []),
         { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 99, depthFromRoot: null },
         { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 99, depthFromRoot: null },
         { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountMinor: 1, depthFromRoot: null },
@@ -855,8 +858,9 @@ async function createFractionalHorizontalPayload() {
     },
     tahawyPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a",
-      totalInputTahawy: "2001", totalAccountedTahawy: "2001", poolTransfers: [],
+      totalInputTahawy: (verticalTahawy + 2001n).toString(), totalAccountedTahawy: (verticalTahawy + 2001n).toString(), poolTransfers: [],
       lines: [
+        ...(verticalTahawy > 0n ? [{ mechanism: "vertical" as const, subpath: null, recipientId: null, disposition: "budget_surplus" as const, dispositionReason: "verified_absent" as const, amountTahawy: verticalTahawy.toString(), depthFromRoot: null }] : []),
         { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "1000", depthFromRoot: null },
         { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "1000", depthFromRoot: null },
         { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1", depthFromRoot: null },
@@ -874,24 +878,7 @@ test("V3 writer conserves mixed vertical no-attribution and horizontal fractiona
     horizontalTahawy: "2001",
   });
   try {
-    const payload = await createFractionalHorizontalPayload();
-    payload.settlement.verticalSourcePoolMinor = 100;
-    payload.settlement.horizontalSourcePoolMinor = 199;
-    payload.minorPlan.totalInputMinor = 299;
-    payload.minorPlan.totalAccountedMinor = 299;
-    payload.minorPlan.lines.unshift({
-      mechanism: "vertical", subpath: null, recipientId: null,
-      disposition: "budget_surplus", dispositionReason: "verified_absent",
-      amountMinor: 100, depthFromRoot: null,
-    });
-    payload.tahawyPools.vertical = 500n;
-    payload.tahawyPlan.totalInputTahawy = "2501";
-    payload.tahawyPlan.totalAccountedTahawy = "2501";
-    payload.tahawyPlan.lines.unshift({
-      mechanism: "vertical", subpath: null, recipientId: null,
-      disposition: "budget_surplus", dispositionReason: "verified_absent",
-      amountTahawy: "500", depthFromRoot: null,
-    });
+    const payload = await createFractionalHorizontalPayload({ verticalMinor: 100, verticalTahawy: 500n });
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
     expect(result).toEqual({ ok: true, repeated: false, lineCount: 4, transferCount: 0 });
     expect(sqlite.query("SELECT source_mechanism_minor,disposition_reason,amount_minor,amount_tahawy FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus' ORDER BY source_mechanism_minor").all())
@@ -970,6 +957,9 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
+    const hold = await persistReferralV3TahawyOnlyHold(createD1Adapter(sqlite), "allocation-a");
+    expect(hold.ok).toBe(true);
+    if (!hold.ok) throw new Error("TAHAWY source hold did not persist");
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     const horizontalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "horizontal");
     if (!verticalLine || !horizontalLine) throw new Error("expected both TAHAWY source lines");
@@ -1135,7 +1125,7 @@ test("committed V3 settlement, transfer, and line facts reject mutation and dele
     ).run(payload.settlement.id)).toThrow(/append-only/);
 
     expect(await persistReferralV3SettlementPlan(db, payload))
-      .toEqual({ ok: true, repeated: true, lineCount: 2, transferCount: 1 });
+      .toEqual({ ok: true, repeated: true, lineCount: 3, transferCount: 1 });
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved" });
   } finally {
@@ -1692,14 +1682,15 @@ test("V3 writer persists TAHAWY-only source lines when minor-unit pool is zero",
       snapshotDigest: "b".repeat(64),
       authoritativeComplete: true as const,
     });
-    const orderEvidence = validateReferralV3OrderEvidence({
+    const orderEvidence = {
       orderId: "order-a",
       merchantId: "merchant-a",
       customerId: "customer-a",
       verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "merchant-ancestry-query"),
       verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "customer-ancestry-query"),
       horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "horizontal-route-query"),
-    });
+    };
+    validateReferralV3OrderEvidence(orderEvidence);
     const minorPools = { vertical: 0, horizontal: 100 };
     const tahawyPools = { vertical: 9n, horizontal: 0n };
     const minorPlan = buildReferralV3SettlementPlan({
