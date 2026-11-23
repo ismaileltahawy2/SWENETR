@@ -56,7 +56,7 @@ test("rate limiter resets an expired 15-minute window and removes stale counters
   db!.query("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES ('stale-key',99,datetime('now','-3 days'))").run();
 
   expect(await incrementRateLimit(database, key)).toBe(1);
-  expect(db!.query("SELECT rate_key FROM rate_limits WHERE rate_key='stale-key'").get()).toBeUndefined();
+  expect(db!.query("SELECT rate_key FROM rate_limits WHERE rate_key='stale-key'").get()).toBeNull();
 });
 
 test("password hashing is deterministic for a fixed salt and separates distinct salts", async () => {
