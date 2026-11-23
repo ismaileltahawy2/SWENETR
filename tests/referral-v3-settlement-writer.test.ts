@@ -709,6 +709,39 @@ test("TAHAWY-only V3 pools use a separate exact append-only hold ledger", async 
   }
 });
 
+/**
+ * Mirrors the mixed-unit hold phase performed inside the production V3 writer.
+ * These SQL-guard tests need a committed hold while deliberately bypassing the
+ * settlement writer so they can attempt their own malformed settlement rows.
+ */
+function persistMixedTahawyHoldForSqlGuard(sqlite: Database) {
+  const holdId = "referral-v3-tahawy-hold:allocation-a";
+  sqlite.query(`
+    INSERT INTO commission_referral_v3_tahawy_holds(
+      id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+      vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,
+      idempotency_key,status
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,'preparing')
+  `).run(
+    holdId, "referral-v3-enrollment:allocation-a", "referral-v3-evidence:allocation-a",
+    "allocation-a", "order-a", POLICY, "1000", "1000", "d".repeat(64), holdId,
+  );
+  for (const [source, amount] of [["vertical", "1000"], ["horizontal", "1000"]] as const) {
+    const key = `referral-v3-tahawy-hold-line:${holdId}:${source}`;
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_tahawy_hold_lines(
+        id,hold_id,source_mechanism,amount_tahawy,idempotency_key
+      ) VALUES (?,?,?,?,?)
+    `).run(key, holdId, source, amount, key);
+  }
+  sqlite.query(`
+    UPDATE commission_referral_v3_tahawy_holds
+    SET status='held',held_at=datetime('now')
+    WHERE id=? AND status='preparing'
+  `).run(holdId);
+  return holdId;
+}
+
 function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: boolean; failLineInsert?: boolean; failCashlessLineInsert?: boolean; failCommitTransition?: boolean; failCashlessCommitTransition?: boolean } = {}) {
   let loseAcknowledgement = options.loseAcknowledgement ?? false;
   if (options.failLineInsert) {
@@ -957,9 +990,7 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
-    const hold = await persistReferralV3TahawyOnlyHold(createD1Adapter(sqlite), "allocation-a");
-    expect(hold.ok).toBe(true);
-    if (!hold.ok) throw new Error("TAHAWY source hold did not persist");
+    const holdId = persistMixedTahawyHoldForSqlGuard(sqlite);
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     const horizontalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "horizontal");
     if (!verticalLine || !horizontalLine) throw new Error("expected both TAHAWY source lines");
@@ -1026,9 +1057,7 @@ test("V3 SQL commit guard accepts exact multi-line TAHAWY sums with carry beyond
   });
   try {
     const payload = await createPayload(TREE_RULE, { vertical, horizontal });
-    const hold = await persistReferralV3TahawyOnlyHold(createD1Adapter(sqlite), "allocation-a");
-    expect(hold.ok).toBe(true);
-    if (!hold.ok) throw new Error("TAHAWY source hold did not persist");
+    const holdId = persistMixedTahawyHoldForSqlGuard(sqlite);
     const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
     if (!verticalLine) throw new Error("expected vertical TAHAWY source line");
     const header = payload.settlement;
