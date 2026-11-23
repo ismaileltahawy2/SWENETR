@@ -295,6 +295,21 @@ describe("TAHAWY Association pool context guard", () => {
         status: "held",
       });
 
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO association_tahawy_review_holds (
+        id, allocation_id, order_id, canonical_product_id, amount_tahawy,
+        currency, rule_version, identity_verification_status, identity_verified_at,
+        reason, status, idempotency_key
+      ) VALUES (
+        'association-review-hold', 'association-allocation', 'association-order',
+        'canonical-product', '900', 'EGP', 'commission-split-v2-50-20-20-10',
+        'unverified', NULL, 'canonical_identity_needs_review', 'held',
+        'association-tahawy-review-hold:association-allocation'
+      )
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query("SELECT amount_tahawy FROM association_tahawy_review_holds WHERE id='association-review-hold'").get())
+      .toEqual({ amount_tahawy: "1000" });
+
     db.query("UPDATE canonical_product_identities SET verification_status='verified', verified_at='2026-10-26T00:00:00Z' WHERE id='canonical-product'").run();
     expect(() => insertAssociationReward("100", "reward-after-review-hold"))
       .toThrow();
