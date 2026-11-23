@@ -22,10 +22,10 @@ function rateLimitDatabase() {
     prepare(sql: string) {
       const statement = sqlite.query(sql);
       return {
-        run: (...values: unknown[]) => statement.run(...(values as any[])),
+        run: (...values: unknown[]) => statement.run(...(values as never[])),
         bind: (...values: unknown[]) => ({
-          run: () => statement.run(...(values as any[])),
-          first: async <T>() => (statement.get(...(values as any[])) as T | undefined) ?? null,
+          run: () => statement.run(...(values as never[])),
+          first: async <T>() => (statement.get(...(values as never[])) as T | undefined) ?? null,
         }),
       };
     },
