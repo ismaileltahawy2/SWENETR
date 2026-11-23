@@ -497,7 +497,7 @@ test("fulfillment reports success only after both allocation and order transitio
   expect(atomicPlan).toContain("eventId: commissionEventId");
   expect(atomicPlan).toContain("orderId: input.orderId");
   expect(transitionWriter).toContain("UPDATE orders SET status='fulfilled'");
-  expect(transitionWriter).toContain("commission_allocation_id=?");
+  expect(transitionWriter).toContain("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
   expect(atomicPlan).toContain("buildTerminalFulfillmentGuardStatement({");
   expect(handler.slice(batchStart, successResponse)).toContain("catch {");
   expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
