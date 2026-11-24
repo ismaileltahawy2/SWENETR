@@ -18,7 +18,9 @@ function setup() {
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
       merchant_id TEXT NOT NULL,
-      customer_user_id TEXT
+      customer_user_id TEXT,
+      idempotency_key TEXT,
+      commission_snapshot_required INTEGER
     );
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
@@ -60,8 +62,8 @@ test("migration 0280 preserves pre-migration vault rows without inventing a dest
 test("migration 0280 accepts a conserved V2 plan bound to the immutable order destination version", () => {
   const db = setup();
   try {
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES (?,?,?,?)")
-      .run("new-order","seller","customer",COMMISSION_DESTINATION_POLICY_V2);
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,?,?)")
+      .run("new-order","seller","customer","new-order-key",1,COMMISSION_DESTINATION_POLICY_V2);
     const plan = makePlan();
     const planJson = JSON.stringify(plan);
     const planSha256 = hash(planJson);
@@ -90,8 +92,8 @@ test("migration 0280 accepts a conserved V2 plan bound to the immutable order de
 test("migration 0280 rejects a plan whose line totals do not conserve the order commission", () => {
   const db = setup();
   try {
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES (?,?,?,?)")
-      .run("bad-order","seller","customer",COMMISSION_DESTINATION_POLICY_V2);
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,?,?)")
+      .run("bad-order","seller","customer","bad-order-key",1,COMMISSION_DESTINATION_POLICY_V2);
     const plan = { ...makePlan(), totalAccountedMinor: 999 };
     const planJson = JSON.stringify(plan);
     const planSha256 = hash(planJson);
@@ -110,6 +112,21 @@ test("migration 0280 rejects a plan whose line totals do not conserve the order 
     ) VALUES (?,?,?,?,?,?,?)`).run(
       "bad-vault","bad-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
     )).toThrow(/complete conserved V2 destination plan/);
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0280 requires V2 for new idempotent commission orders and freezes the version", () => {
+  const db = setup();
+  try {
+    expect(() => db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required) VALUES (?,?,?,?,1)")
+      .run("missing-policy-order","seller","customer","missing-policy-key"))
+      .toThrow(/require the approved destination policy version/);
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+      .run("immutable-policy-order","seller","customer","immutable-policy-key",COMMISSION_DESTINATION_POLICY_V2);
+    expect(() => db.query("UPDATE orders SET commission_destination_policy_version=NULL WHERE id='immutable-policy-order'").run())
+      .toThrow(/order destination policy version is immutable/);
   } finally {
     db.close();
   }
