@@ -278,7 +278,7 @@ function planHorizontalTahawy(
   }];
   const each = pool / BigInt(recipients.length);
   const remainder = pool % BigInt(recipients.length);
-  const lines = recipients.map((recipient) => ({
+  const lines: ReferralV4TahawySettlementLine[] = recipients.map((recipient) => ({
     mechanism: "horizontal" as const, subpath: "horizontal_merchant" as const,
     recipientId: recipient.id, disposition: "reward" as const,
     dispositionReason: "eligible_beneficiary" as const,
