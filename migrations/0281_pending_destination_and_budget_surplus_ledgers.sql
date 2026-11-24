@@ -95,8 +95,8 @@ WHEN NOT EXISTS (
   AND l.source_component=NEW.source_component AND l.destination='budget_surplus'
   AND l.disposition='budget_surplus' AND l.currency=NEW.currency
   AND l.amount_minor=NEW.amount_minor AND l.reason=NEW.reason
-  AND NEW.id=vault_id || ':budget-surplus:' || l.line_index
-  AND NEW.idempotency_key='commission-pending-budget-surplus:' || vault_id || ':' || l.line_index
+  AND NEW.id=l.vault_id || ':budget-surplus:' || l.line_index
+  AND NEW.idempotency_key='commission-pending-budget-surplus:' || l.vault_id || ':' || l.line_index
 )
 BEGIN SELECT RAISE(ABORT,'pending Budget Surplus entry must exactly match a surplus destination line'); END;
 CREATE TRIGGER trg_commission_pending_budget_surplus_no_update
