@@ -78,16 +78,36 @@ WHEN NOT (
     JOIN orders o ON o.id=NEW.order_id
     WHERE json_type(line.value,'$.amountMinor') IS NOT 'integer'
        OR CAST(json_extract(line.value,'$.amountMinor') AS INTEGER)<=0
+       OR json_type(line.value,'$.sourceComponent') IS NOT 'text'
+       OR json_type(line.value,'$.destination') IS NOT 'text'
+       OR json_type(line.value,'$.disposition') IS NOT 'text'
+       OR json_type(line.value,'$.reason') IS NOT 'text'
        OR json_extract(line.value,'$.sourceComponent') NOT IN ('project','association','vertical','horizontal')
        OR json_extract(line.value,'$.destination') NOT IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')
        OR json_extract(line.value,'$.disposition') NOT IN ('retained','reward','budget_surplus','held')
+       OR json_extract(line.value,'$.reason') NOT IN ('project_share','eligible_beneficiary','verified_absent','fractional_remainder','evidence_unverified')
+       OR (json_extract(line.value,'$.disposition') IN ('retained','reward') AND json_type(line.value,'$.recipientId') IS NOT 'text')
+       OR (json_extract(line.value,'$.disposition') IN ('budget_surplus','held') AND json_type(line.value,'$.recipientId') IS NOT 'null')
+       OR (json_extract(line.value,'$.disposition')='reward' AND json_extract(line.value,'$.reason')<>'eligible_beneficiary')
+       OR (json_extract(line.value,'$.disposition')='held' AND json_extract(line.value,'$.reason')<>'evidence_unverified')
+       OR (json_extract(line.value,'$.disposition')='budget_surplus' AND json_extract(line.value,'$.reason') NOT IN ('verified_absent','fractional_remainder'))
+       OR (json_extract(line.value,'$.disposition')='retained' AND json_extract(line.value,'$.reason')<>'project_share')
        OR (json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer','horizontal_merchant')
            AND json_extract(line.value,'$.recipientId') IN (o.merchant_id,o.customer_user_id))
        OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.recipientId')=o.merchant_id)
-       OR (json_extract(line.value,'$.sourceComponent')='project' AND json_extract(line.value,'$.destination')<>'project')
-       OR (json_extract(line.value,'$.sourceComponent')='association' AND json_extract(line.value,'$.destination') NOT IN ('association','budget_surplus'))
-       OR (json_extract(line.value,'$.sourceComponent')='vertical' AND json_extract(line.value,'$.destination') NOT IN ('vertical_merchant','vertical_customer','budget_surplus'))
-       OR (json_extract(line.value,'$.sourceComponent')='horizontal' AND json_extract(line.value,'$.destination') NOT IN ('horizontal_merchant','budget_surplus'))
+       OR (json_extract(line.value,'$.sourceComponent')='project'
+           AND (json_extract(line.value,'$.destination')<>'project'
+             OR json_extract(line.value,'$.disposition')<>'retained'
+             OR json_extract(line.value,'$.recipientId')<>'swenetr_project'))
+       OR (json_extract(line.value,'$.sourceComponent')='association'
+           AND NOT ((json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.disposition') IN ('reward','held'))
+             OR (json_extract(line.value,'$.destination')='budget_surplus' AND json_extract(line.value,'$.disposition')='budget_surplus')))
+       OR (json_extract(line.value,'$.sourceComponent')='vertical'
+           AND NOT ((json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer') AND json_extract(line.value,'$.disposition') IN ('reward','held'))
+             OR (json_extract(line.value,'$.destination')='budget_surplus' AND json_extract(line.value,'$.disposition')='budget_surplus')))
+       OR (json_extract(line.value,'$.sourceComponent')='horizontal'
+           AND NOT ((json_extract(line.value,'$.destination')='horizontal_merchant' AND json_extract(line.value,'$.disposition') IN ('reward','held'))
+             OR (json_extract(line.value,'$.destination')='budget_surplus' AND json_extract(line.value,'$.disposition')='budget_surplus')))
   )
  )
 )
