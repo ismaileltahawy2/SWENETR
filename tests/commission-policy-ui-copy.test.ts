@@ -5,7 +5,9 @@ import { join } from "node:path";
 test("merchant dashboard describes the approved commission split", () => {
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
 
-  expect(dashboard).toContain("50% للمشروع");
+  expect(dashboard).toContain("المشتري 1.25% ويتحمل البائع 1.25%");
+  expect(dashboard).toContain("توزيع العمولة داخليًا");
+  expect(dashboard).not.toContain("50% للمشروع");
   expect(dashboard).toContain("20% لشجرة إحالات التسجيل");
   expect(dashboard).toContain("20% لإحالة البيع");
   expect(dashboard).toContain("10% لجمعية التجار");
