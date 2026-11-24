@@ -39,6 +39,7 @@ import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
 import { buildCommissionDestinationPlanV2, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-destination-allocation-v2";
+import { buildPendingDestinationLedgerStatements } from "../commerce/commission-pending-destination-ledger-writer";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -405,6 +406,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }),
           buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}),
         ];
+        if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
+          statements.push(...buildPendingDestinationLedgerStatements({
+            db,vaultId,orderId:order.id,currency:order.currency,plan:destinationPlan,
+            planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+          }));
+        }
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
         if(routeIntent){
           routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({db,id:uuid(),vaultId,orderId:order.id}));
