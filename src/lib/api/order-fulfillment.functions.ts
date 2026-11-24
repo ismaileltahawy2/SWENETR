@@ -38,6 +38,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
+import { buildCommissionDestinationPlanV2, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-destination-allocation-v2";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -64,13 +65,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
         id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
         commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
-        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;
+        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;commission_destination_policy_version:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       if (!hasValidBuyerPaidCommissionOrderSnapshot({
@@ -303,6 +304,58 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         } catch {
           return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
         }
+        let destinationPlan: ReturnType<typeof buildCommissionDestinationPlanV2> | null = null;
+        let destinationPlanSha256: string | null = null;
+        let destinationEvidenceSha256: string | null = null;
+        let destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending" = "not_snapshotted";
+        if (order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
+          const associationIdentityVerified = associationCandidates.identity?.verification_status === "verified"
+            && typeof associationCandidates.identity.verified_at === "string"
+            && associationCandidates.identity.verified_at.trim().length > 0;
+          const associationState = !associationIdentityVerified
+            ? "unverified" as const
+            : associationCandidates.candidates.length > 0 ? "verified_present" as const : "verified_absent" as const;
+          const horizontalRecipients = channelAvailability.horizontalReferralEligibilityDecisions
+            .filter((decision) => decision.eligible)
+            .map((decision) => decision.merchantId);
+          const horizontalState = !channelAvailability.evidenceVerified
+            ? "unverified" as const
+            : horizontalRecipients.length > 0 ? "verified_present" as const : "verified_absent" as const;
+          const verticalMerchantRecipients = merchantPath.beneficiaryIdsRootToLeaf
+            .map((id, depthFromRoot) => ({ id, depthFromRoot }));
+          const verticalCustomerRecipients = customerPath?.beneficiaryIdsRootToLeaf
+            .map((id, depthFromRoot) => ({ id, depthFromRoot })) ?? [];
+          try {
+            destinationPlan = buildCommissionDestinationPlanV2({
+              commissionMinor: order.commission_total_minor!,
+              sellerMerchantId: user.id,
+              customerId: order.customer_user_id ?? "guest-order:" + order.id,
+              associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
+              associationState,
+              verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
+              verticalCustomer: {
+                state: customerPath?.evidence.state ?? "verified_absent",
+                recipients: verticalCustomerRecipients,
+              },
+              horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
+              treeWeightingRuleVersion: order.referral_tree_rule_version,
+            });
+            if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
+              throw new Error("order destination-policy snapshot does not match the planner");
+            }
+            destinationPlanSha256 = await digestHex(JSON.stringify(destinationPlan));
+            destinationEvidenceSha256 = await digestHex(JSON.stringify({
+              verticalAncestryEvidence, channelAvailability,
+              associationIdentity: associationCandidates.identity,
+              associationCandidates: associationCandidates.candidates,
+            }));
+            destinationPlanStatus = "snapshot_approved_pending";
+          } catch {
+            return {ok:false as const,message:"تعذر إنشاء لقطة توزيع العمولة المعتمدة من أدلة الطلب؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+          }
+        } else if (order.commission_destination_policy_version !== null) {
+          return {ok:false as const,message:"إصدار سياسة توزيع العمولة في الطلب غير مدعوم؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+        }
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
           canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
@@ -311,6 +364,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
           commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
           commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
+          commissionDestinationPolicyVersion:order.commission_destination_policy_version,
           commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
           sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
           sellerNetMinor:order.seller_net_minor,
@@ -324,7 +378,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             verticalAncestryEvidence,channelAvailability,routeIntent,associationIdentity:associationCandidates.identity,
             associationCandidates:associationCandidates.candidates,
           },
-          destinationPolicy:{status:"unresolved",reason:"owner-approved destination allocation percentages are not reconciled"},
+          destinationPolicy:destinationPlan ? {
+            status:"snapshot_approved_pending",policyVersion:destinationPlan.policyVersion,plan:destinationPlan,
+            planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+          } : {status:"not_snapshotted",reason:"pre-0280 order has no immutable destination-policy version"},
         });
         const payloadSha256=await digestHex(payloadJson),vaultId=uuid(),guardEventId=uuid();
         const statements:unknown[]=[
@@ -336,7 +393,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
             commissionRateBasisPoints:order.commission_rate_basis_points!,commissionPayerRuleVersion:order.commission_payer_rule_version!,
             commissionPayer:order.commission_payer!,commissionSplitRuleVersion:order.commission_split_rule_version!,
-            snapshotSha256,payloadJson,payloadSha256,fulfillmentGuardEventId:guardEventId,
+            commissionDestinationPolicyVersion:destinationPlan?.policyVersion ?? null,
+            snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
+            destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
           }),
           buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}),
         ];
