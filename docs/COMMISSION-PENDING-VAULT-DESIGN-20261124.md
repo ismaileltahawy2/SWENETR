@@ -19,7 +19,7 @@ For a gate-open fulfillment, the existing direct atomic posting path may remain,
 
 Vault row states:
 
-- `pending`: immutable entitlement and allocation envelope saved; no destination ledger posting exists.
+- `pending`: immutable entitlement and approved allocation envelope saved; no destination ledger posting exists.
 - `promoted`: all expected destination ledger records and audit evidence exist and reconcile exactly.
 - `policy_review`: the payer snapshot and fulfillment evidence are preserved, but destination allocation policy is unresolved; promotion is prohibited until an owner-approved version is recorded.
 - `needs_review`: promotion encountered an integrity conflict; no blind retry or partial overwrite is allowed.
@@ -33,7 +33,7 @@ One unique vault record per order, protected by a unique `order_id` and determin
 1. Order ID, merchant ID, product/canonical-product identity, fulfillment event, and allocation policy version.
 2. Merchant gross basis, currency, total commission, buyer commission, seller commission, buyer payable, and seller net.
 3. Commission policy/rate/payer/split versions and the exact immutable order snapshot digest.
-4. Destination-allocation policy identifier/version and full fulfillment-time destination plan (project, vertical referral, horizontal merchant referral, Association, Budget Surplus/review holds, referral reserve classification, and TAHAWY component values/rule version) when the policy is owner-approved and unambiguous. If the destination policy is unresolved, store an explicit policy-review state instead of inventing component amounts.
+4. Destination-allocation policy identifier/version and full fulfillment-time destination plan (project, vertical referral, horizontal merchant referral, Association, Budget Surplus/review holds, referral reserve classification, and TAHAWY component values/rule version) only when the policy is owner-approved and unambiguous. If the destination policy is unresolved, preserve the full commission amount and attribution evidence in `policy_review`; do not invent component amounts.
 5. Exact beneficiary/eligibility decisions and their evidence snapshots (including horizontal-route eligibility and Association identity/product matching), sufficient to preserve fulfillment-time facts if allocation must wait for policy reconciliation.
 6. Canonical payload JSON, payload schema version, SHA-256 digest, creation timestamp, and source fulfillment event ID.
 
@@ -63,7 +63,7 @@ Promotion is idempotent across process restarts, concurrent workers, repeated ga
 
 - v4 buyer-paid snapshots stay byte-for-byte immutable and retain their existing retry/fulfillment semantics.
 - v5 shared-payer snapshots apply to new ordinary-sale orders. The gate does not alter the 250bp total or 125bp/125bp payer policy.
-- The payer split is independent from the internal 50/20/20/10 destination allocation.
+- The payer split is independent from destination allocation. The legacy 50/20/20/10 destination schedule is not treated as current until reconciled with the later 20% total referral-pool direction.
 - No historical order is backfilled into the vault and no old commission is repriced by this work.
 
 
@@ -108,7 +108,7 @@ The following files were read directly on the audited branch. These are implemen
 
 ## Current source-level defect (confirmed by static review)
 
-On the current PR #169 branch, order placement sets `commission_snapshot_required=0` when the gate is closed and writes null commission snapshot fields. The fulfillment handler currently always builds the normal allocation plan, and migration 0278 requires a commission allocation for fulfillment. Thus the current implementation does not satisfy the owner-approved closed-gate behavior.
+The branch now sets `commission_snapshot_required=1` for new idempotent orders regardless of the commission gate and calculates the v5 shared-payer snapshot in transaction-currency minor units. Migration 0279 adds an immutable `commission_pending_vault`, allows the vault as the alternative fulfillment anchor, and extends stockout journey evidence to support that anchor. The fulfillment handler writes the vault row, order transition, route evidence (when applicable), and terminal guard in one D1 batch; retries verify payload/snapshot hashes and the terminal evidence. Because the destination-allocation policy remains unresolved, current v5 entries are stored in `policy_review` even if the gate is open. No promotion worker/API exists yet. Exact-head CircleCI verification is not green; the raw failure log is inaccessible through the connected GitHub view, so implementation remains unverified until CI evidence is available.
 
 ## Safety boundary
 
