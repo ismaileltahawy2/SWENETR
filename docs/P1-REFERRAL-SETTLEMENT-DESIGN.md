@@ -1,3 +1,11 @@
+# Current owner-policy amendment — 2026-11-24
+
+The destination policy for new settlement versions is resolved: 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical, with the vertical pool split 10% per transaction side. If one vertical side is authoritatively absent, its share moves only to the other eligible vertical side; if both are absent, the full vertical pool moves to Budget Surplus. Horizontal and vertical pools are independent and never transfer between one another. Any amount without an eligible beneficiary goes immediately to the separate Budget Surplus ledger. Both transaction principals are excluded from referral rewards; the executing merchant receives no horizontal share. An indivisible remainder from the equal vertical split goes to Budget Surplus.
+
+Historical V3 settlement plans retain their original cross-mechanism transfer semantics and must not be reinterpreted. New policy uses the pure V4 minor-unit and TAHAWY planners in `src/lib/commerce/referral-v4-settlement-plan.ts`. These planners and tests are committed, but are not yet connected to V4 enrollment/evidence/settlement tables, fulfillment orchestration, atomic/idempotent Budget Surplus writers, or migration 0280. This document's older V2/V3 implementation checkpoints remain historical. No payout, reserve release, production migration or financial activation is authorized.
+
+---
+
 # P1 Referral Settlement — Design Gate
 
 **Status:** V3 persistence and held-settlement implementation present behind opt-in; payout and production activation remain disabled. Historical design-gate sections below are retained as audit history and are superseded by the 2026-11-08 controlling checkpoint.  
