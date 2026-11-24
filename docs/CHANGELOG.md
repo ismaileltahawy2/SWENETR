@@ -5,7 +5,7 @@
 - Added atomic vault insertion, order transition, route-evidence/session/event writers, and a terminal guard that rejects normal commission allocation posting in the vault path. Fulfilled-order retries verify payload/snapshot hashes and terminal route/audit evidence.
 - Added focused contract tests and updated the adaptation contract for gate-independent snapshots and vault-backed fulfillment.
 - Destination allocation remains unresolved (legacy 50/20/20/10 versus later 20% total referral pool split 10%/10%); all v5 entries remain policy_review. No promotion worker/API is implemented. No allocation percentages are inferred.
-- The source/test head dd136cc... reported CircleCI failure; raw logs are inaccessible through the connected GitHub view. Later documentation-only commits do not change that source/test result. No local Bun/Termux run or D1 migration replay is claimed. Production migration, launch activation, money movement, merge and deployment remain unauthorized.
+- The source/test head 406d5ee... reports CircleCI failure in GitHub commit status; raw logs are inaccessible through the connected GitHub view. Later documentation-only commits do not change that source/test result. No local Bun/Termux run or D1 migration replay is claimed. Production migration, launch activation, money movement, merge and deployment remain unauthorized.
 
 ## 2026-11-24 — Repository audit, priority reset, and commission-gate correction
 
