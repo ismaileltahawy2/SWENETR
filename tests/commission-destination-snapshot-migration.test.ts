@@ -69,6 +69,16 @@ test("migration 0280 accepts a conserved V2 plan bound to the immutable order de
     const planSha256 = hash(planJson);
     const payload = JSON.stringify({
       snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+      fulfillmentEvidence: {
+        associationCandidates: [{ merchant_id: "association" }],
+        verticalAncestryEvidence: {
+          merchant: { beneficiaryIdsRootToLeaf: ["merchant-root"] },
+          customer: { beneficiaryIdsRootToLeaf: ["customer-root"] },
+        },
+        channelAvailability: {
+          horizontalReferralEligibilityDecisions: [{ merchantId: "route-merchant", eligible: true }],
+        },
+      },
       destinationPolicy: {
         status: "snapshot_approved_pending",
         policyVersion: COMMISSION_DESTINATION_POLICY_V2,
@@ -99,6 +109,16 @@ test("migration 0280 rejects a plan whose line totals do not conserve the order 
     const planSha256 = hash(planJson);
     const payload = JSON.stringify({
       snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+      fulfillmentEvidence: {
+        associationCandidates: [{ merchant_id: "association" }],
+        verticalAncestryEvidence: {
+          merchant: { beneficiaryIdsRootToLeaf: ["merchant-root"] },
+          customer: { beneficiaryIdsRootToLeaf: ["customer-root"] },
+        },
+        channelAvailability: {
+          horizontalReferralEligibilityDecisions: [{ merchantId: "route-merchant", eligible: true }],
+        },
+      },
       destinationPolicy: {
         status: "snapshot_approved_pending",
         policyVersion: COMMISSION_DESTINATION_POLICY_V2,
