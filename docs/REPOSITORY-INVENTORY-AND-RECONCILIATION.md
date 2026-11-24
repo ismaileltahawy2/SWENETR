@@ -1,7 +1,7 @@
 # Current repository snapshot — 2026-11-24 (reconciled)
 
 Audited ref: fix/shared-commission-payer-split-20261124
-Audited source/test HEAD: dd136cc9dedd2e12a6ee66bbd1841533227d91ce
+Audited source/test HEAD: 406d5eecd774ef71035d51c352ff935cc56494bc
 Status: structural inventory verified from the recursive Git tree and GitHub branch/PR APIs. CircleCI was checked against exact current heads. No local Bun/Termux run or production acceptance is claimed.
 
 | Measure | Current observed value |
@@ -17,7 +17,7 @@ Status: structural inventory verified from the recursive Git tree and GitHub bra
 | Open PRs with stale recorded base SHA | 34 |
 | Branches without an open PR | 23 |
 
-Current integration chain: PR #169 (head dd136cc...) targets PR #97's branch (head 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 remains open/Draft; CircleCI verify is FAILURE on exact head dd136cc: https://app.circleci.com/workflow/c9580710-0b15-45db-9144-bbb5468041f2/job/640bf54c-7cfd-450a-88f3-3159ca43c7d4. PR #97 remains open/Draft and its exact head status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. Raw failure causes for both are not established because CircleCI requires a login. The pending-vault source changes are present on PR #169; exact-head CI and local D1 replay remain outstanding.
+Current integration chain: PR #169 (head 406d5ee...) targets PR #97's branch (head 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 remains open/Draft; GitHub commit-status API reports CircleCI FAILURE on exact head 406d5ee: https://app.circleci.com/workflow/5e7baf10-66bc-4604-90b1-59721ff92021/job/3d254f15-dd98-4136-9e05-94647f1b6839. PR #97 remains open/Draft and its exact head status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. Raw failure causes for both are not established because CircleCI requires a login. The pending-vault source changes are present on PR #169; exact-head CI and local D1 replay remain outstanding.
 
 Main is not the current integration baseline: main is 0214b93d5c1311b72c0d97c5f629c8df5416187e and has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. README says source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source has a separate, non-identical lineage. Do not bulk-merge, rebase, or copy migrations from main or Trade.
 
