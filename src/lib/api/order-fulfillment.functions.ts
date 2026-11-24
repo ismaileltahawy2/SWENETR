@@ -319,9 +319,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const associationState = !associationIdentityVerified
             ? "unverified" as const
             : associationCandidates.candidates.length > 0 ? "verified_present" as const : "verified_absent" as const;
-          const horizontalRecipients = channelAvailability.horizontalReferralEligibilityDecisions
+          const horizontalRecipients = [...new Set(channelAvailability.horizontalReferralEligibilityDecisions
             .filter((decision) => decision.eligible)
-            .map((decision) => decision.merchantId);
+            .map((decision) => decision.merchantId))];
           const horizontalState = !channelAvailability.evidenceVerified
             ? "unverified" as const
             : horizontalRecipients.length > 0 ? "verified_present" as const : "verified_absent" as const;
