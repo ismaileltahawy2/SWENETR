@@ -14,6 +14,13 @@ ALTER TABLE commission_pending_vault ADD COLUMN destination_plan_sha256 TEXT
 ALTER TABLE commission_pending_vault ADD COLUMN destination_plan_status TEXT NOT NULL DEFAULT 'not_snapshotted'
  CHECK(destination_plan_status IN ('not_snapshotted','snapshot_approved_pending'));
 
+CREATE TRIGGER trg_orders_destination_policy_version_immutable
+BEFORE UPDATE OF commission_destination_policy_version ON orders
+WHEN OLD.commission_destination_policy_version IS NOT NEW.commission_destination_policy_version
+BEGIN
+ SELECT RAISE(ABORT,'order destination policy version is immutable');
+END;
+
 CREATE TRIGGER trg_orders_new_shared_snapshot_requires_destination_v2
 BEFORE INSERT ON orders
 WHEN NEW.idempotency_key IS NOT NULL
