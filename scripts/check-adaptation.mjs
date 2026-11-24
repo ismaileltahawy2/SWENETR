@@ -289,7 +289,7 @@ if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_ins
 }
 
 const workerRpcSecurity = read("scripts/test-http-rpc-security.mjs");
-if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays") ||
+if (!workerRpcSecurity.includes("commission-policy-v5-ordinary-250bp-shared-payers") ||
     !workerRpcSecurity.includes("commission-split-v2-50-20-20-10") ||
     !workerRpcSecurity.includes("buyer_paid") && !workerRpcSecurity.includes("buyer-paid") ||
     !workerRpcSecurity.includes("1000|1000|1|commission-policy-v5-ordinary-250bp-shared-payers|shared|250|commission-split-v2-50-20-20-10|25|13|12|1013|988") ||
