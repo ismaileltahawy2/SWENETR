@@ -8083,3 +8083,15 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - The internal destination allocation remains the separate 50/20/20/10 rule on the full 2.50% commission. Payer split must not be conflated with beneficiary allocation.
 - The commission launch gate remains unchanged. This work does not authorize collection, payout, settlement, reserve release, production migration, or deployment.
 - Historical v4 snapshots remain immutable facts. New v5 snapshots are the shared-payer rule; no automatic migration of existing orders is permitted.
+
+
+### 2026-11-24 — Follow-up after adaptation-contract review
+
+- [x] Reviewed the owner-supplied adaptation-contract failure summary against the current `placeOrder` implementation. Merchant gross was already persisted independently; commission calculation is now explicitly sourced from the captured `merchantGrossUnitMinor` value rather than reading `product.price_minor` again.
+- [x] Strengthened `scripts/check-adaptation.mjs` to require the captured merchant unit/total gross, commission basis, and all five persisted v5 amount fields: total commission, buyer share, seller share, buyer payable, and seller net.
+- [x] Updated stale order-placement assertions in `tests/commerce-security.test.ts` to match the current immutable gross variables and calculator input. The merchant-price fixture now asserts the complete returned shape.
+- [x] Added a focused odd-fee regression: gross 1,000 minor units → total fee 25, buyer 13, seller 12, buyer payable 1,013, seller net 988. This explicitly protects the approved one-time rounding/remainder rule; buyer and seller shares are not required to be numerically equal for odd minor-unit totals.
+- [x] Changes on this follow-up: `fa13eb8` (gross-bound calculation), `8444db6` (adaptation contract), `a5de4c7` and `57c410d` (security-test alignment), `ccbef9a` (odd-fee split test).
+- [!] Combined status for `8444db663eb4102bdf992db87a181e9914bdc736` reported `ci/circleci: verify = failure`. The linked job requires CircleCI authentication and its raw failure output is not available through the connected interface. Static review found stale assertions in the order security test and corrected them, but this is a plausible test mismatch, **not a confirmed root cause** for that CI failure.
+- [ ] CircleCI verification for current head `ccbef9a61154769cc4ecb797d8bb548401c927a7` is pending: [latest verify job](https://app.circleci.com/workflow/5f916994-ced6-439a-8982-a4fb4b74c31e/job/7202a7fe-2071-4b00-8247-1360f60b2bc0). No local Bun execution is claimed.
+- **Disposition:** PR #169 remains Draft/open/unmerged. No production migration, collection, payout, settlement, reserve release, deployment, or commission launch-gate change is authorized.
