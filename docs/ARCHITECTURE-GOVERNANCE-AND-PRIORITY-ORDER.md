@@ -93,16 +93,16 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 - [ ] Run the narrow regression test, then required CI suite; record exact commit and observed result.
 - [ ] Keep unresolved items blocked/open; never infer production acceptance from CI.
 
-## 5. Current next task
+## 5. Historical execution snapshot — 2026-11-07 (not active queue)
 
-The previous route-chain design-only gate is superseded by the implementation evidence now present on the target branch. Do not repeat that work as if it were still unimplemented. Current source/evidence state:
+Historical snapshot note: the task list in this section records the state as understood on 2026-11-07. It is retained for provenance and must not be used as the current next-task list. The controlling 2026-11-24 queue is the Current execution reset above. Current source/evidence state at that earlier checkpoint:
 
 - **Journey schema and evidence:** migration 0136 adds order-scoped journey sessions, ordered hops, append-only journey events, and nullable journey/terminal-hop/snapshot-hash links on legacy route intent/evidence. Populated pre-0136 SQLite upgrade tests preserve legacy single-edge rows and leave new journey fields NULL; no historical journeys are inferred.
 - **Runtime route journey:** the order API accepts a journey session, validates the selected starting edge and resolved terminal edge, binds the journey to the order/idempotency request, and writes order-bound fulfillment evidence. The pure route attribution projection supports A→B→C and excludes the final executing merchant.
 - **Held referral materialization:** an owner-only writer creates deterministic settlement/reclassification/held-destination facts in one D1 batch, verifies exact read-back, and supports replay/competing-request checks. An owner-only read-only audit verifies the committed materialization. These paths do not release the reserve or pay beneficiaries.
 - **Worker/D1 evidence:** the recorded disposable local Worker/D1 RPC suite covers owner authorization, injected batch rollback, competing requests, exact replay, verified vertical ancestry, one-hop and multi-hop A→B→C, plus read-only preview/audit no-write and tamper checks. Exact CI evidence is recorded in the Execution Register. This is not remote/production D1 verification.
 
-The active dependency-ordered work is now:
+At that historical checkpoint, the dependency-ordered work was:
 
 1. **P0 — Finish repository and migration acceptance:** reconcile the complete active-branch migration/trigger/FK inventory and duplicate numeric prefixes; complete the branch/PR dependency graph without mass-merging or deleting; retain populated legacy-upgrade fixtures; close any remaining reproducible Worker/D1 rollback, concurrency, authorization, and route/order idempotency gaps. Keep all D1 execution isolated; no shared preview/production mutation.
 2. **P0-A — CBE display-source gate:** the selected source remains the CBE Official Exchange Rates page for indicative product display only. Basic direct GET/host/HTML/series-marker checks have now passed in isolated local Workerd under CircleCI (diagnostic commit `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46`). The remaining gate is an authentic official-page fixture, publication-date freshness, exact table/row/unit validation, deterministic parser tests, and fail-closed behavior. Do not enable a production provider, cache, schema, or customer conversion before those checks pass. FX remains excluded from all financial ledgers and settlement.
@@ -113,9 +113,9 @@ The active dependency-ordered work is now:
 Do not enable payout, release reserves, run production migrations, merge draft integration branches, or deploy without the separate owner authorization and evidence gates. Continue one dependency-ready task at a time; update the Execution Register with exact commits and observed checks, and distinguish CI/local disposable D1 evidence from production acceptance.
 
 
-## Owner decision sequence — currency-scoped TAHAWY, isolated wallets, SWENETR backing — 2026-10-27
+## Historical owner decision sequence — currency-scoped TAHAWY, isolated wallets, SWENETR backing — 2026-10-27
 
-This ordered sequence is authoritative for implementation order. It records approved requirements; it does not authorize monetary movement or activation.
+This dated sequence records approved requirements and its historical ordering only. It is not the current task queue; use the Current execution reset at the top of this document. It does not authorize monetary movement or activation.
 
 ### P0-A — Reconcile data contracts before changing runtime behavior
 1. Inventory every TAHAWY source, recipient reward, aggregation-book entry, wallet balance, reserve/surplus entry, claim/reversal, FX snapshot, SWENETR unit balance, and UI/report consumer. Trace schema → server write → ledger → read model → UI.
@@ -142,7 +142,7 @@ This ordered sequence is authoritative for implementation order. It records appr
 ### P2 and later — Only after P0/P1 gates
 Continue core commerce, user-facing owner/merchant/customer modules, integrations and scale in the already defined P2–P4 order. Do not skip ahead because a UI or isolated unit test exists.
 
-### Next action, single workstream at a time
+### Historical next action at that time (not current)
 **Start at P0-A, task 1:** produce the schema-to-UI inventory and identify exact gaps; then finish P0-A before altering wallet writes. After each slice: add targeted regression tests, run CI, record the exact commit and status, update this queue and the Execution Register, then advance to the next numbered task. If a test fails, stop feature progression and fix that failure first. No merge/deploy or financial activation.
 
 
