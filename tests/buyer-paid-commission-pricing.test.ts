@@ -71,7 +71,7 @@ test("rejects invalid prices, quantities, and unsafe gross or payable/net amount
   expect(() => calculateSharedCommissionOrderPrice(Number.MAX_SAFE_INTEGER, 1)).toThrow(RangeError);
 });
 
-test("accepts a complete new shared-payer order snapshot and rejects mismatched amounts", () => {
+test("accepts a complete new shared-payer order snapshot in its transaction currency and rejects mismatched amounts", () => {
   const valid = {
     unitPriceMinor: 4_000,
     quantity: 2,
@@ -93,8 +93,9 @@ test("accepts a complete new shared-payer order snapshot and rejects mismatched 
     sellerNetMinor: 7_900,
   };
   expect(hasValidBuyerPaidCommissionOrderSnapshot(valid)).toBe(true);
+  expect(hasValidBuyerPaidCommissionOrderSnapshot({ ...valid, currency: "USD" })).toBe(true);
   for (const [key, value] of [
-    ["currency", "USD"],
+    ["currency", "US"],
     ["commissionSnapshotRequired", 0],
     ["commissionPolicyVersion", "commission-policy-v3"],
     ["commissionTransactionKind", "auction"],
