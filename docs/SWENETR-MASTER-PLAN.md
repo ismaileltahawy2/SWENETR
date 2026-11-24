@@ -1437,3 +1437,12 @@ The detailed evidence, exact changed paths and migration hashes are in [SWENETR-
 ### Primary Trade capability boundary
 
 The read-only primary-source baseline is documented in [SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md). The inspected Trade source currently provides basic email/password account access, product listing/create/delete, guest order placement, merchant order status handling, public messages and aggregate statistics. It does not contain the advanced GitHub branch's commission allocation/reserve ledgers, vertical/horizontal referral runtime, Merchant Association, TAHAWY, Budget Surplus, customer account/order-history route, notification system, supplier onboarding, POS/Store OS or agent control plane. These remain target architecture/design or separate GitHub-branch source, not live Trade capability. The primary Trade source must not be represented as having those features until a reviewed adoption, implementation and test path is complete.
+
+
+## Commission payer policy reconciliation — 2026-11-24
+
+The 2.50% ordinary-sale commission payer split was already owner-approved on 2026-10-30: buyer 1.25% and seller 1.25%. The implementation work was completed on the historical draft PR stack #50–#52 and passed CircleCI on each recorded exact head, but those PRs remain unmerged. The November repair branch did not inherit that implementation and still contained buyer-paid v4 behavior.
+
+PR #169 is the compatibility port into the current repair branch. New orders use the shared-payer v5 snapshot; the 2.50% total is rounded once and divided with the indivisible minor-unit remainder assigned to the buyer. Merchant gross is unchanged; buyer payable and seller net are independent snapshots. Existing v4 buyer-paid snapshots remain immutable and valid for historical retry/fulfillment. Internal destination allocation remains distinct and unchanged.
+
+**Current verification:** PR #169's exact-head CircleCI check is failing; its failure details are not available through the connected GitHub status endpoint. Local Bun tests have not been run. Do not mark the current port accepted until the failure is diagnosed and exact-head CI passes. No commission collection, payout, settlement, reserve release, production migration, or deployment is authorized.
