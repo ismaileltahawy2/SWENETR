@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-test("merchant dashboard describes the approved commission split", () => {
+test("merchant dashboard does not present unresolved destination allocation as approved", () => {
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
 
   expect(dashboard).toContain("المشتري 1.25% ويتحمل البائع 1.25%");
@@ -27,9 +27,9 @@ test("checkout shows the buyer 1.25% contribution separately from merchant gross
   expect(storefront).toContain("buyerFeePreview.buyerPayableTotalMinor");
   expect(storefront).toContain("calculateBuyerPaidCommissionOrderPrice");
   expect(storefront).toContain("return priceMinor");
-  expect(orderApi).toContain('buyerCommissionPrice?.sellerCommissionMinor');
+  expect(orderApi).toContain("buyerCommissionPrice.sellerCommissionMinor");
   expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
-  expect(orderApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
+  expect(orderApi).toContain("حُفظت لقطتا حصة المشتري والبائع بصورة منفصلة");
   expect(dashboard).toContain("حصة البائع 1.25%");
   expect(dashboard).toContain("حصة البائع المسجلة وفق السياسة التاريخية");
   expect(dashboard).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
