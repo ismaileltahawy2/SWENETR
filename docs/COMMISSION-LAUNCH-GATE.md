@@ -14,7 +14,7 @@ The gate controls commission-ledger posting/promotion only. It does not control 
 - Detailed vault contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
 
-**Historical implementation status (2026-11-21):** the prior default-off/snapshotless behavior passed configured CI on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`; the subsequent documentation-only success is recorded here: https://app.circleci.com/workflow/074fb6b7-2c4b-434c-9fe2-f37b359e497c/job/a1489d4d-cf37-42af-baeb-7f0890371278. That evidence validates the old gate semantics only. The owner amendment dated 2026-11-24 changes the required behavior; the current source still does not implement gate-independent v5 snapshots and pending-vault fulfillment. New implementation and exact-head verification remain outstanding. No deployment or financial activation is authorized.
+**Historical implementation status (2026-11-21; superseded):** the prior default-off/snapshotless behavior passed configured CI on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`; that evidence validates only the old gate semantics. It is not evidence for the 2026-11-24 owner amendment or the pending-vault implementation. Current implementation and verification status are recorded below and in the pending-vault design.
 **Decision date:** 2026-11-21.
 
 ## Purpose
@@ -43,6 +43,15 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 - Pending vault rows are promoted in bounded batches using compare-and-set claims and deterministic idempotency keys. Reconstruct destination rows only from the immutable vault envelope; never recalculate using mutable product/referral/eligibility state.
 - Verify all destination totals and row identities before marking a vault entry promoted. Replays must reconcile existing rows, not duplicate them. Partial/conflicting outcomes move to a review state and fail closed.
 - Reopening the gate does not itself authorize collection, payout, reserve release, live settlement or deployment.
+
+## Implementation checkpoint — 2026-11-24
+
+- New order placement now persists the complete v5 shared-payer snapshot regardless of gate state and validates currency as a three-letter transaction-currency code.
+- Migration 0279 adds the append-only commission_pending_vault, permits a matching vault row as the fulfillment anchor, removes the previous EGP-only snapshot restriction, and adds a separate stockout-route vault evidence path.
+- The fulfillment handler now stores the immutable snapshot/attribution envelope, transitions the order, writes route evidence when needed, and writes a terminal no-posting guard in one D1 batch. A fulfilled-order retry verifies payload and snapshot SHA-256 digests and route evidence before returning success.
+- Current v5 orders are deliberately held in policy_review even if the gate is ON because the destination-allocation schedule is unresolved. No promotion worker/API exists yet; reopening the gate alone cannot safely allocate or promote these entries.
+- Source changes are committed on PR #169. Exact-head CI is not green; the current CircleCI job is reported as failure, but its raw logs require a CircleCI login and the connected GitHub view cannot expose the failing step. No local Bun/Termux run or D1 replay is claimed.
+- No production migration, gate activation, collection, payout, settlement, merge or deployment occurred.
 
 ## Verification requirements
 
