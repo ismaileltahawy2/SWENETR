@@ -119,7 +119,7 @@ export type PersistedBuyerPaidCommissionOrderSnapshot = {
 export function hasValidBuyerPaidCommissionOrderSnapshot(
   snapshot: PersistedBuyerPaidCommissionOrderSnapshot,
 ): boolean {
-  if (snapshot.commissionSnapshotRequired !== 1) return false;
+  if (snapshot.commissionSnapshotRequired !== 1 || !/^[A-Z]{3}$/.test(snapshot.currency)) return false;
   try {
     const expected = calculateSharedCommissionOrderPrice(
       snapshot.unitPriceMinor,
