@@ -2,27 +2,44 @@
 
 ## Current owner amendment — 2026-11-24
 
-The gate controls commission-ledger posting/promotion only. It does **not** control whether commerce orders may be created or fulfilled, and it does not suppress the immutable commission snapshot on new orders.
+The gate controls commission-ledger posting/promotion only. It does not control whether commerce orders may be created or fulfilled, and it does not suppress the immutable commission snapshot on new orders.
 
 - Every new ordinary-sale order must save a complete v5 shared-payer snapshot regardless of gate state: 250bp total, buyer 125bp, seller 125bp, preserved merchant gross, buyer payable, seller net, currency and policy versions.
 - With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement is saved atomically in the pending commission vault; no normal beneficiary/allocation posting is made in this branch.
 - With the gate ON, eligible pending vault entries may be promoted into normal commission ledgers exactly once. The direct gate-open fulfillment path may post normally only after the destination-allocation policy is reconciled.
 - The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
 - Historical v4 buyer-paid-full-fee snapshots remain immutable.
-- The 50/20/20/10 destination schedule conflicts with the later owner decision for a 20% total referral pool split 10% vertical customer path / 10% horizontal merchant path. Do not guess the unresolved allocation remainder. Keep promotion fail-closed until a versioned destin## OFF behavior
+- The 50/20/20/10 destination schedule conflicts with the later owner decision for a 20% total referral pool split 10% vertical customer path / 10% horizontal merchant path. Do not guess the unresolved allocation remainder. Keep promotion fail-closed until a versioned destination-allocation policy is reconciled.
+- Snapshot existence does not itself authorize buyer-facing fee display, collection, payout or public launch.
+- Detailed vault contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
+
+**Historical implementation status (2026-11-21):** the prior default-off/snapshotless behavior passed configured CI on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`; the subsequent documentation-only success is recorded here: https://app.circleci.com/workflow/074fb6b7-2c4b-434c-9fe2-f37b359e497c/job/a1489d4d-cf37-42af-baeb-7f0890371278. That evidence validates the old gate semantics only. The owner amendment dated 2026-11-24 changes the required behavior; the current source still does not implement gate-independent v5 snapshots and pending-vault fulfillment. New implementation and exact-head verification remain outstanding. No deployment or financial activation is authorized.
+**Decision date:** 2026-11-21.
+
+## Purpose
+
+The approved 2.5% ordinary-sale commission rate and v5 shared-payer snapshot remain intact. This gate controls when fulfilled-order commission entitlements are posted/promoted into the normal commission ledgers. It does not block order creation, acceptance or fulfillment, and it does not determine whether a snapshot is calculated or retained. It does not authorize deployment, public release, collection, payout or settlement.
+
+## Authoritative switch
+
+The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLED`. The gate opens only when its value is exactly the string `true`. Missing, empty, malformed, differently-cased, or otherwise unexpected values are treated as OFF. The value is never accepted from browser input. The variable must remain unset/false until the project owner explicitly orders launch.
+
+## OFF behavior
 
 - The protected server-side switch remains default-off and is never accepted from browser input.
 - Storefront commission preview visibility is separate from this ledger gate and remains subject to the explicit launch/disclosure decision. A hidden preview must never be used to omit the required order snapshot.
 - New order placement calculates and persists the complete v5 shared-payer snapshot even while the gate is OFF. The snapshot is immutable and includes merchant gross, 250bp total commission, buyer 125bp, seller 125bp, buyer payable, seller net, currency, and policy versions.
 - Order creation and merchant acceptance continue normally, subject to their ordinary validation and stock/idempotency guards.
-- Fulfillment also continues. The fulfillment batch must atomically save the complete commission entitlement and its immutable fulfillment-time allocation envelope to the pending commission vault. It must not write normal commission allocation, beneficiary, reserve, surplus or settlement rows while the gate is OFF.
+- Fulfillment also continues. The fulfillment batch must atomically save the complete commission entitlement and immutable fulfillment-time attribution evidence to the pending commission vault. It must not write normal commission allocation, beneficiary, reserve, surplus or settlement rows while the gate is OFF.
+- If the destination-allocation policy is unresolved, preserve the commission amount and attribution evidence in policy_review; do not invent component amounts.
 - A fulfillment retry verifies the exact existing vault row, order snapshot digest and fulfillment evidence. It must not recalculate or duplicate the held entitlement.
 - No commission is collected, no beneficiary is paid, and no reserve is released by writing the vault record.
 
 ## ON behavior after explicit owner authorization
 
 - The protected server switch must be exactly true.
-- New gate-open fulfilled orders may use the normal atomic commission-ledger posting path, but only under a reconciled, versioned destination-allocation policy.
+- New gate-open fulfilled orders may use the normal atomic commission-ledger posting path only under a reconciled, versioned destination-allocation policy.
 - Pending vault rows are promoted in bounded batches using compare-and-set claims and deterministic idempotency keys. Reconstruct destination rows only from the immutable vault envelope; never recalculate using mutable product/referral/eligibility state.
 - Verify all destination totals and row identities before marking a vault entry promoted. Replays must reconcile existing rows, not duplicate them. Partial/conflicting outcomes move to a review state and fail closed.
 - Reopening the gate does not itself authorize collection, payout, reserve release, live settlement or deployment.
