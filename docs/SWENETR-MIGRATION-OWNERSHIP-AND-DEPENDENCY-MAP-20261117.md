@@ -257,3 +257,18 @@ Before authoring the next migration (candidate prefix 0280, subject to a fresh t
 - Extend populated-upgrade, clean replay, second-apply, foreign-key, trigger, conservation, fractional-remainder, concurrency, idempotency and rollback tests before any promotion path is enabled.
 
 **Status:** no migration 0280 has been created or applied. The pure planner and focused tests are committed, but no production writer, schema snapshot, successor settlement ledger or Budget Surplus persistence is integrated. Existing vault rows remain in policy_review. This is a design dependency, not a completed migration.
+
+
+## V4 independent referral settlement schema — candidate 0280 (design only)
+
+The pure V4 minor-unit and TAHAWY planners now exist, but the V3 schema cannot safely store V4 facts: V3 enrollment/evidence/settlement tables constrain `policy_version` to the cross-mechanism-transfer rule and the V3 settlement ledger has a dedicated pool-transfer table. Do not broaden those V3 checks or rewrite V3 rows.
+
+Candidate forward migration 0280 should add a parallel V4 lineage:
+- `commission_referral_v4_policy_enrollments`: immutable V4 policy identity, exact source-pool snapshots, currency, weighting version fixed to `registration-tree-v1-child-double-parent`, horizontal eligibility snapshot digest and idempotency key.
+- `commission_referral_v4_evidence_snapshots`: order-bound merchant/customer vertical ancestry and horizontal merchant-route evidence, with complete-source digests and append-only guards.
+- `commission_referral_v4_settlements`: source-pool header, evidence digest, reserve/hold anchors, canonical plan JSON/hash and exactly-once state; policy version fixed to `referral-settlement-v4-independent-vertical-horizontal-pools`.
+- `commission_referral_v4_settlement_lines`: original source mechanism must equal effective mechanism for both minor units and TAHAWY. No V4 pool-transfer table is created. Each source pool must independently conserve into rewards, held evidence, and Budget Surplus.
+- Preserve separate TAHAWY hold lineage and live-currency Budget Surplus lineage; never cross-post between them.
+- Add triggers proving V4 settlement lines cannot change mechanism identity, order/allocation/evidence/reserve links match, no V3 or legacy settlement already owns the same allocation, and idempotency/append-only rules hold.
+
+**Status:** no migration 0280 or V4 database writer has been created. The V4 planners remain pure and are not called by the live V3 settlement orchestration. This schema proposal is not an authorization to create or apply a migration before writer contracts and populated-upgrade tests are designed.
