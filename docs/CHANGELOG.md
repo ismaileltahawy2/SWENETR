@@ -1,3 +1,12 @@
+## 2026-11-24 — Pending commission vault source implementation
+
+- New idempotent order placement now persists a complete v5 shared-payer commission snapshot regardless of the commission posting gate. Snapshot validation and migration guards accept three-letter transaction currencies rather than hard-coding EGP.
+- Added migration 0279 with an immutable, SHA-256-bound commission pending vault in policy_review, a separate stockout-route fulfillment evidence anchor, and a database fulfillment guard that accepts either a normal allocation or a matching vault record.
+- Added atomic vault insertion, order transition, route-evidence/session/event writers, and a terminal guard that rejects normal commission allocation posting in the vault path. Fulfilled-order retries verify payload/snapshot hashes and terminal route/audit evidence.
+- Added focused contract tests and updated the adaptation contract for gate-independent snapshots and vault-backed fulfillment.
+- Destination allocation remains unresolved (legacy 50/20/20/10 versus later 20% total referral pool split 10%/10%); all v5 entries remain policy_review. No promotion worker/API is implemented. No allocation percentages are inferred.
+- The source/test head ef9f798... reported CircleCI failure; raw logs are inaccessible through the connected GitHub view. Later documentation heads are pending. No local Bun/Termux run or D1 migration replay is claimed. Production migration, launch activation, money movement, merge and deployment remain unauthorized.
+
 ## 2026-11-24 — Repository audit, priority reset, and commission-gate correction
 
 - Reconciled the repository inventory against the active PR/branch graph: 1,587 tree paths, 267 SQL migrations, 200 test files, 134 docs, 88 branches and 65 open Draft PRs. Recorded 34 stale base-SHA records and 23 branches without open PRs for individual disposition; no mass closure or deletion.
