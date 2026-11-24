@@ -90,3 +90,14 @@ test("V4 excludes both transaction principals and rejects legacy 4:2:1 weighting
   expect(() => buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [{ id: "customer-executor" }] }))
     .toThrow("neither order principal may receive a vertical or horizontal referral reward");
 });
+
+test("V4 routes the indivisible minor unit from an equal two-sided vertical split to Budget Surplus", () => {
+  const data = input();
+  const plan = buildReferralV4SettlementPlan({ ...data, verticalPoolMinor: 701 });
+  expect(plan.lines.filter(line => line.subpath === "vertical_merchant").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(350);
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(350);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    mechanism: "vertical", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountMinor: 1,
+  }));
+  expect(plan.totalAccountedMinor).toBe(791);
+});
