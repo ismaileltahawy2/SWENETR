@@ -85,14 +85,14 @@ When sources conflict, record the conflict and block dependent implementation. D
 
 The first source-backed architecture artifacts exist, but several are first-pass inventories, not completed acceptance gates. See the execution order for exact open items.
 
-## 5. Open owner decision conflicts
+## 5. Resolved owner decisions and remaining implementation gates
 
 - Registration-tree weighting: the 2026-11-18 owner clarification selects root-to-leaf geometric weights 1:2:4:8:... for verified ancestors; current order writer snapshots V1. V2 (4:2:1) is historical compatibility only. Preserve all existing versioned rows.
-- Total referral pool: latest direction is one 20% pool split 10%/10%, but the older 50/20/20/10 component schedule leaves 20 percentage points unreconciled; new allocations remain blocked.
-- Customer-side 10% qualifying event/beneficiary evidence remains undefined; customers receive no commission for links/product suggestions and are never horizontal beneficiaries.
-- Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
+- Destination allocation: RESOLVED on 2026-11-24 at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. The vertical 20% is split 10% per transaction side and redistributes only between those two vertical trees. The horizontal 20% remains independent. Any unclaimable amount goes immediately to Budget Surplus. V4 minor-unit and TAHAWY planners/tests are committed; snapshot, enrollment, settlement, migration and Budget Surplus writer integration remain open.
+- Customer accounts receive no horizontal commission for links/product suggestions. The customer-side vertical path is the purchasing customer's verified registration ancestry; the customer principal itself is excluded.
+- Broad vertical↔horizontal transfer: legacy V3 settlement policy contains cross-mechanism transfer and remains historical only. New V4 pure planners prohibit such transfers; V4 persistence/fulfillment integration remains open.
 
-No dependent referral allocation, V3 activation or reserve settlement change may proceed until these are reconciled by direct owner decision.
+No dependent referral allocation, V4 activation or reserve settlement change may proceed until the approved V4 snapshots, evidence-bound writers, migration and ledger integration are accepted.
 
 ## 6. Tested vs untested rule
 
