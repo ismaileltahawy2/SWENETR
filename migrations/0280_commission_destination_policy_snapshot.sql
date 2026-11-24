@@ -1,0 +1,85 @@
+-- Forward-only destination-policy snapshot for new v5 orders and pending-vault envelopes.
+-- Existing orders/vault rows remain NULL/not_snapshotted and are never backfilled or reinterpreted.
+
+ALTER TABLE orders ADD COLUMN commission_destination_policy_version TEXT
+ CHECK(commission_destination_policy_version IS NULL
+   OR commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20');
+
+ALTER TABLE commission_pending_vault ADD COLUMN destination_policy_version TEXT
+ CHECK(destination_policy_version IS NULL
+   OR destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20');
+ALTER TABLE commission_pending_vault ADD COLUMN destination_plan_sha256 TEXT
+ CHECK(destination_plan_sha256 IS NULL
+   OR (length(destination_plan_sha256)=64 AND destination_plan_sha256 NOT GLOB '*[^0-9a-f]*'));
+ALTER TABLE commission_pending_vault ADD COLUMN destination_plan_status TEXT NOT NULL DEFAULT 'not_snapshotted'
+ CHECK(destination_plan_status IN ('not_snapshotted','snapshot_approved_pending'));
+
+CREATE TRIGGER trg_orders_new_shared_snapshot_requires_destination_v2
+BEFORE INSERT ON orders
+WHEN NEW.idempotency_key IS NOT NULL
+ AND NEW.commission_snapshot_required=1
+ AND NEW.commission_destination_policy_version IS NOT 'commission-destination-v2-project50-association10-horizontal20-vertical20'
+BEGIN
+ SELECT RAISE(ABORT,'new idempotent commission orders require the approved destination policy version');
+END;
+
+-- Every vault row created after this migration must include a complete, conserved
+-- destination plan and a digest bound to the same immutable order/evidence envelope.
+-- Pre-0280 rows remain not_snapshotted and are intentionally left in policy_review.
+CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NEW.destination_plan_status IS NOT 'snapshot_approved_pending'
+ OR NEW.destination_policy_version IS NOT 'commission-destination-v2-project50-association10-horizontal20-vertical20'
+ OR NEW.destination_plan_sha256 IS NULL
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.status') IS NOT 'snapshot_approved_pending'
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.policyVersion') IS NOT NEW.destination_policy_version
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.planSha256') IS NOT NEW.destination_plan_sha256
+ OR json_type(NEW.payload_json,'$.destinationPolicy.evidenceSha256') IS NOT 'text'
+ OR length(json_extract(NEW.payload_json,'$.destinationPolicy.evidenceSha256'))<>64
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.policyVersion') IS NOT NEW.destination_policy_version
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.commissionMinor') IS NOT NEW.commission_total_minor
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.totalAccountedMinor') IS NOT NEW.commission_total_minor
+ OR json_type(NEW.payload_json,'$.destinationPolicy.plan.lines') IS NOT 'array'
+ OR json_extract(NEW.payload_json,'$.snapshot.commissionDestinationPolicyVersion') IS NOT NEW.destination_policy_version
+ OR NOT EXISTS (
+   SELECT 1 FROM orders o
+   WHERE o.id=NEW.order_id
+     AND o.commission_destination_policy_version=NEW.destination_policy_version
+ )
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines'))<>NEW.commission_total_minor
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='project')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor')
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='association')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor')
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='vertical')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor')
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='horizontal')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor')
+ OR EXISTS (
+   SELECT 1 FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines') line
+   JOIN orders o ON o.id=NEW.order_id
+   WHERE json_type(line.value,'$.amountMinor') IS NOT 'integer'
+      OR CAST(json_extract(line.value,'$.amountMinor') AS INTEGER)<=0
+      OR json_extract(line.value,'$.sourceComponent') NOT IN ('project','association','vertical','horizontal')
+      OR json_extract(line.value,'$.destination') NOT IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')
+      OR json_extract(line.value,'$.disposition') NOT IN ('retained','reward','budget_surplus','held')
+      OR (json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer','horizontal_merchant')
+          AND json_extract(line.value,'$.recipientId') IN (o.merchant_id,o.customer_user_id))
+      OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.recipientId')=o.merchant_id)
+      OR (json_extract(line.value,'$.sourceComponent')='project' AND json_extract(line.value,'$.destination')<>'project')
+      OR (json_extract(line.value,'$.sourceComponent')='association' AND json_extract(line.value,'$.destination') NOT IN ('association','budget_surplus'))
+      OR (json_extract(line.value,'$.sourceComponent')='vertical' AND json_extract(line.value,'$.destination') NOT IN ('vertical_merchant','vertical_customer','budget_surplus'))
+      OR (json_extract(line.value,'$.sourceComponent')='horizontal' AND json_extract(line.value,'$.destination') NOT IN ('horizontal_merchant','budget_surplus'))
+ )
+BEGIN
+ SELECT RAISE(ABORT,'pending vault requires a complete conserved V2 destination plan bound to order and evidence');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
+BEFORE UPDATE OF destination_policy_version,destination_plan_sha256,destination_plan_status ON commission_pending_vault
+BEGIN SELECT RAISE(ABORT,'pending vault destination snapshot is immutable'); END;
