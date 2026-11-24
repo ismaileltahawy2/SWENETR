@@ -1,5 +1,7 @@
 import {
   distributeRegistrationReferralPool,
+  REGISTRATION_TREE_RULE_V1,
+  REGISTRATION_TREE_RULE_V2,
   type RegistrationTreeRuleVersion,
 } from "./registration-referral-weighting";
 
@@ -136,6 +138,8 @@ export function buildCommissionDestinationPlanV2(input: {
   treeWeightingRuleVersion: RegistrationTreeRuleVersion;
 }): CommissionDestinationPlan {
   assertMinor(input.commissionMinor, "commissionMinor");
+  if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1
+    && input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V2) throw new TypeError("unsupported registration tree weighting version");
   if (!input.sellerMerchantId || input.sellerMerchantId.trim() !== input.sellerMerchantId
     || !input.customerId || input.customerId.trim() !== input.customerId
     || input.sellerMerchantId === input.customerId) throw new TypeError("transaction principals must be distinct trimmed identities");
