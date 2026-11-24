@@ -1,13 +1,16 @@
-# Current test inventory refresh — 2026-11-24
+# Current test inventory refresh — 2026-11-24 (reconciled)
 
-**Audited ref:** `fix/shared-commission-payer-split-20261124` @ `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`.
+Audited ref: fix/shared-commission-payer-split-20261124 @ bb58c5d1c0da1632fd250c22a4705b021b0e937b.
 
-- Recursive tree contains **200 test files** matching `.test.ts`, `.test.tsx`, `.test.js` or `.test.mjs` under `tests/`; the full `tests/` directory contains 217 paths including helpers and fixtures.
-- The previous 155-test inventory and its family counts below are a historical 2026-11-17 classification; they are not current totals or proof of coverage.
-- CircleCI on exact current PR #97 head `79c5168...` and PR #169 head `982061a...` reports **failure**. The raw failure cause has not been established. No local Bun/Termux test execution is claimed by this inventory refresh.
-- The configured CircleCI job in `.circleci/config.yml` includes frozen Bun install, UI/adaptation checks, lint, typecheck, Smarter Testing, local D1 migration replay, interrupted-migration rollback rehearsal, backup/restore rehearsal, branch-filtered Worker/RPC diagnostics, and production bundle build. A status alone does not prove which steps ran unless the job result/log is inspected.
-- Keep evidence categories separate: authored source, executed unit/source tests, SQLite integration, local D1, Worker/RPC, browser E2E, hosted D1 and production acceptance. No count of test files is a pass rate or coverage percentage.
+- Recursive tree contains 200 test files matching .test.ts, .test.tsx, .test.js or .test.mjs under tests/; the tests/ directory contains 217 paths including helpers and fixtures.
+- The 155-test inventory and its family counts below are a historical 2026-11-17 classification; they are not current totals or proof of coverage.
+- CircleCI on exact current PR #169 HEAD bb58c5d... reports SUCCESS: https://app.circleci.com/workflow/ed53a833-63b7-44f7-84f8-efd95f172d17/job/f247a904-ac54-493a-8240-f19ed1187534.
+- CircleCI on underlying PR #97 HEAD 79c5168... reports FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. Raw failure cause is not established. Do not transfer #169's green status to #97 or another SHA.
+- An earlier PR #169 HEAD 982061a... reported failure; it was superseded by bb58c5d..., whose exact status is green. Preserve the former as historical CI evidence, not current branch status.
+- No local Bun/Termux test execution is claimed by this inventory refresh. CI status alone does not establish which steps ran unless the job log/artifacts are inspected.
+- Keep evidence categories separate: authored source, executed unit/source tests, SQLite integration, local D1, Worker/RPC, browser E2E, hosted D1 and production acceptance. Test-file counts are not pass rates or coverage percentages.
 
+---
 ---
 
 # SWENETR — Test Inventory and Evidence Matrix
