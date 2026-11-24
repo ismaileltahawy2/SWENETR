@@ -4,6 +4,28 @@
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
 **Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
 
+## Current execution reset — 2026-11-24
+
+This is the controlling execution order. It supersedes older undated or conflicting "next task" lists for sequencing only; it does not erase accepted requirements or authorize merge/deployment/financial activation.
+
+**Repository facts at audited HEAD bb58c5d1c0da1632fd250c22a4705b021b0e937b:** 1,587 tree paths; 267 SQL migrations; 200 test files; 134 docs; 88 branches; 65 open PRs, all Draft; 34 PRs with stale recorded base SHAs; 23 branches without open PRs. See REPOSITORY-INVENTORY-AND-RECONCILIATION.md for exact counts and graph snapshot. Counts are not progress percentages.
+
+**Exact verification state:** PR #169 current HEAD bb58c5d... is CircleCI SUCCESS; PR #97 base HEAD 79c5168... is CircleCI FAILURE and the failure cause is not established. PR #169's prior head 982061a... failed but is no longer current. No local Bun/Termux run is claimed. A green status on #169 does not erase the red base-branch status on #97.
+
+### Ordered work — do not parallelize unrelated features
+
+1. **P0 — Restore a reliable integration graph.** Keep PR #169 → #97 → fix/commission-reserve-terminal-states as the active chain. Reconcile all 65 Draft PRs and 88 branches by exact base/head SHA and diff. Treat the 34 stale-base records as graph-reconciliation work, not automatic closure. Preserve all source branches until each is classified. Do not use main as the integration baseline; its source/migration tree is incomplete.
+2. **P0 — Resolve the underlying exact-head CI failure on PR #97.** Obtain the failing CircleCI step/log, reproduce the first deterministic failure in a supported runtime, fix one root cause at a time, and rerun on the new exact SHA. Do not infer the failure cause from the status badge or claim local tests that were not run.
+3. **P0 — Prove migration lineage and recovery.** Reconcile all 267 migration files, seven duplicate-prefix groups and observed gaps; prove clean local D1 replay, second-apply no-op, populated-upgrade preservation, foreign-key integrity and interrupted-migration recovery. No production D1 writes.
+4. **P0 — Complete the order/commission gate lifecycle.** Preserve the immutable v5 shared payer snapshot on every new order regardless of gate state. Implement the approved pending commission vault for fulfillment while the gate is closed, then exactly-once promotion after reopening. Separate allocation-plan preparation from posting destination ledgers. Verify cancellation/fulfillment/retry/recovery invariants. No fee collection, payout, reserve release or settlement activation.
+5. **P0 — Close identity/security and commerce transaction acceptance.** Verify registration/session/role/tenant boundaries, stock reservation, order placement, cancellation, fulfillment, idempotency, rollback and concurrency through local Worker + disposable D1. Source assertions and SQLite-only tests are not Worker/D1 acceptance.
+6. **P1 — Reconcile referral/Association/TAHAWY finance.** Continue the successor settlement chain #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72 as one dependency stack. Compare #67 as an earlier writer candidate; do not integrate both. Keep #71 as historical evidence until #72 is accepted, as its PR description directs. Resolve documented referral-pool and weighting conflicts before dependent allocation/settlement work.
+7. **P1 — Close stockout route lifecycle and evidence.** Prove route cap/episode semantics, canonical product match, route participant attribution, executor exclusion, fulfilled-order binding and notification evidence.
+8. **P2 — Product journeys and UI.** Only after the owning domain/API/schema contracts are accepted; require role authorization, error/loading states and interaction tests for every operational screen.
+9. **P3 — Release gates.** Legal/privacy/accounting, security/accessibility, full E2E, cost review, design/build completion and explicit owner authorization. No public exposure before all gates.
+
+**Cleanup policy:** update existing canonical records; do not create another parallel inventory. Close/delete a PR or branch only when its implementation is proven merged, replaced or intentionally abandoned and its unique evidence has been preserved. A PR explicitly labeled superseded may still have an owner-stated retention condition; honor that condition. Never mass-close or mass-delete based on age, Draft status or stale base SHA alone.
+
 ## 1. Operating rule: document first, implement second
 
 Every new request is first recorded as a requirement/change proposal with:
