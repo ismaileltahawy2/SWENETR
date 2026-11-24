@@ -1,3 +1,13 @@
+## 2026-11-25 — V4 independent settlement expanded to TAHAWY
+
+- Extended `src/lib/commerce/referral-v4-settlement-plan.ts` with `buildReferralV4SettlementPlanTahawy`, preserving the same independent vertical/horizontal mechanism boundaries for TAHAWY as for minor currency units.
+- V4 routes a verified-absent vertical or horizontal source pool to Budget Surplus within that source component; unverified evidence holds only its own mechanism; a missing vertical side reallocates only within the other eligible vertical tree.
+- Both minor-unit and TAHAWY equal two-sided vertical splits now route an indivisible remainder to their own Budget Surplus component. Both require the approved root-to-leaf 1:2:4 weighting; historical reverse 4:2:1 is rejected.
+- Expanded `tests/referral-v4-independent-settlement-plan.test.ts` to cover TAHAWY independence, absence, odd-unit remainder and weighting-version rejection.
+- Added a V4 schema dependency proposal to the migration ownership map: parallel V4 enrollment/evidence/settlement/line tables, with no pool-transfer table and source mechanism constrained to equal effective mechanism. No migration 0280 or V4 persistence writer has been created.
+- Exact source/test head before the documentation refresh: `db5309f00b9f9808077bbe7df38fadacab73ccf3`; CircleCI verify was pending at https://app.circleci.com/workflow/11c68767-eff5-4284-9134-1cf7538ac7f0/job/e2f35d9c-9303-4c9f-9474-bec71a5819b8. No local Bun/Termux run is claimed.
+- V3 planner, enrollment, settlement and historical rows remain unchanged. V4 is not yet integrated into fulfillment or settlement orchestration. No payout, merge, deployment or production migration occurred.
+
 ## 2026-11-25 — Independent referral settlement successor and weighting guard
 
 - Added `src/lib/commerce/referral-v4-settlement-plan.ts` with `REFERRAL_SETTLEMENT_POLICY_V4`. The new pure settlement planner processes vertical and horizontal source pools independently, routes a verified-absent mechanism to Budget Surplus, holds unverified evidence, and never transfers value between mechanisms.
