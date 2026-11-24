@@ -33,11 +33,17 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
  AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
  AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot'); END;
+ AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
+ AND NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id))
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 CREATE TRIGGER trg_commission_pending_vault_no_replace BEFORE INSERT ON commission_pending_vault
 WHEN EXISTS(SELECT 1 FROM commission_pending_vault WHERE id=NEW.id OR order_id=NEW.order_id)
 BEGIN SELECT RAISE(ABORT,'pending vault identity cannot be replaced'); END;
+CREATE TRIGGER trg_commission_allocations_block_pending_vault
+BEFORE INSERT ON commission_allocations
+WHEN EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.order_id=NEW.order_id)
+BEGIN SELECT RAISE(ABORT,'commission allocation cannot be posted while its order is held in the pending vault'); END;
+
 CREATE TRIGGER trg_commission_pending_vault_no_update BEFORE UPDATE ON commission_pending_vault
 BEGIN SELECT RAISE(ABORT,'pending vault envelope is immutable'); END;
 CREATE TRIGGER trg_commission_pending_vault_no_delete BEFORE DELETE ON commission_pending_vault
