@@ -95,6 +95,21 @@ WHEN NOT (
        OR (json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer','horizontal_merchant')
            AND json_extract(line.value,'$.recipientId') IN (o.merchant_id,o.customer_user_id))
        OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.recipientId')=o.merchant_id)
+       OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.disposition')='reward'
+           AND NOT EXISTS (SELECT 1 FROM json_each(NEW.payload_json,'$.fulfillmentEvidence.associationCandidates') candidate
+             WHERE json_extract(candidate.value,'$.merchant_id')=json_extract(line.value,'$.recipientId')))
+       OR (json_extract(line.value,'$.destination')='vertical_merchant' AND json_extract(line.value,'$.disposition')='reward'
+           AND NOT EXISTS (SELECT 1 FROM json_each(NEW.payload_json,'$.fulfillmentEvidence.verticalAncestryEvidence.merchant.beneficiaryIdsRootToLeaf') ancestor
+             WHERE ancestor.value=json_extract(line.value,'$.recipientId')
+               AND CAST(ancestor.key AS INTEGER)=json_extract(line.value,'$.depthFromRoot')))
+       OR (json_extract(line.value,'$.destination')='vertical_customer' AND json_extract(line.value,'$.disposition')='reward'
+           AND NOT EXISTS (SELECT 1 FROM json_each(NEW.payload_json,'$.fulfillmentEvidence.verticalAncestryEvidence.customer.beneficiaryIdsRootToLeaf') ancestor
+             WHERE ancestor.value=json_extract(line.value,'$.recipientId')
+               AND CAST(ancestor.key AS INTEGER)=json_extract(line.value,'$.depthFromRoot')))
+       OR (json_extract(line.value,'$.destination')='horizontal_merchant' AND json_extract(line.value,'$.disposition')='reward'
+           AND NOT EXISTS (SELECT 1 FROM json_each(NEW.payload_json,'$.fulfillmentEvidence.channelAvailability.horizontalReferralEligibilityDecisions') decision
+             WHERE json_extract(decision.value,'$.merchantId')=json_extract(line.value,'$.recipientId')
+               AND json_extract(decision.value,'$.eligible')=1))
        OR (json_extract(line.value,'$.sourceComponent')='project'
            AND (json_extract(line.value,'$.destination')<>'project'
              OR json_extract(line.value,'$.disposition')<>'retained'
