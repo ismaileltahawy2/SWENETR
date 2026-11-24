@@ -1,27 +1,27 @@
 # Current repository snapshot — 2026-11-24 (reconciled)
 
 Audited ref: fix/shared-commission-payer-split-20261124
-Audited HEAD: bb58c5d1c0da1632fd250c22a4705b021b0e937b
+Audited source/test HEAD: dd136cc9dedd2e12a6ee66bbd1841533227d91ce
 Status: structural inventory verified from the recursive Git tree and GitHub branch/PR APIs. CircleCI was checked against exact current heads. No local Bun/Termux run or production acceptance is claimed.
 
 | Measure | Current observed value |
 |---|---:|
-| Recursive tree paths | 1,587 |
-| SQL migration files | 267 |
+| Recursive tree paths | 1,594 |
+| SQL migration files | 268 |
 | Unique numeric migration prefixes | 259 |
-| Test files matching .test.ts/.tsx/.js/.mjs | 200 |
-| Documentation files | 134 |
+| Test files matching .test.ts/.tsx/.js/.mjs | 201 |
+| Documentation files | 133 |
 | Branches | 88 |
 | Open PRs | 65 |
 | Open PRs marked Draft | 65 |
 | Open PRs with stale recorded base SHA | 34 |
 | Branches without an open PR | 23 |
 
-Current integration chain: PR #169 (HEAD bb58c5d...) targets PR #97's branch (HEAD 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 is open, Draft and mergeable; CircleCI verify is SUCCESS on its exact current HEAD: https://app.circleci.com/workflow/ed53a833-63b7-44f7-84f8-efd95f172d17/job/f247a904-ac54-493a-8240-f19ed1187534. PR #97 remains open/Draft and its exact HEAD status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. The failure cause is not established. An earlier PR #169 head 982061a... failed, but that is superseded by the current green head and is not the current status.
+Current integration chain: PR #169 (head dd136cc...) targets PR #97's branch (head 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 remains open/Draft; CircleCI verify is FAILURE on exact head dd136cc: https://app.circleci.com/workflow/c9580710-0b15-45db-9144-bbb5468041f2/job/640bf54c-7cfd-450a-88f3-3159ca43c7d4. PR #97 remains open/Draft and its exact head status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. Raw failure causes for both are not established because CircleCI requires a login. The pending-vault source changes are present on PR #169; exact-head CI and local D1 replay remain outstanding.
 
 Main is not the current integration baseline: main is 0214b93d5c1311b72c0d97c5f629c8df5416187e and has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. README says source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source has a separate, non-identical lineage. Do not bulk-merge, rebase, or copy migrations from main or Trade.
 
-Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0278 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0278; its presence does not implement the pending commission vault.
+Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0279 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0279; it adds the pending commission vault but has not passed exact-head D1/CI verification.
 
 PR/branch disposition: all 65 open PRs are Draft. 34 record a base SHA that no longer matches the current base branch; these require graph/diff reconciliation, not automatic closure. The 23 branches without open PRs require content and ancestry review before deletion. PR #71 is explicitly marked superseded, but its own description says to retain it as historical evidence until successor #72 is accepted; therefore it remains open and is not an active integration target. No mass merge, rebase, branch deletion, production migration, deployment, or financial activation is authorized.
 
