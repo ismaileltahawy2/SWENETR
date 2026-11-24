@@ -284,6 +284,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted"),
               loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted"),
             ]);
+            const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
+              && merchantPath.evidence.orderId === order.id
+              && merchantPath.evidence.subjectId === user.id
+              && !!merchantPath.evidence.snapshotDigest;
+            const customerEvidenceComplete = !order.customer_user_id || (
+              customerPath.evidence.authoritativeComplete
+              && customerPath.evidence.orderId === order.id
+              && customerPath.evidence.subjectId === order.customer_user_id
+              && !!customerPath.evidence.snapshotDigest
+            );
+            if (!merchantEvidenceComplete || !customerEvidenceComplete) {
+              return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+            }
             verticalAncestryEvidence = {merchant:merchantPath,customer:customerPath};
           } catch {
             return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
