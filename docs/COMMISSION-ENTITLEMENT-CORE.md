@@ -1,4 +1,13 @@
 # SWENETR Commission Policy — Owner Approved
+
+## Current owner amendment — payer split and destination-allocation conflict (2026-11-24)
+
+The ordinary-sale rate remains 250 basis points of gross sale value. For new v5 orders, payer responsibility is split equally: buyer 125bp and seller 125bp. Merchant gross remains unchanged; buyer payable snapshot is gross plus buyer share, and seller net is gross minus seller share. Neither party bears the other's share. Historical v4 buyer-paid-full-fee snapshots remain immutable.
+
+The commission launch gate is a ledger-posting control, not a commerce-availability control. Orders may be created, accepted and fulfilled while the gate is closed. New orders still preserve the full v5 snapshot. Fulfillment while closed stores the entitlement in a pending commission vault; reopening permits exactly-once promotion. This does not authorize collection, payout, settlement, reserve release or public launch. See COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
+**Destination allocation is a separate unresolved policy issue.** The earlier 50/20/20/10 schedule allocates 40% to two referral components, while the later owner clarification defines one 20% total referral pool split 10% customer vertical path and 10% merchant horizontal path. Do not silently treat both as simultaneously valid, invent the remaining 20%, or use the payer split to infer beneficiary allocation. Keep allocation/promotion fail-closed until the destination-allocation policy is reconciled and versioned. Existing historical allocation snapshots remain immutable.
+
 Effective: 2026-10-26
 
 This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
