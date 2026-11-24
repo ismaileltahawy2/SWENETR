@@ -88,10 +88,16 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
   expect(handler).toContain('if (product.currency !== "EGP")');
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
-  expect(handler).toContain("const total = orderPrice.payableTotalMinor");
-  expect(handler).toContain("const commissionBasis = orderPrice.commissionBasisMinor");
-  expect(handler).toContain("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)");
+  expect(handler).toContain("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;");
+  expect(handler).toContain("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;");
+  expect(handler).toContain("const commissionBasis = merchantGrossTotalMinor;");
+  expect(handler).toContain("calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity)");
   expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== commissionBasis");
+  expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
+  expect(handler).toContain("buyerCommissionPrice?.buyerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice?.sellerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice?.buyerPayableTotalMinor");
+  expect(handler).toContain("buyerCommissionPrice?.sellerNetMinor");
   expect(handler).toContain("commission_snapshot_required,commission_policy_version");
   expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("total_minor,commission_basis_minor,currency,status");
@@ -101,6 +107,8 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   // Exercise the merchant-gross helper and the separate buyer-fee helper used by placeOrder.
   // Neither calculation uses the legacy included-price helper.
   expect(calculateMerchantListedOrderPrice(50_000, 3)).toEqual({
+    merchantUnitGrossMinor: 50_000,
+    merchantGrossTotalMinor: 150_000,
     baseUnitMinor: 50_000,
     payableUnitMinor: 50_000,
     quantity: 3,
