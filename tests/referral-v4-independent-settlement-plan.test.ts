@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   buildReferralV4SettlementPlan,
+  buildReferralV4SettlementPlanTahawy,
   REFERRAL_SETTLEMENT_POLICY_V4,
 } from "../src/lib/commerce/referral-v4-settlement-plan";
 import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -100,4 +101,40 @@ test("V4 routes the indivisible minor unit from an equal two-sided vertical spli
     mechanism: "vertical", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountMinor: 1,
   }));
   expect(plan.totalAccountedMinor).toBe(791);
+});
+
+test("V4 TAHAWY keeps the vertical and horizontal pools independent and routes absence to Budget Surplus", () => {
+  const data = input();
+  data.orderEvidence.verticalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["complete-no-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: digest("d"), authoritativeComplete: true };
+  data.orderEvidence.verticalCustomer = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["complete-no-customer-ancestry"], beneficiaryIds: [], snapshotDigest: digest("e"), authoritativeComplete: true };
+  const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(plan.poolTransfers).toEqual([]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    mechanism: "vertical", disposition: "budget_surplus", amountTahawy: "700",
+  }));
+  expect(plan.lines.filter(line => line.subpath === "horizontal_merchant").map(line => line.amountTahawy)).toEqual(["45", "45"]);
+  expect(plan.totalAccountedTahawy).toBe("790");
+});
+
+test("V4 TAHAWY routes an indivisible unit from the equal two-sided vertical split to Budget Surplus", () => {
+  const data = input();
+  const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalPoolTahawy: 701n, horizontalPoolTahawy: 90n });
+  expect(plan.lines.filter(line => line.subpath === "vertical_merchant").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(350n);
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(350n);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    mechanism: "vertical", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1",
+  }));
+  expect(plan.totalAccountedTahawy).toBe("791");
+});
+
+test("V4 TAHAWY rejects historical reverse weighting", () => {
+  const data = input();
+  expect(() => buildReferralV4SettlementPlanTahawy({ ...data,
+    treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never,
+    verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n,
+  })).toThrow("approved root-to-leaf 1:2:4 weighting version");
 });
