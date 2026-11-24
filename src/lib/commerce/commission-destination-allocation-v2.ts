@@ -32,6 +32,7 @@ export type CommissionDestinationPlan = {
   commissionMinor: number;
   projectShareMinor: number;
   associationPoolMinor: number;
+  associationState: "verified_present" | "verified_absent" | "unverified";
   verticalPoolMinor: number;
   horizontalPoolMinor: number;
   lines: CommissionDestinationLine[];
@@ -131,6 +132,7 @@ export function buildCommissionDestinationPlanV2(input: {
   sellerMerchantId: string;
   customerId: string;
   associationMerchantIds: readonly string[];
+  associationState: "verified_present" | "verified_absent" | "unverified";
   verticalMerchant: CommissionBeneficiaryPath;
   verticalCustomer: CommissionBeneficiaryPath;
   horizontalMerchant: CommissionBeneficiaryPath;
@@ -164,9 +166,15 @@ export function buildCommissionDestinationPlanV2(input: {
     .sort();
   if (components.association === 0) {
     // No line is needed for a zero minor-unit component.
-  } else if (associationIds.length === 0) {
+  } else if (input.associationState === "unverified") {
+    if (associationIds.length > 0) throw new TypeError("unverified Association evidence cannot carry beneficiaries");
+    lines.push({ sourceComponent: "association", destination: "association", recipientId: null, disposition: "held",
+      reason: "evidence_unverified", amountMinor: components.association, depthFromRoot: null });
+  } else if (input.associationState === "verified_absent") {
+    if (associationIds.length > 0) throw new TypeError("verified-absent Association evidence cannot carry beneficiaries");
     pushSurplus(lines, "association", components.association, "verified_absent");
   } else {
+    if (associationIds.length === 0) throw new TypeError("verified-present Association evidence requires eligible merchants");
     const each = Math.floor(components.association / associationIds.length);
     for (const recipientId of associationIds) if (each > 0) lines.push({
       sourceComponent: "association", destination: "association", recipientId, disposition: "reward",
@@ -218,6 +226,7 @@ export function buildCommissionDestinationPlanV2(input: {
     commissionMinor: input.commissionMinor,
     projectShareMinor: components.project,
     associationPoolMinor: components.association,
+    associationState: input.associationState,
     verticalPoolMinor: components.vertical,
     horizontalPoolMinor: components.horizontal,
     lines,
