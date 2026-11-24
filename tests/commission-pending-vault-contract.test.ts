@@ -66,4 +66,6 @@ test("vault writers require accepted order identity and verify terminal no-posti
   expect(transitionWriter).toContain("commission_pending_vault");
   expect(terminalGuard).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations");
   expect(terminalGuard).toContain("event_type,note,actor_user_id");
+  expect(terminalGuard).toContain("CASE WHEN EXISTS (");
+  expect(terminalGuard).toContain("THEN ? ELSE NULL END");
 });
