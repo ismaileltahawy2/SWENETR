@@ -590,3 +590,27 @@ CircleCI passed on code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`
 GitHub compare reports `main` and `fix/commission-reserve-terminal-states` are diverged: 4,693 commits ahead, 30 behind, merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`, and a 300-file compare response cap. The repository has 53 open draft PRs; six (#36–#41) directly target the working branch as their base, while other PRs form additional stacked chains. No open PR currently proposes the active working branch directly into main. No merge/rebase/PR action was taken. The branch remains an isolated implementation line until a reviewed dependency-aware integration plan exists.
 
 **Current P0 status:** source inventory and branch graph captured; populated historical migration/replay/rollback evidence, hosted D1 concurrency/isolation, production Worker default-off inspection, and explicit release approval remain open.
+
+## Current open-Draft PR stack disposition — 2026-11-24
+
+All 65 currently open PRs are Draft. This is a dependency graph, not a flat merge queue.
+
+| Workstream | PR chain / relationship | Current disposition |
+|---|---|---|
+| Shared commission payer | #169 → #97 → fix/commission-reserve-terminal-states | Active policy/code review chain. #169 implements v5 1.25%/1.25% payer snapshots; #97 is the failing base and blocks a fully green chain. |
+| Termux runner | #145 → ops/termux-test-runner-bootstrap-20261122 | Separate verification-runner recovery stack. Do not merge into commerce until its output/claim lifecycle is independently accepted. |
+| TAHAWY SQL repair | #140 → fix/commission-reserve-terminal-states | Narrow SQL literal repair; compare against current target before integration. |
+| Adaptation contract | #89 → fix/commission-reserve-terminal-states | Test/guard repair; compare exact diff and current adaptation script before integration. |
+| Stockout route | #83 → fix/commission-reserve-terminal-states; #81 → main | #83 has stale base SHA and is non-mergeable in the current snapshot. #81 is based on incomplete main and has the documented test-fixture/schema-lineage defect; neither is an integration target yet. |
+| Budget Surplus / architecture / agents | #78 → #77 → #76 → #74; #75 is an agent-orchestrator sibling based on #74 | Keep as a separate stacked design/feature family. #78 contains unique Budget Surplus correction work; do not replace newer #77 files wholesale with #78. |
+| Referral settlement / reversal | #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60 | Treat as one successor stack; review migration and schema lineage before any integration. #67 is an earlier writer candidate and must not be merged alongside #68 without diff reconciliation. #71 is explicitly superseded by #72, but its own PR description requires retaining it as historical evidence until #72 is accepted. |
+| Referral beneficiary / guard fixes | #57 depends on #60; #56 is an earlier beneficiary-role fix | Compare against the successor settlement stack; no parallel reserve/settlement integration. |
+| Commission v4 buyer-only stack | #50 → #51 → #52 | Historical buyer-pays-full-fee implementation. New v5 shared-payer behavior is ported on #169; preserve #50–#52 as evidence, but do not merge them unchanged into the current branch. |
+| Legacy commerce/security/hosting/identity PRs | #2, #4, #5, #7–#13, #15, #17–#21, #23–#31, #35–#49 | Old branch histories with mixed bases and overlapping schema/source changes. Require exact file/diff and migration dependency review; do not treat their age, green status or Draft state as disposition. |
+
+### Already-present or superseded changes — retain evidence, avoid duplicate integration
+
+The 2026-11-22 stale-PR audit records that PR #36's canonical TAHAWY amount guard and PRs #38/#39/#40/#41's referral timestamp/immutability/safe-integer assertions already have equivalents on the active branch. PR #37 is an older documentation proposal whose current document has since advanced. These are not merge candidates without a demonstrated missing behavior. The audit explicitly requested retaining the drafts pending owner/administrative cleanup; no PR was closed here.
+
+**Cleanup boundary:** the only repository-file cleanup performed in this audit was deletion of the zero-byte, unreferenced docs/KNOWLEDGE-BASE-EXECUTION-REGISTER.md placeholder. No source branch, non-empty document, migration, test, PR or historical evidence was deleted. All 23 branches without an open PR remain preserved until their exact content and ancestry are reviewed.
+
