@@ -160,7 +160,7 @@ export function buildCommissionDestinationPlanV2(input: {
     throw new TypeError("Association beneficiaries must be non-empty trimmed merchant identities");
   }
   const associationIds = [...new Set(input.associationMerchantIds)]
-    .filter((id) => id !== input.sellerMerchantId && id !== input.customerId)
+    .filter((id) => id !== input.sellerMerchantId)
     .sort();
   if (components.association === 0) {
     // No line is needed for a zero minor-unit component.
