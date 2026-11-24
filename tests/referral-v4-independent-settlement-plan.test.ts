@@ -1,0 +1,92 @@
+import { expect, test } from "bun:test";
+import {
+  buildReferralV4SettlementPlan,
+  REFERRAL_SETTLEMENT_POLICY_V4,
+} from "../src/lib/commerce/referral-v4-settlement-plan";
+import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+
+const digest = (char: string) => char.repeat(64);
+function evidence(): ReferralV3OrderEvidence {
+  return {
+    orderId: "order-v4",
+    merchantId: "merchant-executor",
+    customerId: "customer-executor",
+    verticalMerchant: { state: "verified_present", orderId: "order-v4", subjectId: "merchant-executor",
+      source: "referral_tree_edges.role_bound.merchant.fulfilled_order", evidenceIds: ["m-edge"],
+      beneficiaryIds: ["m-root", "m-near"], snapshotDigest: digest("a"), authoritativeComplete: true },
+    verticalCustomer: { state: "verified_present", orderId: "order-v4", subjectId: "customer-executor",
+      source: "referral_tree_edges.role_bound.customer.fulfilled_order", evidenceIds: ["c-edge"],
+      beneficiaryIds: ["c-root", "c-near"], snapshotDigest: digest("b"), authoritativeComplete: true },
+    horizontalMerchant: { state: "verified_present", orderId: "order-v4", subjectId: "merchant-executor",
+      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence", evidenceIds: ["route-hop"],
+      beneficiaryIds: ["route-merchant-a", "route-merchant-b"], snapshotDigest: digest("c"), authoritativeComplete: true },
+  };
+}
+const merchant = [{ id: "m-root", depthFromRoot: 0 }, { id: "m-near", depthFromRoot: 1 }];
+const customer = [{ id: "c-root", depthFromRoot: 0 }, { id: "c-near", depthFromRoot: 1 }];
+const horizontal = [{ id: "route-merchant-a" }, { id: "route-merchant-b" }];
+const input = () => ({ orderEvidence: evidence(), treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  verticalMerchantRecipients: merchant, verticalCustomerRecipients: customer,
+  horizontalMerchantRecipients: horizontal, verticalPoolMinor: 700, horizontalPoolMinor: 90 });
+
+test("V4 keeps an absent vertical pool in Budget Surplus instead of transferring it to horizontal", () => {
+  const data = input();
+  data.orderEvidence.verticalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["complete-no-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: digest("d"), authoritativeComplete: true };
+  data.orderEvidence.verticalCustomer = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["complete-no-customer-ancestry"], beneficiaryIds: [], snapshotDigest: digest("e"), authoritativeComplete: true };
+  const plan = buildReferralV4SettlementPlan({ ...data, verticalMerchantRecipients: [], verticalCustomerRecipients: [] });
+  expect(plan.policyVersion).toBe(REFERRAL_SETTLEMENT_POLICY_V4);
+  expect(plan.poolTransfers).toEqual([]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({ mechanism: "vertical", disposition: "budget_surplus", amountMinor: 700 }));
+  expect(plan.lines.filter(line => line.subpath === "horizontal_merchant").map(line => line.amountMinor)).toEqual([45, 45]);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("V4 keeps an absent horizontal pool in Budget Surplus instead of transferring it to vertical", () => {
+  const data = input();
+  data.orderEvidence.horizontalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["complete-no-horizontal-route"], beneficiaryIds: [], snapshotDigest: digest("f"), authoritativeComplete: true };
+  const plan = buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [] });
+  expect(plan.poolTransfers).toEqual([]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({ mechanism: "horizontal", disposition: "budget_surplus", amountMinor: 90 }));
+  expect(plan.lines.filter(line => line.subpath === "vertical_merchant").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(350);
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(350);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("V4 redistributes a missing vertical side only to the other vertical side and uses root-to-leaf 1:2 weights", () => {
+  const data = input();
+  data.orderEvidence.verticalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["complete-no-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: digest("d"), authoritativeComplete: true };
+  const plan = buildReferralV4SettlementPlan({ ...data, verticalMerchantRecipients: [] });
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountMinor)).toEqual([117, 233]);
+  expect(plan.lines.filter(line => line.subpath === "horizontal_merchant").map(line => line.amountMinor)).toEqual([45, 45]);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("V4 holds an unverified mechanism without blocking the independently verified mechanism", () => {
+  const data = input();
+  data.orderEvidence.verticalMerchant = { state: "unverified", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
+    evidenceIds: ["incomplete-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false };
+  const plan = buildReferralV4SettlementPlan({ ...data, verticalMerchantRecipients: [] });
+  expect(plan.lines).toContainEqual(expect.objectContaining({ mechanism: "vertical", disposition: "held", amountMinor: 700 }));
+  expect(plan.lines.filter(line => line.subpath === "horizontal_merchant").map(line => line.amountMinor)).toEqual([45, 45]);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("V4 excludes both transaction principals and rejects legacy 4:2:1 weighting", () => {
+  const data = input();
+  expect(() => buildReferralV4SettlementPlan({ ...data, treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never }))
+    .toThrow("approved root-to-leaf 1:2:4 weighting version");
+  data.orderEvidence.horizontalMerchant = { ...data.orderEvidence.horizontalMerchant,
+    beneficiaryIds: ["customer-executor"] };
+  expect(() => buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [{ id: "customer-executor" }] }))
+    .toThrow("neither order principal may receive a vertical or horizontal referral reward");
+});
