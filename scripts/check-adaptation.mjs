@@ -155,16 +155,16 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
     !orderHandler.includes("const commissionBasis = merchantGrossTotalMinor;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice?.commissionMinor") ||
-    !orderHandler.includes("buyerCommissionPrice?.buyerCommissionMinor") ||
-    !orderHandler.includes("buyerCommissionPrice?.sellerCommissionMinor") ||
-    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
-    !orderHandler.includes("buyerCommissionPrice?.sellerNetMinor") ||
-    !orderHandler.includes('if (commissionLaunchEnabled && product.currency !== "EGP")') ||
+    !orderHandler.includes("buyerCommissionPrice.commissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice.buyerCommissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice.sellerCommissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice.sellerNetMinor") ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("o.commission_snapshot_required=?") ||
     !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
-    !orderHandler.includes("commissionSnapshotRequired") ||
+    !orderHandler.includes("const commissionSnapshotRequired = 1") ||
+    orderHandler.includes("isCommissionLaunchEnabled") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
@@ -333,7 +333,7 @@ if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUn
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
     !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
     !merchantListedPricing.includes("merchantGrossTotalMinor") ||
     !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||
