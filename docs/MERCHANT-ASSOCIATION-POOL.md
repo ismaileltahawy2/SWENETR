@@ -1,3 +1,13 @@
+# Current commission/Association amendment — 2026-11-24
+
+The 2026-10-20 50/40/10 and 1% examples below are historical and superseded for new ordinary-sale policy. The current commission is 2.50% of gross sale value. The Association receives 10% of the total commission (not 10% of gross sale value), under the owner-approved 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical destination split.
+
+Association eligibility remains separate from referral eligibility: verified canonical product identity, active Association membership, active in-stock non-deleted matching listing, exact product/specification match, and at least three fulfilled sales of that exact product. Count distinct merchants, not listings, and exclude the selling merchant as the existing loader does. Do not infer additional exclusions for a buyer account that independently qualifies as a merchant unless a separate owner policy says so. If no eligible merchant exists, or a confirmed Association amount has no entitled recipient, route it immediately to the separate Budget Surplus ledger. Unverified identity/eligibility remains held for review, not surplus. Indivisible Association minor-unit remainders go to Budget Surplus.
+
+The V4 destination planner now models the 10% Association component and Budget Surplus fallback, but its candidate-evidence loader, immutable policy snapshot, fulfillment writer and atomic/idempotent Budget Surplus persistence are not yet integrated. Historical 50/40/10 calculations and ledger facts remain immutable. No payout or production activation is authorized.
+
+---
+
 # SWENETR Merchant Association Pool — Approved Architecture Addendum
 
 **Decision status:** OWNER-APPROVED CONCEPT; implementation pending code review and acceptance tests.  
