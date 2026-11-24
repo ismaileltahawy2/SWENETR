@@ -5,7 +5,7 @@ import {
 } from "../src/lib/commerce/commission-destination-allocation-v2";
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
-const base = () => ({
+const base = (): Parameters<typeof buildCommissionDestinationPlanV2>[0] => ({
   commissionMinor: 1000,
   sellerMerchantId: "merchant-executor",
   customerId: "customer-executor",
