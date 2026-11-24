@@ -188,6 +188,29 @@ if (home.includes("calculateIncludedPrice") ||
   failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
 }
 
+const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
+const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
+const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
+const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
+const pendingVaultBranchStart = fulfillmentHandler.indexOf("const mustHoldCommission");
+const pendingVaultBranchEnd = fulfillmentHandler.indexOf("const allocationId = uuid()", pendingVaultBranchStart);
+const pendingVaultBranch = fulfillmentHandler.slice(pendingVaultBranchStart, pendingVaultBranchEnd);
+if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
+    orderHandler.includes("isCommissionLaunchEnabled") ||
+    pendingVaultBranchStart < 0 || pendingVaultBranchEnd <= pendingVaultBranchStart ||
+    !pendingVaultBranch.includes("buildPendingCommissionVaultInsert") ||
+    !pendingVaultBranch.includes("buildOrderVaultFulfillmentTransition") ||
+    !pendingVaultBranch.includes("buildVaultFulfillmentGuard") ||
+    !pendingVaultBranch.includes("await db.batch(statements as never)") ||
+    pendingVaultBranch.includes("buildCommissionAllocationInsertPlan") ||
+    !pendingVaultMigration.includes("CREATE TABLE commission_pending_vault") ||
+    !pendingVaultMigration.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
+    !pendingVaultWriter.includes("status='accepted'") ||
+    !vaultTransitionWriter.includes("commission_pending_vault") ||
+    !vaultFulfillmentGuard.includes("NOT EXISTS (SELECT 1 FROM commission_allocations")) {
+  failures.push("New orders must always retain a v5 snapshot and closed-gate fulfillment must atomically persist a verified pending-vault anchor without posting destination ledgers");
+}
+
 const merchantDashboardStart = commerceApi.indexOf("export const getMerchantDashboard");
 const merchantDashboardEnd = commerceApi.indexOf("export const updateOrderStatus", merchantDashboardStart + 1);
 const merchantDashboardHandler = merchantDashboardStart >= 0
