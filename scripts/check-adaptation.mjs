@@ -190,6 +190,8 @@ if (home.includes("calculateIncludedPrice") ||
 
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
 const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
+const pendingDestinationLedgerMigration = read("migrations/0281_pending_destination_and_budget_surplus_ledgers.sql");
+const pendingDestinationLedgerWriter = read("src/lib/commerce/commission-pending-destination-ledger-writer.ts");
 const destinationPlanner = read("src/lib/commerce/commission-destination-allocation-v2.ts");
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
@@ -208,6 +210,11 @@ if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
     !orderHandler.includes("COMMISSION_DESTINATION_POLICY_V2") ||
     !destinationPolicyMigration.includes("trg_orders_new_shared_snapshot_requires_destination_v2") ||
     !destinationPolicyMigration.includes("trg_commission_pending_vault_destination_snapshot_guard") ||
+    !pendingDestinationLedgerMigration.includes("trg_commission_pending_destination_plan_commit_guard") ||
+    !pendingDestinationLedgerMigration.includes("commission_pending_budget_surplus_entries") ||
+    !pendingDestinationLedgerMigration.includes("trg_order_events_require_destination_commit") ||
+    !pendingDestinationLedgerWriter.includes("buildPendingDestinationLedgerStatements") ||
+    !pendingDestinationLedgerWriter.includes("commission-pending-budget-surplus") ||
     !destinationPolicyMigration.includes("destinationPolicy.plan.lines") ||
     !destinationPlanner.includes("commission-destination-v2-project50-association10-horizontal20-vertical20") ||
     !pendingVaultBranch.includes("await db.batch(statements as never)") ||
