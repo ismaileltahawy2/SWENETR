@@ -8095,3 +8095,12 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [!] Combined status for `8444db663eb4102bdf992db87a181e9914bdc736` reported `ci/circleci: verify = failure`. The linked job requires CircleCI authentication and its raw failure output is not available through the connected interface. Static review found stale assertions in the order security test and corrected them, but this is a plausible test mismatch, **not a confirmed root cause** for that CI failure.
 - [ ] CircleCI verification for current head `ccbef9a61154769cc4ecb797d8bb548401c927a7` is pending: [latest verify job](https://app.circleci.com/workflow/5f916994-ced6-439a-8982-a4fb4b74c31e/job/7202a7fe-2071-4b00-8247-1360f60b2bc0). No local Bun execution is claimed.
 - **Disposition:** PR #169 remains Draft/open/unmerged. No production migration, collection, payout, settlement, reserve release, deployment, or commission launch-gate change is authorized.
+
+
+### 2026-11-24 — Final verification update for adaptation follow-up
+
+- [x] CircleCI `ci/circleci: verify` passed on the exact current PR head `5dd486ed07321e1e5cd8740d0fd3491140dd2b50`: [workflow/job](https://app.circleci.com/workflow/16c3bdb9-8371-4b64-8d26-df6799fb98f4/job/35cc5c30-cbf3-438d-8bdd-6ec201143194).
+- [x] The immediately preceding code/documentation head `52f8f974cedae0507d89e65084144e14e75ab28c` also reported `ci/circleci: verify = success` on [workflow/job](https://app.circleci.com/workflow/00f241e4-403e-4b9e-b3ae-7744dbb675b7/job/7efad766-7416-4636-a331-eaa418fdb3c2).
+- [x] Static source review reconfirmed the v5 calculator computes total 250bp once with half-up minor-unit rounding, assigns the indivisible remainder to the buyer, validates exact fee conservation, and validates both immutable v4 and v5 snapshots. Migration 0278 enforces v5 on new snapshot-required orders while retaining v4 fulfillment compatibility.
+- [!] The earlier owner-posted failure status on intermediate head `8444db663eb4102bdf992db87a181e9914bdc736` remains unexplained at raw-log level because the authenticated CircleCI failure report is unavailable. The current head is green; do not rewrite the historical failed status as success.
+- **Disposition:** PR #169 remains open, Draft, unmerged, and mergeable. CI success is confirmed for exact current head `5dd486e`. No local Bun run is claimed. No merge, production migration/deployment, commission collection, payout, settlement, reserve release, or launch-gate change is authorized.
