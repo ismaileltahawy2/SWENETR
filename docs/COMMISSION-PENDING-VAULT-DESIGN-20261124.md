@@ -6,7 +6,7 @@ The commission launch gate is a ledger-posting control, not a commerce availabil
 
 - Order creation, merchant acceptance, and fulfillment continue while the gate is closed.
 - Every new ordinary-sale order receives the complete immutable v5 snapshot at placement: gross basis, 250bp total commission, buyer and seller shares, buyer payable, seller net, currency, and all policy versions.
-- If fulfillment occurs while the gate is closed, the full commission entitlement and immutable fulfillment-time attribution evidence are persisted in a dedicated vault in the same atomic database batch as the fulfilled transition. A destination plan is included only when its policy is owner-approved and unambiguous; otherwise the entry is held in `policy_review` without invented component amounts.
+- If fulfillment occurs while the gate is closed, the full commission entitlement and immutable fulfillment-time attribution evidence are persisted in a dedicated vault in the same atomic database batch as the fulfilled transition. The destination policy is now owner-approved (50/10/20/20); new implementation must snapshot that policy version and its complete destination plan. Existing vault rows created under unresolved policy remain in `policy_review` until safely reconciled; do not infer or rewrite their historical plan.
 - Reopening the gate permits controlled promotion of pending vault entries into the normal allocation and beneficiary ledgers, exactly once.
 - The vault is an accounting hold only. It does not collect money, pay beneficiaries, release reserves, or settle a balance.
 - Existing v4 historical buyer-paid snapshots remain immutable.
@@ -59,7 +59,7 @@ Vault row states:
 
 - `pending`: immutable entitlement and approved allocation envelope saved; no destination ledger posting exists.
 - `promoted`: all expected destination ledger records and audit evidence exist and reconcile exactly.
-- `policy_review`: the payer snapshot and fulfillment evidence are preserved, but destination allocation policy is unresolved; promotion is prohibited until an owner-approved version is recorded.
+- `policy_review`: the payer snapshot and fulfillment evidence are preserved, but the row was created without a supported destination-policy version or has an integrity/policy ambiguity; promotion is prohibited until an explicit audited reconciliation resolves it.
 - `needs_review`: promotion encountered an integrity conflict; no blind retry or partial overwrite is allowed.
 
 A vault record must never be deleted or rewritten. State transitions are append-only events or guarded state changes with immutable transition evidence.
@@ -107,7 +107,7 @@ Promotion is idempotent across process restarts, concurrent workers, repeated ga
 
 ## Destination-allocation policy dependency — owner-policy conflict
 
-The current payer split (buyer 1.25% / seller 1.25%) is independent of the internal destination allocation. Existing 50/20/20/10 destination documentation conflicts with the later owner direction for one 20% total referral pool split into 10% vertical customer path and 10% horizontal merchant path. Until the full destination percentages are reconciled and versioned, the vault must preserve the exact commission amount and fulfillment-time evidence but must not invent a final allocation. Gate reopening is necessary but not sufficient for promotion; an approved destination-allocation version is also required. This policy-review hold does not block order creation or fulfillment.
+The payer split (buyer 1.25% / seller 1.25%) is independent of destination allocation. The owner approved the complete 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical schedule on 2026-11-24, including immediate Budget Surplus routing for every amount without an eligible beneficiary. Gate reopening is necessary but not sufficient for promotion: each vault record must carry or be safely reconciled to the exact approved destination-policy version. Existing rows without that version remain in `policy_review`; this hold does not block order creation or fulfillment.
 
 ## Required verification matrix
 
@@ -140,7 +140,7 @@ The current payer split (buyer 1.25% / seller 1.25%) is independent of the inter
 
 ## Current implementation checkpoint — 2026-11-24
 
-The branch contains a first source implementation of gate-independent v5 snapshots and vault-backed fulfillment. The vault preserves the commission entitlement and fulfillment-time evidence, not a fabricated destination allocation plan. Since the 50/20/20/10 legacy schedule conflicts with the later 20% total referral-pool direction, v5 records remain in `policy_review` even if the posting gate is open. The schema currently permits only this review state; promotion is intentionally not implemented. Migration 0279 and the source/test changes are committed on PR #169. Latest exact PR head `1ea644d725afa1b4905e7b4555e3ceee14035465` passed CircleCI verify: https://app.circleci.com/workflow/fe8cf07d-af3c-42c0-b374-0ecb4b9329ca/job/cbd67341-96ca-4169-a3e6-e65685090ae7. The source/test tree is unchanged from `d82ad5f...`; one earlier run on that same source/test tree failed. Its cause is unknown because the raw report requires authentication. The configured pipeline includes typecheck, lint, automated tests, local D1 migration smoke/rollback/backup-restore checks, Worker build/security checks for this branch, and production bundle build; the later exact-head run passed the configured pipeline. One earlier run on the identical source/test tree failed and remains unexplained. No local Termux run, populated remote D1 upgrade, production migration, financial activation, merge or deployment is claimed.
+The branch contains a first source implementation of gate-independent v5 snapshots and vault-backed fulfillment. The owner has now approved the full 50/10/20/20 destination policy and immediate Budget Surplus fallback. The current schema still constrains vault rows to `policy_review`, and no promotion worker/API or new destination-policy writer exists yet; implementation must add a new versioned destination envelope and safe forward-only migration before promotion can be considered. Migration 0279 and the source/test changes are committed on PR #169. Latest exact PR head `1ea644d725afa1b4905e7b4555e3ceee14035465` passed CircleCI verify: https://app.circleci.com/workflow/fe8cf07d-af3c-42c0-b374-0ecb4b9329ca/job/cbd67341-96ca-4169-a3e6-e65685090ae7. The source/test tree is unchanged from `d82ad5f...`; one earlier run on that same source/test tree failed. Its cause is unknown because the raw report requires authentication. The configured pipeline includes typecheck, lint, automated tests, local D1 migration smoke/rollback/backup-restore checks, Worker build/security checks for this branch, and production bundle build; the later exact-head run passed the configured pipeline. One earlier run on the identical source/test tree failed and remains unexplained. No local Termux run, populated remote D1 upgrade, production migration, financial activation, merge or deployment is claimed.
 
 ## Safety boundary
 
