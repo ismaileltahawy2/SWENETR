@@ -216,3 +216,22 @@ The first declaration inventory did not consistently capture bare `DROP TRIGGER`
 - Inventory is now **258 numbered SQL migration files / 250 unique numeric prefixes**. Existing duplicate-prefix groups remain unchanged; `0268` remains an intentional two-file group.
 - The new trigger validates TAHAWY amount strings as canonical positive decimal text without coercing arbitrary-precision values through SQLite numeric types.
 - D1 local smoke assertions now inspect the effective 0269 trigger definition after complete lexical migration replay.
+
+## 12. Migration 0270–0278 semantic anchors — 2026-11-24
+
+Direct source inspection of the nine latest migration files extends the dated ownership map:
+
+| Migration | Bounded context | Directly observed change | Review boundary |
+|---|---|---|---|
+| 0270 | Referral reserve / Budget Surplus | Rebuilds aggregate referral-share cap triggers across referral reserves, tree rewards, transaction rewards and referral surplus net amounts. | This enforces the current aggregate referral-share cap; it does not resolve the owner conflict between legacy 50/20/20/10 destination percentages and the later 20% total referral-pool rule. |
+| 0271 | Association / TAHAWY immutability | Adds no-REPLACE guards for Association TAHAWY rewards/review holds and commission component accruals. | Append-only protection; verify trigger collisions and INSERT OR REPLACE behavior in SQLite/D1 tests. |
+| 0272 | TAHAWY aggregation / referral-tree rewards | Adds no-REPLACE guards for aggregation claims/reversals and referral-tree TAHAWY entitlements. | Preserves source identity and idempotency; not proof of end-to-end claim/compensation acceptance. |
+| 0273 | Referral V3 TAHAWY holds/settlement | Adds no-REPLACE guards for V3 TAHAWY holds, hold lines, TAHAWY-only settlements, transfers and settlement lines. | Evidence immutability only; no payout or live-currency movement. |
+| 0274 | TAHAWY aggregation | Allows a canonical zero minor-unit source amount only when the matching Association minor reward does not exist, while requiring exact TAHAWY/source/currency evidence. | Confirm populated fixtures for zero-minor positive-TAHAWY cases and all source-entitlement types. |
+| 0275 | TAHAWY compensation | Adds no-REPLACE guards for compensation cases, events, approvals and source-return entries. | Append-only evidence protection; does not activate compensation execution. |
+| 0276 | Referral V3 evidence | Adds no-REPLACE guards for V3 enrollment, evidence snapshots, settlements, pool transfers and settlement lines. | Preserves V3 evidence identity; not a substitute for the unresolved V3 destination policy and runtime writer gates. |
+| 0277 | Order economics | Requires valid merchant gross snapshots on snapshot-required order inserts, freezes gross/quantity/currency facts, and prevents order identity replacement. | Source-level SQL guard; must be tested against the current v5 order writer and gate-closed behavior. |
+| 0278 | Commission payer snapshot | Preserves v4 buyer-only history and permits new v5 shared-payer snapshots: 250bp total, buyer 125bp, seller 125bp, buyer payable and seller net. Allocation guards still require the current 50/20/20/10 split version. | **Known gate-closed defect:** the insert guard still permits snapshotless rows when snapshot_required=0, while fulfillment requires a complete v4/v5 snapshot and matching normal commission allocation. Thus the owner-approved gate-closed fulfillment-to-vault path is not implemented by 0278. A forward migration and atomic fulfillment/vault writer are required; do not alter historical migrations. |
+
+**Current semantic status:** these nine SQL files were read directly at the audited branch. This is a bounded source review, not a full semantic audit of all 267 migration bodies and not evidence of a local/hosted D1 replay. The high-risk trigger graph, all table-rebuild migrations, populated upgrade preservation and full FK/effective-trigger checks remain open. No migration was applied.
+
