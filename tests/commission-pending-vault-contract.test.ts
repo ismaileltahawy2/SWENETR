@@ -69,6 +69,7 @@ test("new orders and pending-vault rows bind an immutable conserved destination 
   expect(placement).toContain("commission_destination_policy_version");
   expect(placement).toContain("COMMISSION_DESTINATION_POLICY_V2");
   expect(destinationMigration).toContain("trg_orders_new_shared_snapshot_requires_destination_v2");
+  expect(destinationMigration).toContain("trg_orders_destination_policy_version_immutable");
   expect(destinationMigration).toContain("trg_commission_pending_vault_destination_snapshot_guard");
   expect(destinationMigration).toContain("destination_plan_status");
   expect(destinationMigration).toContain("json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')");
