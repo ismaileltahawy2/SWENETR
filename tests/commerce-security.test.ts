@@ -102,7 +102,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("total_minor,commission_basis_minor,currency,status");
   expect(handler).toContain("catch {");
-  expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
+  expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
 
   // Exercise the merchant-gross helper and the separate buyer-fee helper used by placeOrder.
   // Neither calculation uses the legacy included-price helper.
