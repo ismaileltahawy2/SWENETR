@@ -87,6 +87,25 @@ The current payer split (buyer 1.25% / seller 1.25%) is independent of the inter
 - v4 historical buyer-only order compatibility and immutability.
 - Adaptation contract validates the new gate-independent snapshot and vault state machine.
 
+
+## Verified implementation touchpoints — source review 2026-11-24
+
+The following files were read directly on the audited branch. These are implementation dependencies, not claims that the new behavior is already implemented.
+
+| Layer | Current source | Required change |
+|---|---|---|
+| Order placement | src/lib/api/order.functions.ts | It currently sets commission_snapshot_required from the protected gate, requires a client-observed commissionLaunchEnabled boolean, rejects stale page/gate mismatch, and leaves all snapshot amounts NULL when OFF. New orders must persist v5 snapshots independent of the posting gate; the stale client flag must not block commerce. |
+| Order schema | migrations/0277_immutable_order_merchant_gross_snapshot.sql and migrations/0278_shared_commission_payer_split.sql | 0277 freezes merchant gross. 0278 accepts v4/v5 snapshots, but still permits a snapshotless insert when the required flag is 0; its fulfillment trigger requires a matching commission_allocations row. A forward-only migration must replace the fulfillment guard with an allocation-or-vault evidence predicate. Do not edit 0277/0278. |
+| Fulfillment coordinator | src/lib/api/order-fulfillment.functions.ts | It currently builds the normal allocation insert and full allocation/settlement evidence path for fulfillment. Add a gate-off vault branch while preserving route/eligibility evidence and all existing retry guards. |
+| Atomic plan / transition | src/lib/commerce/order-fulfillment-atomic-statement-plan.ts and src/lib/commerce/order-fulfillment-transition-writer.ts | The plan inserts commission_allocations before accepted→fulfilled; the transition SQL requires an allocation ID. Refactor the transition to accept exactly one valid financial anchor: a normal allocation or a pending-vault row. |
+| Route evidence | route-fulfilled-evidence-writer.ts and route-chain fulfillment/event writers | Existing evidence binds to commission allocation IDs. The vault branch needs a durable order/fulfillment evidence binding without fabricating an allocation ID. Preserve the stockout journey and executor/participant facts. |
+| UI/read models | src/routes/index.tsx, src/routes/account.tsx, src/routes/dashboard.tsx | The homepage currently hides the preview while OFF; account/dashboard display fee shares when snapshot_required=1. Separate stored snapshot presence from whether the held fee is currently displayed as payable/posted. No fee display/collection behavior is inferred from the vault decision alone. |
+| Tests/adaptation | tests/commission-launch-gate.test.ts, tests/commerce-security.test.ts, tests/order-merchant-gross-snapshot.test.ts, tests/buyer-paid-commission-pricing.test.ts, scripts/check-adaptation.mjs | The gate unit test checks only exact-string parsing. Commerce-security and adaptation checks currently encode snapshotless OFF behavior and must be revised. Add placement/fulfillment/vault/replay/concurrency/promotion tests. |
+| Build/CI | package.json, .circleci/config.yml, .circleci/test-suites.yml | The test command discovers tests/*.test.ts; all 200 current test files use that suffix. The active CircleCI job includes build, tests, local D1 migration/rollback/backup-restore, and Worker/RPC tests for this branch. |
+
+**Critical schema coupling:** the route-fulfilled evidence and route-chain event model currently references commission allocation identity. A vault implementation cannot simply skip allocation insertion and still reuse the existing route evidence writers unchanged. The migration and atomic writer must explicitly model the vault as an alternative financial anchor while preserving the same order/journey/merchant/route attribution and terminal-state guards.
+
+
 ## Current source-level defect (confirmed by static review)
 
 On the current PR #169 branch, order placement sets `commission_snapshot_required=0` when the gate is closed and writes null commission snapshot fields. The fulfillment handler currently always builds the normal allocation plan, and migration 0278 requires a commission allocation for fulfillment. Thus the current implementation does not satisfy the owner-approved closed-gate behavior.
