@@ -142,10 +142,10 @@ test("new ordinary order persists a complete shared-payer 250bp snapshot without
       commission_basis_minor: 8_000,
       commission_snapshot_required: 1,
       commission_total_minor: 200,
-      buyer_commission_minor: 200,
-      seller_commission_minor: 0,
-      buyer_payable_total_minor: 8_200,
-      seller_net_minor: 8_000,
+      buyer_commission_minor: 100,
+      seller_commission_minor: 100,
+      buyer_payable_total_minor: 8_100,
+      seller_net_minor: 7_900,
     });
   } finally {
     db.close();
