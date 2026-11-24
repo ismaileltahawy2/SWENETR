@@ -2,7 +2,7 @@
 
 **Current index date:** 2026-11-24  
 **Audited branch:** `fix/shared-commission-payer-split-20261124`  
-**Latest checked HEAD:** `79bee16f379a35a10de297ec29164a4ffcf8f242` on PR #169; CircleCI verify success. The immediately preceding source/test head `9abf394...` failed; only documentation files changed before the passing run, so source/test content is identical. The earlier failure remains unexplained. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success; Termux issue #170 has no runner result. PR #169 is one commit behind its current base branch; no rebase/retarget performed. The earlier failure on the unchanged `d82ad5f...` source/test tree remains unexplained.  
+**Latest checked HEAD:** `d74d6a80111272fe0478f1aac8ad826ed9130d01` on PR #169; CircleCI verify failure, raw cause unavailable. The preceding documentation-only head `79bee16...` passed before the V4 source/test additions. Termux issue #170 still has no runner result. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success; Termux issue #170 has no runner result. PR #169 is one commit behind its current base branch; no rebase/retarget performed. The earlier failure on the unchanged `d82ad5f...` source/test tree remains unexplained.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
