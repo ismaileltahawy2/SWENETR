@@ -155,8 +155,12 @@ export function buildCommissionDestinationPlanV2(input: {
     reason: "project_share", amountMinor: components.project, depthFromRoot: null,
   });
 
+  if (!Array.isArray(input.associationMerchantIds)
+    || input.associationMerchantIds.some((id) => typeof id !== "string" || !id || id.trim() !== id)) {
+    throw new TypeError("Association beneficiaries must be non-empty trimmed merchant identities");
+  }
   const associationIds = [...new Set(input.associationMerchantIds)]
-    .filter((id) => typeof id === "string" && id.length > 0 && id.trim() === id && id !== input.sellerMerchantId)
+    .filter((id) => id !== input.sellerMerchantId && id !== input.customerId)
     .sort();
   if (components.association === 0) {
     // No line is needed for a zero minor-unit component.
