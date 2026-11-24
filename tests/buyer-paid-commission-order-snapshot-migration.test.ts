@@ -131,7 +131,7 @@ test("0153/0154 preserve populated legacy orders and block unverified legacy ful
 });
 
 
-test("new ordinary order persists a complete buyer-paid 250bp snapshot without changing merchant gross", () => {
+test("new ordinary order persists a complete shared-payer 250bp snapshot without changing merchant gross", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "buyer-fee-valid");
@@ -152,7 +152,7 @@ test("new ordinary order persists a complete buyer-paid 250bp snapshot without c
   }
 });
 
-test("database rejects partial or policy-invalid buyer commission snapshots", () => {
+test("database rejects partial or policy-invalid shared commission snapshots", () => {
   const invalid: Array<[string, Record<string, unknown>, string?]> = [
     ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "shared" }],
     ["wrong-payer", { ...SNAPSHOT, commission_payer: "buyer" }],
@@ -282,7 +282,7 @@ test("legacy orders keep NULL commission payer snapshots and cannot be partially
   }
 });
 
-test("buyer-paid commission snapshot fields are immutable after order creation", () => {
+test("shared commission payer snapshot fields are immutable after order creation", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "buyer-fee-immutable");
