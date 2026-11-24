@@ -6,6 +6,7 @@ CREATE TABLE commission_pending_destination_lines (
  vault_id TEXT NOT NULL REFERENCES commission_pending_vault(id),
  order_id TEXT NOT NULL REFERENCES orders(id),
  policy_version TEXT NOT NULL CHECK(policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'),
+ line_index INTEGER NOT NULL CHECK(typeof(line_index)='integer' AND line_index>=0),
  currency TEXT NOT NULL CHECK(length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'),
  source_component TEXT NOT NULL CHECK(source_component IN ('project','association','vertical','horizontal')),
  destination TEXT NOT NULL CHECK(destination IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')),
@@ -17,6 +18,7 @@ CREATE TABLE commission_pending_destination_lines (
  idempotency_key TEXT NOT NULL UNIQUE,
  created_at TEXT NOT NULL DEFAULT(datetime('now')),
  UNIQUE(vault_id,idempotency_key),
+ UNIQUE(vault_id,line_index),
  CHECK(
   (source_component='project' AND destination='project' AND recipient_id='swenetr_project' AND disposition='retained' AND reason='project_share' AND depth_from_root IS NULL)
   OR (source_component='association' AND destination='association' AND disposition IN ('reward','held') AND
@@ -139,6 +141,7 @@ WHEN NOT EXISTS (
    WHERE NOT EXISTS (
     SELECT 1 FROM commission_pending_destination_lines l
     WHERE l.vault_id=v.id
+     AND l.line_index=CAST(p.key AS INTEGER)
      AND l.source_component=json_extract(p.value,'$.sourceComponent')
      AND l.destination=json_extract(p.value,'$.destination')
      AND l.recipient_id IS json_extract(p.value,'$.recipientId')
@@ -152,7 +155,8 @@ WHEN NOT EXISTS (
    SELECT 1 FROM commission_pending_destination_lines l
    WHERE l.vault_id=v.id AND NOT EXISTS (
     SELECT 1 FROM json_each(v.payload_json,'$.destinationPolicy.plan.lines') p
-    WHERE l.source_component=json_extract(p.value,'$.sourceComponent')
+    WHERE CAST(p.key AS INTEGER)=l.line_index
+     AND l.source_component=json_extract(p.value,'$.sourceComponent')
      AND l.destination=json_extract(p.value,'$.destination')
      AND l.recipient_id IS json_extract(p.value,'$.recipientId')
      AND l.disposition=json_extract(p.value,'$.disposition')
