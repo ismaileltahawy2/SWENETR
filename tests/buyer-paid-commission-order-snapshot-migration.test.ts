@@ -343,7 +343,7 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
 });
 
 test("pre-existing v4 buyer-paid snapshots remain valid after the shared-payer migration", () => {
-  const db = createDatabase();
+  const db = createDatabase(277);
   const legacyV4 = {
     ...SNAPSHOT,
     commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
@@ -356,6 +356,7 @@ test("pre-existing v4 buyer-paid snapshots remain valid after the shared-payer m
   };
   try {
     insertOrder(db, "legacy-v4-buyer-paid", legacyV4);
+    db.exec(readFileSync(join(new URL("../migrations/", import.meta.url).pathname, "0278_shared_commission_payer_split.sql"), "utf8"));
     db.query("UPDATE orders SET status='accepted' WHERE id='legacy-v4-buyer-paid'").run();
     insertCurrentCommissionAllocation(db, "legacy-v4-buyer-paid", "legacy-v4-buyer-paid-allocation");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-v4-buyer-paid'").run();
