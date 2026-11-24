@@ -12,6 +12,7 @@ export type CommissionBeneficiaryPath = {
 };
 
 export type CommissionDestinationLine = {
+  sourceComponent: "project" | "association" | "vertical" | "horizontal";
   destination: "project" | "association" | "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | "budget_surplus";
   recipientId: string | null;
   disposition: "retained" | "reward" | "budget_surplus" | "held";
@@ -93,12 +94,12 @@ function validatePath(
 
 function pushSurplus(
   lines: CommissionDestinationLine[],
-  destination: CommissionDestinationLine["destination"],
+  sourceComponent: "association" | "vertical" | "horizontal",
   amountMinor: number,
   reason: "verified_absent" | "fractional_remainder" | "evidence_unverified",
 ): void {
   if (amountMinor > 0) lines.push({
-    destination: "budget_surplus", recipientId: null, disposition: "budget_surplus",
+    sourceComponent, destination: "budget_surplus", recipientId: null, disposition: "budget_surplus",
     reason, amountMinor, depthFromRoot: null,
   });
 }
@@ -113,7 +114,7 @@ function addVerticalPath(
   if (amountMinor === 0) return;
   const result = distributeRegistrationReferralPool(BigInt(amountMinor), recipients.map((recipient) => recipient.id), treeRuleVersion);
   result.shares.forEach((share) => lines.push({
-    destination, recipientId: share.userId, disposition: "reward", reason: "eligible_beneficiary",
+    sourceComponent: "vertical", destination, recipientId: share.userId, disposition: "reward", reason: "eligible_beneficiary",
     amountMinor: Number(share.amount), depthFromRoot: share.depthFromRoot,
   }));
   if (result.undistributed > 0n) pushSurplus(lines, destination, Number(result.undistributed), "fractional_remainder");
@@ -148,7 +149,7 @@ export function buildCommissionDestinationPlanV2(input: {
   const components = splitWeightedPool(input.commissionMinor);
   const lines: CommissionDestinationLine[] = [];
   if (components.project > 0) lines.push({
-    destination: "project", recipientId: "swenetr_project", disposition: "retained",
+    sourceComponent: "project", destination: "project", recipientId: "swenetr_project", disposition: "retained",
     reason: "project_share", amountMinor: components.project, depthFromRoot: null,
   });
 
@@ -162,7 +163,7 @@ export function buildCommissionDestinationPlanV2(input: {
   } else {
     const each = Math.floor(components.association / associationIds.length);
     for (const recipientId of associationIds) if (each > 0) lines.push({
-      destination: "association", recipientId, disposition: "reward",
+      sourceComponent: "association", destination: "association", recipientId, disposition: "reward",
       reason: "eligible_beneficiary", amountMinor: each, depthFromRoot: null,
     });
     pushSurplus(lines, "association", components.association - each * associationIds.length, "fractional_remainder");
@@ -171,10 +172,10 @@ export function buildCommissionDestinationPlanV2(input: {
   if (components.vertical > 0) {
     const m = input.verticalMerchant.state, c = input.verticalCustomer.state;
     if (m === "unverified" || c === "unverified") {
-      lines.push({ destination: "vertical_merchant", recipientId: null, disposition: "held",
+      lines.push({ sourceComponent: "vertical", destination: "vertical_merchant", recipientId: null, disposition: "held",
         reason: "evidence_unverified", amountMinor: components.vertical, depthFromRoot: null });
     } else if (m === "verified_absent" && c === "verified_absent") {
-      pushSurplus(lines, "vertical_merchant", components.vertical, "verified_absent");
+      pushSurplus(lines, "vertical", components.vertical, "verified_absent");
     } else if (m === "verified_present" && c === "verified_absent") {
       addVerticalPath(lines, "vertical_merchant", input.verticalMerchant.recipients, components.vertical, input.treeWeightingRuleVersion);
     } else if (m === "verified_absent" && c === "verified_present") {
@@ -183,24 +184,24 @@ export function buildCommissionDestinationPlanV2(input: {
       const each = Math.floor(components.vertical / 2);
       addVerticalPath(lines, "vertical_merchant", input.verticalMerchant.recipients, each, input.treeWeightingRuleVersion);
       addVerticalPath(lines, "vertical_customer", input.verticalCustomer.recipients, each, input.treeWeightingRuleVersion);
-      pushSurplus(lines, "vertical_merchant", components.vertical - each * 2, "fractional_remainder");
+      pushSurplus(lines, "vertical", components.vertical - each * 2, "fractional_remainder");
     }
   }
 
   if (components.horizontal > 0) {
     if (input.horizontalMerchant.state === "unverified") {
-      lines.push({ destination: "horizontal_merchant", recipientId: null, disposition: "held",
+      lines.push({ sourceComponent: "horizontal", destination: "horizontal_merchant", recipientId: null, disposition: "held",
         reason: "evidence_unverified", amountMinor: components.horizontal, depthFromRoot: null });
     } else if (input.horizontalMerchant.state === "verified_absent") {
-      pushSurplus(lines, "horizontal_merchant", components.horizontal, "verified_absent");
+      pushSurplus(lines, "horizontal", components.horizontal, "verified_absent");
     } else {
       const ids = input.horizontalMerchant.recipients.map((recipient) => recipient.id).sort();
       const each = Math.floor(components.horizontal / ids.length);
       for (const recipientId of ids) if (each > 0) lines.push({
-        destination: "horizontal_merchant", recipientId, disposition: "reward",
+        sourceComponent: "horizontal", destination: "horizontal_merchant", recipientId, disposition: "reward",
         reason: "eligible_beneficiary", amountMinor: each, depthFromRoot: null,
       });
-      pushSurplus(lines, "horizontal_merchant", components.horizontal - each * ids.length, "fractional_remainder");
+      pushSurplus(lines, "horizontal", components.horizontal - each * ids.length, "fractional_remainder");
     }
   }
 
