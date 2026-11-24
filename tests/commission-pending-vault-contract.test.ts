@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
+const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
@@ -59,6 +60,19 @@ test("database requires a matching immutable snapshot or pending vault as fulfil
   expect(migration).toContain("OR EXISTS(SELECT 1 FROM commission_pending_vault v");
   expect(migration).toContain("DROP TRIGGER trg_stockout_route_chain_session_update_guard");
   expect(migration).toContain("stockout_route_vault_fulfilled_evidence");
+});
+
+test("new orders and pending-vault rows bind an immutable conserved destination policy snapshot", () => {
+  expect(placement).toContain("commission_destination_policy_version");
+  expect(placement).toContain("COMMISSION_DESTINATION_POLICY_V2");
+  expect(destinationMigration).toContain("trg_orders_new_shared_snapshot_requires_destination_v2");
+  expect(destinationMigration).toContain("trg_commission_pending_vault_destination_snapshot_guard");
+  expect(destinationMigration).toContain("destination_plan_status");
+  expect(destinationMigration).toContain("json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')");
+  expect(destinationMigration).toContain("destinationPolicy.plan.totalAccountedMinor");
+  expect(destinationMigration).toContain("sourceComponent");
+  expect(vaultWriter).toContain("destinationPlanSha256");
+  expect(vaultWriter).toContain("destinationPlanStatus");
 });
 
 test("vault writers require accepted order identity and verify terminal no-posting state", () => {
