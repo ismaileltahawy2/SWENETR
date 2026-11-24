@@ -1,3 +1,17 @@
+# Current migration inventory refresh — 2026-11-24
+
+**Audited ref:** `fix/shared-commission-payer-split-20261124` @ `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`. The original 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are no longer current.
+
+- Current tree: **267 SQL migration files**, **259 unique numeric prefixes**.
+- Repeated numeric prefixes: `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, `0123`×2, `0268`×2. Migration identity remains the complete filename; do not rename/renumber historical files.
+- Missing prefixes in the observed 0001–0278 range: `0054`, `0137`–`0152`, `0169`, `0174`. These are historical gaps, not proof of lost migrations.
+- Latest migration filename: `0278_shared_commission_payer_split.sql`. It adds the v5 shared-payer snapshot constraints; it does **not** implement the pending commission vault.
+- The `0268` pair is a later duplicate-prefix group absent from the 2026-11-17 map. Preserve lexical full-filename order and inspect effective trigger definitions where same-name `IF NOT EXISTS` or drop/recreate sequences are involved.
+- The primary Trade checkout has a separate five-file lineage; never transfer/replay migrations by numeric prefix.
+- This is a source-tree inventory, not evidence that any migration has been applied to hosted D1. Local replay, populated-upgrade preservation, foreign-key checks and production D1 state remain distinct evidence levels.
+
+---
+
 # SWENETR — Migration Ownership and Dependency Map
 **Date:** 2026-11-17  
 **Branch baseline:** `30ca9de652ef7e5011821a7fb856882e99dbc212`  
