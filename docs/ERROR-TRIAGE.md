@@ -1,10 +1,31 @@
 # SWENETR — Error Triage and Cleanup Register
 
-**Updated:** 2026-11-07  
-**Working branch:** `fix/commission-reserve-terminal-states`  
-**Latest known green head before the documentation-only triage update:** `692805055a648dc15ba5c4558969bb2eca078208` (CircleCI success). The current documentation head `c50c0ef1993ff74041be9760387719a9d42f8739` reports CircleCI failure; its detailed job output has not been retrieved, so no root cause is assigned.
+**Updated:** 2026-11-24  
+**Working branch:** `fix/shared-commission-payer-split-20261124`  
+**Current audit head:** `bb58c5d1c0da1632fd250c22a4705b021b0e937b`. PR #169 exact current head is CircleCI success (https://app.circleci.com/workflow/ed53a833-63b7-44f7-84f8-efd95f172d17/job/f247a904-ac54-493a-8240-f19ed1187534); its base PR #97 exact head is CircleCI failure (https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c), with raw cause not established. No local Bun/Termux test run is claimed. Older branch checkpoints below remain historical evidence unless explicitly reconciled here.
 
 This is the single current index for error triage. It supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
+
+## Current audit checkpoint — 2026-11-24 (supersedes older status snapshots where they conflict)
+
+**Repository graph:** 88 branches; 65 open PRs, all Draft; 34 PRs have stale recorded base SHAs; 23 branches have no open PR. Current branch/PR ancestry and exact disposition are in REPOSITORY-INVENTORY-AND-RECONCILIATION.md. Do not mass-close or delete by age, Draft status or stale base SHA.
+
+**Current P0 queue:**
+
+| ID | Priority | Item | Evidence / next action | Status |
+|---|---|---|---|---|
+| TRIAGE-021 | P0 | Integration graph and base-branch verification | Active chain is PR #169 → PR #97 → fix/commission-reserve-terminal-states. PR #169 is open/Draft/mergeable and CircleCI-successful on bb58c5d...; PR #97 is open/Draft and CircleCI-failed on 79c5168.... Obtain the exact failing CircleCI step/log for #97, then fix and rerun on the exact new head. Do not merge, rebase, mass-close or delete branches during triage. | OPEN — graph inventory refreshed; #97 failure cause unknown |
+| TRIAGE-022 | P0 | Commission gate-closed order lifecycle | Owner decision: order creation and fulfillment continue while gate is closed. New v5 orders always preserve immutable 2.50% total / buyer 1.25% / seller 1.25% snapshots. Fulfillment while closed must atomically store the full immutable entitlement/allocation envelope in a pending vault; reopening promotes exactly once. Design is in COMMISSION-PENDING-VAULT-DESIGN-20261124.md. Implement vault and promotion; test replay/concurrency/partial failure/v4 compatibility. | OPEN — approved and designed; source implementation/tests outstanding |
+| TRIAGE-023 | P0 | Migration lineage and recovery proof | Current tree has 267 SQL migrations and 259 unique prefixes; duplicate groups 0116, 0117, 0118, 0119, 0122, 0123 and 0268; observed gaps 0054, 0137–0152, 0169 and 0174. Prove clean local D1 replay, second-apply no-op, populated-upgrade preservation, foreign-key checks and interrupted recovery. No production D1 writes. | OPEN — structural inventory only |
+| TRIAGE-024 | P0 | Worker/D1 commerce and security acceptance | Source and SQLite tests do not prove authenticated Worker/RPC, D1 batch rollback, concurrent stock/order transitions or populated database compatibility. Run the focused suite in a supported environment and capture exact SHA/log evidence. | OPEN — runtime evidence incomplete |
+| TRIAGE-025 | P1 | Referral/Association/TAHAWY financial stack | Continue the successor chain #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72 as one stack. #67 is an earlier writer candidate, not a parallel merge target. #71 is explicitly superseded but its PR description requires retention until #72 is accepted; keep it as historical evidence. Reconcile documented referral-pool/weighting conflicts before allocation or settlement. | OPEN — dependent on P0 |
+| TRIAGE-026 | P1 | Stockout route lifecycle and fulfillment attribution | Verify the three-reroute cap/episode distinction, exact canonical product matching, route participant attribution, executor exclusion, immutable journey binding and fulfillment evidence. | OPEN — source inventory exists; full acceptance not established |
+| TRIAGE-027 | P2 | Product UI and role journeys | Do not treat screens as operational until each route has server authorization, data contract, loading/error handling and interaction tests. Start only after owning domain/API contracts are accepted. | QUEUED |
+| TRIAGE-028 | P3 | Release acceptance | Legal/privacy/accounting, security/accessibility, full E2E, cost review, design/build completion and explicit owner authorization remain release gates. No public exposure. | BLOCKED / NOT ACCEPTED |
+
+**Current test/migration counts:** 200 test files and 267 migration files are structural counts only. PR #169 current head bb58c5d... is green; earlier #169 head 982061a... was red but is historical. Do not report #169 as currently failing. PR #97 remains red and blocks treating the full integration chain as green.
+
+**Historical status note:** TRIAGE-001 through TRIAGE-020 and dated checkpoints below preserve their original branch/SHA context. Where an older entry says buyer-pays-full-commission, 150 migrations, 155 test files, or cites a 2026-11-07 current branch, those statements are historical and do not override the current 2026-11-24 owner policy/inventory above.
 
 ## Status rules
 
