@@ -1,3 +1,11 @@
+## 2026-11-25 — Destination policy and pending subledgers
+
+- Recorded the owner-approved 50/10/20/20 destination schedule, two-sided vertical fallback, executor exclusions, and verified-absence/remainder Budget Surplus rule.
+- Added migration 0280 immutable destination-policy snapshots and evidence-bound V2 minor-unit plans.
+- Added migration 0281 normalized pending destination lines, pending Budget Surplus entitlement entries, immutable completeness commit, and vault-held event guard. Pending surplus is unfunded and is not a cash balance.
+- Added the pending destination ledger writer and wired it into the same gate-closed fulfillment batch as the vault and fulfilled transition.
+- Added SQLite migration contract fixtures and adaptation-contract assertions. CircleCI verify succeeded on PR #169 SHA `5dbf688...`; later documentation commits may trigger a new run. Termux/local Worker-D1 execution remains unverified.
+
 ## 2026-11-25 — V4 independent settlement expanded to TAHAWY
 
 - Extended `src/lib/commerce/referral-v4-settlement-plan.ts` with `buildReferralV4SettlementPlanTahawy`, preserving the same independent vertical/horizontal mechanism boundaries for TAHAWY as for minor currency units.
