@@ -278,29 +278,30 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
         let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null = null;
-        if (order.customer_user_id) {
-          try {
-            const [merchantPath,customerPath] = await Promise.all([
-              loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted"),
-              loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted"),
-            ]);
-            const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
-              && merchantPath.evidence.orderId === order.id
-              && merchantPath.evidence.subjectId === user.id
-              && !!merchantPath.evidence.snapshotDigest;
-            const customerEvidenceComplete = !order.customer_user_id || (
-              customerPath.evidence.authoritativeComplete
-              && customerPath.evidence.orderId === order.id
-              && customerPath.evidence.subjectId === order.customer_user_id
-              && !!customerPath.evidence.snapshotDigest
-            );
-            if (!merchantEvidenceComplete || !customerEvidenceComplete) {
-              return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
-            }
-            verticalAncestryEvidence = {merchant:merchantPath,customer:customerPath};
-          } catch {
-            return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
+        try {
+          const merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
+          const customerPath = order.customer_user_id
+            ? await loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")
+            : null;
+          const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
+            && merchantPath.evidence.orderId === order.id
+            && merchantPath.evidence.subjectId === user.id
+            && !!merchantPath.evidence.snapshotDigest;
+          const customerEvidenceComplete = !order.customer_user_id || (
+            customerPath?.evidence.authoritativeComplete === true
+            && customerPath.evidence.orderId === order.id
+            && customerPath.evidence.subjectId === order.customer_user_id
+            && !!customerPath.evidence.snapshotDigest
+          );
+          if (!merchantEvidenceComplete || !customerEvidenceComplete) {
+            return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
           }
+          verticalAncestryEvidence = {
+            merchant:merchantPath,
+            customer:customerPath ?? {state:"not_applicable",reason:"guest order has no authenticated customer account"},
+          };
+        } catch {
+          return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
         }
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
