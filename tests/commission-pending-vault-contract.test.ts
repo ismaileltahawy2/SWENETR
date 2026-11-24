@@ -25,6 +25,8 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   expect(branch).toContain("buildOrderVaultFulfillmentTransition");
   expect(branch).toContain("buildVaultFulfillmentGuard");
   expect(branch).toContain("verticalAncestryEvidence");
+  expect(branch).toContain('loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted")');
+  expect(branch).toContain('state:"not_applicable",reason:"guest order has no authenticated customer account"');
   expect(branch).toContain("merchantEvidenceComplete");
   expect(branch).toContain("customerEvidenceComplete");
   expect(branch).toContain("authoritativeComplete");
