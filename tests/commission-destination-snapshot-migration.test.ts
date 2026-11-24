@@ -8,8 +8,10 @@ import {
   COMMISSION_DESTINATION_POLICY_V2,
 } from "../src/lib/commerce/commission-destination-allocation-v2";
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+import { buildPendingDestinationLedgerStatements } from "../src/lib/commerce/commission-pending-destination-ledger-writer";
 
 const migration = readFileSync(join(import.meta.dir, "../migrations/0280_commission_destination_policy_snapshot.sql"), "utf8");
+const ledgerMigration = readFileSync(join(import.meta.dir, "../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql"), "utf8");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function setup() {
@@ -20,8 +22,10 @@ function setup() {
       merchant_id TEXT NOT NULL,
       customer_user_id TEXT,
       idempotency_key TEXT,
-      commission_snapshot_required INTEGER
+      commission_snapshot_required INTEGER,
+      status TEXT NOT NULL DEFAULT 'accepted'
     );
+    CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL UNIQUE,
@@ -30,6 +34,7 @@ function setup() {
     );
   `);
   db.exec(migration);
+  db.exec(ledgerMigration);
   return db;
 }
 
@@ -45,6 +50,40 @@ function makePlan() {
     horizontalMerchant: { state: "verified_present", recipients: [{ id: "route-merchant" }] },
     treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
   });
+}
+
+function makeSurplusPlan() {
+  return buildCommissionDestinationPlanV2({
+    commissionMinor: 1000, sellerMerchantId: "seller", customerId: "customer",
+    associationMerchantIds: [], associationState: "verified_absent",
+    verticalMerchant: { state: "verified_absent", recipients: [] },
+    verticalCustomer: { state: "verified_absent", recipients: [] },
+    horizontalMerchant: { state: "verified_absent", recipients: [] },
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  });
+}
+
+function insertApprovedVault(db: Database, orderId: string, vaultId: string, plan: ReturnType<typeof makeSurplusPlan>) {
+  const planSha256 = hash(JSON.stringify(plan));
+  const evidenceSha256 = "d".repeat(64);
+  const payload = JSON.stringify({
+    snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+    fulfillmentEvidence: {
+      associationCandidates: [],
+      verticalAncestryEvidence: {
+        merchant: { beneficiaryIdsRootToLeaf: [] },
+        customer: { beneficiaryIdsRootToLeaf: [] },
+      },
+      channelAvailability: { horizontalReferralEligibilityDecisions: [] },
+    },
+    destinationPolicy: {
+      status: "snapshot_approved_pending", policyVersion: COMMISSION_DESTINATION_POLICY_V2,
+      plan, planSha256, evidenceSha256,
+    },
+  });
+  db.query("INSERT INTO commission_pending_vault (id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status) VALUES (?,?,?,?,?,?,?)")
+    .run(vaultId,orderId,1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
+  return { planSha256, evidenceSha256 };
 }
 
 test("migration 0280 preserves pre-migration vault rows without inventing a destination version", () => {
@@ -94,6 +133,47 @@ test("migration 0280 accepts a conserved V2 plan bound to the immutable order de
     );
     expect(db.query("SELECT destination_plan_status,destination_policy_version FROM commission_pending_vault WHERE id='new-vault'").get())
       .toEqual({ destination_plan_status: "snapshot_approved_pending", destination_policy_version: COMMISSION_DESTINATION_POLICY_V2 });
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0281 commits every normalized destination line and separate pending Budget Surplus entries", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("ledger-order","seller","customer","ledger-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = makeSurplusPlan();
+    const { planSha256, evidenceSha256 } = insertApprovedVault(db,"ledger-order","ledger-vault",plan);
+    const statements = buildPendingDestinationLedgerStatements({
+      db: {
+        prepare(sql: string) {
+          return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
+        },
+      },
+      vaultId: "ledger-vault", orderId: "ledger-order", currency: "EGP",
+      plan, planSha256, evidenceSha256,
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
+    db.query("INSERT INTO order_events (id,order_id,event_type) VALUES ('ledger-held-event','ledger-order','commission_vault_held')").run();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_destination_lines WHERE vault_id='ledger-vault'").get())
+      .toEqual({ count: plan.lines.length });
+    expect(db.query("SELECT COUNT(*) AS count, SUM(amount_minor) AS amount FROM commission_pending_budget_surplus_entries WHERE vault_id='ledger-vault'").get())
+      .toEqual({ count: 3, amount: 500 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0281 blocks the vault-held event until every destination and pending-surplus line is committed", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("incomplete-order","seller","customer","incomplete-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    insertApprovedVault(db,"incomplete-order","incomplete-vault",makeSurplusPlan());
+    expect(() => db.query("INSERT INTO order_events (id,order_id,event_type) VALUES ('incomplete-held-event','incomplete-order','commission_vault_held')").run())
+      .toThrow(/complete committed destination plan/);
   } finally {
     db.close();
   }
