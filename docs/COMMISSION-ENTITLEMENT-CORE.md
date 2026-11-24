@@ -8,6 +8,44 @@ The commission launch gate is a ledger-posting control, not a commerce-availabil
 
 **Destination allocation is a separate unresolved policy issue.** The earlier 50/20/20/10 schedule allocates 40% to two referral components, while the later owner clarification defines one 20% total referral pool split 10% customer vertical path and 10% merchant horizontal path. Do not silently treat both as simultaneously valid, invent the remaining 20%, or use the payer split to infer beneficiary allocation. Keep allocation/promotion fail-closed until the destination-allocation policy is reconciled and versioned. Existing historical allocation snapshots remain immutable.
 
+## Owner-approved destination allocation — 2026-11-24 (supersedes conflicting drafts)
+
+The owner has explicitly resolved the full destination allocation of the 2.50% gross-sale commission. Percentages below are percentages of the **total commission amount**, not of gross sale value:
+
+| Destination | Share of total commission |
+|---|---:|
+| SWENETR project | 50% |
+| Merchant Association | 10% |
+| Horizontal transaction referral — merchants only | 20% |
+| Vertical registration/referral trees of the two transaction sides | 20% |
+| **Total** | **100%** |
+
+The resulting amounts relative to gross sale value are respectively 1.25%, 0.25%, 0.50%, and 0.50% when the total commission rate is 2.50%.
+
+### Horizontal merchant referral
+- The horizontal 20% pool is exclusively for eligible merchants participating as prior/referring merchants in the transaction route.
+- The merchant executing the transaction is excluded and receives no share from this pool.
+- Preserve the existing eligibility, distinct-merchant deduplication, route evidence, stockout/restock entitlement limits, and equal division among eligible entitled merchants.
+- If no eligible horizontal merchant exists, transfer the entire unearned horizontal amount immediately to the SWENETR Budget Surplus ledger.
+
+### Vertical referral — two-sided allocation
+- The vertical 20% pool is initially divided equally between the two transaction sides: 10% of the total commission pool per side.
+- The executing account on either side is excluded. Distribution starts at the first eligible verified vertical referrer above/after that executor in that side's actual ancestry chain.
+- Within each eligible tree, apply the previously approved geometric root-to-leaf weights 1:2:4:8:...; the closer/lower referrer receives twice the immediately higher ancestor's weight. Normalize over the actual eligible ancestry chain and use deterministic integer-minor-unit remainder allocation.
+- If one side has no eligible vertical tree, reallocate that side's entire 10% share to the other side's eligible vertical tree, so that tree receives the full 20% vertical pool.
+- If neither side has an eligible vertical tree, transfer the entire vertical 20% pool immediately to Budget Surplus.
+- Any residual amount for which no eligible beneficiary exists is transferred immediately to Budget Surplus; never pay an executor or unrelated/ineligible account.
+
+### Association and Budget Surplus
+- The Association receives 10% of the total commission pool, distributed under the existing exact verified product-identity/specification and merchant-eligibility rules. If no eligible Association beneficiary exists, transfer that amount immediately to Budget Surplus.
+- General rule: **any commission amount with no eligible entitled beneficiary is transferred immediately to the separate SWENETR Budget Surplus ledger.** Do not leave it pending for a hypothetical claimant, redirect it to an ineligible recipient, or classify it as an ordinary operating budget.
+- Record each transfer atomically and idempotently with source allocation, amount, transaction currency, reason code, evidence/reference and policy version. Keep Budget Surplus separate from TAHAWY and user wallets.
+
+### Preservation and implementation boundary
+- This owner decision governs new policy versions only. Existing order, allocation, ancestry, reserve, and settlement snapshots remain immutable; do not rewrite or retrospectively redistribute historical rows without a separate explicit restatement instruction.
+- The payer split (new v5 buyer 1.25% / seller 1.25%) is independent of this destination allocation.
+- This approval resolves the destination percentages and beneficiary routing rules. It does not claim that code, migrations, UI, tests, or CI already comply. Keep payout/promotion disabled until the versioned implementation, migration compatibility, conservation, idempotency, and recovery tests pass.
+
 Effective: 2026-10-26
 
 This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
