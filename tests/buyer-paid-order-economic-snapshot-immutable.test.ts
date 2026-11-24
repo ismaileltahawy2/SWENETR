@@ -17,7 +17,7 @@ function createDatabase() {
   return db;
 }
 
-test("0182/0183 preserve the new buyer-paid economic, attribution, and idempotency snapshots", () => {
+test("0182/0183 preserve the shared-payer economic, attribution, and idempotency snapshots", () => {
   const db = createDatabase();
   try {
     for (const [id, role] of [
@@ -47,9 +47,9 @@ test("0182/0183 preserve the new buyer-paid economic, attribution, and idempoten
       ) VALUES (
         'snapshot-order','snapshot-request-key','snapshot-product','snapshot-merchant','Customer','01000000000','Test',
         2,4000,8000,8000,'EGP','pending',
-        1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-        'buyer','commission-split-v2-50-20-20-10',200,200,0,8200,8000
+        1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+        'shared','commission-split-v2-50-20-20-10',200,100,100,8100,7900
       )
     `);
 
