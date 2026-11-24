@@ -235,3 +235,11 @@ Direct source inspection of the nine latest migration files extends the dated ow
 
 **Current semantic status:** these nine SQL files were read directly at the audited branch. This is a bounded source review, not a full semantic audit of all 267 migration bodies and not evidence of a local/hosted D1 replay. The high-risk trigger graph, all table-rebuild migrations, populated upgrade preservation and full FK/effective-trigger checks remain open. No migration was applied.
 
+
+## Migration 0279 — pending commission vault and gate-independent snapshots (2026-11-24)
+
+| Migration | Bounded context | Directly observed change | Review boundary |
+|---|---|---|---|
+| 0279 | Order commission snapshot / pending vault / stockout journey evidence | Adds append-only commission_pending_vault in policy_review, with immutable order economics, payer split, canonical payload, SHA-256 digests and terminal guard identity. New idempotent order inserts require v5 shared-payer snapshots regardless of gate state. Replaces the EGP-only insert/fulfillment snapshot guards with transaction-currency minor-unit checks. Fulfillment may use a matching vault row instead of a normal allocation. Adds separate stockout-route vault fulfillment evidence and extends the route-session transition guard to accept that evidence path. | Source implementation committed on PR #169; exact-head CircleCI is not green/verified and no local D1 replay was run. The vault intentionally does not create allocations, beneficiary accruals, reserves, surplus entries or payouts. Current entries remain policy_review; no promotion worker/API exists. Destination allocation must be reconciled before any promotion. Verify clean migration replay, populated upgrade, foreign-key checks, trigger graph, route fulfillment, D1 batch rollback, concurrent retries, v4 compatibility and hash corruption before acceptance. |
+
+**Migration boundary:** 0279 is a forward migration and does not edit historical migrations or backfill old orders. It is not authorized for production application.
