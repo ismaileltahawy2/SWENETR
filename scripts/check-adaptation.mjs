@@ -189,6 +189,8 @@ if (home.includes("calculateIncludedPrice") ||
 }
 
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
+const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
+const destinationPlanner = read("src/lib/commerce/commission-destination-allocation-v2.ts");
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
@@ -201,6 +203,13 @@ if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
     !pendingVaultBranch.includes("buildPendingCommissionVaultInsert") ||
     !pendingVaultBranch.includes("buildOrderVaultFulfillmentTransition") ||
     !pendingVaultBranch.includes("buildVaultFulfillmentGuard") ||
+    !pendingVaultBranch.includes("buildCommissionDestinationPlanV2") ||
+    !pendingVaultBranch.includes("snapshot_approved_pending") ||
+    !orderHandler.includes("COMMISSION_DESTINATION_POLICY_V2") ||
+    !destinationPolicyMigration.includes("trg_orders_new_shared_snapshot_requires_destination_v2") ||
+    !destinationPolicyMigration.includes("trg_commission_pending_vault_destination_snapshot_guard") ||
+    !destinationPolicyMigration.includes("destinationPolicy.plan.lines") ||
+    !destinationPlanner.includes("commission-destination-v2-project50-association10-horizontal20-vertical20") ||
     !pendingVaultBranch.includes("await db.batch(statements as never)") ||
     pendingVaultBranch.includes("buildCommissionAllocationInsertPlan") ||
     !pendingVaultMigration.includes("CREATE TABLE commission_pending_vault") ||
