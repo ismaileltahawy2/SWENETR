@@ -23,7 +23,8 @@ function setup() {
       customer_user_id TEXT,
       idempotency_key TEXT,
       commission_snapshot_required INTEGER,
-      status TEXT NOT NULL DEFAULT 'accepted'
+      status TEXT NOT NULL DEFAULT 'accepted',
+      currency TEXT NOT NULL DEFAULT 'EGP'
     );
     CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
     CREATE TABLE commission_pending_vault (
