@@ -3,6 +3,29 @@
 **Branch:** `fix/commission-reserve-terminal-states`  
 **Status:** Current owner-direction register; architecture/policy only. No runtime behavior is changed by this record.
 
+## Current owner amendments — 2026-11-18 and 2026-11-24
+
+These later owner clarifications supersede conflicting payer and registration-weighting statements in the dated sections below. Historical orders, allocations, reserve rows, ancestry snapshots and settlement records remain immutable.
+
+### Ordinary-sale payer policy (2026-11-24)
+
+- Total ordinary-sale commission remains 2.50% of gross sale value.
+- New v5 orders split payer responsibility equally: buyer 1.25%, seller 1.25%. Neither party bears the other's share.
+- Merchant-listed gross remains unchanged. Buyer payable snapshot = gross + buyer share; seller net snapshot = gross − seller share.
+- v4 historical buyer-pays-full-2.50% snapshots remain immutable and valid for their original orders.
+- The launch gate controls posting/promotion into commission ledgers only; it must not block order creation or fulfillment. Gate-closed fulfilled entitlements are stored in the pending commission vault and promoted exactly once after reopening, subject to a reconciled destination-allocation policy. The vault does not authorize collection, payout or settlement.
+
+### Registration-tree weighting correction (2026-11-18)
+
+- The approved new-order weighting is geometric root-to-leaf 1:2:4:8:... across the exact verified ancestor chain.
+- The executor is excluded. Only verified ancestors on the referred account's actual parent chain participate; siblings/cousins and unverified edges do not.
+- There is no business-policy depth cap. Any ancestry query budget is an operational safety limit, not a policy limit; exceeding it must fail closed rather than silently truncate eligible ancestors.
+- Existing V2 4:2:1 snapshots remain historical and immutable. New orders must snapshot the approved V1 rule (or a future distinct version only after explicit owner approval); do not reinterpret old allocations or settlement rows.
+
+### Destination-allocation dependency remains unresolved
+
+The 50/20/20/10 destination schedule conflicts with the later owner direction for a 20% total referral pool split 10% customer vertical path / 10% merchant horizontal path. The customer-side qualifying event and exact mapping of merchant-side vertical ancestry versus horizontal route participants remain open. Preserve historical 50/20/20/10 snapshots. Do not invent the unmatched 20 percentage points, create new destination allocations, or promote pending-vault entries until one owner-approved 100% schedule is versioned and conservation-tested.
+
 ## 1. Authority and scope
 
 This addendum records the latest explicit owner clarifications available to the current architecture pass. It supersedes conflicting older draft wording for **new policy design** only. Historical orders, allocations, reserve rows, ancestry snapshots and versioned ledger facts remain immutable and must retain their original policy/version. This document does not authorize a migration, reallocation, reserve settlement, payout or production activation.
@@ -10,10 +33,12 @@ This addendum records the latest explicit owner clarifications available to the 
 ## 2. Commission baseline
 
 - Ordinary-sale commission is **2.5% of gross sale value**, not profit.
-- The buyer bears the commission separately; it must not silently increase the merchant-listed price.
-- The previously documented **50% project / 20% registration referral / 20% transaction referral / 10% Association** split conflicts with the latest owner clarification that the total referral pool is 20% split into two 10% paths. The remaining 20 percentage points in the older split have no reconciled destination in the current record.
-- Therefore, preserve the historical 50/20/20/10 snapshots unchanged, but treat the complete new-order component arithmetic as **BLOCKED** until a single canonical allocation schedule reconciles all 100%. Do not silently discard, rename, or reassign the unmatched 20 percentage points.
-- Auction commission replaces the ordinary-sale commission; it is not added to it.
+- For new v5 ordinary-sale orders, payer responsibility is shared: buyer 1.25%, seller 1.25%. Neither party bears the other's share.
+- Merchant-listed gross remains unchanged; buyer payable and seller net are separate immutable snapshots.
+- Historical v4 buyer-pays-full-2.5% snapshots remain immutable and must retain their original payer rule.
+- The previously documented **50% project / 20% registration referral / 20% transaction referral / 10% Association** destination schedule conflicts with the latest owner clarification that the total referral pool is 20% split into two 10% paths. The remaining 20 percentage points in the older schedule have no reconciled destination.
+- Therefore preserve historical 50/20/20/10 snapshots, but treat new-order destination allocation as **BLOCKED** until a single canonical 100% schedule is approved and versioned. Do not silently discard, rename or reassign unmatched percentages.
+- Auction commission replaces ordinary-sale commission; it is not added to it.
 
 ## 3. Referral-pool direction
 
@@ -29,9 +54,11 @@ Horizontal merchant referral is tied to the order's actual merchant route, not r
 
 ## 4. Registration-tree weighting
 
-For new-order design, the owner-corrected direction is that each eligible descendant closer to the executing account receives a higher share than the preceding ancestor; the explicitly recorded three-position ratio is **1:2:4** from root toward the nearer descendant. The owner example includes four eligible ancestors (A/B/C/D before executor H), but the exact numeric extension for a four-ancestor chain is not unambiguously recorded. Do not assume or publish 1:2:4:8 as an approved four-level rule until that extension is confirmed. Use only the one verified ancestor at each level on the specific registration ancestry chain; exclude the executor, siblings and cousins.
+For new orders, the owner-approved direction is geometric root-to-leaf **1:2:4:8:...** across the exact verified ancestor chain. Each closer eligible ancestor receives a higher share than the preceding ancestor. The executing account is excluded; siblings, cousins, unverified edges and non-ancestors do not participate.
 
-**Implementation mismatch discovered 2026-11-17:** current order creation explicitly persists `REGISTRATION_TREE_RULE_V2`, which the code defines as parent-double-child / root-to-leaf 4:2:1. V1 produces root-to-leaf geometric weights 1:2:4 (and extends to four levels in code), but the owner's exact four-ancestor numeric allocation is not confirmed. Therefore the directional rule is recorded, but the complete new-order rule is **not fully specified or implemented**. Do not relabel V2 or rewrite historical orders. A distinct explicit rule version and end-to-end settlement support are required after the four-ancestor allocation is confirmed. Use integer arithmetic and deterministic largest-remainder allocation.
+There is no business-policy depth cap. Any bounded ancestry-query budget is an operational safety limit only; if the exact chain cannot be verified within the safe budget, hold/fail closed rather than truncating the chain or silently changing shares.
+
+Historical V2 4:2:1 snapshots remain immutable. The active PR #169 source line imports and stores REGISTRATION_TREE_RULE_V1 for new orders, which is the root-to-leaf geometric implementation. Do not change old V2 orders, allocations, rewards or settlement replay.
 
 ## 5. Horizontal merchant-route constraints
 
@@ -49,13 +76,13 @@ For new-order design, the owner-corrected direction is that each eligible descen
 2. Define the customer-side path's qualifying event and beneficiary evidence without granting customer commission for links or suggestions.
 3. Trace current V2 and V3 allocation/settlement writers to establish where current code still assumes two independent 20% referral mechanisms or cross-mechanism transfer.
 4. Publish a versioned migration and backfill plan only after schema ownership, historical snapshots and ledger conservation are proven.
-5. Add tests for path absence, full-pool fallback, no eligible beneficiary, merchant-only horizontal claims, exact ancestry cardinality and the 1:2:4 three-position weighting plus a confirmed four-ancestor extension.
+5. Add tests for path absence, full-pool fallback, no eligible beneficiary, merchant-only horizontal claims, exact verified ancestry cardinality, root-to-leaf 1:2:4:8 weighting, operational query-budget fail-closed behavior and exact conservation.
 6. Keep V3 flags, settlement, reserve release and payouts disabled until the above are accepted and independently verified.
 
 ## 7. Status
 
-- **OWNER-DIRECTION RECORDED:** 2.5% ordinary-sale basis, buyer-paid separate commission, 20% referral-pool 10%/10% availability rule, customer-only-as-buyer restriction, merchant-only horizontal route, and descendant-nearer-to-executor weighting; exact four-ancestor numeric extension remains open.
-- **POLICY DETAIL OPEN:** customer-side 10% qualifying event/beneficiary definition.
+- **OWNER-DIRECTION RECORDED:** 2.5% ordinary-sale basis; new v5 payer split buyer 1.25% / seller 1.25%; 20% total referral-pool 10%/10% availability rule; customer purchase-only restriction; merchant-only horizontal route; root-to-leaf 1:2:4:8:... registration weighting.
+- **POLICY DETAIL OPEN:** customer-side 10% qualifying event/beneficiary definition; exact destination mapping and remaining 20 percentage points against legacy 50/20/20/10 schedule.
 - **SOURCE CONFLICT OPEN:** current source and older policy files still encode separate vertical/horizontal 20% components and versioned 4:2:1 logic.
 - **NOT IMPLEMENTED BY THIS DOCUMENT:** no code, schema, migration, payout, reserve or production setting changed.
 - **NOT TESTED:** no test or CI run was triggered by this addendum.
@@ -85,9 +112,11 @@ Before changing allocation, V3 planner, settlement, reserve, or migration code, 
 Until those answers are versioned, preserve historical V1/V2 allocations and the current V3 three-path implementation as source facts. Do not change percentages, reclassify existing component columns, enable a new writer, or reinterpret historical orders.
 
 
-## 9. Source-level crosswalk — registration-tree weighting (2026-11-18)
+## 9. Historical source-level crosswalk — registration-tree weighting (2026-11-18)
 
-Direct inspection found a second P0 policy/source mismatch:
+Historical note: this crosswalk predates the 2026-11-18 owner correction to 1:2:4:8. Its V2 source finding is retained as historical evidence. The current PR #169 source line uses V1 for new orders. Do not treat the old V2 writer finding below as current new-order behavior.
+
+Direct inspection found a second P0 policy/source mismatch at that historical checkpoint:
 
 | Source | Observed behavior | Policy implication |
 |---|---|---|
@@ -104,9 +133,9 @@ Direct inspection found a second P0 policy/source mismatch:
 - This is a source-observed blocker, not a claim that a production payout or live balance was affected. No weighting code, migration, order snapshot or settlement was changed in this checkpoint.
 
 
-## 10. Registration-tree snapshot lifecycle and writer/readback impact map (2026-11-18)
+## 10. Historical registration-tree snapshot lifecycle and writer/readback impact map (2026-11-18)
 
-The current source has one explicit new-order writer for the tree-weighting version and a consistent snapshot chain through fulfillment and owner-only referral materialization. This section records that chain; it does not authorize a policy switch.
+Historical source crosswalk as of 2026-11-18. Its statements about the current writer persisting V2 are superseded by the later owner correction and current PR #169 source, which persists V1 for new orders. The order→allocation→settlement snapshot chain remains an important historical immutability constraint; this section does not authorize a policy switch.
 
 | Lifecycle boundary | Source location | Observed read/write contract | Required preservation rule |
 |---|---|---|---|
