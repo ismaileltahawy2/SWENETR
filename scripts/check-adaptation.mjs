@@ -150,7 +150,16 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 // Current owner-approved pricing rule: merchant gross remains unchanged;
 // the 2.50% fee is split into immutable 1.25% buyer and seller snapshots.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
-    !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
+    !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity)") ||
+    !orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;") ||
+    !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
+    !orderHandler.includes("const commissionBasis = merchantGrossTotalMinor;") ||
+    !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
+    !orderHandler.includes("buyerCommissionPrice?.commissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerCommissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.sellerCommissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.sellerNetMinor") ||
     !orderHandler.includes('if (commissionLaunchEnabled && product.currency !== "EGP")') ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("o.commission_snapshot_required=?") ||
