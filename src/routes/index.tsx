@@ -1122,7 +1122,7 @@ function HomePage() {
                 </div>
               ) : (
                 <p className="sw-form-foot">{!commissionPreviewEnabled
-                  ? t("عمولة SWENETR غير مفعّلة قبل الإطلاق؛ لن تُضاف رسوم أو تُحفظ لقطة عمولة لهذا الطلب.", "SWENETR commission is disabled before launch; no fee will be added or commission snapshot stored.")
+                  ? t("بوابة العمولة مغلقة حاليًا؛ لن يتم تحصيل العمولة أو ترحيلها لدفاتر التوزيع الآن، لكن سيتم حفظ لقطتي المشتري والبائع مع الطلب دون إيقاف تسجيله.", "The commission gate is currently closed; no commission is collected or posted to distribution ledgers now, but the buyer/seller snapshots are preserved with the order and order placement continues.")
                   : selectedProduct.currency !== "EGP"
                     ? t("عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقتها.", "Order commission is not enabled for this currency until its precision is approved.")
                     : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
