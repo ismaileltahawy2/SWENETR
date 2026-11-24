@@ -206,6 +206,7 @@ if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
     !pendingVaultBranch.includes("buildOrderVaultFulfillmentTransition") ||
     !pendingVaultBranch.includes("buildVaultFulfillmentGuard") ||
     !pendingVaultBranch.includes("buildCommissionDestinationPlanV2") ||
+    !pendingVaultBranch.includes("buildPendingDestinationLedgerStatements") ||
     !pendingVaultBranch.includes("snapshot_approved_pending") ||
     !orderHandler.includes("COMMISSION_DESTINATION_POLICY_V2") ||
     !destinationPolicyMigration.includes("trg_orders_new_shared_snapshot_requires_destination_v2") ||
@@ -224,7 +225,7 @@ if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
     !pendingVaultWriter.includes("status='accepted'") ||
     !vaultTransitionWriter.includes("commission_pending_vault") ||
     !vaultFulfillmentGuard.includes("NOT EXISTS (SELECT 1 FROM commission_allocations")) {
-  failures.push("New orders must always retain a v5 snapshot and closed-gate fulfillment must atomically persist a verified pending-vault anchor without posting destination ledgers");
+  failures.push("New orders must retain a v5 snapshot and closed-gate fulfillment must atomically persist the verified pending-vault anchor, normalized destination lines, and unfunded pending Budget Surplus entitlements without posting funded ledgers");
 }
 
 const merchantDashboardStart = commerceApi.indexOf("export const getMerchantDashboard");
