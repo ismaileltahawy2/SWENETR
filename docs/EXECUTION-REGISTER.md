@@ -8069,8 +8069,10 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [x] Opened [PR #169](https://github.com/ismaileltahawy2/SWENETR/pull/169) from `fix/shared-commission-payer-split-20261124` to the current repair branch. It ports the already-approved shared payer rule into the current order path using policy v5 and migration 0278.
 - [x] The port calculates total 250bp once, splits the integer minor-unit total as buyer ceil-half and seller floor-half, preserves merchant gross, stores buyer payable and seller net independently, shows buyer 125bp at checkout, and shows seller 125bp/net in the merchant dashboard.
 - [x] The new migration requires v5 for new snapshot-required orders while preserving immutable v4 buyer-paid orders for historical retries and fulfillment. No historical row is backfilled or repriced.
-- [ ] PR #169 exact-head CircleCI status is **failure**; the failure report is not exposed by the connected GitHub status endpoint, and CircleCI's job page requires an authenticated session. Do not claim this port passed CI.
-- [ ] Local Bun tests and `bun run check:adapted` have not been run in this environment.
+- [x] The first PR #169 head (`41c1f5e1696f1dc15d962ffdd795be92b7dcf15a`) failed CI. Static review found and corrected a missing seller-share field in the concurrent-retry result type, shared-payer fixture values, and adaptation assertions.
+- [x] Added `fix/shared-commission-payer-split-20261124` to the CircleCI Worker diagnostic branch allowlist so this branch runs the Cloudflare Worker build and HTTP/RPC suite instead of skipping them.
+- [x] Full CircleCI `verify` passed on exact head `7d79dde8e8cd9aaaab09f0fe3e58c728a127be63` ([run](https://app.circleci.com/workflow/d3c96c7f-ad68-40f5-89e7-5ec13351ed00/job/938b02cf-36cc-44f0-b53d-0fd220645e59)). The workflow includes UI/adaptation checks, lint, typecheck, automated test suite, local D1 migration smoke, interrupted-migration rollback rehearsal, backup/restore rehearsal, Worker build, server-transport check, currency-precision runtime tests, HTTP/RPC security tests, and production bundle build.
+- [ ] PR #169 remains Draft/open/unmerged. No merge or release action is authorized. Local Bun tests have not been run separately outside CI.
 
 ### Financial and release boundaries
 
