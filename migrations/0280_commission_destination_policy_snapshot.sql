@@ -34,55 +34,56 @@ WHEN NOT (
   AND NEW.destination_plan_sha256 IS NULL
   AND EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.commission_destination_policy_version IS NULL))
  OR (
- NEW.destination_plan_status IS 'snapshot_approved_pending'
- AND NEW.destination_policy_version IS 'commission-destination-v2-project50-association10-horizontal20-vertical20'
- OR NEW.destination_plan_sha256 IS NULL
- OR json_extract(NEW.payload_json,'$.destinationPolicy.status') IS NOT 'snapshot_approved_pending'
- OR json_extract(NEW.payload_json,'$.destinationPolicy.policyVersion') IS NOT NEW.destination_policy_version
- OR json_extract(NEW.payload_json,'$.destinationPolicy.planSha256') IS NOT NEW.destination_plan_sha256
- OR json_type(NEW.payload_json,'$.destinationPolicy.evidenceSha256') IS NOT 'text'
- OR length(json_extract(NEW.payload_json,'$.destinationPolicy.evidenceSha256'))<>64
- OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.policyVersion') IS NOT NEW.destination_policy_version
- OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.commissionMinor') IS NOT NEW.commission_total_minor
- OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.totalAccountedMinor') IS NOT NEW.commission_total_minor
- OR json_type(NEW.payload_json,'$.destinationPolicy.plan.lines') IS NOT 'array'
- OR json_extract(NEW.payload_json,'$.snapshot.commissionDestinationPolicyVersion') IS NOT NEW.destination_policy_version
- OR NOT EXISTS (
-   SELECT 1 FROM orders o
-   WHERE o.id=NEW.order_id
-     AND o.commission_destination_policy_version=NEW.destination_policy_version
+  NEW.destination_plan_status IS 'snapshot_approved_pending'
+  AND NEW.destination_policy_version IS 'commission-destination-v2-project50-association10-horizontal20-vertical20'
+  AND NEW.destination_plan_sha256 IS NOT NULL
+  AND json_extract(NEW.payload_json,'$.destinationPolicy.status') IS 'snapshot_approved_pending'
+  AND json_extract(NEW.payload_json,'$.destinationPolicy.policyVersion') IS NEW.destination_policy_version
+  AND json_extract(NEW.payload_json,'$.destinationPolicy.planSha256') IS NEW.destination_plan_sha256
+  AND json_type(NEW.payload_json,'$.destinationPolicy.evidenceSha256') IS 'text'
+  AND length(json_extract(NEW.payload_json,'$.destinationPolicy.evidenceSha256'))=64
+  AND json_extract(NEW.payload_json,'$.destinationPolicy.plan.policyVersion') IS NEW.destination_policy_version
+  AND json_extract(NEW.payload_json,'$.destinationPolicy.plan.commissionMinor') IS NEW.commission_total_minor
+  AND json_extract(NEW.payload_json,'$.destinationPolicy.plan.totalAccountedMinor') IS NEW.commission_total_minor
+  AND json_type(NEW.payload_json,'$.destinationPolicy.plan.lines') IS 'array'
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionDestinationPolicyVersion') IS NEW.destination_policy_version
+  AND EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.id=NEW.order_id
+      AND o.commission_destination_policy_version=NEW.destination_policy_version
+  )
+  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+       FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines'))=NEW.commission_total_minor
+  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+       FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+       WHERE json_extract(value,'$.sourceComponent')='project')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor')
+  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+       FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+       WHERE json_extract(value,'$.sourceComponent')='association')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor')
+  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+       FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+       WHERE json_extract(value,'$.sourceComponent')='vertical')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor')
+  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+       FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+       WHERE json_extract(value,'$.sourceComponent')='horizontal')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor')
+  AND NOT EXISTS (
+    SELECT 1 FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines') line
+    JOIN orders o ON o.id=NEW.order_id
+    WHERE json_type(line.value,'$.amountMinor') IS NOT 'integer'
+       OR CAST(json_extract(line.value,'$.amountMinor') AS INTEGER)<=0
+       OR json_extract(line.value,'$.sourceComponent') NOT IN ('project','association','vertical','horizontal')
+       OR json_extract(line.value,'$.destination') NOT IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')
+       OR json_extract(line.value,'$.disposition') NOT IN ('retained','reward','budget_surplus','held')
+       OR (json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer','horizontal_merchant')
+           AND json_extract(line.value,'$.recipientId') IN (o.merchant_id,o.customer_user_id))
+       OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.recipientId')=o.merchant_id)
+       OR (json_extract(line.value,'$.sourceComponent')='project' AND json_extract(line.value,'$.destination')<>'project')
+       OR (json_extract(line.value,'$.sourceComponent')='association' AND json_extract(line.value,'$.destination') NOT IN ('association','budget_surplus'))
+       OR (json_extract(line.value,'$.sourceComponent')='vertical' AND json_extract(line.value,'$.destination') NOT IN ('vertical_merchant','vertical_customer','budget_surplus'))
+       OR (json_extract(line.value,'$.sourceComponent')='horizontal' AND json_extract(line.value,'$.destination') NOT IN ('horizontal_merchant','budget_surplus'))
+  )
  )
- OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
-     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines'))<>NEW.commission_total_minor
- OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
-     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-     WHERE json_extract(value,'$.sourceComponent')='project')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor')
- OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
-     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-     WHERE json_extract(value,'$.sourceComponent')='association')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor')
- OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
-     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-     WHERE json_extract(value,'$.sourceComponent')='vertical')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor')
- OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
-     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-     WHERE json_extract(value,'$.sourceComponent')='horizontal')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor')
- OR EXISTS (
-   SELECT 1 FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines') line
-   JOIN orders o ON o.id=NEW.order_id
-   WHERE json_type(line.value,'$.amountMinor') IS NOT 'integer'
-      OR CAST(json_extract(line.value,'$.amountMinor') AS INTEGER)<=0
-      OR json_extract(line.value,'$.sourceComponent') NOT IN ('project','association','vertical','horizontal')
-      OR json_extract(line.value,'$.destination') NOT IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')
-      OR json_extract(line.value,'$.disposition') NOT IN ('retained','reward','budget_surplus','held')
-      OR (json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer','horizontal_merchant')
-          AND json_extract(line.value,'$.recipientId') IN (o.merchant_id,o.customer_user_id))
-      OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.recipientId')=o.merchant_id)
-      OR (json_extract(line.value,'$.sourceComponent')='project' AND json_extract(line.value,'$.destination')<>'project')
-      OR (json_extract(line.value,'$.sourceComponent')='association' AND json_extract(line.value,'$.destination') NOT IN ('association','budget_surplus'))
-      OR (json_extract(line.value,'$.sourceComponent')='vertical' AND json_extract(line.value,'$.destination') NOT IN ('vertical_merchant','vertical_customer','budget_surplus'))
-      OR (json_extract(line.value,'$.sourceComponent')='horizontal' AND json_extract(line.value,'$.destination') NOT IN ('horizontal_merchant','budget_surplus'))
- )
- )
+)
 BEGIN
  SELECT RAISE(ABORT,'pending vault requires a complete conserved V2 destination plan for new-policy orders');
 END;
