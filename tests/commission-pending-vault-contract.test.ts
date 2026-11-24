@@ -1,0 +1,60 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
+const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
+const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
+const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
+
+test("new order placement persists a v5 snapshot regardless of the commission posting gate", () => {
+  expect(placement).toContain("const commissionSnapshotRequired = 1");
+  expect(placement).toContain("calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity)");
+  expect(placement).not.toContain("isCommissionLaunchEnabled");
+  expect(placement).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+});
+
+test("closed-gate fulfillment stores a policy-review vault record in the same batch as fulfillment", () => {
+  const start = fulfillment.indexOf("const mustHoldCommission");
+  const end = fulfillment.indexOf("const allocationId = uuid()", start);
+  const branch = fulfillment.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(branch).toContain("buildPendingCommissionVaultInsert");
+  expect(branch).toContain("buildOrderVaultFulfillmentTransition");
+  expect(branch).toContain("buildVaultFulfillmentGuard");
+  expect(branch).toContain("await db.batch(statements as never)");
+  expect(branch).toContain("destinationPolicy:{status:\"unresolved\"");
+  expect(branch).not.toContain("buildCommissionAllocationInsertPlan");
+  expect(branch).not.toContain("buildCommissionComponentAccrualStatements");
+  expect(branch).not.toContain("commission_allocations");
+});
+
+test("vault retries verify canonical payload and snapshot digests instead of rebuilding the entitlement", () => {
+  expect(fulfillment).toContain("await digestHex(heldVault.payload_json)===heldVault.payload_sha256");
+  expect(fulfillment).toContain("await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256");
+  expect(fulfillment).toContain("event_type='commission_vault_held'");
+  expect(fulfillment).toContain("stockout_route_vault_fulfilled_evidence");
+});
+
+test("database requires a matching immutable snapshot or pending vault as fulfillment anchor", () => {
+  expect(migration).toContain("CREATE TABLE commission_pending_vault");
+  expect(migration).toContain("state TEXT NOT NULL DEFAULT 'policy_review' CHECK(state='policy_review')");
+  expect(migration).toContain("trg_commission_pending_vault_insert_guard");
+  expect(migration).toContain("trg_commission_pending_vault_no_update");
+  expect(migration).toContain("trg_commission_pending_vault_no_delete");
+  expect(migration).toContain("DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot");
+  expect(migration).toContain("OR EXISTS(SELECT 1 FROM commission_pending_vault v");
+  expect(migration).toContain("DROP TRIGGER trg_stockout_route_chain_session_update_guard");
+  expect(migration).toContain("stockout_route_vault_fulfilled_evidence");
+});
+
+test("vault writers require accepted order identity and verify terminal no-posting state", () => {
+  expect(vaultWriter).toContain("status='accepted'");
+  expect(vaultWriter).toContain("commission_snapshot_required=1");
+  expect(transitionWriter).toContain("status='accepted'");
+  expect(transitionWriter).toContain("commission_pending_vault");
+  expect(terminalGuard).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations");
+  expect(terminalGuard).toContain("event_type,note,actor_user_id");
+});
