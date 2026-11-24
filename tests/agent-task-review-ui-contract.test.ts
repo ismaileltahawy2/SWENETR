@@ -67,11 +67,12 @@ describe("read-only quarantined task review UI contract", () => {
     expect(end).toBeGreaterThan(start);
     const panel=routeSource.slice(start,end);
     expect(panel).toContain("للقراءة فقط");
+    expect(panel).toContain("لا يتوفر من هذه الشاشة أي إجراء");
     expect(panel).not.toContain("<button");
-    expect(panel).not.toContain("اعتماد");
-    expect(panel).not.toContain("رفض");
-    expect(panel).not.toContain("إعادة تشغيل");
-    expect(panel).not.toContain("إلغاء المهمة");
+    expect(panel).not.toContain("onClick=");
+    expect(panel).not.toContain("resolveAgentTaskReview");
+    expect(panel).not.toContain("dispatchAgentTask");
+    expect(panel).not.toContain("requestAgentMissionCancellation");
   });
 
   test("detail API derives reviewer identity from the server session", () => {

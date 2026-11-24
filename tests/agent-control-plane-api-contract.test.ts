@@ -84,11 +84,15 @@ describe("agent control-plane API boundary", () => {
     expect(retryStart).toBeGreaterThan(listStart);
     expect(listHandler).toContain("await requireConfiguredOwner()");
     expect(listHandler).toContain("WHERE status='pending'");
+    expect(listHandler).not.toContain("credential_reference");
     expect(retryHandler).toContain("requireSameOriginRequest()");
     expect(retryHandler).toContain("await requireConfiguredOwner()");
+    expect(retryHandler).toContain("WHERE verifier_id=? AND verifier_version=? AND credential_version=? AND status='pending'");
+    expect(retryHandler).not.toContain("credentialReference: data.");
     expect(retryHandler).toContain("new D1AgentVerifierSecretEnvelopeDeleter(db)");
     expect(retryHandler).toContain("retryVerifierSecretCleanup(");
     expect(page).toContain("verifierQuarantine.map");
+    expect(page).not.toContain("credential_reference");
     expect(page).toContain("إعادة محاولة الحذف");
   });
 
@@ -168,13 +172,17 @@ describe("agent control-plane API boundary", () => {
   });
 
   test("keeps credentials out of the owner overview and UI", () => {
+    const overviewStart = api.indexOf("export const getAgentControlPlaneOverview");
+    const overviewEnd = api.indexOf("\n/**", overviewStart + 1);
+    const overview = api.slice(overviewStart, overviewEnd);
+    expect(overviewStart).toBeGreaterThanOrEqual(0);
     expect(api).toContain("Never returns credential references or secret material");
-    expect(api).not.toContain("credential_reference");
-    expect(api).not.toContain("bearer_token");
-    expect(api).not.toContain("private_key");
-    expect(api).toContain("workloads: workloads.results ?? []");
-    expect(api).toContain("w.credential_version,w.status");
-    expect(api).not.toContain("credential_reference");
+    expect(overview).not.toContain("credential_reference");
+    expect(overview).not.toContain("bearer_token");
+    expect(overview).not.toContain("private_key");
+    expect(overview).toContain("workloads: workloads.results ?? []");
+    expect(overview).toContain("w.credential_version,w.status");
+    expect(overview).not.toContain("credential_reference");
     expect(page).toContain("getAgentControlPlaneOverview");
     expect(page).toContain("createAgentDraft");
     expect(page).toContain("createCapabilityDraft");

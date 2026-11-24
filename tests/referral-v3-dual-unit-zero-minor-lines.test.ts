@@ -81,6 +81,7 @@ test("V3 persistence payload preserves a TAHAWY-only mechanism line when the oth
   });
 
   const payload = await buildReferralV3SettlementPersistencePayload({
+    preparedByUserId: "owner-1",
     settlementId: "referral-v3-settlement:allocation-dual-unit",
     enrollmentId: "referral-v3-enrollment:allocation-dual-unit",
     evidenceSnapshotId: "referral-v3-evidence:allocation-dual-unit",

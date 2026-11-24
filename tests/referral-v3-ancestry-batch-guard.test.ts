@@ -333,6 +333,7 @@ test("batch ancestry guard accepts unverified evidence without asserting that th
       ruleVersions: [],
       edgeFactsRootToLeaf: [],
     };
+    sqlite.query("DELETE FROM referral_tree_edges WHERE id='customer-edge-1'").run();
     const customer = makePath({ orderId: "order-a", subjectId: "customer-leaf", role: "customer" });
     const statement = buildReferralV3RoleAncestryBatchGuard(adapter, {
       orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",

@@ -1,4 +1,4 @@
-> **Current controlling commission policy — 2026-11-21:** The former 1% gross-sale rate is replaced by 2.5% for qualifying transactions after explicit SWENETR launch. The existing 50/20/20/10 component-split implementation and snapshots are preserved unchanged; this rate-only correction does not resolve the separate referral-pool conflict recorded in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md`, and its fail-closed gate remains intact. No qualifying sales/completed transactions have occurred and no commission has been collected; therefore no historical restatement, correction entry, reserve, receivable, buyer price difference, or project charge is due or authorized. Preserve the architecture and historical evidence; this is a rate-only policy replacement. The buyer-pays-separate-commission choice applies only after launch and must not create a pre-launch charge. Historical 1% entries below remain historical evidence, not active instructions.
+> **Current controlling commission policy — amended 2026-11-24:** Total commission is 2.50% of gross sale value, shared equally: 1.25% charged to the seller and 1.25% charged to the buyer. Neither party bears the other's share. The merchant-listed gross remains unchanged; seller and buyer commission amounts must be separately snapshotted, with buyer payable = gross + 1.25% buyer share and seller net = gross minus 1.25% seller share. This supersedes the prior buyer-pays-full-2.5% rule. The existing 50/20/20/10 component allocation and separate referral-pool conflict remain unchanged pending their own reconciliation; do not infer that payer allocation changes the commission destination split. No pre-launch fee collection, payout, reserve release, or live settlement is authorized. Historical 1% and buyer-pays-full-fee entries remain historical evidence, not active instructions.
 
 ## 2026-11-20 — Merchant order command input validation
 
@@ -7639,7 +7639,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 ## 2026-11-21 — Merchant status-command replay CI acceptance
 
 - [x] Exact code/test/documentation head `1d7d4047261d69d164411e20e54864d69e2e6178`: `ci/circleci: verify = success`.
-- [x] The branch verify job runs the complete Bun suite (`bun run test`), local Wrangler D1 migration smoke suite (`bun run test:d1:local`), typecheck, lint, UI/adaptation contracts, Worker build, server transport checks, currency precision runtime checks, HTTP-RPC security checks, and production bundle build.
+- [x] The branch verify job runs the CircleCI smarter-testing suite (`circleci testsuite run "ci tests"`). Its discovery command enumerates top-level `tests/*.test.ts` files, but smarter testing may select an impacted subset; this step is not equivalent to an unconditional full `bun run test`. The job also runs local Wrangler D1 migration smoke, interrupted-migration rollback, backup/restore rehearsals, typecheck, lint, UI/adaptation contracts, Worker build, server transport, currency precision runtime, HTTP-RPC security, and production bundle checks.
 - [x] Focused mocked-helper tests include matching actor replay, mismatched actor rejection, first-attempt transition, and competing same-actor request committed during a failed batch.
 - **Status:** CI VERIFIED for exact head. The concurrency race is tested at helper/mock level; hosted D1 isolation remains a separate unverified acceptance gate. No production Worker/D1 state, order, stock, commission ledger, reserve, or wallet was changed.
 - **CircleCI job:** https://app.circleci.com/workflow/b63bd3f5-28c8-49c5-87b2-ab2123063318/job/46f22bb7-120f-4ae7-bbbf-0b705aff7b61
@@ -7989,3 +7989,72 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Confirmed the exact branch name appears in the Worker diagnostic `case "$CIRCLE_BRANCH"` allowlist. Therefore this run selects `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:currency-precision-runtime`, and `bun run test:http-rpc-security` rather than the diagnostic skip branch. The CircleCI artifact JSON was not independently downloaded/inspected; the conclusion is based on the committed branch selector and successful complete verify job.
 - [x] Current compare against `fix/commission-reserve-terminal-states`: **11 commits ahead / 0 behind**, with exactly the seven intended PR #83 paths in the net diff.
 - **Disposition:** candidate's configured CI verification is green after the branch-selector correction. This remains isolated local Worker/D1 verification; Hosted/production D1 is not tested. No merge, PR retarget, deployment, or publication.
+
+## 2026-11-22 — PR #97 verification repair and stockout migration test guard
+
+- [x] PR #97 remains Draft and unmerged. The branch is based on `fix/commission-reserve-terminal-states`; no merge, rebase, reset, force-push, deployment, or production data operation was performed.
+- [x] Latest source/test head before this register update: `606785f81b7911bbb11074d67da59dd0b0bb71d7`. It adds a fail-fast check in `tests/stockout-referral-routes-migration.test.ts` for the required stockout route, order-intent, fulfilled-evidence, and (when migration cutoff >= 0136) chain session/hop/event tables.
+- [x] CircleCI `ci/circleci: verify` succeeded on that exact code/test head: https://app.circleci.com/workflow/8d1a2a0f-58a3-43f0-849e-654812f8ad15/job/d075df63-922f-45f8-b482-82847752e846. The configured workflow includes UI/adaptation checks, lint, typecheck, automated tests, local D1 migration/rollback/backup-restore rehearsals, Cloudflare Worker build, server transport, currency precision runtime, HTTP/RPC security, and production bundle build.
+- [x] PR #97's CircleCI Worker diagnostic allowlist entry was explicitly approved by the owner and is present in `.circleci/config.yml`; the exact prior head `bfa50ee499d87f9699c2cfb3a744c9dd7a700115` also had successful CircleCI verification.
+- [x] Termux `check:adapted` passed on ops mirror `c521630b8ce59ff1183b3f8368aecbbe067df883` (#125); typecheck passed on ops mirror `46c8c17a01bede67524ab0e58ddac7a0dea89d1a` (#131); lint passed on ops mirror `49f6ffc000e8ec00bb039daf4d95f86e7c38052d` (#132). These are not exact-PR-head Termux results.
+- [!] Full Termux unit run #123 on ops mirror `c521630b8ce59ff1183b3f8368aecbbe067df883` reported 1,453 pass / 295 fail. The ops snapshot is divergent from the PR tree; do not attribute these failures to PR #97 or treat them as its test result.
+- [!] Issue #82's old test branch `test/populated-stockout-rebuild-20261121` at `3b5a6cdaceff8fb265bfec4b10faf3e1243d9136` is 65 commits ahead / 9,314 behind the current base. It contains only four migration files and an import of a nonexistent `tests/helpers/apply-test-migration`. Its green status is not evidence for the current base. The current base has the full migration chain and the helper; PR #97 adds the fail-fast table guard. Issue #82 remains open because the exact CircleCI job's test-discovery log is not available through the connected GitHub interface.
+- **Financial/safety boundary:** no commission policy, allocation, payout, reserve release, production migration, production data, deployment, or public release changed. All financial activation remains separately gated.
+- **Disposition:** PR #97's latest code/test head is CircleCI-verified. PR #97 remains Draft and unmerged; issue #82 remains open pending exact test-discovery evidence.
+
+## 2026-11-22 — authoritative-base Termux verification and isolated repair
+
+Target branch: `fix/commission-reserve-terminal-states` at exact base commit `8cec51e4e1f85798f379297f9d8a4ebe6b1414d0`.
+
+- [x] `typecheck` was run by Termux runner task #138 and failed at `src/lib/api/tahawy.functions.ts:145` with TS1002 (unterminated SQL string). The syntax-only correction is isolated in PR #140 at `b6bebfbd0c2124b8e08235a918f424b1caef2244`; exact-head CircleCI verify is green. PR #97's source/test checkpoint also contains the same correction.
+- [x] `lint` was run by task #139 and reported 20 diagnostics across agent runtime/credential files, the same malformed SQL literal, order-referral availability loader, account route, and test files. PR #97 contains targeted fail-closed lint corrections; its current exact head remains unverified because CircleCI status is failure and logs are inaccessible.
+- [x] `check:adapted` was run by task #137 and reported nine contracts. Review of PR #97's checker patch shows these were searched in the old compatibility facade after implementation was extracted into domain modules; PR #97 updates the checker to inspect the domain modules. Treat the base failures as checker/architecture-location mismatches until the updated exact-head check is green, not as proof that all nine runtime behaviors are absent.
+- [x] Full `bun run test` was run by task #136: 1,440 pass / 279 fail / 3 errors, 1,719 tests across 195 files, 404.36 seconds. Failures include stale fixtures/assertions in registration UUID parameters, null/undefined no-route results, stockout episode setup, reserve-reclassification ordering/caps, legacy migration cutoffs, FX snapshot seeding, and migration-prefix inventory. Three currency conversion database tests exceeded Bun's 5-second per-test timeout on Termux. Targeted deterministic fixture corrections have been committed to PR #97; a complete post-fix full-suite run has not yet been performed.
+- [ ] Re-run full unit suite on the PR #97 exact head after all targeted test corrections. Do not infer full-suite success from CircleCI smarter-testing alone.
+- [ ] Obtain a green CircleCI status on the exact current PR #97 head. The latest pre-test-update documentation-only head `6a712872e763d767d03e3cd82b7c4ef1ee8a0773` reported failure with inaccessible logs. The next commit includes a focused registration UUID-binding assertion so smarter testing selects a relevant test instead of a docs-only change.
+
+Safety: these checks and test-fixture corrections do not change production data, commission policy, ledger balances, reserves, payout states, deployments, or public availability. PR #97 and PR #140 remain Draft/unmerged.
+
+
+## 2026-11-23 — focused Termux security verification and CI status
+
+- [x] Exact tested source/test head: `9ca79b327ffdd64938aee41507789d6042863963`.
+- [x] Owner-run Termux command `bun test tests/commerce-security.test.ts` completed on Bun 1.4.5: **57 passed / 0 failed / 587 assertions / 96 ms**. This verifies this file only; it is not a full-suite result.
+- [!] GitHub Actions run #4020 on the exact head failed immediately. The failed job exposed no steps and no downloadable logs. Re-running the failed job produced the same immediate failure on attempt 2; the rerun is not a test result.
+- [!] CircleCI `ci/circleci: verify` reports failure on the same exact head. Its status identifies CircleCI job `b681304f-7eaa-401b-aabd-f4ee792434df`; the connected interfaces cannot read the failure report because the CircleCI page requires sign-in. The root cause is unknown and is not attributed to the passing Termux test.
+- [ ] Obtain the CircleCI failure report for job `b681304f-7eaa-401b-aabd-f4ee792434df` using an authenticated CircleCI CLI session, then fix only the evidenced failing step. Do not rerun the full Termux suite until the failure is classified.
+- **Disposition:** focused commerce-security verification is green on the exact head; repository CI is not green. PR #97 remains Draft/open/unmerged. No production migration, payout, reserve release, deployment, or public release is authorized.
+
+
+## 2026-11-23 — TAHAWY and referral V3 append-only evidence hardening
+
+- [x] Added migrations `0271`–`0273` and `0275` to reject SQLite `INSERT OR REPLACE` collisions against Association TAHAWY reward/accrual evidence, TAHAWY aggregation claims and referral-tree entitlements, Referral V3 TAHAWY holds/settlement evidence, and TAHAWY compensation cases/approvals/events/return legs.
+- [x] Added migration `0274` to permit a positive TAHAWY Association claim with a canonical zero minor-unit source only when no matching live-currency Association reward exists for that allocation/order/beneficiary. The API source loader now uses an exact-product/currency LEFT JOIN and rejects conflicting counterpart rows. This does not issue SWENETR or settle live currency.
+- [x] Added migration `0276` to protect immutable Referral V3 enrollment, evidence snapshot, settlement, pool-transfer, and settlement-line ledgers from `INSERT OR REPLACE`; added a SQLite behavior test for the five ledgers.
+- [x] Updated Termux runner task #167 to target exact head `ecf6997fbf0e014d755bf20be7d264a192191972` and six focused test files.
+- [!] CircleCI `ci/circleci: verify` reports failure on `ecf6997fbf0e014d755bf20be7d264a192191972`; failure report is not accessible through the connected interface. GitHub Actions run `45117104830` also failed immediately; the job exposed no steps and its log download returned no artifact. Root cause is unknown; do not attribute it to the new migration/test until a failure report is available.
+- [ ] Obtain targeted Termux runner result for issue #167. No runner comment/result has been posted as of this checkpoint.
+- [ ] Classify the exact CI failure before changing source or rerunning the full suite. Do not weaken ledger guards or financial invariants to force green status.
+- **Disposition:** PR #97 remains Draft/open/unmerged. No production deployment, public release, payout, reserve release, or live-currency settlement is authorized.
+
+
+## 2026-11-23 — Adaptation contract: immutable merchant gross and buyer-paid fee snapshot
+
+- [x] Made merchant unit gross and order gross explicit outputs of calculateMerchantListedOrderPrice; compatibility aliases remain, and the helper does not include commission.
+- [x] Updated placeOrder to bind original merchant unit gross and gross order total directly to orders.unit_price_minor and orders.total_minor; commission_basis_minor remains equal to merchant gross.
+- [x] Buyer-paid 250bp fee is calculated at order placement and persisted separately in commission_total_minor, buyer_commission_minor, and buyer_payable_total_minor; seller commission remains zero. Retry/retrieval paths read the stored snapshot and do not recalculate it.
+- [x] Added migration 0277_immutable_order_merchant_gross_snapshot.sql: validates snapshot-required order gross arithmetic on insert, blocks changes to unit gross, quantity, gross total, commission basis and currency throughout the order lifecycle, and rejects INSERT OR REPLACE collisions on order ID/idempotency key.
+- [x] Added tests/order-merchant-gross-snapshot.test.ts for exact gross/fee persistence, retrieval projection, gross immutability, invalid gross rejection, allowed status transitions, and replacement collision protection.
+- [x] Extended scripts/check-adaptation.mjs to enforce explicit gross binding, database immutability, replacement protection, and stored snapshot retrieval.
+- [x] SQLite trigger smoke check executed against the migration SQL: valid insert succeeded; gross/currency mutations and replacement collisions were rejected; status transition remained allowed.
+- [ ] Bun test files and bun run check:adapted have not yet been executed on the Termux runner. Issue #167 updated to the exact latest commit for targeted verification.
+- **Disposition:** no commission amount is added to merchant gross; no live payment or payout is enabled; PR #97 remains Draft/open/unmerged.
+
+
+## 2026-11-24 — Commission payer split correction (owner decision)
+
+- [x] Owner corrected the payer rule: the 2.50% gross-sale commission is shared equally between both transaction parties — seller 1.25% and buyer 1.25%.
+- [x] This supersedes the former buyer-pays-full-2.50% rule. Do not charge 2.50% to either party.
+- [ ] Update the pricing calculator, order-time immutable snapshot schema/validation, order placement/retry/retrieval projections, buyer checkout presentation, seller order/net presentation, commission allocation inputs, and focused tests so both 125bp shares are explicit and conserved.
+- [ ] Review all downstream ledger/settlement and cancellation/reversal paths before enabling collection; distinguish payer split (seller/buyer) from destination allocation (project/referral/transaction referral/Association).
+- **Verification status:** policy documented; implementation is not yet updated or runtime-verified. Existing `buyer-paid-commission` v4 snapshot currently encodes buyer=250bp and seller=0 and must be treated as incompatible with the newly approved policy for new orders. Do not rewrite historical order snapshots. No launch, collection, payout, reserve release, or deployment authorized.

@@ -80,6 +80,12 @@ const commerceApi = DOMAIN_API_FILES
   .join("\n");
 const requestSecurity = read("src/lib/server/request-security.server.ts");
 const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
+const orderCancellation = read("src/lib/api/order-cancellation.functions.ts");
+const allocationInsertPlan = read("src/lib/commerce/commission-allocation-insert-plan.ts");
+const fulfillmentAtomicPlan = read("src/lib/commerce/order-fulfillment-atomic-statement-plan.ts");
+const fulfillmentTransitionWriter = read("src/lib/commerce/order-fulfillment-transition-writer.ts");
+const routeFulfilledEvidenceWriter = read("src/lib/commerce/route-fulfilled-evidence-writer.ts");
+const terminalFulfillmentGuardWriter = read("src/lib/commerce/terminal-fulfillment-guard-writer.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
 const publicMerchantEnd = commerceApi.indexOf("export const ", publicMerchantStart + 1);
@@ -145,9 +151,11 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 // the buyer pays the full 2.50% fee as a separate immutable snapshot.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
-    !orderHandler.includes('if (product.currency !== "EGP")') ||
+    !orderHandler.includes('if (commissionLaunchEnabled && product.currency !== "EGP")') ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
-    !orderHandler.includes("AND o.commission_snapshot_required=1 AND o.buyer_payable_total_minor IS NOT NULL") ||
+    !orderHandler.includes("o.commission_snapshot_required=?") ||
+    !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
+    !orderHandler.includes("commissionSnapshotRequired") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
@@ -227,7 +235,7 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number; buyer_payable_total_minor: number; commission_policy_version: string } | null;") ||
+    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;") ||
     !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
@@ -295,6 +303,39 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
     !workerRpcSecurity.includes("restoredLegacyGuardState") ||
     !workerRpcSecurity.includes("legacyFixtureState.includes(\"fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10\")")) {
   failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
+}
+
+const merchantGrossSnapshotMigration = read("migrations/0277_immutable_order_merchant_gross_snapshot.sql");
+const merchantGrossSnapshotTests = read("tests/order-merchant-gross-snapshot.test.ts");
+const merchantListedPricing = read("src/lib/commerce/merchant-listed-price.ts");
+if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor") ||
+    !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
+    !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
+    !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
+    !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
+    !merchantListedPricing.includes("merchantGrossTotalMinor") ||
+    !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||
+    !merchantGrossSnapshotMigration.includes("NEW.total_minor IS NOT OLD.total_minor") ||
+    !merchantGrossSnapshotMigration.includes("NEW.unit_price_minor IS NOT OLD.unit_price_minor") ||
+    !merchantGrossSnapshotMigration.includes("NEW.commission_basis_minor IS NOT OLD.commission_basis_minor") ||
+    !merchantGrossSnapshotTests.includes("stores merchant gross and buyer-paid 250bp commission as separate order-time facts") ||
+    !merchantGrossSnapshotTests.includes("rejects mutation of every merchant gross and currency snapshot field")) {
+  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the buyer-paid 250bp fee separate, and enforce gross immutability through the database lifecycle");
+}
+
+const customerOrderSnapshots = read("src/lib/api/customer-orders.functions.ts");
+if (!customerOrderSnapshots.includes("CAST(o.total_minor AS TEXT) AS total_minor") ||
+    !customerOrderSnapshots.includes("o.buyer_commission_minor") ||
+    !customerOrderSnapshots.includes("o.buyer_payable_total_minor") ||
+    !customerOrderSnapshots.includes("buyer_commission_minor: order.buyer_commission_minor") ||
+    !customerOrderSnapshots.includes("buyer_payable_total_minor: order.buyer_payable_total_minor") ||
+    !merchantDashboardHandler.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text")) {
+  failures.push("Customer and merchant order retrieval must return the stored merchant gross and buyer-paid commission snapshot without recalculating either value");
+}
+if (!merchantGrossSnapshotMigration.includes("trg_orders_no_replace_order_identity") ||
+    !merchantGrossSnapshotTests.includes("rejects INSERT OR REPLACE collisions on order identity and idempotency key")) {
+  failures.push("Order identity collisions must not replace the original merchant gross snapshot");
 }
 
 const buyerCommissionAllocationGuard = read("migrations/0154_commission_allocation_order_snapshot_guard.sql");
@@ -374,7 +415,7 @@ if (!singleRestatementHandler.includes('createServerFn({ method: "GET" })') ||
 }
 
 const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
-const batchRestatementEnd = commerceApi.indexOf("/**\n * Owner-only view of Budget Surplus", batchRestatementStart + 1);
+const batchRestatementEnd = commerceApi.indexOf("export const ", batchRestatementStart + 1);
 const batchRestatementHandler = batchRestatementStart >= 0
   ? commerceApi.slice(batchRestatementStart, batchRestatementEnd > batchRestatementStart ? batchRestatementEnd : undefined)
   : "";
@@ -526,18 +567,23 @@ const statusHandler = statusStart >= 0
   ? commerceApi.slice(statusStart, statusEnd > statusStart ? statusEnd : undefined)
   : "";
 if (!statusHandler.includes("merchant_id=?") ||
-    !statusHandler.includes("status IN ('pending','accepted')") ||
-    !statusHandler.includes("stock=stock+(SELECT quantity FROM orders") ||
-    !statusHandler.includes("WHERE changes()=1")) {
+    !fulfillmentTransitionWriter.includes("status='accepted'") ||
+    !statusHandler.includes("cancelMerchantOrderAtomically") ||
+    !orderCancellation.includes("status IN ('pending','accepted')") ||
+    !orderCancellation.includes("stock=stock+(SELECT quantity FROM orders") ||
+    !orderCancellation.includes("WHERE changes()=1") ||
+    !orderCancellation.includes("results[0]?.meta?.changes")) {
   failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
 }
 
-const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
-const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
-if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
+const fulfillmentTransition = fulfillmentTransitionWriter;
+const allocationInsert = allocationInsertPlan;
+if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
+    !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!statusHandler.includes("const fulfillmentTransitionResultIndex = 1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length;") ||
+if (!fulfillmentAtomicPlan.includes("const fulfillmentTransitionResultIndex =") ||
+    !fulfillmentAtomicPlan.includes("1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length") ||
     !statusHandler.includes("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1;") ||
     !statusHandler.includes("results[actualFulfillmentTransitionResultIndex]?.meta?.changes")) {
   failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
@@ -548,14 +594,18 @@ const fulfilledEvidenceTrigger = routeEvidenceMigration.slice(
   routeEvidenceMigration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_valid_insert"),
   routeEvidenceMigration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_immutable"),
 );
-if (!statusHandler.includes("INSERT INTO stockout_route_fulfilled_evidence") ||
+if (!routeFulfilledEvidenceWriter.includes("INSERT INTO stockout_route_fulfilled_evidence") ||
+    !routeFulfilledEvidenceWriter.includes("o.status='fulfilled'") ||
+    !routeFulfilledEvidenceWriter.includes("o.merchant_id=i.receiving_merchant_id") ||
+    !routeFulfilledEvidenceWriter.includes("o.product_id=i.receiving_product_id") ||
+    !routeFulfilledEvidenceWriter.includes("a.id=? AND a.order_id=o.id") ||
     !fulfilledEvidenceTrigger.includes("c.verification_status = 'verified'") ||
     !fulfilledEvidenceTrigger.includes("a.id = NEW.allocation_id") ||
     !fulfilledEvidenceTrigger.includes("o.merchant_id = i.receiving_merchant_id") ||
     !fulfilledEvidenceTrigger.includes("o.product_id = i.receiving_product_id") ||
-    !statusHandler.includes("stockout_route_fulfilled_evidence fe") ||
-    !statusHandler.includes("fe.allocation_id=a.id") ||
-    !statusHandler.includes("fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id)")) {
+    !fulfillmentAtomicPlan.includes("buildRouteFulfilledEvidenceStatement") ||
+    !terminalFulfillmentGuardWriter.includes("fe.allocation_id=a.id") ||
+    !terminalFulfillmentGuardWriter.includes("fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id)")) {
   failures.push("Routed order fulfillment must persist verified evidence for the exact route intent, receiving merchant/product, and commission allocation, or roll back");
 }
 const acceptedMerchantOrderGuard = /WHERE EXISTS\s*\(\s*SELECT 1 FROM orders WHERE id=\?\s+AND merchant_id=\?\s+AND status='accepted'/i.test(allocationInsert);
@@ -576,8 +626,8 @@ const registrationStatements = registrationStatementListStart >= 0 && registrati
   : "";
 if (!registrationStatements.includes('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)') ||
     !registrationStatements.includes('INSERT INTO sessions (id,user_id,expires_at)') ||
-    !registrationStatements.includes('.bind(id,data.fullName,email,hash,salt,data.role)') ||
-    !registrationStatements.includes('.bind(token,id)') ||
+    !/\.bind\(\s*id\s*,\s*data\.fullName\s*,\s*email\s*,\s*hash\s*,\s*salt\s*,\s*data\.role\s*\)/.test(registrationStatements) ||
+    !/\.bind\(\s*token\s*,\s*id\s*\)/.test(registrationStatements) ||
     !registerHandler.includes("await db.batch(statements)") ||
     registerHandler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)") < registrationBatchCall) {
   failures.push("Account creation and initial session must be assembled into one atomic D1 batch, with the session cookie issued only after the batch succeeds");

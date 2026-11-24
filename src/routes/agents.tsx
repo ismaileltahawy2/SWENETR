@@ -219,13 +219,19 @@ function AgentControlPlanePage() {
     }
   }
 
-  async function retryVerifierSecretCleanup(reference: string) {
+  async function retryVerifierSecretCleanup(item: VerifierQuarantine) {
+    const quarantineId = `${item.verifier_id}:${item.verifier_version}:${item.credential_version}`;
     if (!window.confirm("سيُعاد تنفيذ حذف السر المعزول. سيظل الاعتماد مبطلاً حتى لو فشلت إعادة المحاولة. هل تريد المتابعة؟")) return;
-    setBusyId(reference);
+    setBusyId(quarantineId);
     setActionMessage(null);
     try {
       const result = await retryAgentVerifierSecretQuarantineCleanup({
-        data: { credentialReference: reference, idempotencyKey: crypto.randomUUID() },
+        data: {
+          verifierId: item.verifier_id,
+          verifierVersion: item.verifier_version,
+          credentialVersion: Number(item.credential_version),
+          idempotencyKey: crypto.randomUUID(),
+        },
       });
       await refreshOverview();
       setActionMessage(result.status === "recovered" || result.status === "already_recovered"
@@ -546,19 +552,22 @@ function AgentControlPlanePage() {
             <table className="sw-data-table">
               <thead><tr><th>المُحقِّق</th><th>إصدار الاعتماد</th><th>سبب العزل</th><th>محاولات الحذف</th><th>آخر محاولة</th><th>الإجراء</th></tr></thead>
               <tbody>
-                {verifierQuarantine.map((item) => (
-                  <tr key={item.credential_reference}>
-                    <td>{String(item.verifier_id)} / {String(item.verifier_version)}</td>
-                    <td>{String(item.credential_version)}</td>
-                    <td>{String(item.reason_code)}</td>
-                    <td>{String(item.cleanup_attempts)}</td>
-                    <td>{new Date(Number(item.last_failure_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
-                    <td><button type="button" disabled={busyId === item.credential_reference}
-                      onClick={() => void retryVerifierSecretCleanup(item.credential_reference)}>
-                      {busyId === item.credential_reference ? "جارٍ التحقق..." : "إعادة محاولة الحذف"}
-                    </button></td>
-                  </tr>
-                ))}
+                {verifierQuarantine.map((item) => {
+                  const quarantineId = `${item.verifier_id}:${item.verifier_version}:${item.credential_version}`;
+                  return (
+                    <tr key={quarantineId}>
+                      <td>{String(item.verifier_id)} / {String(item.verifier_version)}</td>
+                      <td>{String(item.credential_version)}</td>
+                      <td>{String(item.reason_code)}</td>
+                      <td>{String(item.cleanup_attempts)}</td>
+                      <td>{new Date(Number(item.last_failure_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
+                      <td><button type="button" disabled={busyId === quarantineId}
+                        onClick={() => void retryVerifierSecretCleanup(item)}>
+                        {busyId === quarantineId ? "جارٍ التحقق..." : "إعادة محاولة الحذف"}
+                      </button></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -723,6 +732,39 @@ function AgentControlPlanePage() {
                         <td>
                           {capability.status === "draft" && <button type="button" disabled={busyId === String(capability.capability_id)} onClick={() => void updateCapability(String(capability.capability_id), "active")}>تفعيل</button>}
                           {capability.status !== "deprecated" && <button type="button" disabled={busyId === String(capability.capability_id)} onClick={() => void updateCapability(String(capability.capability_id), "deprecated")}>إيقاف القدرة</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="sw-dashboard-state">
+            <h2>تفويضات قدرات الوكلاء</h2>
+            <p>سجل آخر 100 تفويض للقدرات. لا تعرض هذه القائمة أي رموز أو مراجع أسرار؛ ويمكن إلغاء التفويض النشط مع تسجيل حدث التدقيق.</p>
+            {overview.recentGrants.length === 0 ? (
+              <p>لا توجد تفويضات قدرات مسجلة.</p>
+            ) : (
+              <div className="sw-table-wrap">
+                <table className="sw-data-table">
+                  <thead><tr><th>الوكيل</th><th>القدرة</th><th>النطاق</th><th>العملية</th><th>السياسة</th><th>الحالة</th><th>الانتهاء</th><th>الإجراء</th></tr></thead>
+                  <tbody>
+                    {overview.recentGrants.map((grant) => (
+                      <tr key={String(grant.grant_id)}>
+                        <td>{String(grant.agent_key)}</td>
+                        <td>{String(grant.capability_key)}</td>
+                        <td>{String(grant.tenant_id)} — {String(grant.resource_type)}:{String(grant.resource_id)}</td>
+                        <td>{String(grant.operation)}</td>
+                        <td>{String(grant.policy_version)}</td>
+                        <td>{String(grant.status)}</td>
+                        <td>{new Date(Number(grant.expires_at_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
+                        <td>
+                          {grant.status === "active" && (
+                            <button type="button" disabled={busyId === String(grant.grant_id)}
+                              onClick={() => void revokeGrant(String(grant.grant_id))}>إلغاء التفويض</button>
+                          )}
                         </td>
                       </tr>
                     ))}

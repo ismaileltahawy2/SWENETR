@@ -522,6 +522,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
+  const logoutId = findRpcId("logoutAccount");
   const getAccountId = findRpcId("getAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const requestTahawyCompensationId = findRpcId("requestMyTahawyAggregationCompensation");
@@ -940,6 +941,56 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!registrationState.includes("account-session-ok")) throw new Error("Registration cookie does not match the persisted account/session: " + registrationState);
   console.log("[http-rpc-security] registration created account+session atomically and issued the matching cookie.");
 
+  const unknownRegistration = await postServerFunction(registerId, {
+    fullName: "Unknown Referral Rejection",
+    email: "rpc-register-invalid-referral@example.invalid",
+    password: "RPC-Test-Password-123!",
+    role: "customer",
+    referralCode: "SW-NOT-A-REAL-CODE",
+  });
+  if (unknownRegistration.response.status >= 500
+    || !(unknownRegistration.okValue?.t === 2 && unknownRegistration.okValue?.s === 3)
+    || !unknownRegistration.body.includes("كود الإحالة غير صحيح")) {
+    throw new Error("Registration did not reject an unknown referral code through the actual Worker handler: HTTP "
+      + unknownRegistration.response.status + " " + unknownRegistration.body.slice(0, 1000));
+  }
+  const unknownReferralState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-register-invalid-referral@example.invalid')||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users u ON u.id=e.child_user_id WHERE u.email='rpc-register-invalid-referral@example.invalid') AS state;"]);
+  if (!unknownReferralState.includes("0|0")) {
+    throw new Error("Unknown referral code left an account or ancestry edge behind: " + unknownReferralState);
+  }
+
+  const validRegistrationReferrerCodeOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'REFERRAL_CODE='||referral_code||'=END' FROM user_referral_codes WHERE user_id='rpc-merchant-a' AND status='active';"]);
+  const validRegistrationReferrerCode = validRegistrationReferrerCodeOutput.match(/REFERRAL_CODE=(SW[A-F0-9]{32})=END/)?.[1];
+  if (!validRegistrationReferrerCode) {
+    throw new Error("Could not read the seeded merchant's active opaque referral code: " + validRegistrationReferrerCodeOutput);
+  }
+  const referredRegistration = await postServerFunction(registerId, {
+    fullName: "RPC Referred Customer",
+    email: "rpc-register-referred@example.invalid",
+    password: "RPC-Test-Password-456!",
+    role: "customer",
+    referralCode: validRegistrationReferrerCode.toLowerCase(),
+  });
+  if (referredRegistration.response.status >= 500
+    || !(referredRegistration.okValue?.t === 2 && referredRegistration.okValue?.s === 2)) {
+    throw new Error("Registration with a real active referral code failed through Worker RPC: HTTP "
+      + referredRegistration.response.status + " " + referredRegistration.body.slice(0, 1000));
+  }
+  const referredRegistrationCookie = referredRegistration.response.headers.get("set-cookie") ?? "";
+  assertSessionCookieSecurity(referredRegistrationCookie, "Referred registration");
+  const referredRegistrationToken = referredRegistrationCookie.match(/swenetr_session=([^;]+)/)?.[1];
+  if (!referredRegistrationToken || !referredRegistrationCookie.includes("Max-Age=2592000")) {
+    throw new Error("Referred registration did not issue a persistent session cookie: " + referredRegistrationCookie);
+  }
+  const referredRegistrationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id='" + decodeURIComponent(referredRegistrationToken) + "')||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users child ON child.id=e.child_user_id JOIN users parent ON parent.id=e.parent_user_id JOIN user_referral_codes c ON c.user_id=parent.id WHERE child.email='rpc-register-referred@example.invalid' AND parent.id='rpc-merchant-a' AND e.status='verified' AND e.referral_code_snapshot=c.referral_code AND json_extract(e.verification_evidence,'$.method')='registration_code' AND json_extract(e.verification_evidence,'$.sessionId')='" + decodeURIComponent(referredRegistrationToken) + "' )||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users child ON child.id=e.child_user_id JOIN users parent ON parent.id=e.parent_user_id WHERE child.email='rpc-register-referred@example.invalid' AND parent.id='rpc-merchant-a' AND e.parent_role_at_creation='merchant' AND e.child_role_at_creation='customer') AS state;"]);
+  if (!referredRegistrationState.includes("1|1|1")) {
+    throw new Error("Referred registration did not atomically persist account/session and verified role-snapshotted ancestry: " + referredRegistrationState);
+  }
+  console.log("[http-rpc-security] Worker registration rejected an unknown code without partial writes and accepted a case-insensitive active code with verified ancestry.");
+
   const login = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword });
   if (login.response.status >= 500 || !(login.okValue?.t === 2 && login.okValue?.s === 2)) {
     throw new Error("Login RPC failed for the freshly registered account: HTTP " + login.response.status + " " + login.body.slice(0, 1000));
@@ -952,6 +1003,32 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const loginState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='" + decodeURIComponent(loginToken) + "') THEN 'login-session-ok' ELSE 'login-session-missing' END AS state;"]);
   if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
+
+  const unknownEmailSessionCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'SESSION_COUNT='||COUNT(*)||'=END' FROM sessions;"]).match(/SESSION_COUNT=([0-9]+)=END/)?.[1];
+  if (unknownEmailSessionCountBefore === undefined) {
+    throw new Error("Could not read the pre-login session count for unknown-email isolation.");
+  }
+  const unknownEmailLogin = await postServerFunction(loginId, {
+    email: "rpc-no-such-account@example.invalid",
+    password: "Definitely-Wrong-Password-123!",
+  });
+  if (unknownEmailLogin.response.status >= 500
+    || !(unknownEmailLogin.okValue?.t === 2 && unknownEmailLogin.okValue?.s === 3)
+    || !unknownEmailLogin.body.includes("بيانات الدخول غير صحيحة")) {
+    throw new Error("Login did not return the same controlled denial for an unknown email: HTTP "
+      + unknownEmailLogin.response.status + " " + unknownEmailLogin.body.slice(0, 900));
+  }
+  const unknownEmailState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-no-such-account@example.invalid')||'|'||(SELECT COUNT(*) FROM sessions)||'|'||(SELECT COUNT(*) FROM sessions WHERE user_id NOT IN (SELECT id FROM users)) AS state;"]);
+  const unknownEmailStateMatch = unknownEmailState.match(/([0-9]+)\|([0-9]+)\|([0-9]+)/);
+  if (!unknownEmailStateMatch || unknownEmailStateMatch[1] !== "0"
+    || unknownEmailStateMatch[2] !== unknownEmailSessionCountBefore
+    || unknownEmailStateMatch[3] !== "0") {
+    throw new Error("Unknown-email login created an account/session or changed session state: before="
+      + unknownEmailSessionCountBefore + " after=" + unknownEmailState);
+  }
+  console.log("[http-rpc-security] unknown-email login followed the controlled generic-denial path without account/session creation.");
 
   const rejectedPasswordLogin = await postServerFunction(loginId, {
     email: "rpc-register@example.invalid",
@@ -1049,6 +1126,29 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const missingIpSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=2 THEN 'two-sessions' ELSE 'wrong-session-count' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
   if (!missingIpSessionState.includes("two-sessions")) throw new Error("Missing-IP login unexpectedly created a session: " + missingIpSessionState);
   console.log("[http-rpc-security] login failed closed on an empty client-IP header without creating a session.");
+
+  // Logout must revoke the exact persisted session and clear the browser cookie.
+  // A subsequent account read using the old token must resolve as unauthenticated.
+  const logout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=" + loginToken });
+  if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
+    throw new Error("Logout RPC failed for the newly issued login session: HTTP " + logout.response.status + " " + logout.body.slice(0, 900));
+  }
+  const logoutCookie = logout.response.headers.get("set-cookie") ?? "";
+  assertSessionCookieSecurity(logoutCookie, "Logout");
+  if (!/Max-Age=0(?:;|$)/i.test(logoutCookie)) {
+    throw new Error("Logout did not clear the session cookie with Max-Age=0: " + logoutCookie);
+  }
+  const logoutPersistence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT CASE WHEN COUNT(*)=0 THEN 'session-revoked' ELSE 'session-still-active' END AS state FROM sessions WHERE id='" + decodeURIComponent(loginToken) + "';"]);
+  if (!logoutPersistence.includes("session-revoked")) {
+    throw new Error("Logout did not revoke the persisted login session: " + logoutPersistence);
+  }
+  const accountAfterLogout = await getServerFunction(getAccountId, { cookie: "swenetr_session=" + loginToken });
+  if (accountAfterLogout.response.status >= 500 || accountAfterLogout.okValue?.s !== 2
+    || accountAfterLogout.okValue?.v?.user !== null) {
+    throw new Error("Revoked session remained authenticated after logout: HTTP " + accountAfterLogout.response.status + " " + accountAfterLogout.body.slice(0, 900));
+  }
+  console.log("[http-rpc-security] logout cleared the secure cookie, revoked its D1 session, and made the old token unauthenticated.");
 
   const checkoutPayloads = [
     { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000001" },
@@ -2094,14 +2194,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] snapshotless legacy accepted order was quarantined from fulfillment without any financial or stock writes.");
 
-  const logoutId = findRpcId("logoutAccount");
-  const logout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
-  if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
-    throw new Error("Logout RPC failed: HTTP " + logout.response.status + " " + logout.body.slice(0, 800));
+  const legacyLogout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
+  if (legacyLogout.response.status >= 500 || !(legacyLogout.okValue?.t === 2 && legacyLogout.okValue?.s === 2)) {
+    throw new Error("Logout RPC failed: HTTP " + legacyLogout.response.status + " " + legacyLogout.body.slice(0, 800));
   }
-  assertSessionCookieSecurity(logout.response.headers.get("set-cookie"), "Logout");
-  if (!(logout.response.headers.get("set-cookie") ?? "").includes("Max-Age=0")) {
-    throw new Error("Logout RPC did not expire the session cookie: " + (logout.response.headers.get("set-cookie") ?? "missing Set-Cookie"));
+  assertSessionCookieSecurity(legacyLogout.response.headers.get("set-cookie"), "Logout");
+  if (!(legacyLogout.response.headers.get("set-cookie") ?? "").includes("Max-Age=0")) {
+    throw new Error("Logout RPC did not expire the session cookie: " + (legacyLogout.response.headers.get("set-cookie") ?? "missing Set-Cookie"));
   }
   const sessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=0 THEN 'missing' ELSE 'present' END AS state FROM sessions WHERE id='rpc-session-merchant-a-logout';"]);
   if (!sessionState.includes("missing")) throw new Error("Logout did not delete the persisted session: " + sessionState);

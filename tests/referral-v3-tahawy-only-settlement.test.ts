@@ -523,20 +523,59 @@ test("TAHAWY-only settlement preparer guard binds the canonical plan and existin
     db.exec(migration("0263_tahawy_only_settlement_preparer_audit.sql"));
 
     db.query(
-      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('valid','{\\"preparedByUserId\\":\\"owner-a\\"}','owner-a')",
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('valid','{\"preparedByUserId\":\"owner-a\"}','owner-a')",
     ).run();
     expect(() => db.query(
       "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('missing','{}',NULL)",
     ).run()).toThrow(/authenticated preparer/);
     expect(() => db.query(
-      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('mismatch','{\\"preparedByUserId\\":\\"other\\"}','owner-a')",
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('mismatch','{\"preparedByUserId\":\"other\"}','owner-a')",
     ).run()).toThrow(/authenticated preparer/);
     expect(() => db.query(
-      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('unknown','{\\"preparedByUserId\\":\\"ghost\\"}','ghost')",
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('unknown','{\"preparedByUserId\":\"ghost\"}','ghost')",
     ).run()).toThrow();
     expect(() => db.query(
       "UPDATE commission_referral_v3_tahawy_only_settlements SET prepared_by_user_id='other' WHERE id='valid'",
     ).run()).toThrow(/preparer identity is immutable/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("TAHAWY V3 holds and settlement evidence reject INSERT OR REPLACE collisions", () => {
+  const db = cashlessDb();
+  try {
+    db.exec(migration("0273_referral_v3_tahawy_evidence_no_replace_guards.sql"));
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_referral_v3_tahawy_holds
+      SELECT * FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'
+    `).run()).toThrow();
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_referral_v3_tahawy_hold_lines
+      SELECT * FROM commission_referral_v3_tahawy_hold_lines
+      WHERE id='referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical'
+    `).run()).toThrow();
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_referral_v3_tahawy_only_settlements
+      SELECT * FROM commission_referral_v3_tahawy_only_settlements
+      WHERE id='referral-v3-tahawy-only-settlement:allocation-a'
+    `).run()).toThrow();
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_referral_v3_tahawy_only_settlement_lines
+      SELECT * FROM commission_referral_v3_tahawy_only_settlement_lines WHERE id='cashless-line-a'
+    `).run()).toThrow();
+
+    expect(db.query("SELECT status FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'")
+      .get()).toEqual({ status: "held" });
+    expect(db.query("SELECT status FROM commission_referral_v3_tahawy_only_settlements WHERE id='referral-v3-tahawy-only-settlement:allocation-a'")
+      .get()).toEqual({ status: "committed" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_only_settlement_lines")
+      .get()).toEqual({ count: 1 });
   } finally {
     db.close();
   }

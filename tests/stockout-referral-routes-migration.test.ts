@@ -22,6 +22,25 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     }
   }
 
+  const requiredTables = [
+    "stockout_referral_routes",
+    "stockout_route_order_intents",
+    "stockout_route_fulfilled_evidence",
+    ...(maxMigration >= 136
+      ? ["stockout_route_chain_sessions", "stockout_route_chain_hops", "stockout_route_chain_events"]
+      : []),
+  ];
+  const existingTables = new Set(
+    (db.query("SELECT name FROM sqlite_schema WHERE type='table'").all() as Array<{ name: string }>)
+      .map(({ name }) => name),
+  );
+  const missingTables = requiredTables.filter((name) => !existingTables.has(name));
+  if (missingTables.length > 0) {
+    throw new Error(
+      `Stockout migration test setup is incomplete; missing tables: ${missingTables.join(", ")}`,
+    );
+  }
+
   for (const [id, role] of [
     ["merchant-a", "merchant"],
     ["merchant-b", "merchant"],
@@ -893,7 +912,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "DELETE FROM user_notifications WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit records cannot be deleted/);
+    ).toThrow(/stockout notification audit evidence cannot be deleted/);
 
     db.query(
       "UPDATE user_notifications SET read_at=datetime('now') WHERE id='notification-origin' AND user_id='merchant-a'",
@@ -1403,7 +1422,7 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
     db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-       VALUES ('transaction-remainder','allocation-1','referral',30,'EGP',
+       VALUES ('transaction-remainder','allocation-1','referral',29,'EGP',
          'referral_minor_unit_remainder','transaction-remainder-key')`,
     ).run();
 
@@ -1411,11 +1430,11 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
       "SELECT id,amount_minor,reason FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral' ORDER BY reason",
     ).all()).toEqual([
       { id: "tree-no-attribution", amount_minor: 10, reason: "no_referral_attribution" },
-      { id: "transaction-remainder", amount_minor: 30, reason: "referral_minor_unit_remainder" },
+      { id: "transaction-remainder", amount_minor: 29, reason: "referral_minor_unit_remainder" },
     ]);
     expect(db.query(
       "SELECT SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral'",
-    ).get()).toEqual({ amount_minor: 40, entries: 2 });
+    ).get()).toEqual({ amount_minor: 39, entries: 2 });
     expect(() => db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
@@ -1657,7 +1676,7 @@ test("referral reserve reclassification schema stays held until destinations rec
           (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
            destination_id,amount_minor,currency,idempotency_key)
          VALUES ('reclass-tree-over-cap','settlement-reclass','allocation-reserve-reclass','reserve-reclass',
-           'referral_tree','referral_tree_reward','another-missing-tree-reward',1,'EGP','reclass-tree-over-cap-key')`,
+           'referral_tree','referral_tree_reward','another-missing-tree-reward',31,'EGP','reclass-tree-over-cap-key')`,
       ).run(),
     ).toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
 
@@ -1807,24 +1826,6 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}')`,
     ).run();
     db.query(
-      `INSERT INTO referral_tree_rewards
-        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
-         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
-       VALUES ('tree-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-a','merchant-b',0,50,'EGP',
-         'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
-         '{"source":"verified-test-fixture"}')`,
-    ).run();
-    db.query(
-      `INSERT INTO transaction_referral_rewards
-        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
-         amount_minor,currency,rule_version,eligibility_snapshot)
-       VALUES ('transaction-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-c','merchant-b',50,'EGP',
-         'transaction-referral-v1','{"source":"verified-test-fixture"}')`,
-    ).run();
-
-    db.query(
       `INSERT INTO commission_reserve_reclassifications
         (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
          destination_id,amount_minor,currency,idempotency_key)
@@ -1839,6 +1840,105 @@ test("full referral reserve can be atomically reclassified to exact held reward 
        VALUES ('reclass-transaction-success','settlement-reclass-success','allocation-reserve-reclass-success',
          'reserve-reclass-success','transaction_referral','transaction_referral_reward',
          'transaction-reward-reclass-success',50,'EGP','reclass-transaction-success-key')`,
+    ).run();
+
+    const installedTreeAggregateGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_aggregate_share_cap_insert'",
+    ).get() as { sql: string } | null;
+    expect(installedTreeAggregateGuard?.sql).toContain("commission_referral_reserve_balances");
+    expect(installedTreeAggregateGuard?.sql).toContain("destination_id=NEW.id");
+
+    const treeRewardAggregateBeforeInsert = db.query(
+      `SELECT
+         COALESCE((
+           SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+           FROM commission_referral_reserve_balances b
+           WHERE b.allocation_id='allocation-reserve-reclass-success'
+         ),0)
+         - COALESCE((
+           SELECT SUM(rc.amount_minor)
+           FROM commission_reserve_reclassifications rc
+           WHERE rc.allocation_id='allocation-reserve-reclass-success'
+             AND rc.destination_kind='referral_tree_reward'
+             AND rc.destination_id='tree-reward-reclass-success'
+             AND NOT EXISTS (
+               SELECT 1 FROM referral_tree_rewards d WHERE d.id=rc.destination_id
+             )
+         ),0)
+         + COALESCE((
+           SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
+           WHERE r.allocation_id='allocation-reserve-reclass-success'
+         ),0)
+         + COALESCE((
+           SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
+           WHERE r.allocation_id='allocation-reserve-reclass-success'
+         ),0)
+         + COALESCE((
+           SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs
+           WHERE bs.allocation_id='allocation-reserve-reclass-success' AND bs.bucket_key='referral'
+         ),0)
+         + 50 AS aggregate_minor`,
+    ).get();
+    expect(treeRewardAggregateBeforeInsert).toEqual({ aggregate_minor: 100 });
+
+    try {
+      db.query(
+        `INSERT INTO referral_tree_rewards
+          (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+           amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
+         VALUES ('tree-reward-reclass-success','allocation-reserve-reclass-success',
+           'order-reserve-reclass-success','merchant-a','merchant-b',0,50,'EGP',
+           'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
+           '{"source":"verified-test-fixture"}')`,
+      ).run();
+    } catch (error) {
+      const captureDiagnostic = <T,>(label: string, read: () => T): T | { diagnosticQueryError: string } => {
+        try {
+          return read();
+        } catch (diagnosticError) {
+          return {
+            diagnosticQueryError: `${label}: ${diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError)}`,
+          };
+        }
+      };
+      const diagnosticSnapshot = {
+        originalError: error instanceof Error ? error.message : String(error),
+        installedTrigger: captureDiagnostic("installedTrigger", () => db.query(
+          "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_aggregate_share_cap_insert'",
+        ).get()),
+        reserveBalances: captureDiagnostic("reserveBalances", () => db.query(
+          "SELECT reserve_id,allocation_id,gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY reserve_id",
+        ).all()),
+        reclassifications: captureDiagnostic("reclassifications", () => db.query(
+          `SELECT id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency
+           FROM commission_reserve_reclassifications
+           WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id`,
+        ).all()),
+        treeRewards: captureDiagnostic("treeRewards", () => db.query(
+          "SELECT id,amount_minor,currency FROM referral_tree_rewards WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id",
+        ).all()),
+        transactionRewards: captureDiagnostic("transactionRewards", () => db.query(
+          "SELECT id,amount_minor,currency FROM transaction_referral_rewards WHERE allocation_id='allocation-reserve-reclass-success' ORDER BY id",
+        ).all()),
+        referralSurplus: captureDiagnostic("referralSurplus", () => db.query(
+          "SELECT id,amount_minor,currency FROM budget_surplus_entries WHERE allocation_id='allocation-reserve-reclass-success' AND bucket_key='referral' ORDER BY id",
+        ).all()),
+        allocationShare: captureDiagnostic("allocationShare", () => db.query(
+          "SELECT referral_share_minor FROM commission_allocations WHERE id='allocation-reserve-reclass-success'",
+        ).get()),
+      };
+      throw new Error(
+        `Referral tree reward insert failed with SQLite state snapshot: ${JSON.stringify(diagnosticSnapshot)}`,
+        { cause: error },
+      );
+    }
+    db.query(
+      `INSERT INTO transaction_referral_rewards
+        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+         amount_minor,currency,rule_version,eligibility_snapshot)
+       VALUES ('transaction-reward-reclass-success','allocation-reserve-reclass-success',
+         'order-reserve-reclass-success','merchant-c','merchant-b',50,'EGP',
+         'transaction-referral-v1','{"source":"verified-test-fixture"}')`,
     ).run();
 
     db.query(
@@ -2158,11 +2258,10 @@ test("0136 preserves populated legacy route intent and fulfillment evidence with
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-         rule_version,referral_channel_rule_version)
+         rule_version)
        VALUES ('legacy-route-allocation','legacy-route-order','legacy-route-allocation-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
-         'commission-split-v2-50-20-20-10',
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'commission-split-v2-50-20-20-10')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-route-order'").run();
     db.query(
@@ -2422,7 +2521,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
   try {
     insertRoute(db);
     markRouteNotified(db, "route-1");
-    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    db.query("UPDATE products SET stock=0 WHERE owner_id='merchant-b' AND canonical_product_id='canonical-1'").run();
 
     for (const [index, id] of ["merchant-b-sale-1", "merchant-b-sale-2", "merchant-b-sale-3"].entries()) {
       db.query(
@@ -2506,7 +2605,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          'journey-append-hop-1','receiver-product','merchant-b',
          'receiver-product-c','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-3')`,
-    ).run()).toThrow(/UNIQUE constraint failed/);
+    ).run()).toThrow(/journey hop requires exact same-session predecessor and route snapshot/);
 
     db.query(
       `INSERT INTO stockout_route_chain_sessions

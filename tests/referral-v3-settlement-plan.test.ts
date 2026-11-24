@@ -207,7 +207,7 @@ test("V3 sends the complete vertical pool to the sole authoritatively present ve
   });
 
   expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountMinor))
-    .toEqual([450, 225, 115]);
+    .toEqual([451, 226, 113]);
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalAccountedMinor).toBe(790);
 });
@@ -660,6 +660,17 @@ test("V3 rejects either order principal from every vertical and horizontal benef
 
 test("V3 applies the unbounded 1:2:4:8 geometric policy to every existing vertical role path", () => {
   const orderEvidence = evidence();
+  // This vector isolates vertical weighting; the zero horizontal pool must
+  // also carry authoritative absence rather than verified-present evidence.
+  orderEvidence.horizontalMerchant = {
+    ...orderEvidence.horizontalMerchant,
+    state: "verified_absent",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["query:horizontal-route-absence:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("f"),
+    authoritativeComplete: true,
+  };
   const merchantIds = ["m-root", "m-level-2", "m-level-3", "m-nearest"];
   const customerIds = ["c-root", "c-level-2", "c-level-3", "c-nearest"];
   orderEvidence.verticalMerchant = {

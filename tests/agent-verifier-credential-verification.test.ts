@@ -156,6 +156,9 @@ const resolver = {
       verifierVersion: "1.0.0",
       credentialReference: "secret-ref:verifier:v1",
       credentialVersion: 1,
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
     });
     resolvedVerifierSecret = new Uint8Array(secret);
     return resolvedVerifierSecret;
@@ -241,12 +244,13 @@ function seed() {
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
      credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,
-     created_at_epoch_seconds)
-    VALUES (?,?,?,?,?,1,'active',?,?,?)
+     created_at_epoch_seconds,issued_by_user_id,idempotency_key)
+    VALUES (?,?,?,?,?,1,'active',?,?,?,?,?)
   `).run(
     "verifier:provider-readback","1.0.0","swenetr-verifier-issuer",
     "swenetr-effect-verification","secret-ref:verifier:v1",
     timestamp - 30,timestamp + 600,timestamp,
+    "system:test-seed","verifier-credential-seed:provider-readback:v1",
   );
   sqlite.exec(versionAllocatorMigration);
   sqlite.exec(versionReservationMigration);
@@ -267,16 +271,28 @@ beforeEach(() => {
 });
 afterEach(() => sqlite.close());
 
+function reserveNextVerifierCredentialVersion() {
+  const result = sqlite.query(`
+    UPDATE agent_verifier_credential_version_allocators
+    SET last_version=last_version+1
+    WHERE verifier_id='verifier:provider-readback'
+      AND verifier_version='1.0.0'
+  `).run();
+  if (result.changes !== 1) throw new Error("Expected one verifier credential version reservation.");
+}
+
 describe("encrypted verifier credential secret envelopes", () => {
   test("preserves the orphaned reference when revoked-secret deletion and quarantine persistence both fail", async () => {
     const timestamp = now();
     const reference = "secret-ref:verifier:orphaned-revocation";
+    reserveNextVerifierCredentialVersion();
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
-       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,2,'active',?,?,?,'owner:test','verifier-orphaned-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
@@ -297,7 +313,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     await expect(revokeAgentVerifierCredential(failingD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:1,
+      credentialVersion:2,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-orphaned-revoke-0001",
@@ -308,12 +324,14 @@ describe("encrypted verifier credential secret envelopes", () => {
   test("fails closed when D1 does not confirm verifier revocation and audit", async () => {
     const timestamp = now();
     const reference = "secret-ref:verifier:unconfirmed-revocation";
+    reserveNextVerifierCredentialVersion();
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
-       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,2,'active',?,?,?,'owner:test','verifier-unconfirmed-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     const unconfirmedD1 = {
@@ -330,7 +348,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     await expect(revokeAgentVerifierCredential(unconfirmedD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:1,
+      credentialVersion:2,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-unconfirmed-revoke-0001",
@@ -338,7 +356,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     })).rejects.toThrow(/revocation.*batch.*confirmed/i);
     expect(deleteCalls).toBe(0);
     expect(sqlite.query(
-      "SELECT status FROM agent_verifier_credentials WHERE credential_version=1",
+      "SELECT status FROM agent_verifier_credentials WHERE credential_version=2",
     ).get()).toEqual({status:"active"});
   });
 
@@ -427,7 +445,7 @@ describe("encrypted verifier credential secret envelopes", () => {
       UPDATE agent_verifier_credential_version_allocators
       SET last_version=1
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
-    `).run()).toThrow(/cannot decrease/);
+    `).run()).toThrow(/must advance exactly one version/);
     expect(sqlite.query(`
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
@@ -923,7 +941,7 @@ describe("independent verifier bearer authentication", () => {
     let lookupCount=0;
     const result=await recordAgentEffectVerificationEvidence(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
-      {async resolve(){return issuedSecret;}},
+      {async resolve(){return issuedSecret ? new Uint8Array(issuedSecret) : null;}},
       {
         sourceSystem:"provider-x",
         implementationSha256:"c".repeat(64),
@@ -952,7 +970,7 @@ describe("independent verifier bearer authentication", () => {
     expect(result.status).toBe("recorded");
     const replay=await recordAgentEffectVerificationEvidence(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
-      {async resolve(){return issuedSecret;}},
+      {async resolve(){return issuedSecret ? new Uint8Array(issuedSecret) : null;}},
       {
         sourceSystem:"provider-x",implementationSha256:"c".repeat(64),
         async readOnlyLookup() {
@@ -988,12 +1006,14 @@ describe("independent verifier bearer authentication", () => {
   test("cleans a pending quarantine when a concurrent revocation wins the D1 status race", async () => {
     const timestamp = now();
     const reference = "secret-ref:verifier:concurrent-revocation";
+    reserveNextVerifierCredentialVersion();
     sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
-       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,2,'active',?,?,?,'owner:test','verifier-concurrent-revoke-seed-0001',NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
@@ -1012,7 +1032,7 @@ describe("independent verifier bearer authentication", () => {
           (credential_reference,verifier_id,verifier_version,credential_version,reason_code,
            status,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,
            recovered_at_epoch_seconds,last_error_code)
-          VALUES (?,?,?,1,'revocation_cleanup_failed','pending',1,?,?,NULL,'secret_delete_failed')
+          VALUES (?,?,?,2,'revocation_cleanup_failed','pending',1,?,?,NULL,'secret_delete_failed')
         `).run(reference,"verifier:provider-readback","1.0.0",timestamp,timestamp);
         return [
           { success: true, meta: { changes: 0 } },
@@ -1030,7 +1050,7 @@ describe("independent verifier bearer authentication", () => {
     const result = await revokeAgentVerifierCredential(racingD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:1,
+      credentialVersion:2,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-concurrent-revoke-0001",
@@ -1425,7 +1445,7 @@ describe("independent verifier bearer authentication", () => {
     )).toThrow();
   });
 
-  test("surfaces the verifier secret reference when quarantine persistence also fails", async () => {
+  test("withholds the verifier secret reference when quarantine persistence also fails", async () => {
     const timestamp = now();
     let attemptedReference = "";
     let quarantineBatchPrepared = false;
@@ -1472,7 +1492,8 @@ describe("independent verifier bearer authentication", () => {
       failure = error;
     }
     expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toContain(attemptedReference);
+    expect((failure as Error).message).not.toContain(attemptedReference);
+    expect((failure as Error).message).toContain("secret cleanup and durable quarantine are both unconfirmed");
     expect(attemptedReference).toContain("swenetr/agent-verifiers/");
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_verifier_secret_quarantine WHERE credential_reference=?",

@@ -82,7 +82,7 @@ export async function failAgentTask(
     typeof verifyReconciliationEvidence !== "function"
   ) return { status: "invalid_request" };
 
-  let evidenceVerified = false;
+  let evidenceVerified: boolean;
   try {
     evidenceVerified = await verifyReconciliationEvidence({
       taskId: input.taskId,
@@ -93,7 +93,7 @@ export async function failAgentTask(
       evidenceSha256: input.reconciliationEvidenceSha256,
     }) === true;
   } catch {
-    evidenceVerified = false;
+    return { status: "rejected" };
   }
   if (!evidenceVerified) return { status: "rejected" };
 

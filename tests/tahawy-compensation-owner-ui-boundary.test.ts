@@ -6,7 +6,8 @@ const source = await Bun.file(
 
 test("developer dashboard loads the owner-only TAHAWY compensation queue", () => {
   expect(source).toContain("getOwnerTahawyAggregationCompensationQueue");
-  expect(source).toContain("setTahawyCompensationQueue(await getOwnerTahawyAggregationCompensationQueue");
+  expect(source).toContain("getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } })");
+  expect(source).toContain("setTahawyCompensationQueue(response)");
   expect(source).toContain("OWNER ONLY · TAHAWY COMPENSATION");
   expect(source).toContain("tahawyCompensationQueue.cases.map");
   expect(source).toContain("settlementPreparedByUserId");

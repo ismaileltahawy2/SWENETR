@@ -73,7 +73,9 @@ test("registration prepares verified ancestry and an atomic missing-edge rollbac
   ]);
   expect(captured[2]?.sql).toContain("registration_edge_guard");
   expect(captured[2]?.sql).toContain("WHERE NOT EXISTS");
-  expect(captured[2]?.values).toEqual(["new-user", "new-user"]);
+  expect(captured[2]?.values[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  expect(captured[2]?.values).toHaveLength(3);
+  expect(captured[2]?.values.slice(1)).toEqual(["new-user", "new-user"]);
 });
 
 test("registration self-referral prepares a batch guard that prevents account creation", async () => {
@@ -91,5 +93,7 @@ test("registration self-referral prepares a batch guard that prevents account cr
   expect(captured[1]?.values.at(-1)).toBe("new-user");
   expect(captured[2]?.sql).toContain("WHERE NOT EXISTS");
   expect(captured[2]?.sql).toContain("registration_edge_guard");
-  expect(captured[2]?.values).toEqual(["new-user", "new-user"]);
+  expect(captured[2]?.values[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  expect(captured[2]?.values).toHaveLength(3);
+  expect(captured[2]?.values.slice(1)).toEqual(["new-user", "new-user"]);
 });

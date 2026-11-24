@@ -288,7 +288,7 @@ test("V3 enrollment blocks a referral reserve being moved out of an enrolled all
       100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,SNAPSHOT_SHA,
       "referral-v3-enrollment:allocation-a",
     );
-    sqlite.exec("DROP TRIGGER trg_commission_reserves_identity_immutable");
+    sqlite.exec("DROP TRIGGER IF EXISTS trg_commission_reserves_identity_immutable");
     expect(() => sqlite.query(
       "UPDATE commission_reserves SET allocation_id='allocation-b' WHERE id='referral-reserve-a'",
     ).run()).toThrow(/V3 enrollment keeps the legacy referral reserve locked/);

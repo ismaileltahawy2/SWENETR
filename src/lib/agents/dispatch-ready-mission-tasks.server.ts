@@ -129,7 +129,7 @@ export async function dispatchReadyMissionTasks(
     const task = byKey.get(taskKey)!;
     let workload: VerifiedAgentWorkload | null = null;
     try { workload = await resolveWorkload(task.assigned_agent_id); }
-    catch { workload = null; }
+    catch { /* Keep the fail-closed null workload. */ }
     if (!workload || workload.agentId !== task.assigned_agent_id) {
       return { taskKey,status:"unavailable" as const };
     }

@@ -1,6 +1,6 @@
 # Commission launch gate — default closed
 
-**Status:** implemented on `fix/commission-reserve-terminal-states`; verification pending.
+**Status:** implementation and configured CI verification passed on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`. The intermediate documentation-only head `b9f9826fba6c6bfa9e5c878cd2aa1c353ebdcfa2` reported CircleCI failure, but the next documentation-only head `d300f1b62e217014d484c632e4b8680c67b7c48b` reports CircleCI success: https://app.circleci.com/workflow/074fb6b7-2c4b-434c-9fe2-f37b359e497c/job/a1489d4d-cf37-42af-baeb-7f0890371278. No source/test files changed between the successful source/test checkpoint and these documentation-only commits. No deployment or financial activation is authorized.
 **Decision date:** 2026-11-21.
 
 ## Purpose
@@ -77,3 +77,16 @@ A further bounded inspection covered `commission.functions.ts`, `referral-settle
 - Budget-surplus correction endpoints are owner/reviewer correction workflow records. No enabled cash collection or payout operation was identified in these inspected API surfaces.
 
 **Conclusion:** the inspected owner settlement APIs can materialize held accounting entitlements from already fulfilled, snapshot-backed orders, but they do not establish a live cash collection or payout path. They cannot manufacture a qualifying fulfilled order from a snapshotless pre-launch order. This is source inspection only; it does not certify every external integration or future code path.
+
+## CI verification checkpoint — 2026-11-22
+
+- CircleCI `ci/circleci: verify` completed successfully on PR #97 head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`: https://app.circleci.com/workflow/6c9b4918-389a-4382-acc7-1e2f9904beeb/job/fabdb64d-c5bb-47a2-a23c-c5afdfb451d4.
+- The configured verify workflow runs the repository's `bun run test`, typecheck, lint, UI/adaptation checks, Worker build, server transport, currency precision runtime, HTTP/RPC security, local D1 migration/rollback/backup-restore rehearsals, and production bundle build. The focused `tests/commission-launch-gate.test.ts` is included by the repository test glob.
+- This is CI verification of the code on the stated PR head, not a production launch or a Worker deployment. The protected setting remains unset/false by default; no real order, commission snapshot, reserve, reward, or payout was created.
+- The detailed per-test CircleCI log is not currently available through the connected GitHub interface. Therefore this checkpoint records the successful configured suite, but does not claim a separately inspected per-test transcript.
+- **Documentation-head reconciliation:** the intermediate documentation-only head `b9f9826fba6c6bfa9e5c878cd2aa1c353ebdcfa2` reported CircleCI failure; the following documentation-only head `d300f1b62e217014d484c632e4b8680c67b7c48b` reports CircleCI success: https://app.circleci.com/workflow/074fb6b7-2c4b-434c-9fe2-f37b359e497c/job/a1489d4d-cf37-42af-baeb-7f0890371278. The exact cause of the intermediate failure remains unknown because its log was inaccessible. No source/test files changed between the successful source/test checkpoint and these documentation-only commits.
+
+## Latest documentation-head status — 2026-11-22
+
+- PR #97 documentation-only heads `f9d325631c9f8876fd93d59654ff83184135a3bf` and `6a712872e763d767d03e3cd82b7c4ef1ee8a0773` both reported CircleCI verify failure; exact logs were inaccessible, so the cause is unknown.
+- The source/test checkpoint `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3` remains the last confirmed green source/test tree before the later targeted full-suite fixture corrections. The docs-only failures do not prove those source/test changes failed.

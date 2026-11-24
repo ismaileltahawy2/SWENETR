@@ -88,7 +88,7 @@ test("V2 vertical snapshot preserves unverified ancestry for held settlement and
     ...input,
     customerPath: {
       ...input.customerPath,
-      evidence: { ...input.customerPath.evidence, state: "unverified", authoritativeComplete: false, snapshotDigest: null },
+      evidence: { ...input.customerPath.evidence, state: "unverified", source: "referral_tree_edges.role_bound.customer", authoritativeComplete: false, snapshotDigest: null },
     },
   } as unknown as typeof input;
   const unverifiedPlan = await buildReferralV2VerticalEvidenceInsertPlan(unverified);
@@ -407,8 +407,8 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
     // Exercise the same atomic held-entitlement writer used by owner
     // materialization, then verify persisted destination identity and reserve
     // conservation. The live referral edge remains reversed throughout.
-    db.query(`INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,status)
-      VALUES ('reserve-1','allocation-1','referral',1000,'reserved')`).run();
+    db.query(`INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES ('reserve-1','allocation-1','referral',1000,'held_for_review','reserved')`).run();
 
     const treeReward = destinations.treeRewards[0]!;
     const settlementId = "referral-settlement:allocation-1";

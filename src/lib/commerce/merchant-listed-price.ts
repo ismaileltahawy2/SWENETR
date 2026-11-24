@@ -1,15 +1,13 @@
 /**
- * Merchant-listed gross/basis calculation only.
+ * Merchant-listed gross calculation only.
  *
- * This helper preserves the merchant's unit price and calculates the immutable
- * gross sale basis. It does NOT calculate the buyer's final fee-inclusive
- * payable total. The buyer-paid 2.50% commission is a separate amount and must
- * be added through the versioned buyer-commission snapshot contract.
- *
- * The legacy payable* property names below are retained for compatibility;
- * they represent merchant gross only, not the final buyer payable total.
+ * The merchant's listed unit price and gross order amount are preserved as
+ * independent order facts. This module never includes or deducts commission.
+ * Legacy payable* aliases remain temporarily for compatibility with callers.
  */
 export type MerchantListedOrderPrice = {
+  merchantUnitGrossMinor: number;
+  merchantGrossTotalMinor: number;
   baseUnitMinor: number;
   payableUnitMinor: number;
   quantity: number;
@@ -24,20 +22,23 @@ export function calculateMerchantListedOrderPrice(
   if (!Number.isSafeInteger(listedUnitMinor) || listedUnitMinor < 1) {
     throw new RangeError("listedUnitMinor must be a positive safe integer in minor units");
   }
-  if (!Number.isSafeInteger(quantity) || quantity < 1) {
-    throw new RangeError("quantity must be a positive safe integer");
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
+    throw new RangeError("quantity must be a positive integer no greater than 100");
   }
 
-  const total = BigInt(listedUnitMinor) * BigInt(quantity);
-  if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError("listed order total exceeds the safe integer range");
+  const gross = BigInt(listedUnitMinor) * BigInt(quantity);
+  if (gross > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("merchant gross order amount exceeds the safe integer range");
   }
 
+  const merchantGrossTotalMinor = Number(gross);
   return {
+    merchantUnitGrossMinor: listedUnitMinor,
+    merchantGrossTotalMinor,
     baseUnitMinor: listedUnitMinor,
     payableUnitMinor: listedUnitMinor,
     quantity,
-    commissionBasisMinor: Number(total),
-    payableTotalMinor: Number(total),
+    commissionBasisMinor: merchantGrossTotalMinor,
+    payableTotalMinor: merchantGrossTotalMinor,
   };
 }

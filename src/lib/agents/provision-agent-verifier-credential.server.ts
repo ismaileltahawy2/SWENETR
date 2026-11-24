@@ -341,11 +341,10 @@ export async function provisionAgentVerifierCredential(
           });
         } catch {
           throw new Error(
-            "Verifier credential provisioning failed; secret cleanup and durable quarantine are both unconfirmed; reference: " +
-            credentialReference,
+            "Verifier credential provisioning failed; secret cleanup and durable quarantine are both unconfirmed.",
           );
         }
-        throw new Error("Verifier credential provisioning failed; secret reference was durably quarantined for cleanup: " + credentialReference);
+        throw new Error("Verifier credential provisioning failed; the secret locator was withheld and durable quarantine was recorded.");
       }
     }
     throw error;

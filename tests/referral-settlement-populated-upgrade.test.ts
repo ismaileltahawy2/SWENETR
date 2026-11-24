@@ -151,12 +151,12 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
          project_share_minor,referral_share_minor,association_pool_minor,
          referral_tree_share_minor,transaction_referral_share_minor,rule_version)
        VALUES ('upgrade-over-cap-allocation','upgrade-over-cap-order','commission:upgrade-over-cap-order',
-         'EGP',100000,2500,1250,1000,250,500,500,'commission-split-v2-50-20-20-10')`,
+         'EGP',100000,1000,500,400,100,0,0,'commission-split-v1-50-40-10')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='upgrade-over-cap-order'").run();
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
-    ).run("upgrade-over-cap-reserve", "upgrade-over-cap-allocation", "referral", 1000, "held_for_review");
+    ).run("upgrade-over-cap-reserve", "upgrade-over-cap-allocation", "referral", 400, "held_for_review");
 
     expect(() => db.query(
       `INSERT INTO budget_surplus_entries
@@ -170,7 +170,7 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
     ).get()).toEqual({ amount_minor: 394, status: "reserved" });
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='upgrade-over-cap-reserve'",
-    ).get()).toEqual({ amount_minor: 1000, status: "reserved" });
+    ).get()).toEqual({ amount_minor: 400, status: "reserved" });
   } finally {
     db.close();
   }

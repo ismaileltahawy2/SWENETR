@@ -9,6 +9,37 @@ import { calculateTahawyNetTotals } from "../commerce/budget-surplus-net";
 
 const uuid = () => crypto.randomUUID();
 
+type BudgetSurplusCorrectionSource = {
+  id: string;
+  allocation_id: string;
+  component_key: string;
+  currency: string;
+  amount_text: string;
+};
+
+async function loadBudgetSurplusCorrectionSource(
+  db: ReturnType<typeof requireDb>,
+  sourceKind: "cash_minor" | "tahawy",
+  sourceEntryId: string,
+): Promise<BudgetSurplusCorrectionSource | null> {
+  if (sourceKind === "cash_minor") {
+    return db.prepare(
+      "SELECT id,allocation_id,bucket_key AS component_key,currency,CAST(amount_minor AS TEXT) AS amount_text FROM budget_surplus_entries WHERE id=? LIMIT 1",
+    ).bind(sourceEntryId).first<BudgetSurplusCorrectionSource>();
+  }
+  return db.prepare(
+    "SELECT id,allocation_id,component_key,currency,amount_tahawy AS amount_text FROM budget_surplus_tahawy_entries WHERE id=? LIMIT 1",
+  ).bind(sourceEntryId).first<BudgetSurplusCorrectionSource>();
+}
+
+function compareCanonicalPositiveIntegerText(left: string, right: string): number {
+  if (!/^[1-9][0-9]*$/.test(left) || !/^[1-9][0-9]*$/.test(right)) {
+    throw new TypeError("positive integer text must be canonical");
+  }
+  if (left.length !== right.length) return left.length < right.length ? -1 : 1;
+  return left === right ? 0 : left < right ? -1 : 1;
+}
+
 export const getOwnerLegacyOrderCommissionSnapshotGapPreview = createServerFn({ method: "GET" }).validator(z.object({
   offset: z.number().int().min(0).max(1_000_000).default(0),
   limit: z.number().int().min(1).max(250).default(100),

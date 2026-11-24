@@ -1286,7 +1286,7 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
   test("creates mission, task, dispatch, lease and append-only event stores", () => {
-    const names = db.query("SELECT name FROM sqlite_master WHERE type='table'").all().map((row: any) => row.name);
+    const names = db.query("SELECT name FROM sqlite_master WHERE type='table'").all().map((row: { name: string }) => row.name);
     for (const name of ["agent_missions","agent_mission_revisions","agent_tasks","agent_task_dispatches","agent_task_leases","agent_task_events"]) {
       expect(names).toContain(name);
     }

@@ -39,7 +39,7 @@ function setup() {
       receiving_product_id TEXT,receiving_merchant_id TEXT,canonical_product_id TEXT,
       manufacturing_year TEXT,route_status_snapshot TEXT
     );
-    CREATE TABLE order_events(id TEXT,order_id TEXT,event_type TEXT,note TEXT,actor_user_id TEXT);
+    CREATE TABLE order_events(id TEXT,order_id TEXT NOT NULL,event_type TEXT,note TEXT,actor_user_id TEXT);
     INSERT INTO users VALUES ('origin','merchant'),('receiver','merchant'),('actor','admin');
     INSERT INTO canonical_product_identities VALUES ('canonical','verified');
     INSERT INTO products VALUES ('origin-product','origin','canonical'),('receiver-product','receiver','canonical');

@@ -140,7 +140,7 @@ export async function resolveAgentTaskReview(
     return { status: "rejected" };
   }
 
-  let verified = false;
+  let verified: boolean;
   try {
     verified = await verifyEvidence({
       taskId:input.taskId, missionId:task.mission_id, resolution:input.resolution,
@@ -148,7 +148,7 @@ export async function resolveAgentTaskReview(
       evidenceSha256:input.reconciliationEvidenceSha256, reviewerUserId:reviewer.userId,
     }) === true;
   } catch {
-    verified = false;
+    return { status: "rejected" };
   }
   if (!verified) return { status: "rejected" };
 

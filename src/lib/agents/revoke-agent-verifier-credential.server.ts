@@ -73,6 +73,7 @@ export async function revokeAgentVerifierCredential(
           credentialReference: row.credential_reference,
           actorUserId: input.actorUserId,
           idempotencyKey: cleanupIdempotencyKey,
+          nowEpochSeconds: now,
         });
         if (cleanup.status === "in_progress") {
           throw new Error("Verifier secret cleanup is already in progress under another worker lease.");
@@ -103,15 +104,18 @@ export async function revokeAgentVerifierCredential(
           reasonCode: "revocation_cleanup_failed",
           nowEpochSeconds: now,
         });
-      } catch {
+      } catch (error) {
+        // ErrorOptions.cause preserves the original cleanup failure for server-side diagnostics.
         throw new Error(
           "Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed; reference: " +
           row.credential_reference,
+          { cause: error },
         );
       }
       throw new Error(
         "Verifier credential is revoked; secret reference was durably quarantined for cleanup: " +
         row.credential_reference,
+        { cause: error },
       );
     }
   };

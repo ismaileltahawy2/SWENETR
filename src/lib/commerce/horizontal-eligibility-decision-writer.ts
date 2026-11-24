@@ -14,7 +14,7 @@ export type HorizontalEligibilityDecisionRow = {
     stockAtDecision: number;
     stockoutEpisodeId: string | null;
     entitlementCountBefore: number;
-    entitlementSequence: number;
+    entitlementSequence: number | null;
     eligible: boolean;
     reason: string;
     snapshotJson: string;

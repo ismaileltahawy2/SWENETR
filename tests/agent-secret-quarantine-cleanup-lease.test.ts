@@ -664,9 +664,9 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
                 idempotencyKey: key, nowEpochSeconds: now,
               });
 
-        const first = retry(firstStore, 1000, `${family}-overlap-first-0001`);
+        const first = retry(firstStore, 1000, `${family}-overlap-first-${completionOrder}-0001`);
         await firstGate.started;
-        const second = retry(secondStore, 1121, `${family}-overlap-second-0001`);
+        const second = retry(secondStore, 1121, `${family}-overlap-second-${completionOrder}-0001`);
         await secondGate.started;
         expect(deleteCount).toBe(2);
 
@@ -802,6 +802,13 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
               idempotencyKey: `${family}-expired-failure-0001`,
             });
         await started;
+        // Expire the persisted lease using the database clock, rather than
+        // Date.now(), which SQLite's unixepoch() does not observe.
+        db!.query(`
+          UPDATE agent_secret_quarantine_cleanup_leases
+          SET lease_expires_at_epoch_seconds=0
+          WHERE secret_kind=? AND credential_reference=?
+        `).run(family, reference);
         clockSeconds = 1121;
         releaseDelete();
         await expect(retry).rejects.toThrow(reference);
@@ -860,6 +867,13 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
               idempotencyKey: `${family}-expiry-before-commit-0001`,
             });
         await started;
+        // Expire the persisted lease using SQLite's clock, which guards the
+        // recovery commit; changing Date.now() alone does not affect unixepoch().
+        db!.query(`
+          UPDATE agent_secret_quarantine_cleanup_leases
+          SET lease_expires_at_epoch_seconds=0
+          WHERE secret_kind=? AND credential_reference=?
+        `).run(family, reference);
         clockSeconds = 1121;
         releaseDelete();
         await expect(retry).rejects.toThrow(/lease expired or ownership was lost/);
@@ -939,6 +953,10 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
 
   test("rejects quarantine batches whose D1 result is not explicitly successful", async () => {
     const adapter = {
+      prepare() {
+        const statement = { bind() { return statement; } };
+        return statement;
+      },
       async batch() {
         return [
           { success: false, meta: { changes: 1 } },

@@ -7,7 +7,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
   .validator(z.object({
     productId: z.string().trim().min(1).max(120),
     quantity: z.number().int().min(1).max(1000000),
-    idempotencyKey: z.string().crypto.randomUUID(),
+    idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
     const actor = await currentUser();
