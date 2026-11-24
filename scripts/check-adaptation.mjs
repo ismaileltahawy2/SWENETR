@@ -267,7 +267,7 @@ if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
     !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === expected.sellerCommissionMinor") ||
     !buyerCommissionPricingTests.includes("accepts a complete new shared-payer order snapshot") ||
     !buyerCommissionPricingTests.includes("continues accepting immutable v4 orders")) {
-  failures.push("Fulfillment must fail closed unless the immutable buyer-paid rate, payer, split, gross, fee, and payable snapshots match exactly");
+  failures.push("Fulfillment must fail closed unless the immutable shared-payer rate, payer, split, gross, fee, and payable snapshots match exactly");
 }
 
 const sharedPayerMigration = read("migrations/0278_shared_commission_payer_split.sql");
@@ -358,7 +358,7 @@ if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_
     !buyerCommissionAllocationGuard.includes("o.buyer_payable_total_minor=o.total_minor+o.commission_total_minor") ||
     !buyerCommissionAllocationGuard.includes("NEW.status='fulfilled'") ||
     !buyerCommissionMigrationTests.includes("commission allocation must match the immutable commission payer snapshot")) {
-  failures.push("Database allocation and fulfillment writes must match the immutable buyer-paid order snapshot for all snapshot-required orders");
+  failures.push("Database allocation and fulfillment writes must match the immutable payer snapshot for all snapshot-required orders");
 }
 
 const legacySnapshotGapStart = commerceApi.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
