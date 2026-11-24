@@ -22,9 +22,9 @@ These later owner clarifications supersede conflicting payer and registration-we
 - There is no business-policy depth cap. Any ancestry query budget is an operational safety limit, not a policy limit; exceeding it must fail closed rather than silently truncate eligible ancestors.
 - Existing V2 4:2:1 snapshots remain historical and immutable. New orders must snapshot the approved V1 rule (or a future distinct version only after explicit owner approval); do not reinterpret old allocations or settlement rows.
 
-### Destination-allocation dependency remains unresolved
+### Destination-allocation decision — RESOLVED by owner on 2026-11-24
 
-The 50/20/20/10 destination schedule conflicts with the later owner direction for a 20% total referral pool split 10% customer vertical path / 10% merchant horizontal path. The customer-side qualifying event and exact mapping of merchant-side vertical ancestry versus horizontal route participants remain open. Preserve historical 50/20/20/10 snapshots. Do not invent the unmatched 20 percentage points, create new destination allocations, or promote pending-vault entries until one owner-approved 100% schedule is versioned and conservation-tested.
+The prior conflict is superseded by the explicit 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical allocation. The detailed approved rule and immediate Budget Surplus fallback are recorded below. Historical 50/20/20/10 snapshots remain immutable; new allocations require a new policy version and verified implementation.
 
 ## Owner-approved destination allocation — 2026-11-24 (supersedes conflicting drafts)
 
