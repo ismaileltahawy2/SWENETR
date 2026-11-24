@@ -19,6 +19,8 @@ CREATE TABLE commission_pending_destination_lines (
  created_at TEXT NOT NULL DEFAULT(datetime('now')),
  UNIQUE(vault_id,idempotency_key),
  UNIQUE(vault_id,line_index),
+ CHECK(id=vault_id || ':destination:' || line_index),
+ CHECK(idempotency_key='commission-destination-line:' || vault_id || ':' || line_index),
  CHECK(
   (source_component='project' AND destination='project' AND recipient_id='swenetr_project' AND disposition='retained' AND reason='project_share' AND depth_from_root IS NULL)
   OR (source_component='association' AND destination='association' AND disposition IN ('reward','held') AND
@@ -93,6 +95,8 @@ WHEN NOT EXISTS (
   AND l.source_component=NEW.source_component AND l.destination='budget_surplus'
   AND l.disposition='budget_surplus' AND l.currency=NEW.currency
   AND l.amount_minor=NEW.amount_minor AND l.reason=NEW.reason
+  AND NEW.id=vault_id || ':budget-surplus:' || l.line_index
+  AND NEW.idempotency_key='commission-pending-budget-surplus:' || vault_id || ':' || l.line_index
 )
 BEGIN SELECT RAISE(ABORT,'pending Budget Surplus entry must exactly match a surplus destination line'); END;
 CREATE TRIGGER trg_commission_pending_budget_surplus_no_update
@@ -114,7 +118,9 @@ CREATE TABLE commission_pending_destination_plan_commits (
  surplus_line_count INTEGER NOT NULL CHECK(typeof(surplus_line_count)='integer' AND surplus_line_count>=0),
  surplus_total_minor INTEGER NOT NULL CHECK(typeof(surplus_total_minor)='integer' AND surplus_total_minor>=0),
  idempotency_key TEXT NOT NULL UNIQUE,
- committed_at TEXT NOT NULL DEFAULT(datetime('now'))
+ committed_at TEXT NOT NULL DEFAULT(datetime('now')),
+ CHECK(id=vault_id || ':destination-plan-commit'),
+ CHECK(idempotency_key='commission-destination-plan-commit:' || vault_id)
 );
 CREATE TRIGGER trg_commission_pending_destination_plan_commit_guard
 BEFORE INSERT ON commission_pending_destination_plan_commits
