@@ -43,6 +43,8 @@ test("database requires a matching immutable snapshot or pending vault as fulfil
   expect(migration).toContain("state TEXT NOT NULL DEFAULT 'policy_review' CHECK(state='policy_review')");
   expect(migration).toContain("trg_commission_pending_vault_insert_guard");
   expect(migration).toContain("trg_commission_pending_vault_no_update");
+  expect(migration).toContain("trg_commission_allocations_block_pending_vault");
+  expect(migration).toContain("must not coexist with posted allocation");
   expect(migration).toContain("trg_commission_pending_vault_no_delete");
   expect(migration).toContain("DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot");
   expect(migration).toContain("OR EXISTS(SELECT 1 FROM commission_pending_vault v");
