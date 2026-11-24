@@ -139,3 +139,11 @@ test("new destination policy rejects the historical reverse 4:2:1 weighting rule
   expect(() => buildCommissionDestinationPlanV2(input))
     .toThrow("new destination policy requires the approved root-to-leaf 1:2:4 weighting version");
 });
+
+test("excludes both transaction principals from Association rewards", () => {
+  const input = base();
+  input.associationMerchantIds = ["customer-executor", "association-eligible"];
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines.filter(line => line.destination === "association" && line.disposition === "reward")
+    .map(line => line.recipientId)).toEqual(["association-eligible"]);
+});
