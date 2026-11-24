@@ -269,11 +269,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
         const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id);
         const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
-          i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status
+          i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status,s.path_snapshot_json
           FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
           WHERE i.order_id=?`).bind(order.id).first<{
             id:string;route_id:string;journey_id:string|null;terminal_hop_id:string|null;path_snapshot_sha256:string|null;
-            canonical_product_id:string;receiving_product_id:string;receiving_merchant_id:string;session_status:string|null;
+            canonical_product_id:string;receiving_product_id:string;receiving_merchant_id:string;session_status:string|null;path_snapshot_json:string|null;
           }>();
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
