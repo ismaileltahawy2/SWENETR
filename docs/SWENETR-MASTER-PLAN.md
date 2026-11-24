@@ -9,6 +9,19 @@
 **Outstanding product/release work:** Payment collection, full supplier integrations, full multilingual translation, legal review, production security review, authenticated end-to-end acceptance, and public usability remain unverified or outstanding. No public-community gallery publishing is authorized.
 **Budget constraint:** EGP 0 cash budget. Prefer free/local tools and locally authored SVG/CSS; never assume a provider's free limits are permanent. Do not claim AI-generated hero media where the available plan did not permit generation.
 **Publishing constraint:** No deployment/public exposure before build and design completion and explicit owner authorization.
+
+## Current execution baseline — 2026-11-24
+
+The approved product vision remains intact; this section records execution state, not a new product scope. The active GitHub audit ref is fix/shared-commission-payer-split-20261124 at bb58c5d1c0da1632fd250c22a4705b021b0e937b. The repository inventory records 1,587 tree paths, 267 SQL migrations, 200 test files, 134 docs, 88 branches and 65 open Draft PRs. Main is not the current integration baseline and is not deployable.
+
+PR #169 is the current shared-payer implementation chain and is CircleCI-successful on its exact current HEAD. Its base PR #97 remains CircleCI-failed; the cause is not established. No local Bun/Termux run is claimed. This does not close migration, Worker/D1, populated-upgrade, security, or release acceptance.
+
+**Controlling order:** use ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md as the only active dependency-ordered task queue; use REPOSITORY-INVENTORY-AND-RECONCILIATION.md for the current branch/PR/migration snapshot; use EXECUTION-REGISTER.md for implementation and evidence status. ARCHITECTURE-EXECUTION-ORDER.md remains dated technical evidence, not a competing priority list.
+
+**Current blocking sequence:** (1) reconcile branch/PR ancestry and diagnose the failing #97 base head; (2) prove the 267-file migration lineage and local recovery; (3) complete immutable order snapshots and gate-closed pending commission vault; (4) verify order/security behavior through local Worker + disposable D1; (5) reconcile referral/Association/TAHAWY finance; (6) finish UI journeys; (7) complete legal/security/release gates. No parallel unrelated feature expansion while a P0 gate remains open.
+
+**Commission gate rule:** closing the commission launch gate must not block order creation or fulfillment. Every new order preserves the complete v5 shared-payer snapshot (2.50% total; buyer 1.25%, seller 1.25%). Fulfillment while closed stores the complete immutable entitlement/allocation envelope in a pending vault; reopening permits exactly-once promotion into normal commission ledgers. This is an accounting hold only, not collection, payout, settlement, or reserve release. Detailed contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md. Implementation and runtime verification remain outstanding.
+
 ## 1. Historical record
 
 - **2026-10-01 — “ولادة الفكرة واختيار الاسم”**: first named milestone in the project's historical register.
