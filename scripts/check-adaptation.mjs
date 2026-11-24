@@ -283,8 +283,8 @@ const buyerCommissionMigrationTests = read("tests/buyer-paid-commission-order-sn
 if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_insert_guard") ||
     !buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_immutable") ||
     !buyerCommissionMigration.includes("NEW.buyer_payable_total_minor IS NOT NEW.total_minor+NEW.commission_total_minor") ||
-    !buyerCommissionMigrationTests.includes("database rejects partial or policy-invalid buyer commission snapshots") ||
-    !buyerCommissionMigrationTests.includes("buyer-paid commission snapshot fields are immutable")) {
+    !buyerCommissionMigrationTests.includes("database rejects partial or policy-invalid shared commission snapshots") ||
+    !buyerCommissionMigrationTests.includes("shared commission payer snapshot fields are immutable")) {
   failures.push("Buyer-paid commission order snapshots must be validated and immutable at the database boundary with migration regression coverage");
 }
 
