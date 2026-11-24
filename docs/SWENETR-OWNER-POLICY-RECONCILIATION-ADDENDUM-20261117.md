@@ -393,3 +393,19 @@ The owner clarified that the 1%→2.5% change is a **rate-only policy replacemen
 - This clarification does **not** change the order, commission, referral, Association, reserve, TAHAWY, or ledger architecture. It changes only the rate used by the existing approved future commission calculation.
 - The referral-pool/component conflict documented in sections 2, 6, 7 and 8 remains a separate unresolved policy issue. This rate-only update does not resolve it, reallocate percentages, or authorize a new allocation model. Preserve existing snapshots and fail-closed gates until that issue is separately reconciled.
 - Historical 1% implementation notes remain historical evidence only; they are not current calculation instructions.
+
+
+## 18. Superseding owner decision — complete destination split and immediate surplus routing (2026-11-24)
+
+This section supersedes the unresolved referral-pool arithmetic and any earlier instruction to transfer an absent vertical pool to the horizontal mechanism. It is the controlling destination-allocation policy for new policy versions.
+
+- Total ordinary-sale commission remains 2.50% of merchant gross sale value; payer responsibility is independent (new v5 buyer 1.25% and seller 1.25%).
+- Destination split of the total commission: 50% SWENETR project; 10% Merchant Association; 20% horizontal transaction referral for eligible prior merchants only; 20% vertical registration referral, split 10% for the merchant-side ancestry and 10% for the customer-side ancestry.
+- The executing merchant is excluded from horizontal referral rewards. Both transaction principals are excluded from referral rewards; the customer does not earn horizontal commission for sharing links or suggesting products.
+- If one vertical ancestry is authoritatively absent and the other is verified-present, the eligible vertical tree receives the full 20% vertical pool. If both vertical trees are authoritatively absent, the full vertical pool goes to Budget Surplus. If either vertical path is unverified, hold the full vertical pool until evidence is resolved.
+- Vertical and horizontal pools are independent. An absent or unclaimable vertical pool never transfers to horizontal; an absent or unclaimable horizontal pool never transfers to vertical.
+- Within each eligible vertical tree, use root-to-leaf geometric weights 1:2:4:8... . Horizontal merchants share their pool equally. The indivisible minor-unit remainder from the equal 10%/10% vertical split goes to Budget Surplus rather than being awarded asymmetrically.
+- Any amount in any commission channel without an eligible beneficiary is transferred immediately to the separate SWENETR Budget Surplus ledger with source component, reason, order/allocation identity, currency, evidence digest and idempotency. Unverified evidence is not confirmed absence and must not be misclassified as surplus.
+- Preserve historical 50/20/20/10 allocation snapshots and all V3 cross-mechanism transfer facts unchanged. New orders require a separate destination-policy version and V4 independent-mechanism settlement semantics.
+- **Implementation state:** pure destination planner and V4 minor-unit/TAHAWY settlement planners/tests are committed on PR #169. They are not yet integrated with order snapshots, fulfillment, enrollment/evidence persistence, settlement ledger, Budget Surplus writer or a forward migration. Keep new v5 entitlements in policy_review; do not promote or pay until the full V4 path is integrated and verified.
+
