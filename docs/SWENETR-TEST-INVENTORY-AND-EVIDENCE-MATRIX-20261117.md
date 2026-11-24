@@ -1,3 +1,15 @@
+# Current test inventory refresh — 2026-11-24
+
+**Audited ref:** `fix/shared-commission-payer-split-20261124` @ `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`.
+
+- Recursive tree contains **200 test files** matching `.test.ts`, `.test.tsx`, `.test.js` or `.test.mjs` under `tests/`; the full `tests/` directory contains 217 paths including helpers and fixtures.
+- The previous 155-test inventory and its family counts below are a historical 2026-11-17 classification; they are not current totals or proof of coverage.
+- CircleCI on exact current PR #97 head `79c5168...` and PR #169 head `982061a...` reports **failure**. The raw failure cause has not been established. No local Bun/Termux test execution is claimed by this inventory refresh.
+- The configured CircleCI job in `.circleci/config.yml` includes frozen Bun install, UI/adaptation checks, lint, typecheck, Smarter Testing, local D1 migration replay, interrupted-migration rollback rehearsal, backup/restore rehearsal, branch-filtered Worker/RPC diagnostics, and production bundle build. A status alone does not prove which steps ran unless the job result/log is inspected.
+- Keep evidence categories separate: authored source, executed unit/source tests, SQLite integration, local D1, Worker/RPC, browser E2E, hosted D1 and production acceptance. No count of test files is a pass rate or coverage percentage.
+
+---
+
 # SWENETR — Test Inventory and Evidence Matrix
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
