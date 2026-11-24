@@ -246,7 +246,10 @@ if (!orderHandler.includes("try {") ||
     !orderHandler.includes("prior.currency") ||
     !orderHandler.includes("o.referral_code,o.customer_user_id") ||
     !orderHandler.includes("matchesOrderPlacementRequest(concurrent") ||
-    !orderHandler.includes("matchesOrderPlacementRequest(prior")) {
+    !orderHandler.includes("matchesOrderPlacementRequest(prior") ||
+    !orderHandler.includes("if (concurrent.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({") ||
+    !orderHandler.includes("sellerNetMinor: concurrent.seller_net_minor") ||
+    !orderHandler.includes("commissionPayerRuleVersion: concurrent.commission_payer_rule_version")) {
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
 }
 
