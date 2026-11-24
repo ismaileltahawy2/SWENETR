@@ -1,5 +1,21 @@
 # Merchant-Listed Price and Separate Commission Policy
 
+# Current owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
+
+This amendment supersedes the dated buyer-pays-full-2.50% section below and any statement that the closed launch gate leaves new orders without a commission snapshot.
+
+- Total ordinary-sale commission remains 2.50% of merchant gross sale value.
+- Payer split for new v5 orders: buyer pays 1.25%; seller pays 1.25%. Neither party bears the other party's share.
+- Merchant-listed gross price remains unchanged. Buyer payable snapshot = gross + buyer 1.25% share. Seller net snapshot = gross − seller 1.25% share. Save all amounts, currency, policy/rate/payer/split versions immutably.
+- The launch gate controls posting/promotion into normal commission ledgers; it must not block order creation, acceptance, or fulfillment. New orders preserve the complete v5 snapshot even while the gate is closed.
+- If fulfillment occurs while the gate is closed, persist the commission entitlement in the pending commission vault. When the gate reopens, promote eligible held entries exactly once. The vault is an accounting hold, not collection, payout, settlement, or reserve release.
+- Snapshot existence does not authorize fee display, collection, payout, or public launch. Buyer-facing disclosure/payment behavior remains subject to the separate launch and payment approvals.
+- Historical v4 buyer-paid-full-fee snapshots remain immutable and are not rewritten.
+- The 50/20/20/10 destination-allocation schedule conflicts with the later owner clarification of a 20% total referral pool split 10% customer vertical path / 10% merchant horizontal path. Do not guess the missing 20 percentage points or finalize pending-vault destination allocations until the allocation policy is reconciled. Keep payer split separate from destination allocation.
+
+Detailed gate-closed lifecycle: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
+
 **Status:** Accepted product and financial rule. The owner-approved 2.5% rate replaces the former 1% rate for future qualifying transactions at launch. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement is due. The merchant-listed price remains separate from commission.
 
 ## Customer-facing price
@@ -56,7 +72,7 @@ The production TypeScript helper for the old 50/40/10 split has been removed. Cu
 - CI success does not authorize production deployment, settlement, payout, reserve release, commission collection, or price adjustment. Live D1 concurrency remains a separate acceptance gate.
 
 
-## Owner clarification — buyer pays the separate commission (2026-11-05)
+## Historical v4 payer rule — superseded for new orders (2026-11-05)
 
 This dated clarification supersedes the earlier Customer-facing price bullets that said SWENETR commission is not added to the checkout total or that the customer pays only the merchant-listed amount. Those statements describe the earlier payer proposal and are no longer the active ordinary-sale rule.
 
