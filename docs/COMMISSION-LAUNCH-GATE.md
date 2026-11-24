@@ -50,7 +50,7 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 - Migration 0279 adds the append-only commission_pending_vault, permits a matching vault row as the fulfillment anchor, removes the previous EGP-only snapshot restriction, and adds a separate stockout-route vault evidence path.
 - The fulfillment handler now stores the immutable snapshot/attribution envelope, transitions the order, writes route evidence when needed, and writes a terminal no-posting guard in one D1 batch. A fulfilled-order retry verifies payload and snapshot SHA-256 digests and route evidence before returning success.
 - Current v5 orders are deliberately held in policy_review even if the gate is ON because the destination-allocation schedule is unresolved. No promotion worker/API exists yet; reopening the gate alone cannot safely allocate or promote these entries.
-- Source changes are committed on PR #169. Exact-head CI is not green; the current CircleCI job is reported as failure, but its raw logs require a CircleCI login and the connected GitHub view cannot expose the failing step. No local Bun/Termux run or D1 replay is claimed.
+- Source changes are committed on PR #169. CircleCI verify passed on exact PR head 6b5d407942926ba365ea1d424a596635bda0cb7f: https://app.circleci.com/workflow/fbc55c53-8c4b-4184-84f8-82c8da6a7a00/job/13397881-3ef9-4a39-bca9-658b36c191a9. The source/test tree was unchanged from the preceding 406d5ee source head. Base PR #97 remains failed. No local Bun/Termux run or separate manual D1 replay is claimed.
 - No production migration, gate activation, collection, payout, settlement, merge or deployment occurred.
 
 ## Verification requirements
