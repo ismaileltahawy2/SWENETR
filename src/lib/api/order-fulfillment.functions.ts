@@ -316,9 +316,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const associationIdentityVerified = associationCandidates.identity?.verification_status === "verified"
             && typeof associationCandidates.identity.verified_at === "string"
             && associationCandidates.identity.verified_at.trim().length > 0;
-          const associationState = !associationIdentityVerified
-            ? "unverified" as const
-            : associationCandidates.candidates.length > 0 ? "verified_present" as const : "verified_absent" as const;
+          const associationState = !order.canonical_product_id
+            ? "verified_absent" as const
+            : !associationIdentityVerified
+              ? "unverified" as const
+              : associationCandidates.candidates.length > 0 ? "verified_present" as const : "verified_absent" as const;
           const horizontalRecipients = [...new Set(channelAvailability.horizontalReferralEligibilityDecisions
             .filter((decision) => decision.eligible)
             .map((decision) => decision.merchantId))];
