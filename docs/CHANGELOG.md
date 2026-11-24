@@ -1,3 +1,14 @@
+## 2026-11-24 — Owner-approved commission destination policy and first pure planner
+
+- Owner resolved the complete 2.50% gross-sale commission destination split: 50% SWENETR project, 10% Association, 20% horizontal merchant-only transaction referral (executor excluded), and 20% vertical referral split 10% per transaction side.
+- If one side has no eligible vertical tree, its 10% moves to the other eligible vertical tree; if neither side has an eligible tree, the full vertical pool moves immediately to Budget Surplus. Horizontal and vertical pools remain independent.
+- Any amount in any channel without an eligible beneficiary moves immediately to the separate Budget Surplus ledger. Unverified evidence remains distinct from confirmed absence and is not silently classified as surplus.
+- Recorded the policy in the owner-policy addendum, commission entitlement core, pending-vault design, architecture priority order, master plan, knowledge-base index and error triage; updated PR #169 description and decision comments.
+- Added pure planner `src/lib/commerce/commission-destination-allocation-v2.ts` and focused tests `tests/commission-destination-allocation-v2.test.ts`. Coverage includes 50/10/20/20 minor-unit conservation, vertical-only two-sided redistribution, horizontal independence, executor exclusion, root-to-leaf 1:2:4 weighting, immediate Budget Surplus for confirmed absence and equal-share remainders, and holding unverified evidence.
+- Planner is not yet integrated into immutable order/allocation snapshots, fulfillment writers, migration 0280+, production settlement ledger or Budget Surplus persistence. Existing V3 settlement planner still contains legacy cross-mechanism transfers; a successor version is required without rewriting historical V3 facts.
+- Current PR #169 head at this changelog entry is `6e18d170def002e193fa2a458b8fe27e7a46e06c`; CircleCI status was pending at the time of the latest exact-head read. PR #97 head `8951db4...` has CircleCI verify success. Termux issue #170 has no runner result.
+- No Termux run, populated D1 upgrade, production acceptance, commission posting, payout, merge, deployment or public release is claimed.
+
 ## 2026-11-24 — Pending commission vault source implementation
 
 - New idempotent order placement now persists a complete v5 shared-payer commission snapshot regardless of the commission posting gate. Snapshot validation and migration guards accept three-letter transaction currencies rather than hard-coding EGP.
