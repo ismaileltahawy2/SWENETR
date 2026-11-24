@@ -148,7 +148,7 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 }
 
 // Current owner-approved pricing rule: merchant gross remains unchanged;
-// the buyer pays the full 2.50% fee as a separate immutable snapshot.
+// the 2.50% fee is split into immutable 1.25% buyer and seller snapshots.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
     !orderHandler.includes('if (commissionLaunchEnabled && product.currency !== "EGP")') ||
@@ -161,7 +161,7 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
     !commerceApi.includes('from "../commerce/buyer-paid-commission-pricing"') ||
     commerceApi.includes('from "../commerce/included-price"')) {
-  failures.push("Order placement must preserve merchant gross and persist the separate buyer-paid 250bp commission snapshot");
+  failures.push("Order placement must preserve merchant gross and persist the shared buyer/seller 250bp commission snapshot");
 }
 const dashboard = read("src/routes/dashboard.tsx");
 if (home.includes("calculateIncludedPrice") ||
@@ -172,7 +172,7 @@ if (home.includes("calculateIncludedPrice") ||
     !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
     !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
     !dashboard.includes("وحدة صغرى؛ دقة تاريخية غير موثقة") ||
-    !home.includes("SWENETR commission 2.5% — paid by buyer") ||
+    !home.includes("Buyer commission 1.25%") ||
     !home.includes("Buyer payable total") ||
     !home.includes("calculateBuyerPaidCommissionOrderPrice") ||
     !home.includes('selectedProduct.currency !== "EGP"')) {
@@ -235,8 +235,8 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;") ||
-    !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
+    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;") ||
+    !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
     !orderHandler.includes("prior.has_created_event !== 1") ||
@@ -263,10 +263,19 @@ if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
     !fulfillmentHandler.includes("commission_rate_basis_points") ||
     !fulfillmentHandler.includes("commission_split_rule_version") ||
     !buyerCommissionPricing.includes("export function hasValidBuyerPaidCommissionOrderSnapshot") ||
-    !buyerCommissionPricing.includes("snapshot.commissionPayer === \"buyer\"") ||
-    !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === 0") ||
-    !buyerCommissionPricingTests.includes("accepts only a complete persisted buyer-paid order snapshot")) {
+    !buyerCommissionPricing.includes("snapshot.commissionPayer === \"shared\"") ||
+    !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === expected.sellerCommissionMinor") ||
+    !buyerCommissionPricingTests.includes("accepts a complete new shared-payer order snapshot") ||
+    !buyerCommissionPricingTests.includes("continues accepting immutable v4 orders")) {
   failures.push("Fulfillment must fail closed unless the immutable buyer-paid rate, payer, split, gross, fee, and payable snapshots match exactly");
+}
+
+const sharedPayerMigration = read("migrations/0278_shared_commission_payer_split.sql");
+if (!sharedPayerMigration.includes("commission-policy-v5-ordinary-250bp-shared-payers") ||
+    !sharedPayerMigration.includes("commission-payer-v2-shared-125bp") ||
+    !sharedPayerMigration.includes("NEW.buyer_commission_minor+NEW.seller_commission_minor IS NOT NEW.commission_total_minor") ||
+    !sharedPayerMigration.includes("commission-policy-v4-ordinary-250bp-buyer-pays")) {
+  failures.push("New orders must use the shared 1.25%/1.25% payer snapshot while immutable v4 orders remain compatible");
 }
 
 const buyerCommissionMigration = read("migrations/0153_buyer_paid_commission_order_snapshot.sql");
@@ -283,7 +292,7 @@ const workerRpcSecurity = read("scripts/test-http-rpc-security.mjs");
 if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays") ||
     !workerRpcSecurity.includes("commission-split-v2-50-20-20-10") ||
     !workerRpcSecurity.includes("buyer_paid") && !workerRpcSecurity.includes("buyer-paid") ||
-    !workerRpcSecurity.includes("1000|1000|1|commission-policy-v4-ordinary-250bp-buyer-pays|buyer|250|commission-split-v2-50-20-20-10|25|25|0|1025|1000") ||
+    !workerRpcSecurity.includes("1000|1000|1|commission-policy-v5-ordinary-250bp-shared-payers|shared|250|commission-split-v2-50-20-20-10|25|13|12|1013|988") ||
     !workerRpcSecurity.includes("Worker/D1 checkout preserved merchant gross") ||
     !workerRpcSecurity.includes("legacyOrderSnapshotGapPreviewId") ||
     !workerRpcSecurity.includes("Non-owner was not denied the legacy order snapshot-gap inventory") ||
@@ -302,7 +311,7 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
     !workerRpcSecurity.includes("historicalFinancialStateAfter !== historicalFinancialStateBefore") ||
     !workerRpcSecurity.includes("restoredLegacyGuardState") ||
     !workerRpcSecurity.includes("legacyFixtureState.includes(\"fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10\")")) {
-  failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
+  failures.push("The real Worker/D1 checkout integration must verify the persisted shared-payer 250bp snapshot, buyer/seller shares, and buyer payable total");
 }
 
 const merchantGrossSnapshotMigration = read("migrations/0277_immutable_order_merchant_gross_snapshot.sql");
@@ -319,9 +328,9 @@ if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUn
     !merchantGrossSnapshotMigration.includes("NEW.total_minor IS NOT OLD.total_minor") ||
     !merchantGrossSnapshotMigration.includes("NEW.unit_price_minor IS NOT OLD.unit_price_minor") ||
     !merchantGrossSnapshotMigration.includes("NEW.commission_basis_minor IS NOT OLD.commission_basis_minor") ||
-    !merchantGrossSnapshotTests.includes("stores merchant gross and buyer-paid 250bp commission as separate order-time facts") ||
+    !merchantGrossSnapshotTests.includes("stores merchant gross and shared 250bp commission as separate order-time facts") ||
     !merchantGrossSnapshotTests.includes("rejects mutation of every merchant gross and currency snapshot field")) {
-  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the buyer-paid 250bp fee separate, and enforce gross immutability through the database lifecycle");
+  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the shared-payer 250bp fee separate, and enforce gross immutability through the database lifecycle");
 }
 
 const customerOrderSnapshots = read("src/lib/api/customer-orders.functions.ts");
@@ -348,7 +357,7 @@ if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_
     !buyerCommissionAllocationGuard.includes("o.commission_split_rule_version=NEW.rule_version") ||
     !buyerCommissionAllocationGuard.includes("o.buyer_payable_total_minor=o.total_minor+o.commission_total_minor") ||
     !buyerCommissionAllocationGuard.includes("NEW.status='fulfilled'") ||
-    !buyerCommissionMigrationTests.includes("commission allocation must match the immutable buyer-paid order snapshot")) {
+    !buyerCommissionMigrationTests.includes("commission allocation must match the immutable commission payer snapshot")) {
   failures.push("Database allocation and fulfillment writes must match the immutable buyer-paid order snapshot for all snapshot-required orders");
 }
 
