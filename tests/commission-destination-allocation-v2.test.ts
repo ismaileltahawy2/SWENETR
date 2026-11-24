@@ -112,3 +112,23 @@ test("rejects malformed ancestry instead of truncating or reshaping it", () => {
   };
   expect(() => buildCommissionDestinationPlanV2(input)).toThrow("contiguous root-to-leaf");
 });
+
+test("uses the approved root-to-leaf geometric weights with the nearest referrer receiving the larger share", () => {
+  const plan = buildCommissionDestinationPlanV2(base());
+  const shares = plan.lines.filter(line => line.destination === "vertical_merchant" && line.disposition === "reward");
+  expect(shares.map(line => line.amountMinor)).toEqual([33, 67]);
+});
+
+test("routes an indivisible minor unit from an equal two-sided vertical split to Budget Surplus", () => {
+  const input = base();
+  input.commissionMinor = 1003;
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.verticalPoolMinor).toBe(201);
+  expect(plan.lines.filter(line => line.sourceComponent === "vertical" && line.disposition === "reward")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(200);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    sourceComponent: "vertical", destination: "budget_surplus",
+    reason: "fractional_remainder", amountMinor: 1,
+  }));
+  expect(plan.totalAccountedMinor).toBe(1003);
+});
