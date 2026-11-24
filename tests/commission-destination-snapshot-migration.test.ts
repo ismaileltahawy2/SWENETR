@@ -151,3 +151,46 @@ test("migration 0280 requires V2 for new idempotent commission orders and freeze
     db.close();
   }
 });
+
+test("migration 0280 rejects beneficiaries absent from the immutable evidence envelope", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+      .run("evidence-order","seller","customer","evidence-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const original = makePlan();
+    const plan = {
+      ...original,
+      lines: original.lines.map((line) => line.destination === "vertical_merchant" && line.disposition === "reward"
+        ? { ...line, recipientId: "not-in-ancestry" }
+        : line),
+    };
+    const planSha256 = hash(JSON.stringify(plan));
+    const payload = JSON.stringify({
+      snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+      fulfillmentEvidence: {
+        associationCandidates: [{ merchant_id: "association" }],
+        verticalAncestryEvidence: {
+          merchant: { beneficiaryIdsRootToLeaf: ["merchant-root"] },
+          customer: { beneficiaryIdsRootToLeaf: ["customer-root"] },
+        },
+        channelAvailability: {
+          horizontalReferralEligibilityDecisions: [{ merchantId: "route-merchant", eligible: true }],
+        },
+      },
+      destinationPolicy: {
+        status: "snapshot_approved_pending",
+        policyVersion: COMMISSION_DESTINATION_POLICY_V2,
+        plan,
+        planSha256,
+        evidenceSha256: "c".repeat(64),
+      },
+    });
+    expect(() => db.query(`INSERT INTO commission_pending_vault (
+      id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
+    ) VALUES (?,?,?,?,?,?,?)`).run(
+      "evidence-vault","evidence-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
+    )).toThrow(/complete conserved V2 destination plan/);
+  } finally {
+    db.close();
+  }
+});
