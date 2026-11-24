@@ -37,6 +37,16 @@ test("calculates and rounds the total fee once on complete order gross, then spl
   expect(calculateSharedCommissionOrderPrice(49, 1).commissionMinor * 3).toBe(3);
 });
 
+test("assigns an odd total-fee remainder to the buyer while conserving the exact 250bp total", () => {
+  const result = calculateSharedCommissionOrderPrice(1_000, 1);
+  expect(result.commissionMinor).toBe(25);
+  expect(result.buyerCommissionMinor).toBe(13);
+  expect(result.sellerCommissionMinor).toBe(12);
+  expect(result.buyerCommissionMinor + result.sellerCommissionMinor).toBe(result.commissionMinor);
+  expect(result.buyerPayableTotalMinor).toBe(1_013);
+  expect(result.sellerNetMinor).toBe(988);
+});
+
 test("assigns an indivisible one-minor-unit remainder to the buyer", () => {
   const result = calculateSharedCommissionOrderPrice(20, 1);
   expect(result.commissionMinor).toBe(1);
