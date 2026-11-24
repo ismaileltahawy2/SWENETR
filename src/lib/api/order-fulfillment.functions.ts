@@ -278,10 +278,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }>();
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
+        type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
+        let merchantPath: RoleAncestryResult | null = null;
+        let customerPath: RoleAncestryResult | null = null;
         let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null = null;
         try {
-          const merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
-          const customerPath = order.customer_user_id
+          merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
+          customerPath = order.customer_user_id
             ? await loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")
             : null;
           const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
@@ -304,6 +307,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         } catch {
           return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
         }
+        if (!merchantPath) return {ok:false as const,message:"تعذر تحميل دليل إحالة التاجر؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
         let destinationPlan: ReturnType<typeof buildCommissionDestinationPlanV2> | null = null;
         let destinationPlanSha256: string | null = null;
         let destinationEvidenceSha256: string | null = null;
