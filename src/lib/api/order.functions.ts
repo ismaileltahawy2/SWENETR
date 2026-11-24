@@ -256,7 +256,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (created) {
-    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, buyerCommissionMinor: created.buyer_commission_minor, sellerCommissionMinor: created.seller_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب. حصة المشتري وحصة البائع من عمولة SWENETR محفوظتان بصورة منفصلة؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." : "تم تسجيل الطلب دون عمولة SWENETR؛ العمولة ولقطتها معطلتان حتى الإطلاق." };
+    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, buyerCommissionMinor: created.buyer_commission_minor, sellerCommissionMinor: created.seller_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: "تم تسجيل الطلب. حُفظت لقطتا حصة المشتري والبائع بصورة منفصلة؛ لا يعني ذلك تحصيل العمولة أو صرفها، ولن تمنع حالة بوابة العمولة إنشاء الطلب." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
