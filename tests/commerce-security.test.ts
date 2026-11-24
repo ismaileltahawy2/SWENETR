@@ -110,9 +110,9 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(() => calculateMerchantListedOrderPrice(Number.MAX_SAFE_INTEGER, 2)).toThrow();
   expect(() => calculateMerchantListedOrderPrice(0, 1)).toThrow();
   expect(() => calculateMerchantListedOrderPrice(100, 0)).toThrow();
-  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).buyerCommissionMinor).toBe(1_250);
-  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).sellerCommissionMinor).toBe(0);
-  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).buyerPayableTotalMinor).toBe(51_250);
+  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).buyerCommissionMinor).toBe(625);
+  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).sellerCommissionMinor).toBe(625);
+  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).buyerPayableTotalMinor).toBe(50_625);
 });
 
 test("login and registration use bounded attempt windows", () => {
@@ -141,7 +141,7 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
   expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR o.buyer_payable_total_minor IS NOT NULL)");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
@@ -247,7 +247,7 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
 });
 
-test("fulfillment requires the complete immutable buyer-paid commission snapshot", () => {
+test("fulfillment requires the complete immutable shared commission snapshot", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end > start ? end : undefined);
@@ -670,7 +670,7 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
   expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e");
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
-  expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;");
+  expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
