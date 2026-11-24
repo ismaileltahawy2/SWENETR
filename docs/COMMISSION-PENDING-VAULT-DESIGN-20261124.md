@@ -8,7 +8,7 @@ The commission launch gate is a ledger-posting control, not a commerce availabil
 - Every new ordinary-sale order receives the complete immutable v5 snapshot at placement: gross basis, 250bp total commission, buyer and seller shares, buyer payable, seller net, currency, and all policy versions.
 - If fulfillment occurs while the gate is closed, the full commission entitlement and immutable fulfillment-time attribution evidence are persisted in a dedicated vault in the same atomic database batch as the fulfilled transition. New orders snapshot the owner-approved destination-policy version at placement; migration 0280 adds a conserved destination plan/hash and evidence digest to new vault rows; migration 0281 writes every normalized destination line and the pending Budget Surplus entitlement subset, then commits a completeness marker in that same atomic batch. Existing pre-0280 vault rows remain not_snapshotted in `policy_review`; do not infer or rewrite their historical plan.
 - Reopening the gate permits controlled promotion of pending vault entries into the normal allocation and beneficiary ledgers, exactly once.
-- The vault is an accounting hold only. It does not collect money, pay beneficiaries, release reserves, or settle a balance.
+- The vault and its pending destination/Budget Surplus subledgers are accounting holds only. Pending Budget Surplus is an unfunded entitlement classification, not collected cash or a spendable balance. They do not collect money, pay beneficiaries, release reserves, or settle a balance.
 - Existing v4 historical buyer-paid snapshots remain immutable.
 
 ## Owner-approved destination allocation — 2026-11-24 (supersedes conflicting drafts)
