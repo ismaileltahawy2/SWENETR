@@ -1,3 +1,29 @@
+# Current repository snapshot — 2026-11-24
+
+**Audited ref:** `fix/shared-commission-payer-split-20261124`  
+**Audited HEAD:** `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`  
+**Status:** structural inventory verified from the recursive Git tree and GitHub PR/branch APIs; no test suite was executed by this inventory.
+
+| Measure | Current observed value |
+|---|---:|
+| Recursive tree paths | 1,587 |
+| SQL migration files | 267 |
+| Test files matching `.test.ts/.tsx/.js/.mjs` | 200 |
+| Documentation files | 134 |
+| Branches | 88 |
+| Open PRs | 65 |
+| Open PRs marked Draft | 65 |
+| Open PRs with stale recorded base SHA | 34 |
+| Branches without an open PR | 23 |
+
+**Active stack:** PR #169 (`fix/shared-commission-payer-split-20261124`) targets PR #97's branch (`fix/termux-verification-defects-20261122`), which is based on `fix/commission-reserve-terminal-states`. CircleCI `ci/circleci: verify` currently reports **failure** on exact heads #169 (`982061a...`) and #97 (`79c5168...`); failure causes are not established. Do not reuse older green statuses.
+
+**Main is not the current integration baseline:** `main` has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. The README explicitly states that source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source is separate and is not a byte-identical mirror. Do not merge, rebase, or copy migrations from `main` or Trade as a bulk operation.
+
+**Disposition:** counts are inventory, not progress percentages. The 23 branches without open PRs and the 65 Draft PRs must be classified by exact content and dependency before any closure/deletion. No mass merge, rebase, branch deletion, production migration, deployment or financial activation is authorized.
+
+---
+
 # SWENETR — Repository Inventory and Integration Reconciliation
 
 **Audit date:** 2026-11-05  
