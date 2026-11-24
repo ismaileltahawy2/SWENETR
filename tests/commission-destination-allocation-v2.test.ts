@@ -132,3 +132,10 @@ test("routes an indivisible minor unit from an equal two-sided vertical split to
   }));
   expect(plan.totalAccountedMinor).toBe(1003);
 });
+
+test("new destination policy rejects the historical reverse 4:2:1 weighting rule", () => {
+  const input = base();
+  input.treeWeightingRuleVersion = "registration-tree-v2-parent-double-child" as never;
+  expect(() => buildCommissionDestinationPlanV2(input))
+    .toThrow("new destination policy requires the approved root-to-leaf 1:2:4 weighting version");
+});
