@@ -1,4 +1,4 @@
-> **Current controlling commission policy — 2026-11-21:** The former 1% gross-sale rate is replaced by 2.5% for qualifying transactions after explicit SWENETR launch. The existing 50/20/20/10 component-split implementation and snapshots are preserved unchanged; this rate-only correction does not resolve the separate referral-pool conflict recorded in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md`, and its fail-closed gate remains intact. No qualifying sales/completed transactions have occurred and no commission has been collected; therefore no historical restatement, correction entry, reserve, receivable, buyer price difference, or project charge is due or authorized. Preserve the architecture and historical evidence; this is a rate-only policy replacement. The buyer-pays-separate-commission choice applies only after launch and must not create a pre-launch charge. Historical 1% entries below remain historical evidence, not active instructions.
+> **Current controlling commission policy — amended 2026-11-24:** Total commission is 2.50% of gross sale value, shared equally: 1.25% charged to the seller and 1.25% charged to the buyer. Neither party bears the other's share. The merchant-listed gross remains unchanged; seller and buyer commission amounts must be separately snapshotted, with buyer payable = gross + 1.25% buyer share and seller net = gross minus 1.25% seller share. This supersedes the prior buyer-pays-full-2.5% rule. The existing 50/20/20/10 component allocation and separate referral-pool conflict remain unchanged pending their own reconciliation; do not infer that payer allocation changes the commission destination split. No pre-launch fee collection, payout, reserve release, or live settlement is authorized. Historical 1% and buyer-pays-full-fee entries remain historical evidence, not active instructions.
 
 ## 2026-11-20 — Merchant order command input validation
 
@@ -8049,3 +8049,12 @@ Safety: these checks and test-fixture corrections do not change production data,
 - [x] SQLite trigger smoke check executed against the migration SQL: valid insert succeeded; gross/currency mutations and replacement collisions were rejected; status transition remained allowed.
 - [ ] Bun test files and bun run check:adapted have not yet been executed on the Termux runner. Issue #167 updated to the exact latest commit for targeted verification.
 - **Disposition:** no commission amount is added to merchant gross; no live payment or payout is enabled; PR #97 remains Draft/open/unmerged.
+
+
+## 2026-11-24 — Commission payer split correction (owner decision)
+
+- [x] Owner corrected the payer rule: the 2.50% gross-sale commission is shared equally between both transaction parties — seller 1.25% and buyer 1.25%.
+- [x] This supersedes the former buyer-pays-full-2.50% rule. Do not charge 2.50% to either party.
+- [ ] Update the pricing calculator, order-time immutable snapshot schema/validation, order placement/retry/retrieval projections, buyer checkout presentation, seller order/net presentation, commission allocation inputs, and focused tests so both 125bp shares are explicit and conserved.
+- [ ] Review all downstream ledger/settlement and cancellation/reversal paths before enabling collection; distinguish payer split (seller/buyer) from destination allocation (project/referral/transaction referral/Association).
+- **Verification status:** policy documented; implementation is not yet updated or runtime-verified. Existing `buyer-paid-commission` v4 snapshot currently encodes buyer=250bp and seller=0 and must be treated as incompatible with the newly approved policy for new orders. Do not rewrite historical order snapshots. No launch, collection, payout, reserve release, or deployment authorized.
