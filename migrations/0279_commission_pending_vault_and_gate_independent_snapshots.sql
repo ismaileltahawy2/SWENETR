@@ -34,6 +34,28 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
  AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
  AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
+ AND json_extract(NEW.payload_json,'$.schemaVersion') IS 1
+ AND json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id
+ AND json_extract(NEW.payload_json,'$.snapshot.merchantId') IS o.merchant_id
+ AND json_extract(NEW.payload_json,'$.snapshot.productId') IS o.product_id
+ AND json_extract(NEW.payload_json,'$.snapshot.canonicalProductId') IS o.canonical_product_id
+ AND json_extract(NEW.payload_json,'$.snapshot.customerUserId') IS o.customer_user_id
+ AND json_extract(NEW.payload_json,'$.snapshot.currency') IS o.currency
+ AND json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity
+ AND json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS o.commission_basis_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionPolicyVersion') IS o.commission_policy_version
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionTransactionKind') IS o.commission_transaction_kind
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionRateRuleVersion') IS o.commission_rate_rule_version
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionRateBasisPoints') IS o.commission_rate_basis_points
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionPayerRuleVersion') IS o.commission_payer_rule_version
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionPayer') IS o.commission_payer
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionSplitRuleVersion') IS o.commission_split_rule_version
+ AND json_extract(NEW.payload_json,'$.snapshot.commissionTotalMinor') IS o.commission_total_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS o.buyer_commission_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.sellerCommissionMinor') IS o.seller_commission_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.buyerPayableTotalMinor') IS o.buyer_payable_total_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor
  AND NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id))
 BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 CREATE TRIGGER trg_commission_pending_vault_no_replace BEFORE INSERT ON commission_pending_vault
