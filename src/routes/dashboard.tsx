@@ -578,6 +578,9 @@ function DashboardPage() {
                         <span>
                           {o.customer_name} · {o.quantity} قطعة · {orderAmount(o)}
                         </span>
+                        {o.commission_snapshot_required === 1 && o.seller_commission_minor !== null && o.seller_commission_minor !== undefined && o.seller_net_minor !== null && o.seller_net_minor !== undefined ? (
+                          <small>حصة البائع 1.25%: {money(o.seller_commission_minor, o.currency)} · صافي البائع التقديري: {money(o.seller_net_minor, o.currency)}</small>
+                        ) : null}
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
                         </small>
