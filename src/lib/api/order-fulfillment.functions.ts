@@ -427,7 +427,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
           || !results[guardIndex]?.meta?.changes)
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
-        return {ok:true as const,message:"تم إتمام الطلب. حُفظ استحقاق العمولة كاملًا في مخزن المراجعة المعلقة دون إنشاء قيود توزيع أو تحصيل أو صرف."};
+        return {ok:true as const,message:"تم إتمام الطلب. حُفظ استحقاق العمولة وخطوط التوزيع، بما فيها فائض الميزانية المستحق غير الممول، في الدفاتر المعلقة ذريًا دون تحصيل نقدي أو صرف أو تسوية."};
       }
       const allocationId = uuid();
       // Preserve the independent vertical and horizontal commission pools.
