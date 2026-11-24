@@ -25,6 +25,9 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   expect(branch).toContain("buildOrderVaultFulfillmentTransition");
   expect(branch).toContain("buildVaultFulfillmentGuard");
   expect(branch).toContain("verticalAncestryEvidence");
+  expect(branch).toContain("merchantEvidenceComplete");
+  expect(branch).toContain("customerEvidenceComplete");
+  expect(branch).toContain("authoritativeComplete");
   expect(fulfillment).toContain("loadVerifiedReferralV3RoleAncestry");
   expect(branch).toContain("await db.batch(statements as never)");
   expect(branch).toContain("destinationPolicy:{status:\"unresolved\"");
@@ -47,6 +50,8 @@ test("database requires a matching immutable snapshot or pending vault as fulfil
   expect(migration).toContain("trg_commission_pending_vault_no_update");
   expect(migration).toContain("trg_commission_allocations_block_pending_vault");
   expect(migration).toContain("must not coexist with posted allocation");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
   expect(migration).toContain("trg_commission_pending_vault_no_delete");
   expect(migration).toContain("DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot");
   expect(migration).toContain("OR EXISTS(SELECT 1 FROM commission_pending_vault v");
