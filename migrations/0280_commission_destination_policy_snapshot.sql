@@ -28,8 +28,14 @@ END;
 -- Pre-0280 rows remain not_snapshotted and are intentionally left in policy_review.
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_guard
 BEFORE INSERT ON commission_pending_vault
-WHEN NEW.destination_plan_status IS NOT 'snapshot_approved_pending'
- OR NEW.destination_policy_version IS NOT 'commission-destination-v2-project50-association10-horizontal20-vertical20'
+WHEN NOT (
+ (NEW.destination_plan_status IS 'not_snapshotted'
+  AND NEW.destination_policy_version IS NULL
+  AND NEW.destination_plan_sha256 IS NULL
+  AND EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.commission_destination_policy_version IS NULL))
+ OR (
+ NEW.destination_plan_status IS 'snapshot_approved_pending'
+ AND NEW.destination_policy_version IS 'commission-destination-v2-project50-association10-horizontal20-vertical20'
  OR NEW.destination_plan_sha256 IS NULL
  OR json_extract(NEW.payload_json,'$.destinationPolicy.status') IS NOT 'snapshot_approved_pending'
  OR json_extract(NEW.payload_json,'$.destinationPolicy.policyVersion') IS NOT NEW.destination_policy_version
@@ -76,8 +82,9 @@ WHEN NEW.destination_plan_status IS NOT 'snapshot_approved_pending'
       OR (json_extract(line.value,'$.sourceComponent')='vertical' AND json_extract(line.value,'$.destination') NOT IN ('vertical_merchant','vertical_customer','budget_surplus'))
       OR (json_extract(line.value,'$.sourceComponent')='horizontal' AND json_extract(line.value,'$.destination') NOT IN ('horizontal_merchant','budget_surplus'))
  )
+ )
 BEGIN
- SELECT RAISE(ABORT,'pending vault requires a complete conserved V2 destination plan bound to order and evidence');
+ SELECT RAISE(ABORT,'pending vault requires a complete conserved V2 destination plan for new-policy orders');
 END;
 
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
