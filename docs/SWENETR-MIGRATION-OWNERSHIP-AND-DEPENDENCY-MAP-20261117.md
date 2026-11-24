@@ -2,10 +2,10 @@
 
 Audited ref: fix/shared-commission-payer-split-20261124 @ f993f16507478333d78963319dcf3424426492e5 (V4 pure planner/tests; docs and branch head may advance). The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
 
-- Current tree: 268 SQL migration files and 260 unique numeric prefixes.
+- Current tree: 269 SQL migration files and 261 unique numeric prefixes.
 - Repeated numeric prefixes: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, 0268×2.
-- Missing prefixes in the observed 0001–0279 range: 0054, 0137–0152, 0169, 0174. These are historical gaps, not proof of lost migrations.
-- Latest migration filename: 0279_commission_pending_vault_and_gate_independent_snapshots.sql. Migration 0278 adds the v5 shared-payer snapshot contract; 0279 adds the pending commission vault and gate-closed fulfillment evidence path. Neither implements the newly approved destination-policy version or Budget Surplus promotion.
+- Missing prefixes in the observed 0001–0280 range: 0054, 0137–0152, 0169, 0174. These are historical gaps, not proof of lost migrations.
+- Latest migration filename: 0280_commission_destination_policy_snapshot.sql. Migration 0278 adds the v5 shared-payer snapshot contract; 0279 adds the pending commission vault and gate-closed fulfillment evidence path; 0280 snapshots the approved destination-policy version on new orders and stores a conserved, evidence-bound destination plan/hash in new vault rows. It does not implement V4 settlement enrollment/ledger persistence, Budget Surplus posting, or promotion.
 - Migration identity is the complete filename, not the numeric prefix. Preserve duplicate-prefix files and lexical application order; inspect effective trigger definitions where same-name IF NOT EXISTS or drop/recreate sequences are involved.
 - The primary Trade checkout has a separate five-file lineage; never transfer/replay migrations by numeric prefix.
 - This is a source-tree inventory, not evidence that any migration has been applied to hosted D1. Clean local replay, second-apply no-op, populated-upgrade preservation, foreign-key checks, and production D1 state remain distinct evidence levels. No production migration was run.
@@ -259,11 +259,23 @@ Before authoring the next migration (candidate prefix 0280, subject to a fresh t
 **Status:** no migration 0280 has been created or applied. The pure planner and focused tests are committed, but no production writer, schema snapshot, successor settlement ledger or Budget Surplus persistence is integrated. Existing vault rows remain in policy_review. This is a design dependency, not a completed migration.
 
 
-## V4 independent referral settlement schema — candidate 0280 (design only)
+## Migration 0280 — immutable destination-policy and vault-plan snapshot (source committed, runtime application unverified)
+
+`migrations/0280_commission_destination_policy_snapshot.sql` adds:
+- `orders.commission_destination_policy_version`, required to be the approved V2 destination policy for new idempotent shared-payer orders and immutable after insert.
+- `commission_pending_vault.destination_policy_version`, `destination_plan_sha256` and `destination_plan_status`.
+- A database guard that requires new V2 vault rows to carry a complete, conserved destination plan bound to the order version and immutable fulfillment evidence. It validates per-component sums, recipient identities, source/destination/disposition combinations, principal exclusion and beneficiary membership in the stored evidence.
+- A compatibility path for pre-0280 orders whose destination version is NULL: their new vault rows remain `not_snapshotted`; no historical destination policy is invented or backfilled.
+
+The v5 fulfillment branch now constructs `buildCommissionDestinationPlanV2` from the accepted-order ancestry, horizontal eligibility and Association candidate evidence; hashes the plan and evidence; and inserts them in the same atomic vault/fulfillment batch. New v5 orders snapshot the destination policy version at order placement. The legacy `destination_policy_status='unresolved'` field remains as a promotion/settlement hold; `destination_plan_status='snapshot_approved_pending'` means only that the approved plan is captured, not that money has been posted or promoted.
+
+**Status:** migration/source/tests are committed on PR #169. CircleCI exact-head status must be checked independently. No hosted D1 application or production migration is claimed. V4 enrollment/evidence/settlement persistence and atomic Budget Surplus ledger posting are still absent.
+
+## V4 independent referral settlement schema — candidate 0281 (design only)
 
 The pure V4 minor-unit and TAHAWY planners now exist, but the V3 schema cannot safely store V4 facts: V3 enrollment/evidence/settlement tables constrain `policy_version` to the cross-mechanism-transfer rule and the V3 settlement ledger has a dedicated pool-transfer table. Do not broaden those V3 checks or rewrite V3 rows.
 
-Candidate forward migration 0280 should add a parallel V4 lineage:
+Candidate forward migration 0281 should add a parallel V4 lineage:
 - `commission_referral_v4_policy_enrollments`: immutable V4 policy identity, exact source-pool snapshots, currency, weighting version fixed to `registration-tree-v1-child-double-parent`, horizontal eligibility snapshot digest and idempotency key.
 - `commission_referral_v4_evidence_snapshots`: order-bound merchant/customer vertical ancestry and horizontal merchant-route evidence, with complete-source digests and append-only guards.
 - `commission_referral_v4_settlements`: source-pool header, evidence digest, reserve/hold anchors, canonical plan JSON/hash and exactly-once state; policy version fixed to `referral-settlement-v4-independent-vertical-horizontal-pools`.
@@ -271,4 +283,4 @@ Candidate forward migration 0280 should add a parallel V4 lineage:
 - Preserve separate TAHAWY hold lineage and live-currency Budget Surplus lineage; never cross-post between them.
 - Add triggers proving V4 settlement lines cannot change mechanism identity, order/allocation/evidence/reserve links match, no V3 or legacy settlement already owns the same allocation, and idempotency/append-only rules hold.
 
-**Status:** no migration 0280 or V4 database writer has been created. The V4 planners remain pure and are not called by the live V3 settlement orchestration. This schema proposal is not an authorization to create or apply a migration before writer contracts and populated-upgrade tests are designed.
+**Status:** no migration 0281 or V4 settlement writer has been created. The V4 planners remain pure and are not called by the live V3 settlement orchestration. This schema proposal is design-only and requires writer contracts and populated-upgrade tests before authoring.
