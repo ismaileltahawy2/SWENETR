@@ -1,7 +1,4 @@
-import {
-  resolveReferralSubpathMinorShares,
-  type ReferralSubpathEvidenceState,
-} from "./referral-channel-allocation";
+import { type ReferralSubpathEvidenceState } from "./referral-channel-allocation";
 import {
   validateReferralV3OrderEvidence,
   type ReferralV3OrderEvidence,
@@ -159,15 +156,34 @@ function planVerticalMinor(
 ): ReferralV3SettlementLine[] {
   const merchant = evidence.verticalMerchant;
   const customer = evidence.verticalCustomer;
-  const shares = resolveReferralSubpathMinorShares(pool, merchant.state, customer.state);
   validateRecipients("vertical_merchant", merchant.state, merchant.subjectId, merchant.beneficiaryIds, merchantRecipients);
   validateRecipients("vertical_customer", customer.state, customer.subjectId, customer.beneficiaryIds, customerRecipients);
-  if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountMinor: shares.heldMinor, depthFromRoot: null }];
-  if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountMinor: shares.surplusMinor, depthFromRoot: null }];
-  return [
-    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), treeWeightingRuleVersion),
-    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), treeWeightingRuleVersion),
+  if (pool === 0) return [];
+  if (merchant.state === "unverified" || customer.state === "unverified") {
+    return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held",
+      dispositionReason: "evidence_unverified", amountMinor: pool, depthFromRoot: null }];
+  }
+  if (merchant.state === "verified_absent" && customer.state === "verified_absent") {
+    return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
+      dispositionReason: "verified_absent", amountMinor: pool, depthFromRoot: null }];
+  }
+  if (merchant.state === "verified_present" && customer.state === "verified_absent") {
+    return rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(pool), treeWeightingRuleVersion);
+  }
+  if (merchant.state === "verified_absent" && customer.state === "verified_present") {
+    return rewardLinesMinor("vertical_customer", customerRecipients, BigInt(pool), treeWeightingRuleVersion);
+  }
+  const each = Math.floor(pool / 2);
+  const lines = [
+    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(each), treeWeightingRuleVersion),
+    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(each), treeWeightingRuleVersion),
   ];
+  const remainder = pool - each * 2;
+  if (remainder > 0) lines.push({
+    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
+    dispositionReason: "fractional_remainder", amountMinor: remainder, depthFromRoot: null,
+  });
+  return lines;
 }
 
 function planHorizontalMerchantMinor(
