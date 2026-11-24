@@ -1,6 +1,6 @@
 # Current migration inventory refresh — 2026-11-24 (reconciled)
 
-Audited ref: fix/shared-commission-payer-split-20261124 @ 56d3caf20e7bf29a48360168d75d13f34a265767. The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
+Audited ref: fix/shared-commission-payer-split-20261124 @ 79bee16f379a35a10de297ec29164a4ffcf8f242. The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
 
 - Current tree: 268 SQL migration files and 260 unique numeric prefixes.
 - Repeated numeric prefixes: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, 0268×2.
