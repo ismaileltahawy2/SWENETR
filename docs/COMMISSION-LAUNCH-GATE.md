@@ -6,10 +6,10 @@ The gate controls commission-ledger posting/promotion only. It does not control 
 
 - Every new ordinary-sale order must save a complete v5 shared-payer snapshot regardless of gate state: 250bp total, buyer 125bp, seller 125bp, preserved merchant gross, buyer payable, seller net, currency and policy versions.
 - With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement is saved atomically in the pending commission vault; no normal beneficiary/allocation posting is made in this branch.
-- With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the destination-allocation policy is reconciled.
+- With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the V4 destination-policy snapshot, evidence-bound writers and ledger integration are accepted.
 - The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
 - Historical v4 buyer-paid-full-fee snapshots remain immutable.
-- The 50/20/20/10 destination schedule conflicts with the later owner decision for a 20% total referral pool split 10% vertical customer path / 10% horizontal merchant path. Do not guess the unresolved allocation remainder. Keep promotion fail-closed until a versioned destination-allocation policy is reconciled.
+- The owner-approved new destination schedule is 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical (10% per transaction side). The vertical pool redistributes only between the two vertical trees; horizontal remains independent. Any amount without an eligible beneficiary moves to Budget Surplus. The V4 planners exist, but snapshot, enrollment, settlement and Budget Surplus writer integration is incomplete; keep promotion fail-closed.
 - Snapshot existence does not itself authorize buyer-facing fee display, collection, payout or public launch.
 - Detailed vault contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
