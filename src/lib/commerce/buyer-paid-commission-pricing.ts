@@ -7,37 +7,48 @@ import {
 
 export const BUYER_PAYS_COMMISSION_RULE_VERSION =
   "commission-payer-v1-buyer-full-fee" as const;
+export const SHARED_COMMISSION_PAYER_RULE_VERSION =
+  "commission-payer-v2-shared-125bp" as const;
 export const BUYER_PAID_COMMISSION_POLICY_VERSION =
   "commission-policy-v4-ordinary-250bp-buyer-pays" as const;
+export const SHARED_COMMISSION_POLICY_VERSION =
+  "commission-policy-v5-ordinary-250bp-shared-payers" as const;
 
-export type BuyerPaidCommissionOrderPrice = {
+export type SharedCommissionOrderPrice = {
   baseUnitMinor: number;
   quantity: number;
   grossSaleMinor: number;
   commissionMinor: number;
   buyerCommissionMinor: number;
-  sellerCommissionMinor: 0;
+  sellerCommissionMinor: number;
   buyerPayableTotalMinor: number;
+  sellerNetMinor: number;
   commissionTransactionKind: "ordinary_sale";
-  commissionPolicyVersion: typeof BUYER_PAID_COMMISSION_POLICY_VERSION;
+  commissionPolicyVersion: typeof SHARED_COMMISSION_POLICY_VERSION;
   commissionRateBasisPoints: typeof COMMISSION_RATE_BASIS_POINTS;
   commissionRateRuleVersion: typeof COMMISSION_RATE_RULE_VERSION;
   commissionSplitRuleVersion: typeof FIXED_COMMISSION_RULE_VERSION;
-  payerRuleVersion: typeof BUYER_PAYS_COMMISSION_RULE_VERSION;
+  payerRuleVersion: typeof SHARED_COMMISSION_PAYER_RULE_VERSION;
 };
 
+export type BuyerPaidCommissionOrderPrice = SharedCommissionOrderPrice;
+
+function safeMinor(value: bigint, label: string): number {
+  if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError(label + " exceeds the safe integer range");
+  }
+  return Number(value);
+}
+
 /**
- * Calculates the approved buyer-paid commission separately from the merchant's
- * listed price. The 2.50% fee is rounded once against the full order gross,
- * never once per unit, and is not deducted from the seller's gross proceeds.
- *
- * This is a pure pricing foundation. It does not collect payment, create an
- * order snapshot, allocate commission, or settle any ledger.
+ * Calculates the 2.50% fee once on the complete merchant gross, then divides
+ * its integer minor units between buyer and seller. For an indivisible fee,
+ * the buyer receives the one-minor-unit remainder. Merchant gross is unchanged.
  */
-export function calculateBuyerPaidCommissionOrderPrice(
+export function calculateSharedCommissionOrderPrice(
   listedUnitMinor: number,
   quantity: number,
-): BuyerPaidCommissionOrderPrice {
+): SharedCommissionOrderPrice {
   if (!Number.isSafeInteger(listedUnitMinor) || listedUnitMinor < 1) {
     throw new RangeError("listedUnitMinor must be a positive safe integer in minor units");
   }
@@ -46,15 +57,16 @@ export function calculateBuyerPaidCommissionOrderPrice(
   }
 
   const gross = BigInt(listedUnitMinor) * BigInt(quantity);
-  if (gross > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError("gross sale value exceeds the safe integer range");
-  }
-
-  const grossSaleMinor = Number(gross);
+  const grossSaleMinor = safeMinor(gross, "gross sale value");
   const commissionMinor = calculateCommissionMinor(grossSaleMinor);
-  const buyerPayable = gross + BigInt(commissionMinor);
-  if (buyerPayable > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError("buyer payable total exceeds the safe integer range");
+  const fee = BigInt(commissionMinor);
+  const buyerCommissionMinor = safeMinor((fee + 1n) / 2n, "buyer commission");
+  const sellerCommissionMinor = safeMinor(fee / 2n, "seller commission");
+  const buyerPayableTotalMinor = safeMinor(gross + BigInt(buyerCommissionMinor), "buyer payable total");
+  const sellerNetMinor = safeMinor(gross - BigInt(sellerCommissionMinor), "seller net");
+
+  if (buyerCommissionMinor + sellerCommissionMinor !== commissionMinor) {
+    throw new Error("Commission payer split conservation invariant failed");
   }
 
   return {
@@ -62,18 +74,21 @@ export function calculateBuyerPaidCommissionOrderPrice(
     quantity,
     grossSaleMinor,
     commissionMinor,
-    buyerCommissionMinor: commissionMinor,
-    sellerCommissionMinor: 0,
-    buyerPayableTotalMinor: Number(buyerPayable),
+    buyerCommissionMinor,
+    sellerCommissionMinor,
+    buyerPayableTotalMinor,
+    sellerNetMinor,
     commissionTransactionKind: "ordinary_sale",
-    commissionPolicyVersion: BUYER_PAID_COMMISSION_POLICY_VERSION,
+    commissionPolicyVersion: SHARED_COMMISSION_POLICY_VERSION,
     commissionRateBasisPoints: COMMISSION_RATE_BASIS_POINTS,
     commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
     commissionSplitRuleVersion: FIXED_COMMISSION_RULE_VERSION,
-    payerRuleVersion: BUYER_PAYS_COMMISSION_RULE_VERSION,
+    payerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
   };
 }
 
+/** @deprecated Kept as a source-compatible alias; the returned policy is the shared-payer policy. */
+export const calculateBuyerPaidCommissionOrderPrice = calculateSharedCommissionOrderPrice;
 
 export type PersistedBuyerPaidCommissionOrderSnapshot = {
   unitPriceMinor: number;
@@ -97,35 +112,46 @@ export type PersistedBuyerPaidCommissionOrderSnapshot = {
 };
 
 /**
- * Fail closed unless the persisted order carries the complete, immutable
- * buyer-pays-full-fee v4 snapshot that exactly matches its merchant gross.
- * Legacy orders with NULL/unknown policy snapshots are intentionally rejected
- * from new fulfillment allocation until separately reconciled.
+ * Accepts the immutable v4 buyer-paid snapshots already stored before the
+ * policy correction, and v5 shared-payer snapshots for new orders. No
+ * historical snapshot is rewritten or repriced.
  */
 export function hasValidBuyerPaidCommissionOrderSnapshot(
   snapshot: PersistedBuyerPaidCommissionOrderSnapshot,
 ): boolean {
   if (snapshot.commissionSnapshotRequired !== 1) return false;
   try {
-    const expected = calculateBuyerPaidCommissionOrderPrice(
+    const expected = calculateSharedCommissionOrderPrice(
       snapshot.unitPriceMinor,
       snapshot.quantity,
     );
-    return snapshot.currency === "EGP"
-      && snapshot.totalMinor === expected.grossSaleMinor
-      && snapshot.commissionBasisMinor === expected.grossSaleMinor
-      && snapshot.commissionPolicyVersion === expected.commissionPolicyVersion
-      && snapshot.commissionTransactionKind === expected.commissionTransactionKind
-      && snapshot.commissionRateRuleVersion === expected.commissionRateRuleVersion
-      && snapshot.commissionRateBasisPoints === expected.commissionRateBasisPoints
-      && snapshot.commissionPayerRuleVersion === expected.payerRuleVersion
-      && snapshot.commissionPayer === "buyer"
-      && snapshot.commissionSplitRuleVersion === expected.commissionSplitRuleVersion
-      && snapshot.commissionTotalMinor === expected.commissionMinor
+    if (
+      snapshot.currency !== "EGP" ||
+      snapshot.totalMinor !== expected.grossSaleMinor ||
+      snapshot.commissionBasisMinor !== expected.grossSaleMinor ||
+      snapshot.commissionTransactionKind !== "ordinary_sale" ||
+      snapshot.commissionRateRuleVersion !== expected.commissionRateRuleVersion ||
+      snapshot.commissionRateBasisPoints !== expected.commissionRateBasisPoints ||
+      snapshot.commissionSplitRuleVersion !== expected.commissionSplitRuleVersion ||
+      snapshot.commissionTotalMinor !== expected.commissionMinor
+    ) return false;
+
+    if (snapshot.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION) {
+      return snapshot.commissionPayerRuleVersion === BUYER_PAYS_COMMISSION_RULE_VERSION
+        && snapshot.commissionPayer === "buyer"
+        && snapshot.buyerCommissionMinor === expected.commissionMinor
+        && snapshot.sellerCommissionMinor === 0
+        && snapshot.buyerPayableTotalMinor === expected.grossSaleMinor + expected.commissionMinor
+        && snapshot.sellerNetMinor === expected.grossSaleMinor;
+    }
+
+    return snapshot.commissionPolicyVersion === SHARED_COMMISSION_POLICY_VERSION
+      && snapshot.commissionPayerRuleVersion === SHARED_COMMISSION_PAYER_RULE_VERSION
+      && snapshot.commissionPayer === "shared"
       && snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
-      && snapshot.sellerCommissionMinor === 0
+      && snapshot.sellerCommissionMinor === expected.sellerCommissionMinor
       && snapshot.buyerPayableTotalMinor === expected.buyerPayableTotalMinor
-      && snapshot.sellerNetMinor === expected.grossSaleMinor;
+      && snapshot.sellerNetMinor === expected.sellerNetMinor;
   } catch {
     return false;
   }
