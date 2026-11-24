@@ -101,13 +101,13 @@ Promotion is idempotent across process restarts, concurrent workers, repeated ga
 
 - v4 buyer-paid snapshots stay byte-for-byte immutable and retain their existing retry/fulfillment semantics.
 - v5 shared-payer snapshots apply to new ordinary-sale orders. The gate does not alter the 250bp total or 125bp/125bp payer policy.
-- The payer split is independent from destination allocation. The legacy 50/20/20/10 destination schedule is not treated as current until reconciled with the later 20% total referral-pool direction.
+- The payer split is independent from destination allocation. New destination allocation is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. Existing V3 broad-mechanism transfers are historical and must not be used for new V4 plans.
 - No historical order is backfilled into the vault and no old commission is repriced by this work.
 
 
-## Destination-allocation policy dependency — owner-policy conflict
+## Destination-allocation policy dependency — approved policy, implementation incomplete
 
-The payer split (buyer 1.25% / seller 1.25%) is independent of destination allocation. The owner approved the complete 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical schedule on 2026-11-24, including immediate Budget Surplus routing for every amount without an eligible beneficiary. Gate reopening is necessary but not sufficient for promotion: each vault record must carry or be safely reconciled to the exact approved destination-policy version. Existing rows without that version remain in `policy_review`; this hold does not block order creation or fulfillment.
+The payer split (buyer 1.25% / seller 1.25%) is independent of destination allocation. The owner approved the complete 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical schedule on 2026-11-24, including immediate Budget Surplus routing for every amount without an eligible beneficiary. Pure destination and V4 minor-unit/TAHAWY planners now exist, but are not integrated into the order snapshot, fulfillment, enrollment or settlement writers. Gate reopening is necessary but not sufficient for promotion: each vault record must carry the exact approved destination-policy version and a persisted complete destination plan. Existing rows without that version remain in policy_review; this hold does not block order creation or fulfillment.
 
 ## Required verification matrix
 
@@ -117,7 +117,7 @@ The payer split (buyer 1.25% / seller 1.25%) is independent of destination alloc
 - Gate closed: fulfillment and client retries reconcile to the same vault row/digest.
 - Gate open: ordinary direct allocation path remains unchanged and does not create a vault row.
 - Reopen with a reconciled destination policy: pending entry promotes exactly once and destination sums equal the commission snapshot.
-- Reopen while destination allocation remains unresolved: entry stays in policy_review; no guessed component or beneficiary rows are created.
+- Reopen before V4 policy snapshot/writer/ledger integration is accepted: entry stays in policy_review; no guessed component or beneficiary rows are created.
 - Concurrent promotion and repeated promotion: no duplicate destination rows.
 - Promotion interruption before commit and after commit: safe recovery by persisted evidence.
 - Tampered payload, snapshot mismatch, partial destination rows: fail closed into review.
@@ -134,9 +134,9 @@ The payer split (buyer 1.25% / seller 1.25%) is independent of destination alloc
 | Order schema | Migration 0279 adds the append-only `commission_pending_vault`, validates the immutable order snapshot and JSON payload fields, blocks normal allocation insertion while an order is vault-held, and permits the vault as the alternative fulfillment anchor. | Run clean and populated D1 migration tests, foreign-key checks, second-apply, interrupted rollback and pre-0279 upgrade preservation. |
 | Fulfillment coordinator | `src/lib/api/order-fulfillment.functions.ts` routes v5 orders and closed-gate orders through one atomic vault batch: vault insert, accepted-to-fulfilled transition, stockout route evidence/session/event where applicable, and terminal no-posting guard. Retry verifies payload/snapshot digests and persisted route evidence. | Exercise actual D1 batch atomicity, concurrent retries, lost responses, route/non-route fulfillment and historical v4 cases. |
 | Attribution evidence | Vault payload stores route/channel evidence, Association identity/candidate evidence, and role-bound merchant/customer referral ancestry. Merchant ancestry is captured even for guest orders; guest customer ancestry is explicitly marked not applicable. Unverified/incomplete ancestry fails closed. | Prove evidence completeness and immutability under changing roles, referral edges, product identity and Association eligibility. |
-| UI/read models | Homepage copy now explains that a closed gate does not block order placement and that snapshots are retained without implying collection. Merchant dashboard no longer presents the unresolved destination split as settled policy. | Verify rendered UI and buyer/seller order-history displays against v4/v5 snapshots. |
+| UI/read models | Homepage copy now explains that a closed gate does not block order placement and that snapshots are retained without implying collection. Merchant dashboard no longer presents destination allocation as a posted or activated entitlement; the owner-approved split remains gated until V4 integration is accepted. | Verify rendered UI and buyer/seller order-history displays against v4/v5 snapshots. |
 | Tests/adaptation | Focused vault contract tests, order snapshot tests, UI copy tests and adaptation checks have been updated. | Exact-head CircleCI is currently pending; the prior source/test head reported failure. Raw logs are not accessible through the connected GitHub view. No local Bun/Termux run is claimed. |
-| Promotion | No promotion worker/API exists. Vault rows are constrained to `policy_review`; no destination allocation is posted. | First reconcile and version a complete owner-approved 100% destination policy. Then design a separate append-only promotion ledger/state mechanism and test exactly-once recovery. |
+| Promotion | No promotion worker/API exists. Vault rows are constrained to `policy_review`; no destination allocation is posted. | The 100% destination policy is resolved. Add its distinct immutable policy version and complete plan to order/allocation/vault snapshots, integrate V4 minor-unit and TAHAWY planning with evidence-bound enrollment/settlement and atomic Budget Surplus posting, then design the append-only promotion ledger/state mechanism and test exactly-once recovery. |
 
 ## Current implementation checkpoint — 2026-11-24
 
