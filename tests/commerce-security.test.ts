@@ -649,22 +649,25 @@ test("product creation is EGP-only and snapshots two minor digits at the write b
   expect(handler).not.toContain("currency: z.");
 });
 
-test("order placement rejects foreign currencies before price calculation, commission calculation, or stock claim", () => {
+test("order placement persists the shared commission snapshot independently of the posting gate", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const updateOrderStatus", start + 1);
   const handler = api.slice(start, end);
-  const currencyGuard = handler.indexOf('if (product.currency !== "EGP")');
   const merchantPriceCalculation = handler.indexOf("calculateMerchantListedOrderPrice(");
   const buyerCommissionCalculation = handler.indexOf("calculateBuyerPaidCommissionOrderPrice(");
   const stockClaim = handler.indexOf("UPDATE products SET stock=stock-?");
-  const orderBatch = handler.indexOf("await db.batch([");
+  const orderBatch = handler.indexOf("await db.batch(statements)");
 
-  expect(currencyGuard).toBeGreaterThanOrEqual(0);
-  expect(merchantPriceCalculation).toBeGreaterThan(currencyGuard);
-  expect(buyerCommissionCalculation).toBeGreaterThan(currencyGuard);
-  expect(stockClaim).toBeGreaterThan(currencyGuard);
-  expect(orderBatch).toBeGreaterThan(currencyGuard);
-  expect(handler.slice(currencyGuard, merchantPriceCalculation)).toContain("لم يتم حجز المخزون");
+  expect(handler).toContain("const commissionSnapshotRequired = 1");
+  expect(handler).not.toContain("isCommissionLaunchEnabled");
+  expect(handler).not.toContain('if (product.currency !== "EGP")');
+  expect(handler).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+  expect(merchantPriceCalculation).toBeGreaterThanOrEqual(0);
+  expect(buyerCommissionCalculation).toBeGreaterThan(merchantPriceCalculation);
+  expect(stockClaim).toBeGreaterThan(buyerCommissionCalculation);
+  expect(orderBatch).toBeGreaterThan(stockClaim);
+  expect(handler).toContain("buyerCommissionPrice.buyerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice.sellerCommissionMinor");
 });
 
 test("order placement reserves stock atomically and reconciles ambiguous batch outcomes", () => {
