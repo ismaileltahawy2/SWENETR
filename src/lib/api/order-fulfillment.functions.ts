@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { digestHex } from "../server/request-security.server";
+import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
@@ -19,7 +21,7 @@ import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-r
 import { buildCommissionAllocationInsertPlan } from "../commerce/commission-allocation-insert-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
-import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
+import { hasValidBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
 
 import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
@@ -35,6 +37,12 @@ import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referr
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
+import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
+import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
+import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
+import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
+import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vault-fulfilled-event-writer";
+import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: ReferralDistributionPolicyVersion; created_at: string };
@@ -88,6 +96,39 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           ok: false as const,
           message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
         };
+      }
+      if (order.status === "fulfilled") {
+        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id FROM commission_pending_vault WHERE order_id=?")
+          .bind(order.id).first<{id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string}>();
+        if (heldVault) {
+          let payloadValid=false;
+          try {
+            const parsed=JSON.parse(heldVault.payload_json) as {schemaVersion?:number;snapshot?:Record<string,unknown>};
+            payloadValid=parsed.schemaVersion===1 && !!parsed.snapshot
+              && await digestHex(heldVault.payload_json)===heldVault.payload_sha256
+              && await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256
+              && parsed.snapshot.orderId===order.id && parsed.snapshot.merchantId===user.id
+              && parsed.snapshot.grossMinor===order.commission_basis_minor
+              && parsed.snapshot.currency===order.currency
+              && parsed.snapshot.commissionTotalMinor===order.commission_total_minor
+              && parsed.snapshot.buyerCommissionMinor===order.buyer_commission_minor
+              && parsed.snapshot.sellerCommissionMinor===order.seller_commission_minor
+              && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
+              && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
+          } catch { payloadValid=false; }
+          const [guard,routeEvidence]=await Promise.all([
+            db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
+              .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
+            db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
+              .bind(order.id,order.id,order.id,order.id,order.id).first<{intent_count:number;evidence_count:number;session_count:number;event_count:number}>(),
+          ]);
+          const routeValid=routeEvidence?.intent_count===0
+            ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
+            : routeEvidence?.intent_count===1 && routeEvidence.evidence_count===1 && routeEvidence.session_count===1 && routeEvidence.event_count===1;
+          if(!payloadValid || guard?.count!==1 || !routeValid)
+            return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
+          return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
+        }
       }
       if (order.status === "fulfilled") {
         // A lost response may cause the client to retry after the original atomic
@@ -218,6 +259,77 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      const commissionGateOpen=isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
+      const mustHoldCommission=!commissionGateOpen || order.commission_policy_version===SHARED_COMMISSION_POLICY_VERSION;
+      if(mustHoldCommission){
+        const channelAvailability=await loadOrderReferralChannelAvailability(db,order,user.id,"order_pending");
+        if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
+          || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
+          return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
+        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id);
+        const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
+          i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status
+          FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
+          WHERE i.order_id=?`).bind(order.id).first<{
+            id:string;route_id:string;journey_id:string|null;terminal_hop_id:string|null;path_snapshot_sha256:string|null;
+            canonical_product_id:string;receiving_product_id:string;receiving_merchant_id:string;session_status:string|null;
+          }>();
+        if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
+          return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
+        const snapshot={
+          schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
+          canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
+          currency:order.currency,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
+          grossMinor:order.commission_basis_minor,commissionPolicyVersion:order.commission_policy_version,
+          commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
+          commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
+          commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
+          commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
+          sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
+          sellerNetMinor:order.seller_net_minor,
+        };
+        const snapshotSha256=await digestHex(JSON.stringify(snapshot));
+        const payloadJson=JSON.stringify({
+          schemaVersion:1,snapshot,
+          fulfillmentEvidence:{
+            referralTreeRuleVersion:order.referral_tree_rule_version,
+            referralDistributionPolicyVersion:order.referral_distribution_policy_version,
+            channelAvailability,routeIntent,associationIdentity:associationCandidates.identity,
+            associationCandidates:associationCandidates.candidates,
+          },
+          destinationPolicy:{status:"unresolved",reason:"owner-approved destination allocation percentages are not reconciled"},
+        });
+        const payloadSha256=await digestHex(payloadJson),vaultId=uuid(),guardEventId=uuid();
+        const statements:unknown[]=[
+          buildPendingCommissionVaultInsert({
+            db,id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
+            grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
+            buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
+            buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
+            commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
+            commissionRateBasisPoints:order.commission_rate_basis_points!,commissionPayerRuleVersion:order.commission_payer_rule_version!,
+            commissionPayer:order.commission_payer!,commissionSplitRuleVersion:order.commission_split_rule_version!,
+            snapshotSha256,payloadJson,payloadSha256,fulfillmentGuardEventId:guardEventId,
+          }),
+          buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}),
+        ];
+        let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
+        if(routeIntent){
+          routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({db,id:uuid(),vaultId,orderId:order.id}));
+          routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
+          routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:uuid(),orderId:order.id,vaultId}));
+        }
+        const guardIndex=statements.length;
+        statements.push(buildVaultFulfillmentGuard({db,eventId:guardEventId,orderId:order.id,merchantId:user.id,vaultId,payloadSha256}));
+        let results;
+        try{results=await db.batch(statements as never);}
+        catch{return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};}
+        if(!results[0]?.meta?.changes || !results[1]?.meta?.changes
+          || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
+          || !results[guardIndex]?.meta?.changes)
+          return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
+        return {ok:true as const,message:"تم إتمام الطلب. حُفظ استحقاق العمولة كاملًا في مخزن المراجعة المعلقة دون إنشاء قيود توزيع أو تحصيل أو صرف."};
+      }
       const allocationId = uuid();
       // Preserve the independent vertical and horizontal commission pools.
       // Sole-present-path fallback is applied only between the two vertical role paths.
