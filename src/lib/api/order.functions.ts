@@ -271,9 +271,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; commission_policy_version: string | null; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; stockout_journey_id: string | null; has_created_event: number } | null;
+  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; commission_basis_minor: number; commission_snapshot_required: number; commission_policy_version: string | null; commission_transaction_kind: string | null; commission_rate_rule_version: string | null; commission_rate_basis_points: number | null; commission_payer_rule_version: string | null; commission_payer: string | null; commission_split_rule_version: string | null; commission_total_minor: number | null; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; seller_net_minor: number | null; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; stockout_journey_id: string | null; has_created_event: number } | null;
   try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.commission_policy_version,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;commission_policy_version:string|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;has_created_event:number}>();
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.unit_price_minor,o.total_minor,o.commission_basis_minor,o.commission_snapshot_required,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number;commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
@@ -290,6 +290,28 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutJourneyId: data.journeyId ?? null,
     });
     if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
+      if (concurrent.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({
+        unitPriceMinor: concurrent.unit_price_minor,
+        quantity: concurrent.quantity,
+        currency: concurrent.currency,
+        totalMinor: concurrent.total_minor,
+        commissionBasisMinor: concurrent.commission_basis_minor,
+        commissionSnapshotRequired: concurrent.commission_snapshot_required,
+        commissionPolicyVersion: concurrent.commission_policy_version,
+        commissionTransactionKind: concurrent.commission_transaction_kind,
+        commissionRateRuleVersion: concurrent.commission_rate_rule_version,
+        commissionRateBasisPoints: concurrent.commission_rate_basis_points,
+        commissionPayerRuleVersion: concurrent.commission_payer_rule_version,
+        commissionPayer: concurrent.commission_payer,
+        commissionSplitRuleVersion: concurrent.commission_split_rule_version,
+        commissionTotalMinor: concurrent.commission_total_minor,
+        buyerCommissionMinor: concurrent.buyer_commission_minor,
+        sellerCommissionMinor: concurrent.seller_commission_minor,
+        buyerPayableTotalMinor: concurrent.buyer_payable_total_minor,
+        sellerNetMinor: concurrent.seller_net_minor,
+      })) {
+        return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب المتزامن؛ أوقفنا إعادة التأكيد دون إعادة إنشاء الطلب." };
+      }
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, sellerCommissionMinor: concurrent.seller_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.buyer_commission_minor !== null ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
