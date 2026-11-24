@@ -65,7 +65,7 @@ test("V4 redistributes a missing vertical side only to the other vertical side a
     subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
     evidenceIds: ["complete-no-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: digest("d"), authoritativeComplete: true };
   const plan = buildReferralV4SettlementPlan({ ...data, verticalMerchantRecipients: [] });
-  expect(plan.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountMinor)).toEqual([117, 233]);
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountMinor)).toEqual([233, 467]);
   expect(plan.lines.filter(line => line.subpath === "horizontal_merchant").map(line => line.amountMinor)).toEqual([45, 45]);
   expect(plan.totalAccountedMinor).toBe(790);
 });
