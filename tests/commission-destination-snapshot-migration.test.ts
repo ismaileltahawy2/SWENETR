@@ -26,7 +26,8 @@ function setup() {
       status TEXT NOT NULL DEFAULT 'accepted',
       currency TEXT NOT NULL DEFAULT 'EGP'
     );
-    CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);\n    CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY);
+    CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
+    CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY);
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL UNIQUE,
