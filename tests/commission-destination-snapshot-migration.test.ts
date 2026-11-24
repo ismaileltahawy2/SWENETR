@@ -1,0 +1,116 @@
+import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  buildCommissionDestinationPlanV2,
+  COMMISSION_DESTINATION_POLICY_V2,
+} from "../src/lib/commerce/commission-destination-allocation-v2";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+
+const migration = readFileSync(join(import.meta.dir, "../migrations/0280_commission_destination_policy_snapshot.sql"), "utf8");
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+
+function setup() {
+  const db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY,
+      merchant_id TEXT NOT NULL,
+      customer_user_id TEXT
+    );
+    CREATE TABLE commission_pending_vault (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL UNIQUE,
+      commission_total_minor INTEGER NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+  `);
+  db.exec(migration);
+  return db;
+}
+
+function makePlan() {
+  return buildCommissionDestinationPlanV2({
+    commissionMinor: 1000,
+    sellerMerchantId: "seller",
+    customerId: "customer",
+    associationMerchantIds: ["association"],
+    associationState: "verified_present",
+    verticalMerchant: { state: "verified_present", recipients: [{ id: "merchant-root", depthFromRoot: 0 }] },
+    verticalCustomer: { state: "verified_present", recipients: [{ id: "customer-root", depthFromRoot: 0 }] },
+    horizontalMerchant: { state: "verified_present", recipients: [{ id: "route-merchant" }] },
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  });
+}
+
+test("migration 0280 preserves pre-migration vault rows without inventing a destination version", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id) VALUES ('legacy-order','seller','customer')").run();
+    db.query("INSERT INTO commission_pending_vault (id,order_id,commission_total_minor,payload_json) VALUES ('legacy-vault','legacy-order',1000,'{}')").run();
+    expect(db.query("SELECT destination_policy_version,destination_plan_status,destination_plan_sha256 FROM commission_pending_vault WHERE id='legacy-vault'").get())
+      .toEqual({ destination_policy_version: null, destination_plan_status: "not_snapshotted", destination_plan_sha256: null });
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0280 accepts a conserved V2 plan bound to the immutable order destination version", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES (?,?,?,?)")
+      .run("new-order","seller","customer",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = makePlan();
+    const planJson = JSON.stringify(plan);
+    const planSha256 = hash(planJson);
+    const payload = JSON.stringify({
+      snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+      destinationPolicy: {
+        status: "snapshot_approved_pending",
+        policyVersion: COMMISSION_DESTINATION_POLICY_V2,
+        plan,
+        planSha256,
+        evidenceSha256: "a".repeat(64),
+      },
+    });
+    db.query(`INSERT INTO commission_pending_vault (
+      id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
+    ) VALUES (?,?,?,?,?,?,?)`).run(
+      "new-vault","new-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
+    );
+    expect(db.query("SELECT destination_plan_status,destination_policy_version FROM commission_pending_vault WHERE id='new-vault'").get())
+      .toEqual({ destination_plan_status: "snapshot_approved_pending", destination_policy_version: COMMISSION_DESTINATION_POLICY_V2 });
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0280 rejects a plan whose line totals do not conserve the order commission", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES (?,?,?,?)")
+      .run("bad-order","seller","customer",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = { ...makePlan(), totalAccountedMinor: 999 };
+    const planJson = JSON.stringify(plan);
+    const planSha256 = hash(planJson);
+    const payload = JSON.stringify({
+      snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+      destinationPolicy: {
+        status: "snapshot_approved_pending",
+        policyVersion: COMMISSION_DESTINATION_POLICY_V2,
+        plan,
+        planSha256,
+        evidenceSha256: "b".repeat(64),
+      },
+    });
+    expect(() => db.query(`INSERT INTO commission_pending_vault (
+      id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
+    ) VALUES (?,?,?,?,?,?,?)`).run(
+      "bad-vault","bad-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
+    )).toThrow(/complete conserved V2 destination plan/);
+  } finally {
+    db.close();
+  }
+});
