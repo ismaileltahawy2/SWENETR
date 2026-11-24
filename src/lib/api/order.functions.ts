@@ -1,8 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
-import { bindings } from "../bindings.server";
-import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -14,13 +12,13 @@ import { REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-al
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 const uuid = () => crypto.randomUUID();
 
-export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), commissionLaunchEnabled: z.boolean(), stockoutRouteId: z.string().trim().min(1).max(120).optional(), journeyId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), commissionLaunchEnabled: z.boolean().optional(), stockoutRouteId: z.string().trim().min(1).max(120).optional(), journeyId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
   const db = requireDb();
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
-  // Missing or malformed protected configuration keeps commission effects closed.
-  const commissionLaunchEnabled = isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
-  const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0;
+  // New orders always retain their immutable v5 commission snapshot. The
+  // server-side launch gate controls ledger posting, not commerce availability.
+  const commissionSnapshotRequired = 1;
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
@@ -62,11 +60,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       buyerPayableTotalMinor: prior.buyer_payable_total_minor,
       sellerNetMinor: prior.seller_net_minor,
     })) return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة حساب العمولة أو إنشاء طلب جديد." };
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, sellerCommissionMinor: prior.seller_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: prior.commission_snapshot_required === 1 ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
-  }
-  // Prevent a stale page from submitting without a visible fee (or with a stale preview) if the owner changes the launch switch mid-session.
-  if (data.commissionLaunchEnabled !== commissionLaunchEnabled) {
-    return { ok: false as const, message: "تغيرت حالة إطلاق العمولة منذ تحميل الصفحة؛ حدّث الصفحة قبل إرسال الطلب." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, sellerCommissionMinor: prior.seller_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
   // New order attempts still fail closed when the request IP cannot be established.
@@ -117,9 +111,6 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
     return { ok: false as const, message: "تعذر التحقق من سعر المنتج بشكل آمن. تواصل مع التاجر." };
   }
-  if (commissionLaunchEnabled && product.currency !== "EGP") {
-    return { ok: false as const, message: "عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقة عملتها؛ لم يتم حجز المخزون." };
-  }
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
     return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   }
@@ -134,16 +125,14 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
   const commissionBasis = merchantGrossTotalMinor;
-  let buyerCommissionPrice: ReturnType<typeof calculateBuyerPaidCommissionOrderPrice> | null = null;
-  if (commissionLaunchEnabled) {
-    try {
-      buyerCommissionPrice = calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity);
-    } catch {
-      return { ok: false as const, message: "تعذر حساب عمولة المشتري بصورة آمنة. تواصل مع التاجر." };
-    }
-    if (buyerCommissionPrice.grossSaleMinor !== commissionBasis) {
-      return { ok: false as const, message: "تعذر مطابقة أساس العمولة مع إجمالي سعر التاجر." };
-    }
+  let buyerCommissionPrice: ReturnType<typeof calculateBuyerPaidCommissionOrderPrice>;
+  try {
+    buyerCommissionPrice = calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity);
+  } catch {
+    return { ok: false as const, message: "تعذر حساب العمولة بصورة آمنة. تواصل مع التاجر." };
+  }
+  if (buyerCommissionPrice.grossSaleMinor !== commissionBasis) {
+    return { ok: false as const, message: "تعذر مطابقة أساس العمولة مع إجمالي سعر التاجر." };
   }
   if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
@@ -221,7 +210,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     const statements = [
       db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,commissionSnapshotRequired,buyerCommissionPrice?.commissionPolicyVersion ?? null,buyerCommissionPrice?.commissionTransactionKind ?? null,buyerCommissionPrice?.commissionRateRuleVersion ?? null,buyerCommissionPrice?.commissionRateBasisPoints ?? null,buyerCommissionPrice?.payerRuleVersion ?? null,buyerCommissionPrice ? "shared" : null,buyerCommissionPrice?.commissionSplitRuleVersion ?? null,buyerCommissionPrice?.commissionMinor ?? null,buyerCommissionPrice?.buyerCommissionMinor ?? null,buyerCommissionPrice?.sellerCommissionMinor ?? null,buyerCommissionPrice?.buyerPayableTotalMinor ?? null,buyerCommissionPrice?.sellerNetMinor ?? null,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2),
+      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,commissionSnapshotRequired,buyerCommissionPrice.commissionPolicyVersion ?? null,buyerCommissionPrice.commissionTransactionKind ?? null,buyerCommissionPrice.commissionRateRuleVersion ?? null,buyerCommissionPrice.commissionRateBasisPoints ?? null,buyerCommissionPrice.payerRuleVersion ?? null,"shared",buyerCommissionPrice.commissionSplitRuleVersion ?? null,buyerCommissionPrice.commissionMinor ?? null,buyerCommissionPrice.buyerCommissionMinor ?? null,buyerCommissionPrice.sellerCommissionMinor ?? null,buyerCommissionPrice.buyerPayableTotalMinor ?? null,buyerCommissionPrice.sellerNetMinor ?? null,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     ];
     if (routeIntent && journeySessionId && journeyHopId && journeySnapshotHash && journeyIdempotencyKey && journeySnapshotJson) {
