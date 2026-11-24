@@ -137,7 +137,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   let buyerCommissionPrice: ReturnType<typeof calculateBuyerPaidCommissionOrderPrice> | null = null;
   if (commissionLaunchEnabled) {
     try {
-      buyerCommissionPrice = calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity);
+      buyerCommissionPrice = calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity);
     } catch {
       return { ok: false as const, message: "تعذر حساب عمولة المشتري بصورة آمنة. تواصل مع التاجر." };
     }
