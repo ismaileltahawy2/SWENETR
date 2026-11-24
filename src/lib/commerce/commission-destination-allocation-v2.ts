@@ -117,7 +117,7 @@ function addVerticalPath(
     sourceComponent: "vertical", destination, recipientId: share.userId, disposition: "reward", reason: "eligible_beneficiary",
     amountMinor: Number(share.amount), depthFromRoot: share.depthFromRoot,
   }));
-  if (result.undistributed > 0n) pushSurplus(lines, destination, Number(result.undistributed), "fractional_remainder");
+  if (result.undistributed > 0n) pushSurplus(lines, "vertical", Number(result.undistributed), "fractional_remainder");
 }
 
 /**
