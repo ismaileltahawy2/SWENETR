@@ -1,12 +1,12 @@
 # SWENETR Commission Policy — Owner Approved
 
-## Current owner amendment — payer split and destination-allocation conflict (2026-11-24)
+## Current owner amendment — payer split and destination allocation (2026-11-24)
 
 The ordinary-sale rate remains 250 basis points of gross sale value. For new v5 orders, payer responsibility is split equally: buyer 125bp and seller 125bp. Merchant gross remains unchanged; buyer payable snapshot is gross plus buyer share, and seller net is gross minus seller share. Neither party bears the other's share. Historical v4 buyer-paid-full-fee snapshots remain immutable.
 
 The commission launch gate is a ledger-posting control, not a commerce-availability control. Orders may be created, accepted and fulfilled while the gate is closed. New orders still preserve the full v5 snapshot. Fulfillment while closed stores the entitlement in a pending commission vault; reopening permits exactly-once promotion. This does not authorize collection, payout, settlement, reserve release or public launch. See COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
-**Destination allocation is a separate unresolved policy issue.** The earlier 50/20/20/10 schedule allocates 40% to two referral components, while the later owner clarification defines one 20% total referral pool split 10% customer vertical path and 10% merchant horizontal path. Do not silently treat both as simultaneously valid, invent the remaining 20%, or use the payer split to infer beneficiary allocation. Keep allocation/promotion fail-closed until the destination-allocation policy is reconciled and versioned. Existing historical allocation snapshots remain immutable.
+**Destination allocation is now owner-approved and fully reconciled on 2026-11-24:** 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical across both transaction sides. The two-sided vertical pool is split 10% per side, with an absent side's share reallocated to the other eligible tree; if neither side has a tree, the entire vertical pool goes immediately to Budget Surplus. Any other allocation amount without an eligible beneficiary also goes immediately to Budget Surplus. See the detailed owner-approved rule below. The payer split remains independent. Historical allocation snapshots remain immutable; implementation and versioned migration acceptance are still outstanding.
 
 ## Owner-approved destination allocation — 2026-11-24 (supersedes conflicting drafts)
 
@@ -56,17 +56,14 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 
 ## Current total commission rate — owner-approved supersession
 
-The active total commission rate is **2.5% of gross sale value**, replacing the former 1% rate. The fixed component split below applies to this 2.5% total: 50% project / 20% registration-referral tree / 20% transaction referral / 10% Merchant Association. The former 1% rate is historical only and must not be used for new policy, UI copy, calculations, or future qualifying transactions.
+The active total commission rate is **2.5% of gross sale value**, replacing the former 1% rate. The current owner-approved destination split is 50% project / 10% Association / 20% horizontal merchant-only referral / 20% two-sided vertical referral. The earlier 50/20/20/10 split is historical policy only for its immutable snapshots and must not be used for new allocations. The former 1% rate is historical only and must not be used for new policy, UI copy, calculations, or future qualifying transactions.
 
 This is a launch-time policy setting, not a current collection event. No qualifying sales or completed transactions have occurred, no commission has been collected, and no historical restatement/correction entry is due. Do not add commission to merchant-listed prices, charge a buyer, create reserves/receivables, or move money before explicit launch. At launch, apply 2.5% to qualifying transactions under the already-approved architecture and split; do not redesign or mutate unrelated workflows.
 
-This is a rate-only change. It does not change the existing component-split, referral, Association, reserve, TAHAWY, or ledger architecture. Preserve the current 50/20/20/10 implementation/versioned snapshots without reallocation. The separate referral-pool conflict recorded in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` remains open and is not resolved by this rate update; keep its fail-closed gate intact.
+Historical 50/20/20/10 allocation snapshots and ledger facts remain immutable. New allocations must use a distinct owner-approved policy version implementing the 50/10/20/20 schedule above; do not mutate historical rows. The implementation is not yet accepted and must remain fail-closed until its migrations, ledger writers, Budget Surplus routing and tests are verified.
 
-## Fixed split of total commission
-- 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
-- 20% referral-code registration/login tree.
-- 20% transaction referral/reroute, divided equally among verified entitled distinct merchants.
-- 10% Merchant Association, divided equally among eligible distinct merchants matching the verified product description/identity, regardless of their number.
+## Historical split of total commission — superseded for new allocations
+The following 50/20/20/10 schedule is retained only as historical policy for already-created immutable snapshots. It is superseded for new allocations by the 2026-11-24 owner-approved 50/10/20/20 schedule recorded at the top of this document.
 
 The two referral mechanisms are separate components and ledgers. They must not be combined into a discretionary 40% pool or paid twice.
 
