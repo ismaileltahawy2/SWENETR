@@ -5,6 +5,8 @@ const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.funct
 const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
 const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
+const pendingDestinationMigration = readFileSync(new URL("../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql", import.meta.url), "utf8");
+const pendingDestinationWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-destination-ledger-writer.ts", import.meta.url), "utf8");
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
@@ -37,6 +39,7 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   expect(branch).toContain("destinationPolicy:destinationPlan ?");
   expect(branch).toContain("snapshot_approved_pending");
   expect(branch).toContain("destinationPlanSha256");
+  expect(branch).toContain("buildPendingDestinationLedgerStatements");
   expect(branch).not.toContain("buildCommissionAllocationInsertPlan");
   expect(branch).not.toContain("buildCommissionComponentAccrualStatements");
   expect(branch).not.toContain("commission_allocations");
@@ -77,6 +80,16 @@ test("new orders and pending-vault rows bind an immutable conserved destination 
   expect(destinationMigration).toContain("sourceComponent");
   expect(vaultWriter).toContain("destinationPlanSha256");
   expect(vaultWriter).toContain("destinationPlanStatus");
+});
+
+test("pending destination lines and Budget Surplus entitlements commit completely before vault-held event", () => {
+  expect(pendingDestinationMigration).toContain("commission_pending_destination_lines");
+  expect(pendingDestinationMigration).toContain("commission_pending_budget_surplus_entries");
+  expect(pendingDestinationMigration).toContain("trg_commission_pending_destination_plan_commit_guard");
+  expect(pendingDestinationMigration).toContain("trg_order_events_require_destination_commit");
+  expect(pendingDestinationWriter).toContain("buildPendingDestinationLedgerStatements");
+  expect(pendingDestinationWriter).toContain("commission-pending-budget-surplus");
+  expect(pendingDestinationWriter).toContain("unfunded entitlement records, not cash postings");
 });
 
 test("vault writers require accepted order identity and verify terminal no-posting state", () => {
