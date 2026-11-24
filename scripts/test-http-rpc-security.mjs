@@ -417,8 +417,8 @@ VALUES
   ('rpc-order-referral-settlement','rpc-product-referral-settlement','rpc-merchant-a',
    'Referral Settlement Customer','01000000009','Local test only',1,1000,1000,1000,'EGP',
    'accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-   'commission-split-v2-50-20-20-10',25,25,0,1025,1000,'rpc-settlement-customer');
+   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+   'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-settlement-positive-customer','Referral Tree Settlement Fixture Customer','rpc-settlement-positive@example.invalid','unused','unused','customer');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -434,8 +434,8 @@ VALUES
   ('rpc-order-referral-tree-settlement','rpc-product-referral-tree-settlement','rpc-merchant-a',
    'Referral Tree Customer','01000000010','Local test only',1,1000,1000,1000,'EGP',
    'accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-   'commission-split-v2-50-20-20-10',25,25,0,1025,1000,'rpc-settlement-positive-customer');
+   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+   'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-positive-customer');
 INSERT INTO referral_tree_edges
   (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
 VALUES
@@ -3255,8 +3255,8 @@ INSERT INTO orders (
   '01000000077','Local test only',1,1000,1000,1000,'EGP','accepted','pending',
   'rpc-customer-v3','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-  'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-  'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+  'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+  'commission-split-v2-50-20-20-10',25,13,12,1013,988
 );
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3-concurrent','RPC V3 Concurrent Customer','rpc-customer-v3-concurrent@example.invalid','unused','unused','customer');
@@ -3285,8 +3285,8 @@ INSERT INTO orders (
   'RPC V3 Concurrent Customer','01000000078','Local test only',1,1000,1000,1000,'EGP',
   'accepted','pending','rpc-customer-v3-concurrent','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-  'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-  'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+  'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+  'commission-split-v2-50-20-20-10',25,13,12,1013,988
 );
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3-cashless','RPC V3 Cashless Customer','rpc-customer-v3-cashless@example.invalid','unused','unused','customer');
@@ -3317,7 +3317,7 @@ INSERT INTO orders (
   '01000000079','Local cashless TAHAWY test',1,1,1,1,'EGP','accepted','pending',
   'rpc-customer-v3-cashless','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-  'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
+  'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
   'commission-split-v2-50-20-20-10',0,0,0,1,1
 );
 `);
@@ -3427,8 +3427,8 @@ INSERT INTO orders (
       'RPC V3 commit fault customer','01000000081','Local test only',1,1000,1000,1000,'EGP',
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',25,13,12,1013,988
     );
   `]);
   const commitFaultFulfillment = await postServerFunction(id, {
@@ -3499,8 +3499,8 @@ INSERT INTO orders (
       'RPC V3 lost acknowledgement customer','01000000083','Local test only',1,1000,1000,1000,'EGP',
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',25,13,12,1013,988
     );
   `]);
   const lostAckV3Fulfillment = await postServerFunction(id, {
@@ -3552,8 +3552,8 @@ INSERT INTO orders (
       'RPC V3 settlement race customer','01000000082','Local test only',1,1000,1000,1000,'EGP',
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',25,13,12,1013,988
     );
   `]);
   const raceFulfillment = await postServerFunction(id, {
@@ -3597,8 +3597,8 @@ INSERT INTO orders (
       'RPC V3 concurrent settlement customer','01000000082','Local test only',1,1000,1000,1000,'EGP',
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
-      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',25,13,12,1013,988
     );
   `]);
   const concurrentSettlementFulfillment = await postServerFunction(id, {
