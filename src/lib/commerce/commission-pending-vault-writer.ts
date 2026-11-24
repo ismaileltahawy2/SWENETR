@@ -4,8 +4,8 @@ export function buildPendingCommissionVaultInsert(input: {
  grossMinor: number; commissionTotalMinor: number; buyerCommissionMinor: number; sellerCommissionMinor: number;
  buyerPayableTotalMinor: number; sellerNetMinor: number; commissionPolicyVersion: string;
  commissionRateRuleVersion: string; commissionRateBasisPoints: number; commissionPayerRuleVersion: string;
- commissionPayer: string; commissionSplitRuleVersion: string; commissionDestinationPolicyVersion: string; snapshotSha256: string;
- payloadJson: string; payloadSha256: string; destinationPlanSha256: string; fulfillmentGuardEventId: string;
+ commissionPayer: string; commissionSplitRuleVersion: string; commissionDestinationPolicyVersion: string | null; snapshotSha256: string;
+ payloadJson: string; payloadSha256: string; destinationPlanSha256: string | null; destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending"; fulfillmentGuardEventId: string;
 }): unknown {
  return input.db.prepare(`INSERT INTO commission_pending_vault (
   id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
@@ -14,7 +14,7 @@ export function buildPendingCommissionVaultInsert(input: {
   commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
   payload_json,payload_sha256,state,destination_policy_status,destination_policy_version,
   destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
- ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,'snapshot_approved_pending',?
+ ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?
  WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted'
   AND commission_snapshot_required=1 AND commission_basis_minor=? AND currency=?)
  AND NOT EXISTS (SELECT 1 FROM commission_pending_vault WHERE order_id=?)`).bind(
@@ -23,6 +23,6 @@ export function buildPendingCommissionVaultInsert(input: {
   input.commissionPolicyVersion,input.commissionRateRuleVersion,input.commissionRateBasisPoints,
   input.commissionPayerRuleVersion,input.commissionPayer,input.commissionSplitRuleVersion,
   input.snapshotSha256,input.payloadJson,input.payloadSha256,input.commissionDestinationPolicyVersion,
-  input.destinationPlanSha256,input.fulfillmentGuardEventId,
+  input.destinationPlanSha256,input.destinationPlanStatus,input.fulfillmentGuardEventId,
   input.orderId,input.merchantId,input.grossMinor,input.currency,input.orderId);
 }
