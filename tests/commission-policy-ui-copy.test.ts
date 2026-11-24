@@ -13,6 +13,7 @@ test("merchant dashboard describes the approved commission split", () => {
 });
 
 test("checkout shows the buyer 1.25% contribution separately from merchant gross", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
   const orderApi = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
 
@@ -29,4 +30,12 @@ test("checkout shows the buyer 1.25% contribution separately from merchant gross
   expect(orderApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
   expect(dashboard).toContain("حصة البائع 1.25%");
   expect(dashboard).toContain("صافي البائع التقديري");
+});
+
+test("customer order history labels buyer fees according to the immutable policy version", () => {
+  const account = readFileSync(join(import.meta.dir, "../src/routes/account.tsx"), "utf8");
+
+  expect(account).toContain("Recorded buyer commission 1.25%");
+  expect(account).toContain("Recorded historical buyer commission 2.5%");
+  expect(account).toContain("buyer_payable_total_minor");
 });
