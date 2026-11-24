@@ -1,3 +1,13 @@
+## 2026-11-24 — Repository audit, priority reset, and commission-gate correction
+
+- Reconciled the repository inventory against the active PR/branch graph: 1,587 tree paths, 267 SQL migrations, 200 test files, 134 docs, 88 branches and 65 open Draft PRs. Recorded 34 stale base-SHA records and 23 branches without open PRs for individual disposition; no mass closure or deletion.
+- Reset the controlling dependency order in ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md and aligned the Master Plan, Knowledge Base Index, Execution Register, Error Triage, migration map and test inventory. Existing dated records remain historical evidence rather than competing task queues.
+- Reconciled exact CI evidence: PR #169 current head bb58c5d... passed; subsequent documentation-only head 1f2db3f... also passed. PR #97 base head 79c5168... remains failed with raw cause unverified. No local Bun/Termux run is claimed.
+- Corrected canonical commission policy references: new v5 orders split the 2.50% fee equally between buyer and seller (1.25% each); old buyer-pays-full-2.50% behavior is retained only for immutable v4 historical snapshots.
+- Reframed the commission gate as a ledger-posting control: orders may be created and fulfilled while closed; the commission entitlement is held in the pending vault and promoted exactly once after reopening. The vault is not collection, payout or settlement.
+- Preserved the unresolved destination-allocation conflict (legacy 50/20/20/10 schedule versus later 20% total referral pool split 10%/10%). Vault promotion must remain blocked until an owner-approved destination policy is reconciled; no missing percentage is inferred.
+- No production migration, launch-gate activation, money movement, merge, branch deletion or deployment was performed.
+
 ## 2026-11-21 — Commission rate corrected to 2.5% for launch only
 
 - Replaced the former 1% rate in current policy with 2.5% of gross sale value for qualifying transactions after explicit launch.
