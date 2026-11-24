@@ -34,10 +34,10 @@ export function buildPendingDestinationLedgerStatements(input: {
     const lineId = `${input.vaultId}:destination:${index}`;
     const idempotencyKey = `commission-destination-line:${input.vaultId}:${index}`;
     statements.push(input.db.prepare(`INSERT INTO commission_pending_destination_lines (
-      id,vault_id,order_id,policy_version,currency,source_component,destination,recipient_id,
+      id,vault_id,order_id,policy_version,line_index,currency,source_component,destination,recipient_id,
       disposition,reason,amount_minor,depth_from_root,idempotency_key
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
-      lineId,input.vaultId,input.orderId,input.plan.policyVersion,input.currency,
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
+      lineId,input.vaultId,input.orderId,input.plan.policyVersion,index,input.currency,
       line.sourceComponent,line.destination,line.recipientId,line.disposition,line.reason,
       line.amountMinor,line.depthFromRoot,idempotencyKey,
     ));
