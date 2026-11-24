@@ -11,7 +11,7 @@ This amendment supersedes the dated buyer-pays-full-2.50% section below and any 
 - If fulfillment occurs while the gate is closed, persist the commission entitlement in the pending commission vault. When the gate reopens, promote eligible held entries exactly once. The vault is an accounting hold, not collection, payout, settlement, or reserve release.
 - Snapshot existence does not authorize fee display, collection, payout, or public launch. Buyer-facing disclosure/payment behavior remains subject to the separate launch and payment approvals.
 - Historical v4 buyer-paid-full-fee snapshots remain immutable and are not rewritten.
-- The 50/20/20/10 destination-allocation schedule conflicts with the later owner clarification of a 20% total referral pool split 10% customer vertical path / 10% merchant horizontal path. Do not guess the missing 20 percentage points or finalize pending-vault destination allocations until the allocation policy is reconciled. Keep payer split separate from destination allocation.
+- Owner-approved destination allocation for new policy versions: 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical split 10% per transaction side. If one vertical side has no eligible tree, the other receives the full vertical pool; if neither has a tree, the vertical pool goes to Budget Surplus. Horizontal and vertical pools remain independent. Any amount without an eligible beneficiary goes immediately to Budget Surplus. The V4 planners exist but are not yet integrated with order/fulfillment snapshots, enrollment, settlement or Budget Surplus persistence; keep the posting gate closed.
 
 Detailed gate-closed lifecycle: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
@@ -28,7 +28,7 @@ Detailed gate-closed lifecycle: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 ## Commission accounting
 
 - At launch, the SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value. Before explicit launch, no commission is calculated for collection, charged, accrued, reserved, or added as a price difference.
-- The approved allocation of the calculated commission is 50% SWENETR project, 20% registration/referral tree, 20% transaction referral, and 10% Association (جمعية التجار). This rate-only update preserves the existing implementation and versioned snapshots; it does not resolve the separate referral-pool conflict documented in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` or authorize a change to component allocation.
+- The owner-approved destination allocation of the calculated commission is 50% SWENETR project, 10% Association (جمعية التجار), 20% horizontal merchant-only transaction referral, and 20% vertical referral split 10% per transaction side. The field mapping may retain the legacy 50/20/20/10 component columns, but new orders require a distinct destination-policy version and V4 independent-mechanism settlement semantics. Historical V3 snapshots and transfer facts remain immutable.
 - All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
 - Allocation shares must conserve the commission amount exactly. Any rounding remainder is assigned deterministically using the documented largest-remainder rule in the accounting helper.
