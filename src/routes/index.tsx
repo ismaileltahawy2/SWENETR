@@ -1112,7 +1112,7 @@ function HomePage() {
                     <strong>{money(buyerFeePreview.grossSaleMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
                   <div>
-                    <span>{t("عمولة SWENETR 2.5% — يتحملها المشتري", "SWENETR commission 2.5% — paid by buyer")}</span>
+                    <span>{t("عمولة المشتري 1.25%", "Buyer commission 1.25%")}</span>
                     <strong>{money(buyerFeePreview.buyerCommissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
                   <div className="sw-commission-total">
