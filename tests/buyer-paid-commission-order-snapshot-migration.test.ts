@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
@@ -437,9 +438,19 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
       .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
-    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)").run(
-      guardEventId,orderId,"commission_vault_held","vault:"+vaultId+":"+payloadSha256,"buyer-fee-merchant",
-    );
+    const guard = buildVaultFulfillmentGuard({
+      db: {
+        prepare(sql: string) {
+          return {
+            bind(...values: unknown[]) {
+              return { run: () => db.query(sql).run(...values as never) };
+            },
+          };
+        },
+      } as never,
+      eventId: guardEventId,orderId,merchantId:"buyer-fee-merchant",vaultId,payloadSha256,
+    }) as { run(): unknown };
+    guard.run();
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"fulfilled"});
     expect(db.query("SELECT state,payload_sha256 FROM commission_pending_vault WHERE order_id=?").get(orderId))
       .toEqual({state:"policy_review",payload_sha256:payloadSha256});
@@ -489,6 +500,31 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
     )).toThrow(/pending vault must match accepted order snapshot and must not coexist with posted allocation/);
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE order_id=?").get(orderId))
+      .toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
+
+test("pending-vault terminal guard uses a failing NOT NULL sentinel when any prerequisite is absent", () => {
+  const db = createDatabase();
+  try {
+    const guard = buildVaultFulfillmentGuard({
+      db: {
+        prepare(sql: string) {
+          return {
+            bind(...values: unknown[]) {
+              return { run: () => db.query(sql).run(...values as never) };
+            },
+          };
+        },
+      } as never,
+      eventId:"missing-vault-guard",orderId:"missing-vault-order",
+      merchantId:"buyer-fee-merchant",vaultId:"missing-vault",payloadSha256:"0".repeat(64),
+    }) as { run(): unknown };
+    expect(() => guard.run()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='missing-vault-guard'").get())
       .toEqual({count:0});
   } finally {
     db.close();
