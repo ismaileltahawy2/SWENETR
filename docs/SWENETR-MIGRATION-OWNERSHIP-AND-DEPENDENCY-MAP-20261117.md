@@ -1,3 +1,9 @@
+## Migration ownership update — 2026-11-25
+
+- `0280_commission_destination_policy_snapshot.sql`: immutable destination-policy version on new orders; evidence-bound conserved V2 minor-unit plan snapshot in pending vault; legacy rows remain `not_snapshotted`.
+- `0281_pending_destination_and_budget_surplus_ledgers.sql`: normalized pending destination lines, separate unfunded pending Budget Surplus entitlement rows, completeness commit, and `commission_vault_held` event guard. Depends on 0279 pending vault and 0280 destination snapshot. No funded cash posting, reserve release or payout.
+- Runtime replay, populated upgrade, concurrency and authenticated Worker/D1 acceptance remain pending despite source-level fixtures.
+
 # Current migration inventory refresh — 2026-11-24 (reconciled)
 
 Audited ref: fix/shared-commission-payer-split-20261124 @ f993f16507478333d78963319dcf3424426492e5 (V4 pure planner/tests; docs and branch head may advance). The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
