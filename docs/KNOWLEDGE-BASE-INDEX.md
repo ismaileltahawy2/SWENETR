@@ -1,7 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
-**Current index date:** 2026-11-21  
-**Working branch:** `fix/commission-reserve-terminal-states`  
+**Current index date:** 2026-11-24  
+**Audited branch:** `fix/shared-commission-payer-split-20261124`  
+**Audited HEAD:** `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f` (CircleCI `verify` currently reports failure; cause not established)  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
@@ -42,7 +43,7 @@ When sources conflict, record the conflict and block dependent implementation. D
 | Knowledge area | Canonical location | Use |
 |---|---|---|
 | Product vision / master plan | [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | Approved product concept, roles and business scope; reconcile any dated updates against explicit owner decisions |
-| Architecture execution order / roadmap | [ARCHITECTURE-EXECUTION-ORDER.md](./ARCHITECTURE-EXECUTION-ORDER.md) | Single dependency-ordered architecture and execution priority queue |
+| Architecture execution order / roadmap | [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) | **Only active dependency-ordered execution queue**; `ARCHITECTURE-EXECUTION-ORDER.md` is retained as historical evidence, not a current priority authority |
 | Current source baseline | [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) | Exact branch snapshot, source-to-domain map, repository discrepancy and current implementation status |
 | Order lifecycle transaction boundary review | [SWENETR-ORDER-LIFECYCLE-TRANSACTION-BOUNDARY-REVIEW-20261117.md](./SWENETR-ORDER-LIFECYCLE-TRANSACTION-BOUNDARY-REVIEW-20261117.md) | Source-based map of placement, acceptance, cancellation, fulfillment atomicity, domain ownership and financial policy gates |
 | Agent control-plane lifecycle review | [SWENETR-AGENT-CONTROL-PLANE-LIFECYCLE-REVIEW-20261117.md](./SWENETR-AGENT-CONTROL-PLANE-LIFECYCLE-REVIEW-20261117.md) | Agent authority, effect execution, cancellation fencing, secret quarantine and migration-chain test gaps |
@@ -59,7 +60,7 @@ When sources conflict, record the conflict and block dependent implementation. D
 | Invariants / state machines | [SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) | Cross-domain invariants, transition rules and acceptance gates |
 | Owner policy reconciliation (latest referral clarifications) | [SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md](./SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) | Current owner direction for referral weighting, merchant-only horizontal path, total referral pool, and unresolved allocation arithmetic |
 | Financial model / ledgers | [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [P1-REFERRAL-SETTLEMENT-DESIGN.md](./P1-REFERRAL-SETTLEMENT-DESIGN.md), [SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) | Current commission, attribution, reserve, TAHAWY and Budget Surplus contracts; unresolved conflicts remain open |
-| Current commission rate / listed-price policy | [MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md](./MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md), [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md](./BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md) | 2.5% gross-sale rate activates only after explicit launch; no historical restatement or pre-launch charge; preserves existing allocation architecture and leaves separate referral-pool conflict open |
+| Current commission rate / payer policy | [MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md](./MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md), [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | 2.50% gross-sale commission: buyer 1.25% + seller 1.25%; v5 shared-payer snapshot is the new-order target, v4 buyer-only remains historical; gate closure must not stop commerce and requires pending-vault handling |
 | Role journeys / UI traceability | [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) | Current route inventory and target customer/merchant/supplier/owner/reviewer/agent journeys |
 | AI platform and capabilities | [AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md](./AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md), [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) | Agent roles, autonomy tiers, capabilities, control plane and domain command boundaries |
 | Integrations / deployment | [SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md](./SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md) | Worker/D1 topology, connector register, trust boundaries, deployment and recovery gates |
@@ -84,7 +85,7 @@ The first source-backed architecture artifacts exist, but several are first-pass
 
 ## 5. Open owner decision conflicts
 
-- Registration-tree weighting: owner direction is larger shares nearer the executor, with 1:2:4 explicitly recorded for three positions; the four-ancestor numeric extension is unresolved. Current new-order writer persists V2 (4:2:1); implementation mismatch remains P0. Preserve historical versioned rows.
+- Registration-tree weighting: the 2026-11-18 owner clarification selects root-to-leaf geometric weights 1:2:4:8:... for verified ancestors; current order writer snapshots V1. V2 (4:2:1) is historical compatibility only. Preserve all existing versioned rows.
 - Total referral pool: latest direction is one 20% pool split 10%/10%, but the older 50/20/20/10 component schedule leaves 20 percentage points unreconciled; new allocations remain blocked.
 - Customer-side 10% qualifying event/beneficiary evidence remains undefined; customers receive no commission for links/product suggestions and are never horizontal beneficiaries.
 - Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
