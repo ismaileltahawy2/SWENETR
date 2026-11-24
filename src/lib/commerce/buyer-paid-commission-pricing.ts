@@ -126,7 +126,6 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       snapshot.quantity,
     );
     if (
-      snapshot.currency !== "EGP" ||
       snapshot.totalMinor !== expected.grossSaleMinor ||
       snapshot.commissionBasisMinor !== expected.grossSaleMinor ||
       snapshot.commissionTransactionKind !== "ordinary_sale" ||
