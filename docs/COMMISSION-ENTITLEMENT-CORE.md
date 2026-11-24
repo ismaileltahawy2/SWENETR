@@ -68,10 +68,10 @@ The following 50/20/20/10 schedule is retained only as historical policy for alr
 The two referral mechanisms are separate components and ledgers. They must not be combined into a discretionary 40% pool or paid twice.
 
 ## Referral tree
-For each qualifying transaction, referral-code attribution must be verified. In the verified ancestry chain, each lower level receives twice the immediately higher level's entitlement (root-to-leaf relative weights 1 : 2 : 4 : 8 …). The newer/lower referrer receives twice the next higher participant's share. Normalize these rational weights to integer weights for deterministic largest-remainder allocation. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The whole tree must reconcile to the 20% tree component. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
+For each qualifying transaction, referral-code attribution must be verified. In the verified ancestry chain, each lower level receives twice the immediately higher level's entitlement (root-to-leaf relative weights 1 : 2 : 4 : 8 …). The newer/lower referrer receives twice the next higher participant's share. Normalize these rational weights to integer weights for deterministic largest-remainder allocation. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The merchant-side and customer-side vertical trees each begin with 10% of total commission; if one tree is authoritatively absent, the other receives the full 20% vertical pool. If both are absent, the full vertical pool goes to Budget Surplus. If either side is unverified, hold the whole vertical pool. The two vertical trees use root-to-leaf 1:2:4:8... weights and exclude both transaction principals. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
 
 ## Transaction referral
-The transaction-referral component is 20% of total commission, divided equally among verified distinct merchants entitled to the qualifying completed sale/reroute. Deduplicate merchants and exclude self-purchases, duplicate claims, cancelled/returned/reversed orders and fraud. Record indivisible remainders explicitly; never change the project's 50%.
+The horizontal merchant-only transaction-referral component is 20% of total commission, divided equally among verified distinct prior merchants on the qualifying completed stockout/reroute route. Exclude both transaction principals; the executing merchant never receives a horizontal share. Deduplicate merchants and exclude self-purchases, duplicate claims, cancelled/returned/reversed orders and fraud. Record indivisible remainders explicitly; never change the project's 50%.
 
 ## Association
 The Association component is 10% of total commission, divided equally among distinct eligible merchants matching the verified product identity/description. Exclude the seller and duplicate listings for the same merchant. Ambiguous matches remain in review reserve. A confirmed absence of eligible merchants routes the unearned amount to Budget Surplus. Record indivisible minor-unit remainders explicitly.
@@ -118,7 +118,7 @@ For a SWENETR balance, the account holder may choose:
 - Review-pending or ambiguous entitlements remain in a protected review reserve until evidence resolves them; they must not be booked as confirmed surplus prematurely.
 
 ## Accounting invariants
-1. Component targets remain 50/20/20/10.
+1. New destination targets are 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical; the legacy field mapping remains 50/20/20/10 but must use a new destination-policy version and the approved V4 independent-pool semantics.
 2. Each sale has one idempotent allocation snapshot.
 3. All individual payments, reserves, and approved surplus/remainder entries reconcile exactly to the total commission.
 4. Funds cannot move between components.
@@ -127,7 +127,7 @@ For a SWENETR balance, the account holder may choose:
 7. Do not enable real-money payouts until migrations, authorization, legal/policy review, and reconciliation tests pass.
 
 ## Mandatory acceptance tests
-- A 1,000 EGP qualifying sale with 25 EGP commission at the 2.5% gross-sale rate allocates 12.50 EGP project, 5 EGP registration-referral tree, 5 EGP transaction referral and 2.50 EGP Association. This is a post-launch acceptance example, not a current transaction or charge.
+- A 1,000 EGP qualifying sale with 25 EGP commission at the 2.5% gross-sale rate allocates 12.50 EGP project, 2.50 EGP Association, 5 EGP horizontal merchant referral, and 5 EGP vertical referral (2.50 EGP per transaction side before eligibility fallback). Any indivisible equal-split remainder or amount without an eligible beneficiary goes to Budget Surplus. This is a post-launch acceptance example, not a current transaction or charge.
 - Multi-level tree tests verify root-to-leaf weights 1:2:4… (each lower level receives twice the immediately higher level) and exact conservation of the 20% component.
 - Transaction-referral tests prove equal distribution among eligible distinct merchants.
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
