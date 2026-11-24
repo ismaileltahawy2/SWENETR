@@ -28,7 +28,7 @@ export function buildVaultFulfillmentGuard(input: {
       AND je.to_status='fulfilled' AND je.order_id=o.id AND e.vault_id=v.id
       AND e.journey_id=s.id AND e.terminal_hop_id=s.terminal_hop_id
       AND e.path_snapshot_sha256=s.path_snapshot_sha256))
- ) THEN ? ELSE NULL END,'commission_vault_held',?,?`))
+ ) THEN ? ELSE NULL END,'commission_vault_held',?,?`)
  .bind(input.eventId,input.orderId,input.merchantId,input.vaultId,input.payloadSha256,
   input.orderId,'vault:'+input.vaultId+':'+input.payloadSha256,input.merchantId);
 }
