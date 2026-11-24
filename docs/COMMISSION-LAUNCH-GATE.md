@@ -5,7 +5,7 @@
 The gate controls commission-ledger posting/promotion only. It does not control whether commerce orders may be created or fulfilled, and it does not suppress the immutable commission snapshot on new orders.
 
 - Every new ordinary-sale order must save a complete v5 shared-payer snapshot regardless of gate state: 250bp total, buyer 125bp, seller 125bp, preserved merchant gross, buyer payable, seller net, currency and policy versions.
-- With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement is saved atomically in the pending commission vault; no normal beneficiary/allocation posting is made in this branch.
+- With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement, normalized destination lines, and pending Budget Surplus entitlement lines are saved atomically in the pending vault/subledgers; pending surplus is not collected cash and no funded beneficiary/allocation posting is made in this branch.
 - With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the V4 destination-policy snapshot, evidence-bound writers and ledger integration are accepted.
 - The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
 - Historical v4 buyer-paid-full-fee snapshots remain immutable.
