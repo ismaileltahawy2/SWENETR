@@ -1,15 +1,16 @@
-# Current migration inventory refresh — 2026-11-24
+# Current migration inventory refresh — 2026-11-24 (reconciled)
 
-**Audited ref:** `fix/shared-commission-payer-split-20261124` @ `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`. The original 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are no longer current.
+Audited ref: fix/shared-commission-payer-split-20261124 @ bb58c5d1c0da1632fd250c22a4705b021b0e937b. The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
 
-- Current tree: **267 SQL migration files**, **259 unique numeric prefixes**.
-- Repeated numeric prefixes: `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, `0123`×2, `0268`×2. Migration identity remains the complete filename; do not rename/renumber historical files.
-- Missing prefixes in the observed 0001–0278 range: `0054`, `0137`–`0152`, `0169`, `0174`. These are historical gaps, not proof of lost migrations.
-- Latest migration filename: `0278_shared_commission_payer_split.sql`. It adds the v5 shared-payer snapshot constraints; it does **not** implement the pending commission vault.
-- The `0268` pair is a later duplicate-prefix group absent from the 2026-11-17 map. Preserve lexical full-filename order and inspect effective trigger definitions where same-name `IF NOT EXISTS` or drop/recreate sequences are involved.
+- Current tree: 267 SQL migration files and 259 unique numeric prefixes.
+- Repeated numeric prefixes: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, 0268×2.
+- Missing prefixes in the observed 0001–0278 range: 0054, 0137–0152, 0169, 0174. These are historical gaps, not proof of lost migrations.
+- Latest migration filename: 0278_shared_commission_payer_split.sql. It adds v5 shared-payer snapshot constraints; it does not implement the pending commission vault or gate-closed fulfillment branch.
+- Migration identity is the complete filename, not the numeric prefix. Preserve duplicate-prefix files and lexical application order; inspect effective trigger definitions where same-name IF NOT EXISTS or drop/recreate sequences are involved.
 - The primary Trade checkout has a separate five-file lineage; never transfer/replay migrations by numeric prefix.
-- This is a source-tree inventory, not evidence that any migration has been applied to hosted D1. Local replay, populated-upgrade preservation, foreign-key checks and production D1 state remain distinct evidence levels.
+- This is a source-tree inventory, not evidence that any migration has been applied to hosted D1. Clean local replay, second-apply no-op, populated-upgrade preservation, foreign-key checks, and production D1 state remain distinct evidence levels. No production migration was run.
 
+---
 ---
 
 # SWENETR — Migration Ownership and Dependency Map
