@@ -1,3 +1,11 @@
+## 2026-11-25 — Independent referral settlement successor and weighting guard
+
+- Added `src/lib/commerce/referral-v4-settlement-plan.ts` with `REFERRAL_SETTLEMENT_POLICY_V4`. The new pure settlement planner processes vertical and horizontal source pools independently, routes a verified-absent mechanism to Budget Surplus, holds unverified evidence, and never transfers value between mechanisms.
+- Added `tests/referral-v4-independent-settlement-plan.test.ts` covering absent vertical and horizontal paths, vertical-only two-sided redistribution, unverified holds, principal exclusion, root-to-leaf 1:2 weighting and source-pool conservation.
+- Tightened `commission-destination-allocation-v2.ts`: new destination policy now accepts only `registration-tree-v1-child-double-parent` (root-to-leaf 1:2:4). The historical reverse 4:2:1 weighting version is rejected for new destination allocations. Added regression coverage.
+- Existing V3 planner and persisted V3 enrollment policy were not modified. The V4 planner is not yet integrated with fulfillment, enrollment persistence, immutable policy snapshots, a forward migration or Budget Surplus ledger writer.
+- No Bun/Termux execution is claimed; CircleCI exact-head verification remains pending after these source/test changes. No migration, payout, merge, deployment or production write occurred.
+
 ## 2026-11-24 — Owner-approved commission destination policy and first pure planner
 
 - Owner resolved the complete 2.50% gross-sale commission destination split: 50% SWENETR project, 10% Association, 20% horizontal merchant-only transaction referral (executor excluded), and 20% vertical referral split 10% per transaction side.
