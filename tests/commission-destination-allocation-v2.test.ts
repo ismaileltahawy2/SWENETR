@@ -1,0 +1,114 @@
+import { expect, test } from "bun:test";
+import {
+  buildCommissionDestinationPlanV2,
+  COMMISSION_DESTINATION_POLICY_V2,
+} from "../src/lib/commerce/commission-destination-allocation-v2";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+
+const base = () => ({
+  commissionMinor: 1000,
+  sellerMerchantId: "merchant-executor",
+  customerId: "customer-executor",
+  associationMerchantIds: ["association-a"],
+  verticalMerchant: {
+    state: "verified_present" as const,
+    recipients: [{ id: "merchant-root", depthFromRoot: 0 }, { id: "merchant-near", depthFromRoot: 1 }],
+  },
+  verticalCustomer: {
+    state: "verified_present" as const,
+    recipients: [{ id: "customer-root", depthFromRoot: 0 }, { id: "customer-near", depthFromRoot: 1 }],
+  },
+  horizontalMerchant: {
+    state: "verified_present" as const,
+    recipients: [{ id: "route-merchant-a" }, { id: "route-merchant-b" }],
+  },
+  treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+});
+
+test("uses the owner-approved 50/10/20/20 destination split and conserves every unit", () => {
+  const plan = buildCommissionDestinationPlanV2(base());
+  expect(plan.policyVersion).toBe(COMMISSION_DESTINATION_POLICY_V2);
+  expect(plan).toMatchObject({
+    projectShareMinor: 500,
+    associationPoolMinor: 100,
+    verticalPoolMinor: 200,
+    horizontalPoolMinor: 200,
+    totalAccountedMinor: 1000,
+  });
+  expect(plan.lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(1000);
+});
+
+test("reallocates the absent vertical side to the only eligible vertical tree, never to horizontal", () => {
+  const input = base();
+  input.verticalMerchant = { state: "verified_absent", recipients: [] };
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines.filter(line => line.destination === "vertical_customer" && line.disposition === "reward")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(200);
+  expect(plan.lines.filter(line => line.destination === "horizontal_merchant" && line.disposition === "reward")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(200);
+  expect(plan.lines.filter(line => line.destination === "budget_surplus")).toHaveLength(0);
+});
+
+test("routes the entire vertical pool to Budget Surplus when both vertical trees are authoritatively absent", () => {
+  const input = base();
+  input.verticalMerchant = { state: "verified_absent", recipients: [] };
+  input.verticalCustomer = { state: "verified_absent", recipients: [] };
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    destination: "budget_surplus", reason: "verified_absent", amountMinor: 200,
+  }));
+  expect(plan.lines.filter(line => line.destination === "horizontal_merchant" && line.disposition === "reward")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(200);
+});
+
+test("keeps horizontal and vertical pools independent when horizontal merchants are absent", () => {
+  const input = base();
+  input.horizontalMerchant = { state: "verified_absent", recipients: [] };
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    destination: "budget_surplus", reason: "verified_absent", amountMinor: 200,
+  }));
+  expect(plan.lines.filter(line => line.destination.startsWith("vertical_") && line.disposition === "reward")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(200);
+});
+
+test("holds unverified evidence instead of misclassifying it as confirmed surplus", () => {
+  const input = base();
+  input.verticalCustomer = { state: "unverified", recipients: [] };
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    destination: "vertical_merchant", disposition: "held", reason: "evidence_unverified", amountMinor: 200,
+  }));
+});
+
+test("routes missing Association eligibility and equal-share remainder immediately to Budget Surplus", () => {
+  const input = base();
+  input.associationMerchantIds = [];
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    destination: "budget_surplus", reason: "verified_absent", amountMinor: 100,
+  }));
+  const odd = base();
+  odd.associationMerchantIds = ["association-a", "association-b", "association-c"];
+  const oddPlan = buildCommissionDestinationPlanV2(odd);
+  expect(oddPlan.lines.filter(line => line.destination === "association" && line.disposition === "reward")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(99);
+  expect(oddPlan.lines).toContainEqual(expect.objectContaining({
+    destination: "budget_surplus", reason: "fractional_remainder", amountMinor: 1,
+  }));
+});
+
+test("excludes transaction principals from all referral paths", () => {
+  const input = base();
+  input.horizontalMerchant = { state: "verified_present", recipients: [{ id: "customer-executor" }] };
+  expect(() => buildCommissionDestinationPlanV2(input)).toThrow("transaction executors cannot receive referral rewards");
+});
+
+test("rejects malformed ancestry instead of truncating or reshaping it", () => {
+  const input = base();
+  input.verticalMerchant = {
+    state: "verified_present",
+    recipients: [{ id: "merchant-root", depthFromRoot: 1 }],
+  };
+  expect(() => buildCommissionDestinationPlanV2(input)).toThrow("contiguous root-to-leaf");
+});
