@@ -2,7 +2,7 @@
 
 Audited ref: fix/shared-commission-payer-split-20261124
 Verified source/test HEAD: d82ad5f44b8adb804de545e8458de71b56b1c6ef
-Status: structural inventory counts are unchanged. The authoritative direct status query reports CircleCI FAILURE on this exact source/test SHA: https://app.circleci.com/workflow/4454079c-7636-4f3f-bbfc-bede103872ba/job/5c4485b5-31b6-44db-b517-d3bc107216fd. A prior status read briefly returned success but was superseded by the later failure event at 2026-11-24 20:21:43 UTC. Raw failure logs require CircleCI authentication; root cause unknown. No local Termux run, populated remote D1 upgrade, or production acceptance is claimed.
+Status: structural inventory counts are unchanged. Latest exact PR head `1ea644d...` passed CircleCI verify: https://app.circleci.com/workflow/fe8cf07d-af3c-42c0-b374-0ecb4b9329ca/job/cbd67341-96ca-4169-a3e6-e65685090ae7. It has the same source/test tree as `d82ad5f...`; an earlier run on that source SHA failed, but the later exact-head run passed. The earlier failure is unresolved and raw logs require CircleCI authentication. No local Termux run, populated remote D1 upgrade, or production acceptance is claimed.
 
 | Measure | Current observed value |
 |---|---:|
@@ -21,7 +21,7 @@ Current integration chain: PR #169 (latest head d82ad5f...) targets PR #97's bra
 
 Main is not the current integration baseline: main is 0214b93d5c1311b72c0d97c5f629c8df5416187e and has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. README says source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source has a separate, non-identical lineage. Do not bulk-merge, rebase, or copy migrations from main or Trade.
 
-Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0279 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0279; it adds the pending commission vault. The exact-head CircleCI run failed, so its configured local D1 migration smoke/rollback/backup-restore steps are not accepted as passing. Populated pre-0279 database upgrade and remote/production D1 acceptance remain unverified.
+Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0279 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0279; it adds the pending commission vault. The later exact-head CircleCI run passed, including the configured local D1 migration smoke/rollback/backup-restore steps. An earlier run on the same source/test tree failed; the discrepancy remains unexplained. Populated pre-0279 database upgrade and remote/production D1 acceptance remain unverified.
 
 PR/branch disposition: all 65 open PRs are Draft. 34 record a base SHA that no longer matches the current base branch; these require graph/diff reconciliation, not automatic closure. The 23 branches without open PRs require content and ancestry review before deletion. PR #71 is explicitly marked superseded, but its own description says to retain it as historical evidence until successor #72 is accepted; therefore it remains open and is not an active integration target. No mass merge, rebase, branch deletion, production migration, deployment, or financial activation is authorized.
 
