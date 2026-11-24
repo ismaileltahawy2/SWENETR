@@ -1,8 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
-**Current index date:** 2026-11-24  
+**Current index date:** 2026-11-25  
 **Audited branch:** `fix/shared-commission-payer-split-20261124`  
-**Latest checked HEAD:** `d74d6a80111272fe0478f1aac8ad826ed9130d01` on PR #169; CircleCI verify failure, raw cause unavailable. The preceding documentation-only head `79bee16...` passed before the V4 source/test additions. Termux issue #170 still has no runner result. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success; Termux issue #170 has no runner result. PR #169 is one commit behind its current base branch; no rebase/retarget performed. The earlier failure on the unchanged `d82ad5f...` source/test tree remains unexplained.  
+**Latest checked HEAD:** `27d53d70fe11bdaec64914b1fb9920480dd0d663` on PR #169; CircleCI verify failure at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause unknown. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base is one commit behind PR #97 current head. No rebase/retarget. Termux issue #170 has no runner result. No hosted D1 application or production acceptance is claimed.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
@@ -88,7 +88,7 @@ The first source-backed architecture artifacts exist, but several are first-pass
 ## 5. Resolved owner decisions and remaining implementation gates
 
 - Registration-tree weighting: the 2026-11-18 owner clarification selects root-to-leaf geometric weights 1:2:4:8:... for verified ancestors; current order writer snapshots V1. V2 (4:2:1) is historical compatibility only. Preserve all existing versioned rows.
-- Destination allocation: RESOLVED on 2026-11-24 at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. The vertical 20% is split 10% per transaction side and redistributes only between those two vertical trees. The horizontal 20% remains independent. Any unclaimable amount goes immediately to Budget Surplus. V4 minor-unit and TAHAWY planners/tests are committed; snapshot, enrollment, settlement, migration and Budget Surplus writer integration remain open.
+- Destination allocation: RESOLVED on 2026-11-24 at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. The vertical 20% is split 10% per transaction side and redistributes only between those two vertical trees. The horizontal 20% remains independent. Any unclaimable amount goes immediately to Budget Surplus. V4 minor-unit and TAHAWY planners/tests are committed; migration 0280 and new order/pending-vault destination-plan snapshots are implemented in source. V4 enrollment/settlement persistence and atomic Budget Surplus writer integration remain open.
 - Customer accounts receive no horizontal commission for links/product suggestions. The customer-side vertical path is the purchasing customer's verified registration ancestry; the customer principal itself is excluded.
 - Broad vertical↔horizontal transfer: legacy V3 settlement policy contains cross-mechanism transfer and remains historical only. New V4 pure planners prohibit such transfers; V4 persistence/fulfillment integration remains open.
 
