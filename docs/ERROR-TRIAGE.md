@@ -2,7 +2,7 @@
 
 **Updated:** 2026-11-24  
 **Working branch:** `fix/shared-commission-payer-split-20261124`  
-**Current source/test head:** `dd136cc9dedd2e12a6ee66bbd1841533227d91ce`. PR #169 exact source/test head reports CircleCI failure (https://app.circleci.com/workflow/c9580710-0b15-45db-9144-bbb5468041f2/job/640bf54c-7cfd-450a-88f3-3159ca43c7d4); raw step logs are inaccessible. Base PR #97 exact head `79c5168cac9bed3dfa03638ac63dfcf6fd9ba8f9` remains failed (https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c). Later documentation-only commits do not change the source/test evidence. No local Bun/Termux or D1 migration run is claimed. Older branch checkpoints below remain historical evidence unless explicitly reconciled here.
+**Current source/test head:** `406d5eecd774ef71035d51c352ff935cc56494bc`. GitHub's commit-status API reports CircleCI FAILURE on this exact SHA (https://app.circleci.com/workflow/5e7baf10-66bc-4604-90b1-59721ff92021/job/3d254f15-dd98-4136-9e05-94647f1b6839); raw step logs are inaccessible. Base PR #97 exact head `79c5168cac9bed3dfa03638ac63dfcf6fd9ba8f9` remains failed (https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c). Later documentation-only commits do not change the source/test evidence. No local Bun/Termux or D1 migration run is claimed. Older branch checkpoints below remain historical evidence unless explicitly reconciled here.
 
 This is the single current index for error triage. It supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
 
