@@ -10,24 +10,24 @@ import {
   type RegistrationTreeRuleVersion,
 } from "./registration-referral-weighting";
 
-export type ReferralV3Recipient = {
+export type ReferralV4Recipient = {
   id: string;
   /** Required only for vertical chains; root is depth 0 and each child increments by one. */
   depthFromRoot?: number;
 };
 
-export type ReferralV3SettlementInput = {
+export type ReferralV4SettlementInput = {
   orderEvidence: ReferralV3OrderEvidence;
   /** Must be copied from the immutable order/allocation weighting snapshot. */
   treeWeightingRuleVersion: RegistrationTreeRuleVersion;
-  verticalMerchantRecipients: readonly ReferralV3Recipient[];
-  verticalCustomerRecipients: readonly ReferralV3Recipient[];
-  horizontalMerchantRecipients: readonly ReferralV3Recipient[];
+  verticalMerchantRecipients: readonly ReferralV4Recipient[];
+  verticalCustomerRecipients: readonly ReferralV4Recipient[];
+  horizontalMerchantRecipients: readonly ReferralV4Recipient[];
   verticalPoolMinor: number;
   horizontalPoolMinor: number;
 };
 
-export type ReferralV3SettlementLine = {
+export type ReferralV4SettlementLine = {
   mechanism: "vertical" | "horizontal";
   subpath: ReferralV3Subpath | null;
   recipientId: string | null;
@@ -42,7 +42,7 @@ function validateRecipients(
   state: ReferralSubpathEvidenceState,
   subjectId: string,
   evidenceBeneficiaryIds: readonly string[],
-  recipients: readonly ReferralV3Recipient[],
+  recipients: readonly ReferralV4Recipient[],
 ): void {
   const ids = recipients.map((item) => item.id);
   if (ids.some((id) => typeof id !== "string" || id.length === 0 || id.trim() !== id)
@@ -78,9 +78,9 @@ function validateRecipients(
  */
 function assertCrossPrincipalExclusion(input: {
   orderEvidence: ReferralV3OrderEvidence;
-  verticalMerchantRecipients: readonly ReferralV3Recipient[];
-  verticalCustomerRecipients: readonly ReferralV3Recipient[];
-  horizontalMerchantRecipients: readonly ReferralV3Recipient[];
+  verticalMerchantRecipients: readonly ReferralV4Recipient[];
+  verticalCustomerRecipients: readonly ReferralV4Recipient[];
+  horizontalMerchantRecipients: readonly ReferralV4Recipient[];
 }): void {
   const principals = new Set([input.orderEvidence.merchantId, input.orderEvidence.customerId]);
   if (principals.size !== 2 || [...principals].some((id) => typeof id !== "string" || !id.trim() || id.trim() !== id)) {
@@ -98,10 +98,10 @@ function assertCrossPrincipalExclusion(input: {
 
 function rewardLinesMinor(
   subpath: "vertical_merchant" | "vertical_customer",
-  recipients: readonly ReferralV3Recipient[],
+  recipients: readonly ReferralV4Recipient[],
   amount: bigint,
   treeWeightingRuleVersion: RegistrationTreeRuleVersion,
-): ReferralV3SettlementLine[] {
+): ReferralV4SettlementLine[] {
   if (amount === 0n) return [];
   const shares = distributeRegistrationReferralPool(
     amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
@@ -118,13 +118,13 @@ function rewardLinesMinor(
 }
 
 function equalHorizontalRewardLinesMinor(
-  recipients: readonly ReferralV3Recipient[],
+  recipients: readonly ReferralV4Recipient[],
   amount: bigint,
-): ReferralV3SettlementLine[] {
+): ReferralV4SettlementLine[] {
   if (amount === 0n) return [];
   const each = amount / BigInt(recipients.length);
   const remainder = amount % BigInt(recipients.length);
-  const rewards: ReferralV3SettlementLine[] = recipients.map((recipient) => ({
+  const rewards: ReferralV4SettlementLine[] = recipients.map((recipient) => ({
     mechanism: "horizontal",
     subpath: "horizontal_merchant",
     recipientId: recipient.id,
@@ -150,10 +150,10 @@ function equalHorizontalRewardLinesMinor(
 function planVerticalMinor(
   pool: number,
   evidence: ReferralV3OrderEvidence,
-  merchantRecipients: readonly ReferralV3Recipient[],
-  customerRecipients: readonly ReferralV3Recipient[],
+  merchantRecipients: readonly ReferralV4Recipient[],
+  customerRecipients: readonly ReferralV4Recipient[],
   treeWeightingRuleVersion: RegistrationTreeRuleVersion,
-): ReferralV3SettlementLine[] {
+): ReferralV4SettlementLine[] {
   const merchant = evidence.verticalMerchant;
   const customer = evidence.verticalCustomer;
   validateRecipients("vertical_merchant", merchant.state, merchant.subjectId, merchant.beneficiaryIds, merchantRecipients);
@@ -189,8 +189,8 @@ function planVerticalMinor(
 function planHorizontalMerchantMinor(
   pool: number,
   evidence: ReferralV3OrderEvidence["horizontalMerchant"],
-  recipients: readonly ReferralV3Recipient[],
-): ReferralV3SettlementLine[] {
+  recipients: readonly ReferralV4Recipient[],
+): ReferralV4SettlementLine[] {
   validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
   if (pool === 0) return [];
   if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountMinor: pool, depthFromRoot: null }];
@@ -207,7 +207,7 @@ function planHorizontalMerchantMinor(
  */
 export const REFERRAL_SETTLEMENT_POLICY_V4 = "referral-settlement-v4-independent-vertical-horizontal-pools" as const;
 
-export function buildReferralV4SettlementPlan(input: ReferralV3SettlementInput) {
+export function buildReferralV4SettlementPlan(input: ReferralV4SettlementInput) {
   if (!Number.isSafeInteger(input.verticalPoolMinor) || input.verticalPoolMinor < 0
     || !Number.isSafeInteger(input.horizontalPoolMinor) || input.horizontalPoolMinor < 0
     || !Number.isSafeInteger(input.verticalPoolMinor + input.horizontalPoolMinor)) {
