@@ -138,3 +138,19 @@ test("V4 TAHAWY rejects historical reverse weighting", () => {
     verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n,
   })).toThrow("approved root-to-leaf 1:2:4 weighting version");
 });
+
+test("V4 TAHAWY keeps an absent horizontal pool in horizontal Budget Surplus", () => {
+  const data = input();
+  data.orderEvidence.horizontalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["complete-no-horizontal-route"], beneficiaryIds: [], snapshotDigest: digest("f"), authoritativeComplete: true };
+  const plan = buildReferralV4SettlementPlanTahawy({ ...data, horizontalMerchantRecipients: [],
+    verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(plan.poolTransfers).toEqual([]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    mechanism: "horizontal", disposition: "budget_surplus", amountTahawy: "90",
+  }));
+  expect(plan.lines.filter(line => line.subpath === "vertical_merchant").map(line => line.amountTahawy)).toEqual(["117", "233"]);
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountTahawy)).toEqual(["117", "233"]);
+  expect(plan.totalAccountedTahawy).toBe("790");
+});
