@@ -8051,10 +8051,29 @@ Safety: these checks and test-fixture corrections do not change production data,
 - **Disposition:** no commission amount is added to merchant gross; no live payment or payout is enabled; PR #97 remains Draft/open/unmerged.
 
 
-## 2026-11-24 — Commission payer split correction (owner decision)
+## 2026-11-24 — Commission payer split: prior approval reconciled and ported
 
-- [x] Owner corrected the payer rule: the 2.50% gross-sale commission is shared equally between both transaction parties — seller 1.25% and buyer 1.25%.
-- [x] This supersedes the former buyer-pays-full-2.50% rule. Do not charge 2.50% to either party.
-- [ ] Update the pricing calculator, order-time immutable snapshot schema/validation, order placement/retry/retrieval projections, buyer checkout presentation, seller order/net presentation, commission allocation inputs, and focused tests so both 125bp shares are explicit and conserved.
-- [ ] Review all downstream ledger/settlement and cancellation/reversal paths before enabling collection; distinguish payer split (seller/buyer) from destination allocation (project/referral/transaction referral/Association).
-- **Verification status:** policy documented; implementation is not yet updated or runtime-verified. Existing `buyer-paid-commission` v4 snapshot currently encodes buyer=250bp and seller=0 and must be treated as incompatible with the newly approved policy for new orders. Do not rewrite historical order snapshots. No launch, collection, payout, reserve release, or deployment authorized.
+This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **not a new owner decision on 24 November**. It was already approved and implemented in the 2026-10-30 commission workstream. The 24 November owner message reasserted that existing rule after the current branch was found to have regressed to the buyer-pays-full-fee implementation.
+
+### Original approval and implementation evidence — 2026-10-30
+
+- [x] **PR #50** — 2.50% ordinary-sale policy/calculator and canonical policy record; CircleCI passed exact head `6046c8487d7756eaff2cf89a7a5c49ae984df075`.
+- [x] **PR #51** — immutable order payer/rate snapshots and database guards; CircleCI passed exact head `ba2128e262ca444c7dda0a0a21ebd414462519eb`.
+- [x] **PR #52** — ordinary-sale order placement, retry, fulfillment, checkout and merchant-dashboard runtime integration; CircleCI passed exact head `2651fe946fa5a164ab7c058ad87350403b55a554`.
+- [x] The Worker/D1 integration fixture used 1,000 minor units gross, 25 total commission, buyer 13, seller 12, buyer payable 1,013, seller net 988, and internal allocation 13/5/5/2. This proves one-time rounding and exact fee conservation for that fixture.
+- [ ] PRs #50–#52 remain Draft/open/unmerged. Their successful CI evidence applies to those exact historical heads; it does not establish that their code is present on the current November repair branch.
+
+### Current-branch regression and compatibility port
+
+- [x] The active repair branch `fix/termux-verification-defects-20261122` still used buyer-paid v4 semantics (buyer 250bp, seller zero). The old implementation was not inherited when the later order/commerce code was refactored.
+- [x] Opened [PR #169](https://github.com/ismaileltahawy2/SWENETR/pull/169) from `fix/shared-commission-payer-split-20261124` to the current repair branch. It ports the already-approved shared payer rule into the current order path using policy v5 and migration 0278.
+- [x] The port calculates total 250bp once, splits the integer minor-unit total as buyer ceil-half and seller floor-half, preserves merchant gross, stores buyer payable and seller net independently, shows buyer 125bp at checkout, and shows seller 125bp/net in the merchant dashboard.
+- [x] The new migration requires v5 for new snapshot-required orders while preserving immutable v4 buyer-paid orders for historical retries and fulfillment. No historical row is backfilled or repriced.
+- [ ] PR #169 exact-head CircleCI status is **failure**; the failure report is not exposed by the connected GitHub status endpoint, and CircleCI's job page requires an authenticated session. Do not claim this port passed CI.
+- [ ] Local Bun tests and `bun run check:adapted` have not been run in this environment.
+
+### Financial and release boundaries
+
+- The internal destination allocation remains the separate 50/20/20/10 rule on the full 2.50% commission. Payer split must not be conflated with beneficiary allocation.
+- The commission launch gate remains unchanged. This work does not authorize collection, payout, settlement, reserve release, production migration, or deployment.
+- Historical v4 snapshots remain immutable facts. New v5 snapshots are the shared-payer rule; no automatic migration of existing orders is permitted.
