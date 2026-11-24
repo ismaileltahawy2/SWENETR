@@ -1,0 +1,26 @@
+export type PendingCommissionVaultDb = { prepare(sql: string): { bind(...values: unknown[]): unknown } };
+export function buildPendingCommissionVaultInsert(input: {
+ db: PendingCommissionVaultDb; id: string; orderId: string; merchantId: string; currency: string;
+ grossMinor: number; commissionTotalMinor: number; buyerCommissionMinor: number; sellerCommissionMinor: number;
+ buyerPayableTotalMinor: number; sellerNetMinor: number; commissionPolicyVersion: string;
+ commissionRateRuleVersion: string; commissionRateBasisPoints: number; commissionPayerRuleVersion: string;
+ commissionPayer: string; commissionSplitRuleVersion: string; snapshotSha256: string;
+ payloadJson: string; payloadSha256: string; fulfillmentGuardEventId: string;
+}): unknown {
+ return input.db.prepare(`INSERT INTO commission_pending_vault (
+  id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
+  seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
+  commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+  commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
+  payload_json,payload_sha256,state,destination_policy_status,fulfillment_guard_event_id
+ ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?
+ WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted'
+  AND commission_snapshot_required=1 AND commission_basis_minor=? AND currency=?)
+ AND NOT EXISTS (SELECT 1 FROM commission_pending_vault WHERE order_id=?)`).bind(
+  input.id,input.orderId,input.merchantId,input.currency,input.grossMinor,input.commissionTotalMinor,
+  input.buyerCommissionMinor,input.sellerCommissionMinor,input.buyerPayableTotalMinor,input.sellerNetMinor,
+  input.commissionPolicyVersion,input.commissionRateRuleVersion,input.commissionRateBasisPoints,
+  input.commissionPayerRuleVersion,input.commissionPayer,input.commissionSplitRuleVersion,
+  input.snapshotSha256,input.payloadJson,input.payloadSha256,input.fulfillmentGuardEventId,
+  input.orderId,input.merchantId,input.grossMinor,input.currency,input.orderId);
+}
