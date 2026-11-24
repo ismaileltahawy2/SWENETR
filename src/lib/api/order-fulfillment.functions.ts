@@ -43,6 +43,7 @@ import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfil
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
 import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vault-fulfilled-event-writer";
 import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
+import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: ReferralDistributionPolicyVersion; created_at: string };
@@ -276,6 +277,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }>();
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
+        let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null = null;
+        if (order.customer_user_id) {
+          try {
+            const [merchantPath,customerPath] = await Promise.all([
+              loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted"),
+              loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted"),
+            ]);
+            verticalAncestryEvidence = {merchant:merchantPath,customer:customerPath};
+          } catch {
+            return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
+          }
+        }
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
           canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
@@ -294,7 +307,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           fulfillmentEvidence:{
             referralTreeRuleVersion:order.referral_tree_rule_version,
             referralDistributionPolicyVersion:order.referral_distribution_policy_version,
-            channelAvailability,routeIntent,associationIdentity:associationCandidates.identity,
+            verticalAncestryEvidence,channelAvailability,routeIntent,associationIdentity:associationCandidates.identity,
             associationCandidates:associationCandidates.candidates,
           },
           destinationPolicy:{status:"unresolved",reason:"owner-approved destination allocation percentages are not reconciled"},
