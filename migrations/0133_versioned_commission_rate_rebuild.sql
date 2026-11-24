@@ -55,8 +55,14 @@ SELECT
   association_share_tahawy, tahawy_rule_version
 FROM commission_allocations;
 
+-- The allocation table is referenced by long-lived triggers on orders and reward tables.
+-- Keep their SQL references bound to the stable table name while replacing its storage.
+-- Without legacy_alter_table, SQLite reparses those triggers during RENAME while the
+-- original table is absent and aborts with 'no such table: commission_allocations'.
+PRAGMA legacy_alter_table = ON;
 DROP TABLE commission_allocations;
 ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
+PRAGMA legacy_alter_table = OFF;
 
 CREATE INDEX idx_commission_allocations_status_created
   ON commission_allocations(status, created_at);
