@@ -434,6 +434,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
       snapshotSha256,payloadJson,payloadSha256,guardEventId,
     );
+    expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
+      .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
     db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)").run(
       guardEventId,orderId,"commission_vault_held","vault:"+vaultId+":"+payloadSha256,"buyer-fee-merchant",
@@ -445,8 +447,6 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND event_type='commission_vault_held'").get(guardEventId))
       .toEqual({count:1});
-    expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
-      .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
     expect(() => db.query("UPDATE commission_pending_vault SET state='promoted' WHERE id=?").run(vaultId))
       .toThrow(/pending vault envelope is immutable/);
     expect(() => db.query("DELETE FROM commission_pending_vault WHERE id=?").run(vaultId))
