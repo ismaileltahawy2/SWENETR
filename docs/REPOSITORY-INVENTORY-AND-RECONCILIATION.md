@@ -1,8 +1,8 @@
 # Current repository snapshot — 2026-11-24 (reconciled)
 
 Audited ref: fix/shared-commission-payer-split-20261124
-Audited source/test HEAD: 5c847a3166446b4d602a85fd405fa46633b483d6; latest documentation reconciliation head 86fea530b4111033420b3aa8d87a8d1586a2cab3
-Status: structural inventory counts are unchanged; latest source/test head was CircleCI PENDING at the last query. Earlier source/test heads reported failure; raw logs are inaccessible. No local Bun/Termux run, manual D1 replay or production acceptance is claimed.
+Verified source/test HEAD: c3340a8684e84760736106bf669e3442c2a3b276
+Status: structural inventory counts are unchanged. CircleCI `ci/circleci: verify` passed on this exact source/test SHA: https://app.circleci.com/workflow/c059c173-258d-4ab3-b619-2d076bd25641/job/083878b1-b373-4284-8e26-edcd7747ac64. The configured pipeline includes local D1 migration smoke/rollback/backup-restore and Worker build/security checks. No local Termux run, populated remote D1 upgrade, or production acceptance is claimed.
 
 | Measure | Current observed value |
 |---|---:|
@@ -17,11 +17,11 @@ Status: structural inventory counts are unchanged; latest source/test head was C
 | Open PRs with stale recorded base SHA | 34 |
 | Branches without an open PR | 23 |
 
-Current integration chain: PR #169 (latest head 6b5d407...) targets PR #97's branch (head 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 remains open/Draft/mergeable. Latest source/test head 5c847a3... was CircleCI PENDING at last query: https://app.circleci.com/workflow/5db63d9b-efe8-49cb-b49a-f6a6a1771499/job/31d60105-4f55-4088-ab38-c80c40d28e49. Earlier source/test heads reported failure; raw logs are inaccessible, so do not claim a green source/test acceptance. PR #97 remains open/Draft and its exact head status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. The #97 raw failure cause is not established because CircleCI requires a login. No local Bun/Termux run or separate manual D1 replay is claimed.
+Current integration chain: PR #169 (latest head 6b5d407...) targets PR #97's branch (head 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 remains open/Draft/mergeable; CircleCI verify passed on exact source/test head c3340a8: https://app.circleci.com/workflow/c059c173-258d-4ab3-b619-2d076bd25641/job/083878b1-b373-4284-8e26-edcd7747ac64. Earlier failed heads are superseded by this passing source/test head. PR #97 remains failed on its exact base head; raw cause is inaccessible, so the stacked integration chain is not fully green. PR #97 remains open/Draft and its exact head status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. The #97 raw failure cause is not established because CircleCI requires a login. No local Bun/Termux run or separate manual D1 replay is claimed.
 
 Main is not the current integration baseline: main is 0214b93d5c1311b72c0d97c5f629c8df5416187e and has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. README says source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source has a separate, non-identical lineage. Do not bulk-merge, rebase, or copy migrations from main or Trade.
 
-Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0279 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0279; it adds the pending commission vault. Exact-head CI is pending at the latest checked source/test SHA, and no local D1 migration replay is claimed.
+Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0279 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0279; it adds the pending commission vault. CircleCI local D1 migration smoke/rollback/backup-restore checks passed on exact source/test head c3340a8. Populated pre-0279 database upgrade and remote/production D1 acceptance remain unverified.
 
 PR/branch disposition: all 65 open PRs are Draft. 34 record a base SHA that no longer matches the current base branch; these require graph/diff reconciliation, not automatic closure. The 23 branches without open PRs require content and ancestry review before deletion. PR #71 is explicitly marked superseded, but its own description says to retain it as historical evidence until successor #72 is accepted; therefore it remains open and is not an active integration target. No mass merge, rebase, branch deletion, production migration, deployment, or financial activation is authorized.
 
