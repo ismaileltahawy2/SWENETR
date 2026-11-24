@@ -107,7 +107,7 @@ CREATE TABLE commission_pending_destination_plan_commits (
  policy_version TEXT NOT NULL CHECK(policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'),
  plan_sha256 TEXT NOT NULL CHECK(length(plan_sha256)=64 AND plan_sha256 NOT GLOB '*[^0-9a-f]*'),
  evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64 AND evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
- line_count INTEGER NOT NULL CHECK(typeof(line_count)='integer' AND line_count>0),
+ line_count INTEGER NOT NULL CHECK(typeof(line_count)='integer' AND line_count>=0),
  total_minor INTEGER NOT NULL CHECK(typeof(total_minor)='integer' AND total_minor>=0),
  surplus_line_count INTEGER NOT NULL CHECK(typeof(surplus_line_count)='integer' AND surplus_line_count>=0),
  surplus_total_minor INTEGER NOT NULL CHECK(typeof(surplus_total_minor)='integer' AND surplus_total_minor>=0),
