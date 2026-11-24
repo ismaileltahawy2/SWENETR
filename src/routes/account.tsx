@@ -329,7 +329,11 @@ function AccountPage() {
                     )}
                     <p className="sw-form-foot">{t("إجمالي سعر التاجر", "Merchant-listed total")}: {totalLabel}</p>
                     {commissionLabel !== null && (
-                      <p className="sw-form-foot">{t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
+                      <p className="sw-form-foot">{order.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
+                          ? t("عمولة المشتري 1.25% المسجلة", "Recorded buyer commission 1.25%")
+                          : order.commission_policy_version === "commission-policy-v4-ordinary-250bp-buyer-pays"
+                            ? t("عمولة المشتري 2.5% المسجلة وفق السياسة التاريخية", "Recorded historical buyer commission 2.5%")
+                            : t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
                     )}
                     {buyerPayableLabel !== null && (
                       <p className="sw-form-foot">{t("إجمالي ما كان مستحقًا من المشتري عند إنشاء الطلب", "Buyer payable total at order creation")}: {buyerPayableLabel}</p>
