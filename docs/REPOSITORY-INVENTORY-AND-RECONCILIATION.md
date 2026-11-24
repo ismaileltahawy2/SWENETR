@@ -1,15 +1,15 @@
 # Current repository snapshot — 2026-11-24 (reconciled)
 
-Audited ref: fix/shared-commission-payer-split-20261124
-Verified source/test HEAD: d82ad5f44b8adb804de545e8458de71b56b1c6ef
-Status: structural inventory counts are unchanged. Latest exact PR head `1ea644d...` passed CircleCI verify: https://app.circleci.com/workflow/fe8cf07d-af3c-42c0-b374-0ecb4b9329ca/job/cbd67341-96ca-4169-a3e6-e65685090ae7. It has the same source/test tree as `d82ad5f...`; an earlier run on that source SHA failed, but the later exact-head run passed. The earlier failure is unresolved and raw logs require CircleCI authentication. No local Termux run, populated remote D1 upgrade, or production acceptance is claimed.
+Audited ref: fix/shared-commission-payer-split-20261124 @ 27d53d70fe11bdaec64914b1fb9920480dd0d663
+Verified source/test HEAD: 27d53d70fe11bdaec64914b1fb9920480dd0d663
+Status: current source/test head reports CircleCI verify FAILURE at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause is unknown. PR #97 exact head 8951db49910835b8019332d9eef61dd87b6e25e1 reports CircleCI verify SUCCESS. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base 79c5168... is one commit behind PR #97 current head 8951db4.... No rebase/retarget, Termux run, hosted D1 application or production acceptance is claimed.
 
 | Measure | Current observed value |
 |---|---:|
-| Recursive tree paths | 1,594 |
-| SQL migration files | 268 |
-| Unique numeric migration prefixes | 259 |
-| Test files matching .test.ts/.tsx/.js/.mjs | 201 |
+| Recursive tree paths | 1,600 |
+| SQL migration files | 269 |
+| Unique numeric migration prefixes | 261 |
+| Test files matching .test.ts/.tsx/.js/.mjs | 204 |
 | Documentation files | 133 |
 | Branches | 88 |
 | Open PRs | 65 |
@@ -17,7 +17,7 @@ Status: structural inventory counts are unchanged. Latest exact PR head `1ea644d
 | Open PRs with stale recorded base SHA | 34 |
 | Branches without an open PR | 23 |
 
-Current integration chain: PR #169 (latest head d82ad5f...) targets PR #97's branch (head 79c5168...), which is based on fix/commission-reserve-terminal-states. PR #169 remains open/Draft/mergeable; CircleCI verify passed on exact source/test head d82ad5f: https://app.circleci.com/workflow/c059c173-258d-4ab3-b619-2d076bd25641/job/083878b1-b373-4284-8e26-edcd7747ac64. Earlier failed heads are superseded by this passing source/test head. PR #97 remains failed on its exact base head; raw cause is inaccessible, so the stacked integration chain is not fully green. PR #97 remains open/Draft and its exact head status is FAILURE: https://app.circleci.com/workflow/7bc30007-fa41-4458-91b9-e2468f51dee9/job/15185c90-029e-4d36-ac01-d5d9f960c33c. The #97 raw failure cause is not established because CircleCI requires a login. No local Bun/Termux run or separate manual D1 replay is claimed.
+Current integration chain: PR #169 head 27d53d70... targets PR #97's branch, whose current head is 8951db4..., based on fix/commission-reserve-terminal-states. PR #169 is open/Draft/mergeable but its exact-head CircleCI verify failed; raw cause unavailable. PR #97 exact head 8951db4... has CircleCI verify success. PR #169's recorded base SHA 79c5168... is one commit behind PR #97 current head; no rebase/retarget performed. Termux issue #170 has no runner result. No local Bun/Termux run or hosted D1 application is claimed.
 
 Main is not the current integration baseline: main is 0214b93d5c1311b72c0d97c5f629c8df5416187e and has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. README says source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source has a separate, non-identical lineage. Do not bulk-merge, rebase, or copy migrations from main or Trade.
 
