@@ -6,18 +6,18 @@ import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
-  commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+  commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
   commission_transaction_kind: "ordinary_sale",
   commission_rate_rule_version: "commission-rate-v2-250bp",
   commission_rate_basis_points: 250,
-  commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
-  commission_payer: "buyer",
+  commission_payer_rule_version: "commission-payer-v2-shared-125bp",
+  commission_payer: "shared",
   commission_split_rule_version: "commission-split-v2-50-20-20-10",
   commission_total_minor: 200,
-  buyer_commission_minor: 200,
-  seller_commission_minor: 0,
-  buyer_payable_total_minor: 8_200,
-  seller_net_minor: 8_000,
+  buyer_commission_minor: 100,
+  seller_commission_minor: 100,
+  buyer_payable_total_minor: 8_100,
+  seller_net_minor: 7_900,
 };
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
@@ -121,7 +121,7 @@ test("0153/0154 preserve populated legacy orders and block unverified legacy ful
     });
     expect(() => db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='legacy-accepted-before-snapshot-migration'",
-    ).run()).toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+    ).run()).toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query(
       "SELECT status FROM orders WHERE id='legacy-accepted-before-snapshot-migration'",
     ).get()).toEqual({ status: "accepted" });
@@ -154,11 +154,11 @@ test("new ordinary order persists a complete buyer-paid 250bp snapshot without c
 
 test("database rejects partial or policy-invalid buyer commission snapshots", () => {
   const invalid: Array<[string, Record<string, unknown>, string?]> = [
-    ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "buyer" }],
-    ["wrong-payer", { ...SNAPSHOT, commission_payer: "seller" }],
+    ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "shared" }],
+    ["wrong-payer", { ...SNAPSHOT, commission_payer: "buyer" }],
     ["wrong-rate", { ...SNAPSHOT, commission_rate_basis_points: 100 }],
     ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 199, buyer_payable_total_minor: 8_199 }],
-    ["seller-fee", { ...SNAPSHOT, seller_commission_minor: 1 }],
+    ["wrong-seller-share", { ...SNAPSHOT, seller_commission_minor: 101 }],
     ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_201 }],
     ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_999 }],
     ["wrong-currency", { ...SNAPSHOT }, "USD"],
@@ -169,7 +169,7 @@ test("database rejects partial or policy-invalid buyer commission snapshots", ()
       expect(() => insertOrder(db, `buyer-fee-${id}`, snapshot, currency ?? "EGP")).toThrow();
     }
     expect(db.query(
-      "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-seller-fee'",
+      "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-wrong-seller-share'",
     ).get()).toEqual({ count: 0 });
   } finally {
     db.close();
@@ -189,7 +189,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     insertOrder(db, "buyer-fee-fulfillment-legacy", { commission_snapshot_required: 0 });
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-legacy'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-legacy'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-legacy'").get())
       .toEqual({ status: "accepted" });
 
@@ -199,7 +199,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot/);
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-corrupt'").get())
       .toEqual({ status: "accepted" });
   } finally {
@@ -223,7 +223,7 @@ test("legacy accepted orders without a payer snapshot cannot be fulfilled direct
   }
 });
 
-test("commission allocation must match the immutable buyer-paid order snapshot", () => {
+test("commission allocation must match the immutable commission payer snapshot", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "buyer-fee-allocation-valid");
@@ -254,7 +254,7 @@ test("database rejects a commission allocation when the order payer snapshot is 
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-allocation-tampered'").run();
     expect(() => insertCurrentCommissionAllocation(db, "buyer-fee-allocation-tampered", "buyer-fee-allocation-tampered-row"))
-      .toThrow(/commission allocation must match the immutable buyer-paid order snapshot/);
+      .toThrow(/commission allocation must match the immutable commission payer snapshot/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='buyer-fee-allocation-tampered'").get())
       .toEqual({ count: 0 });
   } finally {
@@ -299,7 +299,7 @@ test("buyer-paid commission snapshot fields are immutable after order creation",
     ).get()).toEqual({
       buyer_commission_minor: 200,
       buyer_payable_total_minor: 8_200,
-      commission_payer: "buyer",
+      commission_payer: "shared",
       commission_rate_basis_points: 250,
     });
   } finally {
@@ -334,9 +334,38 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
     });
     db.query("UPDATE orders SET status='accepted' WHERE id='prelaunch-order-without-commission'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='prelaunch-order-without-commission'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query("SELECT status FROM orders WHERE id='prelaunch-order-without-commission'").get())
       .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
+
+test("pre-existing v4 buyer-paid snapshots remain valid after the shared-payer migration", () => {
+  const db = createDatabase();
+  const legacyV4 = {
+    ...SNAPSHOT,
+    commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+    commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
+    commission_payer: "buyer",
+    buyer_commission_minor: 200,
+    seller_commission_minor: 0,
+    buyer_payable_total_minor: 8_200,
+    seller_net_minor: 8_000,
+  };
+  try {
+    insertOrder(db, "legacy-v4-buyer-paid", legacyV4);
+    db.query("UPDATE orders SET status='accepted' WHERE id='legacy-v4-buyer-paid'").run();
+    insertCurrentCommissionAllocation(db, "legacy-v4-buyer-paid", "legacy-v4-buyer-paid-allocation");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-v4-buyer-paid'").run();
+    expect(db.query("SELECT status,commission_policy_version,buyer_commission_minor,seller_commission_minor FROM orders WHERE id='legacy-v4-buyer-paid'").get())
+      .toEqual({
+        status: "fulfilled",
+        commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+        buyer_commission_minor: 200,
+        seller_commission_minor: 0,
+      });
   } finally {
     db.close();
   }
