@@ -10,7 +10,6 @@ import {
 import {
   distributeRegistrationReferralPool,
   REGISTRATION_TREE_RULE_V1,
-  REGISTRATION_TREE_RULE_V2,
   type RegistrationTreeRuleVersion,
 } from "./registration-referral-weighting";
 
@@ -184,3 +183,45 @@ function planHorizontalMerchantMinor(
 }
 
 
+
+/**
+ * Successor settlement policy for new allocations. Vertical and horizontal
+ * source pools remain independent; verified absence goes to Budget Surplus.
+ * Historical V3 transfers remain in the V3 planner and are not rewritten.
+ */
+export const REFERRAL_SETTLEMENT_POLICY_V4 = "referral-settlement-v4-independent-vertical-horizontal-pools" as const;
+
+export function buildReferralV4SettlementPlan(input: ReferralV3SettlementInput) {
+  if (!Number.isSafeInteger(input.verticalPoolMinor) || input.verticalPoolMinor < 0
+    || !Number.isSafeInteger(input.horizontalPoolMinor) || input.horizontalPoolMinor < 0
+    || !Number.isSafeInteger(input.verticalPoolMinor + input.horizontalPoolMinor)) {
+    throw new RangeError("V4 referral pools must be non-negative safe integers");
+  }
+  if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1) {
+    throw new TypeError("V4 settlement requires the approved root-to-leaf 1:2:4 weighting version");
+  }
+  const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
+  assertCrossPrincipalExclusion(input);
+  const lines = [
+    ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence,
+      input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
+    ...planHorizontalMerchantMinor(input.horizontalPoolMinor,
+      input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
+  ];
+  const totalAccountedMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
+  const totalInputMinor = input.verticalPoolMinor + input.horizontalPoolMinor;
+  if (totalAccountedMinor !== totalInputMinor) {
+    throw new Error("V4 independent referral settlement does not conserve source pools");
+  }
+  return {
+    policyVersion: REFERRAL_SETTLEMENT_POLICY_V4,
+    evidenceRuleVersion: snapshot.ruleVersion,
+    treeWeightingRuleVersion: input.treeWeightingRuleVersion,
+    orderId: snapshot.orderId,
+    snapshotCanonicalMaterial: snapshot.snapshotCanonicalMaterial,
+    poolTransfers: [] as const,
+    lines,
+    totalInputMinor,
+    totalAccountedMinor,
+  };
+}
