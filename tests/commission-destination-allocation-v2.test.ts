@@ -10,6 +10,7 @@ const base = (): Parameters<typeof buildCommissionDestinationPlanV2>[0] => ({
   sellerMerchantId: "merchant-executor",
   customerId: "customer-executor",
   associationMerchantIds: ["association-a"],
+  associationState: "verified_present" as const,
   verticalMerchant: {
     state: "verified_present" as const,
     recipients: [{ id: "merchant-root", depthFromRoot: 0 }, { id: "merchant-near", depthFromRoot: 1 }],
@@ -84,6 +85,7 @@ test("holds unverified evidence instead of misclassifying it as confirmed surplu
 test("routes missing Association eligibility and equal-share remainder immediately to Budget Surplus", () => {
   const input = base();
   input.associationMerchantIds = [];
+  input.associationState = "verified_absent";
   const plan = buildCommissionDestinationPlanV2(input);
   expect(plan.lines).toContainEqual(expect.objectContaining({
     destination: "budget_surplus", reason: "verified_absent", amountMinor: 100,
@@ -146,4 +148,15 @@ test("excludes the selling merchant from Association rewards while preserving di
   const plan = buildCommissionDestinationPlanV2(input);
   expect(plan.lines.filter(line => line.destination === "association" && line.disposition === "reward")
     .map(line => line.recipientId)).toEqual(["association-eligible"]);
+});
+
+test("holds the Association component when canonical identity or eligibility evidence is unverified", () => {
+  const input = base();
+  input.associationMerchantIds = [];
+  input.associationState = "unverified";
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    sourceComponent: "association", destination: "association", disposition: "held",
+    reason: "evidence_unverified", amountMinor: 100,
+  }));
 });
