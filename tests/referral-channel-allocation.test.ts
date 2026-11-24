@@ -70,7 +70,14 @@ test("migration 0155 preserves legacy fixed-channel version for existing allocat
       .filter((name) => /^\d+_.*\.sql$/.test(name))
       .sort();
     for (const migration of migrations) {
-      db.exec(readFileSync(join(migrationDir,migration),"utf8"));
+      const sql = readFileSync(join(migrationDir, migration), "utf8");
+      // Some historical migration files contain comments only. Bun SQLite
+      // rejects db.exec() for an empty/comment-only query, so skip those files.
+      const executableSql = sql
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/--.*$/gm, "")
+        .trim();
+      if (executableSql) db.exec(sql);
     }
     const column = (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{
       name:string;notnull:number;dflt_value:string|null;
