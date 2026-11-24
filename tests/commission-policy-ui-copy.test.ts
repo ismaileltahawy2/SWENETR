@@ -29,6 +29,8 @@ test("checkout shows the buyer 1.25% contribution separately from merchant gross
   expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
   expect(orderApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
   expect(dashboard).toContain("حصة البائع 1.25%");
+  expect(dashboard).toContain("حصة البائع المسجلة وفق السياسة التاريخية");
+  expect(dashboard).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
   expect(dashboard).toContain("صافي البائع التقديري");
 });
 
