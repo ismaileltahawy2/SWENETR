@@ -84,7 +84,7 @@ The active dependency-ordered work is now:
 
 1. **P0 — Finish repository and migration acceptance:** reconcile the complete active-branch migration/trigger/FK inventory and duplicate numeric prefixes; complete the branch/PR dependency graph without mass-merging or deleting; retain populated legacy-upgrade fixtures; close any remaining reproducible Worker/D1 rollback, concurrency, authorization, and route/order idempotency gaps. Keep all D1 execution isolated; no shared preview/production mutation.
 2. **P0-A — CBE display-source gate:** the selected source remains the CBE Official Exchange Rates page for indicative product display only. Basic direct GET/host/HTML/series-marker checks have now passed in isolated local Workerd under CircleCI (diagnostic commit `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46`). The remaining gate is an authentic official-page fixture, publication-date freshness, exact table/row/unit validation, deterministic parser tests, and fail-closed behavior. Do not enable a production provider, cache, schema, or customer conversion before those checks pass. FX remains excluded from all financial ledgers and settlement.
-3. **P1 — Versioned registration-tree weighting:** the owner-approved new rule is one actual verified ancestor account per level on the referred account's parent chain, weighted root-to-leaf 2:1 for two levels and 4:2:1 for three levels. Current historical implementation uses the inverse 1:2:4 direction. Do not flip the splitter in place. Add a distinct immutable weighting version at order placement, copy it to allocation/reward/settlement evidence, and make preview/materialization/replay/read-back select by the persisted version. Preserve legacy held/committed history; prove populated migration compatibility and deterministic minor-unit/TAHAWY apportionment before activation.
+3. **P1 — Versioned registration-tree weighting:** the controlling 2026-11-18 owner clarification is root-to-leaf geometric 1:2:4:8:... over the exact verified ancestor chain. Current order placement snapshots V1; V2 (4:2:1) is retained only for historical compatibility. Do not reinterpret old orders. Preserve the operational ancestry-query budget as a safety limit, never as a policy cap; prove complete-chain verification, bigint/minor-unit apportionment, replay and reversal behavior.
 4. **P1 — Referral policy/schema reconciliation:** the existing runtime settlement materializer is tied to its persisted referral-channel policy version. Any later four-subpath or revised channel rule must be explicitly owner-approved, versioned, supported by authoritative evidence loaders and a matching reserve/reclassification schema, and replay-safe. Do not wire pure arithmetic into financial writes or infer a missing customer/merchant subpath.
 5. **P1 — Separate stockout compensation requirement:** design and test the three-entitlement same-product compensation rule independently. It is not implemented by the three-route attempt ceiling or Association's three-sale eligibility threshold.
 
@@ -461,3 +461,51 @@ The active branch and PR68–PR70 use different versioned rate representations:
 - PR68–PR70: migration `0151_commission_rate_250bp_versioned.sql` instead adds `commission_rate_basis_points` and `commission_rate_version`, defaults existing rows to 100bp/v1, and allows 100/250bp. Its v2 split trigger requires 250bp for new v2 allocations. The PR70 calculation module also retains a deprecated 1% helper for historical compatibility while the current calculation uses 250bp.
 
 **Integration constraint:** do not apply PR68–PR70 migration 0151 directly on top of active migration 0133 as if they were additive independent fields. They represent overlapping commission-rate snapshots with different column names and constraints. First reconcile the canonical schema and preserve the owner requirement: future launched sales use 2.5%; no current buyer charge, project receivable, collection, payable, or settlement is created by the policy change or a preview. Any historical restatement remains preview-only unless a separate explicit financial authorization is given.
+
+
+## 2026-11-24 — Whole-repository audit reset and controlling execution order
+
+This section is the current execution checkpoint. It supersedes older priority snapshots in this document and in the historical `ARCHITECTURE-EXECUTION-ORDER.md`; it does not erase accepted requirements or historical evidence. Update existing canonical records rather than creating another parallel tracker.
+
+### Verified repository snapshot
+
+- Audited ref: `fix/shared-commission-payer-split-20261124`, HEAD `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`.
+- Recursive tree: 1,587 paths; 267 SQL migration files; 200 test files matching checked-in test filename patterns; 134 documentation files.
+- GitHub: 88 branches; 65 open PRs, all Draft; 34 PR records have a base SHA different from the current head of their named base branch; 23 branches have no open PR. These are inventory facts, not deletion instructions.
+- `main` is not the active development baseline: its tree has 779 paths, only migrations 0001–0004 and 10 test files. README states source migration is incomplete and the repository is not deployable. Primary Trade remains a separate, non-identical source.
+- Active repair stack: PR #169 (`fix/shared-commission-payer-split-20261124`) → PR #97 (`fix/termux-verification-defects-20261122`) → `fix/commission-reserve-terminal-states`. CircleCI currently reports failure on exact heads #169 (`982061a...`) and #97 (`79c5168...`); causes are not established. No older green status is reusable for these heads.
+
+### Corrected source-of-truth hierarchy
+
+1. Explicit owner decisions and their effective scope.
+2. Immutable transaction snapshots and policy versions for historical facts.
+3. Current canonical policy/architecture documents, including the latest owner-policy reconciliation.
+4. Current source, migrations and tests as implementation/evidence only.
+5. Dated audits, historical execution plans, PR descriptions and UI copy.
+
+The single active task queue is this document. `SWENETR-MASTER-PLAN.md` is the full vision; `EXECUTION-REGISTER.md` is the cumulative commit/test/CI evidence ledger; `ERROR-TRIAGE.md` is the active defect index; `KNOWLEDGE-BASE-INDEX.md` is the navigation authority. The older `ARCHITECTURE-EXECUTION-ORDER.md` remains historical and is not a second queue.
+
+### Priority order — do not parallelize unrelated work
+
+**P0-A — Restore one trustworthy integration baseline.** Reconcile PR #97/#169 exact-head failures, diagnose the failing CircleCI step from raw logs or reproduce it with exact output, and refresh the base/head graph before any merge decision. Port only proven, dependency-ready deltas from sibling branches. Do not mass-merge, mass-rebase, delete branches, or use `main` as a substitute baseline.
+
+**P0-B — Finish the approved commission gate lifecycle.** New orders must always persist immutable v5 shared-payer snapshots (2.50% total; buyer 1.25%, seller 1.25%). The gate controls posting only. Gate-closed fulfillment must atomically persist a complete typed pending-vault entitlement/allocation envelope; reopening must promote it exactly once. Current source still gates snapshot creation on `commissionLaunchEnabled` and fulfillment still expects a normal allocation; the vault design is documented but not implemented. This is a source-backed P0 defect, not a completed feature.
+
+**P0-C — Migration and data integrity.** Reconcile all 267 full migration filenames, seven duplicate-prefix groups, lexical ordering and trigger replacement dependencies; retain 0054, 0137–0152, 0169 and 0174 as historical gaps unless evidence proves otherwise. Expand populated legacy upgrade/rebuild fixtures and exact foreign-key/effective-trigger checks. Never rename or backfill historical migrations blindly. No remote/production D1 operation.
+
+**P0-D — Runtime security and commerce acceptance.** Re-run the configured pipeline on the exact selected head; preserve the distinction between source-contract, SQLite, local D1, Worker/RPC, browser and hosted evidence. Verify authentication, authorization, order/idempotency, stock concurrency, cancellation/fulfillment races and rollback on the actual Worker with disposable D1. No production acceptance inferred from CI.
+
+**P1-A — Financial policy and ledger conservation.** Keep the 50/20/20/10 destination allocation distinct from the 1.25%/1.25% payer split. Vertical 20% = 10% merchant ancestry + 10% purchasing-customer ancestry; sole-present verified path may receive the full vertical pool, while unverified evidence is held. Horizontal 20% is merchant-only and independent. No cross-mechanism transfer. Association is 10%. Current referral weighting is root-to-leaf V1 1:2:4:8:...; V2 4:2:1 remains historical only. Continue reversal, reserve, TAHAWY and Budget Surplus conservation review.
+
+**P1-B — Lifecycle completeness.** Design and implement returns/refunds/disputes/chargebacks and post-fulfillment compensation before describing the money lifecycle as complete. Current order states do not yet establish a general refund/dispute workflow.
+
+**P2 — Product/UI completion.** Only after P0/P1 contracts stabilize: complete role journeys, supplier onboarding, Store OS/POS, localization, accessibility, responsive UI and owner-control surfaces with real authorized data contracts.
+
+**P3 — Release and expansion.** Source parity with primary Trade, hosted D1/Worker acceptance, backup/restore, legal/accounting/privacy/security review, cost review and explicit owner release approval precede any public deployment or financial activation. External integrations and scale work remain queued.
+
+### Cleanup disposition
+
+- Keep historical PRs and branches as evidence until file-level comparison proves they are redundant and their successors are accepted. A Draft title, old timestamp or mergeable flag is not sufficient.
+- Do not delete migrations, tests, owner decisions, dated audits or failure records. Delete only empty/unreferenced placeholder artifacts or proven duplicate configuration after checking references.
+- Do not create new audit documents for facts that belong in the existing index, execution register, migration map, test matrix or error triage.
+- Whole-project completion percentage remains **not calculated** until each workstream has a reconciled denominator and exact evidence status.
