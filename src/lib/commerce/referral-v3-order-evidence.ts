@@ -112,13 +112,17 @@ export function validateReferralV3OrderEvidence(
       const guestCustomerAbsence = key === "vertical_customer"
         && item.state === "verified_absent"
         && item.subjectId === "guest-order:" + input.orderId;
+      const role = key === "vertical_merchant" ? "merchant" : "customer";
       const expectedSource = key === "horizontal_merchant"
-        ? "stockout_route_chain_sessions.order_bound_fulfillment_evidence"
+        ? ["stockout_route_chain_sessions.order_bound_fulfillment_evidence"]
         : guestCustomerAbsence
-          ? "orders.customer_user_id.null_guest_order"
-          : `referral_tree_edges.role_bound.${key === "vertical_merchant" ? "merchant" : "customer"}.fulfilled_order`;
-      if (item.source !== expectedSource) {
-        throw new TypeError(`V3 ${key} verified evidence is not from its approved fulfilled-order source`);
+          ? ["orders.customer_user_id.null_guest_order"]
+          : [
+              `referral_tree_edges.role_bound.${role}.fulfilled_order`,
+              `referral_tree_edges.role_bound.${role}.accepted_preflight_vault_bound`,
+            ];
+      if (!expectedSource.includes(item.source)) {
+        throw new TypeError(`V3 ${key} verified evidence is not from an approved order-bound source`);
       }
     }
     if (item.evidenceIds.some((id) => !nonBlank(id)) || new Set(item.evidenceIds).size !== item.evidenceIds.length) {
