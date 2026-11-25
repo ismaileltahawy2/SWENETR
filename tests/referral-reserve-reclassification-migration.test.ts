@@ -124,7 +124,7 @@ test("referral settlement source guard rejects unverified or missing source reco
   const db = createDatabase();
   try {
     const insertSettlement = db.query(
-      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels')",
     );
 
     expect(() => insertSettlement.run(
@@ -137,7 +137,7 @@ test("referral settlement source guard rejects unverified or missing source reco
       "verified-attribution-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|weighting version must match/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|weighting version must match|settlement referral distribution policy must match order and allocation snapshots/);
 
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
@@ -195,9 +195,10 @@ test("referral settlement cannot commit before both referral components are full
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?,?${orderSnapshotValues})`)
       .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
+        "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels",
         1_000, 1_000, 41_000, 40_000);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
