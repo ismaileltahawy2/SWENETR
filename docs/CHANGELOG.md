@@ -1,3 +1,11 @@
+## 2026-11-25 — Equal-share minor-unit remainder and test pause
+
+- Clarified that equal-share allocations pay each eligible recipient the same whole minor-unit amount; the indivisible remainder is a separate fractional_remainder Budget Surplus line, never selectively awarded to a recipient.
+- Explicitly applied the rule to Association and horizontal merchant referrals and to the equal split between the two vertical transaction sides. The weighted 1:2:4:8 vertical ancestry rule remains weighted and unchanged.
+- Added a focused horizontal three-recipient remainder contract test. The test was added but not executed.
+- Paused automated test-suite, D1 rehearsal and runtime-test commands only on the active correction branch, per owner direction. Lint, typecheck, adaptation/UI checks and builds remain configured. No comprehensive test pass is claimed.
+- Budget Surplus remains a separate owner-only accounting ledger; pending entitlement entries are not collected cash and are not spendable.
+
 ## 2026-11-25 — Destination policy and pending subledgers
 
 - Recorded the owner-approved 50/10/20/20 destination schedule, two-sided vertical fallback, executor exclusions, and verified-absence/remainder Budget Surplus rule.
