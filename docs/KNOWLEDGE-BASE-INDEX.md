@@ -4,6 +4,13 @@
 **Working branch:** `fix/commission-reserve-terminal-states`  
 **Repository:** `ismaileltahawy2/SWENETR`
 
+## Owner policy correction — commission allocation (2026-11-24)
+
+The current owner-approved future ordinary-sale policy is **2.5% of gross sale value**, borne **1.25% by the buyer and 1.25% by the seller**, separately from the merchant-listed price. Allocation: **50% project / 10% Merchant Association / 20% horizontal merchant transaction referrals / 20% vertical registration referrals**, with the vertical 20% divided into two 10% transaction-side paths. This supersedes older 50/20/20/10 and buyer-pays-all wording for future qualifying transactions.
+
+Existing 50/20/20/10 helpers, migrations, tests and immutable snapshots remain legacy implementation evidence, not proof that the current owner policy is implemented. Preserve historical records. New financial writers and activation remain blocked pending completion of the 58 operating corrections and a separately approved implementation/reconciliation plan. Automated tests remain paused. No collection, payout or production activation is authorized by this documentation correction.
+
+
 
 ## 0. Active source authority
 
