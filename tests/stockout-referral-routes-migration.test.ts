@@ -189,7 +189,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
            commission_payer_rule_version, commission_payer,
            commission_split_rule_version, commission_total_minor,
            buyer_commission_minor, seller_commission_minor,
-           buyer_payable_total_minor, seller_net_minor,commission_destination_policy_version)
+           buyer_payable_total_minor, seller_net_minor)
          VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted',
            1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
            'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
