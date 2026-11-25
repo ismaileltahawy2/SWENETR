@@ -281,14 +281,14 @@ test("V3 evidence contract rejects cross-order and cross-principal evidence", ()
 test("V3 verified absence requires authoritative completeness, evidence IDs, and digest", () => {
   const noEvidenceId = validV3OrderEvidence();
   noEvidenceId.verticalCustomer = {
-    ...v3Evidence("verified_absent", "v3-customer"),
+    ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
     evidenceIds: [],
   };
   expect(() => validateReferralV3OrderEvidence(noEvidenceId)).toThrow(/authoritative completeness/);
 
   const noDigest = validV3OrderEvidence();
   noDigest.verticalCustomer = {
-    ...v3Evidence("verified_absent", "v3-customer"),
+    ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
     snapshotDigest: "",
   };
   expect(() => validateReferralV3OrderEvidence(noDigest)).toThrow(/authoritative completeness/);
@@ -553,8 +553,9 @@ function fakeV3AncestryDb(
             async all<T>() {
               if (fail) throw new Error("simulated database read failure");
               if (sql.includes("FROM orders WHERE id=?")) {
-                const [orderId, firstRole, firstSubject, secondRole, secondSubject] = values;
-                const valid = orderMatches && firstRole === secondRole && firstSubject === secondSubject
+                const [orderId, expectedStatus, firstRole, firstSubject, secondRole, secondSubject] = values;
+                const valid = orderMatches && expectedStatus === "fulfilled"
+                  && firstRole === secondRole && firstSubject === secondSubject
                   && roles[String(firstSubject)] === firstRole;
                 return { results: valid ? [{ id: String(orderId) } as T] : [] };
               }
@@ -1196,7 +1197,7 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
   const absentWithRecipient = {
     ...validV3OrderEvidence(),
     verticalCustomer: {
-      ...v3Evidence("verified_absent", "v3-customer"),
+      ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
       beneficiaryIds: ["invented-customer-referrer"],
     },
   };
