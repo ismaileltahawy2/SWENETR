@@ -47,6 +47,8 @@ import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-f
 import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vault-fulfilled-event-writer";
 import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
+import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
+import { buildPendingReferralV4CurrencyPersistencePlan } from "../commerce/commission-pending-referral-v4-writer";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: ReferralDistributionPolicyVersion; created_at: string };
@@ -336,12 +338,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
         let referralV3RoutePreflight: Awaited<ReturnType<typeof loadReferralV3HorizontalMerchantPreflight>> | null = null;
-        if (order.customer_user_id) {
-          try {
-            referralV3RoutePreflight = await loadReferralV3HorizontalMerchantPreflight(db as never,order.id,user.id);
-          } catch {
-            referralV3RoutePreflight = null;
-          }
+        try {
+          referralV3RoutePreflight = await loadReferralV3HorizontalMerchantPreflight(db as never,order.id,user.id);
+        } catch {
+          referralV3RoutePreflight = null;
         }
         type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
         let merchantPath: RoleAncestryResult | null = null;
@@ -443,13 +443,41 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const snapshotSha256=await digestHex(JSON.stringify(snapshot));
         const routeFulfilledEvidenceId=routeIntent ? uuid() : null;
         const routeFulfilledEventId=routeIntent ? uuid() : null;
+        const vaultId=uuid();
+        let referralV4Evidence: Awaited<ReturnType<typeof buildPendingReferralV4FulfillmentEvidence>> | null = null;
+        if (destinationPlan && destinationEvidenceSha256) {
+          if (!referralV3RoutePreflight) {
+            return {ok:false as const,message:"تعذر تثبيت دليل مسار الإحالة V4؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية."};
+          }
+          try {
+            referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
+              orderId:order.id,
+              merchantId:user.id,
+              customerId:order.customer_user_id,
+              merchantPath:merchantPath!,
+              customerPath,
+              routePreflight:referralV3RoutePreflight,
+              eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
+              eligibilityDecisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
+                ...decision,
+                id:"horizontal-referral-eligibility-preflight:"+order.id+":"+decision.routeHopId,
+              })),
+              fulfilledEvidenceId:routeFulfilledEvidenceId,
+              fulfilledEventId:routeFulfilledEventId,
+            });
+          } catch {
+            return {ok:false as const,message:"تعذر بناء دليل V4 كامل ومربوط بالطلب؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+          }
+        }
         const payloadJson=JSON.stringify({
           schemaVersion:1,snapshot,
           fulfillmentEvidence:{
             referralTreeRuleVersion:order.referral_tree_rule_version,
             referralDistributionPolicyVersion:order.referral_distribution_policy_version,
             verticalAncestryEvidence,channelAvailability,routeIntent,referralV3RoutePreflight,
-            routeFulfilledEvidenceId,routeFulfilledEventId,associationIdentity:associationCandidates.identity,
+            routeFulfilledEvidenceId,routeFulfilledEventId,
+            referralV4OrderEvidence:referralV4Evidence?.orderEvidence ?? null,
+            associationIdentity:associationCandidates.identity,
             associationCandidates:associationCandidates.candidates,
           },
           destinationPolicy:destinationPlan ? {
@@ -457,7 +485,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
           } : {status:"not_snapshotted",reason:"pre-0280 order has no immutable destination-policy version"},
         });
-        const payloadSha256=await digestHex(payloadJson),vaultId=uuid(),guardEventId=uuid();
+        const payloadSha256=await digestHex(payloadJson),guardEventId=uuid();
         const statements:unknown[]=[
           buildPendingCommissionVaultInsert({
             db,id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
@@ -487,6 +515,31 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
           routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:routeFulfilledEventId!,orderId:order.id,vaultId}));
         }
+        let v4CommitIndex=-1;
+        if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
+          try {
+            const v4Persistence = await buildPendingReferralV4CurrencyPersistencePlan(db as never,{
+              vaultId,
+              orderId:order.id,
+              sourceDestinationCommitId:vaultId+":destination-plan-commit",
+              sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+              currency:order.currency,
+              currencyMinorUnitPrecision:order.currency_minor_unit_precision!,
+              currencyDefinitionVersionId:order.currency_definition_version_id!,
+              verticalPoolMinor:destinationPlan.verticalPoolMinor,
+              horizontalPoolMinor:destinationPlan.horizontalPoolMinor,
+              orderEvidence:referralV4Evidence.orderEvidence,
+              treeWeightingRuleVersion:order.referral_tree_rule_version,
+              verticalMerchantRecipients:referralV4Evidence.verticalMerchantRecipients,
+              verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
+              horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
+            });
+            v4CommitIndex=statements.length+v4Persistence.statements.length-1;
+            statements.push(...v4Persistence.statements);
+          } catch {
+            return {ok:false as const,message:"تعذر إنشاء خطة إحالات V4 المتطابقة مع لقطة العمولة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+          }
+        }
         const guardIndex=statements.length;
         statements.push(buildVaultFulfillmentGuard({db,eventId:guardEventId,orderId:order.id,merchantId:user.id,vaultId,payloadSha256}));
         let results;
@@ -494,6 +547,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         catch{return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};}
         if(!results[0]?.meta?.changes || !results[1]?.meta?.changes
           || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
+          || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
           || !results[guardIndex]?.meta?.changes)
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
         return {ok:true as const,message:"تم إتمام الطلب. حُفظ استحقاق العمولة وخطوط التوزيع، بما فيها فائض الميزانية المستحق غير الممول، في الدفاتر المعلقة ذريًا دون تحصيل نقدي أو صرف أو تسوية."};
