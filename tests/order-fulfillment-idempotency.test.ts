@@ -17,8 +17,22 @@ function createMigratedDatabase() {
     .run("merchant-1", "Test Merchant", "merchant@example.invalid", "test-hash", "test-salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-1", "merchant-1", "Fixture Product", 1000, 2);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("order-1", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+  db.query(`INSERT INTO orders (
+    id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,
+    idempotency_key,commission_basis_minor,commission_snapshot_required,commission_policy_version,
+    commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+    commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,
+    buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+    commission_destination_policy_version,referral_tree_rule_version,referral_distribution_policy_version
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(
+      "order-1","product-1","merchant-1","Test Customer","0000000000","Disposable test fixture",1,1000,1000,"accepted",
+      "order-1-idempotency",1000,1,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "ordinary_sale","commission-rate-v2-250bp",250,"commission-payer-v2-shared-125bp","shared",
+      "commission-split-v2-50-20-20-10",25,13,12,1013,988,
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+      "registration-tree-v1-child-double-parent","referral-distribution-v2-dual-vertical-independent-channels"
+    );
   return db;
 }
 
@@ -27,8 +41,8 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
   try {
     const insertAllocation = db.query(`
       INSERT INTO commission_allocations
-        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version)
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')
         AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `);
@@ -39,7 +53,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     `);
 
     // First attempt: allocate once, then transition the accepted order.
-    insertAllocation.run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+    insertAllocation.run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "order-1", "merchant-1", "order-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
     updateFulfilled.run("order-1", "merchant-1", "allocation-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
@@ -47,7 +61,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
       .run("event-1", "order-1", "commission_allocated", "test event", "merchant-1");
 
     // Simulate a client retry after the first attempt succeeded.
-    insertAllocation.run("allocation-2", "order-1", "commission:order-1:retry", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+    insertAllocation.run("allocation-2", "order-1", "commission:order-1:retry", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "order-1", "merchant-1", "order-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 0 });
     updateFulfilled.run("order-1", "merchant-1", "allocation-2");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 0 });
@@ -99,8 +113,8 @@ test("cancellation and fulfillment are mutually exclusive in either order", () =
     const db = createMigratedDatabase();
     try {
       const cancel = () => db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("order-1", "merchant-1");
-      const allocate = () => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("allocation-race", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+      const allocate = () => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-race", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "order-1", "merchant-1", "order-1");
       const fulfill = () => db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-race");
 
@@ -126,8 +140,8 @@ test("cancellation and fulfillment are mutually exclusive in either order", () =
 test("the database rejects cancellation while a commission allocation exists", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-cancel-guard", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-cancel-guard", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
 
     expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status='accepted'").run("order-1", "merchant-1")).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
@@ -142,8 +156,8 @@ test("an injected ledger-batch failure rolls back allocation and fulfillment tog
   const db = createMigratedDatabase();
   try {
     const attempt = db.transaction(() => {
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("allocation-rollback", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-rollback", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "order-1", "merchant-1", "order-1");
       db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-rollback");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
@@ -169,8 +183,8 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
     db.exec("CREATE TRIGGER test_ignore_fulfillment BEFORE UPDATE OF status ON orders WHEN NEW.status='fulfilled' BEGIN SELECT RAISE(IGNORE); END");
 
     const attempt = db.transaction(() => {
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("allocation-guard", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-guard", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "order-1", "merchant-1", "order-1");
       db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
         .run("reserve-referral-guard", "allocation-guard", "referral", 4, "no_verified_referral");
       db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
@@ -343,7 +357,7 @@ test("allocated order commercial snapshot remains immutable while workflow statu
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "allocation-immutable-snapshot",
       "order-1",
@@ -351,7 +365,7 @@ test("allocated order commercial snapshot remains immutable while workflow statu
       "EGP",
       1000,
       25,
-      "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+      "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
@@ -449,8 +463,8 @@ test("missing commission allocation audit event aborts the entire fulfillment tr
   try {
     db.exec("CREATE TRIGGER suppress_commission_allocation_event BEFORE INSERT ON order_events WHEN NEW.event_type='commission_allocated' BEGIN SELECT RAISE(IGNORE); END");
     const attempt = db.transaction(() => {
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("allocation-missing-event", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-missing-event", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "order-1", "merchant-1", "order-1");
       db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-missing-event");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','allocation recorded',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
