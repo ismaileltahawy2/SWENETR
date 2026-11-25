@@ -547,3 +547,32 @@ The single active task queue is this document. `SWENETR-MASTER-PLAN.md` is the f
 - Do not delete migrations, tests, owner decisions, dated audits or failure records. Delete only empty/unreferenced placeholder artifacts or proven duplicate configuration after checking references.
 - Do not create new audit documents for facts that belong in the existing index, execution register, migration map, test matrix or error triage.
 - Whole-project completion percentage remains **not calculated** until each workstream has a reconciled denominator and exact evidence status.
+
+
+## 2026-11-25 — Exact-head continuation checkpoint: V4 persistence boundary
+
+This checkpoint supersedes earlier implementation-status statements above where they conflict. It does not change owner-approved policy or authorize financial activation.
+
+### Verified repository state
+
+- Active PR: #169, branch `fix/shared-commission-payer-split-20261124`, HEAD `094f8004963b6c4b5b278b1b4a1aa050adece804`, base `fix/termux-verification-defects-20261122`.
+- PR #169 remains open, Draft, unmerged, and GitHub reports `mergeable=false`. Do not retarget, rebase, merge, or deploy as part of this task.
+- Exact-head combined status currently reports `ci/circleci: verify = success` at `https://app.circleci.com/workflow/25c83377-af32-469f-a5f4-32d2ef753cdd/job/5ddcb123-7919-4fb9-956d-7fa2d5215e7b`. This is an observed hosted status only; no local test, lint, typecheck, build, migration execution, or populated-D1 acceptance was initiated here.
+- The pending-vault path already writes a V2 destination plan, normalized pending destination lines, pending Budget Surplus mirrors, and an immutable commit marker. Post-commit inserts are blocked; fulfilled-order replay recomputes plan/evidence digests and reconciles persisted line and mirror totals.
+- `referral-v4-settlement-plan.ts` contains pure ordinary-currency and TAHAWY V4 planners. They conserve independent vertical/horizontal pools, hold unverified evidence, send verified absence and equal-split remainders to Budget Surplus, and retain root-to-leaf 1:2:4 weighting. These helpers are not a persistence or settlement implementation.
+
+### Newly confirmed integration gap
+
+Migration 0281's normalized pending destination schema represents the V2 destination-plan line shape. The V4 planner emits a distinct referral-settlement line shape, including an unverified vertical hold with no selected side/subpath. There is no V4-specific immutable plan/evidence persistence record or commit proof that binds V4 output to the exact pending-vault evidence and source component lines. Reusing the V2 commit marker as if it proved V4 persistence would be incorrect. This is a schema and lifecycle gap, not permission to post funds.
+
+### Controlling next work — sequential, no parallel feature work
+
+1. Specify a V4 pending referral-plan persistence contract: exact source pools, V4 policy and tree-weight versions, order/vault identity, canonical evidence digest, plan digest, deterministic idempotency key, line cardinalities/totals, and explicit mapping for verified-present rewards, verified absence, fractional remainder, and unverified holds.
+2. Ensure the persistence design preserves vertical and horizontal independence, excludes both transaction principals, and does not reinterpret old V3/V2 rows. The V4 plan must be reproducible solely from immutable vault evidence, not mutable referral/route state.
+3. Add append-only, database-enforced V4 plan/line/commit records and atomic writer statements only after the mapping is unambiguous. Keep these as pending/unfunded classifications; do not create allocation, cash Budget Surplus, reserve release, payout, or settlement postings.
+4. Add exact replay, duplicate, partial-write, tamper, currency precision/version, and concurrent retry contracts. Tests may be authored, but remain unexecuted while the owner pause is active.
+5. Only after V4 persistence is complete should the separate atomic Budget Surplus posting and exactly-once promotion design proceed. Promotion remains disabled.
+
+### Explicit non-actions
+
+No tests were run; no migration was applied; no D1 state, currency registry, historical order, wallet, reserve, or financial ledger was changed; no collection, payout, settlement, reserve release, merge, or deployment occurred. The owner instruction to pause manual/automated test execution remains in force; hosted CI status is reported as observed, not manually triggered.
