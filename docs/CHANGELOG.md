@@ -1640,3 +1640,9 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Hardened the fulfilled-route evidence INSERT with exact expected intent ID, terminal route ID, journey ID, terminal hop, path digest, and path JSON predicates. The same values are supplied from the immutable accepted-order preflight already checked against the persisted intent.
 - The evidence INSERT now produces no row if route intent/session material changes between preflight and the atomic fulfillment batch; the existing batch result guard then rejects fulfillment rather than committing mismatched route proof.
 - Added source-contract assertions for the SQL binding and its fulfillment call site. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-26 — V4 weighted vertical recipient index fix
+
+- Corrected the weighted minor-unit reward mapper to receive the share index used to select the matching canonical recipient and ancestry depth. This removes an undefined identifier from the V4 vertical reward path.
+- Added a focused source-contract assertion for index-bound recipient and depth mapping. Tests remain unexecuted under the owner-directed pause.
