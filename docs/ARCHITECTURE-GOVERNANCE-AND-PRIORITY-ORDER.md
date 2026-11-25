@@ -657,3 +657,5 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 ### 2026-11-26 — route evidence replay correction
 
 A verified absence of a stockout route is now explicitly accepted only from the accepted-order preflight source; it is not represented as a fulfilled route session. For present routes, replay recomputes the path-snapshot SHA-256 and reconciles the exact intent, session, fulfilled event, and ordered hop material. Source-contract coverage was added; no tests were run.
+
+The no-route proof is fail-closed: a verified-absent route must have no journey, intent, resolution policy, starting/terminal route, snapshot, hop, or journey-recipient material, and must originate from the accepted-order preflight query.
