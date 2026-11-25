@@ -3,7 +3,7 @@ import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { logoutAccount } from "@/lib/api/identity.functions";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { createProduct, deleteMerchantProduct } from "@/lib/api/product.functions";
+import { createProduct, deleteMerchantProduct, listApprovedCurrencyDefinitions } from "@/lib/api/product.functions";
 import { createStockoutReferral, listMyStockoutReferrals, listStockoutReferralCandidates } from "@/lib/api/route.functions";
 import { getMerchantDashboard } from "@/lib/api/merchant-dashboard.functions";
 import { listMyNotifications, markMyNotificationRead } from "@/lib/api/notification.functions";
@@ -42,6 +42,8 @@ function DashboardPage() {
   const [candidateProducts, setCandidateProducts] = useState<Awaited<ReturnType<typeof listStockoutReferralCandidates>>["candidates"]>([]);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
+  const [currencyOptions, setCurrencyOptions] = useState<Awaited<ReturnType<typeof listApprovedCurrencyDefinitions>>["currencies"]>([]);
+  const [selectedCurrency, setSelectedCurrency] = useState("EGP");
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
   const [scenarioPrice, setScenarioPrice] = useState("500");
@@ -58,6 +60,15 @@ function DashboardPage() {
       hasLoadedData.current = true;
       setData(d);
       setLoadError(false);
+      try {
+        const currencyResult = await listApprovedCurrencyDefinitions();
+        setCurrencyOptions(currencyResult.currencies);
+        if (!currencyResult.currencies.some((item) => item.currency_code === selectedCurrency)) {
+          setSelectedCurrency(currencyResult.currencies[0]?.currency_code ?? "EGP");
+        }
+      } catch {
+        setCurrencyOptions([]);
+      }
       try {
         const inbox = await listMyNotifications();
         setNotifications(inbox.notifications);
@@ -78,7 +89,7 @@ function DashboardPage() {
     } finally {
       setInitialLoading(false);
     }
-  }, []);
+  }, [selectedCurrency]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -89,8 +100,10 @@ function DashboardPage() {
     const price = Number(f.get("price") || 0);
     const stock = Number(f.get("stock") || 0);
     setMessage("");
-    if (!Number.isFinite(price) || price < 0.01 || price > 100000000) {
-      setMessage("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.");
+    const selectedDefinition = currencyOptions.find((item) => item.currency_code === selectedCurrency);
+    const minimumPrice = selectedDefinition ? 10 ** -selectedDefinition.minor_unit_precision : 0;
+    if (!selectedDefinition || !Number.isFinite(price) || price < minimumPrice || price > 100000000) {
+      setMessage("اختر عملة معتمدة وأدخل سعرًا يساوي وحدة صغرى واحدة على الأقل.");
       return;
     }
     if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) {
@@ -115,6 +128,7 @@ function DashboardPage() {
           regionVersion: String(f.get("regionVersion") || "").trim(),
           barcode: String(f.get("barcode") || "").trim(),
           price,
+          currency: selectedCurrency,
           stock,
         },
       });
@@ -488,18 +502,25 @@ function DashboardPage() {
                         </select>
                       </label>
                       <label>
-                        سعر البيع بالجنيه
+                        عملة البيع
+                        <select name="currency" value={selectedCurrency} onChange={(event) => setSelectedCurrency(event.target.value)} required>
+                          {currencyOptions.map((item) => <option key={item.currency_code} value={item.currency_code}>{item.currency_code} · {item.iso_numeric_code}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        سعر البيع ({selectedCurrency})
                         <input
                           name="price"
                           type="number"
                           required
-                          min="0.01"
+                          min={currencyOptions.find((item) => item.currency_code === selectedCurrency) ? 10 ** -currencyOptions.find((item) => item.currency_code === selectedCurrency)!.minor_unit_precision : 0}
                           max="100000000"
-                          step="0.01"
+                          step={currencyOptions.find((item) => item.currency_code === selectedCurrency) ? 10 ** -currencyOptions.find((item) => item.currency_code === selectedCurrency)!.minor_unit_precision : 0.01}
                           placeholder="250"
                         />
                       </label>
                     </div>
+                    {currencyOptions.length === 0 ? <p className="sw-form-hint">لا توجد عملات معاملات معتمدة حاليًا. لن يُنشأ المنتج حتى تتوفر عملة معتمدة في سجل العملات.</p> : null}
                     <p className="sw-form-hint">السعر الذي تدخله هو سعر البيع الذي حدّده التاجر، ويظهر للعميل كما هو دون إضافة عمولة SWENETR إليه. تُحسب العمولة الإجمالية 2.5% بصورة مستقلة؛ ويتحمل المشتري 1.25% ويتحمل البائع 1.25%. توزيع العمولة داخليًا بين المشروع والإحالات والجمعية قيد المراجعة النهائية، ولا تُرحّل أي قيود توزيع قبل اعتماد جدول نهائي متوازن.</p>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <p className="sw-overline">مطابقة المنتج لجمعية التجار — املأ المواصفات الدقيقة إن توفرت</p>
