@@ -314,33 +314,58 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
     }
   }
   const timestamp = new Date().toISOString();
-  const statements = [...definitions.values()].map((definition) => {
-    const id = "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,12);
-    return db.prepare(`
+  const importRows = [...definitions.values()].map((definition) => ({
+    id: "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,12),
+    currencyCode: definition.code,
+    numericCode: definition.numeric,
+    precision: definition.precision,
+    sourceAuthority: "SIX_ISO_4217_MAINTENANCE_AGENCY",
+    sourceUri,
+    sourceRelease,
+    evidenceReference: "SIX List One publication " + root[1] + "; SHA-256 " + sourceHash,
+    effectiveAt: timestamp,
+    approvedBy: actor.id,
+    approvedAt: timestamp,
+    approvalReason: data.approvalReason,
+  }));
+  const statements = [
+    db.prepare(`
       INSERT OR IGNORE INTO currency_definition_versions (
         id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
         source_uri,source_release,source_evidence_reference,approval_status,
         effective_at,approved_by,approved_at,approval_reason
-      ) VALUES (?,?,?,?,?,?,?,?, 'approved',?,?,?,?)
-    `).bind(id,definition.code,definition.numeric,definition.precision,
-      "SIX_ISO_4217_MAINTENANCE_AGENCY",sourceUri,sourceRelease,
-      "SIX List One publication " + root[1] + "; SHA-256 " + sourceHash,
-      timestamp,actor.id,timestamp,data.approvalReason);
-  });
-  statements.push(db.prepare(`
-    UPDATE products
-    SET currency_minor_unit_precision=(
-      SELECT d.minor_unit_precision FROM currency_definition_versions d
-      WHERE d.currency_code=products.currency AND d.approval_status='approved'
-    ), currency_definition_version_id=(
-      SELECT d.id FROM currency_definition_versions d
-      WHERE d.currency_code=products.currency AND d.approval_status='approved'
-    )
-    WHERE EXISTS (
-      SELECT 1 FROM currency_definition_versions d
-      WHERE d.currency_code=products.currency AND d.approval_status='approved'
-    )
-  `));
+      )
+      SELECT
+        json_extract(value,'$.id'),
+        json_extract(value,'$.currencyCode'),
+        json_extract(value,'$.numericCode'),
+        json_extract(value,'$.precision'),
+        json_extract(value,'$.sourceAuthority'),
+        json_extract(value,'$.sourceUri'),
+        json_extract(value,'$.sourceRelease'),
+        json_extract(value,'$.evidenceReference'),
+        'approved',
+        json_extract(value,'$.effectiveAt'),
+        json_extract(value,'$.approvedBy'),
+        json_extract(value,'$.approvedAt'),
+        json_extract(value,'$.approvalReason')
+      FROM json_each(?)
+    `).bind(JSON.stringify(importRows)),
+    db.prepare(`
+      UPDATE products
+      SET currency_minor_unit_precision=(
+        SELECT d.minor_unit_precision FROM currency_definition_versions d
+        WHERE d.currency_code=products.currency AND d.approval_status='approved'
+      ), currency_definition_version_id=(
+        SELECT d.id FROM currency_definition_versions d
+        WHERE d.currency_code=products.currency AND d.approval_status='approved'
+      )
+      WHERE EXISTS (
+        SELECT 1 FROM currency_definition_versions d
+        WHERE d.currency_code=products.currency AND d.approval_status='approved'
+      )
+    `),
+  ];
   try {
     await db.batch(statements);
   } catch {
