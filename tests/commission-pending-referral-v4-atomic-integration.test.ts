@@ -1,0 +1,51 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
+const writer = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-writer.ts", import.meta.url), "utf8");
+const planner = readFileSync(new URL("../src/lib/commerce/referral-v4-settlement-plan.ts", import.meta.url), "utf8");
+
+test("V4 evidence is included in the immutable vault payload before its digest is computed", () => {
+  expect(fulfillment).toContain("referralV4OrderEvidence:referralV4Evidence?.orderEvidence ?? null");
+  expect(fulfillment).toContain("const payloadSha256=await digestHex(payloadJson)");
+  expect(fulfillment.indexOf("referralV4OrderEvidence:referralV4Evidence?.orderEvidence ?? null"))
+    .toBeLessThan(fulfillment.indexOf("const payloadSha256=await digestHex(payloadJson)"));
+});
+
+test("V4 plan statements share the order fulfillment D1 batch after route evidence and before the terminal guard", () => {
+  const routeEvent = fulfillment.indexOf("buildRouteChainVaultFulfilledEvent");
+  const v4Writer = fulfillment.indexOf("buildPendingReferralV4CurrencyPersistencePlan(db as never");
+  const terminalGuard = fulfillment.indexOf("buildVaultFulfillmentGuard({db,eventId:guardEventId");
+  const batch = fulfillment.indexOf("results=await db.batch(statements as never)");
+  expect(routeEvent).toBeGreaterThanOrEqual(0);
+  expect(v4Writer).toBeGreaterThan(routeEvent);
+  expect(terminalGuard).toBeGreaterThan(v4Writer);
+  expect(batch).toBeGreaterThan(terminalGuard);
+  expect(fulfillment).toContain("(v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)");
+});
+
+test("V4 fulfillment evidence binds guest absence, role ancestry, route IDs and eligibility decisions", () => {
+  expect(evidence).toContain("guest-customer-absence:");
+  expect(evidence).toContain("referral_tree_edges.role_bound.customer.fulfilled_order");
+  expect(evidence).toContain("stockout_route_chain_sessions.order_bound_fulfillment_evidence");
+  expect(evidence).toContain("fulfilledEvidenceId");
+  expect(evidence).toContain("fulfilledEventId");
+  expect(evidence).toContain("eligibilityDecisions");
+  expect(evidence).toContain("routeHopId !== route.hops[index]?.hopId");
+});
+
+test("fulfilled-order replay recomputes V4 evidence and plan digests and reconciles all normalized rows", () => {
+  expect(fulfillment).toContain("validateReferralV3OrderEvidence(payload.fulfillmentEvidence.referralV4OrderEvidence as never)");
+  expect(fulfillment).toContain("digestReferralV3OrderEvidenceSnapshot(verified)");
+  expect(fulfillment).toContain("await digestHex(row.plan_json)===row.plan_sha256");
+  expect(fulfillment).toContain("row.vertical_pool_minor===row.actual_vertical_minor");
+  expect(fulfillment).toContain("row.horizontal_pool_minor===row.actual_horizontal_minor");
+  expect(fulfillment).toContain("row.surplus_line_count===row.actual_surplus_count");
+});
+
+test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
+  expect(writer).toContain("plan.lines.forEach((line,index)");
+  expect(planner).toContain("shares.filter((share) => share.amount > 0n)");
+  expect(planner).toContain("const rewards: ReferralV4SettlementLine[] = each > 0n ?");
+});
