@@ -102,9 +102,14 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       authoritativeComplete: false,
     };
   } else if (route.evidence.state === "verified_absent") {
-    if (route.journeyId !== null || route.hops.length !== 0
+    if (route.journeyId !== null || route.intentId !== null
+      || route.resolutionPolicyVersion !== null || route.startingRouteId !== null
+      || route.terminalHopId !== null || route.pathSnapshotJson !== null
+      || route.pathSnapshotSha256 !== null || route.hops.length !== 0
+      || route.recipientIdsInJourneyOrder.length !== 0
       || route.evidence.orderId !== input.orderId
-      || route.evidence.subjectId !== input.merchantId) {
+      || route.evidence.subjectId !== input.merchantId
+      || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight") {
       throw new TypeError("V4 verified-absent route evidence contains unexpected route material");
     }
     horizontalEvidence = {
