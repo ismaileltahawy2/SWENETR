@@ -3,7 +3,7 @@ import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { logoutAccount } from "@/lib/api/identity.functions";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { createProduct, deleteMerchantProduct, listApprovedCurrencyDefinitions } from "@/lib/api/product.functions";
+import { createProduct, deleteMerchantProduct, listApprovedCurrencyDefinitions, updateMerchantProductPrice } from "@/lib/api/product.functions";
 import { createStockoutReferral, listMyStockoutReferrals, listStockoutReferralCandidates } from "@/lib/api/route.functions";
 import { getMerchantDashboard } from "@/lib/api/merchant-dashboard.functions";
 import { listMyNotifications, markMyNotificationRead } from "@/lib/api/notification.functions";
@@ -45,6 +45,9 @@ function DashboardPage() {
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
   const [currencyOptions, setCurrencyOptions] = useState<Awaited<ReturnType<typeof listApprovedCurrencyDefinitions>>["currencies"]>([]);
   const [selectedCurrency, setSelectedCurrency] = useState("EGP");
+  const [editingProductId, setEditingProductId] = useState("");
+  const [repriceValue, setRepriceValue] = useState("");
+  const [repriceCurrency, setRepriceCurrency] = useState("");
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
   const [scenarioPrice, setScenarioPrice] = useState("500");
@@ -94,6 +97,35 @@ function DashboardPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  async function repriceProduct(productId: string) {
+    const definition = currencyOptions.find((item) => item.currency_code === repriceCurrency);
+    const price = Number(repriceValue);
+    const minimumPrice = definition ? 10 ** -definition.minor_unit_precision : 0;
+    if (!definition || !Number.isFinite(price) || price < minimumPrice || price > 100000000) {
+      setMessage("أدخل سعرًا جديدًا صالحًا وفق دقة العملة النشطة.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await updateMerchantProductPrice({
+        data: { productId, price, currency: repriceCurrency },
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setEditingProductId("");
+      setRepriceValue("");
+      setMessage("تم حفظ السعر الجديد ولقطة العملة النشطة. الطلبات السابقة تحتفظ بلقطاتها كما هي.");
+      await refresh();
+    } catch {
+      setMessage("تعذر تأكيد تحديث السعر؛ حدّث لوحة المنتجات قبل إعادة المحاولة.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function addProduct(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const el = e.currentTarget;
@@ -581,7 +613,30 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                           {p.currency_definition_is_current === 0 ? (
-                            <small role="status">العملة أو دقتها تغيّرت؛ المنتج مخفي عن المشترين حتى مراجعة السعر وتحديث تعريف العملة</small>
+                            <>
+                              <small role="status">العملة أو دقتها تغيّرت؛ المنتج مخفي عن المشترين حتى إعادة التسعير</small>
+                              <button type="button" className="sw-button sw-button-gold" disabled={busy || currencyOptions.length === 0} onClick={() => {
+                                setEditingProductId(p.id);
+                                setRepriceValue("");
+                                setRepriceCurrency(currencyOptions.some((item) => item.currency_code === p.currency)
+                                  ? p.currency
+                                  : currencyOptions[0]?.currency_code ?? "");
+                              }}>إعادة تسعير المنتج</button>
+                              {editingProductId === p.id ? (
+                                <div className="sw-owner-policy-form">
+                                  <label>السعر الجديد وفق دقة العملة النشطة
+                                    <input type="number" min={0} step="any" value={repriceValue} onChange={(event) => setRepriceValue(event.target.value)} />
+                                  </label>
+                                  <label>عملة التسعير
+                                    <select value={repriceCurrency} onChange={(event) => setRepriceCurrency(event.target.value)}>
+                                      {currencyOptions.map((item) => <option key={item.currency_code} value={item.currency_code}>{item.currency_code} · {item.minor_unit_precision} منازل عشرية</option>)}
+                                    </select>
+                                  </label>
+                                  <button type="button" className="sw-button sw-button-gold" disabled={busy || !repriceValue || !repriceCurrency} onClick={() => void repriceProduct(p.id)}>حفظ السعر ولقطة العملة</button>
+                                  <button type="button" className="sw-delete-product" disabled={busy} onClick={() => setEditingProductId("")}>إلغاء</button>
+                                </div>
+                              ) : null}
+                            </>
                           ) : null}
                         </div>
                         <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_unit_precision)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
