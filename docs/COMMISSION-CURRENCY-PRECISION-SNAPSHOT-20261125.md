@@ -103,3 +103,12 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - This is a pre-launch build: no business orders have been created. The earlier test fixture that simulated a historical order was removed; migration tests now exercise product setup and order creation gates without inventing a historical-order population.
 - Added authored regression assertions for the XML parser expressions and a migration contract test for non-commission orders. Tests remain unexecuted under the owner-directed pause.
 - No currency import was invoked; no new currency is claimed active. No database migration was applied to a live database, and no tests, lint, typecheck, build, CI, financial posting, settlement, payout, merge or deployment was run.
+
+
+## 2026-11-25 implementation follow-up — complete registry visibility and removal of EGP-only approval
+
+- Replaced the owner center's EGP-only currency status read with a protected full-registry summary: all approved ISO currency codes, numeric codes, minor-unit precision, source release, and counts of pending/revoked definitions.
+- Removed the separate one-currency owner approval action. The only approval path exposed by the server is now the explicit owner-authorized bulk import of the current eligible SIX List One set.
+- The owner center displays the approved currency registry instead of presenting EGP as the sole currency requiring attention.
+- Added authored contract assertions to prevent reintroducing the EGP-only approval path. Tests remain unexecuted.
+- The bulk action has not been invoked and the live database has not been migrated. The policy is designed for all eligible transaction currencies, but actual activation still depends on executing the owner control against the target D1 database.
