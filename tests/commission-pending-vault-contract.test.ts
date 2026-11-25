@@ -90,6 +90,8 @@ test("pending destination lines and Budget Surplus entitlements commit completel
   expect(pendingDestinationMigration).toContain("commission_pending_budget_surplus_entries");
   expect(pendingDestinationMigration).toContain("trg_commission_pending_destination_plan_commit_guard");
   expect(pendingDestinationMigration).toContain("trg_order_events_require_destination_commit");
+  expect(pendingDestinationMigration).toContain("trg_commission_pending_destination_lines_no_insert_after_commit");
+  expect(pendingDestinationMigration).toContain("trg_commission_pending_budget_surplus_no_insert_after_commit");
   expect(pendingDestinationWriter).toContain("buildPendingDestinationLedgerStatements");
   expect(pendingDestinationWriter).toContain("commission-pending-budget-surplus");
   expect(pendingDestinationWriter).toContain("unfunded entitlement records, not cash postings");
