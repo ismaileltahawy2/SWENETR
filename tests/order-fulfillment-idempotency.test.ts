@@ -17,7 +17,7 @@ function createMigratedDatabase() {
     .run("merchant-1", "Test Merchant", "merchant@example.invalid", "test-hash", "test-salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-1", "merchant-1", "Fixture Product", 1000, 2);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run("order-1", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
   return db;
 }
@@ -28,7 +28,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     const insertAllocation = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')
         AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `);
@@ -127,7 +127,7 @@ test("the database rejects cancellation while a commission allocation exists", (
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-cancel-guard", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "referral-channel-v2-full-share-to-sole-verified-path");
+      .run("allocation-cancel-guard", "order-1", "commission:order-1", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
 
     expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status='accepted'").run("order-1", "merchant-1")).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
@@ -271,7 +271,7 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
     // An accepted order's commercial snapshot is immutable. Represent the newer
     // persisted sale as a separate valid order while this allocation attempt retains
     // the stale 1000-minor-unit pre-read.
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-stale-price", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 900, 900, "accepted");
     expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='order-stale-price'").get())
       .toEqual({ commission_basis_minor: 900 });
@@ -281,7 +281,7 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
     const result = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       WHERE EXISTS (
         SELECT 1 FROM orders
         WHERE id=? AND merchant_id=? AND status='accepted'
@@ -317,7 +317,7 @@ test("stale referral attribution cannot create a commission allocation", () => {
     const result = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       WHERE EXISTS (
         SELECT 1 FROM orders
         WHERE id=? AND merchant_id=? AND status='accepted'
@@ -351,7 +351,7 @@ test("allocated order commercial snapshot remains immutable while workflow statu
       "EGP",
       1000,
       25,
-      "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", );
+      "commission-rate-v2-250bp", 13, 10, 2, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
@@ -426,7 +426,7 @@ test("missing cancellation audit event aborts the whole cancellation transaction
 test("missing acceptance audit event rolls back the order status transition", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-acceptance-guard", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
     db.exec("CREATE TRIGGER suppress_acceptance_event BEFORE INSERT ON order_events WHEN NEW.event_type='accepted' BEGIN SELECT RAISE(IGNORE); END");
 
