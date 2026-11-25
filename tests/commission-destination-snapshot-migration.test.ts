@@ -88,6 +88,25 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
   return { planSha256, evidenceSha256 };
 }
 
+test("pending destination writer rejects line totals that do not independently conserve the commission", () => {
+  const plan = makePlan();
+  const malformed = { ...plan, lines: plan.lines.slice(1) };
+  const db = { prepare() { throw new Error("database must not be touched for a malformed plan"); } };
+  expect(() => buildPendingDestinationLedgerStatements({
+    db: db as never, vaultId: "invalid-vault", orderId: "invalid-order", currency: "EGP",
+    plan: malformed, planSha256: "a".repeat(64), evidenceSha256: "b".repeat(64),
+  })).toThrow(/lines do not sum to the immutable commission total/);
+});
+
+test("pending destination writer rejects a plan from a different destination-policy version before preparing SQL", () => {
+  const plan = { ...makePlan(), policyVersion: "unapproved-policy-version" } as never;
+  const db = { prepare() { throw new Error("database must not be touched for an unapproved policy"); } };
+  expect(() => buildPendingDestinationLedgerStatements({
+    db: db as never, vaultId: "invalid-policy-vault", orderId: "invalid-policy-order", currency: "EGP",
+    plan, planSha256: "c".repeat(64), evidenceSha256: "d".repeat(64),
+  })).toThrow(/envelope is malformed or not conserved/);
+});
+
 test("migration 0280 preserves pre-migration vault rows without inventing a destination version", () => {
   const db = setup();
   try {
