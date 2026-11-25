@@ -55,13 +55,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,commission_rounding_surplus_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
         id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
         commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
-        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string;
+        buyer_commission_minor:number|null;seller_commission_minor:number|null;commission_rounding_surplus_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       if (!hasValidBuyerPaidCommissionOrderSnapshot({
@@ -81,6 +81,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commissionTotalMinor: order.commission_total_minor,
         buyerCommissionMinor: order.buyer_commission_minor,
         sellerCommissionMinor: order.seller_commission_minor,
+        roundingSurplusMinor: order.commission_rounding_surplus_minor,
         buyerPayableTotalMinor: order.buyer_payable_total_minor,
         sellerNetMinor: order.seller_net_minor,
       })) {
@@ -94,7 +95,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // fulfillment batch committed. Verify the persisted financial and audit
         // facts; never recreate or mutate any ledger entry on this replay path.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
-        const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
+        const roundingSurplusMinor = order.commission_rounding_surplus_minor ?? 0;
+        const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor - roundingSurplusMinor);
         const replayAllocation = await loadFulfilledOrderReplayAllocation(db as never, order.id);
         if (!replayAllocation || ![
           REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
@@ -295,7 +297,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         orderId: order.id,
         currency: order.currency,
         grossMinor: order.commission_basis_minor,
-        commissionMinor: fulfillmentAllocation.commissionMinor,
+        commissionMinor: fulfillmentPlan.commissionMinor,
+        roundingSurplusMinor: fulfillmentPlan.roundingSurplusMinor,
         commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
         projectShareMinor: fulfillmentAllocation.projectShareMinor,
         referralShareMinor,
