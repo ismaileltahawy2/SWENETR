@@ -118,7 +118,7 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       snapshot.unitPriceMinor,
       snapshot.quantity,
     );
-    return snapshot.currency === "EGP"
+    const commonSnapshotIsValid = snapshot.currency === "EGP"
       && snapshot.totalMinor === expected.grossSaleMinor
       && snapshot.commissionBasisMinor === expected.grossSaleMinor
       && snapshot.commissionPolicyVersion === expected.commissionPolicyVersion
@@ -128,12 +128,17 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       && snapshot.commissionPayerRuleVersion === expected.payerRuleVersion
       && snapshot.commissionPayer === "buyer_and_seller"
       && snapshot.commissionSplitRuleVersion === expected.commissionSplitRuleVersion
-      && snapshot.commissionTotalMinor === expected.commissionMinor
-      && snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
+      && snapshot.commissionTotalMinor === expected.commissionMinor;
+    const currentEqualSplit = snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
       && snapshot.sellerCommissionMinor === expected.sellerCommissionMinor
-      && snapshot.roundingSurplusMinor === expected.roundingSurplusMinor
-      && snapshot.buyerPayableTotalMinor === expected.buyerPayableTotalMinor
-      && snapshot.sellerNetMinor === expected.sellerNetMinor;
+      && snapshot.roundingSurplusMinor === expected.roundingSurplusMinor;
+    const historicalPreRoundingSplit = snapshot.roundingSurplusMinor === null
+      && snapshot.buyerCommissionMinor === Math.ceil(expected.commissionMinor / 2)
+      && snapshot.sellerCommissionMinor === expected.commissionMinor - snapshot.buyerCommissionMinor;
+    return commonSnapshotIsValid
+      && (currentEqualSplit || historicalPreRoundingSplit)
+      && snapshot.buyerPayableTotalMinor === expected.grossSaleMinor + (snapshot.buyerCommissionMinor ?? 0)
+      && snapshot.sellerNetMinor === expected.grossSaleMinor - (snapshot.sellerCommissionMinor ?? 0);
   } catch {
     return false;
   }
