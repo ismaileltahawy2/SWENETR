@@ -30,12 +30,17 @@ jobs:
           getconf LONG_BIT
           df -h .
           free -h
-          for tool in curl tar gzip find sed grep git od tr install mktemp; do
+          for tool in curl tar gzip find sed grep git od tr install mktemp file readelf; do
             if command -v "$tool" >/dev/null 2>&1; then
               printf '%s: ' "$tool"
               command -v "$tool"
             else
               printf '%s: unavailable\n' "$tool"
+            fi
+          done
+          for path in /system/bin/linker64 /system/bin/linker /apex/com.android.runtime/bin/linker64; do
+            if [ -e "$path" ]; then
+              ls -l "$path"
             fi
           done
       - name: Install Android ARM64 Bun without system package changes
@@ -67,8 +72,49 @@ jobs:
           cp "$bun_source" "$target_dir/bun"
           chmod 755 "$target_dir/bun"
           echo "$target_dir" >> "$GITHUB_PATH"
-          "$target_dir/bun" --version
-          echo "Android ARM64 Bun installed and executed successfully."
+
+          echo "=== Bun ELF diagnostics ==="
+          ls -l "$target_dir/bun"
+          if command -v file >/dev/null 2>&1; then
+            file "$target_dir/bun"
+          fi
+          if command -v readelf >/dev/null 2>&1; then
+            readelf -l "$target_dir/bun" | grep -E 'INTERP|Requesting program interpreter' || true
+          fi
+
+          echo "=== Direct Android execution ==="
+          if "$target_dir/bun" --version; then
+            echo "Android ARM64 Bun installed and executed successfully."
+            exit 0
+          fi
+          direct_status=$?
+          echo "Direct execution failed (status $direct_status); checking Android dynamic linker."
+
+          linker=""
+          for candidate in /system/bin/linker64 /apex/com.android.runtime/bin/linker64; do
+            if [ -x "$candidate" ]; then
+              linker="$candidate"
+              break
+            fi
+          done
+          if [ -z "$linker" ]; then
+            echo "No executable Android ARM64 dynamic linker is visible in this runner namespace." >&2
+            exit 127
+          fi
+
+          echo "Trying explicit Android linker: $linker"
+          mv "$target_dir/bun" "$target_dir/bun.bin"
+          if "$linker" "$target_dir/bun.bin" --version; then
+            cat > "$target_dir/bun" <<EOF
+          #!/system/bin/sh
+          exec "$linker" "$target_dir/bun.bin" "\$@"
+          EOF
+            chmod 755 "$target_dir/bun"
+            echo "Bun runs through Android's dynamic linker; wrapper installed."
+          else
+            echo "Bun also failed when invoked through Android's dynamic linker." >&2
+            exit 127
+          fi
       - name: Report Bun runtime
         run: bun --version
       - name: Install locked dependencies
