@@ -172,3 +172,11 @@ The verified-absent horizontal path now preserves its actual accepted-order pref
 Fulfilled-route replay additionally recomputes SHA-256 from the persisted path snapshot JSON and compares it with the route digest before accepting the exact intent/session/event and ordered-hop reconciliation. The corresponding source-contract test was added. Tests remain unexecuted under the active pause.
 
 The verified-absent route adapter also rejects stray journey, intent, terminal-hop, snapshot, or hop data and requires the accepted-order preflight source. This prevents an inconsistent mixed state from being accepted as proof that no horizontal route existed.
+
+
+## 2026-11-26 implementation hardening addendum
+
+- Verified-absent horizontal evidence must preserve the accepted-order preflight provenance string exactly; the V4 adapter must not relabel it as a fulfilled-session source. The V3 validator accepts verified-present horizontal evidence only from the fulfilled-session source.
+- Before V4 payload creation, the fulfillment path now requires route-preflight state to agree with the separately loaded route intent: a present intent must match intent ID, journey, terminal hop, route ID, path JSON, and path digest; no intent is accepted only with a complete verified-absent preflight. Unverified or mismatched preflight stops fulfillment for review rather than being coerced to absence or persisted into a replay-invalid vault.
+- The route fulfilled-evidence INSERT now repeats the exact intent/session/path predicates inside the atomic D1 batch. If the underlying route snapshot changes after the read-only preflight, the INSERT yields no row and the batch result guard rejects fulfillment.
+- The corresponding static contract assertions are authored but unexecuted under the owner-directed test pause. Migration 0285 remains unapplied; no collection, promotion, payout, or settlement is enabled.
