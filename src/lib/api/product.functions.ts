@@ -94,6 +94,42 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
 });
 
+/** Merchant explicitly re-prices a stale listing against the currently active ISO precision. */
+export const updateMerchantProductPrice = createServerFn({ method: "POST" }).validator(z.object({
+  productId: z.string().min(1).max(120),
+  price: z.number().positive().max(100000000),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+})).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") {
+    return { ok: false as const, message: "إعادة تسعير المنتج متاحة لصاحب المنتج من حساب التاجر فقط." };
+  }
+  const db = requireDb();
+  const definition = await db.prepare(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+  `).bind(data.currency).first<{id:string;minor_unit_precision:number}>();
+  if (!definition || !Number.isInteger(definition.minor_unit_precision)
+    || definition.minor_unit_precision < 0 || definition.minor_unit_precision > 4) {
+    return { ok: false as const, message: "العملة غير نشطة حاليًا أو لا يتوفر لها تعريف دقة معتمد." };
+  }
+  let priceMinor: number;
+  try { priceMinor = majorToMinorUnits(data.price,definition.minor_unit_precision); }
+  catch { return { ok: false as const, message: "السعر لا يطابق دقة العملة أو يتجاوز نطاق التخزين الآمن." }; }
+  if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
+  const result = await db.prepare(`
+    UPDATE products
+    SET price_minor=?,currency=?,currency_minor_unit_precision=?,currency_definition_version_id=?
+    WHERE id=? AND owner_id=? AND deleted_at IS NULL
+  `).bind(priceMinor,data.currency,definition.minor_unit_precision,definition.id,data.productId,user.id).run();
+  if (!result.meta.changes) {
+    return { ok: false as const, message: "لم يتم تحديث السعر؛ تأكد أن المنتج تابع لحسابك وما زال موجودًا." };
+  }
+  return { ok: true as const, priceMinor, currency:data.currency, minorUnitPrecision:definition.minor_unit_precision };
+});
+
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
