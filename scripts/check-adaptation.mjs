@@ -131,10 +131,11 @@ if (!loginHandlerForTiming.includes('digestKey("login-ip:" + ip)') ||
   failures.push("Login must enforce both IP-wide and per-account rate limits to prevent email-cycling bypasses");
 }
 
-const orderStart = commerceApi.indexOf("export const placeOrder");
-const orderEnd = commerceApi.indexOf("export const updateOrderStatus", orderStart + 1);
+const orderApi = read("src/lib/api/order.functions.ts");
+const orderStart = orderApi.indexOf("export const placeOrder");
+const orderEnd = orderApi.indexOf("\nexport const ", orderStart + 1);
 const orderHandler = orderStart >= 0
-  ? commerceApi.slice(orderStart, orderEnd > orderStart ? orderEnd : undefined)
+  ? orderApi.slice(orderStart, orderEnd > orderStart ? orderEnd : undefined)
   : "";
 if (!orderHandler.includes("!product.owner_id")) {
   failures.push("Orders must not be created for unowned demo products");
@@ -188,10 +189,11 @@ if (home.includes("calculateIncludedPrice") ||
   failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
 }
 
-const fulfillmentStart = commerceApi.indexOf("export const updateOrderStatus");
-const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1);
+const fulfillmentApi = read("src/lib/api/order-fulfillment.functions.ts");
+const fulfillmentStart = fulfillmentApi.indexOf("export const updateOrderStatus");
+const fulfillmentEnd = fulfillmentApi.indexOf("\nexport const ", fulfillmentStart + 1);
 const fulfillmentHandler = fulfillmentStart >= 0
-  ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
+  ? fulfillmentApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
   : "";
 
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
