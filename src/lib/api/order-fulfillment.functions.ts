@@ -140,8 +140,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 status?:string;policyVersion?:string;planSha256?:string;evidenceSha256?:string;
                 plan?:{lines?:unknown[];totalAccountedMinor?:number};
               };
+              fulfillmentEvidence?:Record<string,unknown>;
             };
             const policy=parsed.destinationPolicy;
+            const fulfillmentEvidence=parsed.fulfillmentEvidence;
             const commits=destinationCommit.results ?? [];
             if (order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
               const commit=commits.length===1 ? commits[0] : null;
@@ -151,6 +153,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && typeof policy.plan.totalAccountedMinor==="number"
                 && !!policy.planSha256 && !!policy.evidenceSha256
                 && await digestHex(JSON.stringify(policy.plan))===policy.planSha256
+                && !!fulfillmentEvidence
+                && await digestHex(JSON.stringify({
+                  verticalAncestryEvidence:fulfillmentEvidence.verticalAncestryEvidence,
+                  channelAvailability:fulfillmentEvidence.channelAvailability,
+                  associationIdentity:fulfillmentEvidence.associationIdentity,
+                  associationCandidates:fulfillmentEvidence.associationCandidates,
+                }))===policy.evidenceSha256
                 && !!commit
                 && heldVault.destination_policy_version===policy.policyVersion
                 && heldVault.destination_plan_sha256===policy.planSha256
