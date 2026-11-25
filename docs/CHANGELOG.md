@@ -1,3 +1,9 @@
+## 2026-11-25 — Currency snapshot enforcement in stockout routing
+
+- Stockout route discovery now excludes both origin and receiving products unless their currency-definition version is the active registry version.
+- Superseded and withdrawn currency products cannot enter new reroute journeys.
+- Added a static regression contract. Tests remain unexecuted.
+
 ## 2026-11-25 — Explicit merchant repricing for currency-version changes
 
 - Added an owner-authenticated merchant product repricing API that resolves the active registry version and precision server-side.
