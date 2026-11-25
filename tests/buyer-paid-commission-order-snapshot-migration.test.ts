@@ -6,18 +6,19 @@ import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
-  commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+  commission_policy_version: "commission-policy-v5-ordinary-250bp-buyer-seller",
   commission_transaction_kind: "ordinary_sale",
   commission_rate_rule_version: "commission-rate-v2-250bp",
   commission_rate_basis_points: 250,
-  commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
-  commission_payer: "buyer",
+  commission_payer_rule_version: "commission-payer-v2-buyer-seller-half",
+  commission_payer: "buyer_and_seller",
   commission_split_rule_version: "commission-split-v2-50-20-20-10",
   commission_total_minor: 200,
-  buyer_commission_minor: 200,
-  seller_commission_minor: 0,
-  buyer_payable_total_minor: 8_200,
-  seller_net_minor: 8_000,
+  buyer_commission_minor: 100,
+  seller_commission_minor: 100,
+  commission_rounding_surplus_minor: 0,
+  buyer_payable_total_minor: 8_100,
+  seller_net_minor: 7_900,
 };
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
@@ -136,16 +137,17 @@ test("new ordinary order persists a complete buyer-paid 250bp snapshot without c
   try {
     insertOrder(db, "buyer-fee-valid");
     expect(db.query(
-      "SELECT total_minor,commission_basis_minor,commission_snapshot_required,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id='buyer-fee-valid'",
+      "SELECT total_minor,commission_basis_minor,commission_snapshot_required,commission_total_minor,buyer_commission_minor,seller_commission_minor,commission_rounding_surplus_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id='buyer-fee-valid'",
     ).get()).toEqual({
       total_minor: 8_000,
       commission_basis_minor: 8_000,
       commission_snapshot_required: 1,
       commission_total_minor: 200,
-      buyer_commission_minor: 200,
-      seller_commission_minor: 0,
-      buyer_payable_total_minor: 8_200,
-      seller_net_minor: 8_000,
+      buyer_commission_minor: 100,
+      seller_commission_minor: 100,
+      commission_rounding_surplus_minor: 0,
+      buyer_payable_total_minor: 8_100,
+      seller_net_minor: 7_900,
     });
   } finally {
     db.close();
@@ -157,10 +159,10 @@ test("database rejects partial or policy-invalid buyer commission snapshots", ()
     ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "buyer" }],
     ["wrong-payer", { ...SNAPSHOT, commission_payer: "seller" }],
     ["wrong-rate", { ...SNAPSHOT, commission_rate_basis_points: 100 }],
-    ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 199, buyer_payable_total_minor: 8_199 }],
-    ["seller-fee", { ...SNAPSHOT, seller_commission_minor: 1 }],
-    ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_201 }],
-    ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_999 }],
+    ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 99, seller_commission_minor: 99, commission_rounding_surplus_minor: 1, buyer_payable_total_minor: 8_099 }],
+    ["seller-fee", { ...SNAPSHOT, seller_commission_minor: 101 }],
+    ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_101 }],
+    ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_901 }],
     ["wrong-currency", { ...SNAPSHOT }, "USD"],
   ];
   const db = createDatabase();
