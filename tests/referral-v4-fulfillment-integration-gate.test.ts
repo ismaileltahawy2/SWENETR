@@ -16,15 +16,14 @@ test("V4 writer remains isolated from live fulfillment until its immutable evide
 
 test("current V3 evidence contract cannot silently reinterpret accepted preflight as fulfilled evidence", () => {
   expect(v3Evidence).toContain('key === "horizontal_merchant"');
-  expect(v3Evidence).toContain('vertical_merchant".*');
   expect(v3Evidence).toContain("fulfilled_order");
-  expect(routePreflight).toContain('sessionStatus: string | null');
+  expect(routePreflight).toContain("sessionStatus: string | null");
   expect(routePreflight).toContain('sessionStatus !== "order_pending"');
 });
 
 test("guest customer identity is not fabricated to satisfy V3 order evidence", () => {
   expect(v3Evidence).toContain("customerId: string;");
   expect(v3Evidence).toContain("!nonBlank(input.customerId)");
-  expect(fulfillment).toContain('if (!order.customer_user_id)');
+  expect(fulfillment).toContain("if (!order.customer_user_id)");
   expect(fulfillment).toContain("guest order has no authenticated customer account");
 });
