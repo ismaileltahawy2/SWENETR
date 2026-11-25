@@ -106,7 +106,7 @@ function rewardLinesMinor(
   const shares = distributeRegistrationReferralPool(
     amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
   ).shares;
-  return shares.filter((share) => share.amount > 0n).map((share) => ({
+  return shares.filter((share) => share.amount > 0n).map((share, index) => ({
     mechanism: "vertical",
     subpath,
     recipientId: recipients[index].id,
