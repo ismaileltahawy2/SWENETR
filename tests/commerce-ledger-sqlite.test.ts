@@ -793,7 +793,7 @@ test("Association reward write guard rejects inactive listings and identities pl
       // fulfillment query and attempts a direct ledger insert.
       expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
         .run("reward-direct-bypass-" + scenario, "allocation-" + scenario, "order-1", "merchant-" + scenario, "matched-" + scenario, 1, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" })))
-        .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
+        .toThrow(/Association reward must match its allocation order and currency/);
       expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id=?").get("allocation-" + scenario))
         .toEqual({ count: 0 });
     } finally {
@@ -814,10 +814,10 @@ test("Association rewards must match their allocation order and currency", () =>
 
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-wrong-order", "allocation-reward-consistency", "order-reward-mismatch", "merchant-1", "product-1", 1, "EGP", "held", "{}"))
-      .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
+      .toThrow(/Association reward must match its allocation order and currency/);
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-wrong-currency", "allocation-reward-consistency", "order-1", "merchant-1", "product-1", 1, "USD", "held", "{}"))
-      .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
+      .toThrow(/Association reward must match its allocation order and currency/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='allocation-reward-consistency'").get())
       .toEqual({ count: 0 });
