@@ -95,3 +95,14 @@ test("merchant repricing requires a current registry definition and preserves or
   expect(dashboard).toContain("إعادة تسعير المنتج");
   expect(dashboard).toContain("الطلبات السابقة تحتفظ بلقطاتها كما هي");
 });
+
+
+test("stockout route origin and receiving products must use the active currency version", () => {
+  const routes = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = routes.indexOf("listStockoutReferralCandidates");
+  const end = routes.indexOf("listMyStockoutReferrals", start);
+  const handler = routes.slice(start, end);
+  expect(handler).toContain("JOIN currency_definition_registry_current currency_current");
+  expect(handler).toContain("currency_current.registry_status='active'");
+  expect(handler).toContain("currency_current.definition_version_id=p.currency_definition_version_id");
+});
