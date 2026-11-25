@@ -15,7 +15,7 @@ The pure V4 planner produces independent vertical and horizontal referral lines 
 Every V4 plan must bind:
 - exact vault ID, order ID, and source V2 destination-plan commit ID;
 - vertical and horizontal source pool amounts copied from the committed V2 plan, never recalculated from mutable state;
-- V4 settlement policy version, V3 evidence rule version, and tree-weighting rule version V1;
+- V4 settlement policy version, V3 evidence rule version, and tree-weighting rule version `registration-tree-v1-child-double-parent`;
 - unit domain: currency minor units or TAHAWY; currency code, precision and definition-version ID for currency only, all null for TAHAWY;
 - canonical referral-evidence snapshot and SHA-256 digest, bound to order principals and the vault fulfillment-evidence digest;
 - complete canonical plan JSON and SHA-256 digest, including source pools, all lines, line count and accounted totals;
@@ -91,3 +91,14 @@ A V4 plan is an unfunded evidence classification only. It must not change the va
 Cover currency and TAHAWY domains; exact V2 source-pool binding; vertical/horizontal independent conservation; present/absent/unverified evidence combinations; odd equal-split remainders; 1:2:4 weighting and deterministic ties; principal exclusion; recipient/depth mismatch; missing/extra lines; forged/missing/duplicate surplus mirrors; currency precision/version mismatch; duplicate idempotency and concurrent replay; interrupted batch; post-commit insert attempts; digest tampering; process-restart replay; and proof that no cash ledger, allocation, reserve, payout or settlement table is written.
 
 No test execution is implied by this specification.
+
+
+## Implementation checkpoint — 2026-11-25
+
+Migration `0285_referral_v4_pending_currency_plans.sql` now implements the first persistence slice for ordinary currency minor units only: immutable plan envelope, normalized V4 lines, a distinct pending Budget Surplus mirror, source-V2 commit binding, per-mechanism conservation checks, exact canonical-line matching, post-commit insert barriers, and append-only update/delete guards. Its tree rule constraint uses the repository's exact V1 constant `registration-tree-v1-child-double-parent`.
+
+The source evidence digest is separately bound to the immutable V2 fulfillment-evidence digest stored in the vault. The V4 evidence digest and plan digest remain writer-computed values; SQLite cannot recompute SHA-256, so the future writer/replay verifier must recompute both before attempting the atomic batch and during retries. The database trigger independently checks that the V4 canonical evidence material is the exact material embedded in the plan JSON.
+
+**TAHAWY is not included in migration 0285.** Inspection of the current closed-gate fulfillment snapshot shows only live-currency commission fields and no immutable V4 TAHAWY vertical/horizontal source-pool fields. Creating TAHAWY V4 plan rows now would lack a trustworthy source amount. The next TAHAWY prerequisite is to extend the pending-vault snapshot with separately versioned, immutable TAHAWY commission component pools and their source digest, without converting or mixing them with currency minor units. Only then can a separate TAHAWY schema/writer be added.
+
+A source-contract test file has been authored for migration 0285. It has not been executed under the active test pause. The migration has not been applied to any D1 database.
