@@ -938,7 +938,7 @@ function DeveloperBudgetSurplusPage() {
                   {result.pendingDestinationSurplus.map((entry) => (
                     <tr key={entry.id}>
                       <td>{entry.created_at}</td><td>{entry.source_component}</td>
-                      <td><code>{entry.amount_minor} {entry.currency} (وحدة صغرى)</code></td>
+                      <td><code>{entry.amount_minor} {entry.currency} (وحدة صغرى)</code><small>الدقة: {entry.currency_minor_unit_precision} · إصدار التعريف: {entry.currency_definition_version_id}</small></td>
                       <td>{entry.reason}</td><td>{entry.status} — غير محصّل</td>
                       <td><code>{entry.order_id}</code></td><td><code>{entry.destination_line_id}</code></td>
                     </tr>
