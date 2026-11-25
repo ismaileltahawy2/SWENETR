@@ -143,7 +143,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               routeIntent?:{id?:string;journey_id?:string|null;terminal_hop_id?:string|null;path_snapshot_sha256?:string|null}|null;
               routeFulfilledEvidenceId?:string|null;routeFulfilledEventId?:string|null;
               referralV3RoutePreflight?:{evidence?:{state?:string};journeyId?:string|null;intentId?:string|null;
-                terminalHopId?:string|null;pathSnapshotSha256?:string|null}|null;
+                terminalHopId?:string|null;pathSnapshotJson?:string|null;pathSnapshotSha256?:string|null;
+                hops?:Array<{hopId:string;journeyId:string;predecessorHopId:string|null;routeId:string;hopIndex:number;
+                  originalProductId:string;originalMerchantId:string;receivingProductId:string;receivingMerchantId:string;
+                  canonicalProductId:string;manufacturingYear:string;routeStatus:string}>}|null;
             }};
             const proof=routePayload.fulfillmentEvidence;
             const intent=proof?.routeIntent;
@@ -158,25 +161,44 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               const intentId=preflight?.intentId;
               const terminalHopId=preflight?.terminalHopId;
               const pathSha=preflight?.pathSnapshotSha256;
-              const exactIds=[evidenceId,eventId,journeyId,intentId,terminalHopId,pathSha,intent?.id,intent?.journey_id,intent?.terminal_hop_id,intent?.path_snapshot_sha256];
+              const pathJson=preflight?.pathSnapshotJson;
+              const expectedHops=preflight?.hops;
+              const exactIds=[evidenceId,eventId,journeyId,intentId,terminalHopId,pathSha,pathJson,intent?.id,intent?.journey_id,intent?.terminal_hop_id,intent?.path_snapshot_sha256];
               if(exactIds.some((value)=>typeof value!=="string" || value.length===0)
                 || preflight?.evidence?.state!=="verified_present"
                 || intent?.id!==intentId || intent?.journey_id!==journeyId
                 || intent?.terminal_hop_id!==terminalHopId || intent?.path_snapshot_sha256!==pathSha){
                 routeValid=false;
               } else {
-                const [exactEvidence,exactIntent,exactSession,exactEvent]=await Promise.all([
+                const [exactEvidence,exactIntent,exactSession,exactEvent,exactHops]=await Promise.all([
                   db.prepare("SELECT COUNT(*) AS count FROM stockout_route_vault_fulfilled_evidence WHERE id=? AND vault_id=? AND order_id=? AND journey_id=? AND terminal_hop_id=? AND path_snapshot_sha256=?")
                     .bind(evidenceId,heldVault.id,order.id,journeyId,terminalHopId,pathSha).first<{count:number}>(),
                   db.prepare("SELECT COUNT(*) AS count FROM stockout_route_order_intents WHERE id=? AND order_id=? AND journey_id=? AND terminal_hop_id=? AND path_snapshot_sha256=?")
                     .bind(intentId,order.id,journeyId,terminalHopId,pathSha).first<{count:number}>(),
-                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_chain_sessions WHERE id=? AND order_id=? AND status='fulfilled' AND terminal_hop_id=? AND path_snapshot_sha256=?")
-                    .bind(journeyId,order.id,terminalHopId,pathSha).first<{count:number}>(),
+                  db.prepare("SELECT COUNT(*) AS count,path_snapshot_json FROM stockout_route_chain_sessions WHERE id=? AND order_id=? AND status='fulfilled' AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(journeyId,order.id,terminalHopId,pathSha).first<{count:number;path_snapshot_json:string}>(),
                   db.prepare("SELECT COUNT(*) AS count FROM stockout_route_chain_events WHERE id=? AND journey_id=? AND order_id=? AND from_status='order_pending' AND to_status='fulfilled' AND idempotency_key=?")
                     .bind(eventId,journeyId,order.id,"journey-fulfilled:"+order.id).first<{count:number}>(),
+                  db.prepare("SELECT id AS hop_id,journey_id,predecessor_hop_id,route_id,hop_index,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot FROM stockout_route_chain_hops WHERE journey_id=? ORDER BY hop_index ASC,id ASC")
+                    .bind(journeyId).all<{hop_id:string;journey_id:string;predecessor_hop_id:string|null;route_id:string;hop_index:number;
+                      original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;
+                      canonical_product_id:string;manufacturing_year:string;route_status_snapshot:string}>(),
+                ]);
+                const persistedHops=exactHops.results ?? [];
+                const expectedHopMaterial=(expectedHops ?? []).map((hop)=>[
+                  hop.hopId,hop.journeyId,hop.predecessorHopId,hop.routeId,hop.hopIndex,
+                  hop.originalProductId,hop.originalMerchantId,hop.receivingProductId,hop.receivingMerchantId,
+                  hop.canonicalProductId,hop.manufacturingYear,hop.routeStatus,
+                ]);
+                const persistedHopMaterial=persistedHops.map((hop)=>[
+                  hop.hop_id,hop.journey_id,hop.predecessor_hop_id,hop.route_id,hop.hop_index,
+                  hop.original_product_id,hop.original_merchant_id,hop.receiving_product_id,hop.receiving_merchant_id,
+                  hop.canonical_product_id,hop.manufacturing_year,hop.route_status_snapshot,
                 ]);
                 routeValid=routeValid && exactEvidence?.count===1 && exactIntent?.count===1
-                  && exactSession?.count===1 && exactEvent?.count===1;
+                  && exactSession?.count===1 && exactSession.path_snapshot_json===pathJson
+                  && exactEvent?.count===1 && expectedHops?.length===persistedHops.length
+                  && JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial);
               }
             }
           } catch { routeValid=false; }
