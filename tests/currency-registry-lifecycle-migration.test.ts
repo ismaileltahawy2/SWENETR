@@ -135,6 +135,8 @@ test("0284 withdrawals disable new orders without rewriting immutable order snap
       .toEqual({ currency_definition_version_id: "egp-v1" });
     expect(db.query("SELECT registry_status,definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'").get())
       .toEqual({ registry_status: "withdrawn", definition_version_id: null });
+    expect(() => db.query("UPDATE currency_definition_registry_current SET change_reason='unaudited withdrawn metadata edit' WHERE currency_code='EGP'").run())
+      .toThrow(/matching immutable lifecycle evidence/);
   } finally {
     db.close();
   }
