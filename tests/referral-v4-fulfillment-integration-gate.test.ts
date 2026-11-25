@@ -11,7 +11,10 @@ test("V4 writer remains isolated from live fulfillment until its immutable evide
   expect(fulfillment).toContain('loadOrderReferralChannelAvailability(db,order,user.id,"order_pending")');
   expect(fulfillment).toContain("routeIntent.path_snapshot_json");
   expect(fulfillment).toContain("loadReferralV3HorizontalMerchantPreflight");
-  expect(fulfillment).toContain("referralV3RoutePreflight,associationIdentity");
+  expect(fulfillment).toContain("referralV3RoutePreflight,");
+  expect(fulfillment).toContain("routeFulfilledEvidenceId,routeFulfilledEventId");
+  expect(fulfillment).toContain("id:routeFulfilledEvidenceId!");
+  expect(fulfillment).toContain("eventId:routeFulfilledEventId!");
   expect(fulfillment).toContain("buildRouteChainVaultFulfilledEvent");
   expect(v4Writer).toContain("validateReferralV3OrderEvidence(input.orderEvidence)");
 });
