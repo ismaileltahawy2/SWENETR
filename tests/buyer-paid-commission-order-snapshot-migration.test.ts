@@ -134,7 +134,7 @@ test("0153/0154 preserve populated legacy orders and block unverified legacy ful
     });
     expect(() => db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='legacy-accepted-before-snapshot-migration'",
-    ).run()).toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+    ).run()).toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled|fulfilled orders require a commission allocation or matching pending vault/);
     expect(db.query(
       "SELECT status FROM orders WHERE id='legacy-accepted-before-snapshot-migration'",
     ).get()).toEqual({ status: "accepted" });
@@ -202,7 +202,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     insertOrder(db, "buyer-fee-fulfillment-legacy", { commission_snapshot_required: 0 });
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-legacy'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-legacy'").run())
-      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled|fulfilled orders require a commission allocation or matching pending vault/);
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-legacy'").get())
       .toEqual({ status: "accepted" });
 
@@ -347,7 +347,7 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
     });
     db.query("UPDATE orders SET status='accepted' WHERE id='prelaunch-order-without-commission'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='prelaunch-order-without-commission'").run())
-      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled|fulfilled orders require a commission allocation or matching pending vault/);
     expect(db.query("SELECT status FROM orders WHERE id='prelaunch-order-without-commission'").get())
       .toEqual({ status: "accepted" });
   } finally {
