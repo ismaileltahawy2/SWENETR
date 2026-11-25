@@ -165,3 +165,8 @@ Fulfilled-order replay now verifies the exact route evidence ID, route intent, j
 Zero-value reward lines are omitted so the database's strictly-positive amount constraint is respected; any indivisible remainder remains a separate Budget Surplus line. The currency-minor V4 statements are now part of the same atomic fulfillment batch. TAHAWY remains excluded because its independent immutable source-pool snapshot is not yet present. The migration remains unapplied; the tests are authored but deliberately unexecuted under the owner's test pause. No funds are promoted, reserved, paid, or settled.
 
 CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the CircleCI verify context as success. This workflow was triggered automatically by the branch pushes; no test or CI command was manually started from this session. The automatic run means the earlier test-pause intention was not fully preserved at the workflow level. No migration was applied and no financial action was performed.
+### Replay hardening follow-up — 2026-11-26
+
+The verified-absent horizontal path now preserves its actual accepted-order preflight provenance (`stockout_route_order_intents.accepted_order_preflight`); verified-present horizontal evidence remains bound to the fulfilled route session. This prevents a no-route order from being mislabeled as a fulfilled route while still allowing authoritative absence to be validated.
+
+Fulfilled-route replay additionally recomputes SHA-256 from the persisted path snapshot JSON and compares it with the route digest before accepting the exact intent/session/event and ordered-hop reconciliation. The corresponding source-contract test was added. Tests remain unexecuted under the active pause.
