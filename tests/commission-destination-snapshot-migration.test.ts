@@ -31,8 +31,12 @@ function setup() {
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL UNIQUE,
+      merchant_id TEXT,
       commission_total_minor INTEGER NOT NULL,
-      payload_json TEXT NOT NULL
+      payload_json TEXT NOT NULL,
+      payload_sha256 TEXT,
+      state TEXT NOT NULL DEFAULT 'policy_review',
+      fulfillment_guard_event_id TEXT
     );
   `);
   db.exec(migration);
