@@ -177,3 +177,9 @@ test("routes every horizontal equal-share remainder to its own Budget Surplus li
   }));
   expect(plan.totalAccountedMinor).toBe(input.commissionMinor);
 });
+
+test("rejects an unknown Association evidence state instead of treating it as verified presence", () => {
+  const input = base();
+  input.associationState = "unreviewed" as never;
+  expect(() => buildCommissionDestinationPlanV2(input)).toThrow("Association evidence state is invalid");
+});
