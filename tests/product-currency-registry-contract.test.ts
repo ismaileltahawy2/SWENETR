@@ -21,3 +21,14 @@ test("merchant product entry offers only currencies returned by the approved reg
   expect(dashboard).toContain("name=\"currency\"");
   expect(dashboard).toContain("minor_unit_precision");
 });
+
+
+test("order creation resolves approved product currency before touching stock", () => {
+  const order = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
+  const guard = order.indexOf('product.currency_definition_status !== "approved"');
+  const stockWrite = order.indexOf('UPDATE products SET stock=stock-?');
+  expect(guard).toBeGreaterThan(-1);
+  expect(stockWrite).toBeGreaterThan(guard);
+  expect(order).toContain("product.currency_minor_unit_precision");
+  expect(order).toContain("product.currency_definition_version_id");
+});
