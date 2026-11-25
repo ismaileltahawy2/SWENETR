@@ -1,3 +1,11 @@
+## Owner decision superseding prior commission wording — 2026-11-24
+
+For future qualifying ordinary sales, commission is **2.5% of gross sale value**, borne **1.25% by buyer and 1.25% by seller**, separately from the merchant-listed price. Allocation is **50% project / 10% Merchant Association / 20% horizontal merchant transaction referrals / 20% vertical registration referrals**; the vertical 20% consists of two 10% transaction-side paths. This decision supersedes earlier buyer-pays-all and 50/20/20/10 or 20%-total-referral-pool language for future policy.
+
+Historical orders, immutable snapshots and legacy implementation records must not be rewritten. Existing source/schema behavior remains unverified against this decision. Do not activate or alter financial writers until the 58 operating corrections are complete and a separately approved implementation/reconciliation plan is in place. Automated tests remain paused by owner instruction. No collection, payout or production activation is authorized.
+
+---
+
 # SWENETR — Owner Policy Reconciliation Addendum
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
