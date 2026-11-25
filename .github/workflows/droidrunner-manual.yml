@@ -24,14 +24,39 @@ jobs:
           getconf LONG_BIT
           df -h .
           free -h
-      - name: Install unzip for Bun setup
+          python3 --version
+      - name: Install Bun without system package changes
+        shell: bash
         run: |
-          apt-get update
-          apt-get install -y unzip
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+          python3 - <<'PY'
+          import io
+          import os
+          import pathlib
+          import urllib.request
+          import zipfile
+
+          url = "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip"
+          request = urllib.request.Request(url, headers={"User-Agent": "SWENETR-DroidRunner"})
+          with urllib.request.urlopen(request, timeout=120) as response:
+              archive = response.read()
+
+          with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+              candidates = [name for name in bundle.namelist() if name == "bun" or name.endswith("/bun")]
+              if len(candidates) != 1:
+                  raise RuntimeError(f"Expected one Bun executable in archive; found: {candidates}")
+              target_dir = pathlib.Path.home() / ".bun" / "bin"
+              target_dir.mkdir(parents=True, exist_ok=True)
+              target = target_dir / "bun"
+              with bundle.open(candidates[0]) as source, target.open("wb") as destination:
+                  destination.write(source.read())
+          target.chmod(0o755)
+          print(f"Installed Bun executable at {target}")
+          with target.open("rb") as executable:
+              if executable.read(4) != b"\\x7fELF":
+                  raise RuntimeError("Downloaded Bun file is not an ELF executable")
+          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as path_file:
+              path_file.write(str(target_dir) + "\\n")
+          PY
       - name: Report Bun runtime
         run: bun --version
       - name: Install locked dependencies
