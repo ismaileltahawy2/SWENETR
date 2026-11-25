@@ -154,3 +154,23 @@ test("V4 TAHAWY keeps an absent horizontal pool in horizontal Budget Surplus", (
   expect(plan.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountTahawy)).toEqual(["117", "233"]);
   expect(plan.totalAccountedTahawy).toBe("790");
 });
+
+
+test("V4 minor-unit vertical shares keep the correct recipient when earlier weighted shares round to zero", () => {
+  const plan = buildReferralV4SettlementPlan({ ...input(), verticalPoolMinor: 2, horizontalPoolMinor: 0 });
+  expect(plan.lines.filter(line => line.mechanism === "vertical" && line.disposition === "reward").map(line => line.recipientId))
+    .toEqual(["m-near", "c-near"]);
+  expect(plan.lines.every(line => line.amountMinor > 0)).toBe(true);
+  expect(plan.totalAccountedMinor).toBe(2);
+});
+
+test("V4 TAHAWY planners omit zero-value weighted and equal-share reward rows", () => {
+  const vertical = buildReferralV4SettlementPlanTahawy({ ...input(), verticalPoolTahawy: 2n, horizontalPoolTahawy: 0n });
+  expect(vertical.lines.filter(line => line.mechanism === "vertical" && line.disposition === "reward").map(line => line.recipientId))
+    .toEqual(["m-near", "c-near"]);
+  expect(vertical.lines.every(line => BigInt(line.amountTahawy) > 0n)).toBe(true);
+  const horizontal = buildReferralV4SettlementPlanTahawy({ ...input(), verticalPoolTahawy: 0n, horizontalPoolTahawy: 1n });
+  expect(horizontal.lines).toEqual([expect.objectContaining({
+    mechanism: "horizontal", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1",
+  })]);
+});
