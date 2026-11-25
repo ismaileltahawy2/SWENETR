@@ -37,7 +37,7 @@ test("legacy replay does not redistribute when the channel evidence is not verif
   expect(result.expectedTahawy.transactionReferralTahawy).toBe(2_000n);
 });
 
-test("V2 channel-rule snapshots cannot trigger legacy sole-path transfer", () => {
+test("V2 channel-rule snapshots enable their versioned sole-path transfer during legacy replay", () => {
   const result = resolveLegacyFulfilledReplayAllocation({
     policyVersion: REFERRAL_DISTRIBUTION_POLICY_V1,
     baseExpected,
@@ -46,8 +46,8 @@ test("V2 channel-rule snapshots cannot trigger legacy sole-path transfer", () =>
     referralChannelRuleVersion: "referral-channel-v2-full-share-to-sole-verified-path",
   });
 
-  expect(result.expected.referralTreeShareMinor).toBe(20);
-  expect(result.expected.transactionReferralShareMinor).toBe(20);
+  expect(result.expected.referralTreeShareMinor).toBe(40);
+  expect(result.expected.transactionReferralShareMinor).toBe(0);
 });
 
 test("dual-vertical V2 order snapshots preserve independent referral pools regardless of channel availability", () => {
