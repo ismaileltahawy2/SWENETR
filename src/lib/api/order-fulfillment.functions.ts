@@ -122,17 +122,50 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
               && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
           } catch { payloadValid=false; }
-          const [guard,routeEvidence]=await Promise.all([
+          const [guard,routeEvidence,destinationCommit]=await Promise.all([
             db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
               .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
             db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
               .bind(order.id,order.id,order.id,order.id,order.id).first<{intent_count:number;evidence_count:number;session_count:number;event_count:number}>(),
+            db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_minor,c.surplus_line_count,c.surplus_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_total_minor,(SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_total_minor FROM commission_pending_destination_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
+              .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
           ]);
           const routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
             : routeEvidence?.intent_count===1 && routeEvidence.evidence_count===1 && routeEvidence.session_count===1 && routeEvidence.event_count===1;
-          if(!payloadValid || guard?.count!==1 || !routeValid)
-            return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
+          let destinationCommitValid=false;
+          try {
+            const parsed=JSON.parse(heldVault.payload_json) as {
+              destinationPolicy?:{
+                status?:string;policyVersion?:string;planSha256?:string;evidenceSha256?:string;
+                plan?:{lines?:unknown[];totalAccountedMinor?:number};
+              };
+            };
+            const policy=parsed.destinationPolicy;
+            const commits=destinationCommit.results ?? [];
+            if (order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
+              const commit=commits.length===1 ? commits[0] : null;
+              destinationCommitValid=!!policy && policy.status==="snapshot_approved_pending"
+                && policy.policyVersion===COMMISSION_DESTINATION_POLICY_V2
+                && !!policy.plan && Array.isArray(policy.plan.lines)
+                && typeof policy.plan.totalAccountedMinor==="number"
+                && !!policy.planSha256 && !!policy.evidenceSha256
+                && await digestHex(JSON.stringify(policy.plan))===policy.planSha256
+                && commit?.plan_sha256===policy.planSha256
+                && commit.evidence_sha256===policy.evidenceSha256
+                && commit.line_count===policy.plan.lines.length
+                && commit.total_minor===policy.plan.totalAccountedMinor
+                && commit.actual_line_count===commit.line_count
+                && commit.actual_total_minor===commit.total_minor
+                && commit.surplus_line_count===commit.actual_surplus_count
+                && commit.surplus_total_minor===commit.actual_surplus_total_minor;
+            } else {
+              destinationCommitValid=order.commission_destination_policy_version===null
+                && commits.length===0 && policy?.status==="not_snapshotted";
+            }
+          } catch { destinationCommitValid=false; }
+          if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid)
+            return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
       }
