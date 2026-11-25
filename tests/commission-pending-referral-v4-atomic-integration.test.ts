@@ -27,6 +27,7 @@ test("V4 plan statements share the order fulfillment D1 batch after route eviden
 
 test("V4 fulfillment evidence binds guest absence, role ancestry, route IDs and eligibility decisions", () => {
   expect(evidence).toContain("guest-customer-absence:");
+  expect(evidence).toContain("orders.customer_user_id.null_guest_order");
   expect(evidence).toContain("referral_tree_edges.role_bound.customer.fulfilled_order");
   expect(evidence).toContain("stockout_route_chain_sessions.order_bound_fulfillment_evidence");
   expect(evidence).toContain("fulfilledEvidenceId");
@@ -42,6 +43,10 @@ test("fulfilled-order replay recomputes V4 evidence and plan digests and reconci
   expect(fulfillment).toContain("row.vertical_pool_minor===row.actual_vertical_minor");
   expect(fulfillment).toContain("row.horizontal_pool_minor===row.actual_horizontal_minor");
   expect(fulfillment).toContain("row.surplus_line_count===row.actual_surplus_count");
+  expect(fulfillment).toContain("row.source_fulfillment_evidence_sha256===sourceCommit.evidence_sha256");
+  expect(fulfillment).toContain("row.vertical_pool_minor===sourceVertical && row.horizontal_pool_minor===sourceHorizontal");
+  expect(fulfillment).toContain("exactEvidence?.count===1 && exactIntent?.count===1");
+  expect(fulfillment).toContain("JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial)");
 });
 
 test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
