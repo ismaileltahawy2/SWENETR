@@ -7,7 +7,7 @@ CREATE TABLE currency_definition_registry_current (
   definition_version_id TEXT REFERENCES currency_definition_versions(id),
   registry_status TEXT NOT NULL CHECK(registry_status IN ('active','withdrawn')),
   source_release TEXT NOT NULL,
-  source_sha256 TEXT NOT NULL CHECK(length(source_sha256)=64 AND source_sha256 NOT GLOB '*[^0-9a-f]*'),
+  source_sha256 TEXT CHECK(source_sha256 IS NULL OR (length(source_sha256)=64 AND source_sha256 NOT GLOB '*[^0-9a-f]*')),
   changed_by TEXT NOT NULL,
   change_reason TEXT NOT NULL CHECK(length(trim(change_reason))>=10),
   changed_at TEXT NOT NULL,
@@ -19,7 +19,7 @@ INSERT INTO currency_definition_registry_current (
   changed_by,change_reason,changed_at
 )
 SELECT currency_code,id,'active',source_release,
-  lower(hex(randomblob(32))),'migration-0284',
+  NULL,'migration-0284',
   'Initial current pointer from the previously unique approved currency definition',
   datetime('now')
 FROM currency_definition_versions WHERE approval_status='approved';
