@@ -37,6 +37,18 @@ function setup() {
   `);
   db.exec(migration);
   db.exec(ledgerMigration);
+  // This focused legacy destination-ledger fixture predates migration 0282;
+  // add only the columns needed to exercise the updated writer contract.
+  db.exec(`
+    ALTER TABLE orders ADD COLUMN currency_minor_unit_precision INTEGER;
+    ALTER TABLE orders ADD COLUMN currency_definition_version_id TEXT;
+    ALTER TABLE commission_pending_vault ADD COLUMN currency_minor_unit_precision INTEGER;
+    ALTER TABLE commission_pending_vault ADD COLUMN currency_definition_version_id TEXT;
+    ALTER TABLE commission_pending_destination_lines ADD COLUMN currency_minor_unit_precision INTEGER;
+    ALTER TABLE commission_pending_destination_lines ADD COLUMN currency_definition_version_id TEXT;
+    ALTER TABLE commission_pending_budget_surplus_entries ADD COLUMN currency_minor_unit_precision INTEGER;
+    ALTER TABLE commission_pending_budget_surplus_entries ADD COLUMN currency_definition_version_id TEXT;
+  `);
   return db;
 }
 
