@@ -224,6 +224,8 @@ test("current merchant-listed order SQL records the listed total and allocates c
 
     const result = completeSale();
     expect(result.orderPrice).toEqual({
+      merchantUnitGrossMinor: 50_000,
+      merchantGrossTotalMinor: 150_000,
       baseUnitMinor: 50_000,
       payableUnitMinor: 50_000,
       quantity: 3,
