@@ -61,6 +61,18 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
 }
 
 function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
+  // This helper is also used to seed a populated legacy allocation at migration
+  // 0136, before referral_channel_rule_version exists. Include that field only
+  // when the schema version under test has introduced it.
+  const hasReferralChannelRuleVersion = db
+    .query("PRAGMA table_info(commission_allocations)")
+    .all()
+    .some((column) => column.name === "referral_channel_rule_version");
+  const channelColumn = hasReferralChannelRuleVersion ? ",referral_channel_rule_version" : "";
+  const channelValue = hasReferralChannelRuleVersion ? ",?" : "";
+  const values = hasReferralChannelRuleVersion
+    ? ["referral-channel-v2-full-share-to-sole-verified-path"]
+    : [];
   db.query(
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -68,12 +80,11 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
        association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
-       rule_version,referral_channel_rule_version)
+       rule_version${channelColumn})
      VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
        '20000000000','10000000000','4000000000','4000000000','2000000000',
-       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
-       'referral-channel-v2-full-share-to-sole-verified-path')`,
-  ).run(id, orderId, "commission:" + orderId);
+       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10'${channelValue})`,
+  ).run(id, orderId, "commission:" + orderId, ...values);
 }
 
 test("0153/0154 preserve populated legacy orders and block unverified legacy fulfillment", () => {
