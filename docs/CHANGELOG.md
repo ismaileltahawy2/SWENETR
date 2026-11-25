@@ -1,3 +1,7 @@
+## 2026-11-25 — Equal payer rounding guard
+
+- Removed the implicit odd-minor-unit remainder assignment from the commission calculator. Added migration `0272_equal_payer_commission_rounding_guard.sql` to require exact equal integer shares at insert and fulfillment boundaries. Odd totals remain blocked pending owner rounding approval. Not tested or applied.
+
 ## 2026-11-25 — Independent referral pools
 
 - Enforced independent vertical and horizontal referral pools for new V3 settlement plans using `referral-mechanism-pools-v2-independent`; no cross-mechanism transfers are accepted.
