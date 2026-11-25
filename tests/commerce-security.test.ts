@@ -269,7 +269,7 @@ test("fulfillment requires the complete immutable shared commission snapshot", (
   expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("seller_net_minor");
   expect(handler).toContain("commission_basis_minor");
-  expect(handler).toContain("لقطة عمولة المشتري غير موجودة");
+  expect(handler).toContain("لقطة العمولة المشتركة غير موجودة");
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
   const snapshotValidationIndex = handler.indexOf("hasValidBuyerPaidCommissionOrderSnapshot");
   const allocationWriterIndex = handler.indexOf("const allocationId = uuid()");
@@ -411,9 +411,10 @@ test("TAHAWY aggregation does not derive historical order precision from runtime
 });
 
 test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and market trading disabled", () => {
-  const start = api.indexOf("export const getMyTahawyAggregationLedgerStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end < 0 ? undefined : end);
+  const tahawyApi = readFileSync(new URL("../src/lib/api/tahawy.functions.ts", import.meta.url), "utf8");
+  const start = tahawyApi.indexOf("export const getMyTahawyAggregationLedgerStatus");
+  const end = tahawyApi.indexOf("\n});", start);
+  const handler = tahawyApi.slice(start, end < 0 ? undefined : end);
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
@@ -680,7 +681,7 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("UPDATE products SET stock=stock-?");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e");
+  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e");
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
