@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const migration = readFileSync(join(import.meta.dir, "../migrations/0282_currency_definition_precision_snapshots.sql"), "utf8");
+const allOrdersMigration = readFileSync(join(import.meta.dir, "../migrations/0283_all_orders_require_approved_currency_snapshot.sql"), "utf8");
 
 function setup() {
   const db = new Database(":memory:");
@@ -139,5 +140,45 @@ test("0282 requires pending vault payload and columns to preserve the exact orde
     INSERT INTO commission_pending_vault (id,order_id,currency,currency_minor_unit_precision,currency_definition_version_id,payload_json)
     VALUES ('good-vault','approved-order','EGP',2,'egp-owner-approved-v1','{"snapshot":{"currencyMinorUnitPrecision":2,"currencyDefinitionVersionId":"egp-owner-approved-v1"}}')
   `).run();
+  db.close();
+});
+
+
+test("0283 requires an approved currency snapshot for every new order, including non-commission orders", () => {
+  const db = setup();
+  db.exec(allOrdersMigration);
+  expect(() => db.query(`
+    INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency)
+    VALUES ('unapproved-order','legacy-product','unapproved-key',0,'EGP')
+  `).run()).toThrow(/every new order requires/);
+  db.query(`
+    INSERT INTO currency_definition_versions (
+      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+      source_uri,source_release,source_evidence_reference,approval_status,
+      effective_at,approved_by,approved_at,approval_reason
+    )
+    SELECT 'egp-approved-for-all-orders',currency_code,iso_numeric_code,minor_unit_precision,
+      source_authority,source_uri,source_release,source_evidence_reference,'approved',
+      datetime('now'),'owner-user','2026-11-25T00:00:00Z','Owner-approved currency definition for all commerce orders'
+    FROM currency_definition_versions WHERE id='iso4217-egp-818-minor2-v1'
+  `).run();
+  db.query(`
+    UPDATE products
+    SET currency_minor_unit_precision=2,currency_definition_version_id='egp-approved-for-all-orders'
+    WHERE id='legacy-product'
+  `).run();
+  db.query(`
+    INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency,
+      currency_minor_unit_precision,currency_definition_version_id)
+    VALUES ('approved-non-commission-order','legacy-product','approved-non-commission-key',0,
+      'EGP',2,'egp-approved-for-all-orders')
+  `).run();
+  expect(db.query(`
+    SELECT currency_minor_unit_precision,currency_definition_version_id
+    FROM orders WHERE id='approved-non-commission-order'
+  `).get()).toEqual({
+    currency_minor_unit_precision: 2,
+    currency_definition_version_id: "egp-approved-for-all-orders",
+  });
   db.close();
 });
