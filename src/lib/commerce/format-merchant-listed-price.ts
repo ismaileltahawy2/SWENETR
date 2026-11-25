@@ -1,7 +1,7 @@
 /**
  * Formats an original-currency integer minor-unit amount using the immutable
- * precision snapshot supplied by the product/order boundary. The EGP default
- * is retained only for pre-registry EGP display call sites.
+ * precision snapshot supplied by the product/order boundary. Missing precision
+ * is never inferred from the currency code or runtime locale.
  */
 export function formatMerchantListedPrice(
   amountMinor: number,
@@ -16,7 +16,7 @@ export function formatMerchantListedPrice(
   if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
     return locale.startsWith("ar") ? "عملة السعر غير معتمدة" : "Unsupported price currency";
   }
-  const digits = minorUnitPrecision ?? (currency === "EGP" ? 2 : null);
+  const digits = minorUnitPrecision ?? null;
   if (digits === null || !Number.isInteger(digits) || digits < 0 || digits > 4) {
     return locale.startsWith("ar")
       ? `${currency} — دقة العملة غير موثقة`
