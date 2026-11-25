@@ -1,3 +1,10 @@
+## 2026-11-25 — Currency precision source verified
+
+- Confirmed SIX Group is the official ISO 4217 Maintenance Agency and provides current List One currency/fund code data free of charge.
+- Grounded the initial SWENETR registry scope in EGP only: numeric code 818, minor-unit precision 2, supported by SIX ISO 4217 source evidence. The current product-creation path hardcodes EGP and multiplies major-unit input by 100; no other currency is enabled by implication.
+- Updated the currency precision architecture note with source provenance and the restricted initial allowlist. Schema/runtime propagation is still pending; no currency registry migration or order behavior change is claimed complete.
+- Tests remain paused. No cash posting, promotion, collection, payout, settlement, merge, or deployment was enabled.
+
 ## 2026-11-25 — Commission currency precision snapshot gate
 
 - Audited the order, pending-vault, destination-line and pending Budget Surplus schemas. They preserve currency codes and minor-unit amounts but do not preserve a canonical minor-unit precision or currency-definition version.
