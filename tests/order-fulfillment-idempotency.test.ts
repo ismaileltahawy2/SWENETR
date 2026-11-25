@@ -39,7 +39,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     `);
 
     // First attempt: allocate once, then transition the accepted order.
-    insertAllocation.run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 25, 13, 10, 2, "order-1", "merchant-1", "order-1");
+    insertAllocation.run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 25, 13, 10, 2, "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
     updateFulfilled.run("order-1", "merchant-1", "allocation-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
@@ -100,7 +100,7 @@ test("cancellation and fulfillment are mutually exclusive in either order", () =
     try {
       const cancel = () => db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("order-1", "merchant-1");
       const allocate = () => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) SELECT ?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("allocation-race", "order-1", "commission:order-1", "EGP", 1000, 25, 13, 10, 2, "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+        .run("allocation-race", "order-1", "commission:order-1", "EGP", 1000, 25, 13, 10, 2, "order-1", "merchant-1", "order-1");
       const fulfill = () => db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-race");
 
