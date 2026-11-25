@@ -112,3 +112,10 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - The owner center displays the approved currency registry instead of presenting EGP as the sole currency requiring attention.
 - Added authored contract assertions to prevent reintroducing the EGP-only approval path. Tests remain unexecuted.
 - The bulk action has not been invoked and the live database has not been migrated. The policy is designed for all eligible transaction currencies, but actual activation still depends on executing the owner control against the target D1 database.
+
+
+## 2026-11-25 implementation follow-up — re-approval and bounded registry verification
+
+- Bulk import now generates a fresh immutable definition-version ID for each approval attempt. If a currency was previously revoked and appears in the current official SIX list again, its prior revoked row remains untouched and a new approved version can be appended.
+- Post-import reconciliation now passes the complete code set as one JSON bind and expands it with SQLite `json_each`, avoiding a large dynamically generated SQL parameter list for the full international currency set.
+- Added authored contract assertions for the unique-version and bounded-verification behavior. Tests remain unexecuted.
