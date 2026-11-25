@@ -13,7 +13,7 @@ concurrency:
 jobs:
   verify-on-android:
     name: Verify on dedicated Android runner
-    runs-on: [self-hosted, linux, ARM64, android, arm64]
+    runs-on: [self-hosted, android, arm64]
     timeout-minutes: 45
     steps:
       - name: Checkout selected ref
