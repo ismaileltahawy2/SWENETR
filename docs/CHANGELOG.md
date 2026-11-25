@@ -1491,3 +1491,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added a regression for migration 0281 proving the destination-plan commit row is rejected when normalized destination lines exist but their required pending Budget Surplus mirror entries are missing. The test also asserts that no commit marker is persisted on this incomplete path. Authored coverage only; tests remain paused and unexecuted.
 
 - Added a migration-level regression for the owner-approved equal-split remainder rule: three Association beneficiaries receive 33 minor units each from a 100-unit pool, with the remaining 1 unit recorded as its own fractional_remainder Budget Surplus entitlement; three horizontal merchants receive 66 each from a 200-unit pool, with the remaining 2 units recorded separately. The test asserts these pending entries remain outside the cash budget_surplus_entries ledger. Authored only; automated tests remain paused and unexecuted.
+
+## 2026-11-25 — Financial precision and lifecycle guard hardening
+
+- Hardened the current currency-registry pointer so a withdrawn currency cannot have its metadata rewritten without a new audited activation event. The previous trigger allowed updates while the pointer was already withdrawn.
+- Hardened the commission destination planner to reject an unknown Association evidence state instead of falling through to the verified-present allocation branch.
+- Extended the owner-only pending Budget Surplus read model and developer ledger view to expose each entry's immutable minor-unit precision and currency-definition version. This prevents raw minor-unit values from being presented without their scale context.
+- Added regression assertions for both fail-closed guards. Tests remain authored but unexecuted; no migration was applied and no financial record was changed.
