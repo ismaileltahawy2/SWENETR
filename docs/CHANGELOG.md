@@ -1,3 +1,12 @@
+## 2026-11-25 — Currency precision snapshots implemented in source
+
+- Added migration 0282 with an append-only, source-backed currency-definition registry. EGP (818, precision 2) is seeded as source-verified but pending owner approval; no owner identity or approval is fabricated.
+- Added an owner-only append-based approval action. Approval activates a new immutable definition version and repoints existing EGP products atomically, without rewriting order history.
+- Product creation and new order placement now require an approved currency definition. New orders snapshot minor-unit precision and definition version; the order guard rejects missing or mismatched snapshots before a new order can commit.
+- Pending commission vault, destination lines and pending Budget Surplus entries now carry the exact same precision/version snapshot. Fulfillment holds legacy orders without a precision snapshot instead of backfilling or guessing.
+- Added migration-focused tests and updated destination-ledger fixtures/contracts. **Tests, lint, typecheck, build, migration execution and CI remain unrun by instruction.**
+- No commission cash posting, collection, payout, settlement, merge or deployment was activated.
+
 ## 2026-11-25 — Currency precision source verified
 
 - Confirmed SIX Group is the official ISO 4217 Maintenance Agency and provides current List One currency/fund code data free of charge.
