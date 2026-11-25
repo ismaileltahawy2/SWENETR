@@ -56,6 +56,7 @@ test("vault retries verify canonical payload and snapshot digests instead of reb
   expect(fulfillment).toContain("commission_pending_destination_plan_commits");
   expect(fulfillment).toContain("destinationCommitValid");
   expect(fulfillment).toContain("heldVault.destination_plan_sha256===policy.planSha256");
+  expect(fulfillment).toContain("}))===policy.evidenceSha256");
   expect(fulfillment).toContain("actual_surplus_line_count===commit.surplus_line_count");
 });
 
