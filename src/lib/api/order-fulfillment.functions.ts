@@ -711,7 +711,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
         if(routeIntent){
-          routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({db,id:routeFulfilledEvidenceId!,vaultId,orderId:order.id}));
+          routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({
+            db,id:routeFulfilledEvidenceId!,vaultId,orderId:order.id,
+            expectedIntentId:routeIntent.id,expectedRouteId:routeIntent.route_id,
+            expectedJourneyId:referralV3RoutePreflight!.journeyId!,
+            expectedTerminalHopId:referralV3RoutePreflight!.terminalHopId!,
+            expectedPathSnapshotSha256:referralV3RoutePreflight!.pathSnapshotSha256!,
+            expectedPathSnapshotJson:referralV3RoutePreflight!.pathSnapshotJson!,
+          }));
           routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
           routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:routeFulfilledEventId!,orderId:order.id,vaultId}));
         }
