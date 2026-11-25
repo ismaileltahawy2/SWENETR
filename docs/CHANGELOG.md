@@ -1,3 +1,9 @@
+## 2026-11-25 — Independent referral pools
+
+- Enforced independent vertical and horizontal referral pools for new V3 settlement plans using `referral-mechanism-pools-v2-independent`; no cross-mechanism transfers are accepted.
+- Added migration `0271_independent_referral_mechanism_pools.sql` as a forward-only guard; historical records remain unchanged.
+- Tests remain paused; changes are not tested, migrated or deployed.
+
 ## 2026-11-25 — P0 commission payer/split mismatch identified
 
 - Static source inspection confirmed `commission-allocation.ts` and migration `0153_buyer_paid_commission_order_snapshot.sql` still enforce the superseded 50/20/20/10 split and buyer-pays-all snapshot.
