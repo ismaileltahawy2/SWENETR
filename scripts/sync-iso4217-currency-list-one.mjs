@@ -9,7 +9,6 @@ const NON_TRANSACTION_CODES = new Set([
   "XBA", "XBB", "XBC", "XBD", // bond-market units
   "XTS", // testing code
   "XXX", // no currency
-  "XDR", // IMF special drawing right; not a national transaction currency
 ]);
 
 function tag(block, name) {
