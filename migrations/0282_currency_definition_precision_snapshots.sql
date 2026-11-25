@@ -136,6 +136,36 @@ WHEN NOT EXISTS (
 )
 BEGIN SELECT RAISE(ABORT,'pending Budget Surplus must preserve the destination currency precision snapshot'); END;
 
+-- A destination-plan commit is valid only when every normalized line and
+-- every mirrored pending-surplus entitlement preserves the order and vault scale.
+CREATE TRIGGER trg_pending_destination_commit_currency_snapshot_guard
+BEFORE INSERT ON commission_pending_destination_plan_commits
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v JOIN orders o ON o.id=v.order_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND v.currency=o.currency
+  AND v.currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND v.currency_definition_version_id=o.currency_definition_version_id
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_destination_lines l
+   WHERE l.vault_id=v.id AND (
+    l.currency<>v.currency
+    OR l.currency_minor_unit_precision<>v.currency_minor_unit_precision
+    OR l.currency_definition_version_id<>v.currency_definition_version_id
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_budget_surplus_entries b
+   JOIN commission_pending_destination_lines l ON l.id=b.destination_line_id
+   WHERE b.vault_id=v.id AND (
+    b.currency<>l.currency
+    OR b.currency_minor_unit_precision<>l.currency_minor_unit_precision
+    OR b.currency_definition_version_id<>l.currency_definition_version_id
+   )
+  )
+)
+BEGIN SELECT RAISE(ABORT,'pending destination commit requires one consistent order and vault currency precision snapshot'); END;
+
 CREATE TRIGGER trg_pending_destination_precision_immutable
 BEFORE UPDATE OF currency_minor_unit_precision,currency_definition_version_id ON commission_pending_destination_lines
 BEGIN SELECT RAISE(ABORT,'pending destination currency precision snapshot is immutable'); END;
