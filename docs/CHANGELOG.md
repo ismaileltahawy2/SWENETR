@@ -1535,5 +1535,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-25 — Freeze and replay-verify pending destination commits
 
 - Added database insert barriers so neither pending destination lines nor pending Budget Surplus mirrors can be appended after the per-vault destination-plan commit marker is created.
-- Fulfilled-order replay now checks the immutable vault destination-policy pointer and plan digest against the payload, verifies exactly one matching commit for the current destination policy, and reconciles persisted line counts/totals plus Budget Surplus line and mirror counts/totals. Pre-0280 orders retain the explicit no-plan/no-commit replay path.
+- Fulfilled-order replay now checks the immutable vault destination-policy pointer, recomputes the plan and fulfillment-evidence digests from the payload, verifies exactly one matching commit for the current destination policy, and reconciles persisted line counts/totals plus Budget Surplus line and mirror counts/totals. Pre-0280 orders retain the explicit no-plan/no-commit replay path.
 - Added source-contract assertions for post-commit insert barriers and replay verification. Tests remain unexecuted; no migrations have been applied and no financial state has been activated.
