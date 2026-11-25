@@ -395,7 +395,7 @@ function DeveloperBudgetSurplusPage() {
         data: { approvalReason: reason, confirmationPhrase: "اعتماد جميع عملات ISO 4217" },
       });
       setCurrencyBulkFeedback(response.ok
-        ? `تم اعتماد ${response.importedOrApproved} تعريفًا من إصدار SIX بتاريخ ${response.publicationDate}. إجمالي العملات المعتمدة في السجل: ${response.totalApprovedCurrencies}. بصمة المصدر: ${response.sourceSha256}.`
+        ? `تم التحقق من ${response.importedOrApproved} عملة في إصدار SIX بتاريخ ${response.publicationDate}. تغييرات الإصدار الحالي: ${response.currentReleaseChanges}. العملات النشطة: ${response.totalApprovedCurrencies}. العملات المسحوبة: ${response.withdrawnCurrencies}. بصمة المصدر: ${response.sourceSha256}.`
         : response.message);
       if (response.ok) {
         setCurrencyBulkReason("");
