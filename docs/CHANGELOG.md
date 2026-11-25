@@ -1573,3 +1573,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-25 — V4 evidence-to-line database constraints
 
 Tightened migration 0285 so V4 reward recipients and vertical depth must match the canonical V3 evidence snapshot. Held, verified-absence Budget Surplus, and fractional-remainder classifications are checked against the relevant mechanism evidence state. Added source-contract assertions. No test execution or migration application occurred.
+
+
+## 2026-11-25 — V4 fulfillment evidence provenance refinement
+
+- Refined the V4 integration blocker after tracing the closed-gate fulfillment branch: the pending-vault payload already contains the canonical route-hop path snapshot, its digest, and the horizontal eligibility snapshot/decisions. The missing step is a canonical envelope binding those immutable inputs to the deterministic fulfilled-event key, followed by replay checks against the exact event, vault-evidence row, session, intent, terminal hop, and path digest.
+- Identified a separate vertical provenance mismatch: ancestry is captured as `accepted_preflight`, while the V3 evidence validator currently accepts only `fulfilled_order`. The V4 parser must introduce and verify an explicitly vault-bound preflight provenance contract; it must not relabel the evidence.
+- Guest-customer absence remains an unresolved evidence-rule decision. Guest orders remain excluded from V4 persistence until a dedicated representation and replay validation are defined.
+- No live fulfillment integration, migration application, test execution, financial posting, reserve release, payout, or settlement was performed.
