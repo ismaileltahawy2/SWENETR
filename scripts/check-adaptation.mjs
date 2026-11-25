@@ -188,6 +188,12 @@ if (home.includes("calculateIncludedPrice") ||
   failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
 }
 
+const fulfillmentStart = commerceApi.indexOf("export const updateOrderStatus");
+const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1);
+const fulfillmentHandler = fulfillmentStart >= 0
+  ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
+  : "";
+
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
 const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
 const pendingDestinationLedgerMigration = read("migrations/0281_pending_destination_and_budget_surplus_ledgers.sql");
@@ -302,11 +308,6 @@ if (!orderHandler.includes("try {") ||
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
 }
 
-const fulfillmentStart = commerceApi.indexOf("export const updateOrderStatus");
-const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1);
-const fulfillmentHandler = fulfillmentStart >= 0
-  ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
-  : "";
 const buyerCommissionPricing = read("src/lib/commerce/buyer-paid-commission-pricing.ts");
 const buyerCommissionPricingTests = read("tests/buyer-paid-commission-pricing.test.ts");
 if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
