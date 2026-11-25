@@ -134,3 +134,10 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Removed the merchant order-summary fallback that previously assumed EGP precision for an order without a precision snapshot.
 - The two merchant planning-scenario calculations retain an explicit EGP/2-decimal assumption in their own call sites; this is a local scenario model, not a product/order/commission record.
 - Added authored regression assertions for the no-inference boundary. Tests remain unexecuted.
+
+
+## 2026-11-25 implementation follow-up — explicit currency arguments
+
+- Removed implicit EGP currency defaults from both storefront and merchant dashboard money helpers. Every call site must now name the currency explicitly; financial product/order call sites also supply their saved precision.
+- Scenario-only calculations explicitly pass EGP and precision 2 rather than inheriting a default.
+- Added authored static assertions for explicit currency arguments. Tests remain unexecuted.
