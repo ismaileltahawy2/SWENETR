@@ -38,62 +38,37 @@ jobs:
               printf '%s: unavailable\n' "$tool"
             fi
           done
-      - name: Install Bun without system package changes
+      - name: Install Android ARM64 Bun without system package changes
         shell: bash
         run: |
           set -eu
+          version="1.4.5"
+          package="bun-linux-aarch64-android"
           archive="$(mktemp "${TMPDIR:-/tmp}/bun.XXXXXX.tgz")"
-          metadata="$(mktemp "${TMPDIR:-/tmp}/bun-metadata.XXXXXX.json")"
           extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/bun-extract.XXXXXX")"
-          trap 'rm -f "$archive" "$metadata"; rm -rf "$extract_dir"' EXIT
+          trap 'rm -f "$archive"; rm -rf "$extract_dir"' EXIT
 
-          metadata_url="https://registry.npmjs.org/@oven%2fbun-linux-aarch64/latest"
-          curl -fL --retry 3 --connect-timeout 20 "$metadata_url" -o "$metadata"
+          url="https://registry.npmjs.org/@oven/${package}/-/${package}-${version}.tgz"
+          echo "Downloading official Android ARM64 Bun package: $url"
+          curl -fL --retry 3 --connect-timeout 20 "$url" -o "$archive"
 
-          tarball_url="$(sed -n 's/.*"tarball":"\([^"]*\)".*/\1/p' "$metadata")"
-          if [ -z "$tarball_url" ]; then
-            echo "Could not resolve the official @oven/bun-linux-aarch64 package tarball." >&2
-            exit 1
-          fi
-
-          echo "Downloading official Bun ARM64 package from npm registry."
-          curl -fL --retry 3 --connect-timeout 20 "$tarball_url" -o "$archive"
-
-          if ! tar -tzf "$archive" | grep -E '(^|/)bun
-        run: bun --version
-      - name: Install locked dependencies
-        run: bun install --frozen-lockfile
-      - name: Check UI contract
-        run: bun run check:ui
-      - name: Check SWENETR adaptation contract
-        run: bun run check:adapted
-      - name: Typecheck
-        run: bun run typecheck
-      - name: Run automated tests
-        run: bun run test
- >/dev/null; then
-            echo "The official Bun package archive does not contain a bun executable." >&2
-            exit 1
-          fi
+          tar -tzf "$archive" >/dev/null
           tar -xzf "$archive" -C "$extract_dir"
-
           bun_source="$(find "$extract_dir" -type f -name bun -print -quit)"
           if [ -z "$bun_source" ]; then
-            echo "Bun executable not found after extracting the npm package." >&2
-            exit 1
-          fi
-          magic="$(od -An -tx1 -N4 "$bun_source" | tr -d ' \n')"
-          if [ "$magic" != "7f454c46" ]; then
-            echo "Downloaded Bun executable failed ELF validation." >&2
+            echo "Android ARM64 Bun executable not found in official npm package." >&2
+            echo "Package archive entries:" >&2
+            tar -tzf "$archive" >&2
             exit 1
           fi
 
           target_dir="$HOME/.bun/bin"
           mkdir -p "$target_dir"
-          install -m 755 "$bun_source" "$target_dir/bun"
-          "$target_dir/bun" --version
+          cp "$bun_source" "$target_dir/bun"
+          chmod 755 "$target_dir/bun"
           echo "$target_dir" >> "$GITHUB_PATH"
-          echo "Bun installed and ELF-validated at $target_dir/bun"
+          "$target_dir/bun" --version
+          echo "Android ARM64 Bun installed and executed successfully."
       - name: Report Bun runtime
         run: bun --version
       - name: Install locked dependencies
