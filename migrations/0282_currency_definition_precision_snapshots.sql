@@ -1,5 +1,5 @@
 -- Immutable, source-backed currency precision definitions and transaction snapshots.
--- Initial commerce allowlist is EGP only. Legacy orders remain unversioned.
+-- Currency approval gates are established before the platform begins creating commerce orders.
 CREATE TABLE currency_definition_versions (
   id TEXT PRIMARY KEY,
   currency_code TEXT NOT NULL CHECK(length(currency_code)=3 AND currency_code NOT GLOB '*[^A-Z]*'),
