@@ -8000,3 +8000,16 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - This conflicts with the 2026-11-24 owner policy: 1.25% buyer + 1.25% seller; component allocation 50% project / 10% Association / 20% horizontal merchant referrals / 20% vertical registration referrals (two 10% vertical transaction-side paths).
 - Classification: **P0 / BLOCKED / NOT COMPLIANT** for new policy writes. Historical snapshots remain immutable. Before implementation, map all writers/readers/triggers/migrations/reserve and reward consumers; do not patch only the helper or only migration 0153.
 - Automated tests were not run and remain paused by owner instruction. This is static source inspection only. No production database, balances, payout, collection or release was changed.
+
+
+### Snapshot-path expansion — exact payer enforcement surfaces (2026-11-25)
+
+Static inspection expanded the P0 impact map:
+- `src/lib/commerce/buyer-paid-commission-pricing.ts` emits the buyer-full-fee version, sets buyer commission to 100% of the total, seller commission to zero, and validates buyer-only payer snapshots.
+- `src/lib/api/order.functions.ts` creates and replays the buyer-paid snapshot; the retry path revalidates those exact legacy payer/split facts.
+- `migrations/0153_buyer_paid_commission_order_snapshot.sql` enforces buyer-only payer and 50/20/20/10 at order insertion/immutability boundaries.
+- `migrations/0154_commission_allocation_order_snapshot_guard.sql` binds commission allocation and fulfillment to the same buyer-only payer and legacy split version.
+- `src/routes/index.tsx` renders buyer-only commission preview/copy and submits the commission launch state.
+- `src/lib/commerce/commission-allocation.ts` remains the 50/20/20/10 component calculator.
+
+This is a coupled migration/API/checkout/fulfillment change. A helper-only edit would leave database guards and immutable order snapshots inconsistent; a migration-only edit would leave runtime validation and UI inconsistent. **Next safe action:** finish the complete writer/reader/trigger inventory and produce a versioned migration plan before implementation. No code was changed in this pass. Tests remain paused and no runtime verification is claimed.
