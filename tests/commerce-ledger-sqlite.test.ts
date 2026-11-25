@@ -793,7 +793,7 @@ test("Association reward write guard rejects inactive listings and identities pl
       // fulfillment query and attempts a direct ledger insert.
       expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
         .run("reward-direct-bypass-" + scenario, "allocation-" + scenario, "order-1", "merchant-" + scenario, "matched-" + scenario, 1, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" })))
-        .toThrow(/Association reward must match its allocation order and currency/);
+        .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
       expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id=?").get("allocation-" + scenario))
         .toEqual({ count: 0 });
     } finally {
@@ -1526,6 +1526,7 @@ test("Association reward insertion requires a fulfilled order", () => {
       .toEqual({ count: 0 });
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(db, "merchant-fulfillment-gate", "product-fulfillment-gate", "canonical-fulfillment-gate", "fulfillment-gate");
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-after-fulfillment", "allocation-fulfillment-gate", "order-1", "merchant-fulfillment-gate", "product-fulfillment-gate", 1, "EGP", "held", "{}");
     expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-after-fulfillment'").get())
@@ -1569,6 +1570,7 @@ test("commission reserves and ledger payout states remain blocked without review
     }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(db, "merchant-release-gate", "product-release-gate", "canonical-release-gate", "release-gate");
     // Probe direct payout-state insertion while the allocation still has its full
     // association pool; otherwise pool conservation masks the payout-control guard.
     for (const payoutStatus of ["payable", "paid"] as const) {
