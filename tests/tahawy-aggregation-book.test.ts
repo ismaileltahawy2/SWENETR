@@ -414,9 +414,15 @@ describe("isolated TAHAWY aggregation book", () => {
 
   test("requires an existing source entitlement owned by the claiming account with the exact amount", () => {
     insertEntry(claim());
+    seedReferralEntitlement(claim({
+      id: "unclaimed-wrong-owner-source",
+      source_entitlement_id: "source-entitlement-unclaimed-wrong-owner",
+      idempotency_key: "seed:source-entitlement-unclaimed-wrong-owner",
+    }));
     expect(() => insertEntry(claim({
       id: "aggregation-claim-wrong-owner",
       account_user_id: "other-user",
+      source_entitlement_id: "source-entitlement-unclaimed-wrong-owner",
       idempotency_key: "aggregate:wrong-owner",
     }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
     expect(() => insertEntry(claim({
