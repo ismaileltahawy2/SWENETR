@@ -35,7 +35,7 @@ INSERT INTO currency_definition_versions (
 ) VALUES (
  'iso4217-egp-818-minor2-v1','EGP','818',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
  'https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html',
- 'ISO4217-LIST-ONE-EGP-818-MINOR-2',
+ 'ISO4217-AMENDMENT-70-EGYPT-EGP-818-MINOR-2',
  'SIX official ISO 4217 List One and Amendment 70: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html ; https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl_currency_iso_amendment_70.pdf',
  'source_verified_pending_owner_approval','2026-11-25T00:00:00Z',NULL,NULL
 );
