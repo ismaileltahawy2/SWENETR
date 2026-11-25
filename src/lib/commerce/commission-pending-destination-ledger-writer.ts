@@ -1,14 +1,61 @@
 import {
   COMMISSION_DESTINATION_POLICY_V2,
   type CommissionDestinationPlan,
+  type CommissionDestinationLine,
 } from "./commission-destination-allocation-v2";
 
 export type PendingDestinationLedgerDb = {
   prepare(sql: string): { bind(...values: unknown[]): unknown };
 };
 
+function validateDestinationLine(line: CommissionDestinationLine): void {
+  const recipient = line.recipientId;
+  const hasRecipient = typeof recipient === "string" && recipient.length > 0 && recipient.trim() === recipient;
+  const surplus = line.destination === "budget_surplus" && line.disposition === "budget_surplus";
+  const validSourceDestination =
+    (line.sourceComponent === "project" && line.destination === "project")
+    || (line.sourceComponent === "association" && (line.destination === "association" || line.destination === "budget_surplus"))
+    || (line.sourceComponent === "vertical" && ["vertical_merchant", "vertical_customer", "budget_surplus"].includes(line.destination))
+    || (line.sourceComponent === "horizontal" && ["horizontal_merchant", "budget_surplus"].includes(line.destination));
+  if (!validSourceDestination) throw new TypeError("pending destination source and destination are inconsistent");
+
+  if (line.sourceComponent === "project") {
+    if (line.disposition !== "retained" || line.reason !== "project_share" || recipient !== "swenetr_project" || line.depthFromRoot !== null) {
+      throw new TypeError("project destination line is malformed");
+    }
+    return;
+  }
+  if (surplus) {
+    if (recipient !== null || line.depthFromRoot !== null
+      || !["verified_absent", "fractional_remainder"].includes(line.reason)) {
+      throw new TypeError("Budget Surplus destination line is malformed");
+    }
+    return;
+  }
+  if (line.disposition === "reward") {
+    if (!hasRecipient || line.reason !== "eligible_beneficiary") {
+      throw new TypeError("reward destination line requires an eligible recipient");
+    }
+    if (line.sourceComponent === "vertical") {
+      if (!Number.isSafeInteger(line.depthFromRoot) || (line.depthFromRoot as number) < 0) {
+        throw new TypeError("vertical reward requires a valid ancestry depth");
+      }
+    } else if (line.depthFromRoot !== null) {
+      throw new TypeError("non-vertical reward cannot carry ancestry depth");
+    }
+    return;
+  }
+  if (line.disposition === "held") {
+    if (recipient !== null || line.depthFromRoot !== null || line.reason !== "evidence_unverified") {
+      throw new TypeError("held destination line must preserve unverified evidence without a recipient");
+    }
+    return;
+  }
+  throw new TypeError("pending destination disposition is invalid");
+}
+
 /**
- * Persists the normalized pending destination subledger and its pending Budget
+ * Persists normalized pending destination entitlements and their pending Budget
  * Surplus subset. These are unfunded entitlement records, not cash postings.
  * The final commit row is the atomic completeness proof consumed by the vault guard.
  */
@@ -32,6 +79,12 @@ export function buildPendingDestinationLedgerStatements(input: {
     || plan.policyVersion !== COMMISSION_DESTINATION_POLICY_V2
     || !Number.isSafeInteger(plan.commissionMinor) || plan.commissionMinor < 0
     || !Number.isSafeInteger(plan.totalAccountedMinor) || plan.totalAccountedMinor !== plan.commissionMinor
+    || !Number.isSafeInteger(plan.projectShareMinor) || plan.projectShareMinor < 0
+    || !Number.isSafeInteger(plan.associationPoolMinor) || plan.associationPoolMinor < 0
+    || !Number.isSafeInteger(plan.verticalPoolMinor) || plan.verticalPoolMinor < 0
+    || !Number.isSafeInteger(plan.horizontalPoolMinor) || plan.horizontalPoolMinor < 0
+    || plan.projectShareMinor + plan.associationPoolMinor + plan.verticalPoolMinor + plan.horizontalPoolMinor !== plan.commissionMinor
+    || !["verified_present", "verified_absent", "unverified"].includes(plan.associationState)
     || !Array.isArray(plan.lines)) {
     throw new TypeError("pending destination ledger envelope is malformed or not conserved");
   }
@@ -39,12 +92,19 @@ export function buildPendingDestinationLedgerStatements(input: {
   let accountedTotalMinor = 0;
   let surplusLineCount = 0;
   let surplusTotalMinor = 0;
+  const uniqueLines = new Set<string>();
+  const sourceTotals = { project: 0, association: 0, vertical: 0, horizontal: 0 };
   for (const [index, line] of plan.lines.entries()) {
     if (!Number.isSafeInteger(line.amountMinor) || line.amountMinor <= 0) {
       throw new TypeError("pending destination ledger lines must contain positive safe minor units");
     }
+    validateDestinationLine(line);
+    const uniqueKey = [line.sourceComponent, line.destination, line.recipientId ?? "∅", line.disposition, line.reason].join("|");
+    if (uniqueLines.has(uniqueKey)) throw new TypeError("pending destination ledger contains a duplicate entitlement line");
+    uniqueLines.add(uniqueKey);
     accountedTotalMinor += line.amountMinor;
-    if (!Number.isSafeInteger(accountedTotalMinor)) {
+    sourceTotals[line.sourceComponent] += line.amountMinor;
+    if (!Number.isSafeInteger(accountedTotalMinor) || !Number.isSafeInteger(sourceTotals[line.sourceComponent])) {
       throw new RangeError("pending destination total exceeds safe integer range");
     }
     const lineId = `${input.vaultId}:destination:${index}`;
@@ -72,8 +132,12 @@ export function buildPendingDestinationLedgerStatements(input: {
       ));
     }
   }
-  if (accountedTotalMinor !== plan.commissionMinor) {
-    throw new TypeError("pending destination lines do not sum to the immutable commission total");
+  if (accountedTotalMinor !== plan.commissionMinor
+    || sourceTotals.project !== plan.projectShareMinor
+    || sourceTotals.association !== plan.associationPoolMinor
+    || sourceTotals.vertical !== plan.verticalPoolMinor
+    || sourceTotals.horizontal !== plan.horizontalPoolMinor) {
+    throw new TypeError("pending destination lines do not reconcile to the immutable commission component totals");
   }
   statements.push(input.db.prepare(`INSERT INTO commission_pending_destination_plan_commits (
     id,vault_id,order_id,policy_version,plan_sha256,evidence_sha256,line_count,total_minor,
