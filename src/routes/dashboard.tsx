@@ -13,19 +13,24 @@ function listedPriceMinor(priceMinor: number): number {
   // Display the merchant's recorded price without adding SWENETR commission.
   return priceMinor;
 }
-function money(minor: number, currency = "EGP") {
-  return formatMerchantListedPrice(minor, currency, "ar-EG");
+function money(minor: number, currency = "EGP", precision?: number | null) {
+  return formatMerchantListedPrice(minor, currency, "ar-EG", precision ?? undefined);
 }
 function orderAmount(order: {
   total_minor: string;
   currency: string;
+  currency_minor_unit_precision?: number | null;
   commission_snapshot_required?: number;
 }) {
-  if (order.commission_snapshot_required === 1 && order.currency === "EGP") {
+  if (order.currency_minor_unit_precision !== null && order.currency_minor_unit_precision !== undefined) {
     const minor = Number(order.total_minor);
-    if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, "EGP");
+    if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, order.currency, order.currency_minor_unit_precision);
   }
-  return `${order.currency} ${order.total_minor} (وحدة صغرى؛ دقة تاريخية غير موثقة)`;
+  if (order.currency === "EGP") {
+    const minor = Number(order.total_minor);
+    if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, "EGP", 2);
+  }
+  return `${order.currency} ${order.total_minor} (وحدة صغرى؛ دقة غير موثقة)`;
 }
 
 function stockoutRouteStatusLabel(status: string) {
@@ -406,7 +411,7 @@ function DashboardPage() {
                     <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId}>
                       <option value="">اختر المنتج المطابق</option>
                       {candidateProducts.map((product) => (
-                        <option key={product.id} value={product.id}>{product.title} — {money(product.price_minor, product.currency)}</option>
+                        <option key={product.id} value={product.id}>{product.title} — {money(product.price_minor, product.currency, product.currency_minor_unit_precision)}</option>
                       ))}
                     </select>
                   </label>
@@ -580,7 +585,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_unit_precision)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
@@ -602,7 +607,7 @@ function DashboardPage() {
                         {o.commission_snapshot_required === 1 && o.seller_commission_minor !== null && o.seller_commission_minor !== undefined && o.seller_net_minor !== null && o.seller_net_minor !== undefined ? (
                           <small>{o.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
                             ? "حصة البائع 1.25%"
-                            : "حصة البائع المسجلة وفق السياسة التاريخية"}: {money(o.seller_commission_minor, o.currency)} · صافي البائع التقديري: {money(o.seller_net_minor, o.currency)}</small>
+                            : "حصة البائع المسجلة وفق السياسة التاريخية"}: {money(o.seller_commission_minor, o.currency, o.currency_minor_unit_precision)} · صافي البائع التقديري: {money(o.seller_net_minor, o.currency, o.currency_minor_unit_precision)}</small>
                         ) : null}
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
