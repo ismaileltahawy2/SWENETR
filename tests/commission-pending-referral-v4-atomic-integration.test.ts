@@ -28,7 +28,8 @@ test("V4 plan statements share the order fulfillment D1 batch after route eviden
 test("V4 fulfillment evidence binds guest absence, role ancestry, route IDs and eligibility decisions", () => {
   expect(evidence).toContain("guest-customer-absence:");
   expect(evidence).toContain("orders.customer_user_id.null_guest_order");
-  expect(evidence).toContain("referral_tree_edges.role_bound.customer.fulfilled_order");
+  expect(evidence).toContain("referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound");
+  expect(evidence).toContain("referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound");
   expect(evidence).toContain("stockout_route_chain_sessions.order_bound_fulfillment_evidence");
   expect(evidence).toContain("fulfilledEvidenceId");
   expect(evidence).toContain("fulfilledEventId");
