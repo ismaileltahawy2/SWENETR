@@ -106,7 +106,7 @@ function rewardLinesMinor(
   const shares = distributeRegistrationReferralPool(
     amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
   ).shares;
-  return shares.map((share, index) => ({
+  return shares.filter((share) => share.amount > 0n).map((share) => ({
     mechanism: "vertical",
     subpath,
     recipientId: recipients[index].id,
@@ -124,7 +124,7 @@ function equalHorizontalRewardLinesMinor(
   if (amount === 0n) return [];
   const each = amount / BigInt(recipients.length);
   const remainder = amount % BigInt(recipients.length);
-  const rewards: ReferralV4SettlementLine[] = recipients.map((recipient) => ({
+  const rewards: ReferralV4SettlementLine[] = each > 0n ? recipients.map((recipient) => ({
     mechanism: "horizontal",
     subpath: "horizontal_merchant",
     recipientId: recipient.id,
@@ -132,7 +132,7 @@ function equalHorizontalRewardLinesMinor(
     dispositionReason: "eligible_beneficiary",
     amountMinor: Number(each),
     depthFromRoot: null,
-  }));
+  })) : [];
   if (remainder > 0n) {
     rewards.push({
       mechanism: "horizontal",
