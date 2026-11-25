@@ -202,4 +202,18 @@ For a TAHAWY claim reversal, returned source-line legs plus still-active source 
 6. Trace finance read models and user-facing displays; keep held/planned/eligible/committed states distinct.
 7. Only after policy and migration gates, plan populated disposable-D1 and authenticated Worker/RPC acceptance. Hosted D1 and production remain separate.
 
+
+## Owner clarification — Association and TAHAWY are independent subsystems (2026-11-25)
+
+The Merchant Association and the SWENETR/TAHAWY denomination system are **separate systems with separate purposes, rules, state machines and ledgers**. No Association entitlement, eligibility decision, merchant reward, or Association operation depends on TAHAWY; TAHAWY is not the Association's wallet, accounting engine, or operating mechanism.
+
+- **Merchant Association:** an independent merchant-support and participation-incentive program. It applies its own product-identity, merchant-eligibility, entitlement, distribution, reversal and audit rules. It must operate independently of whether an account has TAHAWY units or participates in any SWENETR denomination path.
+- **TAHAWY / SWENETR:** an independent precision-unit and future-denomination system governed by its own approved rules. Eligible fractional/minor remainders arising from transactions, horizontal referrals, vertical referrals, and Association distributions may be recorded as TAHAWY accrual sources. Association is one possible source among several, not a parent or dependency of the TAHAWY system.
+- **Source attribution:** every TAHAWY accrual must preserve its originating event and mechanism (for example, sale/transaction, horizontal referral, vertical referral, or Association), source allocation/entitlement ID, account, original currency and minor-unit precision, exact TAHAWY quantity, rule version, idempotency key and reversal linkage. Source labels must not merge the underlying mechanisms.
+- **No double counting:** a remainder is consumed from its originating distribution exactly once and represented by one corresponding TAHAWY source accrual. It must not remain payable as cash/Association/referral remainder while also being credited as TAHAWY. Reversals return or compensate only the exact originating source line under the TAHAWY rules.
+- **Ledger boundaries:** Association entitlement/reward ledgers remain distinct from TAHAWY accrual and aggregation books, SWENETR wallet/backing records, cash commission reserves, and both cash and TAHAWY Budget Surplus ledgers. A transfer of an eligible remainder into TAHAWY is a source-attributed disposition, not a merger of systems or ledgers.
+- **No implicit activation:** this clarification records the owner-level architecture and source-attribution rule. It does not claim that every source writer, fractional remainder path, aggregation path, or wallet/conversion flow is fully integrated or tested. Existing legal, denomination, settlement, issuance and activation gates remain in force.
+
+Conservation requirement: for each originating mechanism, its distributable amount must reconcile exactly to its eligible beneficiary allocations plus any held amount plus any confirmed remainder routed to its separately recorded destination (including a TAHAWY accrual where eligible). The Association's own conservation must close independently; TAHAWY must then reconcile the received source accrual independently without changing Association eligibility or reward calculations.
+
 **No financial balance, reserve, wallet, payout, collection, production database, migration or public release was changed or activated by this document.**
