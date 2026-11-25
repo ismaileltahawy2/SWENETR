@@ -35,8 +35,25 @@ DROP TRIGGER IF EXISTS trg_commission_allocation_split_rule;
 CREATE TRIGGER trg_commission_allocation_split_rule
 BEFORE INSERT ON commission_allocations
 WHEN
-  NEW.rule_version <> 'commission-split-v2-50-20-20-10'
-  OR NOT EXISTS (
+  NEW.rounding_surplus_minor NOT IN (0,1)
+  OR (
+    NEW.rule_version = 'commission-split-v1-50-40-10'
+    AND (
+      NEW.rounding_surplus_minor<>0
+      OR NEW.project_share_minor <>
+        CAST(NEW.commission_minor * 50 / 100 AS INTEGER)
+        + CASE WHEN NEW.commission_minor % 10 IN (1, 3, 5) THEN 1 ELSE 0 END
+      OR NEW.referral_share_minor <>
+        CAST(NEW.commission_minor * 40 / 100 AS INTEGER)
+        + CASE WHEN NEW.commission_minor % 10 IN (2, 4, 7, 9) THEN 1 ELSE 0 END
+      OR NEW.association_pool_minor <>
+        CAST(NEW.commission_minor * 10 / 100 AS INTEGER)
+        + CASE WHEN NEW.commission_minor % 10 IN (6, 7, 8, 9) THEN 1 ELSE 0 END
+    )
+  )
+  OR (
+    NEW.rule_version = 'commission-split-v2-50-20-20-10'
+    AND NOT EXISTS (
     WITH distributable AS (
       SELECT NEW.commission_minor - NEW.rounding_surplus_minor AS amount
     ),
@@ -74,7 +91,9 @@ WHEN
       AND NEW.transaction_referral_share_minor = expected.transaction_share
       AND NEW.referral_share_minor = expected.tree_share + expected.transaction_share
       AND NEW.association_pool_minor = expected.association_share
+    )
   )
+  OR NEW.rule_version NOT IN ('commission-split-v1-50-40-10','commission-split-v2-50-20-20-10')
 BEGIN
   SELECT RAISE(ABORT, 'commission allocation must distribute only the post-rounding 50/20/20/10 pool');
 END;
