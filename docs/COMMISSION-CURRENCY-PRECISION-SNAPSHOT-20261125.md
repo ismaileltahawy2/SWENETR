@@ -172,3 +172,9 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - The merchant dashboard now offers an explicit reprice action for stale products. It requires a newly entered price rather than pre-filling or converting the old minor-unit amount, and lets the merchant select an active currency.
 - Existing orders are not updated. The action does not touch stock, commission ledgers, pending vaults, settlement or cash.
 - Added authored static contract assertions. Tests remain unexecuted.
+
+
+## 2026-11-25 implementation follow-up — stockout route currency eligibility
+
+- Stockout route candidate discovery now requires both the origin product and each receiving merchant product to match the active currency registry version. Superseded or withdrawn currency listings cannot be used to create a new reroute.
+- Added a source-level regression contract for both sides of the route. Tests remain unexecuted.
