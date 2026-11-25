@@ -1,3 +1,11 @@
+# Current owner policy override — 2026-11-24
+
+For future qualifying ordinary sales, the commission is **2.5% of gross sale value**, borne **1.25% by the buyer and 1.25% by the seller**, separately from merchant-listed price. The 2.5% pool is allocated **50% project / 10% Merchant Association / 20% horizontal merchant transaction referrals / 20% vertical registration referrals**. The vertical 20% is divided into two 10% transaction-side paths under the approved eligibility/absence rules.
+
+This owner decision supersedes the older 50/20/20/10 and buyer-bears-all statements in the historical policy and implementation material below for future qualifying transactions. Those statements remain evidence of prior implementation/snapshots only. Do not rewrite historical orders, allocations, balances or rule-version snapshots. The current source implementation has not thereby become compliant: new writers, migrations, reserve/reward paths and user-facing calculations remain blocked pending completion of the 58 operating corrections and a separately approved end-to-end reconciliation plan. Automated tests remain paused. No commission collection, payout, reserve release or production activation is authorized.
+
+---
+
 # SWENETR Commission Policy — Owner Approved
 Effective: 2026-10-26
 
