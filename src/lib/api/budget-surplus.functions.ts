@@ -123,6 +123,15 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   ).all<{currency:string;bucket_key:string;entries:number}>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
+  const commissionRoundingEntries = await db.prepare(
+    "SELECT id,allocation_id,order_id,CAST(amount_minor AS TEXT) AS amount_minor,currency,reason,owner_review_status,visibility_scope,idempotency_key,created_at FROM budget_surplus_commission_rounding_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+  ).all<{
+    id:string;allocation_id:string;order_id:string;amount_minor:string;currency:string;reason:string;
+    owner_review_status:string;visibility_scope:string;idempotency_key:string;created_at:string;
+  }>();
+  const commissionRoundingTotals = await db.prepare(
+    "SELECT currency,COUNT(*) AS entries,CAST(SUM(amount_minor) AS TEXT) AS amount_minor FROM budget_surplus_commission_rounding_entries GROUP BY currency ORDER BY currency"
+  ).all<{currency:string;entries:number;amount_minor:string}>();
   const tahawyEntries = await db.prepare(
     "SELECT id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key,created_at FROM budget_surplus_tahawy_entries ORDER BY created_at DESC,id DESC LIMIT 500"
   ).all<{
@@ -172,6 +181,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     ok: true as const,
     entries: rows.results ?? [],
     totals: totals.results ?? [],
+    commissionRoundingEntries: commissionRoundingEntries.results ?? [],
+    commissionRoundingTotals: commissionRoundingTotals.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     correctionCases: correctionCases.results ?? [],
