@@ -1,3 +1,8 @@
+## 2026-11-25 — Destination-ledger regression assertion alignment
+
+- Corrected a migration-contract test whose expected error text no longer matched the pending destination writer's component-reconciliation guard.
+- This is a test-source correction only; no test was executed and no runtime behavior or financial record was changed.
+
 ## 2026-11-25 — Currency snapshot enforcement in stockout routing
 
 - Stockout route discovery now excludes both origin and receiving products unless their currency-definition version is the active registry version.
