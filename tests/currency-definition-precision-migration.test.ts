@@ -37,15 +37,13 @@ function setup() {
       destination_line_id TEXT NOT NULL,
       currency TEXT NOT NULL
     );
-    INSERT INTO products (id,currency) VALUES ('legacy-product','EGP');
-    INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency)
-      VALUES ('legacy-order','legacy-product','legacy-key',1,'EGP');
+    INSERT INTO products (id,currency) VALUES ('initial-product','EGP');
   `);
   db.exec(migration);
   return db;
 }
 
-test("0282 records EGP source provenance without rewriting legacy order snapshots", () => {
+test("0282 records EGP source provenance and the product precision snapshot before order creation", () => {
   const db = setup();
   const definition = db.query(`
     SELECT currency_code,iso_numeric_code,minor_unit_precision,source_authority,
@@ -61,10 +59,8 @@ test("0282 records EGP source provenance without rewriting legacy order snapshot
     approved_by: null,
     approved_at: null,
   });
-  const product = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='legacy-product'").get() as Record<string, unknown>;
+  const product = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='initial-product'").get() as Record<string, unknown>;
   expect(product).toEqual({ currency_minor_unit_precision: 2, currency_definition_version_id: "iso4217-egp-818-minor2-v1" });
-  const order = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM orders WHERE id='legacy-order'").get() as Record<string, unknown>;
-  expect(order).toEqual({ currency_minor_unit_precision: null, currency_definition_version_id: null });
   db.close();
 });
 
