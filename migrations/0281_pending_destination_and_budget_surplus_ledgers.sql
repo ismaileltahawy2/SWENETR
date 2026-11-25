@@ -194,3 +194,31 @@ WHEN NEW.event_type='commission_vault_held'
     AND NOT EXISTS (SELECT 1 FROM commission_pending_destination_plan_commits c
       WHERE c.vault_id=v.id AND c.order_id=o.id AND c.plan_sha256=v.destination_plan_sha256))
 BEGIN SELECT RAISE(ABORT,'commission vault hold requires a complete committed destination plan'); END;
+
+
+-- A held event must be the exact guard event owned by an existing fulfilled vault.
+-- For V2 orders, the complete normalized destination plan must already be committed.
+DROP TRIGGER IF EXISTS trg_order_events_require_destination_commit;
+CREATE TRIGGER trg_order_events_require_destination_commit
+BEFORE INSERT ON order_events
+WHEN NEW.event_type='commission_vault_held'
+ AND NOT EXISTS (
+  SELECT 1 FROM commission_pending_vault v
+  JOIN orders o ON o.id=v.order_id
+  WHERE o.id=NEW.order_id
+   AND o.status='fulfilled'
+   AND v.state='policy_review'
+   AND v.fulfillment_guard_event_id=NEW.id
+   AND NEW.note='vault:' || v.id || ':' || v.payload_sha256
+   AND NEW.actor_user_id=v.merchant_id
+   AND (
+    o.commission_destination_policy_version IS NULL
+    OR EXISTS (
+     SELECT 1 FROM commission_pending_destination_plan_commits c
+     WHERE c.vault_id=v.id AND c.order_id=o.id
+      AND c.plan_sha256=v.destination_plan_sha256
+      AND c.policy_version=o.commission_destination_policy_version
+    )
+   )
+ )
+BEGIN SELECT RAISE(ABORT,'commission vault held event requires its exact fulfilled vault guard and committed destination plan'); END;
