@@ -1003,12 +1003,11 @@ test("the third notified referral may hide the listing and no fourth attempt is 
 });
 
 
-test("route order intent requires the exact receiving product and is append-only", () => {
+test("route order intent rejects an idempotency key that differs from the pending order; route order intent cannot be recorded before the route notification state is valid; fulfilled route evidence requires matching fulfilled order and allocation", () => {
   const db = createDatabase();
 
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
-    markRouteNotified(db, "route-1");
     db.query(
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
@@ -1027,6 +1026,24 @@ test("route order intent requires the exact receiving product and is append-only
          'commission-split-v2-50-20-20-10',250,125,125,10125,9875,
          'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
+    expect(() => db.query(
+      `INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+       VALUES ('intent-before-notification','route-1','legacy-route-order','legacy-route-order-key',
+         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
+    ).run()).toThrow();
+
+    markRouteNotified(db, "route-1");
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+       VALUES ('intent-wrong-order-key','route-1','legacy-route-order','different-order-key',
+         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
+    ).run()).toThrow();
+
     db.query(
       `INSERT INTO stockout_route_order_intents
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
@@ -1054,6 +1071,38 @@ test("route order intent requires the exact receiving product and is append-only
          'legacy-route-allocation','legacy-route-intent','canonical-1',
          'receiver-product','merchant-b')`,
     ).run();
+    expect(() => db.query(
+      `INSERT INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+       VALUES ('allocation-route-evidence-other','route-1','legacy-route-order',
+         'allocation-1','legacy-route-intent','canonical-1','receiver-product','merchant-b')`,
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+       VALUES ('evidence-wrong-recipient','route-1','legacy-route-order',
+         'legacy-route-allocation','legacy-route-intent','canonical-1','receiver-product','merchant-c')`,
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+       VALUES ('evidence-wrong-product','route-1','legacy-route-order',
+         'legacy-route-allocation','legacy-route-intent','canonical-1','receiver-product-b','merchant-b')`,
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      "UPDATE stockout_route_fulfilled_evidence SET receiving_merchant_id='merchant-c' WHERE id='legacy-route-evidence'",
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      "DELETE FROM stockout_route_fulfilled_evidence WHERE id='legacy-route-evidence'",
+    ).run()).toThrow();
+
 
     const beforeIntent = db.query(
       `SELECT id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
