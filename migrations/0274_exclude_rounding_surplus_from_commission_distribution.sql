@@ -122,9 +122,20 @@ AND NOT EXISTS (
     AND o.commission_basis_minor=NEW.gross_minor
     AND o.currency=NEW.currency
     AND o.commission_total_minor=NEW.commission_minor
-    AND o.commission_rounding_surplus_minor=NEW.rounding_surplus_minor
-    AND o.buyer_commission_minor=CAST(o.commission_total_minor/2 AS INTEGER)
-    AND o.seller_commission_minor=CAST(o.commission_total_minor/2 AS INTEGER)
+    AND (
+      (
+        o.commission_rounding_surplus_minor=NEW.rounding_surplus_minor
+        AND o.buyer_commission_minor=CAST(o.commission_total_minor/2 AS INTEGER)
+        AND o.seller_commission_minor=CAST(o.commission_total_minor/2 AS INTEGER)
+      )
+      OR
+      (
+        o.commission_rounding_surplus_minor IS NULL
+        AND NEW.rounding_surplus_minor=0
+        AND o.buyer_commission_minor=CAST((o.commission_total_minor+1)/2 AS INTEGER)
+        AND o.seller_commission_minor=o.commission_total_minor-o.buyer_commission_minor
+      )
+    )
     AND o.buyer_payable_total_minor=o.total_minor+o.buyer_commission_minor
     AND o.seller_net_minor=o.total_minor-o.seller_commission_minor
 )
