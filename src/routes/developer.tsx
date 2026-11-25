@@ -469,11 +469,23 @@ function DeveloperBudgetSurplusPage() {
           هذا الإجراء يتحقق من قائمة SIX ISO 4217 الحالية مباشرة، ويستبعد رموز الصناديق والمعادن الثمينة ووحدات السندات والاختبار وعدم وجود عملة، ثم يسجل الرمز والرقم الدولي والدقة المنشورة لكل عملة مؤهلة. لا يعتمد أسعار صرف ولا ينفذ أي حركة مالية.
         </p>
         {currencyDefinitionStatus?.ok ? (
-          <p role="status">
-            تعريف EGP الحالي: <strong>{currencyDefinitionStatus.definition?.approval_status === "approved" ? "معتمد" : currencyDefinitionStatus.definition?.approval_status === "source_verified_pending_owner_approval" ? "موثق وينتظر الاعتماد" : "غير متاح"}</strong>
-            {currencyDefinitionStatus.definition ? ` · ${currencyDefinitionStatus.definition.currency_code} · ${currencyDefinitionStatus.definition.iso_numeric_code} · دقة ${currencyDefinitionStatus.definition.minor_unit_precision}` : ""}
-          </p>
-        ) : currencyDefinitionStatus ? <p role="status">{currencyDefinitionStatus.message}</p> : <p>جارٍ تحميل حالة تعريف العملة…</p>}
+          <>
+            <p role="status">
+              العملات المعتمدة: <strong>{currencyDefinitionStatus.approvedCount}</strong>
+              {" · "}تعريفات تنتظر الاعتماد: <strong>{currencyDefinitionStatus.pendingCount}</strong>
+              {" · "}تعريفات ملغاة: <strong>{currencyDefinitionStatus.revokedCount}</strong>
+            </p>
+            {currencyDefinitionStatus.approvedCurrencies.length > 0 ? (
+              <ul>
+                {currencyDefinitionStatus.approvedCurrencies.map((item) => (
+                  <li key={item.currency_code}>
+                    <strong>{item.currency_code}</strong> · ISO {item.iso_numeric_code} · دقة {item.minor_unit_precision} · {item.source_release}
+                  </li>
+                ))}
+              </ul>
+            ) : <p>لا توجد عملات معتمدة بعد. لن يقبل النظام إدخال منتجات أو طلبات حتى اعتماد تعريفاتها.</p>}
+          </>
+        ) : currencyDefinitionStatus ? <p role="status">{currencyDefinitionStatus.message}</p> : <p>جارٍ تحميل سجل العملات…</p>}
         <div className="sw-owner-policy-form">
           <label htmlFor="currency-bulk-reason">سبب اعتماد جميع العملات</label>
           <textarea id="currency-bulk-reason" value={currencyBulkReason}
