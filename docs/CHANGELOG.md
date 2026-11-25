@@ -1602,3 +1602,14 @@ Tightened migration 0285 so V4 reward recipients and vertical depth must match t
 - Generated the route-vault fulfilled-evidence ID and terminal fulfilled-event ID before serializing/hashing the pending-vault payload.
 - Persisted both identifiers in the immutable fulfillment evidence envelope and reused those exact IDs in the same atomic route evidence/session/event batch.
 - This binds intended row identities only; exact persisted-row replay verification remains required before V4 can consume the evidence. No V4 writer integration or test execution occurred.
+
+## 2026-11-26 — V4 pending referral plan integrated into atomic vault fulfillment
+
+- Added a V4 evidence adapter that binds merchant/customer ancestry, guest-customer absence, immutable horizontal route preflight, ordered hop/predecessor identities, eligibility decision snapshots, and the exact planned fulfilled route evidence/event IDs.
+- Preserved provenance explicitly: authenticated ancestry is recorded as accepted_preflight_vault_bound; a guest's null customer identity is recorded as orders.customer_user_id.null_guest_order. Neither is fabricated as a normal registered-customer referral.
+- Included the V4 canonical evidence envelope in the immutable pending-vault payload before hashing.
+- Appended V4 plan, normalized lines, pending Budget Surplus mirrors, and the commit marker to the same D1 batch, after the V2 destination commit and route evidence/session/event statements and before the terminal vault guard.
+- Fulfillment success now requires the V4 commit statement to report a change when a V2 destination plan exists.
+- Added replay verification for exact route evidence/intent/session/event identities, ordered persisted hop material, route snapshot JSON/digest, V4 evidence/plan SHA-256, V2 source evidence hash, independent source-pool reconciliation, normalized V4 lines, and Budget Surplus mirrors.
+- Omitted zero-value reward rows to comply with positive-amount database constraints; indivisible remainders remain separately recorded as Budget Surplus.
+- Added source-contract tests for the integration and replay boundaries. Tests remain unexecuted by instruction; migration 0285 remains unapplied. TAHAWY remains excluded, and no funds are moved or promoted.
