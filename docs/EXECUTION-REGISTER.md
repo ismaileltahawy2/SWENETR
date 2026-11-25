@@ -8052,3 +8052,6 @@ This is a coupled migration/API/checkout/fulfillment change. A helper-only edit 
 
 - Added forward migration `0272_equal_payer_commission_rounding_guard.sql` to reject new commission snapshots and fulfillment when the 2.5% commission total is an odd minor unit or payer shares are not exactly equal.
 - This matches the application fail-closed behavior. Historical orders are untouched. Migration is not applied; no tests run.
+ 
+
+> **Commission rounding conservation — implementation follow-up, 2026-11-25:** The one-minor-unit payer split remainder is a separate fifth destination, not an additional amount on top of the existing commission allocation. New commission allocations preserve the full commission header and record `rounding_surplus_minor`; the 50/20/20/10 components are calculated only on the post-remainder distributable amount. The conservation identity is project + referral tree + transaction referral + Association + rounding Budget Surplus = commission total. Migration 0274 enforces this and replay verification checks the immutable remainder. Historical rows with no rounding snapshot retain the prior split. CODED / NOT TESTED; automated tests remain paused and no migration has been applied.
