@@ -1,0 +1,42 @@
+name: DroidRunner manual verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: droidrunner-manual-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-on-android:
+    name: Verify on dedicated Android runner
+    runs-on: [self-hosted, linux, ARM64, android, arm64]
+    timeout-minutes: 45
+    steps:
+      - name: Checkout selected ref
+        uses: actions/checkout@v4
+      - name: Report runner environment
+        run: |
+          uname -a
+          getconf LONG_BIT
+          df -h .
+          free -h
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Report Bun runtime
+        run: bun --version
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Check UI contract
+        run: bun run check:ui
+      - name: Check SWENETR adaptation contract
+        run: bun run check:adapted
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Run automated tests
+        run: bun run test
