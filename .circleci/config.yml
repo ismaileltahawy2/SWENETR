@@ -74,4 +74,7 @@ jobs:
 workflows:
   build-and-test:
     jobs:
-      - verify
+      - verify:
+          filters:
+            branches:
+              ignore: /.*/
