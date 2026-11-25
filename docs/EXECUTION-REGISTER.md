@@ -8013,3 +8013,12 @@ Static inspection expanded the P0 impact map:
 - `src/lib/commerce/commission-allocation.ts` remains the 50/20/20/10 component calculator.
 
 This is a coupled migration/API/checkout/fulfillment change. A helper-only edit would leave database guards and immutable order snapshots inconsistent; a migration-only edit would leave runtime validation and UI inconsistent. **Next safe action:** finish the complete writer/reader/trigger inventory and produce a versioned migration plan before implementation. No code was changed in this pass. Tests remain paused and no runtime verification is claimed.
+
+
+## 2026-11-25 — Current commission payer policy implementation (in progress)
+
+- Replaced the active pricing helper's buyer-pays-all calculation with a 2.5% gross-sale commission split equally between buyer and seller; the one-minor-unit odd remainder is assigned deterministically to the buyer. Seller net is calculated as gross less the seller share.
+- Updated order creation, retry snapshot validation and checkout display to persist/show buyer and seller shares. New snapshot identifiers: `commission-policy-v5-ordinary-250bp-buyer-seller` and `commission-payer-v2-buyer-seller-half`.
+- Added forward migration `0270_shared_buyer_seller_commission_snapshot.sql` to replace active buyer-only insert, fulfillment and allocation guards while preserving immutable historical orders and prior migration history.
+- The component percentages are unchanged in arithmetic: 50% project, 20% vertical tree, 20% horizontal merchant route, 10% Association. Current work does not change referral eligibility, destination allocation or TAHAWY behavior.
+- **Status: implemented in source / NOT TESTED / NOT DEPLOYED.** Automated tests remain paused by owner instruction. Migration 0270 has not been applied to any database. No money was collected, paid, released or moved.
