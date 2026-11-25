@@ -85,3 +85,12 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - This action is available but has **not been invoked**. No currency import, approval, or database write was executed in this work session. The full current SIX list is therefore not yet active in the database.
 - Source refreshes that withdraw a currency or alter an already-approved definition still require a separate append-only retirement/supersession design; this action fails closed on changed metadata for an already-approved code rather than silently replacing it.
 - Tests for the import parser, owner authorization and UI contract were authored but not run. No lint, typecheck, build, migration, CI, cash posting, settlement, payout, merge or deployment was run.
+
+
+## 2026-11-25 implementation follow-up — precision-aware storefront and merchant views
+
+- Public product reads and merchant workspace product reads now return the persisted currency precision and definition-version reference alongside integer minor-unit prices.
+- The merchant price formatter now accepts the immutable precision supplied by the product/order record, supports 0–4 decimal places, and does not infer non-EGP precision from runtime `Intl` metadata.
+- Storefront product cards, order modal prices, buyer commission previews, merchant inventory and merchant order summaries now use the persisted precision. Commission arithmetic remains integer-minor-unit based and independent of display formatting.
+- This closes the earlier gap where a registry-approved foreign-currency product could be stored but its original price was hidden by the EGP-only formatter.
+- These are source changes only. No tests, lint, typecheck, build, CI, or runtime database action was executed. The bulk ISO import action remains uninvoked.
