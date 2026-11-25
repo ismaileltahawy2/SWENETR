@@ -269,11 +269,25 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
     expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot");
     expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot_sha256");
 
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('merchant-a','Merchant A','merchant-a@example.test','hash','salt','merchant')").run();
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES ('product-a','merchant-a','Product',1000,1)").run();
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status)
+      VALUES ('stockout-order','product-a','merchant-a','Customer','0000000000','Fixture',1,1000,1000,1000,'EGP','accepted')`).run();
+
     expect(() => db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,horizontal_referral_rule_version)
-       VALUES ('missing-snapshot','missing-order','missing-snapshot-key','EGP',100,10,5,4,1,
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,
+         referral_distribution_policy_version,horizontal_referral_rule_version)
+       VALUES ('missing-snapshot','stockout-order','missing-snapshot-key','EGP',1000,25,
+         'commission-rate-v2-250bp',13,10,2,5,5,'commission-split-v2-50-20-20-10',
+         'referral-channel-v2-full-share-to-sole-verified-path',
+         'registration-tree-v1-child-double-parent',
+         'referral-distribution-v1-customer-tree-channel-fallback',
          'horizontal-referral-eligibility-v1')`,
     ).run()).toThrow(/new commission allocation requires a versioned horizontal eligibility snapshot/);
 
