@@ -35,6 +35,15 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
       return { ok: false as const, message: "إعداد خطة إحالة V3 متاح لصاحب المشروع فقط." };
     }
     const db = requireDb();
+    const pendingVaults = await db.prepare(
+      "SELECT id FROM commission_pending_vault WHERE order_id=? LIMIT 2",
+    ).bind(data.orderId).all<{id:string}>();
+    if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+      return { ok:false as const, reason:"commission_vault_ambiguous" as const };
+    }
+    if (pendingVaults.results.length === 1) {
+      return { ok:false as const, reason:"commission_vault_promotion_not_implemented" as const };
+    }
     const rows = await db.prepare(
       "SELECT a.id AS allocation_id,o.status AS order_status FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN commission_referral_v3_policy_enrollments e ON e.order_id=o.id AND e.allocation_id=a.id WHERE o.id=? LIMIT 2"
     ).bind(data.orderId).all<{ allocation_id:string; order_status:string }>();
