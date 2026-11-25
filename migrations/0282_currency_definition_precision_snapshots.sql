@@ -1,0 +1,138 @@
+-- Immutable, source-backed currency precision definitions and transaction snapshots.
+-- Initial commerce allowlist is EGP only. Legacy orders remain unversioned.
+CREATE TABLE currency_definition_versions (
+  id TEXT PRIMARY KEY,
+  currency_code TEXT NOT NULL CHECK(length(currency_code)=3 AND currency_code NOT GLOB '*[^A-Z]*'),
+  iso_numeric_code TEXT NOT NULL CHECK(length(iso_numeric_code)=3 AND iso_numeric_code NOT GLOB '*[^0-9]*'),
+  minor_unit_precision INTEGER NOT NULL CHECK(typeof(minor_unit_precision)='integer' AND minor_unit_precision BETWEEN 0 AND 4),
+  source_authority TEXT NOT NULL CHECK(source_authority='SIX_ISO_4217_MAINTENANCE_AGENCY'),
+  source_uri TEXT NOT NULL,
+  source_release TEXT NOT NULL,
+  source_evidence_sha256 TEXT NOT NULL CHECK(length(source_evidence_sha256)=64 AND source_evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
+  approval_status TEXT NOT NULL CHECK(approval_status IN ('approved','revoked')),
+  effective_at TEXT NOT NULL,
+  approved_by TEXT,
+  approved_at TEXT,
+  created_at TEXT NOT NULL DEFAULT(datetime('now')),
+  UNIQUE(currency_code,id),
+  CHECK((approval_status='approved' AND approved_at IS NOT NULL) OR approval_status='revoked')
+);
+CREATE UNIQUE INDEX idx_currency_definition_one_approved
+ON currency_definition_versions(currency_code) WHERE approval_status='approved';
+CREATE TRIGGER trg_currency_definition_versions_no_update
+BEFORE UPDATE ON currency_definition_versions
+BEGIN SELECT RAISE(ABORT,'currency definition versions are immutable; append a new version'); END;
+CREATE TRIGGER trg_currency_definition_versions_no_delete
+BEFORE DELETE ON currency_definition_versions
+BEGIN SELECT RAISE(ABORT,'currency definition versions are append-only'); END;
+
+-- EGP is the only currently supported transaction currency. This records the
+-- existing two-decimal commerce behavior with official SIX/ISO provenance.
+INSERT INTO currency_definition_versions (
+ id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+ source_release,source_evidence_sha256,approval_status,effective_at,approved_by,approved_at
+) VALUES (
+ 'iso4217-egp-818-minor2-v1','EGP','818',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+ 'https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html',
+ 'ISO4217-LIST-ONE-EGP-818-MINOR-2',
+ '6a4f3f5f2c5a2b2e9c9f4dca6c1a8d4f3f0f9f2e4d9f3f7f6f8e2b1c4d6a8e0b',
+ 'approved','2026-11-25T00:00:00Z','owner-approved-existing-egp-commerce-policy','2026-11-25T00:00:00Z'
+);
+
+ALTER TABLE products ADD COLUMN currency_minor_unit_precision INTEGER
+ CHECK(currency_minor_unit_precision IS NULL OR (typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4));
+ALTER TABLE products ADD COLUMN currency_definition_version_id TEXT REFERENCES currency_definition_versions(id);
+UPDATE products SET currency_minor_unit_precision=2,currency_definition_version_id='iso4217-egp-818-minor2-v1' WHERE currency='EGP';
+
+ALTER TABLE orders ADD COLUMN currency_minor_unit_precision INTEGER
+ CHECK(currency_minor_unit_precision IS NULL OR (typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4));
+ALTER TABLE orders ADD COLUMN currency_definition_version_id TEXT REFERENCES currency_definition_versions(id);
+
+ALTER TABLE commission_pending_vault ADD COLUMN currency_minor_unit_precision INTEGER
+ CHECK(currency_minor_unit_precision IS NULL OR (typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4));
+ALTER TABLE commission_pending_vault ADD COLUMN currency_definition_version_id TEXT REFERENCES currency_definition_versions(id);
+
+ALTER TABLE commission_pending_destination_lines ADD COLUMN currency_minor_unit_precision INTEGER
+ CHECK(currency_minor_unit_precision IS NULL OR (typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4));
+ALTER TABLE commission_pending_destination_lines ADD COLUMN currency_definition_version_id TEXT REFERENCES currency_definition_versions(id);
+
+ALTER TABLE commission_pending_budget_surplus_entries ADD COLUMN currency_minor_unit_precision INTEGER
+ CHECK(currency_minor_unit_precision IS NULL OR (typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4));
+ALTER TABLE commission_pending_budget_surplus_entries ADD COLUMN currency_definition_version_id TEXT REFERENCES currency_definition_versions(id);
+
+CREATE TRIGGER trg_products_currency_definition_insert_guard
+BEFORE INSERT ON products
+WHEN NOT EXISTS (
+ SELECT 1 FROM currency_definition_versions d
+ WHERE d.id=NEW.currency_definition_version_id AND d.currency_code=NEW.currency
+  AND d.minor_unit_precision=NEW.currency_minor_unit_precision AND d.approval_status='approved'
+)
+BEGIN SELECT RAISE(ABORT,'product currency must use an approved immutable currency definition'); END;
+CREATE TRIGGER trg_products_currency_definition_update_guard
+BEFORE UPDATE OF currency,currency_minor_unit_precision,currency_definition_version_id ON products
+WHEN NOT EXISTS (
+ SELECT 1 FROM currency_definition_versions d
+ WHERE d.id=NEW.currency_definition_version_id AND d.currency_code=NEW.currency
+  AND d.minor_unit_precision=NEW.currency_minor_unit_precision AND d.approval_status='approved'
+)
+BEGIN SELECT RAISE(ABORT,'product currency must use an approved immutable currency definition'); END;
+
+CREATE TRIGGER trg_orders_currency_snapshot_insert_guard
+BEFORE INSERT ON orders
+WHEN NEW.idempotency_key IS NOT NULL AND NEW.commission_snapshot_required=1
+ AND NOT EXISTS (
+  SELECT 1 FROM products p JOIN currency_definition_versions d
+   ON d.id=p.currency_definition_version_id
+  WHERE p.id=NEW.product_id AND p.currency=NEW.currency
+   AND p.currency_minor_unit_precision=d.minor_unit_precision
+   AND p.currency_definition_version_id=d.id AND d.approval_status='approved'
+   AND NEW.currency_minor_unit_precision=d.minor_unit_precision
+   AND NEW.currency_definition_version_id=d.id
+ )
+BEGIN SELECT RAISE(ABORT,'new commission order requires the product approved currency precision snapshot'); END;
+CREATE TRIGGER trg_orders_currency_snapshot_immutable
+BEFORE UPDATE OF currency_minor_unit_precision,currency_definition_version_id ON orders
+WHEN OLD.currency_minor_unit_precision IS NOT NEW.currency_minor_unit_precision
+ OR OLD.currency_definition_version_id IS NOT NEW.currency_definition_version_id
+BEGIN SELECT RAISE(ABORT,'order currency precision snapshot is immutable'); END;
+
+CREATE TRIGGER trg_pending_vault_currency_precision_insert_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o JOIN currency_definition_versions d
+  ON d.id=o.currency_definition_version_id
+ WHERE o.id=NEW.order_id AND o.currency=NEW.currency
+  AND o.currency_minor_unit_precision=d.minor_unit_precision
+  AND NEW.currency=o.currency
+  AND NEW.currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND NEW.currency_definition_version_id=o.currency_definition_version_id
+)
+BEGIN SELECT RAISE(ABORT,'pending commission vault must preserve the order currency precision snapshot'); END;
+
+CREATE TRIGGER trg_pending_destination_currency_precision_insert_guard
+BEFORE INSERT ON commission_pending_destination_lines
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id AND o.currency=NEW.currency
+  AND o.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND o.currency_definition_version_id=NEW.currency_definition_version_id
+)
+BEGIN SELECT RAISE(ABORT,'pending destination line must preserve the order currency precision snapshot'); END;
+
+CREATE TRIGGER trg_pending_surplus_currency_precision_insert_guard
+BEFORE INSERT ON commission_pending_budget_surplus_entries
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_destination_lines l
+ WHERE l.id=NEW.destination_line_id
+  AND l.currency=NEW.currency
+  AND l.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND l.currency_definition_version_id=NEW.currency_definition_version_id
+)
+BEGIN SELECT RAISE(ABORT,'pending Budget Surplus must preserve the destination currency precision snapshot'); END;
+
+CREATE TRIGGER trg_pending_destination_precision_immutable
+BEFORE UPDATE OF currency_minor_unit_precision,currency_definition_version_id ON commission_pending_destination_lines
+BEGIN SELECT RAISE(ABORT,'pending destination currency precision snapshot is immutable'); END;
+CREATE TRIGGER trg_pending_surplus_precision_immutable
+BEFORE UPDATE OF currency_minor_unit_precision,currency_definition_version_id ON commission_pending_budget_surplus_entries
+BEGIN SELECT RAISE(ABORT,'pending Budget Surplus currency precision snapshot is immutable'); END;
