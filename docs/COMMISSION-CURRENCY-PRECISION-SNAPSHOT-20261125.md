@@ -62,3 +62,14 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - This approval covers official currency entries and their source-published numeric codes and minor-unit precision. It does not cover fund codes, precious-metal codes, testing/no-currency codes, arbitrary three-letter values, or guessed metadata.
 - Implementation follow-up: import and classify the complete current SIX List One dataset; append immutable source-versioned definitions; activate eligible currency entries under this blanket owner authorization; generalize product-price entry, validation, order snapshots, commission vault, destination and pending Budget Surplus paths to each currency's precision.
 - Current source implementation still seeds EGP only. The blanket authorization is recorded as a decision, not misrepresented as completed multi-currency support. Tests and CI remain paused; no test execution, cash posting, collection, payout, settlement, merge or deployment is authorized.
+
+
+## 2026-11-25 implementation follow-up — multi-currency product entry
+
+- Added `scripts/sync-iso4217-currency-list-one.mjs` to download the official SIX List One XML, verify its ISO 4217 root/publication date and minimum completeness, reject malformed/conflicting metadata, preserve three-digit numeric codes as strings, and produce a source-hashed normalized JSON snapshot for review.
+- The importer excludes fund entries, precious-metal codes, bond-market units, testing code XTS, no-currency code XXX, and entries without a numeric 0–4 minor-unit precision. It does not use runtime `Intl` metadata as the source of truth. The generated snapshot is not yet imported or activated in the database.
+- Product creation now accepts a currency code, resolves its approved definition on the server, and converts the entered major-unit price using that definition's precision. It no longer hardcodes two decimal places in the product API.
+- Added an approved-currency read endpoint and a merchant dashboard currency selector populated only from that endpoint. The selector will remain empty for currencies not yet imported and approved in the registry.
+- Added authored tests for the SIX XML normalizer and product-currency registry contract. Tests were not run per the owner's pause instruction.
+- **Remaining activation gap:** migration 0282 still seeds only EGP in pending-owner-approval state. The official List One snapshot has not yet been downloaded into the repository or transformed into a reviewed database seed. Therefore the product UI/backend are registry-generic, but no additional transaction currency is enabled by this code change.
+- **Not verified:** no tests, lint, typecheck, build, migration execution, CI run, or live database operation was performed. No financial posting, settlement, payout, merge, or deployment was performed.
