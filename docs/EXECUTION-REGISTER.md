@@ -8022,3 +8022,10 @@ This is a coupled migration/API/checkout/fulfillment change. A helper-only edit 
 - Added forward migration `0270_shared_buyer_seller_commission_snapshot.sql` to replace active buyer-only insert, fulfillment and allocation guards while preserving immutable historical orders and prior migration history.
 - The component percentages are unchanged in arithmetic: 50% project, 20% vertical tree, 20% horizontal merchant route, 10% Association. Current work does not change referral eligibility, destination allocation or TAHAWY behavior.
 - **Status: implemented in source / NOT TESTED / NOT DEPLOYED.** Automated tests remain paused by owner instruction. Migration 0270 has not been applied to any database. No money was collected, paid, released or moved.
+
+
+### CI pause enforcement — 2026-11-25
+
+- The branch workflow still had a push trigger during the first policy implementation commits, so GitHub automatically launched six push-triggered runs (latest IDs: 45630749739, 45630777667, 45630804358, 45630871731, 45630948528, 45631016538); all returned failure. These were unintended automatic runs, not owner-authorized comprehensive verification. Their failure causes are not being treated as validated defects in this policy change.
+- Updated `.github/workflows/verify.yml` to retain only `workflow_dispatch`; push and pull-request triggers are removed. No new runs appeared after the change. Manual execution remains disabled in practice until the owner explicitly asks to run verification.
+- Current branch head: `6d2f29ba55fda5f0891f10bfb4eee8713a757383`. Source changes and migration 0270 are committed but **not tested, not applied to a database, and not deployed**.
