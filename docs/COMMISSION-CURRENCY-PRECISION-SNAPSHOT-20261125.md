@@ -141,3 +141,18 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Removed implicit EGP currency defaults from both storefront and merchant dashboard money helpers. Every call site must now name the currency explicitly; financial product/order call sites also supply their saved precision.
 - Scenario-only calculations explicitly pass EGP and precision 2 rather than inheriting a default.
 - Added authored static assertions for explicit currency arguments. Tests remain unexecuted.
+
+
+## 2026-11-25 implementation follow-up — immutable version lifecycle
+
+- Added migration `0284_currency_registry_current_version_and_lifecycle.sql`. Currency definition rows remain append-only and immutable; a separate current-registry projection identifies the one active version for each ISO currency code.
+- Added an append-only lifecycle event ledger for activation, supersession and withdrawal. Every current-pointer insert/update is rejected unless its matching immutable lifecycle event already exists in the same transaction batch.
+- The prior unique-approved-per-currency index is removed. Multiple historical versions may remain approved and immutable; only the current pointer is eligible for new product entry and new orders.
+- Bulk import now creates deterministic source-release versions, appends activation/supersession/withdrawal events, updates the active pointer, and verifies the exact active version ID, numeric code and minor-unit precision against the SIX source.
+- If a currency disappears from the current official list, it is marked withdrawn in the current projection without changing any old definition or order. New orders using it are blocked.
+- If an official currency precision changes, existing product prices are not reinterpreted. Products whose stored precision no longer matches the active definition retain their old snapshot, are excluded from the public storefront, and are counted in the owner center for manual repricing/review. Products with unchanged precision can safely advance to the new metadata version.
+- Historical order snapshots are never rewritten by supersession or withdrawal. Existing order amounts retain the precision/version captured at placement.
+- Owner status now distinguishes unresolved pending definitions, withdrawn currencies and active products needing currency review.
+- Added migration lifecycle tests for supersession, withdrawal, immutable historical orders and blocking new orders against stale product snapshots. Tests are authored only and remain unexecuted.
+- Required migration order on the PR branch: 0282 currency precision snapshots, 0283 all-order snapshot guard, then 0284 current-registry lifecycle. None has been applied to a live database.
+- The SIX import action remains uninvoked. No currency is claimed activated on a live database.
