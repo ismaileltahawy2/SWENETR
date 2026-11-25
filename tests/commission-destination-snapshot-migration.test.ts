@@ -93,7 +93,7 @@ test("pending destination writer rejects line totals that do not independently c
   const malformed = { ...plan, lines: plan.lines.slice(1) };
   const db = { prepare() { throw new Error("database must not be touched for a malformed plan"); } };
   expect(() => buildPendingDestinationLedgerStatements({
-    db: db as never, vaultId: "invalid-vault", orderId: "invalid-order", currency: "EGP",
+    db: db as never, vaultId: "invalid-vault", orderId: "invalid-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
     plan: malformed, planSha256: "a".repeat(64), evidenceSha256: "b".repeat(64),
   })).toThrow(/lines do not sum to the immutable commission total/);
 });
@@ -102,7 +102,7 @@ test("pending destination writer rejects a plan from a different destination-pol
   const plan = { ...makePlan(), policyVersion: "unapproved-policy-version" } as never;
   const db = { prepare() { throw new Error("database must not be touched for an unapproved policy"); } };
   expect(() => buildPendingDestinationLedgerStatements({
-    db: db as never, vaultId: "invalid-policy-vault", orderId: "invalid-policy-order", currency: "EGP",
+    db: db as never, vaultId: "invalid-policy-vault", orderId: "invalid-policy-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
     plan, planSha256: "c".repeat(64), evidenceSha256: "d".repeat(64),
   })).toThrow(/envelope is malformed or not conserved/);
 });
@@ -172,7 +172,7 @@ test("migration 0281 commits every normalized destination line and separate pend
           return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
         },
       },
-      vaultId: "ledger-vault", orderId: "ledger-order", currency: "EGP",
+      vaultId: "ledger-vault", orderId: "ledger-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
     for (const statement of statements) statement.run();
@@ -309,7 +309,7 @@ test("migration 0281 keeps pending Budget Surplus append-only and separate from 
           return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
         },
       },
-      vaultId: "immutable-surplus-vault", orderId: "immutable-surplus-order", currency: "EGP",
+      vaultId: "immutable-surplus-vault", orderId: "immutable-surplus-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
     for (const statement of statements) statement.run();
@@ -342,7 +342,7 @@ test("migration 0281 rejects pending-surplus rows that do not exactly reconcile 
           return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
         },
       },
-      vaultId: "reconcile-surplus-vault", orderId: "reconcile-surplus-order", currency: "EGP",
+      vaultId: "reconcile-surplus-vault", orderId: "reconcile-surplus-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
     for (const statement of statements) statement.run();
@@ -382,7 +382,7 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
           return { bind(...values: unknown[]) { return { run: () => captured.push({ sql, values }) }; } };
         },
       },
-      vaultId: "missing-surplus-mirror-vault", orderId: "missing-surplus-mirror-order", currency: "EGP",
+      vaultId: "missing-surplus-mirror-vault", orderId: "missing-surplus-mirror-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     });
 
@@ -454,7 +454,7 @@ test("migration 0281 records equal-split minor-unit remainders as separate Budge
         },
       },
       vaultId: "fractional-remainder-vault", orderId: "fractional-remainder-order",
-      currency: "EGP", plan, planSha256, evidenceSha256,
+      currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1", plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
     for (const statement of statements) statement.run();
 
