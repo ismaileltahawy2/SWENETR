@@ -8,14 +8,14 @@ CREATE TABLE currency_definition_versions (
   source_authority TEXT NOT NULL CHECK(source_authority='SIX_ISO_4217_MAINTENANCE_AGENCY'),
   source_uri TEXT NOT NULL,
   source_release TEXT NOT NULL,
-  source_evidence_sha256 TEXT NOT NULL CHECK(length(source_evidence_sha256)=64 AND source_evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
-  approval_status TEXT NOT NULL CHECK(approval_status IN ('approved','revoked')),
+  source_evidence_reference TEXT NOT NULL,
+  approval_status TEXT NOT NULL CHECK(approval_status IN ('source_verified_pending_owner_approval','approved','revoked')),
   effective_at TEXT NOT NULL,
   approved_by TEXT,
   approved_at TEXT,
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   UNIQUE(currency_code,id),
-  CHECK((approval_status='approved' AND approved_at IS NOT NULL) OR approval_status='revoked')
+  CHECK((approval_status='approved' AND approved_at IS NOT NULL AND approved_by IS NOT NULL) OR (approval_status='source_verified_pending_owner_approval' AND approved_at IS NULL AND approved_by IS NULL) OR approval_status='revoked')
 );
 CREATE UNIQUE INDEX idx_currency_definition_one_approved
 ON currency_definition_versions(currency_code) WHERE approval_status='approved';
@@ -30,13 +30,13 @@ BEGIN SELECT RAISE(ABORT,'currency definition versions are append-only'); END;
 -- existing two-decimal commerce behavior with official SIX/ISO provenance.
 INSERT INTO currency_definition_versions (
  id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
- source_release,source_evidence_sha256,approval_status,effective_at,approved_by,approved_at
+ source_release,source_evidence_reference,approval_status,effective_at,approved_by,approved_at
 ) VALUES (
  'iso4217-egp-818-minor2-v1','EGP','818',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
  'https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html',
  'ISO4217-LIST-ONE-EGP-818-MINOR-2',
- '6a4f3f5f2c5a2b2e9c9f4dca6c1a8d4f3f0f9f2e4d9f3f7f6f8e2b1c4d6a8e0b',
- 'approved','2026-11-25T00:00:00Z','owner-approved-existing-egp-commerce-policy','2026-11-25T00:00:00Z'
+ 'SIX official ISO 4217 List One and Amendment 70: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html ; https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl_currency_iso_amendment_70.pdf',
+ 'source_verified_pending_owner_approval','2026-11-25T00:00:00Z',NULL,NULL
 );
 
 ALTER TABLE products ADD COLUMN currency_minor_unit_precision INTEGER
