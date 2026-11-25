@@ -1588,3 +1588,10 @@ Tightened migration 0285 so V4 reward recipients and vertical depth must match t
 - Added a source-contract test that locks the current fail-closed boundary: the V4 writer is not called by live fulfillment, accepted-preflight ancestry is not silently relabeled as fulfilled-order evidence, and guest customer identity is not fabricated.
 - Refined the remaining horizontal evidence requirements: canonical path JSON alone is insufficient without exact hop/predecessor IDs, allocation-bound fulfilled-vault evidence, fulfilled-event identity/count, and per-hop eligibility evidence IDs in the immutable payload.
 - Tests remain unexecuted under the owner pause. No live integration, migration application, or financial movement occurred.
+
+
+## 2026-11-26 — Immutable V3 route-preflight capture
+
+- The closed-gate pending-vault path now captures the read-only V3 horizontal route preflight for authenticated-customer orders and stores the complete result in `fulfillmentEvidence.referralV3RoutePreflight`.
+- The optional capture includes ordered route-hop identities/predecessors and accepted-order route/event provenance. A failed capture remains null and does not fabricate evidence or change the current fulfillment decision.
+- This does not prove the subsequent fulfilled-vault evidence/event, does not authorize V4 plan creation, and does not alter guest-order handling. V4 remains unwired; tests remain unexecuted.
