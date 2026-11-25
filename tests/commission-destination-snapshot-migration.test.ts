@@ -69,7 +69,13 @@ function makeSurplusPlan() {
   });
 }
 
-function insertApprovedVault(db: Database, orderId: string, vaultId: string, plan: ReturnType<typeof makeSurplusPlan>) {
+function insertApprovedVault(
+  db: Database,
+  orderId: string,
+  vaultId: string,
+  plan: ReturnType<typeof makeSurplusPlan>,
+  fulfillmentGuardEventId: string,
+) {
   const planSha256 = hash(JSON.stringify(plan));
   const evidenceSha256 = "d".repeat(64);
   const payload = JSON.stringify({
@@ -87,9 +93,10 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
       plan, planSha256, evidenceSha256,
     },
   });
-  db.query("INSERT INTO commission_pending_vault (id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status) VALUES (?,?,?,?,?,?,?)")
-    .run(vaultId,orderId,1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
-  return { planSha256, evidenceSha256 };
+  const payloadSha256 = hash(payload);
+  db.query("INSERT INTO commission_pending_vault (id,order_id,merchant_id,commission_total_minor,payload_json,payload_sha256,state,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status) VALUES (?,?,?,?,?,?,'policy_review',?,?,?,?)")
+    .run(vaultId,orderId,"seller",1000,payload,payloadSha256,fulfillmentGuardEventId,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
+  return { planSha256, evidenceSha256, payloadSha256 };
 }
 
 test("migration 0280 preserves pre-migration vault rows without inventing a destination version", () => {
@@ -150,7 +157,7 @@ test("migration 0281 commits every normalized destination line and separate pend
     db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
       .run("ledger-order","seller","customer","ledger-order-key",COMMISSION_DESTINATION_POLICY_V2);
     const plan = makeSurplusPlan();
-    const { planSha256, evidenceSha256 } = insertApprovedVault(db,"ledger-order","ledger-vault",plan);
+    const { planSha256, evidenceSha256, payloadSha256 } = insertApprovedVault(db,"ledger-order","ledger-vault",plan,"ledger-held-event");
     const statements = buildPendingDestinationLedgerStatements({
       db: {
         prepare(sql: string) {
@@ -161,7 +168,8 @@ test("migration 0281 commits every normalized destination line and separate pend
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
     for (const statement of statements) statement.run();
-    db.query("INSERT INTO order_events (id,order_id,event_type) VALUES ('ledger-held-event','ledger-order','commission_vault_held')").run();
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("ledger-held-event","ledger-order","commission_vault_held","vault:ledger-vault:"+payloadSha256,"seller");
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_destination_lines WHERE vault_id='ledger-vault'").get())
       .toEqual({ count: plan.lines.length });
     expect(db.query("SELECT COUNT(*) AS count, SUM(amount_minor) AS amount FROM commission_pending_budget_surplus_entries WHERE vault_id='ledger-vault'").get())
@@ -177,9 +185,10 @@ test("migration 0281 blocks the vault-held event until every destination and pen
   try {
     db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
       .run("incomplete-order","seller","customer","incomplete-order-key",COMMISSION_DESTINATION_POLICY_V2);
-    insertApprovedVault(db,"incomplete-order","incomplete-vault",makeSurplusPlan());
-    expect(() => db.query("INSERT INTO order_events (id,order_id,event_type) VALUES ('incomplete-held-event','incomplete-order','commission_vault_held')").run())
-      .toThrow(/complete committed destination plan/);
+    const { payloadSha256 } = insertApprovedVault(db,"incomplete-order","incomplete-vault",makeSurplusPlan(),"incomplete-held-event");
+    expect(() => db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+        .run("incomplete-held-event","incomplete-order","commission_vault_held","vault:incomplete-vault:"+payloadSha256,"seller"))
+      .toThrow(/exact fulfilled vault guard and committed destination plan/);
   } finally {
     db.close();
   }
