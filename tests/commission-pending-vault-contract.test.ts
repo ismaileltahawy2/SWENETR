@@ -6,6 +6,7 @@ const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", impo
 const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
 const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
 const pendingDestinationMigration = readFileSync(new URL("../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql", import.meta.url), "utf8");
+const currencyPrecisionMigration = readFileSync(new URL("../migrations/0282_currency_definition_precision_snapshots.sql", import.meta.url), "utf8");
 const pendingDestinationWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-destination-ledger-writer.ts", import.meta.url), "utf8");
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
@@ -101,4 +102,24 @@ test("vault writers require accepted order identity and verify terminal no-posti
   expect(terminalGuard).toContain("event_type,note,actor_user_id");
   expect(terminalGuard).toContain("CASE WHEN EXISTS (");
   expect(terminalGuard).toContain("THEN ? ELSE NULL END");
+});
+
+
+test("currency precision snapshots are source-backed, owner-approved, and propagated through pending commission ledgers", () => {
+  expect(currencyPrecisionMigration).toContain("SIX_ISO_4217_MAINTENANCE_AGENCY");
+  expect(currencyPrecisionMigration).toContain("'EGP','818',2");
+  expect(currencyPrecisionMigration).toContain("source_verified_pending_owner_approval");
+  expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_pending_vault_currency_precision_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_pending_destination_currency_precision_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_pending_surplus_currency_precision_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_immutable");
+  expect(vaultWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
+  expect(vaultWriter).toContain("currencyMinorUnitPrecision");
+  expect(pendingDestinationWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
+  expect(placement).toContain("currency_minor_unit_precision");
+  expect(placement).toContain("currency_definition_version_id");
+  expect(fulfillment).toContain("currencyMinorUnitPrecision");
+  expect(fulfillment).toContain("currencyDefinitionVersionId");
+  expect(fulfillment).toContain("لقطة دقة عملة موثقة");
 });
