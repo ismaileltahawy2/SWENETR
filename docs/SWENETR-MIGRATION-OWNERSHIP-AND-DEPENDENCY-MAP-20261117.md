@@ -320,3 +320,10 @@ Candidate forward migration 0281 should add a parallel V4 lineage:
 `tests/referral-v4-pending-persistence-migration-contract.test.ts` was authored as a source-contract suite but has not been run. The migration has not been applied to D1.
 
 **TAHAWY is not part of 0285.** The current pending-vault fulfillment payload does not preserve immutable TAHAWY vertical/horizontal source pools. A later migration must first bind those source pools to an immutable vault snapshot and keep them in a separate TAHAWY unit domain; do not infer them from currency amounts.
+
+
+## Migration 0285 follow-up — V4 statement builder and evidence-envelope dependency
+
+`src/lib/commerce/commission-pending-referral-v4-writer.ts` builds deterministic currency-minor V4 plan/line/pending-surplus/commit D1 statements without executing them. Source-contract tests exist but remain unexecuted.
+
+The writer is not integrated into fulfillment. The current vault payload lacks the complete canonical V3 horizontal fulfilled-order route and event facts, and guest orders are not representable in the current V3 evidence input (which requires a customer principal). The next migration/runtime step must extend the immutable vault evidence envelope and define safe guest absence semantics before writer integration. Do not reconstruct the missing evidence from mutable route tables.
