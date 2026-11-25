@@ -1,3 +1,11 @@
+## 2026-11-25 — Complete owner currency registry controls
+
+- Replaced the EGP-only owner status endpoint with a protected summary of all approved ISO currencies, numeric codes, precision values, source releases, and pending/revoked counts.
+- Removed the single-currency owner approval API. The bulk SIX List One import is the only owner-facing currency approval path.
+- Updated the owner center to display the full approved currency registry rather than an EGP-only status.
+- Added authored static contract assertions. Tests were not run.
+- No import action or live database migration was executed; the registry is not claimed populated or active beyond existing approvals.
+
 ## 2026-11-25 — All-order currency snapshot guard and SIX parser correction
 
 - Fixed over-escaped XML regular expressions in the owner bulk-import action so the SIX publication header, currency rows, numeric codes and tag attributes are parsed correctly.
