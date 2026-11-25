@@ -68,3 +68,13 @@ test("currency registry lifecycle never reinterprets stale product or order snap
   expect(migration).toContain("currency registry pointer changes require matching immutable lifecycle evidence");
   expect(migration).toContain("currency registry pointers must be withdrawn, not deleted");
 });
+
+
+test("merchant inventory flags stale currency versions and excludes them from reroute choices", () => {
+  const merchantApi = readFileSync(join(import.meta.dir, "../src/lib/api/merchant-dashboard.functions.ts"), "utf8");
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  expect(merchantApi).toContain("currency_definition_is_current");
+  expect(merchantApi).toContain("LEFT JOIN currency_definition_registry_current c");
+  expect(dashboard).toContain("المنتج مخفي عن المشترين حتى مراجعة السعر");
+  expect(dashboard).toContain("product.currency_definition_is_current !== 0");
+});
