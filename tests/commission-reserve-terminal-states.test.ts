@@ -72,13 +72,13 @@ function createEligibleAssociationRewardDatabase() {
     insertSharedSnapshotOrder(saleOrderId, "association-eligible-product", "association-eligible-merchant", `Customer ${index}`, "pending");
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(saleOrderId);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 50, "commission-rate-v2-250bp", 25, 10, 5, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 50, "commission-rate-v2-250bp", 25, 20, 5, 10, 10, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
   }
   db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
   // Fulfillment is guarded by the ledger invariant, so seed its allocation first.
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 50, "commission-rate-v2-250bp", 25, 10, 5, 5, 5, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 50, "commission-rate-v2-250bp", 25, 20, 5, 10, 10, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
 
   return db;
