@@ -1,5 +1,16 @@
 # SWENETR Commission Policy — Owner Approved
 
+## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
+
+For every equal-share allocation of an integer minor-unit pool, divide by the count of distinct, verified eligible beneficiaries using floor division. Every eligible beneficiary receives the same whole-minor-unit amount. No remainder unit may be assigned to a selected beneficiary, the first/sorted beneficiary, an executor, or any arbitrary priority recipient.
+
+The complete remainder is recorded immediately as a separate Budget Surplus line, with its own source component, transaction currency and precision, amount, `fractional_remainder` reason, policy/calculation version, order and source-allocation reference, evidence reference, idempotency key, and reconciliation linkage. Do not combine it with the project's 50% share, another destination component, a user wallet, or TAHAWY. Apply this rule consistently to Association equal shares, horizontal merchant equal shares, and the equal split between the two vertical sides. The vertical ancestry distribution within each side remains weighted by the approved root-to-leaf 1:2:4:8... rule; it is not converted into an equal-share distribution.
+
+Budget Surplus and its detailed balances/entries are exclusively under the project owner/developer's control through the private owner interface. Enforce owner authorization server-side for every read, export, adjustment, and any future disposition; ordinary administrators, merchants, customers, beneficiaries, and AI agents receive no access. Preserve append-only audit evidence and never let an owner control bypass ledger conservation or immutable history.
+
+**Implementation boundary:** migration 0281 currently persists append-only pending destination lines and pending Budget Surplus entitlement entries. These are not collected cash, spendable funds, or proof of an operational owner-only cash ledger. The owner-only read/control surface and atomic successor cash-ledger posting/reconciliation path remain incomplete. Keep promotion, payout, spending, reserve release, production writes, and deployment disabled until those paths and their authorization, replay, concurrency, reversal, and reconciliation tests are implemented and accepted.
+
+
 ## Current owner amendment — payer split and destination allocation (2026-11-24)
 
 The ordinary-sale rate remains 250 basis points of gross sale value. For new v5 orders, payer responsibility is split equally: buyer 125bp and seller 125bp. Merchant gross remains unchanged; buyer payable snapshot is gross plus buyer share, and seller net is gross minus seller share. Neither party bears the other's share. Historical v4 buyer-paid-full-fee snapshots remain immutable.
