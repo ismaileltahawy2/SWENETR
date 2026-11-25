@@ -1626,3 +1626,10 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Corrected the V4 evidence adapter to preserve `stockout_route_order_intents.accepted_order_preflight` as the emitted provenance for a verified-absent horizontal route. The adapter still rejects any unexpected journey, intent, route, snapshot, hop, or recipient material.
 - Added an explicit source-contract assertion that pins the emitted absent-route provenance to the same source accepted by the V3 evidence validator.
 - Tests remain unexecuted under the owner-directed pause; no migration was applied and no financial action occurred.
+
+
+## 2026-11-26 — V4 route-preflight consistency gate
+
+- Added a fail-closed consistency gate before V4 evidence creation: a persisted route intent must match the accepted-order preflight's exact intent, journey, terminal hop, path JSON/digest, and final route ID; absence is accepted only when the preflight independently proves no intent, journey, path, hops, or recipients.
+- An unverified or mismatched route preflight can no longer be persisted into a fulfilled V4 vault that would inevitably fail replay verification. The order remains unfulfilled for review; no absence is inferred and no financial rows are created.
+- Added static source-contract assertions. Tests remain unexecuted under the owner-directed pause.
