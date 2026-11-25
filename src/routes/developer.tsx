@@ -4,7 +4,7 @@ import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionReques
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
-import { approveCurrencyDefinition, getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies } from "@/lib/api/product.functions";
+import { getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies } from "@/lib/api/product.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -89,10 +89,6 @@ function DeveloperBudgetSurplusPage() {
   const [tahawyApprovalNeedsRefresh, setTahawyApprovalNeedsRefresh] = useState<Record<string,boolean>>({});
   const [tahawyApprovalBusy, setTahawyApprovalBusy] = useState<string | null>(null);
   const [tahawyApprovalFeedback, setTahawyApprovalFeedback] = useState<string | null>(null);
-  const [currencyApprovalReason, setCurrencyApprovalReason] = useState("");
-  const [currencyApprovalConfirmation, setCurrencyApprovalConfirmation] = useState("");
-  const [currencyApprovalBusy, setCurrencyApprovalBusy] = useState(false);
-  const [currencyApprovalFeedback, setCurrencyApprovalFeedback] = useState<string | null>(null);
   const [currencyDefinitionStatus, setCurrencyDefinitionStatus] = useState<Awaited<ReturnType<typeof getOwnerCurrencyDefinitionStatus>> | null>(null);
   const [currencyBulkReason, setCurrencyBulkReason] = useState("");
   const [currencyBulkConfirmation, setCurrencyBulkConfirmation] = useState("");
@@ -413,32 +409,6 @@ function DeveloperBudgetSurplusPage() {
     }
   }
 
-  async function approveEgpCurrencyDefinition() {
-    const reason = currencyApprovalReason.trim();
-    if (reason.length < 10 || currencyApprovalConfirmation.trim() !== "اعتماد تعريف دقة العملة" || currencyApprovalBusy) return;
-    setCurrencyApprovalBusy(true);
-    setCurrencyApprovalFeedback(null);
-    try {
-      const response = await approveCurrencyDefinition({
-        data: {
-          currencyCode: "EGP",
-          sourceDefinitionId: "iso4217-egp-818-minor2-v1",
-          approvalReason: reason,
-          confirmationPhrase: "اعتماد تعريف دقة العملة",
-        },
-      });
-      setCurrencyApprovalFeedback(response.ok ? (response.repeated ? "تعريف EGP معتمد بالفعل؛ لم يتم إنشاء إصدار مكرر." : "تم اعتماد إصدار دقة الجنيه المصري وتحديث تعريف المنتجات القائمة دون تعديل الطلبات القديمة.") : response.message);
-      await refreshCurrencyDefinitionStatus();
-      if (response.ok) {
-        setCurrencyApprovalReason("");
-        setCurrencyApprovalConfirmation("");
-      }
-    } catch {
-      setCurrencyApprovalFeedback("تعذر إثبات نتيجة الاعتماد؛ حدّث الصفحة وتحقق من حالة التعريف قبل إعادة المحاولة.");
-    } finally {
-      setCurrencyApprovalBusy(false);
-    }
-  }
 
   return (
     <main className="sw-page sw-dashboard-page" dir="rtl">
@@ -518,7 +488,7 @@ function DeveloperBudgetSurplusPage() {
             {currencyBulkBusy ? "جارٍ التحقق من SIX واعتماد العملات…" : "استيراد واعتماد العملات الرسمية كلها"}
           </button>
           {currencyBulkFeedback ? <p role="status">{currencyBulkFeedback}</p> : null}
-          <button type="button" className="sw-nav-cta" disabled={currencyApprovalBusy || currencyBulkBusy}
+          <button type="button" className="sw-nav-cta" disabled={currencyBulkBusy}
             onClick={() => void refreshCurrencyDefinitionStatus()}>تحديث حالة تعريف العملة</button>
         </div>
       </section>
