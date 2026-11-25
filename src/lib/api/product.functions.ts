@@ -244,6 +244,124 @@ export const approveCurrencyDefinition = createServerFn({ method: "POST" }).vali
 });
 
 
+
+/** Owner-authorized import and activation of every eligible current SIX List One currency. */
+export const importAndApproveAllIso4217Currencies = createServerFn({ method: "POST" }).validator(z.object({
+  approvalReason: z.string().trim().min(10).max(500),
+  confirmationPhrase: z.literal("اعتماد جميع عملات ISO 4217"),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !ownerId || actor.id !== ownerId) {
+    return { ok: false as const, message: "استيراد واعتماد العملات متاح لمالك المشروع فقط." };
+  }
+  const sourceUri = "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml";
+  let xml: string;
+  try {
+    const response = await fetch(sourceUri, { headers: { accept: "application/xml,text/xml;q=0.9" } });
+    if (!response.ok) return { ok: false as const, message: "تعذر جلب قائمة العملات الرسمية من SIX." };
+    xml = await response.text();
+  } catch {
+    return { ok: false as const, message: "تعذر الاتصال بمصدر SIX الرسمي؛ لم يتم اعتماد أي عملة." };
+  }
+  if (xml.length < 10000 || xml.length > 2_000_000) {
+    return { ok: false as const, message: "حجم ملف المصدر غير متوقع؛ أوقفنا الاستيراد دون تغيير السجل." };
+  }
+  const root = xml.match(/<ISO_4217\\s+Pblshd="(\\d{4}-\\d{2}-\\d{2})"[^>]*>/);
+  if (!root || !/<CcyTbl>/.test(xml) || !/<\\/CcyTbl>/.test(xml)) {
+    return { ok: false as const, message: "الملف المستلم لا يطابق بنية SIX ISO 4217 List One." };
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(xml));
+  const sourceHash = [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+  const sourceRelease = "SIX-LIST-ONE-" + root[1];
+  const excludedCodes = new Set(["XAU","XAG","XPD","XPT","XBA","XBB","XBC","XBD","XTS","XXX"]);
+  const readTag = (block: string, tag: string) =>
+    block.match(new RegExp("<" + tag + "(?:\\\\s+[^>]*)?>([^<]*)</" + tag + ">"))?.[1]?.trim() ?? null;
+  const rows = [...xml.matchAll(/<CcyNtry>([\\s\\S]*?)<\\/CcyNtry>/g)].map((match) => match[1]);
+  if (rows.length < 100) return { ok: false as const, message: "قائمة SIX غير مكتملة؛ لم يتم اعتماد أي عملة." };
+  const definitions = new Map<string,{code:string;numeric:string;precision:number;name:string}>();
+  for (const [index, block] of rows.entries()) {
+    const code = readTag(block,"Ccy");
+    const numeric = readTag(block,"CcyNbr");
+    const minor = readTag(block,"CcyMnrUnts");
+    const name = readTag(block,"CcyNm");
+    const country = readTag(block,"CtryNm");
+    if (!code && !numeric && !minor) continue;
+    if (!code || !/^[A-Z]{3}$/.test(code) || !numeric || !/^\\d{3}$/.test(numeric) || !name || !country) {
+      return { ok: false as const, message: "بيانات صف العملة رقم " + (index + 1) + " غير مكتملة؛ أوقفنا الاستيراد." };
+    }
+    if (/<CcyNm[^>]*IsFund="true"/.test(block) || excludedCodes.has(code)) continue;
+    if (!minor || !/^[0-4]$/.test(minor)) continue;
+    const precision = Number(minor);
+    const prior = definitions.get(code);
+    if (prior && (prior.numeric !== numeric || prior.precision !== precision || prior.name !== name)) {
+      return { ok: false as const, message: "وجدنا تعريفات متعارضة للعملة " + code + " في المصدر؛ لم يتم اعتماد أي تغيير." };
+    }
+    if (!prior) definitions.set(code,{code,numeric,precision,name});
+  }
+  if (definitions.size < 100) {
+    return { ok: false as const, message: "عدد العملات الصالحة أقل من الحد المتوقع؛ رفضنا استيراد قائمة جزئية." };
+  }
+  const db = requireDb();
+  const approved = await db.prepare(
+    "SELECT currency_code,iso_numeric_code,minor_unit_precision,id FROM currency_definition_versions WHERE approval_status='approved'",
+  ).all<{currency_code:string;iso_numeric_code:string;minor_unit_precision:number;id:string}>();
+  const approvedByCode = new Map((approved.results ?? []).map((row) => [row.currency_code,row]));
+  for (const definition of definitions.values()) {
+    const existing = approvedByCode.get(definition.code);
+    if (existing && (existing.iso_numeric_code !== definition.numeric || existing.minor_unit_precision !== definition.precision)) {
+      return { ok: false as const, message: "تعريف العملة " + definition.code + " يختلف عن إصدار معتمد سابقًا؛ يلزم تدقيق مستقل قبل تغييره." };
+    }
+  }
+  const timestamp = new Date().toISOString();
+  const statements = [...definitions.values()].map((definition) => {
+    const id = "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,12);
+    return db.prepare(`
+      INSERT OR IGNORE INTO currency_definition_versions (
+        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+        source_uri,source_release,source_evidence_reference,approval_status,
+        effective_at,approved_by,approved_at,approval_reason
+      ) VALUES (?,?,?,?,?,?,?,?, 'approved',?,?,?,?)
+    `).bind(id,definition.code,definition.numeric,definition.precision,
+      "SIX_ISO_4217_MAINTENANCE_AGENCY",sourceUri,sourceRelease,
+      "SIX List One publication " + root[1] + "; SHA-256 " + sourceHash,
+      timestamp,actor.id,timestamp,data.approvalReason);
+  });
+  statements.push(db.prepare(`
+    UPDATE products
+    SET currency_minor_unit_precision=(
+      SELECT d.minor_unit_precision FROM currency_definition_versions d
+      WHERE d.currency_code=products.currency AND d.approval_status='approved'
+    ), currency_definition_version_id=(
+      SELECT d.id FROM currency_definition_versions d
+      WHERE d.currency_code=products.currency AND d.approval_status='approved'
+    )
+    WHERE EXISTS (
+      SELECT 1 FROM currency_definition_versions d
+      WHERE d.currency_code=products.currency AND d.approval_status='approved'
+    )
+  `));
+  try {
+    await db.batch(statements);
+  } catch {
+    return { ok: false as const, message: "تعذر إتمام الاستيراد الذري؛ لم نعلن نجاح الاعتماد. حدّث حالة سجل العملات قبل إعادة المحاولة." };
+  }
+  const verified = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_versions WHERE approval_status='approved' AND source_release=? AND approved_by=?",
+  ).bind(sourceRelease,actor.id).first<{count:number}>();
+  const finalRows = await db.prepare(
+    "SELECT COUNT(DISTINCT currency_code) AS count FROM currency_definition_versions WHERE approval_status='approved'",
+  ).first<{count:number}>();
+  return {
+    ok: true as const,
+    publicationDate: root[1],
+    importedOrApproved: verified?.count ?? 0,
+    totalApprovedCurrencies: finalRows?.count ?? 0,
+    sourceSha256: sourceHash,
+    message: "تم التحقق من مصدر SIX وتسجيل الاعتماد الموثق للعملات المؤهلة. لم يتم تفعيل أسعار صرف أو أي حركة مالية.",
+  };
+});
+
 /** Public list of transaction currencies explicitly approved in the immutable registry. */
 export const listApprovedCurrencyDefinitions = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "public, max-age=60");
