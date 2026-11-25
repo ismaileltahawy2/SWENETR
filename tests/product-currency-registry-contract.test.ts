@@ -41,3 +41,13 @@ test("currency display refuses to infer missing precision from EGP or locale def
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
   expect(dashboard).not.toContain('return money(minor, "EGP", 2)');
 });
+
+
+test("storefront and merchant price helpers require an explicit currency code", () => {
+  const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  expect(storefront).toContain("function money(minor: number, currency: string,");
+  expect(dashboard).toContain("function money(minor: number, currency: string,");
+  expect(storefront).not.toContain('currency = "EGP"');
+  expect(dashboard).not.toContain('currency = "EGP"');
+});
