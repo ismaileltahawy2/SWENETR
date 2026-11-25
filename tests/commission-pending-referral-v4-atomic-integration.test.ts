@@ -38,7 +38,9 @@ test("V4 fulfillment evidence binds guest absence, role ancestry, route IDs and 
 });
 
 test("fulfilled-order replay recomputes V4 evidence and plan digests and reconciles all normalized rows", () => {
-  expect(fulfillment).toContain("validateReferralV3OrderEvidence(payload.fulfillmentEvidence.referralV4OrderEvidence as never)");
+  expect(fulfillment).toContain("buildPendingReferralV4FulfillmentEvidence({");
+  expect(fulfillment).toContain("JSON.stringify(rebuiltEvidence.orderEvidence)!==JSON.stringify(fulfillment.referralV4OrderEvidence)");
+  expect(fulfillment).toContain("validateReferralV3OrderEvidence(fulfillment.referralV4OrderEvidence as never)");
   expect(fulfillment).toContain("digestReferralV3OrderEvidenceSnapshot(verified)");
   expect(fulfillment).toContain("await digestHex(row.plan_json)===row.plan_sha256");
   expect(fulfillment).toContain("row.vertical_pool_minor===row.actual_vertical_minor");
