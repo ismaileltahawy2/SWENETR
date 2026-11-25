@@ -26,6 +26,10 @@ beforeEach(() => {
       buyer_payable_total_minor INTEGER,
       seller_net_minor INTEGER
     );
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL
+    );
   `);
   db.exec(readFileSync(join(import.meta.dir,
     "../migrations/0277_immutable_order_merchant_gross_snapshot.sql"), "utf8"));
@@ -65,6 +69,36 @@ describe("immutable merchant gross order snapshot", () => {
       buyer_payable_total_minor: 10_125,
       seller_net_minor: 9_875,
     });
+  });
+
+  test("preserves the one-time legacy commission-basis initialization without allowing allocated-order rewrites", () => {
+    db.query(`
+      INSERT INTO orders (
+        id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,commission_snapshot_required
+      ) VALUES ('legacy-basis-init',1000,2,2000,0,'EGP',0)
+    `).run();
+
+    // Migration 0098 explicitly permits this one-time backfill before allocation.
+    db.query("UPDATE orders SET commission_basis_minor=total_minor WHERE id='legacy-basis-init'").run();
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='legacy-basis-init'").get())
+      .toEqual({ commission_basis_minor: 2000 });
+
+    db.query(`
+      INSERT INTO orders (
+        id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,commission_snapshot_required
+      ) VALUES ('legacy-basis-allocated',1000,2,2000,0,'EGP',0)
+    `).run();
+    db.query("INSERT INTO commission_allocations (id,order_id) VALUES ('legacy-allocation','legacy-basis-allocated')").run();
+
+    expect(() => db.query(
+      "UPDATE orders SET commission_basis_minor=total_minor WHERE id='legacy-basis-allocated'",
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable/);
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='legacy-basis-allocated'").get())
+      .toEqual({ commission_basis_minor: 0 });
+
+    expect(() => db.query(
+      "UPDATE orders SET unit_price_minor=1100,commission_basis_minor=total_minor WHERE id='legacy-basis-init'",
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable/);
   });
 
   test("rejects mutation of every merchant gross and currency snapshot field", () => {
