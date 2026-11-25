@@ -23,6 +23,8 @@ type Product = {
   category: string;
   price_minor: number;
   currency: string;
+  currency_minor_unit_precision?: number | null;
+  currency_definition_version_id?: string | null;
   display_price_minor?: number;
   display_currency?: string;
   display_rate_date?: string;
@@ -141,8 +143,8 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-function money(minor: number, currency = "EGP", locale = "ar-EG") {
-  return formatMerchantListedPrice(minor, currency, locale);
+function money(minor: number, currency = "EGP", locale = "ar-EG", precision?: number | null) {
+  return formatMerchantListedPrice(minor, currency, locale, precision ?? undefined);
 }
 function Icon({
   name,
@@ -296,7 +298,7 @@ function HomePage() {
   const copy = COPY[language] || COPY.en;
   const t = (arabic: string, english: string) => (language === "ar" ? arabic : english);
   const buyerFeePreview = useMemo(() => {
-    if (!commissionPreviewEnabled || !selectedProduct || selectedProduct.currency !== "EGP") return null;
+    if (!commissionPreviewEnabled || !selectedProduct || !Number.isInteger(selectedProduct.currency_minor_unit_precision)) return null;
     try {
       return calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity);
     } catch {
@@ -499,7 +501,7 @@ function HomePage() {
       if (result.ok) {
         const buyerFeeSummary = result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
           && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
-          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG")} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG")}`
+          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)}`
           : "";
         setMessage(`${result.message}${buyerFeeSummary} رقم الطلب: ${result.orderId}`);
         orderIdempotencyKey.current = null;
@@ -783,6 +785,7 @@ function HomePage() {
                           listedPriceMinor(product.price_minor),
                           product.currency,
                           language === "ar" ? "ar-EG" : "en-EG",
+                          product.currency_minor_unit_precision,
                         )}
                       </strong>
                       {product.display_price_minor !== undefined
@@ -1038,6 +1041,7 @@ function HomePage() {
                   listedPriceMinor(selectedProduct.price_minor),
                   selectedProduct.currency,
                   language === "ar" ? "ar-EG" : "en-EG",
+                  selectedProduct.currency_minor_unit_precision,
                 )}
               </strong>
             </div>
@@ -1109,15 +1113,15 @@ function HomePage() {
                 <div className="sw-commission-breakdown" aria-live="polite">
                   <div>
                     <span>{t("إجمالي سعر التاجر", "Merchant subtotal")}</span>
-                    <strong>{money(buyerFeePreview.grossSaleMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                    <strong>{money(buyerFeePreview.grossSaleMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
                   </div>
                   <div>
                     <span>{t("عمولة المشتري 1.25%", "Buyer commission 1.25%")}</span>
-                    <strong>{money(buyerFeePreview.buyerCommissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                    <strong>{money(buyerFeePreview.buyerCommissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
                   </div>
                   <div className="sw-commission-total">
                     <span>{t("إجمالي ما سيدفعه المشتري", "Buyer payable total")}</span>
-                    <strong>{money(buyerFeePreview.buyerPayableTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                    <strong>{money(buyerFeePreview.buyerPayableTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
                   </div>
                 </div>
               ) : (
