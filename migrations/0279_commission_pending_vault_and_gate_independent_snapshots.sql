@@ -214,6 +214,41 @@ AND NOT (
   AND v.state='policy_review'))
 BEGIN SELECT RAISE(ABORT,'fulfilled order requires matching allocation or pending vault evidence'); END;
 
+-- 0006's legacy fulfillment trigger still requires a posted allocation.
+-- Replace only its UPDATE guard so a fully matching immutable pending-vault
+-- envelope can serve as the alternative fulfillment anchor introduced here.
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation;
+CREATE TRIGGER trg_fulfilled_order_requires_commission_allocation
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status='fulfilled'
+  AND OLD.status<>'fulfilled'
+  AND NOT EXISTS (
+    SELECT 1 FROM commission_allocations a WHERE a.order_id=NEW.id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM commission_pending_vault v
+    WHERE v.order_id=NEW.id
+      AND v.merchant_id=NEW.merchant_id
+      AND v.currency=NEW.currency
+      AND v.gross_minor=NEW.commission_basis_minor
+      AND v.commission_total_minor=NEW.commission_total_minor
+      AND v.buyer_commission_minor=NEW.buyer_commission_minor
+      AND v.seller_commission_minor=NEW.seller_commission_minor
+      AND v.buyer_payable_total_minor=NEW.buyer_payable_total_minor
+      AND v.seller_net_minor=NEW.seller_net_minor
+      AND v.commission_policy_version=NEW.commission_policy_version
+      AND v.commission_rate_rule_version=NEW.commission_rate_rule_version
+      AND v.commission_rate_basis_points=NEW.commission_rate_basis_points
+      AND v.commission_payer_rule_version=NEW.commission_payer_rule_version
+      AND v.commission_payer=NEW.commission_payer
+      AND v.commission_split_rule_version=NEW.commission_split_rule_version
+      AND v.state='policy_review'
+      AND v.destination_policy_status='unresolved'
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'fulfilled orders require a commission allocation or matching pending vault');
+END;
+
 DROP TRIGGER trg_stockout_route_chain_session_update_guard;
 CREATE TRIGGER trg_stockout_route_chain_session_update_guard
 BEFORE UPDATE ON stockout_route_chain_sessions
