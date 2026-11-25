@@ -75,7 +75,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       state: "verified_absent",
       orderId: input.orderId,
       subjectId: guestPrincipalId,
-      source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+      source: "orders.customer_user_id.null_guest_order",
       evidenceIds: [evidenceId],
       beneficiaryIds: [],
       snapshotDigest: await sha256Hex(canonical),
