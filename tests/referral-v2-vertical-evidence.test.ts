@@ -271,6 +271,12 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
         amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL,
         idempotency_key TEXT NOT NULL
       );
+      CREATE TABLE commission_referral_held_components (
+        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
+        reserve_id TEXT NOT NULL, component_key TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+        currency TEXT NOT NULL, reason TEXT NOT NULL, evidence_sha256 TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
+      );
     `);
     for (const migrationName of [
       "0087_referral_edge_reversal_immutable.sql",
