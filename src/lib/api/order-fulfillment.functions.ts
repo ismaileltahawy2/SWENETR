@@ -195,7 +195,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   hop.original_product_id,hop.original_merchant_id,hop.receiving_product_id,hop.receiving_merchant_id,
                   hop.canonical_product_id,hop.manufacturing_year,hop.route_status_snapshot,
                 ]);
-                routeValid=routeValid && exactEvidence?.count===1 && exactIntent?.count===1
+                const recomputedPathSha=await digestHex(pathJson);
+                routeValid=routeValid && recomputedPathSha===pathSha
+                  && exactEvidence?.count===1 && exactIntent?.count===1
                   && exactSession?.count===1 && exactSession.path_snapshot_json===pathJson
                   && exactEvent?.count===1 && expectedHops?.length===persistedHops.length
                   && JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial);
