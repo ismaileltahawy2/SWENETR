@@ -1,3 +1,11 @@
+## Owner decision superseding prior commission wording — 2026-11-24
+
+For future qualifying ordinary sales, commission is **2.5% of gross sale value**, borne **1.25% by buyer and 1.25% by seller**, separately from the merchant-listed price. Allocation is **50% project / 10% Merchant Association / 20% horizontal merchant transaction referrals / 20% vertical registration referrals**; the vertical 20% consists of two 10% transaction-side paths. This decision supersedes earlier buyer-pays-all and 50/20/20/10 or 20%-total-referral-pool language for future policy.
+
+Historical orders, immutable snapshots and legacy implementation records must not be rewritten. Existing source/schema behavior remains unverified against this decision. Do not activate or alter financial writers until the 58 operating corrections are complete and a separately approved implementation/reconciliation plan is in place. Automated tests remain paused by owner instruction. No collection, payout or production activation is authorized.
+
+---
+
 # Merchant-Listed Price and Separate Commission Policy
 
 **Status:** Accepted product and financial rule. The owner-approved 2.5% rate replaces the former 1% rate for future qualifying transactions at launch. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement is due. The merchant-listed price remains separate from commission.
