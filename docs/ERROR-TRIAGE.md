@@ -4,6 +4,14 @@
 **Working branch:** `fix/shared-commission-payer-split-20261124`  
 **Exact current evidence:** PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI `ci/circleci: verify = success`. PR #169 current head `79bee16f379a35a10de297ec29164a4ffcf8f242` reports CircleCI verify success at https://app.circleci.com/workflow/697edee4-62e9-4272-8244-743fa5963f4d/job/2d10f4d3-8fb2-4aae-8681-4f0a92706366. The preceding source/test head `9abf394...` failed; only two documentation files changed between the heads, so the passing run covers the same source/test tree. The earlier failure cause remains unknown. Issue #170 remains open with zero runner comments; no Termux run is claimed. PR #169 is one base commit behind PR #97's current head (`8951db4...` vs merge base `79c5168...`); no rebase/retarget has been performed. No populated remote D1 upgrade or production acceptance is claimed. Older branch checkpoints below remain historical evidence unless explicitly reconciled here.
 
+## Exact verification correction — 2026-11-25
+
+- PR #97 exact current head `41e9bbf724538f7891b7072d016fdf7145cf004c`: CircleCI **failure** at 2026-11-24 23:22:16 UTC. Job: https://app.circleci.com/workflow/4ebc723d-591a-4f9e-a370-369c9e50d02e/job/d275db5a-88dd-4d57-95a7-0e4d0ba27efa. Earlier `8951db4...` success is not current-head evidence. PR #97 remains Draft/open/unmerged.
+- PR #169 exact current head `c27a854b87af6141dc84a52dd3c847642f4833a8`: CircleCI **failure** at 2026-11-24 22:50:26 UTC. Job: https://app.circleci.com/workflow/672f6eb9-6d84-40d0-b8b2-366ab1962334/job/f882ae8e-568f-4aff-90a6-43c0cae4a4d1. Previous source/test head `5a734a2...` passed. The later changes include a migration-0281 trigger qualification and a fulfillment message update; neither is established as the failure cause. Raw CircleCI logs remain unavailable through the connected GitHub interface.
+- PR #169 base SHA `79c5168...` is behind PR #97's current head `41e9bbf...`; do not treat the old base as current or rebase without exact diff/ancestry review.
+- Issue #170 has no runner comments/result; Termux verification remains untested.
+- No D1/production writes, deployment, financial activation, payout, or public release is claimed.
+
 This is the single current index for error triage. It supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
 
 ## Current audit checkpoint — 2026-11-24 (supersedes older status snapshots where they conflict)
