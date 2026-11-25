@@ -25,6 +25,15 @@ test("V4 plan statements share the order fulfillment D1 batch after route eviden
   expect(fulfillment).toContain("(v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)");
 });
 
+test("fulfilled route evidence INSERT is bound to the exact preflight intent and path snapshot", () => {
+  const routeEvidenceWriter = readFileSync(new URL("../src/lib/commerce/route-vault-fulfilled-evidence-writer.ts", import.meta.url), "utf8");
+  expect(routeEvidenceWriter).toContain("i.id=? AND i.route_id=? AND i.journey_id=? AND i.terminal_hop_id=?");
+  expect(routeEvidenceWriter).toContain("i.path_snapshot_sha256=? AND s.terminal_hop_id=? AND s.path_snapshot_sha256=?");
+  expect(routeEvidenceWriter).toContain("s.path_snapshot_json=?");
+  expect(fulfillment).toContain("expectedIntentId:routeIntent.id");
+  expect(fulfillment).toContain("expectedPathSnapshotJson:referralV3RoutePreflight!.pathSnapshotJson!");
+});
+
 test("V4 fulfillment rejects unverified or mismatched route preflight before committing evidence", () => {
   expect(fulfillment).toContain("const routePreflightMatchesIntent = routeIntent");
   expect(fulfillment).toContain('routePreflightEvidence.state === "verified_present"');
