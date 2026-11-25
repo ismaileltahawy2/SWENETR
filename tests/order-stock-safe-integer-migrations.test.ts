@@ -17,8 +17,22 @@ function createMigratedDatabase() {
     .run("stock-bound-merchant", "Stock Bound Merchant", "stock-bound@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("stock-bound-product", "stock-bound-merchant", "Stock Bound Fixture", 100, 1);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("stock-bound-order", "stock-bound-product", "stock-bound-merchant", "Fixture Customer", "0000000000", "Test fixture", 1, 100, 100, "accepted");
+  db.query(`INSERT INTO orders (
+    id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+    unit_price_minor,total_minor,status,idempotency_key,commission_basis_minor,
+    commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+    commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+    commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+    seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version,
+    referral_tree_rule_version,referral_distribution_policy_version
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run("stock-bound-order", "stock-bound-product", "stock-bound-merchant", "Fixture Customer", "0000000000",
+      "Test fixture", 1, 100, 100, "accepted", "stock-bound-order-idem", 100, 1,
+      "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale", "commission-rate-v2-250bp",
+      250, "commission-payer-v2-shared-125bp", "shared", "commission-split-v2-50-20-20-10",
+      3, 2, 1, 102, 99,
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+      "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
   return db;
 }
 
@@ -135,8 +149,8 @@ test("real commerce migrations reject an unsafe reserve amount with the monetary
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    ).run("stock-bound-allocation", "stock-bound-order", "commission:stock-bound-order", "EGP", 100, 3, "commission-rate-v2-250bp", 1, 2, 0, 1, 1, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run("stock-bound-allocation", "stock-bound-order", "commission:stock-bound-order", "EGP", 100, 3, "commission-rate-v2-250bp", 1, 2, 0, 1, 1, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
 
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
