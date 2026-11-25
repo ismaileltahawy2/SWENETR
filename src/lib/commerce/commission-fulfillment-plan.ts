@@ -27,7 +27,9 @@ export function buildCommissionFulfillmentPlan(
   channelAvailability: ReferralChannelAvailability,
 ) {
   const commissionMinor = calculateCommissionMinor(grossBasisMinor);
-  const baseAllocation = calculateFixedCommissionComponents(commissionMinor);
+  const roundingSurplusMinor = commissionMinor % 2;
+  const distributableCommissionMinor = commissionMinor - roundingSurplusMinor;
+  const baseAllocation = calculateFixedCommissionComponents(distributableCommissionMinor);
   const allocation = {
     ...baseAllocation,
     ...resolveReferralDistributionMinorShares(
@@ -50,5 +52,5 @@ export function buildCommissionFulfillmentPlan(
     ),
   };
 
-  return { commissionMinor, baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation };
+  return { commissionMinor, roundingSurplusMinor, distributableCommissionMinor, baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation };
 }
