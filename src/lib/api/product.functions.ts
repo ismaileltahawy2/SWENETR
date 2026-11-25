@@ -157,22 +157,31 @@ export const approveCurrencyDefinition = createServerFn({ method: "POST" }).vali
   if (!actor || !ownerId || actor.id !== ownerId) {
     return { ok: false as const, message: "اعتماد تعريفات العملة متاح لمالك المشروع فقط." };
   }
-  const result = await requireDb().prepare(`
-    INSERT INTO currency_definition_versions (
-      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
-      source_uri,source_release,source_evidence_reference,approval_status,
-      effective_at,approved_by,approved_at
-    )
-    SELECT currency_code || '-owner-approved-' || lower(hex(randomblob(8))),
-      currency_code,iso_numeric_code,minor_unit_precision,source_authority,
-      source_uri,source_release,source_evidence_reference,'approved',
-      datetime('now'),?,datetime('now')
-    FROM currency_definition_versions
-    WHERE id=? AND currency_code=? AND approval_status='source_verified_pending_owner_approval'
-      AND NOT EXISTS (SELECT 1 FROM currency_definition_versions a
-        WHERE a.currency_code=? AND a.approval_status='approved')
-  `).bind(actor.id,data.sourceDefinitionId,data.currencyCode,data.currencyCode).run();
-  if (!result.meta.changes) {
+  const db = requireDb();
+  const approvedId = data.currencyCode + "-owner-approved-" + crypto.randomUUID();
+  const results = await db.batch([
+    db.prepare(`
+      INSERT INTO currency_definition_versions (
+        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+        source_uri,source_release,source_evidence_reference,approval_status,
+        effective_at,approved_by,approved_at
+      )
+      SELECT ?,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+        source_uri,source_release,source_evidence_reference,'approved',
+        datetime('now'),?,datetime('now')
+      FROM currency_definition_versions
+      WHERE id=? AND currency_code=? AND approval_status='source_verified_pending_owner_approval'
+        AND NOT EXISTS (SELECT 1 FROM currency_definition_versions a
+          WHERE a.currency_code=? AND a.approval_status='approved')
+    `).bind(approvedId,actor.id,data.sourceDefinitionId,data.currencyCode,data.currencyCode),
+    db.prepare(`
+      UPDATE products SET currency_definition_version_id=?
+      WHERE currency=? AND currency_definition_version_id=?
+        AND EXISTS (SELECT 1 FROM currency_definition_versions
+          WHERE id=? AND currency_code=? AND approval_status='approved' AND approved_by=?)
+    `).bind(approvedId,data.currencyCode,data.sourceDefinitionId,approvedId,data.currencyCode,actor.id),
+  ]);
+  if (!results[0]?.meta?.changes) {
     return { ok: false as const, message: "لم يُعتمد التعريف: قد يكون المصدر غير موثق أو سبق اعتماد تعريف نشط للعملة." };
   }
   return { ok: true as const, currencyCode: data.currencyCode, message: "تم اعتماد إصدار تعريف العملة؛ ستستخدمه المنتجات والطلبات الجديدة فقط." };
