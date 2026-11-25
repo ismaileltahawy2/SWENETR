@@ -1290,3 +1290,14 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - The race snapshot now also records the immutable allocation identity/status/rule/currency/gross and component split, plus fully qualified reserve row identities; this prevents same-count allocation or reserve rewrites from escaping retry comparison.
 - The race snapshot now includes the full order-linked stockout journey session, ordered hops, fulfilled evidence, and journey event identities/statuses/path hashes, so retries cannot silently alter the route proof while preserving row counts.
 - Association replay additionally requires non-seller beneficiaries, nonblank immutable eligibility snapshots, and nonblank idempotency keys on both cash and TAHAWY surplus destinations.
+
+
+## 2026-11-25 — Equal payer commission split and owner-supervised rounding surplus
+
+- Replaced the temporary odd-minor-unit fail-closed rejection with the owner's approved rule: buyer and seller each bear the same whole-minor-unit floor amount.
+- Any indivisible remainder is excluded from both payer amounts and recorded as a distinct one-minor-unit entry in `budget_surplus_commission_rounding_entries`, linked to the immutable order and commission allocation.
+- The rounding entry is held for owner review, marked owner/developer-only, immutable, and created automatically in the same database transaction as commission allocation insertion.
+- Added the rounding remainder to the immutable order snapshot and exposed its separate entries and totals only through the owner-authorized Budget Surplus ledger response.
+- Added migration `0273_commission_rounding_remainder_budget_surplus.sql`; historical payer snapshots are preserved and the prior split remains accepted only for existing snapshots.
+- Updated the pure pricing regression definitions for equal whole-unit payer amounts and the isolated remainder.
+- Status: CODED / SOURCE READ-BACK ONLY. Automated tests remain paused by owner instruction; migration not applied; no commission collected, surplus settled, or money moved.
