@@ -24,6 +24,10 @@ jobs:
           getconf LONG_BIT
           df -h .
           free -h
+      - name: Install unzip for Bun setup
+        run: |
+          apt-get update
+          apt-get install -y unzip
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
