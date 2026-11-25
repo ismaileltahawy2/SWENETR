@@ -12,6 +12,7 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/r
 import { loadReferralV3FulfillmentPreflight, type ReferralV3FulfillmentPreflightDb } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../src/lib/commerce/horizontal-referral-eligibility";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -919,14 +920,14 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     reason: "eligible_in_stock",
   };
   const eligibilitySnapshot = JSON.stringify({
-    policyVersion: HORIZONTAL_RULE,
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     canonicalProductId: "db-canonical",
     executingMerchantId: "db-executor",
     decisions: [eligibilityDecision],
   });
   const eligibilityDigest = await sha256ForTest(eligibilitySnapshot);
   const allocationRow = {
-    horizontal_referral_rule_version: HORIZONTAL_RULE,
+    horizontal_referral_rule_version: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     horizontal_referral_eligibility_snapshot: eligibilitySnapshot,
     horizontal_referral_eligibility_snapshot_sha256: eligibilityDigest,
   };
@@ -934,7 +935,7 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     id: "db-eligibility-decision",
     order_id: "db-order",
     allocation_id: "db-allocation",
-    policy_version: HORIZONTAL_RULE,
+    policy_version: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     idempotency_key: "horizontal-referral-eligibility:db-order:db-origin",
     merchant_id: "db-origin",
     hop_index: 1,
@@ -1065,6 +1066,9 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
     fulfilledEvidenceSnapshotSha256: digest,
     fulfilledEventCount: 1,
     fulfilledEventId: "fulfilled-event-1",
+    eligibilitySnapshotSha256: "d".repeat(64),
+    eligibilityEvidenceIds: ["eligibility-evidence-1"],
+    eligibleRecipientIds: ["merchant-origin"],
     hops,
   });
   expect(result.evidence.state).toBe("verified_present");
