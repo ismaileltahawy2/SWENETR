@@ -11,7 +11,7 @@ CREATE TABLE commission_pending_referral_v4_plans (
  source_destination_commit_id TEXT NOT NULL REFERENCES commission_pending_destination_plan_commits(id),
  policy_version TEXT NOT NULL CHECK(policy_version='referral-settlement-v4-independent-vertical-horizontal-pools'),
  evidence_rule_version TEXT NOT NULL,
- tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version='registration-tree-v1-root-to-leaf-1-2-4'),
+ tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version='registration-tree-v1-child-double-parent'),
  unit_domain TEXT NOT NULL CHECK(unit_domain='currency_minor'),
  currency TEXT NOT NULL CHECK(length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'),
  currency_minor_unit_precision INTEGER NOT NULL CHECK(typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4),
@@ -22,6 +22,7 @@ CREATE TABLE commission_pending_referral_v4_plans (
  total_accounted_minor INTEGER NOT NULL CHECK(typeof(total_accounted_minor)='integer' AND total_accounted_minor>=0 AND total_accounted_minor<=9007199254740991),
  evidence_json TEXT NOT NULL CHECK(json_valid(evidence_json)),
  evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64 AND evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
+ source_fulfillment_evidence_sha256 TEXT NOT NULL CHECK(length(source_fulfillment_evidence_sha256)=64 AND source_fulfillment_evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
  plan_json TEXT NOT NULL CHECK(json_valid(plan_json)),
  plan_sha256 TEXT NOT NULL CHECK(length(plan_sha256)=64 AND plan_sha256 NOT GLOB '*[^0-9a-f]*'),
  line_count INTEGER NOT NULL CHECK(typeof(line_count)='integer' AND line_count>=0),
@@ -140,6 +141,7 @@ WHEN NOT EXISTS (
   AND d.approval_status='approved'
   AND json_extract(v.payload_json,'$.destinationPolicy.planSha256')=c.plan_sha256
   AND json_extract(v.payload_json,'$.destinationPolicy.evidenceSha256')=c.evidence_sha256
+  AND NEW.source_fulfillment_evidence_sha256=c.evidence_sha256
   AND json_extract(NEW.plan_json,'$.policyVersion')=NEW.policy_version
   AND json_extract(NEW.plan_json,'$.evidenceRuleVersion')=NEW.evidence_rule_version
   AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=NEW.tree_weighting_rule_version
