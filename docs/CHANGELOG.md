@@ -1595,3 +1595,10 @@ Tightened migration 0285 so V4 reward recipients and vertical depth must match t
 - The closed-gate pending-vault path now captures the read-only V3 horizontal route preflight for authenticated-customer orders and stores the complete result in `fulfillmentEvidence.referralV3RoutePreflight`.
 - The optional capture includes ordered route-hop identities/predecessors and accepted-order route/event provenance. A failed capture remains null and does not fabricate evidence or change the current fulfillment decision.
 - This does not prove the subsequent fulfilled-vault evidence/event, does not authorize V4 plan creation, and does not alter guest-order handling. V4 remains unwired; tests remain unexecuted.
+
+
+## 2026-11-26 — Vault-bound fulfilled route identifiers
+
+- Generated the route-vault fulfilled-evidence ID and terminal fulfilled-event ID before serializing/hashing the pending-vault payload.
+- Persisted both identifiers in the immutable fulfillment evidence envelope and reused those exact IDs in the same atomic route evidence/session/event batch.
+- This binds intended row identities only; exact persisted-row replay verification remains required before V4 can consume the evidence. No V4 writer integration or test execution occurred.
