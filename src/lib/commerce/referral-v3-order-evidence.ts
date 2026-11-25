@@ -114,7 +114,9 @@ export function validateReferralV3OrderEvidence(
         && item.subjectId === "guest-order:" + input.orderId;
       const role = key === "vertical_merchant" ? "merchant" : "customer";
       const expectedSource = key === "horizontal_merchant"
-        ? ["stockout_route_chain_sessions.order_bound_fulfillment_evidence"]
+        ? item.state === "verified_absent"
+          ? ["stockout_route_order_intents.accepted_order_preflight"]
+          : ["stockout_route_chain_sessions.order_bound_fulfillment_evidence"]
         : guestCustomerAbsence
           ? ["orders.customer_user_id.null_guest_order"]
           : [
