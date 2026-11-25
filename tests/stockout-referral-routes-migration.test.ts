@@ -172,9 +172,9 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
            buyer_payable_total_minor, seller_net_minor,
            commission_destination_policy_version)
          VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted',
-           1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-           'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-           'buyer', 'commission-split-v2-50-20-20-10', 250, 250, 0, 10250, 10000,
+           1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
+           'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
+           'shared', 'commission-split-v2-50-20-20-10', 250, 125, 125, 10125, 9875,
            'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
       ).run(...orderValues);
     } else if (maxMigration >= 153) {
@@ -1159,9 +1159,9 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
        VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-evidence-key',NULL,1,
-         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
+         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -1216,9 +1216,9 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
        VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
          'Other delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-route-evidence-other-key',NULL,1,
-         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
+         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query(
       `INSERT INTO commission_allocations
@@ -1637,9 +1637,9 @@ test("referral reserve reclassification schema stays held until destinations rec
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
        VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reserve-reclass-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
+         'canonical-1','order-reserve-reclass-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers',
+         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -1737,9 +1737,9 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
        VALUES ('order-reclass-contract','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reclass-contract-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
+         'canonical-1','order-reclass-contract-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers',
+         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query(
       `INSERT INTO commission_allocations
@@ -1816,9 +1816,9 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
        VALUES ('order-reserve-reclass-success','receiver-product-b','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reserve-reclass-success-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
+         'canonical-1','order-reserve-reclass-success-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers',
+         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -2559,9 +2559,9 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          VALUES (?, 'receiver-product', 'merchant-b', 'Test Customer',
            '01000000000', 'Test Address', 1, 10000, 10000, 10000,
            'EGP', 'canonical-1', ?, 'accepted', 1,
-           'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-           'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-           'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
+           'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+           'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+           'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
       ).run(id, `merchant-b-sale-key-${index + 1}`);
       db.query(
         `INSERT INTO commission_allocations
