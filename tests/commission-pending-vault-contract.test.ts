@@ -7,6 +7,8 @@ const migration = readFileSync(new URL("../migrations/0279_commission_pending_va
 const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
 const pendingDestinationMigration = readFileSync(new URL("../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql", import.meta.url), "utf8");
 const currencyPrecisionMigration = readFileSync(new URL("../migrations/0282_currency_definition_precision_snapshots.sql", import.meta.url), "utf8");
+const productApi = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+const ownerPage = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
 const pendingDestinationWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-destination-ledger-writer.ts", import.meta.url), "utf8");
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
@@ -113,6 +115,11 @@ test("currency precision snapshots are source-backed, owner-approved, and propag
   expect(currencyPrecisionMigration).toContain("trg_pending_vault_currency_precision_insert_guard");
   expect(currencyPrecisionMigration).toContain("trg_pending_destination_currency_precision_insert_guard");
   expect(currencyPrecisionMigration).toContain("trg_pending_surplus_currency_precision_insert_guard");
+  expect(productApi).toContain("SWENETR_OWNER_USER_ID");
+  expect(productApi).toContain("sourceDefinitionId");
+  expect(productApi).toContain("approvalReason");
+  expect(productApi).toContain("confirmationPhrase");
+  expect(ownerPage).toContain("اعتماد تعريف دقة العملة");
   expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_immutable");
   expect(vaultWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
   expect(vaultWriter).toContain("currencyMinorUnitPrecision");
