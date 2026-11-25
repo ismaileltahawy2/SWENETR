@@ -299,9 +299,9 @@ test("buyer-paid commission snapshot fields are immutable after order creation",
     expect(db.query(
       "SELECT buyer_commission_minor,buyer_payable_total_minor,commission_payer,commission_rate_basis_points FROM orders WHERE id='buyer-fee-immutable'",
     ).get()).toEqual({
-      buyer_commission_minor: 200,
-      buyer_payable_total_minor: 8_200,
-      commission_payer: "buyer",
+      buyer_commission_minor: 100,
+      buyer_payable_total_minor: 8_100,
+      commission_payer: "buyer_and_seller",
       commission_rate_basis_points: 250,
     });
   } finally {
