@@ -613,3 +613,16 @@ The prior checkpoint's statement that the vault omits the route-hop snapshot is 
 The vertical ancestry evidence in the payload is collected at `accepted_preflight`; the existing V3 validator currently accepts only `fulfilled_order` sources. Add a distinct vault-bound preflight provenance rule and parser rather than relabeling the source. Guest-customer absence remains unresolved; do not synthesize a customer principal or route the pool as verified absent until a dedicated evidence contract is defined. Keep guest orders outside V4 persistence for now.
 
 Revised sequence: (1) canonical authenticated-order evidence envelope/parser, (2) event/vault/session replay verifier, (3) source-contract tests authored but unexecuted, (4) only then wire the V4 writer into the same atomic fulfillment batch. Preserve the active test pause, keep 0285 unapplied, and do not activate financial posting or promotion.
+
+
+## 2026-11-26 — V4 integration gate regression coverage
+
+Added `tests/referral-v4-fulfillment-integration-gate.test.ts` to preserve the current fail-closed boundary while implementation continues. The test is source-only and has not been run. It prevents accidental invocation of the V4 writer from the existing fulfillment branch, prevents conflating accepted-preflight ancestry with fulfilled-order evidence, and prevents synthesizing a customer principal for guest orders.
+
+The next implementation priority is now narrowed to the immutable evidence adapter, not another schema layer:
+1. Capture full route-preflight hop facts (including hop IDs and predecessor links) alongside the existing canonical path and eligibility snapshots.
+2. Generate and persist the exact planned fulfilled-vault evidence ID and fulfilled-event ID in the vault payload; insert those exact rows in the same atomic batch as order fulfillment.
+3. Add a V4-specific evidence parser/provenance validator for authenticated orders. It must bind accepted-preflight ancestry to the exact vault payload and independently verify the committed route evidence row, fulfilled session, intent, terminal hop, event transition/count, path digest, and eligibility decision IDs on replay.
+4. Only after parser/replay contracts are complete, append the V4 writer statements after all source-evidence statements in the same atomic batch. Keep guest orders held/excluded until a separately approved guest-absence contract exists.
+
+No tests were executed; no migration was applied; no V4 writer integration, promotion, or financial posting was performed.
