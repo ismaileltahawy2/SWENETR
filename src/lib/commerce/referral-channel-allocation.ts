@@ -339,3 +339,35 @@ export function resolveReferralPolicyV3Tahawy(
   }
   return { vertical, horizontal, poolTransfers: pools.transfer ? [pools.transfer] : [], totalInputTahawy: totalInput, totalAccountedTahawy: totalAccounted };
 }
+
+
+export const REFERRAL_MECHANISM_POOL_RULE_V1 = "referral-mechanism-pools-v1-sole-available-transfer" as const;
+export const REFERRAL_MECHANISM_POOL_RULE_V2 = "referral-mechanism-pools-v2-independent" as const;
+
+/**
+ * Current owner policy: vertical registration referrals and horizontal merchant
+ * transaction referrals are independent 20% pools. Absence or uncertainty in
+ * one mechanism never moves its allocation into the other mechanism.
+ */
+export function resolveIndependentReferralMechanismPoolsMinor(
+  verticalPoolMinor: number,
+  horizontalPoolMinor: number,
+) {
+  if (!Number.isSafeInteger(verticalPoolMinor) || verticalPoolMinor < 0
+    || !Number.isSafeInteger(horizontalPoolMinor) || horizontalPoolMinor < 0
+    || !Number.isSafeInteger(verticalPoolMinor + horizontalPoolMinor)) {
+    throw new RangeError("independent referral pools must be non-negative safe integers");
+  }
+  return { verticalPoolMinor, horizontalPoolMinor, transfer: null };
+}
+
+export function resolveIndependentReferralMechanismPoolsTahawy(
+  verticalPoolTahawy: bigint,
+  horizontalPoolTahawy: bigint,
+) {
+  if (typeof verticalPoolTahawy !== "bigint" || verticalPoolTahawy < 0n
+    || typeof horizontalPoolTahawy !== "bigint" || horizontalPoolTahawy < 0n) {
+    throw new RangeError("independent TAHAWY referral pools must be non-negative bigints");
+  }
+  return { verticalPoolTahawy, horizontalPoolTahawy, transfer: null };
+}
