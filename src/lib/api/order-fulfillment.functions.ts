@@ -35,6 +35,7 @@ import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } f
 import { prepareReferralV3FulfillmentAllocation } from "../commerce/referral-v3-fulfillment-allocation-preparer";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
+import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
@@ -334,6 +335,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }>();
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
+        let referralV3RoutePreflight: Awaited<ReturnType<typeof loadReferralV3HorizontalMerchantPreflight>> | null = null;
+        if (order.customer_user_id) {
+          try {
+            referralV3RoutePreflight = await loadReferralV3HorizontalMerchantPreflight(db as never,order.id,user.id);
+          } catch {
+            referralV3RoutePreflight = null;
+          }
+        }
         type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
         let merchantPath: RoleAncestryResult | null = null;
         let customerPath: RoleAncestryResult | null = null;
@@ -437,7 +446,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           fulfillmentEvidence:{
             referralTreeRuleVersion:order.referral_tree_rule_version,
             referralDistributionPolicyVersion:order.referral_distribution_policy_version,
-            verticalAncestryEvidence,channelAvailability,routeIntent,associationIdentity:associationCandidates.identity,
+            verticalAncestryEvidence,channelAvailability,routeIntent,referralV3RoutePreflight,associationIdentity:associationCandidates.identity,
             associationCandidates:associationCandidates.candidates,
           },
           destinationPolicy:destinationPlan ? {
