@@ -306,3 +306,17 @@ Candidate forward migration 0281 should add a parallel V4 lineage:
 - Add triggers proving V4 settlement lines cannot change mechanism identity, order/allocation/evidence/reserve links match, no V3 or legacy settlement already owns the same allocation, and idempotency/append-only rules hold.
 
 **Status:** no migration 0281 or V4 settlement writer has been created. The V4 planners remain pure and are not called by the live V3 settlement orchestration. This schema proposal is design-only and requires writer contracts and populated-upgrade tests before authoring.
+
+
+## Migration 0285 — V4 currency-minor pending referral evidence (source committed, runtime application unverified)
+
+`migrations/0285_referral_v4_pending_currency_plans.sql` adds a separate, unfunded V4 currency-minor lineage:
+- immutable V4 plan envelope bound to the exact fulfilled vault, source V2 destination commit, source fulfillment-evidence digest and approved currency precision/version;
+- normalized vertical/horizontal V4 lines with nullable subpaths for held and Budget Surplus classifications;
+- a distinct pending V4 Budget Surplus mirror, not the live cash ledger and not the V2 mirror;
+- a commit guard for canonical line completeness, independent vertical/horizontal pool conservation and one-to-one surplus mirrors;
+- append-only update/delete guards and post-commit line/mirror insert barriers.
+
+`tests/referral-v4-pending-persistence-migration-contract.test.ts` was authored as a source-contract suite but has not been run. The migration has not been applied to D1.
+
+**TAHAWY is not part of 0285.** The current pending-vault fulfillment payload does not preserve immutable TAHAWY vertical/horizontal source pools. A later migration must first bind those source pools to an immutable vault snapshot and keep them in a separate TAHAWY unit domain; do not infer them from currency amounts.
