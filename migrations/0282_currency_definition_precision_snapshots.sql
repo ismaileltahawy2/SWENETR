@@ -27,8 +27,8 @@ CREATE TRIGGER trg_currency_definition_versions_no_delete
 BEFORE DELETE ON currency_definition_versions
 BEGIN SELECT RAISE(ABORT,'currency definition versions are append-only'); END;
 
--- EGP is the only currently supported transaction currency. This records the
--- existing two-decimal commerce behavior with official SIX/ISO provenance.
+-- EGP is the initial bootstrap definition only. It remains pending owner approval;
+-- the current supported transaction-currency set is established by the live registry.
 INSERT INTO currency_definition_versions (
  id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
  source_release,source_evidence_reference,approval_status,effective_at,approved_by,approved_at
