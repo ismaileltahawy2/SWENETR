@@ -1,3 +1,11 @@
+## 2026-11-25 — Registry-backed multi-currency product entry
+
+- Added a SIX ISO 4217 List One XML importer with source hash, publication date, row validation, duplicate conflict detection, leading-zero numeric code preservation, and exclusion of non-transaction code classes.
+- Generalized merchant product creation to resolve currency precision from an approved immutable registry definition instead of assuming two decimal places.
+- Added an approved-currency listing endpoint and a merchant dashboard currency selector populated only by approved registry rows.
+- Added authored tests for importer normalization and product-entry registry contracts. They were not executed.
+- The current database migration still seeds EGP only and the official full-list snapshot has not yet been imported; no new currency is claimed enabled. No tests, lint, build, migration, CI, cash posting, settlement, payout, merge, or deployment was run.
+
 ## 2026-11-25 — Owner blanket approval for ISO 4217 currencies
 
 - Recorded the owner's explicit approval for all current ISO 4217 currency entries, not EGP alone.
