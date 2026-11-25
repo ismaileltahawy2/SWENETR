@@ -26,7 +26,9 @@ The resulting amounts relative to gross sale value are respectively 1.25%, 0.25%
 - The horizontal 20% pool is exclusively for eligible merchants participating as prior/referring merchants in the transaction route.
 - The merchant executing the transaction is excluded and receives no share from this pool.
 - Preserve the existing eligibility, distinct-merchant deduplication, route evidence, stockout/restock entitlement limits, and equal division among eligible entitled merchants.
-- If no eligible horizontal merchant exists, transfer the entire unearned horizontal amount immediately to the SWENETR Budget Surplus ledger.
+- For every equal-share distribution in minor currency units, each eligible recipient receives the same whole-minor-unit amount (`floor(pool / recipientCount)`). Never distribute the indivisible remainder to selected recipients. Record the entire remainder as its own Budget Surplus line with `fractional_remainder`, preserving source component, transaction currency, policy version and idempotency key.
+- Apply the same equal-share remainder rule to Association and horizontal merchant referrals. For the vertical pool, apply it to the equal split between the two transaction sides; the separate 1:2:4:8... ancestry weighting remains weighted, not equal-share allocation.
+- Budget Surplus remains a separate owner-only ledger under the project owner's oversight. Pending entitlement records are not cash, not spendable, and do not authorize payout or transfer.
 
 ### Vertical referral — two-sided allocation
 - The vertical 20% pool is initially divided equally between the two transaction sides: 10% of the total commission pool per side.
