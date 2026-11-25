@@ -22,7 +22,7 @@ type Product = { id: string; owner_id: string | null; title: string; description
 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,currency_minor_unit_precision,currency_definition_version_id,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  const products = await db.prepare("SELECT p.id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,p.stock,p.status,p.created_at FROM products p JOIN currency_definition_registry_current c ON c.currency_code=p.currency AND c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id WHERE p.status='active' AND p.deleted_at IS NULL ORDER BY CASE WHEN p.owner_id IS NULL THEN 0 ELSE 1 END, p.created_at DESC LIMIT 60").all<Product>();
   const rows = products.results ?? [];
 
   // Public visitors, merchants, suppliers, and customers without a foreign
@@ -176,12 +176,20 @@ export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }
   const withdrawn = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='withdrawn'",
   ).first<{count:number}>();
+  const staleProducts = await db.prepare(`
+    SELECT COUNT(*) AS count FROM products p
+    LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency
+    WHERE p.status='active' AND p.deleted_at IS NULL
+      AND (c.registry_status IS NULL OR c.registry_status<>'active'
+        OR c.definition_version_id IS NOT p.currency_definition_version_id)
+  `).first<{count:number}>();
   return {
     ok: true as const,
     approvedCurrencies: approved.results ?? [],
     approvedCount: approved.results?.length ?? 0,
     pendingCount: pending?.count ?? 0,
     withdrawnCount: withdrawn?.count ?? 0,
+    staleProductCount: staleProducts?.count ?? 0,
   };
 });
 
