@@ -4,7 +4,7 @@
 
 Architecture gap identified during review of PR #169 at commit `3af77956393580fdfd1d0502cd2b3b97a50e5d72`.
 
-**Source gate resolved; implementation remains pending.** SIX Group is the official ISO 4217 Maintenance Agency and publishes current List One (currency/fund codes and minor units) free of charge. Its official standards page identifies SIX as the authoritative maintenance source and links current List One XML/XLS. The existing product-creation path currently hardcodes EGP and stores prices as `Math.round(price * 100)`, so the first implementation scope can be restricted to EGP only. SIX's official ISO 4217 amendment records Egypt / EGP / numeric 818 / minor unit 2. No other currency is implicitly enabled.
+**Source gate resolved; schema and writer propagation authored; owner activation and verification remain pending.** SIX Group is the official ISO 4217 Maintenance Agency and publishes current List One (currency/fund codes and minor units) free of charge. Its official standards page identifies SIX as the authoritative maintenance source and links current List One XML/XLS. The existing product-creation path currently hardcodes EGP and stores prices as `Math.round(price * 100)`, so the first implementation scope can be restricted to EGP only. SIX's official ISO 4217 amendment records Egypt / EGP / numeric 818 / minor unit 2. No other currency is implicitly enabled.
 
 ## Evidence from the current schema and flow
 
@@ -45,3 +45,12 @@ Architecture gap identified during review of PR #169 at commit `3af77956393580fd
 Required tests include: approved definition resolution; unknown/inactive/ambiguous definition rejection before stock decrement; immutable order precision/version; idempotent retry snapshot equality; vault/order mismatch rejection; pending destination and surplus precision equality; old-order snapshot preservation after a new currency-definition version; mixed-version reconciliation rejection; and no writes to collected-cash ledgers.
 
 Automated tests remain paused by owner direction. No test execution is implied by this document.
+
+## 2026-11-25 implementation checkpoint
+
+- Added migration `0282_currency_definition_precision_snapshots.sql` with an append-only `currency_definition_versions` registry. The only seeded code is EGP / numeric 818 / precision 2, with SIX provenance. Its initial state is `source_verified_pending_owner_approval`; no owner identity or approval is fabricated.
+- Added an owner-only server action that appends a separate approved version after checking `SWENETR_OWNER_USER_ID`. It updates existing EGP product definition pointers in the same D1 batch; it does not rewrite any order.
+- New product creation requires an approved registry version. New idempotent commission orders snapshot precision and definition version before inventory decrement; the database guard rejects missing/mismatched snapshots.
+- Pending commission vault, destination lines, and pending Budget Surplus entries now carry the same precision/version pair. Fulfillment explicitly holds legacy orders whose currency precision snapshot is absent rather than inferring it from the current registry.
+- Authored migration tests for source-pending state, legacy-order preservation, pre-approval rejection, post-approval acceptance, and vault-payload equality. Updated existing destination-writer fixtures and added a static contract test.
+- **Not verified:** no tests, lint, typecheck, build, migration execution, CI, or live D1 operation was run. These changes remain unverified source edits on the draft PR. No money movement or cash posting was enabled.
