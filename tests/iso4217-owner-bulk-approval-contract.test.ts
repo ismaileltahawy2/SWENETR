@@ -19,6 +19,8 @@ test("bulk ISO import is owner-authenticated and pinned to the SIX List One sour
   expect(api).toContain("currency_code IN (SELECT value FROM json_each(?))");
   expect(api).toContain("currency_definition_registry_current");
   expect(api).toContain("currency_definition_registry_events");
+  expect(api.indexOf("INSERT OR IGNORE INTO currency_definition_registry_events")).toBeLessThan(api.indexOf("INSERT INTO currency_definition_registry_current"));
+  expect(api).toContain("sourceHash.slice(0,24)");
   expect(api).toContain("withdrawnCurrencies: withdrawnRows?.count ?? 0");
   expect(api).toContain("saved.id !== expected.id");
   expect(api).toContain("approvedCurrencies: approved.results ?? []");
