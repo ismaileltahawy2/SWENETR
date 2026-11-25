@@ -1,3 +1,11 @@
+## 2026-11-25 — Precision-aware multi-currency storefront
+
+- Public product and merchant dashboard reads now carry the saved currency precision and definition version.
+- Merchant/storefront price formatting uses the stored 0–4 minor-unit precision instead of assuming EGP or consulting runtime precision metadata.
+- Storefront price cards, order modal, buyer commission preview, merchant inventory and order summaries now format amounts with their persisted currency precision.
+- Commission arithmetic remains integer-minor-unit based; display formatting does not alter financial amounts.
+- Changes and tests remain unverified because automated tests are paused. The owner bulk ISO import action has not been invoked and no currencies beyond existing registry approvals are claimed enabled.
+
 ## 2026-11-25 — Owner bulk ISO 4217 import and approval control
 
 - Added an owner-authenticated server action to fetch and validate the current SIX List One source, compute its SHA-256 digest, classify eligible currency entries, and append approved immutable currency definitions with owner identity and reason.
