@@ -16,6 +16,21 @@ BEGIN
   SELECT RAISE(ABORT, 'commission allocation rounding surplus must be zero or one valid minor unit');
 END;
 
+CREATE TRIGGER trg_commission_allocation_rounding_requires_order_snapshot
+BEFORE INSERT ON commission_allocations
+WHEN NEW.rounding_surplus_minor>0
+  AND NOT EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.id=NEW.order_id
+      AND o.commission_snapshot_required=1
+      AND o.commission_total_minor=NEW.commission_minor
+      AND o.commission_rounding_surplus_minor=NEW.rounding_surplus_minor
+      AND o.commission_total_minor=o.buyer_commission_minor+o.seller_commission_minor+NEW.rounding_surplus_minor
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'rounding surplus requires its exact immutable buyer-seller order snapshot');
+END;
+
 DROP TRIGGER IF EXISTS trg_commission_allocation_split_rule;
 CREATE TRIGGER trg_commission_allocation_split_rule
 BEFORE INSERT ON commission_allocations
