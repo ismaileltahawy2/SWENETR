@@ -146,7 +146,6 @@ test("records an explicit TAHAWY identity review hold when the minor pool is zer
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(false);
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"))).toBe(false);
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO association_tahawy_review_holds"))).toBe(true);
-  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(true);
   expect(plan.associationRemainderTahawy).toBe(0n);
   expect(plan.expectedAssociationReviewHoldCount).toBe(1);
   for (const statement of prepared) {
