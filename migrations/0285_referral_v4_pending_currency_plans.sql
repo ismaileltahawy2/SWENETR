@@ -187,6 +187,56 @@ WHEN EXISTS (SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].dispositionReason')=NEW.disposition_reason
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].amountMinor')=NEW.amount_minor
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].depthFromRoot') IS NEW.depth_from_root
+   AND (
+    NEW.disposition<>'reward' OR EXISTS (
+     SELECT 1 FROM json_each(p.evidence_json) e
+     JOIN json_each(e.value,'$[6]') b
+     WHERE json_extract(e.value,'$[0]')=CASE NEW.subpath
+       WHEN 'vertical_merchant' THEN 'verticalMerchant'
+       WHEN 'vertical_customer' THEN 'verticalCustomer'
+       WHEN 'horizontal_merchant' THEN 'horizontalMerchant' END
+      AND json_extract(e.value,'$[1]')='verified_present'
+      AND b.value=NEW.recipient_id
+      AND (NEW.mechanism<>'vertical' OR CAST(b.key AS INTEGER)=NEW.depth_from_root)
+    )
+   )
+   AND (
+    NEW.disposition<>'held'
+    OR (NEW.mechanism='vertical' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]') IN ('verticalMerchant','verticalCustomer')
+       AND json_extract(e.value,'$[1]')='unverified'
+    ))
+    OR (NEW.mechanism='horizontal' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]')='horizontalMerchant'
+       AND json_extract(e.value,'$[1]')='unverified'
+    ))
+   )
+   AND (
+    NEW.disposition_reason<>'verified_absent'
+    OR (NEW.mechanism='vertical' AND
+      (SELECT COUNT(*) FROM json_each(p.evidence_json) e
+       WHERE json_extract(e.value,'$[0]') IN ('verticalMerchant','verticalCustomer')
+        AND json_extract(e.value,'$[1]')='verified_absent')=2)
+    OR (NEW.mechanism='horizontal' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]')='horizontalMerchant'
+       AND json_extract(e.value,'$[1]')='verified_absent'
+    ))
+   )
+   AND (
+    NEW.disposition_reason<>'fractional_remainder'
+    OR (NEW.mechanism='vertical' AND
+      (SELECT COUNT(*) FROM json_each(p.evidence_json) e
+       WHERE json_extract(e.value,'$[0]') IN ('verticalMerchant','verticalCustomer')
+        AND json_extract(e.value,'$[1]')='verified_present')=2)
+    OR (NEW.mechanism='horizontal' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]')='horizontalMerchant'
+       AND json_extract(e.value,'$[1]')='verified_present'
+    ))
+   )
  );
 
 CREATE TRIGGER trg_pending_referral_v4_surplus_insert_guard
