@@ -384,3 +384,80 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
     db.close();
   }
 });
+
+test("migration 0281 records equal-split minor-unit remainders as separate Budget Surplus lines", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("fractional-remainder-order","seller","customer","fractional-remainder-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = buildCommissionDestinationPlanV2({
+      commissionMinor: 1000, sellerMerchantId: "seller", customerId: "customer",
+      associationMerchantIds: ["association-a","association-b","association-c"],
+      associationState: "verified_present",
+      verticalMerchant: { state: "verified_absent", recipients: [] },
+      verticalCustomer: { state: "verified_absent", recipients: [] },
+      horizontalMerchant: { state: "verified_present", recipients: [
+        { id: "route-a" }, { id: "route-b" }, { id: "route-c" },
+      ] },
+      treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    });
+    const planSha256 = hash(JSON.stringify(plan));
+    const evidenceSha256 = "e".repeat(64);
+    const payload = JSON.stringify({
+      snapshot: { commissionDestinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2 },
+      fulfillmentEvidence: {
+        associationCandidates: [
+          { merchant_id: "association-a" }, { merchant_id: "association-b" }, { merchant_id: "association-c" },
+        ],
+        verticalAncestryEvidence: {
+          merchant: { beneficiaryIdsRootToLeaf: [] },
+          customer: { beneficiaryIdsRootToLeaf: [] },
+        },
+        channelAvailability: { horizontalReferralEligibilityDecisions: [
+          { merchantId: "route-a", eligible: true },
+          { merchantId: "route-b", eligible: true },
+          { merchantId: "route-c", eligible: true },
+        ] },
+      },
+      destinationPolicy: {
+        status: "snapshot_approved_pending", policyVersion: COMMISSION_DESTINATION_POLICY_V2,
+        plan, planSha256, evidenceSha256,
+      },
+    });
+    db.query("INSERT INTO commission_pending_vault (id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status) VALUES (?,?,?,?,?,?,?)")
+      .run("fractional-remainder-vault","fractional-remainder-order",1000,payload,
+        COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
+
+    const statements = buildPendingDestinationLedgerStatements({
+      db: {
+        prepare(sql: string) {
+          return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
+        },
+      },
+      vaultId: "fractional-remainder-vault", orderId: "fractional-remainder-order",
+      currency: "EGP", plan, planSha256, evidenceSha256,
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
+
+    expect(db.query(`SELECT source_component,reason,amount_minor FROM commission_pending_budget_surplus_entries
+      ORDER BY source_component`).all()).toEqual([
+      { source_component: "association", reason: "fractional_remainder", amount_minor: 1 },
+      { source_component: "horizontal", reason: "fractional_remainder", amount_minor: 2 },
+      { source_component: "vertical", reason: "verified_absent", amount_minor: 200 },
+    ]);
+    expect(db.query(`SELECT recipient_id,amount_minor FROM commission_pending_destination_lines
+      WHERE disposition='reward' AND source_component IN ('association','horizontal')
+      ORDER BY source_component,recipient_id`).all()).toEqual([
+      { recipient_id: "association-a", amount_minor: 33 },
+      { recipient_id: "association-b", amount_minor: 33 },
+      { recipient_id: "association-c", amount_minor: 33 },
+      { recipient_id: "route-a", amount_minor: 66 },
+      { recipient_id: "route-b", amount_minor: 66 },
+      { recipient_id: "route-c", amount_minor: 66 },
+    ]);
+    expect(db.query("SELECT COUNT(*) AS count,SUM(amount_minor) AS amount FROM budget_surplus_entries").get())
+      .toEqual({ count: 0, amount: null });
+  } finally {
+    db.close();
+  }
+});
