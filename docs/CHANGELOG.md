@@ -1,3 +1,10 @@
+## 2026-11-25 — Owner blanket approval for ISO 4217 currencies
+
+- Recorded the owner's explicit approval for all current ISO 4217 currency entries, not EGP alone.
+- Scope is limited to genuine current currency entries with metadata published by SIX; fund, precious-metal, testing/no-currency and other non-currency codes are excluded from transaction-currency activation.
+- The current migration still seeds EGP only. Full multi-currency enablement requires official List One ingestion/classification and generalized precision-aware product pricing and transaction snapshots; this decision is not mislabeled as implemented support.
+- Automated tests remain paused. No cash posting, collection, payout, settlement, merge or deployment was enabled.
+
 ## 2026-11-25 — Owner currency definition status visibility
 
 - Added a server-authorized owner-only status read for the EGP precision definition and connected it to the private owner center.
