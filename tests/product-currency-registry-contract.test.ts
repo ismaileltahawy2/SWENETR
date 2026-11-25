@@ -78,3 +78,20 @@ test("merchant inventory flags stale currency versions and excludes them from re
   expect(dashboard).toContain("المنتج مخفي عن المشترين حتى مراجعة السعر");
   expect(dashboard).toContain("product.currency_definition_is_current !== 0");
 });
+
+
+test("merchant repricing requires a current registry definition and preserves order snapshots", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/product.functions.ts"), "utf8");
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const start = api.indexOf("export const updateMerchantProductPrice");
+  const end = api.indexOf("export const deleteMerchantProduct", start);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThan(-1);
+  expect(handler).toContain("currency_definition_registry_current");
+  expect(handler).toContain("majorToMinorUnits(data.price,definition.minor_unit_precision)");
+  expect(handler).toContain("SET price_minor=?,currency=?,currency_minor_unit_precision=?,currency_definition_version_id=?");
+  expect(handler).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(dashboard).toContain("updateMerchantProductPrice");
+  expect(dashboard).toContain("إعادة تسعير المنتج");
+  expect(dashboard).toContain("الطلبات السابقة تحتفظ بلقطاتها كما هي");
+});
