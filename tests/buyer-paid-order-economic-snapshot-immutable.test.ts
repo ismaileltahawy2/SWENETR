@@ -43,13 +43,15 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
         commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        commission_destination_policy_version
       ) VALUES (
         'snapshot-order','snapshot-request-key','snapshot-product','snapshot-merchant','Customer','01000000000','Test',
         2,4000,8000,8000,'EGP','pending',
         1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-        'shared','commission-split-v2-50-20-20-10',200,100,100,8100,7900
+        'shared','commission-split-v2-50-20-20-10',200,100,100,8100,7900,
+        'commission-destination-v2-project50-association10-horizontal20-vertical20'
       )
     `);
 
