@@ -604,3 +604,12 @@ Do not wire the builder into fulfillment yet. The current vault payload does not
 The 0285 V4 line insert guard now checks reward recipients against the canonical V3 evidence arrays stored with the plan, including the exact root-to-leaf depth index. It also checks that held lines correspond to unverified evidence, verified-absence surplus lines correspond to authoritative absence for that mechanism, and fractional-remainder lines correspond to verified-present participant paths. The guest-customer principal exclusion uses explicit NULL-safe logic.
 
 The migration source-contract test now asserts these evidence-bound constraints. This is source review only; tests remain unexecuted and the migration remains unapplied.
+
+
+## 2026-11-25 — V4 evidence provenance refinement and revised next priority
+
+The prior checkpoint's statement that the vault omits the route-hop snapshot is too broad. The current payload already persists `routeIntent.path_snapshot_json` and its digest, plus the horizontal eligibility snapshot/digest and per-hop decisions. The next priority is therefore not to reread mutable route tables or duplicate these facts, but to build a canonical V4 evidence envelope that binds the existing immutable snapshots to the deterministic fulfilled-event key and verifies the exact event, route-vault evidence row, fulfilled session, intent, terminal hop, and path digest during replay.
+
+The vertical ancestry evidence in the payload is collected at `accepted_preflight`; the existing V3 validator currently accepts only `fulfilled_order` sources. Add a distinct vault-bound preflight provenance rule and parser rather than relabeling the source. Guest-customer absence remains unresolved; do not synthesize a customer principal or route the pool as verified absent until a dedicated evidence contract is defined. Keep guest orders outside V4 persistence for now.
+
+Revised sequence: (1) canonical authenticated-order evidence envelope/parser, (2) event/vault/session replay verifier, (3) source-contract tests authored but unexecuted, (4) only then wire the V4 writer into the same atomic fulfillment batch. Preserve the active test pause, keep 0285 unapplied, and do not activate financial posting or promotion.
