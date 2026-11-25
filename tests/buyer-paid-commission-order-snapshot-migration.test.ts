@@ -43,7 +43,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   return db;
 }
 
-function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP") {
+function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", unitPriceMinor = 4_000, quantity = 2) {
   const fields = Object.keys(snapshot);
   const values = fields.map((field) => snapshot[field]);
   const columns = [
@@ -59,7 +59,13 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   );
 }
 
-function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
+function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string, grossMinor = 8_000, commissionMinor = 200) {
+  const projectShare = commissionMinor === 1 ? 1 : 100;
+  const referralShare = commissionMinor === 1 ? 0 : 80;
+  const associationShare = commissionMinor === 1 ? 0 : 20;
+  const referralTreeShare = commissionMinor === 1 ? 0 : 40;
+  const transactionReferralShare = commissionMinor === 1 ? 0 : 40;
+  const tahawyFor = (amount: number) => (BigInt(amount) * 100_000_000n).toString();
   db.query(
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -68,11 +74,15 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
        rule_version,referral_channel_rule_version)
-     VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
-       '20000000000','10000000000','4000000000','4000000000','2000000000',
+     VALUES (?,?,?,'EGP',?,?,'commission-rate-v2-250bp',?,?,?,?,?,?,?,?,?,?,
        'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
        'referral-channel-v2-full-share-to-sole-verified-path')`,
-  ).run(id, orderId, "commission:" + orderId);
+  ).run(
+    id, orderId, "commission:" + orderId, grossMinor, commissionMinor,
+    projectShare, referralShare, associationShare, referralTreeShare, transactionReferralShare,
+    tahawyFor(commissionMinor), tahawyFor(projectShare), tahawyFor(referralTreeShare),
+    tahawyFor(transactionReferralShare), tahawyFor(associationShare),
+  );
 }
 
 test("0153/0154 preserve populated legacy orders and block unverified legacy fulfillment", () => {
@@ -339,6 +349,43 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
       .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query("SELECT status FROM orders WHERE id='prelaunch-order-without-commission'").get())
       .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
+
+test("odd commission minor unit is booked to the separate owner-held rounding surplus ledger", () => {
+  const db = createDatabase();
+  try {
+    const oddSnapshot = {
+      ...SNAPSHOT,
+      commission_total_minor: 1,
+      buyer_commission_minor: 0,
+      seller_commission_minor: 0,
+      commission_rounding_surplus_minor: 1,
+      buyer_payable_total_minor: 20,
+      seller_net_minor: 20,
+    };
+    insertOrder(db, "buyer-fee-odd-rounding", oddSnapshot, "EGP", 20, 1);
+    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-odd-rounding'").run();
+    insertCurrentCommissionAllocation(db, "buyer-fee-odd-rounding", "buyer-fee-odd-rounding-allocation", 20, 1);
+    expect(db.query(
+      "SELECT allocation_id,order_id,amount_minor,currency,reason,owner_review_status,visibility_scope FROM budget_surplus_commission_rounding_entries WHERE order_id='buyer-fee-odd-rounding'",
+    ).get()).toEqual({
+      allocation_id: "buyer-fee-odd-rounding-allocation",
+      order_id: "buyer-fee-odd-rounding",
+      amount_minor: 1,
+      currency: "EGP",
+      reason: "indivisible_commission_minor_unit",
+      owner_review_status: "held_for_owner_review",
+      visibility_scope: "owner_developer_only",
+    });
+    expect(() => db.query(
+      "UPDATE budget_surplus_commission_rounding_entries SET amount_minor=0 WHERE order_id='buyer-fee-odd-rounding'",
+    ).run()).toThrow(/commission rounding surplus entries are immutable/);
+    expect(() => db.query(
+      "DELETE FROM budget_surplus_commission_rounding_entries WHERE order_id='buyer-fee-odd-rounding'",
+    ).run()).toThrow(/commission rounding surplus entries cannot be deleted/);
   } finally {
     db.close();
   }
