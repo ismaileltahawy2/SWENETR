@@ -13,9 +13,10 @@ CREATE TABLE currency_definition_versions (
   effective_at TEXT NOT NULL,
   approved_by TEXT,
   approved_at TEXT,
+  approval_reason TEXT,
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   UNIQUE(currency_code,id),
-  CHECK((approval_status='approved' AND approved_at IS NOT NULL AND approved_by IS NOT NULL) OR (approval_status='source_verified_pending_owner_approval' AND approved_at IS NULL AND approved_by IS NULL) OR approval_status='revoked')
+  CHECK((approval_status='approved' AND approved_at IS NOT NULL AND approved_by IS NOT NULL AND approval_reason IS NOT NULL AND length(trim(approval_reason))>=10) OR (approval_status='source_verified_pending_owner_approval' AND approved_at IS NULL AND approved_by IS NULL AND approval_reason IS NULL) OR approval_status='revoked')
 );
 CREATE UNIQUE INDEX idx_currency_definition_one_approved
 ON currency_definition_versions(currency_code) WHERE approval_status='approved';
