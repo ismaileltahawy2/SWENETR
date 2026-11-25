@@ -1,3 +1,11 @@
+## 2026-11-25 — All-order currency snapshot guard and SIX parser correction
+
+- Fixed over-escaped XML regular expressions in the owner bulk-import action so the SIX publication header, currency rows, numeric codes and tag attributes are parsed correctly.
+- Added migration 0283: every new order, including non-commission orders, must carry the exact owner-approved product currency definition ID and minor-unit precision. Database trigger enforcement prevents bypass through alternate order writers.
+- Removed the synthetic historical-order fixture from the currency migration test setup to reflect the actual pre-launch state: there are no business orders to migrate.
+- Added authored parser-regression and all-order migration contract assertions. Tests were not run under the owner-directed pause.
+- No currency import, live migration, CI, lint, typecheck, build, cash posting, settlement, payout, merge or deployment was performed.
+
 ## 2026-11-25 — Precision-aware multi-currency storefront
 
 - Public product and merchant dashboard reads now carry the saved currency precision and definition version.
