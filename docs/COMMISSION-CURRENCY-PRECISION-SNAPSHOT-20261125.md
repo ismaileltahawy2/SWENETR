@@ -162,5 +162,5 @@ Automated tests remain paused by owner direction. No test execution is implied b
 
 - Merchant inventory reads now expose whether each product's currency-definition version is still the active registry version.
 - The merchant dashboard warns when a product is hidden from buyers because the official currency precision changed, and excludes stale products from stockout reroute choices.
-- This does not rewrite the listed price or automatically choose a new price. The merchant must explicitly review and re-enter the price under the active precision before a product can return to the storefront.
+- This does not rewrite the listed price or automatically choose a new price. A merchant-facing reprice/relist workflow is still pending; until that workflow is implemented, stale products remain hidden and cannot be ordered.
 - Added authored static assertions; tests remain unexecuted.
