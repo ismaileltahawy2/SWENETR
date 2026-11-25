@@ -4,7 +4,7 @@ import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionReques
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
-import { approveCurrencyDefinition } from "@/lib/api/product.functions";
+import { approveCurrencyDefinition, getOwnerCurrencyDefinitionStatus } from "@/lib/api/product.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -93,6 +93,7 @@ function DeveloperBudgetSurplusPage() {
   const [currencyApprovalConfirmation, setCurrencyApprovalConfirmation] = useState("");
   const [currencyApprovalBusy, setCurrencyApprovalBusy] = useState(false);
   const [currencyApprovalFeedback, setCurrencyApprovalFeedback] = useState<string | null>(null);
+  const [currencyDefinitionStatus, setCurrencyDefinitionStatus] = useState<Awaited<ReturnType<typeof getOwnerCurrencyDefinitionStatus>> | null>(null);
 
 
   async function prepareV3ReferralSettlementPlan() {
@@ -207,6 +208,7 @@ function DeveloperBudgetSurplusPage() {
     void getMyBudgetSurplusCorrectionRequests()
       .then((response) => { if (active) setMyCorrectionRequests(response); })
       .catch(() => { if (active) setMyCorrectionRequests(null); });
+    void getOwnerCurrencyDefinitionStatus().then((response) => { if (active) setCurrencyDefinitionStatus(response); }).catch(() => { if (active) setCurrencyDefinitionStatus({ ok: false, message: "تعذر تحميل حالة تعريف العملة." }); });
     void getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } })
       .then((response) => { if (active) { setTahawyCompensationQueue(response); setTahawyCompensationLoaded(true); } })
       .catch(() => { if (active) { setTahawyCompensationQueue(null); setTahawyCompensationLoaded(true); } });
@@ -375,6 +377,14 @@ function DeveloperBudgetSurplusPage() {
     }
   }
 
+  async function refreshCurrencyDefinitionStatus() {
+    try {
+      setCurrencyDefinitionStatus(await getOwnerCurrencyDefinitionStatus());
+    } catch {
+      setCurrencyDefinitionStatus({ ok: false, message: "تعذر تحميل حالة تعريف العملة." });
+    }
+  }
+
   async function approveEgpCurrencyDefinition() {
     const reason = currencyApprovalReason.trim();
     if (reason.length < 10 || currencyApprovalConfirmation.trim() !== "اعتماد تعريف دقة العملة" || currencyApprovalBusy) return;
@@ -389,7 +399,8 @@ function DeveloperBudgetSurplusPage() {
           confirmationPhrase: "اعتماد تعريف دقة العملة",
         },
       });
-      setCurrencyApprovalFeedback(response.ok ? "تم اعتماد إصدار دقة الجنيه المصري وتحديث تعريف المنتجات القائمة دون تعديل الطلبات القديمة." : response.message);
+      setCurrencyApprovalFeedback(response.ok ? (response.repeated ? "تعريف EGP معتمد بالفعل؛ لم يتم إنشاء إصدار مكرر." : "تم اعتماد إصدار دقة الجنيه المصري وتحديث تعريف المنتجات القائمة دون تعديل الطلبات القديمة.") : response.message);
+      await refreshCurrencyDefinitionStatus();
       if (response.ok) {
         setCurrencyApprovalReason("");
         setCurrencyApprovalConfirmation("");
@@ -458,10 +469,16 @@ function DeveloperBudgetSurplusPage() {
         <h2 id="currency-definition-approval-title">اعتماد تعريف دقة العملة</h2>
         <p>
           المصدر الرسمي يثبت أن EGP رقمها ISO 4217 هو 818 ودقتها وحدتان عشريتان.
-          التعريف مسجل حاليًا كمصدر موثق ينتظر اعتماد المالك. الاعتماد يؤثر على المنتجات والطلبات الجديدة فقط،
-          ولا يعيد تفسير أي طلب قديم.
+          الاعتماد يؤثر على المنتجات والطلبات الجديدة فقط، ولا يعيد تفسير أي طلب قديم.
         </p>
+        {currencyDefinitionStatus?.ok ? (
+          <p role="status">
+            الحالة الحالية: <strong>{currencyDefinitionStatus.definition?.approval_status === "approved" ? "معتمد" : currencyDefinitionStatus.definition?.approval_status === "source_verified_pending_owner_approval" ? "موثق وينتظر اعتماد المالك" : "غير متاح"}</strong>
+            {currencyDefinitionStatus.definition ? ` · ${currencyDefinitionStatus.definition.currency_code} · ${currencyDefinitionStatus.definition.iso_numeric_code} · دقة ${currencyDefinitionStatus.definition.minor_unit_precision}` : ""}
+          </p>
+        ) : currencyDefinitionStatus ? <p role="status">{currencyDefinitionStatus.message}</p> : <p>جارٍ تحميل حالة التعريف…</p>}
         <div className="sw-owner-policy-form">
+          {currencyDefinitionStatus?.ok && currencyDefinitionStatus.definition?.approval_status !== "approved" ? <>
           <label htmlFor="currency-approval-reason">سبب الاعتماد
             <textarea id="currency-approval-reason" value={currencyApprovalReason}
               onChange={(event) => setCurrencyApprovalReason(event.target.value)} rows={3} maxLength={500}
@@ -478,6 +495,8 @@ function DeveloperBudgetSurplusPage() {
             {currencyApprovalBusy ? "جارٍ حفظ الاعتماد…" : "اعتماد تعريف EGP"}
           </button>
           {currencyApprovalFeedback ? <p role="status">{currencyApprovalFeedback}</p> : null}
+          </> : null}
+          <button type="button" className="sw-nav-cta" disabled={currencyApprovalBusy} onClick={() => void refreshCurrencyDefinitionStatus()}>تحديث حالة تعريف العملة</button>
         </div>
       </section>
 
