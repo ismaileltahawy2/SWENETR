@@ -87,11 +87,11 @@ test("0282 accepts a new product and order only after an append-only owner appro
     INSERT INTO currency_definition_versions (
       id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
       source_uri,source_release,source_evidence_reference,approval_status,
-      effective_at,approved_by,approved_at
+      effective_at,approved_by,approved_at,approval_reason
     )
     SELECT 'egp-owner-approved-v1',currency_code,iso_numeric_code,minor_unit_precision,
       source_authority,source_uri,source_release,source_evidence_reference,'approved',
-      datetime('now'),'owner-user','2026-11-25T00:00:00Z'
+      datetime('now'),'owner-user','2026-11-25T00:00:00Z','Owner-approved initial EGP definition'
     FROM currency_definition_versions WHERE id='iso4217-egp-818-minor2-v1'
       AND approval_status='source_verified_pending_owner_approval'
   `).run();
