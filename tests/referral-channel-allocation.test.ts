@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 import {
   resolveReferralChannelMinorShares,
   resolveReferralChannelTahawyShares,
@@ -77,7 +78,7 @@ test("migration 0155 preserves legacy fixed-channel version for existing allocat
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/--.*$/gm, "")
         .trim();
-      if (executableSql) db.exec(sql);
+      if (executableSql) applyTestMigration(db, migration, sql);
     }
     const column = (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{
       name:string;notnull:number;dflt_value:string|null;
