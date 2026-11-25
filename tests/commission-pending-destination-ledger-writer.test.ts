@@ -55,3 +55,13 @@ test("rejects a source/destination mismatch even when the overall amount still b
   line.destination = "association";
   expect(() => buildPendingDestinationLedgerStatements(value)).toThrow("pending destination source and destination are inconsistent");
 });
+
+test("rejects reward or held dispositions on a Budget Surplus destination", () => {
+  const value = input();
+  const surplus = value.plan.lines.find(item => item.destination === "budget_surplus")!;
+  surplus.disposition = "reward";
+  surplus.recipientId = "forged-recipient";
+  surplus.reason = "eligible_beneficiary";
+  expect(() => buildPendingDestinationLedgerStatements(value))
+    .toThrow("Budget Surplus destination requires the budget_surplus disposition");
+});
