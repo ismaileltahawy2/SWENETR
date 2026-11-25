@@ -8045,3 +8045,9 @@ This is a coupled migration/API/checkout/fulfillment change. A helper-only edit 
 - Removed the unapproved convention that assigned an odd minor-unit commission remainder to the buyer.
 - The current calculator now fails closed when the total commission cannot be divided into equal integer minor-unit shares. Exact even-unit commissions calculate 50/50. The odd-unit disposition remains an owner decision and blocks those new commission snapshots until approved.
 - Not tested; no automated tests were run. Commission launch remains disabled; no live collection or payout.
+
+
+### Database-level equal payer rounding guard — 2026-11-25
+
+- Added forward migration `0272_equal_payer_commission_rounding_guard.sql` to reject new commission snapshots and fulfillment when the 2.5% commission total is an odd minor unit or payer shares are not exactly equal.
+- This matches the application fail-closed behavior. Historical orders are untouched. Migration is not applied; no tests run.
