@@ -26,10 +26,6 @@ function orderAmount(order: {
     const minor = Number(order.total_minor);
     if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, order.currency, order.currency_minor_unit_precision);
   }
-  if (order.currency === "EGP") {
-    const minor = Number(order.total_minor);
-    if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, "EGP", 2);
-  }
   return `${order.currency} ${order.total_minor} (وحدة صغرى؛ دقة غير موثقة)`;
 }
 
@@ -472,10 +468,10 @@ function DashboardPage() {
                   <label>الطلب المتوقع<input type="number" min="0" value={scenarioDemand} onChange={e => setScenarioDemand(e.target.value)} /></label>
                 </div>
                 <div className="sw-scenario-readouts" aria-live="polite">
-                  <article><span>هامش الوحدة</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100)}</strong></article>
+                  <article><span>هامش الوحدة</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100, "EGP", 2)}</strong></article>
                   <article><span>نسبة الهامش</span><strong>{(Number(scenarioPrice)>0?((Number(scenarioPrice)-Number(scenarioCost))/Number(scenarioPrice))*100:0).toLocaleString("ar-EG",{maximumFractionDigits:1})}%</strong></article>
                   <article><span>فجوة المخزون</span><strong>{Math.max(0,Math.floor(Number(scenarioDemand)||0)-Math.floor(Number(scenarioStock)||0)).toLocaleString("ar-EG")}</strong></article>
-                  <article><span>الإيراد المحتمل للمخزون</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100)}</strong></article>
+                  <article><span>الإيراد المحتمل للمخزون</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100, "EGP", 2)}</strong></article>
                 </div>
               </section>
               <div className="sw-dashboard-columns">
