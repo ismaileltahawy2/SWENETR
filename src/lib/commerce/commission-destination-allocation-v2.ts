@@ -139,6 +139,9 @@ export function buildCommissionDestinationPlanV2(input: {
   treeWeightingRuleVersion: RegistrationTreeRuleVersion;
 }): CommissionDestinationPlan {
   assertMinor(input.commissionMinor, "commissionMinor");
+  if (!["verified_present", "verified_absent", "unverified"].includes(input.associationState)) {
+    throw new TypeError("Association evidence state is invalid");
+  }
   if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1) throw new TypeError("new destination policy requires the approved root-to-leaf 1:2:4 weighting version");
   if (!input.sellerMerchantId || input.sellerMerchantId.trim() !== input.sellerMerchantId
     || !input.customerId || input.customerId.trim() !== input.customerId
