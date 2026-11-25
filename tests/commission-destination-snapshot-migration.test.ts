@@ -107,7 +107,7 @@ test("pending destination writer rejects line totals that do not independently c
   expect(() => buildPendingDestinationLedgerStatements({
     db: db as never, vaultId: "invalid-vault", orderId: "invalid-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
     plan: malformed, planSha256: "a".repeat(64), evidenceSha256: "b".repeat(64),
-  })).toThrow(/lines do not sum to the immutable commission total/);
+  })).toThrow(/lines do not reconcile to the immutable commission component totals/);
 });
 
 test("pending destination writer rejects a plan from a different destination-policy version before preparing SQL", () => {
