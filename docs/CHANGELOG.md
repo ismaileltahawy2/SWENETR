@@ -1537,3 +1537,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added database insert barriers so neither pending destination lines nor pending Budget Surplus mirrors can be appended after the per-vault destination-plan commit marker is created.
 - Fulfilled-order replay now checks the immutable vault destination-policy pointer, recomputes the plan and fulfillment-evidence digests from the payload, verifies exactly one matching commit for the current destination policy, and reconciles persisted line counts/totals plus Budget Surplus line and mirror counts/totals. Pre-0280 orders retain the explicit no-plan/no-commit replay path.
 - Added source-contract assertions for post-commit insert barriers and replay verification. Tests remain unexecuted; no migrations have been applied and no financial state has been activated.
+
+
+## 2026-11-25 — V4 referral persistence boundary audit
+
+- Rechecked PR #169 at exact HEAD `094f8004963b6c4b5b278b1b4a1aa050adece804`: still open/Draft/unmerged; base unchanged; GitHub reports `mergeable=false`. Exact-head combined status currently reports `ci/circleci: verify = success`. No manual test or local build was run.
+- Confirmed the V4 ordinary-currency and TAHAWY planners remain pure. The pending destination tables and commit marker persist the V2 destination-plan shape, not a separately committed V4 referral-settlement plan. In particular, V4's unverified vertical hold has no selected side/subpath, so it must not be silently coerced into an ordinary V2 destination line.
+- Recorded the sequential next task in the architecture governance document: define and implement append-only, evidence-bound V4 plan/line/commit persistence with idempotent replay and explicit independent-pool dispositions. No financial postings, reserve release, promotion, payout, or settlement are authorized by this work.
+- Tests remain paused and unexecuted; migrations remain unapplied; no live D1 or historical financial data was changed.
