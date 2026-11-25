@@ -1646,3 +1646,10 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 
 - Corrected the weighted minor-unit reward mapper to receive the share index used to select the matching canonical recipient and ancestry depth. This removes an undefined identifier from the V4 vertical reward path.
 - Added a focused source-contract assertion for index-bound recipient and depth mapping. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-26 — V4 weighted-share index and zero-row correction
+
+- Corrected V4 vertical reward mapping to retain each share's original recipient index while omitting zero-value shares. Filtering before mapping had shifted indices and could attribute a small positive share to the wrong ancestor.
+- Applied the same positive-share filtering to the deferred TAHAWY vertical planner and prevented zero-value horizontal TAHAWY reward rows when the pool is smaller than the recipient count; the indivisible remainder remains a separate Budget Surplus line.
+- Added low-pool regression cases for root-to-leaf 1:2 weighting and TAHAWY zero-row behavior. Tests remain unexecuted under the owner-directed pause.
