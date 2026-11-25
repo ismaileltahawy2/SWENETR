@@ -1568,3 +1568,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added source-contract tests for the writer and migration. They remain unexecuted under the test pause.
 - Live integration is intentionally blocked until the pending vault stores complete canonical fulfilled-order horizontal route/event evidence and the V3 evidence contract has a safe representation for guest-customer absence. No mutable-table reconstruction is allowed.
 - No migration was applied; no cash posting, allocation, reserve release, payout or settlement was performed.
+
+
+## 2026-11-25 — V4 evidence-to-line database constraints
+
+Tightened migration 0285 so V4 reward recipients and vertical depth must match the canonical V3 evidence snapshot. Held, verified-absence Budget Surplus, and fractional-remainder classifications are checked against the relevant mechanism evidence state. Added source-contract assertions. No test execution or migration application occurred.
