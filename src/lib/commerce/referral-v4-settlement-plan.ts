@@ -106,15 +106,15 @@ function rewardLinesMinor(
   const shares = distributeRegistrationReferralPool(
     amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
   ).shares;
-  return shares.filter((share) => share.amount > 0n).map((share, index) => ({
-    mechanism: "vertical",
+  return shares.flatMap((share, index) => share.amount > 0n ? [{
+    mechanism: "vertical" as const,
     subpath,
     recipientId: recipients[index].id,
-    disposition: "reward",
-    dispositionReason: "eligible_beneficiary",
+    disposition: "reward" as const,
+    dispositionReason: "eligible_beneficiary" as const,
     amountMinor: Number(share.amount),
     depthFromRoot: recipients[index].depthFromRoot!,
-  }));
+  }] : []);
 }
 
 function equalHorizontalRewardLinesMinor(
@@ -219,11 +219,11 @@ function rewardLinesTahawy(
   const shares = distributeRegistrationReferralPool(
     amount, recipients.map((recipient) => recipient.id), REGISTRATION_TREE_RULE_V1,
   ).shares;
-  return shares.map((share, index) => ({
-    mechanism: "vertical", subpath, recipientId: recipients[index].id,
-    disposition: "reward", dispositionReason: "eligible_beneficiary",
+  return shares.flatMap((share, index) => share.amount > 0n ? [{
+    mechanism: "vertical" as const, subpath, recipientId: recipients[index].id,
+    disposition: "reward" as const, dispositionReason: "eligible_beneficiary" as const,
     amountTahawy: share.amount.toString(), depthFromRoot: recipients[index].depthFromRoot!,
-  }));
+  }] : []);
 }
 
 function planVerticalTahawy(
@@ -278,12 +278,12 @@ function planHorizontalTahawy(
   }];
   const each = pool / BigInt(recipients.length);
   const remainder = pool % BigInt(recipients.length);
-  const lines: ReferralV4TahawySettlementLine[] = recipients.map((recipient) => ({
+  const lines: ReferralV4TahawySettlementLine[] = each > 0n ? recipients.map((recipient) => ({
     mechanism: "horizontal" as const, subpath: "horizontal_merchant" as const,
     recipientId: recipient.id, disposition: "reward" as const,
     dispositionReason: "eligible_beneficiary" as const,
     amountTahawy: each.toString(), depthFromRoot: null,
-  }));
+  })) : [];
   if (remainder > 0n) lines.push({
     mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
     dispositionReason: "fractional_remainder", amountTahawy: remainder.toString(), depthFromRoot: null,
