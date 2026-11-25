@@ -1581,3 +1581,10 @@ Tightened migration 0285 so V4 reward recipients and vertical depth must match t
 - Identified a separate vertical provenance mismatch: ancestry is captured as `accepted_preflight`, while the V3 evidence validator currently accepts only `fulfilled_order`. The V4 parser must introduce and verify an explicitly vault-bound preflight provenance contract; it must not relabel the evidence.
 - Guest-customer absence remains an unresolved evidence-rule decision. Guest orders remain excluded from V4 persistence until a dedicated representation and replay validation are defined.
 - No live fulfillment integration, migration application, test execution, financial posting, reserve release, payout, or settlement was performed.
+
+
+## 2026-11-26 — V4 fulfillment integration regression gate
+
+- Added a source-contract test that locks the current fail-closed boundary: the V4 writer is not called by live fulfillment, accepted-preflight ancestry is not silently relabeled as fulfilled-order evidence, and guest customer identity is not fabricated.
+- Refined the remaining horizontal evidence requirements: canonical path JSON alone is insufficient without exact hop/predecessor IDs, allocation-bound fulfilled-vault evidence, fulfilled-event identity/count, and per-hop eligibility evidence IDs in the immutable payload.
+- Tests remain unexecuted under the owner pause. No live integration, migration application, or financial movement occurred.
