@@ -147,6 +147,30 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
 });
 
 
+/** Owner-only status read for the current EGP precision definition. */
+export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !ownerId || actor.id !== ownerId) {
+    return { ok: false as const, message: "حالة تعريفات العملة متاحة لمالك المشروع فقط." };
+  }
+  const row = await requireDb().prepare(`
+    SELECT id,currency_code,iso_numeric_code,minor_unit_precision,approval_status,
+      approved_by,approved_at,approval_reason,source_uri,source_release
+    FROM currency_definition_versions
+    WHERE currency_code='EGP'
+    ORDER BY CASE approval_status WHEN 'approved' THEN 0 WHEN 'source_verified_pending_owner_approval' THEN 1 ELSE 2 END,
+      effective_at DESC,id DESC
+    LIMIT 1
+  `).first<{
+    id:string;currency_code:string;iso_numeric_code:string;minor_unit_precision:number;
+    approval_status:"approved"|"source_verified_pending_owner_approval"|"revoked";
+    approved_by:string|null;approved_at:string|null;approval_reason:string|null;
+    source_uri:string;source_release:string;
+  }>();
+  return { ok: true as const, definition: row ?? null };
+});
+
 /** Owner-only, append-only activation of a source-verified currency definition. */
 export const approveCurrencyDefinition = createServerFn({ method: "POST" }).validator(z.object({
   currencyCode: z.string().regex(/^[A-Z]{3}$/),
