@@ -1,3 +1,13 @@
+## 2026-11-25 — Append-only currency version lifecycle
+
+- Added migration 0284 with a separate current-version pointer and append-only activation/supersession/withdrawal event ledger. Currency definition rows remain immutable.
+- Removed the one-approved-version-per-currency restriction while limiting product creation and new orders to the exact active registry pointer.
+- Bulk SIX import now records deterministic source versions and lifecycle evidence, handles official-list withdrawals, and verifies exact active version IDs after import.
+- Products with unchanged minor-unit precision can advance to new metadata versions. Products whose precision changes retain their original price/precision snapshot, are hidden from the public storefront, and are surfaced for owner review rather than silently repriced.
+- New orders against superseded or withdrawn currency versions are blocked; existing order snapshots remain unchanged.
+- Added lifecycle migration and static contract tests. Tests were not run.
+- No migrations were applied, no bulk import was invoked, and no live currency activation or financial movement occurred.
+
 ## 2026-11-25 — Explicit currency arguments in UI formatters
 
 - Removed implicit EGP defaults from storefront and merchant dashboard money helpers. Call sites must specify the currency; product/order displays also pass their persisted precision.
