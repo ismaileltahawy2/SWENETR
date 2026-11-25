@@ -116,3 +116,8 @@ A further source audit identified why wiring it now would be unsafe:
 Therefore the writer must not be invoked from the current payload by reconstructing missing route evidence from mutable tables or by treating pre-fulfillment route availability as fulfilled evidence. Next, extend the immutable vault payload with a canonical, order-bound fulfillment evidence envelope that includes the exact horizontal route path and fulfilment event proof, and define an explicit verified-absent guest-customer representation (or keep those orders held until such a representation is approved). Then add an exact payload-to-V3 evidence parser and replay verifier before wiring the statement builder into the atomic batch.
 
 The migration, writer and source-contract tests are authored only; none were executed, and migration 0285 remains unapplied.
+
+
+### Database-level evidence validation refinement
+
+Migration 0285 now also enforces reward recipient membership and vertical ancestry depth against the canonical V3 evidence material, and checks that held/verified-absent/fractional-remainder line dispositions are compatible with the relevant mechanism's evidence state. These are independent database guards in addition to the writer's pure planner validation.
