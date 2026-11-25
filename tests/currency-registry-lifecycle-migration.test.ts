@@ -43,6 +43,12 @@ test("0284 keeps immutable versions while superseding only the current registry 
   try {
     expect(db.query("SELECT definition_version_id,registry_status FROM currency_definition_registry_current WHERE currency_code='EGP'").get())
       .toEqual({ definition_version_id: "egp-v1", registry_status: "active" });
+    expect(() => db.query("UPDATE currency_definition_versions SET approval_reason='rewritten' WHERE id='egp-v1'").run())
+      .toThrow(/currency definition versions are immutable/);
+    expect(() => db.query("UPDATE currency_definition_registry_current SET changed_by='unaudited' WHERE currency_code='EGP'").run())
+      .toThrow(/matching immutable lifecycle evidence/);
+    expect(() => db.query("DELETE FROM currency_definition_registry_current WHERE currency_code='EGP'").run())
+      .toThrow(/must be withdrawn, not deleted/);
     db.query(`
       INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency,
         currency_minor_unit_precision,currency_definition_version_id)
