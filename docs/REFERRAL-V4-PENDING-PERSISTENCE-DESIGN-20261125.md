@@ -146,3 +146,10 @@ Do not treat the event key alone as proof that the event exists. The plan commit
 The closed-gate pending-vault path now invokes the existing read-only `loadReferralV3HorizontalMerchantPreflight` for authenticated-customer orders and serializes its complete result as `fulfillmentEvidence.referralV3RoutePreflight`. This preserves the accepted-order route facts already verified by that loader: journey/intent IDs, route policy and canonical path digest, ordered hop IDs and predecessor links, merchant-role checks, and the resolved-to-order-pending event evidence IDs. The capture is optional and fail-closed for future V4 use: a loader error stores `null` and does not fabricate verified evidence or change the current fulfillment decision.
 
 This is an evidence-capture increment only. It does not establish that the later fulfilled-vault evidence row or `order_pending -> fulfilled` event exists, does not convert accepted-preflight provenance into fulfilled-order provenance, and does not make the current payload directly acceptable to the V3 evidence validator. The next adapter must bind the preflight object to the exact vault/evidence/event identifiers created in the same atomic batch and verify those committed records during replay. Guest orders still do not receive this authenticated-customer V4 evidence envelope. V4 statement generation remains unwired.
+
+
+### Vault-bound fulfilled route identifiers — 2026-11-26
+
+The pending-vault payload now also records the exact `routeFulfilledEvidenceId` and `routeFulfilledEventId` generated before serialization. The same identifiers are passed to the route-vault fulfilled-evidence insert and the terminal `order_pending -> fulfilled` event statement later in the same atomic batch. This removes the previous gap where those row identities were generated only after the immutable payload had already been hashed.
+
+This binds intended row identities, not successful persistence: the existing batch still must report successful inserts, and replay/V4 parsing must query and verify exactly those IDs and their full order/vault/journey/transition bindings. No V4 writer statements have been appended to the batch.
