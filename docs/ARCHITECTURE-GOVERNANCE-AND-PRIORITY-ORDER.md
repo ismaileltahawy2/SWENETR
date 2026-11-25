@@ -590,3 +590,10 @@ The first sequential design step from the exact-head checkpoint is complete. See
 Migration 0285 now defines the first unfunded V4 persistence layer for currency minor units: a distinct plan envelope, normalized V4 lines, separate pending-surplus mirrors, source V2 commit/currency snapshot binding, independent vertical/horizontal conservation, exact canonical line matching, commit-time completeness, and append-only guards. A source-contract test file was added but not executed.
 
 TAHAWY persistence is deliberately not included: the current pending-vault snapshot does not contain immutable V4 TAHAWY source-pool amounts. The next dependency is to persist those amounts and their own source digest before authoring a TAHAWY V4 table/writer. The V4 currency writer and replay verification remain the next implementation task. No migration application, financial posting, or promotion is authorized.
+
+
+## 2026-11-25 — V4 statement builder complete; live evidence gate remains
+
+Added `commission-pending-referral-v4-writer.ts`, a pure deterministic statement builder for the V4 currency-minor pending plan, normalized lines, separate pending Budget Surplus mirrors and commit marker. It performs no reads or writes. Added source-contract coverage for the migration and statement builder; tests remain paused and unexecuted.
+
+Do not wire the builder into fulfillment yet. The current vault payload does not preserve the complete canonical V3 horizontal fulfilled-order route/event evidence, and guest orders do not fit the current V3 customer evidence type. The next required step is to extend the immutable fulfillment evidence envelope and define safe guest-customer absence semantics, then implement a strict payload parser/replay verifier. Reconstructing missing facts from mutable route tables is prohibited.
