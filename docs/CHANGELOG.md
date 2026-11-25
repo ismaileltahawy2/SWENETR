@@ -1,3 +1,9 @@
+## 2026-11-25 — Currency re-approval and bounded registry verification
+
+- Bulk currency import now creates a fresh immutable version ID, allowing a previously revoked ISO currency to be re-approved without rewriting its revoked record.
+- Post-import verification uses a single JSON bind expanded by SQLite json_each instead of one SQL placeholder per currency, keeping the full international set within bounded bind parameters.
+- Added authored contract assertions; tests remain paused and unexecuted.
+
 ## 2026-11-25 — Complete owner currency registry controls
 
 - Replaced the EGP-only owner status endpoint with a protected summary of all approved ISO currencies, numeric codes, precision values, source releases, and pending/revoked counts.
