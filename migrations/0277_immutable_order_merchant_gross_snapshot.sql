@@ -23,11 +23,29 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS trg_orders_merchant_gross_snapshot_immutable
 BEFORE UPDATE OF unit_price_minor,quantity,total_minor,commission_basis_minor,currency ON orders
-WHEN NEW.unit_price_minor IS NOT OLD.unit_price_minor
+WHEN (
+  NEW.unit_price_minor IS NOT OLD.unit_price_minor
   OR NEW.quantity IS NOT OLD.quantity
   OR NEW.total_minor IS NOT OLD.total_minor
   OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
   OR NEW.currency IS NOT OLD.currency
+)
+AND NOT (
+  -- Preserve the narrowly scoped legacy initialization allowed since migration 0098:
+  -- a zero commission basis may be initialized once to the existing gross total,
+  -- but only while every other merchant snapshot field remains unchanged and
+  -- before any allocation exists for the order.
+  OLD.commission_snapshot_required=0
+  AND OLD.commission_basis_minor=0
+  AND NEW.commission_basis_minor=OLD.total_minor
+  AND NEW.unit_price_minor IS OLD.unit_price_minor
+  AND NEW.quantity IS OLD.quantity
+  AND NEW.total_minor IS OLD.total_minor
+  AND NEW.currency IS OLD.currency
+  AND NOT EXISTS (
+    SELECT 1 FROM commission_allocations WHERE order_id=OLD.id
+  )
+)
 BEGIN
   SELECT RAISE(ABORT, 'merchant-listed order gross and currency snapshots are immutable');
 END;
