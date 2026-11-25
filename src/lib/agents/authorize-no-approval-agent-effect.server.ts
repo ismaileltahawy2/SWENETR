@@ -62,6 +62,7 @@ interface NoApprovalEffectRow {
   capability_status: string;
   capability_approval_class: string;
   policy_decision: string;
+  policy_decision_policy_version: string;
   policy_created_at: number;
   policy_expires_at: number | null;
   approval_count: number;
@@ -124,7 +125,8 @@ export async function authorizeNoApprovalAgentEffect(
         g.status AS grant_status,g.not_before_epoch_seconds AS grant_not_before,
         g.expires_at_epoch_seconds AS grant_expires_at,
         c.status AS capability_status,c.approval_class AS capability_approval_class,
-        p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,
+        p.decision AS policy_decision,p.policy_version AS policy_decision_policy_version,
+        p.created_at_epoch_seconds AS policy_created_at,
         p.expires_at_epoch_seconds AS policy_expires_at,
         (SELECT COUNT(*) FROM agent_approval_records approval
           WHERE approval.effect_sha256=e.effect_sha256) AS approval_count
@@ -147,6 +149,7 @@ export async function authorizeNoApprovalAgentEffect(
 
   if (!row) return { status: "not_found" };
   if (row.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
+  if (row.policy_decision_policy_version !== row.policy_version) return { status: "conflict" };
   const liveAuthority = row.approval_class === "none" && row.approval_id === null &&
     row.approval_count === 0 && row.lease_released_at === null &&
     row.lease_expires_at > now && row.lease_expires_at >= row.expires_at_epoch_seconds &&
