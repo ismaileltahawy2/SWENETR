@@ -102,3 +102,17 @@ The source evidence digest is separately bound to the immutable V2 fulfillment-e
 **TAHAWY is not included in migration 0285.** Inspection of the current closed-gate fulfillment snapshot shows only live-currency commission fields and no immutable V4 TAHAWY vertical/horizontal source-pool fields. Creating TAHAWY V4 plan rows now would lack a trustworthy source amount. The next TAHAWY prerequisite is to extend the pending-vault snapshot with separately versioned, immutable TAHAWY commission component pools and their source digest, without converting or mixing them with currency minor units. Only then can a separate TAHAWY schema/writer be added.
 
 A source-contract test file has been authored for migration 0285. It has not been executed under the active test pause. The migration has not been applied to any D1 database.
+
+
+## Writer checkpoint and remaining evidence gate — 2026-11-25
+
+`src/lib/commerce/commission-pending-referral-v4-writer.ts` now builds the deterministic currency-minor plan/line/mirror/commit statement batch without executing database writes. It validates the order-bound V3 evidence object, computes canonical evidence and plan SHA-256 digests, applies the pure V4 planner, and prepares all rows in deterministic line order. It is deliberately not wired into the live fulfillment path yet.
+
+A further source audit identified why wiring it now would be unsafe:
+- the pending-vault payload currently stores vertical ancestry loader results and the channel-availability/eligibility snapshot, but not the complete canonical V3 horizontal fulfilled-order evidence object (including the exact route-hop/event facts used by the V3 evidence validator);
+- the closed-gate branch obtains route availability at `order_pending` immediately before the atomic fulfillment batch, while V3 verified horizontal evidence requires a fulfilled-order-bound source;
+- guest orders currently have no authenticated customer principal, while the V3 evidence type requires a non-empty customer ID and a customer-path evidence record.
+
+Therefore the writer must not be invoked from the current payload by reconstructing missing route evidence from mutable tables or by treating pre-fulfillment route availability as fulfilled evidence. Next, extend the immutable vault payload with a canonical, order-bound fulfillment evidence envelope that includes the exact horizontal route path and fulfilment event proof, and define an explicit verified-absent guest-customer representation (or keep those orders held until such a representation is approved). Then add an exact payload-to-V3 evidence parser and replay verifier before wiring the statement builder into the atomic batch.
+
+The migration, writer and source-contract tests are authored only; none were executed, and migration 0285 remains unapplied.
