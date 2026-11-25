@@ -223,3 +223,16 @@ The Merchant Association and the SWENETR/TAHAWY denomination system are **separa
 Conservation requirement: for each originating mechanism, its distributable amount must reconcile exactly to its eligible beneficiary allocations plus any held amount plus any confirmed remainder routed to its separately recorded destination (including a TAHAWY accrual where eligible). The Association's own conservation must close independently; TAHAWY must then reconcile the received source accrual independently without changing Association eligibility or reward calculations.
 
 **No financial balance, reserve, wallet, payout, collection, production database, migration or public release was changed or activated by this document.**
+
+
+## Owner-approved payer rounding remainder — 2026-11-25
+
+When the 2.5% gross-sale commission is an odd number of currency-minor units, the buyer and seller each bear the same floor whole-unit amount. The one indivisible minor unit is carved out of the commission before internal distribution and recorded once in a separate owner/developer-only Budget Surplus rounding ledger line, held for review.
+
+The allocation header retains the full commission amount. The 50/20/20/10 destination components are calculated on the remaining distributable amount only. The conservation equation is:
+
+`project + referral tree + transaction referral + Association + rounding surplus = full commission`.
+
+The rounding surplus entry is linked to the immutable order and commission allocation, carries currency, amount, reason, idempotency key and owner-review state, and is created atomically with allocation insertion. It is not part of either payer's amount, is not included again in the four component pools, and is not automatically payable or spendable. The owner-only Budget Surplus view exposes this separate ledger and its totals.
+
+Historical snapshots and allocations without a rounding-remainder snapshot remain unchanged and are verified under their original rules. Migration 0273 adds the order snapshot and separate ledger; migration 0274 carves the remainder out of the component distribution and enforces conservation. Code is not runtime-verified; tests remain paused, migrations are not applied, and no financial activation is authorized.
