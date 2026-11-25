@@ -75,6 +75,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;commission_destination_policy_version:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id) {
+        return { ok: false as const, message: "الطلب لا يحتوي على لقطة دقة عملة موثقة؛ تم إبقاؤه للمراجعة دون إعادة تفسير الطلب القديم أو إنشاء قيود مالية." };
+      }
       if (!hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor: order.unit_price_minor,
         quantity: order.quantity,
