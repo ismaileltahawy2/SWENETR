@@ -1615,3 +1615,5 @@ Tightened migration 0285 so V4 reward recipients and vertical depth must match t
 - Added source-contract tests for the integration and replay boundaries. Tests remain unexecuted by instruction; migration 0285 remains unapplied. TAHAWY remains excluded, and no funds are moved or promoted.
 
 CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the CircleCI verify context as success. This workflow was triggered automatically by the branch pushes; no test or CI command was manually started from this session. The automatic run means the earlier test-pause intention was not fully preserved at the workflow level. No migration was applied and no financial action was performed.
+- Corrected the V4 evidence validator to retain the accepted-order preflight provenance for a verified-absent horizontal route; verified-present routes remain fulfilled-session-bound.
+- Added route snapshot digest recomputation during replay and source-contract assertions for absent-route provenance and digest integrity. Tests remain unexecuted.
