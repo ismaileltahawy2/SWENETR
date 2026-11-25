@@ -1516,3 +1516,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Tightened migration 0282 so every pending destination line must match both the immutable order currency precision/version and the pending commission vault precision/version. The pending Budget Surplus mirror remains required to match its exact destination line, including precision and definition-version metadata.
 - Added a source-level regression contract for the order/vault binding and surplus-line scale binding. The regression is authored only; tests remain unexecuted under the current pause instruction.
 - No migration was applied, no pending entitlement was collected or promoted, and no financial record was changed.
+
+## 2026-11-25 — Pending destination commit currency consistency
+
+- Added a final database commit guard requiring the pending vault currency, precision, and definition version to match the immutable order snapshot, and requiring every normalized destination line and pending Budget Surplus mirror to preserve that same scale/version.
+- Extended the migration contract test to cover the final commit guard as well as the individual line and surplus mirror guards. Tests remain authored only and unexecuted; no migration was applied and no financial records were changed.
