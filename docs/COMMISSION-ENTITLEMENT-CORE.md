@@ -370,3 +370,16 @@ The horizontal component remains independently eligible for its own verified rou
 The source reserve remains reserved. The held component is an immutable accounting fact, not a payout or reserve release. Evidence resolution and any later release/distribution require a separate append-only, idempotent, owner-audited workflow; until that workflow is designed and verified, no beneficiary payout or reserve release is allowed.
 
 Implementation status: source changes and migration 0252 provide the V2 held-component ledger, writer, read-back, and owner audit. Bun tests and migration-chain execution remain not executed; exact-head CI remains pending. V3 remains gated.
+
+## Current owner-approved destination policy and minor-unit remainder rule — 2026-11-25
+
+This section is the current rule for new destination-policy V2 orders and supersedes any conflicting historical referral percentages or customer-horizontal language elsewhere in this historical document.
+
+- Total commission remains 2.5% of gross sale value, paid by the buyer under the current shared-payer order snapshot. Destination allocation is 50% SWENETR project, 10% Merchant Association, 20% horizontal merchant-only transaction referrals, and 20% vertical registration referrals split initially 10% to each transaction side.
+- There are no horizontal customer referrals. Customers do not earn horizontal commission for sharing links, recommending products, or suggesting purchases. Horizontal beneficiaries are only eligible prior merchants in the order-bound route; the executing merchant is excluded.
+- Within each equal-share group (including Association beneficiaries, eligible horizontal merchants, and the two vertical sides when both are present), divide the available integer minor-currency units equally using floor division. Do not award the indivisible remainder to a selected beneficiary, executor, first participant, or last participant. Record the complete remainder as a separate pending Budget Surplus entitlement with reason `fractional_remainder`, preserving currency, source component, order, destination-line identity, idempotency, and immutable policy/evidence linkage.
+- Vertical distribution inside each side's eligible ancestry remains weighted root-to-leaf 1:2:4:8...; it is not an equal-share group. Its deterministic weighted apportionment remains governed by the versioned registration-tree rule.
+- Pending Budget Surplus rows are not collected cash, a spendable balance, or a posted cash-ledger entry. They remain separate from the existing cash Budget Surplus ledger and TAHAWY. No promotion, collection, payout, settlement, or deployment is authorized by this policy statement.
+- Migration 0281 binds each pending surplus entry to its exact immutable destination line and makes both records append-only. The owner-only read model displays pending entitlements separately. Promotion/reconciliation remains unimplemented and fail-closed.
+
+**Evidence status (2026-11-25):** source inspection confirmed the migration columns used by the owner read query. Regression tests were authored for pending-entry immutability, exact destination-line reconciliation, and rejection of destination-line mutation/deletion. These tests were not executed; automated tests remain paused by owner instruction.
