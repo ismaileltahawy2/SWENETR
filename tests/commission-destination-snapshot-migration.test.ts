@@ -112,6 +112,13 @@ test("migration 0282 binds pending destination currency precision to both the im
   const surplusTrigger = currencySnapshotMigration.split("CREATE TRIGGER trg_pending_surplus_currency_precision_insert_guard")[1]?.split("CREATE TRIGGER")[0] ?? "";
   expect(surplusTrigger).toContain("l.currency_minor_unit_precision=NEW.currency_minor_unit_precision");
   expect(surplusTrigger).toContain("l.currency_definition_version_id=NEW.currency_definition_version_id");
+  const commitGuard = currencySnapshotMigration.split("CREATE TRIGGER trg_pending_destination_commit_currency_snapshot_guard")[1]?.split("CREATE TRIGGER")[0] ?? "";
+  expect(commitGuard).toContain("v.currency_minor_unit_precision=o.currency_minor_unit_precision");
+  expect(commitGuard).toContain("v.currency_definition_version_id=o.currency_definition_version_id");
+  expect(commitGuard).toContain("l.currency_minor_unit_precision<>v.currency_minor_unit_precision");
+  expect(commitGuard).toContain("l.currency_definition_version_id<>v.currency_definition_version_id");
+  expect(commitGuard).toContain("b.currency_minor_unit_precision<>l.currency_minor_unit_precision");
+  expect(commitGuard).toContain("b.currency_definition_version_id<>l.currency_definition_version_id");
 });
 
 test("pending destination writer rejects line totals that do not independently conserve the commission", () => {
