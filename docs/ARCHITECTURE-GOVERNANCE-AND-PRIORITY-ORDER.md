@@ -640,3 +640,15 @@ Next, implement the vault-bound evidence adapter that joins this immutable prefl
 The pending-vault path now allocates `routeFulfilledEvidenceId` and `routeFulfilledEventId` before payload serialization, includes both in the hashed immutable evidence envelope, and reuses those exact IDs in the route-vault evidence and terminal-event statements in the same atomic batch. This is a necessary identity-binding prerequisite, not proof that the statements committed.
 
 Next: implement exact replay queries for those IDs and their order/vault/journey/terminal-hop/path-digest and event-transition bindings; then build the V4 authenticated-order evidence parser and append the V4 pending statements only after all source evidence rows in the same batch. Keep guest orders excluded and tests paused.
+
+## 2026-11-26 — V4 evidence adapter and atomic pending persistence
+
+The closed-gate pending-vault flow now creates the V4 canonical order-evidence snapshot before hashing the vault payload. Registered-customer ancestry is retained as explicitly named accepted-preflight evidence bound to the immutable vault; guest orders use a separate authoritative null-customer proof and synthetic guest principal solely for self-reward exclusion. Horizontal merchant evidence is bound to the immutable route preflight, ordered hop/predecessor IDs, eligibility decision snapshots, and the exact fulfilled evidence/event IDs planned for the same batch.
+
+V4 plan, normalized line, pending Budget Surplus mirror, and commit statements are appended to the same D1 batch after V2 destination commit and route evidence/session/event statements, before the terminal vault guard. The V4 commit's successful result is mandatory for fulfillment success. Replay verifies exact persisted route identities and hop material, recomputes V4 evidence/plan digests, reconciles source pools to V2 plan lines, and checks all V4 normalized line and surplus totals.
+
+Remaining gates:
+1. Authored source-contract tests are not executed; the owner pause remains in force.
+2. Migration 0285 is not applied. The atomic path cannot be treated as deployable until the migration is applied through the approved release process.
+3. TAHAWY V4 remains excluded until its own immutable pending-vault source-pool snapshot and digest are designed.
+4. No reserve promotion, allocation, payout, settlement, or live financial posting is implemented by this change.
