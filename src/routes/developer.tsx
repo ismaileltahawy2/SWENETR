@@ -861,9 +861,6 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
-        </section>
-      ) : null}
-
           <h2>فائض تقريب العمولة — دفتر مستقل تحت إشراف المالك/المطور</h2>
           <p>لا يدخل هذا القيد في مستحقات المشتري أو البائع ولا يُضاف مرة ثانية إلى توزيع مكوّنات العمولة. يُحجز كل باقي وحدة صغرى للمراجعة، وتظل القيود غير قابلة للصرف أو التعديل التلقائي.</p>
           {result.commissionRoundingTotals.length === 0 ? <p>لا توجد وحدات تقريب محجوزة.</p> : (
@@ -897,6 +894,10 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
+
+        </section>
+      ) : null}
+
 
       <section className="sw-dashboard-state" aria-labelledby="v3-referral-settlement-title">
         <p className="sw-overline">OWNER ONLY · V3 REFERRAL PLAN</p>
