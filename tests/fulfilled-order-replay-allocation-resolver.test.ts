@@ -7,7 +7,7 @@ import { REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2 } from
 const baseExpected = calculateFixedCommissionComponents(100);
 const baseExpectedTahawy = splitCommissionTahawy(10_000n);
 
-test("legacy replay transfers the complete referral pool only to the sole verified available path", () => {
+test("legacy V1 replay preserves its fixed referral components without V2-only transfer", () => {
   const result = resolveLegacyFulfilledReplayAllocation({
     policyVersion: REFERRAL_DISTRIBUTION_POLICY_V1,
     baseExpected,
@@ -16,9 +16,10 @@ test("legacy replay transfers the complete referral pool only to the sole verifi
     referralChannelRuleVersion: "referral-channel-v1-fixed-10-10",
   });
 
-  expect(result.expected.referralTreeShareMinor).toBe(40);
+  expect(result.expected.referralTreeShareMinor).toBe(20);
   expect(result.expected.transactionReferralShareMinor).toBe(0);
-  expect(result.expectedTahawy.referralTreeTahawy + result.expectedTahawy.transactionReferralTahawy).toBe(4_000n);
+  expect(result.expectedTahawy.referralTreeTahawy).toBe(2_000n);
+  expect(result.expectedTahawy.transactionReferralTahawy).toBe(2_000n);
 });
 
 test("legacy replay does not redistribute when the channel evidence is not verified", () => {
