@@ -781,6 +781,10 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
                  AND episode.canonical_product_id=p.canonical_product_id
                  AND episode.status='open') AS open_stockout_episode_count
        FROM products p
+       JOIN currency_definition_registry_current currency_current
+         ON currency_current.currency_code=p.currency
+        AND currency_current.registry_status='active'
+        AND currency_current.definition_version_id=p.currency_definition_version_id
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? AND p.owner_id=? LIMIT 1`,
     ).bind(data.originalProductId,actor.id).first<{
@@ -799,6 +803,10 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     const rows = await db.prepare(
       `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
        FROM products p
+       JOIN currency_definition_registry_current currency_current
+         ON currency_current.currency_code=p.currency
+        AND currency_current.registry_status='active'
+        AND currency_current.definition_version_id=p.currency_definition_version_id
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.canonical_product_id=? AND p.owner_id<>?
          AND p.stock>0 AND p.status='active'
