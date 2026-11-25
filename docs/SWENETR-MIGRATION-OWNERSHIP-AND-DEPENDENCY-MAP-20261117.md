@@ -330,3 +330,10 @@ The writer is not integrated into fulfillment. The current vault payload lacks t
 
 
 Migration 0285 evidence refinement: the line insert trigger validates reward beneficiary membership and root-to-leaf depth against the plan's canonical V3 evidence material. It also prevents held, verified-absence surplus, and fractional-remainder classifications that conflict with the evidence states. The related source-contract assertions are authored but unexecuted.
+
+
+## 2026-11-25 — Migration 0285 V4 evidence dependency refinement
+
+The current pending-vault payload already contains the canonical `routeIntent.path_snapshot_json` plus its digest and the horizontal eligibility snapshot, digest, and per-hop decisions. The remaining horizontal dependency is a canonical envelope binding these facts to the deterministic `journey-fulfilled:<orderId>` event and a replay verifier that confirms exactly one matching event, route-vault evidence row, fulfilled session, intent, terminal hop, and path digest. No mutable-table reconstruction is required or permitted.
+
+The role ancestry evidence is sourced at `accepted_preflight`, whereas the current V3 evidence validator requires `fulfilled_order`. V4 must define a separate vault-bound preflight provenance contract and validate it without relabeling. Guest-customer absence remains unresolved; guest orders are excluded from V4 writer integration until a dedicated evidence rule exists. Migration 0285 remains source-only and unapplied; tests remain paused and unexecuted.
