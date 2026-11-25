@@ -62,6 +62,51 @@ BEGIN SELECT RAISE(ABORT,'currency registry events are immutable'); END;
 CREATE TRIGGER trg_currency_registry_events_no_delete
 BEFORE DELETE ON currency_definition_registry_events
 BEGIN SELECT RAISE(ABORT,'currency registry events are append-only'); END;
+CREATE TRIGGER trg_currency_registry_current_insert_audit_guard
+BEFORE INSERT ON currency_definition_registry_current
+WHEN NOT EXISTS (
+  SELECT 1 FROM currency_definition_registry_events e
+  WHERE e.currency_code=NEW.currency_code AND e.event_type='activated'
+    AND e.previous_definition_version_id IS NULL
+    AND e.new_definition_version_id=NEW.definition_version_id
+    AND e.source_release=NEW.source_release AND e.source_sha256=NEW.source_sha256
+    AND e.actor_user_id=NEW.changed_by AND e.reason=NEW.change_reason
+)
+BEGIN SELECT RAISE(ABORT,'new active currency pointer requires an immutable activation event'); END;
+CREATE TRIGGER trg_currency_registry_current_update_audit_guard
+BEFORE UPDATE ON currency_definition_registry_current
+WHEN (
+  NEW.registry_status='active' AND (
+    (OLD.registry_status='active' AND NOT EXISTS (
+      SELECT 1 FROM currency_definition_registry_events e
+      WHERE e.currency_code=NEW.currency_code AND e.event_type='superseded'
+        AND e.previous_definition_version_id=OLD.definition_version_id
+        AND e.new_definition_version_id=NEW.definition_version_id
+        AND e.source_release=NEW.source_release AND e.source_sha256=NEW.source_sha256
+        AND e.actor_user_id=NEW.changed_by AND e.reason=NEW.change_reason
+    ))
+    OR (OLD.registry_status='withdrawn' AND NOT EXISTS (
+      SELECT 1 FROM currency_definition_registry_events e
+      WHERE e.currency_code=NEW.currency_code AND e.event_type='activated'
+        AND e.previous_definition_version_id IS NULL
+        AND e.new_definition_version_id=NEW.definition_version_id
+        AND e.source_release=NEW.source_release AND e.source_sha256=NEW.source_sha256
+        AND e.actor_user_id=NEW.changed_by AND e.reason=NEW.change_reason
+    ))
+  )
+  OR (NEW.registry_status='withdrawn' AND OLD.registry_status='active' AND NOT EXISTS (
+    SELECT 1 FROM currency_definition_registry_events e
+    WHERE e.currency_code=NEW.currency_code AND e.event_type='withdrawn'
+      AND e.previous_definition_version_id=OLD.definition_version_id
+      AND e.new_definition_version_id IS NULL
+      AND e.source_release=NEW.source_release AND e.source_sha256=NEW.source_sha256
+      AND e.actor_user_id=NEW.changed_by AND e.reason=NEW.change_reason
+  ))
+)
+BEGIN SELECT RAISE(ABORT,'currency registry pointer changes require matching immutable lifecycle evidence'); END;
+CREATE TRIGGER trg_currency_registry_current_no_delete
+BEFORE DELETE ON currency_definition_registry_current
+BEGIN SELECT RAISE(ABORT,'currency registry pointers must be withdrawn, not deleted'); END;
 
 DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard;
 DROP TRIGGER IF EXISTS trg_products_currency_definition_update_guard;
