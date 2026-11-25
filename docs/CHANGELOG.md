@@ -1,3 +1,10 @@
+## 2026-11-25 — Recorded 2026-11-24 owner commission policy correction
+
+- Recorded the 2.5% gross-sale commission payer split as 1.25% buyer / 1.25% seller, separate from merchant-listed price.
+- Recorded the allocation as 50% project / 10% Merchant Association / 20% horizontal merchant transaction referrals / 20% vertical registration referrals, with vertical split into two 10% transaction-side paths.
+- Marked older 50/20/20/10 and buyer-pays-all implementation statements as historical for future policy; preserved immutable historical snapshots and existing implementation evidence.
+- Kept new financial writers/activation blocked pending completion of the 58 operating corrections and separately approved implementation reconciliation. Automated tests remain paused; no financial activation occurred.
+
 ## 2026-11-21 — Commission rate corrected to 2.5% for launch only
 
 - Replaced the former 1% rate in current policy with 2.5% of gross sale value for qualifying transactions after explicit launch.
