@@ -46,8 +46,8 @@ test("excludes funds, precious metals, bond units, test codes and no-currency co
   const normalized = normalizeSixListOne(xmlWithRows(rows));
   expect(normalized.currencies.some((item) => ["XAU", "XTS", "XXX", "XBA", "XAD"].includes(item.code))).toBe(false);
   expect(normalized.excluded.fund).toBe(1);
-  expect(normalized.excluded.nonTransactionCode).toBe(3);
-  expect(normalized.excluded.noMinorUnit).toBe(1);
+  expect(normalized.excluded.nonTransactionCode).toBe(4);
+  expect(normalized.excluded.noMinorUnit).toBe(0);
 });
 
 test("rejects partial, malformed and conflicting official-source data", () => {
