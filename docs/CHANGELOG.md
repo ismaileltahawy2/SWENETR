@@ -1,3 +1,10 @@
+## 2026-11-25 — Owner-facing currency precision approval control
+
+- Added the EGP definition approval control to the private owner center. The action is server-authorized against `SWENETR_OWNER_USER_ID`, requires a reason and exact confirmation phrase, and records approver, timestamp and reason in a new immutable definition version.
+- Approval appends rather than edits the source-verified record, then updates existing EGP product definition pointers atomically. Legacy order snapshots remain untouched.
+- Repeated/invalid approval paths remain fail-closed; the owner action does not authorize cash posting, collection, payout or settlement.
+- No tests, lint, typecheck, build, migration execution or manual CI run was performed.
+
 ## 2026-11-25 — Currency precision snapshots implemented in source
 
 - Added migration 0282 with an append-only, source-backed currency-definition registry. EGP (818, precision 2) is seeded as source-verified but pending owner approval; no owner identity or approval is fabricated.
