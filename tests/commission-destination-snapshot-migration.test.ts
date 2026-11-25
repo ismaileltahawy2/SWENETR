@@ -276,3 +276,36 @@ test("migration 0280 rejects beneficiaries absent from the immutable evidence en
     db.close();
   }
 });
+
+test("migration 0281 keeps pending Budget Surplus append-only and separate from collected cash", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("immutable-surplus-order","seller","customer","immutable-surplus-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = makeSurplusPlan();
+    const { planSha256, evidenceSha256 } = insertApprovedVault(db,"immutable-surplus-order","immutable-surplus-vault",plan);
+    const statements = buildPendingDestinationLedgerStatements({
+      db: {
+        prepare(sql: string) {
+          return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
+        },
+      },
+      vaultId: "immutable-surplus-vault", orderId: "immutable-surplus-order", currency: "EGP",
+      plan, planSha256, evidenceSha256,
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
+
+    const pending = db.query("SELECT id,amount_minor FROM commission_pending_budget_surplus_entries ORDER BY id LIMIT 1")
+      .get() as { id: string; amount_minor: number };
+    expect(pending.amount_minor).toBeGreaterThan(0);
+    expect(() => db.query("UPDATE commission_pending_budget_surplus_entries SET status='collected' WHERE id=?").run(pending.id))
+      .toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM commission_pending_budget_surplus_entries WHERE id=?").run(pending.id))
+      .toThrow(/append-only/);
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM commission_pending_budget_surplus_entries WHERE id=?").get(pending.id))
+      .toEqual({ status: "pending_collection" });
+  } finally {
+    db.close();
+  }
+});
