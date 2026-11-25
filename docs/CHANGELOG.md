@@ -1,3 +1,10 @@
+## 2026-11-25 — Commission currency precision snapshot gate
+
+- Audited the order, pending-vault, destination-line and pending Budget Surplus schemas. They preserve currency codes and minor-unit amounts but do not preserve a canonical minor-unit precision or currency-definition version.
+- Added `docs/COMMISSION-CURRENCY-PRECISION-SNAPSHOT-20261125.md` specifying an immutable, versioned currency-definition registry, order-time snapshot, exact propagation to pending ledgers, legacy preservation, and fail-closed behavior for unsupported currencies.
+- No precision values were guessed or seeded. A forward-only schema migration is intentionally blocked until the canonical currency-definition source and owner approval workflow are established.
+- Tests remain paused. No cash posting, promotion, collection, payout, settlement, merge, or deployment was enabled.
+
 ## 2026-11-25 — Pending destination writer preflight conservation
 
 - Hardened the pending destination statement builder to reject an unapproved destination-policy version, malformed commission totals, and line arrays whose independently summed minor units do not equal the immutable commission before preparing any SQL.
