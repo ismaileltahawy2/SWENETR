@@ -306,7 +306,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
         json_extract(value,'$.numericCode'),
         json_extract(value,'$.precision'),
         json_extract(value,'$.sourceAuthority'),
-        json_extract(value,'$.sourceRelease'),
+        json_extract(value,'$.sourceUri'),
         json_extract(value,'$.sourceRelease'),
         json_extract(value,'$.evidenceReference'),
         'approved',
@@ -387,14 +387,22 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   }
   const currencyCodes = [...definitions.keys()];
   const persisted = await db.prepare(
-    "SELECT currency_code,iso_numeric_code,minor_unit_precision FROM currency_definition_versions WHERE approval_status='approved' AND currency_code IN (SELECT value FROM json_each(?))",
-  ).bind(JSON.stringify(currencyCodes)).all<{currency_code:string;iso_numeric_code:string;minor_unit_precision:number}>();
+    "SELECT c.currency_code,d.id,d.iso_numeric_code,d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND c.currency_code IN (SELECT value FROM json_each(?))",
+  ).bind(JSON.stringify(currencyCodes)).all<{currency_code:string;id:string;iso_numeric_code:string;minor_unit_precision:number}>();
   const persistedByCode = new Map((persisted.results ?? []).map((row) => [row.currency_code,row]));
   for (const definition of definitions.values()) {
+    const expected = importRows.find((row) => row.currencyCode === definition.code);
     const saved = persistedByCode.get(definition.code);
-    if (!saved || saved.iso_numeric_code !== definition.numeric || saved.minor_unit_precision !== definition.precision) {
-      return { ok: false as const, message: "تعذر إثبات تطابق التعريفات المحفوظة مع إصدار SIX؛ أوقفنا تأكيد الاعتماد." };
+    if (!expected || !saved || saved.id !== expected.id
+      || saved.iso_numeric_code !== definition.numeric || saved.minor_unit_precision !== definition.precision) {
+      return { ok: false as const, message: "تعذر إثبات أن الإصدار النشط يطابق قائمة SIX الحالية؛ أوقفنا تأكيد الاعتماد." };
     }
+  }
+  const activeCount = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='active'",
+  ).first<{count:number}>();
+  if ((activeCount?.count ?? 0) !== definitions.size) {
+    return { ok: false as const, message: "عدد العملات النشطة لا يطابق القائمة الرسمية؛ لم نؤكد اكتمال الاعتماد." };
   }
   const verified = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='active' AND source_release=? AND changed_by=?",
