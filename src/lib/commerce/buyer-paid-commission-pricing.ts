@@ -34,8 +34,9 @@ export type BuyerPaidCommissionOrderPrice = {
 
 /**
  * Calculates the 2.50% gross-sale commission once, then apportions it equally
- * between buyer and seller. If the total is an odd minor unit, the buyer receives
- * the deterministic one-unit rounding remainder. No payment or ledger is settled.
+ * between buyer and seller. An odd total in the currency's minor unit cannot be
+ * split equally; the calculation fails closed until the owner approves a rounding
+ * disposition. No payment or ledger is settled.
  */
 export function calculateBuyerPaidCommissionOrderPrice(
   listedUnitMinor: number,
@@ -55,8 +56,11 @@ export function calculateBuyerPaidCommissionOrderPrice(
 
   const grossSaleMinor = Number(gross);
   const commissionMinor = calculateCommissionMinor(grossSaleMinor);
-  const buyerCommissionMinor = Math.ceil(commissionMinor / 2);
-  const sellerCommissionMinor = commissionMinor - buyerCommissionMinor;
+  if (commissionMinor % 2 !== 0) {
+    throw new RangeError("odd commission minor-unit amount requires an owner-approved equal-split rounding rule");
+  }
+  const buyerCommissionMinor = commissionMinor / 2;
+  const sellerCommissionMinor = commissionMinor / 2;
   const buyerPayable = gross + BigInt(buyerCommissionMinor);
   const sellerNet = gross - BigInt(sellerCommissionMinor);
   if (buyerPayable > BigInt(Number.MAX_SAFE_INTEGER) || sellerNet < 0n) {
