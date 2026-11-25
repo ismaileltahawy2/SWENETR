@@ -17,6 +17,10 @@ test("bulk ISO import is owner-authenticated and pinned to the SIX List One sour
   expect(api).toContain("UPDATE products");
   expect(api).toContain('id: "iso4217-" + definition.code + "-" + crypto.randomUUID()');
   expect(api).toContain("currency_code IN (SELECT value FROM json_each(?))");
+  expect(api).toContain("currency_definition_registry_current");
+  expect(api).toContain("currency_definition_registry_events");
+  expect(api).toContain("withdrawnCurrencies: withdrawnRows?.count ?? 0");
+  expect(api).toContain("saved.id !== expected.id");
   expect(api).toContain("approvedCurrencies: approved.results ?? []");
   expect(api).not.toContain("export const approveCurrencyDefinition");
   expect(api).toContain("/<ISO_4217" + slash + "s+Pblshd=");
