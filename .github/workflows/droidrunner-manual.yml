@@ -24,39 +24,80 @@ jobs:
           getconf LONG_BIT
           df -h .
           free -h
-          python3 --version
+          node --version
+          npm --version
+          for tool in curl wget unzip toybox busybox tar; do
+            if command -v "$tool" >/dev/null 2>&1; then
+              printf '%s: ' "$tool"
+              command -v "$tool"
+            else
+              printf '%s: unavailable\n' "$tool"
+            fi
+          done
       - name: Install Bun without system package changes
         shell: bash
         run: |
-          python3 - <<'PY'
-          import io
-          import os
-          import pathlib
-          import urllib.request
-          import zipfile
+          node <<'NODE'
+          const fs = require("node:fs");
+          const os = require("node:os");
+          const path = require("node:path");
+          const zlib = require("node:zlib");
 
-          url = "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip"
-          request = urllib.request.Request(url, headers={"User-Agent": "SWENETR-DroidRunner"})
-          with urllib.request.urlopen(request, timeout=120) as response:
-              archive = response.read()
+          async function main() {
+            const url = "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip";
+            const response = await fetch(url, { headers: { "User-Agent": "SWENETR-DroidRunner" } });
+            if (!response.ok) throw new Error(`Bun download failed: HTTP ${response.status}`);
+            const archive = Buffer.from(await response.arrayBuffer());
 
-          with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-              candidates = [name for name in bundle.namelist() if name == "bun" or name.endswith("/bun")]
-              if len(candidates) != 1:
-                  raise RuntimeError(f"Expected one Bun executable in archive; found: {candidates}")
-              target_dir = pathlib.Path.home() / ".bun" / "bin"
-              target_dir.mkdir(parents=True, exist_ok=True)
-              target = target_dir / "bun"
-              with bundle.open(candidates[0]) as source, target.open("wb") as destination:
-                  destination.write(source.read())
-          target.chmod(0o755)
-          print(f"Installed Bun executable at {target}")
-          with target.open("rb") as executable:
-              if executable.read(4) != b"\x7fELF":
-                  raise RuntimeError("Downloaded Bun file is not an ELF executable")
-          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as path_file:
-              path_file.write(str(target_dir) + "\n")
-          PY
+            let eocd = -1;
+            for (let i = archive.length - 22; i >= Math.max(0, archive.length - 65557); i--) {
+              if (archive.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+            }
+            if (eocd < 0) throw new Error("ZIP end-of-central-directory record not found");
+
+            const entries = archive.readUInt16LE(eocd + 10);
+            let cursor = archive.readUInt32LE(eocd + 16);
+            let executable = null;
+            for (let i = 0; i < entries; i++) {
+              if (archive.readUInt32LE(cursor) !== 0x02014b50) throw new Error("Invalid ZIP central directory");
+              const method = archive.readUInt16LE(cursor + 10);
+              const compressedSize = archive.readUInt32LE(cursor + 20);
+              const uncompressedSize = archive.readUInt32LE(cursor + 24);
+              const nameLength = archive.readUInt16LE(cursor + 28);
+              const extraLength = archive.readUInt16LE(cursor + 30);
+              const commentLength = archive.readUInt16LE(cursor + 32);
+              const localOffset = archive.readUInt32LE(cursor + 42);
+              const name = archive.toString("utf8", cursor + 46, cursor + 46 + nameLength);
+              if (name === "bun" || name.endsWith("/bun")) {
+                if (executable) throw new Error("Multiple Bun executables found in archive");
+                if (archive.readUInt32LE(localOffset) !== 0x04034b50) throw new Error("Invalid ZIP local file header");
+                const localNameLength = archive.readUInt16LE(localOffset + 26);
+                const localExtraLength = archive.readUInt16LE(localOffset + 28);
+                const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
+                const compressed = archive.subarray(dataOffset, dataOffset + compressedSize);
+                const data = method === 0 ? Buffer.from(compressed)
+                  : method === 8 ? zlib.inflateRawSync(compressed)
+                  : (() => { throw new Error(`Unsupported ZIP compression method: ${method}`); })();
+                if (data.length !== uncompressedSize || data.subarray(0, 4).toString("hex") !== "7f454c46") {
+                  throw new Error("Extracted Bun payload failed size or ELF validation");
+                }
+                executable = data;
+              }
+              cursor += 46 + nameLength + extraLength + commentLength;
+            }
+            if (!executable) throw new Error("Bun executable was not found in release archive");
+
+            const targetDir = path.join(os.homedir(), ".bun", "bin");
+            fs.mkdirSync(targetDir, { recursive: true });
+            const target = path.join(targetDir, "bun");
+            fs.writeFileSync(target, executable, { mode: 0o755 });
+            fs.chmodSync(target, 0o755);
+            fs.appendFileSync(process.env.GITHUB_PATH, targetDir + "\n");
+            console.log(`Installed and validated Bun at ${target}`);
+          }
+
+          main().catch(error => { console.error(error); process.exit(1); });
+          NODE
       - name: Report Bun runtime
         run: bun --version
       - name: Install locked dependencies
