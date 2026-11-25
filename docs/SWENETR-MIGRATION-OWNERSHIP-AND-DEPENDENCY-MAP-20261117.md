@@ -327,3 +327,6 @@ Candidate forward migration 0281 should add a parallel V4 lineage:
 `src/lib/commerce/commission-pending-referral-v4-writer.ts` builds deterministic currency-minor V4 plan/line/pending-surplus/commit D1 statements without executing them. Source-contract tests exist but remain unexecuted.
 
 The writer is not integrated into fulfillment. The current vault payload lacks the complete canonical V3 horizontal fulfilled-order route and event facts, and guest orders are not representable in the current V3 evidence input (which requires a customer principal). The next migration/runtime step must extend the immutable vault evidence envelope and define safe guest absence semantics before writer integration. Do not reconstruct the missing evidence from mutable route tables.
+
+
+Migration 0285 evidence refinement: the line insert trigger validates reward beneficiary membership and root-to-leaf depth against the plan's canonical V3 evidence material. It also prevents held, verified-absence surplus, and fractional-remainder classifications that conflict with the evidence states. The related source-contract assertions are authored but unexecuted.
