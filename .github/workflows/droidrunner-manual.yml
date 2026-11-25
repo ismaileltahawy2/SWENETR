@@ -48,26 +48,26 @@ jobs:
               ls -l "$path"
             fi
           done
-      - name: Install Android ARM64 Bun without system package changes
+      - name: Install Linux ARM64 Bun for DroidRunner PRoot guest
         shell: bash
         run: |
           set -eu
           version="1.4.5"
-          package="bun-linux-aarch64-android"
+          package="bun-linux-aarch64"
           archive="$(mktemp "${TMPDIR:-/tmp}/bun.XXXXXX.tgz")"
           extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/bun-extract.XXXXXX")"
           trap 'rm -f "$archive"; rm -rf "$extract_dir"' EXIT
 
-          url="https://registry.npmjs.org/@oven/${package}/-/${package}-${version}.tgz"
-          echo "Downloading official Android ARM64 Bun package: $url"
+          url="https://registry.npmjs.org/@oven/${package}/-/ ${package}-${version}.tgz"
+          url="${url// /}"
+          echo "Downloading Linux ARM64 Bun for the Ubuntu PRoot guest: $url"
           curl -fL --retry 3 --connect-timeout 20 "$url" -o "$archive"
 
           tar -tzf "$archive" >/dev/null
           tar -xzf "$archive" -C "$extract_dir"
           bun_source="$(find "$extract_dir" -type f -name bun -print -quit)"
           if [ -z "$bun_source" ]; then
-            echo "Android ARM64 Bun executable not found in official npm package." >&2
-            echo "Package archive entries:" >&2
+            echo "Linux ARM64 Bun executable not found in official npm package." >&2
             tar -tzf "$archive" >&2
             exit 1
           fi
@@ -78,48 +78,25 @@ jobs:
           chmod 755 "$target_dir/bun"
           echo "$target_dir" >> "$GITHUB_PATH"
 
-          echo "=== Bun ELF diagnostics ==="
-          ls -l "$target_dir/bun"
-          if command -v file >/dev/null 2>&1; then
-            file "$target_dir/bun"
-          fi
-          if command -v readelf >/dev/null 2>&1; then
-            readelf -l "$target_dir/bun" | grep -E 'INTERP|Requesting program interpreter' || true
-          fi
-
-          echo "=== Direct Android execution ==="
-          if "$target_dir/bun" --version; then
-            echo "Android ARM64 Bun installed and executed successfully."
-            exit 0
-          else
-            direct_status=$?
-          fi
-          echo "Direct execution failed (status $direct_status); checking Android dynamic linker."
-
-          linker=""
-          for candidate in /system/bin/linker64 /apex/com.android.runtime/bin/linker64; do
-            if [ -x "$candidate" ]; then
-              linker="$candidate"
-              break
+          echo "=== Linux ARM64 runtime prerequisites ==="
+          uname -m
+          for candidate in /lib/ld-linux-aarch64.so.1 /lib64/ld-linux-aarch64.so.1 /usr/lib/ld-linux-aarch64.so.1; do
+            if [ -e "$candidate" ]; then
+              ls -l "$candidate"
             fi
           done
-          if [ -z "$linker" ]; then
-            echo "No executable Android ARM64 dynamic linker is visible in this runner namespace." >&2
-            exit 127
-          fi
 
-          echo "Trying explicit Android linker: $linker"
-          mv "$target_dir/bun" "$target_dir/bun.bin"
-          if "$linker" "$target_dir/bun.bin" --version; then
-            cat > "$target_dir/bun" <<EOF
-          #!/system/bin/sh
-          exec "$linker" "$target_dir/bun.bin" "\$@"
-          EOF
-            chmod 755 "$target_dir/bun"
-            echo "Bun runs through Android's dynamic linker; wrapper installed."
+          echo "=== Execute Bun inside the Ubuntu PRoot guest ==="
+          if "$target_dir/bun" --version; then
+            actual_version="$("$target_dir/bun" --version)"
+            test "$actual_version" = "$version"
+            echo "Linux ARM64 Bun executed successfully: $actual_version"
           else
-            echo "Bun also failed when invoked through Android's dynamic linker." >&2
-            exit 127
+            direct_status=$?
+            echo "Linux ARM64 Bun failed inside the PRoot guest (status $direct_status)." >&2
+            echo "Expected glibc loader: /lib/ld-linux-aarch64.so.1" >&2
+            ls -l /lib/ld-linux-aarch64.so.1 /lib64/ld-linux-aarch64.so.1 /usr/lib/ld-linux-aarch64.so.1 2>&1 || true
+            exit "$direct_status"
           fi
       - name: Report Bun runtime
         run: bun --version
