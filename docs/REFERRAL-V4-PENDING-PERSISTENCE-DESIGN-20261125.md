@@ -1,0 +1,93 @@
+# Referral V4 Pending Persistence — Design Contract (2026-11-25)
+
+## Status and scope
+
+This specifies the missing persistence layer between the pure V4 referral settlement planner and any later settlement/promotion workflow. It is an unfunded pending-accounting design only. It does not authorize allocation posting, collection, reserve release, payout, cash Budget Surplus posting, TAHAWY issuance, settlement, migration application, or promotion. Existing V2 destination snapshots and historical V2/V3 settlement records remain immutable.
+
+## Confirmed source boundary
+
+The pending commission vault currently stores the fulfilled order's immutable commission and fulfillment evidence. Migration 0281 persists a V2 destination plan as normalized pending destination lines, pending Budget Surplus mirrors, and a completeness commit marker.
+
+The pure V4 planner produces independent vertical and horizontal referral lines for currency minor units or TAHAWY. It does not persist them. Its line shape is not interchangeable with the V2 destination-line shape: an unverified V4 vertical pool is one held line with no selected subpath, while the V2 schema requires a concrete vertical destination. The V2 commit marker therefore cannot prove V4 persistence.
+
+## Immutable source envelope
+
+Every V4 plan must bind:
+- exact vault ID, order ID, and source V2 destination-plan commit ID;
+- vertical and horizontal source pool amounts copied from the committed V2 plan, never recalculated from mutable state;
+- V4 settlement policy version, V3 evidence rule version, and tree-weighting rule version V1;
+- unit domain: currency minor units or TAHAWY; currency code, precision and definition-version ID for currency only, all null for TAHAWY;
+- canonical referral-evidence snapshot and SHA-256 digest, bound to order principals and the vault fulfillment-evidence digest;
+- complete canonical plan JSON and SHA-256 digest, including source pools, all lines, line count and accounted totals;
+- deterministic idempotency key derived from vault ID, policy version and unit domain.
+
+The plan must be reproducible exclusively from immutable vault evidence. Retries must not query current referral-tree edges, stock, route sessions, or current eligibility.
+
+## Required normalized records
+
+### Plan envelope
+
+Create one immutable commission_pending_referral_v4_plans row per vault and unit domain. It stores the source V2 commit, policy/evidence/weighting versions, unit domain, currency scale metadata where applicable, both source pools, canonical evidence and plan digests, canonical plan JSON, line count, source totals, accounted total, idempotency key and timestamp.
+
+The source V2 commit must exist and match the vault/order and both component pools. A second plan with a different digest is an integrity conflict, not an update.
+
+### V4 lines
+
+Create immutable commission_pending_referral_v4_lines linked to the plan and vault. Each row stores deterministic line ID/index/idempotency key, mechanism, nullable subpath, nullable recipient, disposition, reason, amount, and nullable vertical depth.
+
+Database constraints must enforce:
+- reward: recipient and subpath required, reason eligible_beneficiary; vertical rewards require non-negative ancestry depth; horizontal rewards require null depth;
+- budget_surplus: recipient and subpath null, reason verified_absent or fractional_remainder, depth null;
+- held: recipient and subpath null, reason evidence_unverified, depth null;
+- vertical lines cannot use horizontal_merchant; horizontal lines cannot use vertical subpaths;
+- both transaction principals are excluded from all reward lines;
+- recipient, order and vertical depth match the canonical evidence in the immutable vault payload.
+
+### Pending V4 Budget Surplus mirrors
+
+Create a separate commission_pending_referral_v4_budget_surplus_entries table. Do not reuse the V2 pending-surplus mirror because its foreign key points to V2 destination lines and would misstate V4 line identity.
+
+Each mirror must match exactly one V4 surplus line, including plan, vault, order, mechanism, unit domain, amount, reason and line index. It remains explicitly pending/unfunded and is never inserted into the live cash Budget Surplus ledger.
+
+### V4 commit marker
+
+Create one immutable commit marker per V4 plan. Its insert guard must prove:
+- exact source V2 commit and source component-pool matches;
+- evidence and plan digests match the immutable plan envelope;
+- line count and total match the canonical plan;
+- vertical and horizontal line sums each equal their respective source pool;
+- every canonical plan line has exactly one persisted line and no extra persisted line exists;
+- every V4 surplus line has exactly one matching mirror and no mirror exists without a surplus line;
+- currency precision/version matches vault, order and V2 source commit for currency plans;
+- TAHAWY uses integer-string fields and never populates currency fields.
+
+The commit marker freezes the plan, lines and mirrors against later inserts. Updates and deletes are rejected on all four V4 record types.
+
+## Atomic write and replay sequence
+
+1. Read the exact vault row and its V2 destination commit. Reject pre-0280, missing-commit, mismatched, or review-state records.
+2. Verify V2 plan/evidence hashes and source component totals against the vault envelope.
+3. Build the V4 evidence snapshot only from immutable fulfillment evidence in the vault. Validate order ID, merchant/customer principals, source rule version, ancestry ordering/depth and merchant-only horizontal evidence.
+4. Run the pure V4 planner using the exact persisted vertical/horizontal pools and weighting rule V1.
+5. Canonicalize the evidence and plan; calculate SHA-256 digests; verify conservation independently for both source pools.
+6. In one D1 batch, insert plan envelope, all V4 lines, all V4 surplus mirrors and the commit marker.
+7. On replay, compare envelope, digests, line cardinalities/totals and mirrors. Exact match is idempotent success; any mismatch is a review conflict. Never replace or append to a committed plan.
+
+## Accounting invariants
+
+- Vertical input equals the sum of vertical V4 lines; horizontal input equals the sum of horizontal V4 lines; their combined accounted total equals their combined input.
+- Vertical and horizontal pools never transfer value to each other.
+- Verified absence routes only the corresponding pool to pending Budget Surplus. Unverified evidence remains held and is not treated as absence.
+- If both vertical sides are verified present, split the vertical pool equally; an indivisible minor unit goes to a separate fractional_remainder pending Budget Surplus line. If one side is verified absent, the other eligible side receives the full vertical pool. If both are absent, the vertical pool goes to pending Budget Surplus.
+- Within each vertical ancestry, retain root-to-leaf 1:2:4:8 weighting. Horizontal merchant participants are divided equally; the executing merchant and both transaction principals are excluded.
+- TAHAWY uses bigint arithmetic and decimal-string persistence, remains a separate unit ledger, and is never netted against currency-minor balances.
+
+## Financial isolation
+
+A V4 plan is an unfunded evidence classification only. It must not change the vault out of policy_review, create normal allocation rows or beneficiary payables, post to cash Budget Surplus, release reserves, issue TAHAWY, or authorize payout/settlement. A later promotion workflow must consume the exact committed V4 plan; it must not rerun the planner against mutable evidence. Promotion remains a separate, unimplemented owner-approved workflow.
+
+## Required regression coverage (authored only while the test pause remains active)
+
+Cover currency and TAHAWY domains; exact V2 source-pool binding; vertical/horizontal independent conservation; present/absent/unverified evidence combinations; odd equal-split remainders; 1:2:4 weighting and deterministic ties; principal exclusion; recipient/depth mismatch; missing/extra lines; forged/missing/duplicate surplus mirrors; currency precision/version mismatch; duplicate idempotency and concurrent replay; interrupted batch; post-commit insert attempts; digest tampering; process-restart replay; and proof that no cash ledger, allocation, reserve, payout or settlement table is written.
+
+No test execution is implied by this specification.
