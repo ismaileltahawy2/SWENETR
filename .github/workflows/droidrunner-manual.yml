@@ -30,7 +30,7 @@ jobs:
           getconf LONG_BIT
           df -h .
           free -h
-          for tool in curl wget unzip toybox busybox tar gzip git; do
+          for tool in curl tar gzip find sed grep git od tr install mktemp; do
             if command -v "$tool" >/dev/null 2>&1; then
               printf '%s: ' "$tool"
               command -v "$tool"
@@ -42,34 +42,44 @@ jobs:
         shell: bash
         run: |
           set -eu
-          archive="$(mktemp "${TMPDIR:-/tmp}/bun.XXXXXX.zip")"
+          archive="$(mktemp "${TMPDIR:-/tmp}/bun.XXXXXX.tgz")"
+          metadata="$(mktemp "${TMPDIR:-/tmp}/bun-metadata.XXXXXX.json")"
           extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/bun-extract.XXXXXX")"
-          trap 'rm -f "$archive"; rm -rf "$extract_dir"' EXIT
+          trap 'rm -f "$archive" "$metadata"; rm -rf "$extract_dir"' EXIT
 
-          url="https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip"
-          if command -v curl >/dev/null 2>&1; then
-            curl -fL --retry 3 --connect-timeout 20 "$url" -o "$archive"
-          elif command -v wget >/dev/null 2>&1; then
-            wget -O "$archive" "$url"
-          else
-            echo "Neither curl nor wget is available to download Bun." >&2
+          metadata_url="https://registry.npmjs.org/@oven%2fbun-linux-aarch64/latest"
+          curl -fL --retry 3 --connect-timeout 20 "$metadata_url" -o "$metadata"
+
+          tarball_url="$(sed -n 's/.*"tarball":"\([^"]*\)".*/\1/p' "$metadata")"
+          if [ -z "$tarball_url" ]; then
+            echo "Could not resolve the official @oven/bun-linux-aarch64 package tarball." >&2
             exit 1
           fi
 
-          if command -v unzip >/dev/null 2>&1; then
-            unzip -oq "$archive" -d "$extract_dir"
-          elif command -v toybox >/dev/null 2>&1 && toybox unzip --help >/dev/null 2>&1; then
-            toybox unzip -oq "$archive" -d "$extract_dir"
-          elif command -v busybox >/dev/null 2>&1 && busybox unzip --help >/dev/null 2>&1; then
-            busybox unzip -oq "$archive" -d "$extract_dir"
-          else
-            echo "No supported ZIP extractor found (unzip, toybox unzip, busybox unzip)." >&2
+          echo "Downloading official Bun ARM64 package from npm registry."
+          curl -fL --retry 3 --connect-timeout 20 "$tarball_url" -o "$archive"
+
+          if ! tar -tzf "$archive" | grep -E '(^|/)bun
+        run: bun --version
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Check UI contract
+        run: bun run check:ui
+      - name: Check SWENETR adaptation contract
+        run: bun run check:adapted
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Run automated tests
+        run: bun run test
+ >/dev/null; then
+            echo "The official Bun package archive does not contain a bun executable." >&2
             exit 1
           fi
+          tar -xzf "$archive" -C "$extract_dir"
 
           bun_source="$(find "$extract_dir" -type f -name bun -print -quit)"
           if [ -z "$bun_source" ]; then
-            echo "Bun executable not found in downloaded archive." >&2
+            echo "Bun executable not found after extracting the npm package." >&2
             exit 1
           fi
           magic="$(od -An -tx1 -N4 "$bun_source" | tr -d ' \n')"
@@ -81,6 +91,7 @@ jobs:
           target_dir="$HOME/.bun/bin"
           mkdir -p "$target_dir"
           install -m 755 "$bun_source" "$target_dir/bun"
+          "$target_dir/bun" --version
           echo "$target_dir" >> "$GITHUB_PATH"
           echo "Bun installed and ELF-validated at $target_dir/bun"
       - name: Report Bun runtime
