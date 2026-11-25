@@ -4,6 +4,7 @@ import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionReques
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
+import { approveCurrencyDefinition } from "@/lib/api/product.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -88,6 +89,10 @@ function DeveloperBudgetSurplusPage() {
   const [tahawyApprovalNeedsRefresh, setTahawyApprovalNeedsRefresh] = useState<Record<string,boolean>>({});
   const [tahawyApprovalBusy, setTahawyApprovalBusy] = useState<string | null>(null);
   const [tahawyApprovalFeedback, setTahawyApprovalFeedback] = useState<string | null>(null);
+  const [currencyApprovalReason, setCurrencyApprovalReason] = useState("");
+  const [currencyApprovalConfirmation, setCurrencyApprovalConfirmation] = useState("");
+  const [currencyApprovalBusy, setCurrencyApprovalBusy] = useState(false);
+  const [currencyApprovalFeedback, setCurrencyApprovalFeedback] = useState<string | null>(null);
 
 
   async function prepareV3ReferralSettlementPlan() {
@@ -370,6 +375,32 @@ function DeveloperBudgetSurplusPage() {
     }
   }
 
+  async function approveEgpCurrencyDefinition() {
+    const reason = currencyApprovalReason.trim();
+    if (reason.length < 10 || currencyApprovalConfirmation.trim() !== "اعتماد تعريف دقة العملة" || currencyApprovalBusy) return;
+    setCurrencyApprovalBusy(true);
+    setCurrencyApprovalFeedback(null);
+    try {
+      const response = await approveCurrencyDefinition({
+        data: {
+          currencyCode: "EGP",
+          sourceDefinitionId: "iso4217-egp-818-minor2-v1",
+          approvalReason: reason,
+          confirmationPhrase: "اعتماد تعريف دقة العملة",
+        },
+      });
+      setCurrencyApprovalFeedback(response.ok ? "تم اعتماد إصدار دقة الجنيه المصري وتحديث تعريف المنتجات القائمة دون تعديل الطلبات القديمة." : response.message);
+      if (response.ok) {
+        setCurrencyApprovalReason("");
+        setCurrencyApprovalConfirmation("");
+      }
+    } catch {
+      setCurrencyApprovalFeedback("تعذر إثبات نتيجة الاعتماد؛ حدّث الصفحة وتحقق من حالة التعريف قبل إعادة المحاولة.");
+    } finally {
+      setCurrencyApprovalBusy(false);
+    }
+  }
+
   return (
     <main className="sw-page sw-dashboard-page" dir="rtl">
       <header className="sw-nav">
@@ -419,6 +450,34 @@ function DeveloperBudgetSurplusPage() {
               </article>
             ),
           )}
+        </div>
+      </section>
+
+      <section className="sw-dashboard-state" aria-labelledby="currency-definition-approval-title">
+        <p className="sw-overline">OWNER ONLY · CURRENCY POLICY</p>
+        <h2 id="currency-definition-approval-title">اعتماد تعريف دقة العملة</h2>
+        <p>
+          المصدر الرسمي يثبت أن EGP رقمها ISO 4217 هو 818 ودقتها وحدتان عشريتان.
+          التعريف مسجل حاليًا كمصدر موثق ينتظر اعتماد المالك. الاعتماد يؤثر على المنتجات والطلبات الجديدة فقط،
+          ولا يعيد تفسير أي طلب قديم.
+        </p>
+        <div className="sw-owner-policy-form">
+          <label htmlFor="currency-approval-reason">سبب الاعتماد
+            <textarea id="currency-approval-reason" value={currencyApprovalReason}
+              onChange={(event) => setCurrencyApprovalReason(event.target.value)} rows={3} maxLength={500}
+              placeholder="اكتب سبب اعتماد تعريف EGP ومصدره الرسمي" />
+          </label>
+          <label htmlFor="currency-approval-confirmation">اكتب عبارة التأكيد: اعتماد تعريف دقة العملة
+            <input id="currency-approval-confirmation" value={currencyApprovalConfirmation}
+              onChange={(event) => setCurrencyApprovalConfirmation(event.target.value)}
+              autoComplete="off" />
+          </label>
+          <button type="button" className="sw-nav-cta"
+            disabled={currencyApprovalBusy || currencyApprovalReason.trim().length < 10 || currencyApprovalConfirmation.trim() !== "اعتماد تعريف دقة العملة"}
+            onClick={() => void approveEgpCurrencyDefinition()}>
+            {currencyApprovalBusy ? "جارٍ حفظ الاعتماد…" : "اعتماد تعريف EGP"}
+          </button>
+          {currencyApprovalFeedback ? <p role="status">{currencyApprovalFeedback}</p> : null}
         </div>
       </section>
 
