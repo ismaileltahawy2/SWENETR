@@ -5,10 +5,15 @@ import {
   FIXED_COMMISSION_RULE_VERSION,
 } from "./commission-allocation";
 
-export const BUYER_PAYS_COMMISSION_RULE_VERSION =
-  "commission-payer-v1-buyer-full-fee" as const;
-export const BUYER_PAID_COMMISSION_POLICY_VERSION =
-  "commission-policy-v4-ordinary-250bp-buyer-pays" as const;
+export const SHARED_COMMISSION_PAYER_RULE_VERSION =
+  "commission-payer-v2-buyer-seller-half" as const;
+export const SHARED_COMMISSION_POLICY_VERSION =
+  "commission-policy-v5-ordinary-250bp-buyer-seller" as const;
+
+// Compatibility aliases for existing callers; values now identify the current
+// buyer/seller policy, not the retired buyer-pays-all policy.
+export const BUYER_PAYS_COMMISSION_RULE_VERSION = SHARED_COMMISSION_PAYER_RULE_VERSION;
+export const BUYER_PAID_COMMISSION_POLICY_VERSION = SHARED_COMMISSION_POLICY_VERSION;
 
 export type BuyerPaidCommissionOrderPrice = {
   baseUnitMinor: number;
@@ -16,23 +21,21 @@ export type BuyerPaidCommissionOrderPrice = {
   grossSaleMinor: number;
   commissionMinor: number;
   buyerCommissionMinor: number;
-  sellerCommissionMinor: 0;
+  sellerCommissionMinor: number;
   buyerPayableTotalMinor: number;
+  sellerNetMinor: number;
   commissionTransactionKind: "ordinary_sale";
-  commissionPolicyVersion: typeof BUYER_PAID_COMMISSION_POLICY_VERSION;
+  commissionPolicyVersion: typeof SHARED_COMMISSION_POLICY_VERSION;
   commissionRateBasisPoints: typeof COMMISSION_RATE_BASIS_POINTS;
   commissionRateRuleVersion: typeof COMMISSION_RATE_RULE_VERSION;
   commissionSplitRuleVersion: typeof FIXED_COMMISSION_RULE_VERSION;
-  payerRuleVersion: typeof BUYER_PAYS_COMMISSION_RULE_VERSION;
+  payerRuleVersion: typeof SHARED_COMMISSION_PAYER_RULE_VERSION;
 };
 
 /**
- * Calculates the approved buyer-paid commission separately from the merchant's
- * listed price. The 2.50% fee is rounded once against the full order gross,
- * never once per unit, and is not deducted from the seller's gross proceeds.
- *
- * This is a pure pricing foundation. It does not collect payment, create an
- * order snapshot, allocate commission, or settle any ledger.
+ * Calculates the 2.50% gross-sale commission once, then apportions it equally
+ * between buyer and seller. If the total is an odd minor unit, the buyer receives
+ * the deterministic one-unit rounding remainder. No payment or ledger is settled.
  */
 export function calculateBuyerPaidCommissionOrderPrice(
   listedUnitMinor: number,
@@ -52,9 +55,12 @@ export function calculateBuyerPaidCommissionOrderPrice(
 
   const grossSaleMinor = Number(gross);
   const commissionMinor = calculateCommissionMinor(grossSaleMinor);
-  const buyerPayable = gross + BigInt(commissionMinor);
-  if (buyerPayable > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError("buyer payable total exceeds the safe integer range");
+  const buyerCommissionMinor = Math.ceil(commissionMinor / 2);
+  const sellerCommissionMinor = commissionMinor - buyerCommissionMinor;
+  const buyerPayable = gross + BigInt(buyerCommissionMinor);
+  const sellerNet = gross - BigInt(sellerCommissionMinor);
+  if (buyerPayable > BigInt(Number.MAX_SAFE_INTEGER) || sellerNet < 0n) {
+    throw new RangeError("commission payer amount exceeds the safe integer range");
   }
 
   return {
@@ -62,18 +68,18 @@ export function calculateBuyerPaidCommissionOrderPrice(
     quantity,
     grossSaleMinor,
     commissionMinor,
-    buyerCommissionMinor: commissionMinor,
-    sellerCommissionMinor: 0,
+    buyerCommissionMinor,
+    sellerCommissionMinor,
     buyerPayableTotalMinor: Number(buyerPayable),
+    sellerNetMinor: Number(sellerNet),
     commissionTransactionKind: "ordinary_sale",
-    commissionPolicyVersion: BUYER_PAID_COMMISSION_POLICY_VERSION,
+    commissionPolicyVersion: SHARED_COMMISSION_POLICY_VERSION,
     commissionRateBasisPoints: COMMISSION_RATE_BASIS_POINTS,
     commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
     commissionSplitRuleVersion: FIXED_COMMISSION_RULE_VERSION,
-    payerRuleVersion: BUYER_PAYS_COMMISSION_RULE_VERSION,
+    payerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
   };
 }
-
 
 export type PersistedBuyerPaidCommissionOrderSnapshot = {
   unitPriceMinor: number;
@@ -96,12 +102,7 @@ export type PersistedBuyerPaidCommissionOrderSnapshot = {
   sellerNetMinor: number | null;
 };
 
-/**
- * Fail closed unless the persisted order carries the complete, immutable
- * buyer-pays-full-fee v4 snapshot that exactly matches its merchant gross.
- * Legacy orders with NULL/unknown policy snapshots are intentionally rejected
- * from new fulfillment allocation until separately reconciled.
- */
+/** Validate the complete immutable buyer/seller split snapshot. */
 export function hasValidBuyerPaidCommissionOrderSnapshot(
   snapshot: PersistedBuyerPaidCommissionOrderSnapshot,
 ): boolean {
@@ -119,13 +120,13 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       && snapshot.commissionRateRuleVersion === expected.commissionRateRuleVersion
       && snapshot.commissionRateBasisPoints === expected.commissionRateBasisPoints
       && snapshot.commissionPayerRuleVersion === expected.payerRuleVersion
-      && snapshot.commissionPayer === "buyer"
+      && snapshot.commissionPayer === "buyer_and_seller"
       && snapshot.commissionSplitRuleVersion === expected.commissionSplitRuleVersion
       && snapshot.commissionTotalMinor === expected.commissionMinor
       && snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
-      && snapshot.sellerCommissionMinor === 0
+      && snapshot.sellerCommissionMinor === expected.sellerCommissionMinor
       && snapshot.buyerPayableTotalMinor === expected.buyerPayableTotalMinor
-      && snapshot.sellerNetMinor === expected.grossSaleMinor;
+      && snapshot.sellerNetMinor === expected.sellerNetMinor;
   } catch {
     return false;
   }
