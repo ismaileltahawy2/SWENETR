@@ -19,14 +19,14 @@ jobs:
       - name: Checkout selected ref
         uses: actions/checkout@v4
       - name: Report runner environment
+        shell: bash
         run: |
+          set -eu
           uname -a
           getconf LONG_BIT
           df -h .
           free -h
-          node --version
-          npm --version
-          for tool in curl wget unzip toybox busybox tar; do
+          for tool in curl wget unzip toybox busybox tar gzip git; do
             if command -v "$tool" >/dev/null 2>&1; then
               printf '%s: ' "$tool"
               command -v "$tool"
@@ -37,67 +37,48 @@ jobs:
       - name: Install Bun without system package changes
         shell: bash
         run: |
-          node <<'NODE'
-          const fs = require("node:fs");
-          const os = require("node:os");
-          const path = require("node:path");
-          const zlib = require("node:zlib");
+          set -eu
+          archive="$(mktemp "${TMPDIR:-/tmp}/bun.XXXXXX.zip")"
+          extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/bun-extract.XXXXXX")"
+          trap 'rm -f "$archive"; rm -rf "$extract_dir"' EXIT
 
-          async function main() {
-            const url = "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip";
-            const response = await fetch(url, { headers: { "User-Agent": "SWENETR-DroidRunner" } });
-            if (!response.ok) throw new Error(`Bun download failed: HTTP ${response.status}`);
-            const archive = Buffer.from(await response.arrayBuffer());
+          url="https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip"
+          if command -v curl >/dev/null 2>&1; then
+            curl -fL --retry 3 --connect-timeout 20 "$url" -o "$archive"
+          elif command -v wget >/dev/null 2>&1; then
+            wget -O "$archive" "$url"
+          else
+            echo "Neither curl nor wget is available to download Bun." >&2
+            exit 1
+          fi
 
-            let eocd = -1;
-            for (let i = archive.length - 22; i >= Math.max(0, archive.length - 65557); i--) {
-              if (archive.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-            }
-            if (eocd < 0) throw new Error("ZIP end-of-central-directory record not found");
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -oq "$archive" -d "$extract_dir"
+          elif command -v toybox >/dev/null 2>&1 && toybox unzip --help >/dev/null 2>&1; then
+            toybox unzip -oq "$archive" -d "$extract_dir"
+          elif command -v busybox >/dev/null 2>&1 && busybox unzip --help >/dev/null 2>&1; then
+            busybox unzip -oq "$archive" -d "$extract_dir"
+          else
+            echo "No supported ZIP extractor found (unzip, toybox unzip, busybox unzip)." >&2
+            exit 1
+          fi
 
-            const entries = archive.readUInt16LE(eocd + 10);
-            let cursor = archive.readUInt32LE(eocd + 16);
-            let executable = null;
-            for (let i = 0; i < entries; i++) {
-              if (archive.readUInt32LE(cursor) !== 0x02014b50) throw new Error("Invalid ZIP central directory");
-              const method = archive.readUInt16LE(cursor + 10);
-              const compressedSize = archive.readUInt32LE(cursor + 20);
-              const uncompressedSize = archive.readUInt32LE(cursor + 24);
-              const nameLength = archive.readUInt16LE(cursor + 28);
-              const extraLength = archive.readUInt16LE(cursor + 30);
-              const commentLength = archive.readUInt16LE(cursor + 32);
-              const localOffset = archive.readUInt32LE(cursor + 42);
-              const name = archive.toString("utf8", cursor + 46, cursor + 46 + nameLength);
-              if (name === "bun" || name.endsWith("/bun")) {
-                if (executable) throw new Error("Multiple Bun executables found in archive");
-                if (archive.readUInt32LE(localOffset) !== 0x04034b50) throw new Error("Invalid ZIP local file header");
-                const localNameLength = archive.readUInt16LE(localOffset + 26);
-                const localExtraLength = archive.readUInt16LE(localOffset + 28);
-                const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
-                const compressed = archive.subarray(dataOffset, dataOffset + compressedSize);
-                const data = method === 0 ? Buffer.from(compressed)
-                  : method === 8 ? zlib.inflateRawSync(compressed)
-                  : (() => { throw new Error(`Unsupported ZIP compression method: ${method}`); })();
-                if (data.length !== uncompressedSize || data.subarray(0, 4).toString("hex") !== "7f454c46") {
-                  throw new Error("Extracted Bun payload failed size or ELF validation");
-                }
-                executable = data;
-              }
-              cursor += 46 + nameLength + extraLength + commentLength;
-            }
-            if (!executable) throw new Error("Bun executable was not found in release archive");
+          bun_source="$(find "$extract_dir" -type f -name bun -print -quit)"
+          if [ -z "$bun_source" ]; then
+            echo "Bun executable not found in downloaded archive." >&2
+            exit 1
+          fi
+          magic="$(od -An -tx1 -N4 "$bun_source" | tr -d ' \n')"
+          if [ "$magic" != "7f454c46" ]; then
+            echo "Downloaded Bun executable failed ELF validation." >&2
+            exit 1
+          fi
 
-            const targetDir = path.join(os.homedir(), ".bun", "bin");
-            fs.mkdirSync(targetDir, { recursive: true });
-            const target = path.join(targetDir, "bun");
-            fs.writeFileSync(target, executable, { mode: 0o755 });
-            fs.chmodSync(target, 0o755);
-            fs.appendFileSync(process.env.GITHUB_PATH, targetDir + "\n");
-            console.log(`Installed and validated Bun at ${target}`);
-          }
-
-          main().catch(error => { console.error(error); process.exit(1); });
-          NODE
+          target_dir="$HOME/.bun/bin"
+          mkdir -p "$target_dir"
+          install -m 755 "$bun_source" "$target_dir/bun"
+          echo "$target_dir" >> "$GITHUB_PATH"
+          echo "Bun installed and ELF-validated at $target_dir/bun"
       - name: Report Bun runtime
         run: bun --version
       - name: Install locked dependencies
