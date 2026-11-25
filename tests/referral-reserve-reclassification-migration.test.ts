@@ -222,7 +222,7 @@ test("referral settlement cannot commit before both referral components are full
     expect(reserveBalance.pending_minor).toBe(0);
 
     const insertSettlement = db.query(
-      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels')",
     );
     expect(() => insertSettlement.run(
       "settlement-wrong-currency",
@@ -234,7 +234,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
