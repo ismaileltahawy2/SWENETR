@@ -534,7 +534,7 @@ test("pending-vault terminal guard uses a failing NOT NULL sentinel when any pre
       eventId:"missing-vault-guard",orderId:"missing-vault-order",
       merchantId:"buyer-fee-merchant",vaultId:"missing-vault",payloadSha256:"0".repeat(64),
     }) as { run(): unknown };
-    expect(() => guard.run()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
+    expect(() => guard.run()).toThrow(/commission vault held event requires its exact fulfilled vault guard and committed destination plan/);
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='missing-vault-guard'").get())
       .toEqual({count:0});
   } finally {
