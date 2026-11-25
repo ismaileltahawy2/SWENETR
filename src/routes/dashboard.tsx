@@ -13,7 +13,7 @@ function listedPriceMinor(priceMinor: number): number {
   // Display the merchant's recorded price without adding SWENETR commission.
   return priceMinor;
 }
-function money(minor: number, currency = "EGP", precision?: number | null) {
+function money(minor: number, currency: string, precision?: number | null) {
   return formatMerchantListedPrice(minor, currency, "ar-EG", precision ?? undefined);
 }
 function orderAmount(order: {
