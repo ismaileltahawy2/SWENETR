@@ -583,3 +583,10 @@ No tests were run; no migration was applied; no D1 state, currency registry, his
 The first sequential design step from the exact-head checkpoint is complete. See `docs/REFERRAL-V4-PENDING-PERSISTENCE-DESIGN-20261125.md` for the immutable envelope, V4 line/mirror/commit schema, source-V2 binding, currency-versus-TAHAWY unit separation, atomic write/replay contract, and fail-closed accounting invariants.
 
 **Next implementation step:** add the V4 append-only schema and database commit guards, then the pure statement builder and focused source/migration contracts. Do not wire a promotion endpoint. The V4 records remain unfunded and the commission vault remains in `policy_review`. The schema must preserve V4's null-subpath unverified vertical hold rather than coercing it into a V2 destination row.
+
+
+## 2026-11-25 — V4 currency persistence schema checkpoint
+
+Migration 0285 now defines the first unfunded V4 persistence layer for currency minor units: a distinct plan envelope, normalized V4 lines, separate pending-surplus mirrors, source V2 commit/currency snapshot binding, independent vertical/horizontal conservation, exact canonical line matching, commit-time completeness, and append-only guards. A source-contract test file was added but not executed.
+
+TAHAWY persistence is deliberately not included: the current pending-vault snapshot does not contain immutable V4 TAHAWY source-pool amounts. The next dependency is to persist those amounts and their own source digest before authoring a TAHAWY V4 table/writer. The V4 currency writer and replay verification remain the next implementation task. No migration application, financial posting, or promotion is authorized.
