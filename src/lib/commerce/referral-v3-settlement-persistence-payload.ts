@@ -5,6 +5,7 @@ import {
 } from "./referral-v3-source-attribution";
 import type { ReferralV3SettlementLine } from "./referral-v3-settlement-plan";
 import {
+  REFERRAL_MECHANISM_POOL_RULE_V2,
   REGISTRATION_TREE_RULE_V1,
   REGISTRATION_TREE_RULE_V2,
   type RegistrationTreeRuleVersion,
@@ -88,6 +89,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   tahawyPools: { vertical: bigint; horizontal: bigint };
   minorPlan: {
     ruleVersion: string;
+    poolAllocationRuleVersion: string;
     treeWeightingRuleVersion: RegistrationTreeRuleVersion;
     orderId: string;
     lines: readonly ReferralV3SettlementLine[];
@@ -97,6 +99,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   };
   tahawyPlan: {
     ruleVersion: string;
+    poolAllocationRuleVersion: string;
     treeWeightingRuleVersion: RegistrationTreeRuleVersion;
     orderId: string;
     lines: readonly TahawyPlanLine[];
@@ -113,6 +116,10 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
     || input.policyVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
     || input.minorPlan.ruleVersion !== input.policyVersion
     || input.tahawyPlan.ruleVersion !== input.policyVersion
+    || input.minorPlan.poolAllocationRuleVersion !== REFERRAL_MECHANISM_POOL_RULE_V2
+    || input.tahawyPlan.poolAllocationRuleVersion !== REFERRAL_MECHANISM_POOL_RULE_V2
+    || input.minorPlan.poolTransfers.length !== 0
+    || input.tahawyPlan.poolTransfers.length !== 0
     || input.minorPlan.treeWeightingRuleVersion !== input.treeWeightingRuleVersion
     || input.tahawyPlan.treeWeightingRuleVersion !== input.treeWeightingRuleVersion
     || input.minorPlan.orderId !== input.orderId || input.tahawyPlan.orderId !== input.orderId
@@ -156,6 +163,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
 
   const canonicalPlan = {
     ruleVersion: input.policyVersion,
+    poolAllocationRuleVersion: REFERRAL_MECHANISM_POOL_RULE_V2,
     preparedByUserId: input.preparedByUserId,
     orderId: input.orderId,
     allocationId: input.allocationId,
