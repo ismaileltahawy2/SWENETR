@@ -659,3 +659,12 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 A verified absence of a stockout route is now explicitly accepted only from the accepted-order preflight source; it is not represented as a fulfilled route session. For present routes, replay recomputes the path-snapshot SHA-256 and reconciles the exact intent, session, fulfilled event, and ordered hop material. Source-contract coverage was added; no tests were run.
 
 The no-route proof is fail-closed: a verified-absent route must have no journey, intent, resolution policy, starting/terminal route, snapshot, hop, or journey-recipient material, and must originate from the accepted-order preflight query.
+
+
+## 2026-11-26 — V4 route-proof hardening checkpoint
+
+The V4 pending-persistence path now has three additional fail-closed protections: (1) verified-absent horizontal provenance is emitted with the exact accepted-order preflight source accepted by the V3 validator; (2) the route-preflight state and all intent/journey/terminal-hop/path identities must agree before the V4 payload is constructed; and (3) the fulfilled-route evidence INSERT repeats those expected identifiers and path bytes inside the same atomic D1 batch, closing the preflight-to-write mismatch window.
+
+These changes are source-reviewed and recorded with static contract assertions only. The tests have not been executed under the active pause. CircleCI's green status on earlier heads did not mean the automated test suite ran; the branch-specific config skips tests, local D1 rehearsals, and runtime tests. The current latest-head CI result must be checked independently. Migration 0285 remains unapplied, and no live financial action is authorized.
+
+**Next priority:** continue source-level reconciliation of migration 0285, V4 writer statements, and fulfilled-order replay SQL. After the runtime corrections are complete, request authorization for the comprehensive test pass and populated disposable D1 acceptance before any migration or release step.
