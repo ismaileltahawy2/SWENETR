@@ -194,3 +194,22 @@ WHEN NEW.event_type='commission_vault_held'
     AND NOT EXISTS (SELECT 1 FROM commission_pending_destination_plan_commits c
       WHERE c.vault_id=v.id AND c.order_id=o.id AND c.plan_sha256=v.destination_plan_sha256))
 BEGIN SELECT RAISE(ABORT,'commission vault hold requires a complete committed destination plan'); END;
+
+
+-- The commit marker freezes the normalized subledger. Without these guards,
+-- a later INSERT could append extra lines after the completeness proof.
+CREATE TRIGGER trg_commission_pending_destination_lines_no_insert_after_commit
+BEFORE INSERT ON commission_pending_destination_lines
+WHEN EXISTS (
+ SELECT 1 FROM commission_pending_destination_plan_commits c
+ WHERE c.vault_id=NEW.vault_id
+)
+BEGIN SELECT RAISE(ABORT,'pending destination plan is committed and cannot accept additional lines'); END;
+
+CREATE TRIGGER trg_commission_pending_budget_surplus_no_insert_after_commit
+BEFORE INSERT ON commission_pending_budget_surplus_entries
+WHEN EXISTS (
+ SELECT 1 FROM commission_pending_destination_plan_commits c
+ WHERE c.vault_id=NEW.vault_id
+)
+BEGIN SELECT RAISE(ABORT,'pending Budget Surplus plan is committed and cannot accept additional entries'); END;
