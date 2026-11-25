@@ -2,9 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { getAccount, loginAccount, registerAccount } from "@/lib/api/commerce.functions";
 
+type AccountRole = "merchant" | "customer" | "supplier";
+
+function parseAccountRole(value: unknown): AccountRole | undefined {
+  return value === "merchant" || value === "customer" || value === "supplier"
+    ? value
+    : undefined;
+}
+
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>) => ({
-    role: search.role === "merchant" || search.role === "customer" || search.role === "supplier" ? search.role : undefined,
+    role: parseAccountRole(search.role),
   }),
   component: LoginPage,
 });
