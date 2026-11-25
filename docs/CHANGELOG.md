@@ -1,3 +1,9 @@
+## 2026-11-25 — Currency approval retry reconciliation
+
+- Made the owner currency-definition approval action retry-safe: it reads the pending source record, recognizes an already-approved matching source version, and reuses that immutable approval while reconciling any products still pointing at the pending source.
+- A different active definition for the same currency is not silently replaced. New approval remains append-only and owner-confirmed.
+- Automated tests remain paused; no tests or CI were manually started.
+
 ## 2026-11-25 — Owner-facing currency precision approval control
 
 - Added the EGP definition approval control to the private owner center. The action is server-authorized against `SWENETR_OWNER_USER_ID`, requires a reason and exact confirmation phrase, and records approver, timestamp and reason in a new immutable definition version.
