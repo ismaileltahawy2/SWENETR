@@ -73,3 +73,15 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Added authored tests for the SIX XML normalizer and product-currency registry contract. Tests were not run per the owner's pause instruction.
 - **Remaining activation gap:** migration 0282 still seeds only EGP in pending-owner-approval state. The official List One snapshot has not yet been downloaded into the repository or transformed into a reviewed database seed. Therefore the product UI/backend are registry-generic, but no additional transaction currency is enabled by this code change.
 - **Not verified:** no tests, lint, typecheck, build, migration execution, CI run, or live database operation was performed. No financial posting, settlement, payout, merge, or deployment was performed.
+
+
+## 2026-11-25 implementation follow-up — owner bulk ISO import
+
+- Added an owner-authenticated server action that fetches the current SIX List One XML directly, validates the source document, publication date, size, row completeness, numeric code shape, minor-unit precision and duplicate consistency, then computes a SHA-256 source digest.
+- The action excludes fund records, precious-metal codes, bond-market units, testing/no-currency codes, and rows without a published 0–4 minor-unit value. It preserves ISO numeric codes as three-character strings.
+- The action records each eligible definition as an approved immutable version with the authenticated owner ID, written approval reason, approval timestamp, SIX source URI, source publication release and content digest. Existing approved codes with conflicting numeric code or precision stop the whole action before writes.
+- Existing products are rebound to the approved definition for their own currency in the same D1 batch. Orders and commission snapshots are not rewritten.
+- The private owner center now exposes one explicit bulk-import/approval control requiring a written reason and the exact phrase `اعتماد جميع عملات ISO 4217`. The merchant product form receives only approved currency codes from the registry.
+- This action is available but has **not been invoked**. No currency import, approval, or database write was executed in this work session. The full current SIX list is therefore not yet active in the database.
+- Source refreshes that withdraw a currency or alter an already-approved definition still require a separate append-only retirement/supersession design; this action fails closed on changed metadata for an already-approved code rather than silently replacing it.
+- Tests for the import parser, owner authorization and UI contract were authored but not run. No lint, typecheck, build, migration, CI, cash posting, settlement, payout, merge or deployment was run.
