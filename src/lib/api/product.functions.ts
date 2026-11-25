@@ -267,8 +267,8 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   if (xml.length < 10000 || xml.length > 2_000_000) {
     return { ok: false as const, message: "حجم ملف المصدر غير متوقع؛ أوقفنا الاستيراد دون تغيير السجل." };
   }
-  const root = xml.match(/<ISO_4217\\s+Pblshd="(\\d{4}-\\d{2}-\\d{2})"[^>]*>/);
-  if (!root || !/<CcyTbl>/.test(xml) || !/<\\/CcyTbl>/.test(xml)) {
+  const root = xml.match(/<ISO_4217\s+Pblshd="(\d{4}-\d{2}-\d{2})"[^>]*>/);
+  if (!root || !/<CcyTbl>/.test(xml) || !/<\/CcyTbl>/.test(xml)) {
     return { ok: false as const, message: "الملف المستلم لا يطابق بنية SIX ISO 4217 List One." };
   }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(xml));
@@ -276,8 +276,8 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const sourceRelease = "SIX-LIST-ONE-" + root[1];
   const excludedCodes = new Set(["XAU","XAG","XPD","XPT","XBA","XBB","XBC","XBD","XTS","XXX"]);
   const readTag = (block: string, tag: string) =>
-    block.match(new RegExp("<" + tag + "(?:\\\\s+[^>]*)?>([^<]*)</" + tag + ">"))?.[1]?.trim() ?? null;
-  const rows = [...xml.matchAll(/<CcyNtry>([\\s\\S]*?)<\\/CcyNtry>/g)].map((match) => match[1]);
+    block.match(new RegExp("<" + tag + "(?:\\s+[^>]*)?>([^<]*)</" + tag + ">"))?.[1]?.trim() ?? null;
+  const rows = [...xml.matchAll(/<CcyNtry>([\s\S]*?)<\/CcyNtry>/g)].map((match) => match[1]);
   if (rows.length < 100) return { ok: false as const, message: "قائمة SIX غير مكتملة؛ لم يتم اعتماد أي عملة." };
   const definitions = new Map<string,{code:string;numeric:string;precision:number;name:string}>();
   for (const [index, block] of rows.entries()) {
@@ -287,7 +287,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
     const name = readTag(block,"CcyNm");
     const country = readTag(block,"CtryNm");
     if (!code && !numeric && !minor) continue;
-    if (!code || !/^[A-Z]{3}$/.test(code) || !numeric || !/^\\d{3}$/.test(numeric) || !name || !country) {
+    if (!code || !/^[A-Z]{3}$/.test(code) || !numeric || !/^\d{3}$/.test(numeric) || !name || !country) {
       return { ok: false as const, message: "بيانات صف العملة رقم " + (index + 1) + " غير مكتملة؛ أوقفنا الاستيراد." };
     }
     if (/<CcyNm[^>]*IsFund="true"/.test(block) || excludedCodes.has(code)) continue;
