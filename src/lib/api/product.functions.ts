@@ -258,7 +258,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const currentByCode = new Map((currentRows.results ?? []).map((row) => [row.currency_code,row]));
   const timestamp = new Date().toISOString();
   const importRows = [...definitions.values()].map((definition) => ({
-    id: "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,12),
+    id: "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,24),
     currencyCode: definition.code,
     numericCode: definition.numeric,
     precision: definition.precision,
@@ -275,7 +275,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const eventRows = importRows.map((row) => {
     const previous = currentByCode.get(row.currencyCode);
     return {
-      id: "currency-registry-event-" + row.currencyCode + "-" + sourceHash.slice(0,16),
+      id: "currency-registry-event-" + row.currencyCode + "-" + sourceHash.slice(0,24),
       currencyCode: row.currencyCode,
       eventType: !previous || previous.registry_status === "withdrawn"
         ? "activated"
@@ -413,7 +413,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
     return { ok: false as const, message: "عدد العملات النشطة لا يطابق القائمة الرسمية؛ لم نؤكد اكتمال الاعتماد." };
   }
   const verified = await db.prepare(
-    "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='active' AND source_release=? AND changed_by=?",
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_events WHERE source_release=? AND actor_user_id=?",
   ).bind(sourceRelease,actor.id).first<{count:number}>();
   const finalRows = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='active'",
