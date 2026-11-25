@@ -441,12 +441,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           sellerNetMinor:order.seller_net_minor,
         };
         const snapshotSha256=await digestHex(JSON.stringify(snapshot));
+        const routeFulfilledEvidenceId=routeIntent ? uuid() : null;
+        const routeFulfilledEventId=routeIntent ? uuid() : null;
         const payloadJson=JSON.stringify({
           schemaVersion:1,snapshot,
           fulfillmentEvidence:{
             referralTreeRuleVersion:order.referral_tree_rule_version,
             referralDistributionPolicyVersion:order.referral_distribution_policy_version,
-            verticalAncestryEvidence,channelAvailability,routeIntent,referralV3RoutePreflight,associationIdentity:associationCandidates.identity,
+            verticalAncestryEvidence,channelAvailability,routeIntent,referralV3RoutePreflight,
+            routeFulfilledEvidenceId,routeFulfilledEventId,associationIdentity:associationCandidates.identity,
             associationCandidates:associationCandidates.candidates,
           },
           destinationPolicy:destinationPlan ? {
@@ -480,9 +483,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
         if(routeIntent){
-          routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({db,id:uuid(),vaultId,orderId:order.id}));
+          routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({db,id:routeFulfilledEvidenceId!,vaultId,orderId:order.id}));
           routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
-          routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:uuid(),orderId:order.id,vaultId}));
+          routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:routeFulfilledEventId!,orderId:order.id,vaultId}));
         }
         const guardIndex=statements.length;
         statements.push(buildVaultFulfillmentGuard({db,eventId:guardEventId,orderId:order.id,merchantId:user.id,vaultId,payloadSha256}));
