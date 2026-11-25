@@ -1,3 +1,19 @@
+## Migration ownership update — 2026-11-25 currency registry sequence
+
+The branch now contains the following currency migrations after the pending-destination foundation. The historical inventory counts above have not been recomputed in this update.
+
+| Migration | Ownership | Purpose and dependency |
+|---|---|---|
+| 0282_currency_definition_precision_snapshots.sql | Currency registry + Commerce + pending commission | Adds immutable ISO definition versions and precision/version snapshots to products, orders, pending vault, pending destination lines and pending Budget Surplus. Seeds EGP as source-verified/pending owner approval. |
+| 0283_all_orders_require_approved_currency_snapshot.sql | Commerce order boundary | Requires every newly inserted order, including non-commission orders, to carry the exact product currency definition ID and precision. Depends on 0282. |
+| 0284_currency_registry_current_version_and_lifecycle.sql | Currency registry lifecycle + Commerce | Adds the current active-version projection and append-only activation/supersession/withdrawal evidence. Replaces product/order guards so only the current active definition can be used for new products/orders. Definition versions and existing order snapshots remain immutable. Depends on 0282 and 0283. |
+
+- Required lexical application order: 0282 → 0283 → 0284. No live D1 application is claimed.
+- A new SIX release can supersede an existing definition without mutating its historical row. A currency absent from the current official list is withdrawn through the current projection; the historical version remains.
+- If minor-unit precision changes, existing product price values are not reinterpreted. Their snapshots remain unchanged, the products are hidden from the public storefront, and the owner center reports them for explicit repricing/review.
+- The currency bulk importer must run only after all three migrations are applied. It writes lifecycle evidence and current pointers atomically; no import has been invoked.
+- No full migration inventory recount, local SQLite replay, D1 apply, or migration test execution was performed.
+
 ## Migration ownership update — 2026-11-25
 
 - `0280_commission_destination_policy_snapshot.sql`: immutable destination-policy version on new orders; evidence-bound conserved V2 minor-unit plan snapshot in pending vault; legacy rows remain `not_snapshotted`.
