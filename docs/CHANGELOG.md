@@ -1,3 +1,9 @@
+## 2026-11-25 — No inferred currency precision in financial displays
+
+- Removed the formatter's implicit EGP two-decimal fallback. Product/order views now require their saved currency precision snapshot and display an explicit unavailable/unverified message if it is absent.
+- Removed the EGP fallback from merchant order summaries. Explicit EGP precision remains only in two merchant planning-scenario calculations that model values in EGP.
+- Added authored regression assertions. Tests were not run.
+
 ## 2026-11-25 — Order-entry currency validation contract
 
 - Added a static regression contract asserting the order API resolves the approved product currency definition and verifies its precision/version before stock reservation.
