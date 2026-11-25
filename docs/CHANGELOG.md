@@ -1,3 +1,11 @@
+## 2026-11-25 — Owner bulk ISO 4217 import and approval control
+
+- Added an owner-authenticated server action to fetch and validate the current SIX List One source, compute its SHA-256 digest, classify eligible currency entries, and append approved immutable currency definitions with owner identity and reason.
+- Added conflict protection: an already-approved currency with a different numeric code or minor-unit precision blocks the import rather than being silently overwritten.
+- Added atomic product-definition pointer reconciliation and a private owner-center control requiring a written reason and exact blanket-approval phrase.
+- Added an authored static contract test for owner authorization and source pinning. No tests were run.
+- The import action has not been invoked; no full currency dataset has yet been written to the database. Source withdrawal/supersession handling remains a separate design task. No CI, lint, typecheck, build, migration, financial posting, settlement, payout, merge, or deployment was run.
+
 ## 2026-11-25 — Registry-backed multi-currency product entry
 
 - Added a SIX ISO 4217 List One XML importer with source hash, publication date, row validation, duplicate conflict detection, leading-zero numeric code preservation, and exclusion of non-transaction code classes.
