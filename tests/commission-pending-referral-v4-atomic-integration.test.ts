@@ -61,6 +61,7 @@ test("verified absence of a horizontal route retains its accepted-order prefligh
   expect(evidenceValidator).toContain('"stockout_route_order_intents.accepted_order_preflight"');
   expect(evidenceValidator).toContain('item.state === "verified_absent"');
   expect(evidence).toContain('source: "stockout_route_order_intents.accepted_order_preflight"');
+  expect(evidence).toContain('source: "stockout_route_order_intents.accepted_order_preflight",\n      evidenceIds: route.evidence.evidenceIds');
 });
 
 test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
