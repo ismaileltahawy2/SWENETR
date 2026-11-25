@@ -143,7 +143,7 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-function money(minor: number, currency = "EGP", locale = "ar-EG", precision?: number | null) {
+function money(minor: number, currency: string, locale = "ar-EG", precision?: number | null) {
   return formatMerchantListedPrice(minor, currency, locale, precision ?? undefined);
 }
 function Icon({
