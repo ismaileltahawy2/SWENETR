@@ -16,7 +16,7 @@ function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
 }
 
-function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000", associationSales = 3) {
+function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000", associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
   const associationShare = BigInt(associationShareTahawy);
   const commissionTahawy = (associationShare * 10n).toString();
   const projectShareTahawy = (associationShare * 5n).toString();
@@ -52,12 +52,12 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       buyer_payable_total_minor,seller_net_minor
     ) VALUES (
       'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
-      'Test Address', 1, 10000, 10000, 10000, 'EGP', 'accepted', 'canonical-product',1,
+      'Test Address', 1, 10000, 10000, 10000, 'EGP', 'accepted', ?,1,
       'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
       'commission-split-v2-50-20-20-10',250,250,0,10250,10000
     )
-  `).run();
+  `).run(orderCanonicalProductId);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -170,14 +170,14 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
-function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true, associationSales = 3) {
+function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
-  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales);
+  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
 }
 
 beforeEach(() => {
@@ -358,7 +358,8 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("records a TAHAWY review hold when the order has no canonical product identity", () => {
-    db.query("UPDATE orders SET canonical_product_id=NULL WHERE id='association-order'").run();
+    db.close();
+    resetDatabase("1000", true, 3, null);
 
     db.query(`
       INSERT INTO association_tahawy_review_holds (
@@ -580,10 +581,12 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-floor-product-2', 'association-merchant-two', 'Second matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    seedCompletedSalesForMerchant("association-merchant-two", "association-floor-product-2", "association-floor-product-2");
     db.query(`
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-floor-product-3', 'association-merchant-three', 'Third matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    seedCompletedSalesForMerchant("association-merchant-three", "association-floor-product-3", "association-floor-product-3");
     insertAssociationReward("333", "association-floor-second", "held", "association-merchant-two", "association-floor-product-2");
     insertAssociationReward("333", "association-floor-third", "held", "association-merchant-three", "association-floor-product-3");
 
