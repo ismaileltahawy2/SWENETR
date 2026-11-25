@@ -281,9 +281,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
         type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
         let verticalAncestryEvidence: { merchant: unknown; customer: unknown };
+        let merchantPath: RoleAncestryResult;
+        let customerPath: RoleAncestryResult | null = null;
         try {
-          const merchantPath: RoleAncestryResult = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
-          const customerPath: RoleAncestryResult | null = order.customer_user_id
+          merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
+          customerPath = order.customer_user_id
             ? await loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")
             : null;
           const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
