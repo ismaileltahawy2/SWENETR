@@ -1,3 +1,10 @@
+## 2026-11-25 — Explicit merchant repricing for currency-version changes
+
+- Added an owner-authenticated merchant product repricing API that resolves the active registry version and precision server-side.
+- Added a dashboard action for stale products. Merchants must enter a new price and select an active currency; the previous minor-unit amount is never auto-converted.
+- Successful repricing updates only the product listing snapshot. Existing orders and their currency snapshots remain unchanged; no inventory or financial ledger is touched.
+- Added authored static contract assertions. Tests remain unexecuted.
+
 ## 2026-11-25 — Merchant stale-currency visibility
 
 - Merchant inventory now reports whether a product's currency version remains current. Stale products display a warning and are excluded from stockout reroute choices.
