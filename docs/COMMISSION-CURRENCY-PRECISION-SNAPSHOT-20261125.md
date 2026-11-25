@@ -156,3 +156,11 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Added migration lifecycle tests for supersession, withdrawal, immutable historical orders and blocking new orders against stale product snapshots. Tests are authored only and remain unexecuted.
 - Required migration order on the PR branch: 0282 currency precision snapshots, 0283 all-order snapshot guard, then 0284 current-registry lifecycle. None has been applied to a live database.
 - The SIX import action remains uninvoked. No currency is claimed activated on a live database.
+
+
+## 2026-11-25 implementation follow-up — merchant stale-product visibility
+
+- Merchant inventory reads now expose whether each product's currency-definition version is still the active registry version.
+- The merchant dashboard warns when a product is hidden from buyers because the official currency precision changed, and excludes stale products from stockout reroute choices.
+- This does not rewrite the listed price or automatically choose a new price. The merchant must explicitly review and re-enter the price under the active precision before a product can return to the storefront.
+- Added authored static assertions; tests remain unexecuted.
