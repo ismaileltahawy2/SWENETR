@@ -106,6 +106,8 @@ WHEN NOT EXISTS (
   AND NEW.currency=o.currency
   AND NEW.currency_minor_unit_precision=o.currency_minor_unit_precision
   AND NEW.currency_definition_version_id=o.currency_definition_version_id
+  AND json_extract(NEW.payload_json,'$.snapshot.currencyMinorUnitPrecision')=o.currency_minor_unit_precision
+  AND json_extract(NEW.payload_json,'$.snapshot.currencyDefinitionVersionId')=o.currency_definition_version_id
 )
 BEGIN SELECT RAISE(ABORT,'pending commission vault must preserve the order currency precision snapshot'); END;
 
