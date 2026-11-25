@@ -160,3 +160,20 @@ test("holds the Association component when canonical identity or eligibility evi
     reason: "evidence_unverified", amountMinor: 100,
   }));
 });
+
+
+test("routes every horizontal equal-share remainder to its own Budget Surplus line", () => {
+  const input = base();
+  input.horizontalMerchant = {
+    state: "verified_present",
+    recipients: [{ id: "route-a" }, { id: "route-b" }, { id: "route-c" }],
+  };
+  const plan = buildCommissionDestinationPlanV2(input);
+  const rewards = plan.lines.filter(line => line.destination === "horizontal_merchant" && line.disposition === "reward");
+  expect(rewards.map(line => line.amountMinor)).toEqual([66, 66, 66]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    sourceComponent: "horizontal", destination: "budget_surplus", disposition: "budget_surplus",
+    reason: "fractional_remainder", amountMinor: 2,
+  }));
+  expect(plan.totalAccountedMinor).toBe(input.commissionMinor);
+});
