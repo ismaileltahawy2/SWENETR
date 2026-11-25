@@ -94,3 +94,12 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Storefront product cards, order modal prices, buyer commission previews, merchant inventory and merchant order summaries now use the persisted precision. Commission arithmetic remains integer-minor-unit based and independent of display formatting.
 - This closes the earlier gap where a registry-approved foreign-currency product could be stored but its original price was hidden by the EGP-only formatter.
 - These are source changes only. No tests, lint, typecheck, build, CI, or runtime database action was executed. The bulk ISO import action remains uninvoked.
+
+
+## 2026-11-25 correction — every order is precision-bound before launch
+
+- Corrected the owner bulk-import action's inline XML regular expressions. The prior escaping matched literal backslash sequences rather than XML whitespace/digit characters, so a valid SIX response could be rejected or parsed incorrectly. The source parser now matches the ISO publication header, CcyNtry rows, numeric codes and tag attributes as intended.
+- Added migration `0283_all_orders_require_approved_currency_snapshot.sql`. Every newly inserted order, including an order with no commission snapshot, must now match the product's approved immutable currency definition, precision and version ID. The check is enforced by SQLite/D1, not only by the application.
+- This is a pre-launch build: no business orders have been created. The earlier test fixture that simulated a historical order was removed; migration tests now exercise product setup and order creation gates without inventing a historical-order population.
+- Added authored regression assertions for the XML parser expressions and a migration contract test for non-commission orders. Tests remain unexecuted under the owner-directed pause.
+- No currency import was invoked; no new currency is claimed active. No database migration was applied to a live database, and no tests, lint, typecheck, build, CI, financial posting, settlement, payout, merge or deployment was run.
