@@ -1,3 +1,9 @@
+## 2026-11-25 — Owner currency definition status visibility
+
+- Added a server-authorized owner-only status read for the EGP precision definition and connected it to the private owner center.
+- The owner center now distinguishes a source-verified pending definition from an approved definition and can refresh the persisted state after approval; it no longer presents the pending state as permanent after a successful action.
+- No tests, lint, typecheck, build, migration execution, or manual CI run was performed.
+
 ## 2026-11-25 — Currency approval retry reconciliation
 
 - Made the owner currency-definition approval action retry-safe: it reads the pending source record, recognizes an already-approved matching source version, and reuses that immutable approval while reconciling any products still pointing at the pending source.
