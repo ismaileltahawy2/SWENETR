@@ -1,6 +1,12 @@
 # SWENETR — Financial Flow and Ledger Architecture
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
+## Owner policy correction — commission allocation and payer split (2026-11-24)
+
+This dated owner decision supersedes the older **50/20/20/10** allocation language below for future qualifying ordinary-sale policy. The 2.5% gross-sale commission is split **50% project / 10% Merchant Association / 20% horizontal merchant transaction referrals / 20% vertical registration referrals**. The vertical 20% is divided into two 10% transaction-side paths under the owner-approved eligibility and absence rules. The buyer and seller each bear **1.25% of gross sale value**; this replaces the former buyer-bears-all wording. The commission remains separate from the merchant-listed price.
+
+**Implementation status:** existing source helpers, migrations, snapshots and tests still encode legacy 50/20/20/10 with 20% vertical + 20% horizontal and may encode the former payer rule. Preserve historical records; do not rewrite old orders or balances. New allocation writers, payer snapshots, reserve/reward destinations and UI must remain **BLOCKED / NOT ACCEPTED** until the 58 operating corrections are completed and a separately approved implementation plan reconciles schema, code, read models and migrations. Automated tests remain paused by owner instruction. This policy note does not activate collection, payout, reserve release, TAHAWY issuance/conversion or production changes.
+
 **Status:** Source-backed financial architecture map. It documents current code/schema boundaries and unresolved policy conflicts; it does not authorize a financial writer, payout, collection or production activation.
 
 ## 1. Financial architecture objective
