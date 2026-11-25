@@ -8,6 +8,8 @@ CREATE TABLE commission_pending_destination_lines (
  policy_version TEXT NOT NULL CHECK(policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'),
  line_index INTEGER NOT NULL CHECK(typeof(line_index)='integer' AND line_index>=0),
  currency TEXT NOT NULL CHECK(length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'),
+ currency_minor_unit_precision INTEGER NOT NULL CHECK(typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4),
+ currency_definition_version_id TEXT NOT NULL CHECK(length(currency_definition_version_id)>0),
  source_component TEXT NOT NULL CHECK(source_component IN ('project','association','vertical','horizontal')),
  destination TEXT NOT NULL CHECK(destination IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')),
  recipient_id TEXT,
@@ -47,7 +49,12 @@ WHEN NOT EXISTS (
   AND v.destination_plan_status='snapshot_approved_pending'
   AND v.destination_plan_sha256 IS NOT NULL
   AND o.commission_destination_policy_version=NEW.policy_version
-  AND o.currency=NEW.currency AND o.status='fulfilled'
+  AND o.currency=NEW.currency
+  AND v.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND o.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND v.currency_definition_version_id=NEW.currency_definition_version_id
+  AND o.currency_definition_version_id=NEW.currency_definition_version_id
+  AND o.status='fulfilled'
 )
  OR (NEW.destination IN ('vertical_merchant','vertical_customer','horizontal_merchant')
      AND EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND NEW.recipient_id IN (o.merchant_id,o.customer_user_id)))
@@ -80,6 +87,8 @@ CREATE TABLE commission_pending_budget_surplus_entries (
  destination_line_id TEXT NOT NULL UNIQUE REFERENCES commission_pending_destination_lines(id),
  source_component TEXT NOT NULL CHECK(source_component IN ('association','vertical','horizontal')),
  currency TEXT NOT NULL CHECK(length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'),
+ currency_minor_unit_precision INTEGER NOT NULL CHECK(typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4),
+ currency_definition_version_id TEXT NOT NULL CHECK(length(currency_definition_version_id)>0),
  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0 AND amount_minor<=9007199254740991),
  reason TEXT NOT NULL CHECK(reason IN ('verified_absent','fractional_remainder')),
  status TEXT NOT NULL DEFAULT 'pending_collection' CHECK(status='pending_collection'),
@@ -94,6 +103,8 @@ WHEN NOT EXISTS (
  WHERE l.id=NEW.destination_line_id AND l.vault_id=NEW.vault_id AND l.order_id=NEW.order_id
   AND l.source_component=NEW.source_component AND l.destination='budget_surplus'
   AND l.disposition='budget_surplus' AND l.currency=NEW.currency
+  AND l.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND l.currency_definition_version_id=NEW.currency_definition_version_id
   AND l.amount_minor=NEW.amount_minor AND l.reason=NEW.reason
   AND NEW.id=l.vault_id || ':budget-surplus:' || l.line_index
   AND NEW.idempotency_key='commission-pending-budget-surplus:' || l.vault_id || ':' || l.line_index
