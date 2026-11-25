@@ -348,3 +348,39 @@ test("migration 0281 rejects pending-surplus rows that do not exactly reconcile 
     db.close();
   }
 });
+
+test("migration 0281 refuses to commit a plan when any pending Budget Surplus mirror row is missing", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("missing-surplus-mirror-order","seller","customer","missing-surplus-mirror-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = makeSurplusPlan();
+    const { planSha256, evidenceSha256 } = insertApprovedVault(db,"missing-surplus-mirror-order","missing-surplus-mirror-vault",plan);
+    const captured: Array<{ sql: string; values: unknown[] }> = [];
+    buildPendingDestinationLedgerStatements({
+      db: {
+        prepare(sql: string) {
+          return { bind(...values: unknown[]) { return { run: () => captured.push({ sql, values }) }; } };
+        },
+      },
+      vaultId: "missing-surplus-mirror-vault", orderId: "missing-surplus-mirror-order", currency: "EGP",
+      plan, planSha256, evidenceSha256,
+    });
+
+    for (const statement of captured.filter((item) =>
+      item.sql.includes("INSERT INTO commission_pending_destination_lines"))) {
+      db.query(statement.sql).run(...statement.values);
+    }
+    const commit = captured.find((item) =>
+      item.sql.includes("INSERT INTO commission_pending_destination_plan_commits"));
+    expect(commit).toBeTruthy();
+    expect(() => db.query(commit!.sql).run(...commit!.values))
+      .toThrow(/every immutable plan line and Budget Surplus entry/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_destination_plan_commits").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_budget_surplus_entries").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
