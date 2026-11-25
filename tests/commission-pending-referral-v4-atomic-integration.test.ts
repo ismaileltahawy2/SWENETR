@@ -25,6 +25,15 @@ test("V4 plan statements share the order fulfillment D1 batch after route eviden
   expect(fulfillment).toContain("(v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)");
 });
 
+test("V4 fulfillment rejects unverified or mismatched route preflight before committing evidence", () => {
+  expect(fulfillment).toContain("const routePreflightMatchesIntent = routeIntent");
+  expect(fulfillment).toContain('routePreflightEvidence.state === "verified_present"');
+  expect(fulfillment).toContain('routePreflightEvidence.state === "verified_absent"');
+  expect(fulfillment).toContain("referralV3RoutePreflight.pathSnapshotJson === routeIntent.path_snapshot_json");
+  expect(fulfillment).toContain("finalRouteHop?.routeId === routeIntent.route_id");
+  expect(fulfillment).toContain("if (!routePreflightMatchesIntent)");
+});
+
 test("V4 fulfillment evidence binds guest absence, role ancestry, route IDs and eligibility decisions", () => {
   expect(evidence).toContain("guest-customer-absence:");
   expect(evidence).toContain("orders.customer_user_id.null_guest_order");
