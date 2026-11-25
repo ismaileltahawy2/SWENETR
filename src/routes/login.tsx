@@ -2,14 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { getAccount, loginAccount, registerAccount } from "@/lib/api/commerce.functions";
 
-export const Route = createFileRoute("/login")({ component: LoginPage });
+export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    role: search.role === "merchant" || search.role === "customer" || search.role === "supplier" ? search.role : undefined,
+  }),
+  component: LoginPage,
+});
 function LoginPage() {
+  const { role: requestedRole } = Route.useSearch();
   const [mode,setMode] = useState<"login"|"register">("register");
-  const [role,setRole] = useState<"merchant"|"supplier"|"customer">(()=>{
-    if (typeof window === "undefined") return "merchant";
-    const requestedRole = new URLSearchParams(window.location.search).get("role");
-    return requestedRole === "merchant" || requestedRole === "customer" || requestedRole === "supplier" ? requestedRole : "merchant";
-  });
+  const [role,setRole] = useState<"merchant"|"supplier"|"customer">(requestedRole ?? "merchant");
   const [busy,setBusy] = useState(false); const [message,setMessage] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); const f = new FormData(event.currentTarget);
