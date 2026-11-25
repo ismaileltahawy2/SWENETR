@@ -633,3 +633,10 @@ No tests were executed; no migration was applied; no V4 writer integration, prom
 The pending-vault fulfillment path now snapshots the complete read-only V3 horizontal route preflight for authenticated-customer orders into `fulfillmentEvidence.referralV3RoutePreflight`. This is a non-authoritative optional capture for future V4 parsing: errors yield null, do not fabricate evidence, and do not alter current order fulfillment behavior. The route preflight includes ordered hop identities and predecessor links plus the accepted-order route/event proof.
 
 Next, implement the vault-bound evidence adapter that joins this immutable preflight to the exact route-vault fulfilled-evidence row and fulfilled event inserted by the same atomic batch. Replay must independently verify the exact row identities, event transition/count, session, intent, terminal hop, and digest. Do not relabel accepted preflight as fulfilled-order evidence. Guest orders remain excluded; V4 writer remains unwired. The source-contract test was updated but not executed.
+
+
+## 2026-11-26 — Fulfilled route row identities bound to vault payload
+
+The pending-vault path now allocates `routeFulfilledEvidenceId` and `routeFulfilledEventId` before payload serialization, includes both in the hashed immutable evidence envelope, and reuses those exact IDs in the route-vault evidence and terminal-event statements in the same atomic batch. This is a necessary identity-binding prerequisite, not proof that the statements committed.
+
+Next: implement exact replay queries for those IDs and their order/vault/journey/terminal-hop/path-digest and event-transition bindings; then build the V4 authenticated-order evidence parser and append the V4 pending statements only after all source evidence rows in the same batch. Keep guest orders excluded and tests paused.
