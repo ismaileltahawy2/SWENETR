@@ -1509,3 +1509,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Pending destination writer hardening: the ledger boundary now validates each destination line at runtime instead of trusting TypeScript types alone. It rejects invalid source/destination combinations, malformed project/recipient/held/surplus rows, missing vertical ancestry depth, duplicate entitlement lines, and any mismatch between per-component line totals and the immutable plan summary. The writer still records unfunded pending entitlements only; it does not create cash, receivables, payables, collections, or settlements.
 - Added focused writer regression coverage for valid mirrored surplus writes and rejection of forged recipients, mismatched component totals, and source/destination tampering. Tests are authored only and remain unexecuted under the current pause instruction.
 - Tightened the pending-ledger runtime guard once more so a Budget Surplus destination cannot be persisted with a reward/held disposition; added a focused malformed-surplus regression. Authored only; no tests were run.
+
+
+## 2026-11-25 — Pending destination currency snapshot binding
+
+- Tightened migration 0282 so every pending destination line must match both the immutable order currency precision/version and the pending commission vault precision/version. The pending Budget Surplus mirror remains required to match its exact destination line, including precision and definition-version metadata.
+- Added a source-level regression contract for the order/vault binding and surplus-line scale binding. The regression is authored only; tests remain unexecuted under the current pause instruction.
+- No migration was applied, no pending entitlement was collected or promoted, and no financial record was changed.
