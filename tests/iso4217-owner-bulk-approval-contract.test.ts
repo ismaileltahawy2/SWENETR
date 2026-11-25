@@ -15,7 +15,7 @@ test("bulk ISO import is owner-authenticated and pinned to the SIX List One sour
   expect(api).toContain("INSERT OR IGNORE INTO currency_definition_versions");
   expect(api).toContain("approval_status='approved'");
   expect(api).toContain("UPDATE products");
-  expect(api).toContain('id: "iso4217-" + definition.code + "-" + crypto.randomUUID()');
+  expect(api).toContain('id: "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,24)');
   expect(api).toContain("currency_code IN (SELECT value FROM json_each(?))");
   expect(api).toContain("currency_definition_registry_current");
   expect(api).toContain("currency_definition_registry_events");
@@ -35,5 +35,6 @@ test("owner center requires explicit blanket currency approval confirmation", ()
   expect(ownerPage).toContain("importAndApproveAllIso4217Currencies");
   expect(ownerPage).toContain("استيراد واعتماد العملات الرسمية كلها");
   expect(ownerPage).toContain("العملات المعتمدة:");
+  expect(ownerPage).toContain("منتجات تحتاج مراجعة العملة:");
   expect(ownerPage).not.toContain("تعريف EGP الحالي:");
 });
