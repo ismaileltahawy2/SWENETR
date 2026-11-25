@@ -66,8 +66,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
-        id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
+      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+        id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
@@ -366,7 +366,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
           canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
-          currency:order.currency,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
+          currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
           grossMinor:order.commission_basis_minor,commissionPolicyVersion:order.commission_policy_version,
           commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
           commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
@@ -394,6 +394,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const statements:unknown[]=[
           buildPendingCommissionVaultInsert({
             db,id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
+            currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
             grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
             buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
             buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
@@ -408,7 +409,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         ];
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
           statements.push(...buildPendingDestinationLedgerStatements({
-            db,vaultId,orderId:order.id,currency:order.currency,plan:destinationPlan,
+            db,vaultId,orderId:order.id,currency:order.currency,
+            currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,plan:destinationPlan,
             planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
           }));
         }
