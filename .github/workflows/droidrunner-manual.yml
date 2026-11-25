@@ -58,8 +58,7 @@ jobs:
           extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/bun-extract.XXXXXX")"
           trap 'rm -f "$archive"; rm -rf "$extract_dir"' EXIT
 
-          url="https://registry.npmjs.org/@oven/${package}/-/ ${package}-${version}.tgz"
-          url="${url// /}"
+          url="https://registry.npmjs.org/@oven/${package}/-/${package}-${version}.tgz"
           echo "Downloading Linux ARM64 Bun for the Ubuntu PRoot guest: $url"
           curl -fL --retry 3 --connect-timeout 20 "$url" -o "$archive"
 
