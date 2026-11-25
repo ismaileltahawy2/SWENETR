@@ -397,7 +397,7 @@ function DashboardPage() {
                     المنتج النافد من متجرك
                     <select value={routeOriginId} onChange={(event) => { const id = event.target.value; setRouteOriginId(id); setRouteReceiverId(""); void loadReferralCandidates(id); }} required>
                       <option value="">اختر المنتج</option>
-                      {(data.products ?? []).filter((product) => product.stock === 0 && Boolean(product.canonical_product_id) && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).map((product) => (
+                      {(data.products ?? []).filter((product) => product.currency_definition_is_current !== 0 && product.stock === 0 && Boolean(product.canonical_product_id) && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).map((product) => (
                         <option key={product.id} value={product.id}>{product.title}</option>
                       ))}
                     </select>
@@ -415,7 +415,7 @@ function DashboardPage() {
                     {busy ? "جارٍ التحقق..." : "إنشاء الإحالة"}
                   </button>
                 </form>
-                {(data.products ?? []).filter((product) => product.stock === 0 && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).length === 0 ? (
+                {(data.products ?? []).filter((product) => product.currency_definition_is_current !== 0 && product.stock === 0 && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).length === 0 ? (
                   <p className="sw-form-hint">لا يوجد حاليًا منتج نافد يستوفي شروط الإحالة. يلزم توثيق الهوية، وتسجيل سنة الصنع، وثلاث مبيعات مكتملة على الأقل.</p>
                 ) : null}
                 {routeOriginId && candidateProducts.length === 0 ? (
@@ -580,6 +580,9 @@ function DashboardPage() {
                           <small>
                             {p.category} · مخزون: {p.stock}
                           </small>
+                          {p.currency_definition_is_current === 0 ? (
+                            <small role="status">العملة أو دقتها تغيّرت؛ المنتج مخفي عن المشترين حتى مراجعة السعر وتحديث تعريف العملة</small>
+                          ) : null}
                         </div>
                         <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_unit_precision)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
