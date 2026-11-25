@@ -1498,3 +1498,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Hardened the commission destination planner to reject an unknown Association evidence state instead of falling through to the verified-present allocation branch.
 - Extended the owner-only pending Budget Surplus read model and developer ledger view to expose each entry's immutable minor-unit precision and currency-definition version. This prevents raw minor-unit values from being presented without their scale context.
 - Added regression assertions for both fail-closed guards. Tests remain authored but unexecuted; no migration was applied and no financial record was changed.
+
+- Added a source-level contract assertion that the owner-only pending Budget Surplus read model returns minor-unit amounts as exact text together with the immutable currency precision and definition-version ID, and that the developer ledger presents the scale metadata while keeping the entry explicitly uncollected. Test authored only; execution remains paused.
