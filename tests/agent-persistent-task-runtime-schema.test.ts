@@ -729,7 +729,10 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?")
       .get(fixture.prepared.effectId)).toEqual({count:0});
 
-    db.query("UPDATE agent_policy_decisions SET policy_version='policy-v1' WHERE decision_id='decision:test'").run();
+    db.query(`UPDATE agent_policy_decisions
+      SET policy_version=(SELECT policy_version FROM agent_effect_intents WHERE effect_id=?)
+      WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)`)
+      .run(fixture.prepared.effectId,fixture.prepared.effectId);
     db.query("UPDATE agent_policy_decisions SET expires_at_epoch_seconds=? WHERE decision_id='decision:test'")
       .run(Math.floor(Date.now()/1000)-1);
     const expiredPolicy=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
