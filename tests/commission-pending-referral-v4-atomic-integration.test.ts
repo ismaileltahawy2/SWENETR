@@ -87,3 +87,10 @@ test("V4 currency writer and planner cannot persist zero-value reward rows", () 
   expect(planner).toContain("shares.filter((share) => share.amount > 0n)");
   expect(planner).toContain("const rewards: ReferralV4SettlementLine[] = each > 0n ?");
 });
+
+
+test("vertical minor-unit reward mapping carries the recipient index with each weighted share", () => {
+  expect(planner).toContain("shares.filter((share) => share.amount > 0n).map((share, index) => ({");
+  expect(planner).toContain("recipientId: recipients[index].id");
+  expect(planner).toContain("depthFromRoot: recipients[index].depthFromRoot!");
+});
