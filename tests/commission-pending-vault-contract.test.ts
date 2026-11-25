@@ -130,3 +130,13 @@ test("currency precision snapshots are source-backed, owner-approved, and propag
   expect(fulfillment).toContain("currencyDefinitionVersionId");
   expect(fulfillment).toContain("لقطة دقة عملة موثقة");
 });
+
+test("owner pending Budget Surplus read model preserves raw minor units with immutable precision and definition version", () => {
+  const budgetSurplusApi = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+  expect(budgetSurplusApi).toContain("b.currency_minor_unit_precision,b.currency_definition_version_id");
+  expect(budgetSurplusApi).toContain("currency_minor_unit_precision:number;currency_definition_version_id:string");
+  expect(budgetSurplusApi).toContain("CAST(b.amount_minor AS TEXT) AS amount_minor");
+  expect(ownerPage).toContain("entry.currency_minor_unit_precision");
+  expect(ownerPage).toContain("entry.currency_definition_version_id");
+  expect(ownerPage).toContain("غير محصّل");
+});
