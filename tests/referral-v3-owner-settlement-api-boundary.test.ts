@@ -40,8 +40,14 @@ test("legacy V2 materialization refuses V3-enrolled allocations before building 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   const legacy = source.slice(start, end);
+  const vaultRead = legacy.indexOf("commission_pending_vault");
+  const vaultGuard = legacy.indexOf("commission_vault_promotion_not_implemented");
   const enrollmentRead = legacy.indexOf("commission_referral_v3_policy_enrollments");
   const v3Guard = legacy.indexOf("v3_settlement_requires_v3_endpoint");
+  expect(vaultRead).toBeGreaterThanOrEqual(0);
+  expect(vaultGuard).toBeGreaterThan(vaultRead);
+  expect(vaultGuard).toBeLessThan(enrollmentRead);
+  expect(legacy.slice(vaultRead, vaultGuard)).toContain("commission_vault_ambiguous");
   const legacyWriter = legacy.indexOf("writeReferralSettlementMaterialization(");
   expect(enrollmentRead).toBeGreaterThanOrEqual(0);
   expect(v3Guard).toBeGreaterThan(enrollmentRead);
