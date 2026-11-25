@@ -152,6 +152,18 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   const totals = await db.prepare(
     "SELECT currency,bucket_key,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
   ).all<{currency:string;bucket_key:string;entries:number}>();
+
+  // Pending V2 entitlements are intentionally reported separately from collected
+  // Budget Surplus cash. This owner-only read does not promote or post funds.
+  const pendingDestinationSurplus = await db.prepare(
+    "SELECT b.id,b.vault_id,b.order_id,b.destination_line_id,b.source_component,b.currency,CAST(b.amount_minor AS TEXT) AS amount_minor,b.reason,b.status,b.idempotency_key,b.created_at FROM commission_pending_budget_surplus_entries b ORDER BY b.created_at DESC,b.id DESC LIMIT 500"
+  ).all<{
+    id:string;vault_id:string;order_id:string;destination_line_id:string;source_component:string;
+    currency:string;amount_minor:string;reason:string;status:string;idempotency_key:string;created_at:string;
+  }>();
+  const pendingDestinationSurplusTotals = await db.prepare(
+    "SELECT currency,source_component,COUNT(*) AS entries FROM commission_pending_budget_surplus_entries GROUP BY currency,source_component ORDER BY currency,source_component"
+  ).all<{currency:string;source_component:string;entries:number}>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -203,6 +215,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     ok: true as const,
     entries: rows.results ?? [],
     totals: totals.results ?? [],
+    pendingDestinationSurplus: pendingDestinationSurplus.results ?? [],
+    pendingDestinationSurplusTotals: pendingDestinationSurplusTotals.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     correctionCases: correctionCases.results ?? [],
