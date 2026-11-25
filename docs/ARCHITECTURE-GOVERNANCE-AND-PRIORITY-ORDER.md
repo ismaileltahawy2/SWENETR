@@ -626,3 +626,10 @@ The next implementation priority is now narrowed to the immutable evidence adapt
 4. Only after parser/replay contracts are complete, append the V4 writer statements after all source-evidence statements in the same atomic batch. Keep guest orders held/excluded until a separately approved guest-absence contract exists.
 
 No tests were executed; no migration was applied; no V4 writer integration, promotion, or financial posting was performed.
+
+
+## 2026-11-26 — Route preflight evidence capture added
+
+The pending-vault fulfillment path now snapshots the complete read-only V3 horizontal route preflight for authenticated-customer orders into `fulfillmentEvidence.referralV3RoutePreflight`. This is a non-authoritative optional capture for future V4 parsing: errors yield null, do not fabricate evidence, and do not alter current order fulfillment behavior. The route preflight includes ordered hop identities and predecessor links plus the accepted-order route/event proof.
+
+Next, implement the vault-bound evidence adapter that joins this immutable preflight to the exact route-vault fulfilled-evidence row and fulfilled event inserted by the same atomic batch. Replay must independently verify the exact row identities, event transition/count, session, intent, terminal hop, and digest. Do not relabel accepted preflight as fulfilled-order evidence. Guest orders remain excluded; V4 writer remains unwired. The source-contract test was updated but not executed.
