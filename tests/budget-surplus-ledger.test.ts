@@ -68,7 +68,7 @@ test("Budget Surplus cannot consume amounts already reserved in referral or Asso
 
     // The combined vertical and horizontal referral share is 1,000; 100 is already reserved, so 900 remains.
     expect(() => insert.run(
-      "surplus-over-reserved-referral", "surplus-allocation", "referral", 401,
+      "surplus-over-reserved-referral", "surplus-allocation", "referral", 901,
       "EGP", "no_referral_attribution", "budget-surplus:over-reserved-referral",
     )).toThrow(/exceeds unallocated referral share/);
 
