@@ -104,8 +104,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         };
       }
       if (order.status === "fulfilled") {
-        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id FROM commission_pending_vault WHERE order_id=?")
-          .bind(order.id).first<{id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string}>();
+        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status FROM commission_pending_vault WHERE order_id=?")
+          .bind(order.id).first<{id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string;destination_policy_version:string|null;destination_plan_sha256:string|null;destination_plan_status:"not_snapshotted"|"snapshot_approved_pending"}>();
         if (heldVault) {
           let payloadValid=false;
           try {
@@ -127,8 +127,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
             db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
               .bind(order.id,order.id,order.id,order.id,order.id).first<{intent_count:number;evidence_count:number;session_count:number;event_count:number}>(),
-            db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_minor,c.surplus_line_count,c.surplus_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_total_minor,(SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_total_minor FROM commission_pending_destination_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
-              .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
+            db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_minor,c.surplus_line_count,c.surplus_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_total_minor,(SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_total_minor FROM commission_pending_destination_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
+              .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_line_count:number;actual_surplus_line_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
           ]);
           const routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
@@ -151,16 +151,26 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && typeof policy.plan.totalAccountedMinor==="number"
                 && !!policy.planSha256 && !!policy.evidenceSha256
                 && await digestHex(JSON.stringify(policy.plan))===policy.planSha256
-                && commit?.plan_sha256===policy.planSha256
+                && !!commit
+                && heldVault.destination_policy_version===policy.policyVersion
+                && heldVault.destination_plan_sha256===policy.planSha256
+                && heldVault.destination_plan_status==="snapshot_approved_pending"
+                && commit.plan_sha256===policy.planSha256
                 && commit.evidence_sha256===policy.evidenceSha256
                 && commit.line_count===policy.plan.lines.length
                 && commit.total_minor===policy.plan.totalAccountedMinor
+                && commit.total_minor===order.commission_total_minor
                 && commit.actual_line_count===commit.line_count
                 && commit.actual_total_minor===commit.total_minor
+                && commit.surplus_line_count===commit.actual_surplus_line_count
+                && commit.surplus_total_minor===commit.actual_surplus_line_total_minor
                 && commit.surplus_line_count===commit.actual_surplus_count
                 && commit.surplus_total_minor===commit.actual_surplus_total_minor;
             } else {
               destinationCommitValid=order.commission_destination_policy_version===null
+                && heldVault.destination_policy_version===null
+                && heldVault.destination_plan_sha256===null
+                && heldVault.destination_plan_status==="not_snapshotted"
                 && commits.length===0 && policy?.status==="not_snapshotted";
             }
           } catch { destinationCommitValid=false; }
