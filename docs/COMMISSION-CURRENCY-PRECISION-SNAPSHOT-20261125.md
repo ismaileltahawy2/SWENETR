@@ -33,7 +33,7 @@ Architecture gap identified during review of PR #169 at commit `3af77956393580fd
 
 ## Migration and rollout constraints
 
-- Legacy orders and vault records remain explicitly unversioned; never backfill them by consulting today's currency registry.
+- SWENETR is still being built and has no business orders. Every order created after launch must carry its approved currency precision/version snapshot from inception; no legacy-order compatibility path is part of the intended product behavior.
 - New commission-bearing orders must fail closed if no approved currency definition exists.
 - A new forward-only migration must add order snapshot fields, vault snapshot fields, pending-line fields, and pending-surplus fields, with immutable/no-replace guards and exact cross-table matching.
 - Order placement, idempotency reconciliation, pending-vault creation, fulfillment batching, migration fixtures, and changelog must be updated together.
@@ -42,7 +42,7 @@ Architecture gap identified during review of PR #169 at commit `3af77956393580fd
 
 ## Verification contract (authored only until the owner resumes tests)
 
-Required tests include: approved definition resolution; unknown/inactive/ambiguous definition rejection before stock decrement; immutable order precision/version; idempotent retry snapshot equality; vault/order mismatch rejection; pending destination and surplus precision equality; old-order snapshot preservation after a new currency-definition version; mixed-version reconciliation rejection; and no writes to collected-cash ledgers.
+Required tests include: approved definition resolution; unknown/inactive/ambiguous definition rejection before stock decrement; mandatory precision/version on every order; immutable order precision/version; idempotent retry snapshot equality; vault/order mismatch rejection; pending destination and surplus precision equality; mixed-version reconciliation rejection; and no writes to collected-cash ledgers.
 
 Automated tests remain paused by owner direction. No test execution is implied by this document.
 
@@ -51,8 +51,8 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Added migration `0282_currency_definition_precision_snapshots.sql` with an append-only `currency_definition_versions` registry. The migration currently seeds only EGP / numeric 818 / precision 2, with SIX provenance, in `source_verified_pending_owner_approval` state. No owner identity or approval is fabricated. Following the owner's blanket approval of all ISO 4217 currencies, this EGP-only seed and activation workflow must be generalized before the full currency set is available.
 - Added owner-only status and approval server actions plus a private owner-center control. The owner can inspect the current EGP definition state; approval requires `SWENETR_OWNER_USER_ID`, a written reason, and an explicit confirmation phrase. It appends a separate approved version and updates existing EGP product definition pointers in the same D1 batch. It does not rewrite any order.
 - New product creation requires an approved registry version. New idempotent commission orders snapshot precision and definition version before inventory decrement; the database guard rejects missing/mismatched snapshots.
-- Pending commission vault, destination lines, and pending Budget Surplus entries now carry the same precision/version pair. Fulfillment explicitly holds legacy orders whose currency precision snapshot is absent rather than inferring it from the current registry.
-- Authored migration tests for source-pending state, legacy-order preservation, pre-approval rejection, post-approval acceptance, and vault-payload equality. Updated existing destination-writer fixtures and added a static contract test.
+- Pending commission vault, destination lines, and pending Budget Surplus entries now carry the same precision/version pair. Migration 0283 makes the snapshot mandatory for every newly created order, including orders without a commission snapshot.
+- Authored migration tests for source-pending state, pre-approval rejection, post-approval acceptance, all-order snapshot enforcement, and vault-payload equality. Updated destination-writer fixtures and added a static contract test.
 - **Not verified:** no tests, lint, typecheck, build, migration execution, CI, or live D1 operation was run. These changes remain unverified source edits on the draft PR. No money movement or cash posting was enabled.
 
 
