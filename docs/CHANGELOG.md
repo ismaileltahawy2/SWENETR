@@ -1619,3 +1619,10 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Added route snapshot digest recomputation during replay and source-contract assertions for absent-route provenance and digest integrity. Tests remain unexecuted.
 
 - Tightened verified-absent horizontal evidence to reject any stray journey, intent, route, snapshot, or hop material and require accepted-order preflight provenance.
+
+
+## 2026-11-26 — V4 verified-absent route provenance alignment
+
+- Corrected the V4 evidence adapter to preserve `stockout_route_order_intents.accepted_order_preflight` as the emitted provenance for a verified-absent horizontal route. The adapter still rejects any unexpected journey, intent, route, snapshot, hop, or recipient material.
+- Added an explicit source-contract assertion that pins the emitted absent-route provenance to the same source accepted by the V3 evidence validator.
+- Tests remain unexecuted under the owner-directed pause; no migration was applied and no financial action occurred.
