@@ -1,3 +1,9 @@
+## 2026-11-25 — P0 commission payer/split mismatch identified
+
+- Static source inspection confirmed `commission-allocation.ts` and migration `0153_buyer_paid_commission_order_snapshot.sql` still enforce the superseded 50/20/20/10 split and buyer-pays-all snapshot.
+- Marked the mismatch against the 2026-11-24 owner policy as P0 / BLOCKED; no code or historical snapshot was rewritten.
+- Tests remain paused; no runtime test, payout, collection or production activation was performed.
+
 ## 2026-11-25 — Recorded 2026-11-24 owner commission policy correction
 
 - Recorded the 2.5% gross-sale commission payer split as 1.25% buyer / 1.25% seller, separate from merchant-listed price.
