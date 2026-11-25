@@ -242,3 +242,13 @@ export const approveCurrencyDefinition = createServerFn({ method: "POST" }).vali
   }
   return { ok: true as const, currencyCode: data.currencyCode, message: "تم اعتماد إصدار تعريف العملة؛ ستستخدمه المنتجات والطلبات الجديدة فقط." };
 });
+
+
+/** Public list of transaction currencies explicitly approved in the immutable registry. */
+export const listApprovedCurrencyDefinitions = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "public, max-age=60");
+  const rows = await requireDb().prepare(
+    "SELECT currency_code,iso_numeric_code,minor_unit_precision,id FROM currency_definition_versions WHERE approval_status='approved' ORDER BY currency_code ASC",
+  ).all<{ currency_code: string; iso_numeric_code: string; minor_unit_precision: number; id: string }>();
+  return { currencies: rows.results ?? [] };
+});
