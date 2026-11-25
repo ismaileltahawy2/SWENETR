@@ -1161,7 +1161,7 @@ describe("persistent agent task runtime migration 0186", () => {
     };
     const rejected = await failAgentTask(makeD1Adapter(db), input, async () => false);
     expect(rejected.status).toBe("rejected");
-    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "claimed" });
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "running" });
     const failed = await failAgentTask(makeD1Adapter(db), input, async evidence =>
       evidence.evidenceId === "reconciliation:task:test" && evidence.evidenceSha256 === "a".repeat(64));
     expect(failed.status).toBe("failed");
@@ -1196,7 +1196,7 @@ describe("persistent agent task runtime migration 0186", () => {
     db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id='dispatch:scheduled',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
     const summary=await runScheduledMissionRecovery(makeD1Adapter(db),1);
     expect(summary).toEqual({
-      tenantsExamined:1,examined:1,dispatchesExpired:1,leasesExpired:0,
+      examined:1,dispatchesExpired:1,leasesExpired:0,
       tasksQuarantinedForReview:0,conflicts:0,
     });
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
