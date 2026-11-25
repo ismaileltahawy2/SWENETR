@@ -1560,3 +1560,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Database guards bind each V4 plan to the exact fulfilled vault, V2 destination commit, source evidence digest and approved currency precision/version; commit checks independently conserve vertical and horizontal pools and match canonical plan lines to normalized rows.
 - Added a focused source-contract test file. It remains unexecuted while the owner test pause is active.
 - TAHAWY was intentionally deferred because the current pending-vault payload has no immutable TAHAWY source-pool snapshot. No migration was applied and no financial posting or settlement occurred.
+
+
+## 2026-11-25 — V4 pending currency statement builder and evidence gate
+
+- Added a deterministic V4 currency-minor D1 statement builder. It prepares plan, normalized line, separate pending-surplus mirror and commit statements; it performs no database writes and preserves independent vertical/horizontal conservation.
+- Added source-contract tests for the writer and migration. They remain unexecuted under the test pause.
+- Live integration is intentionally blocked until the pending vault stores complete canonical fulfilled-order horizontal route/event evidence and the V3 evidence contract has a safe representation for guest-customer absence. No mutable-table reconstruction is allowed.
+- No migration was applied; no cash posting, allocation, reserve release, payout or settlement was performed.
