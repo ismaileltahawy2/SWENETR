@@ -63,6 +63,10 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const db = requireDb();
+  const currencyDefinition = await db.prepare("SELECT id,minor_unit_precision FROM currency_definition_versions WHERE currency_code='EGP' AND approval_status='approved' ORDER BY effective_at DESC LIMIT 1").first<{id:string;minor_unit_precision:number}>();
+  if (!currencyDefinition || currencyDefinition.minor_unit_precision !== 2) {
+    return { ok: false as const, message: "تعريف دقة الجنيه المصري لم يحصل على اعتماد المالك بعد؛ لم يتم إنشاء المنتج." };
+  }
   const id = crypto.randomUUID();
   let canonicalProductId: string | null = null;
   if (data.brand && data.model) {
@@ -72,8 +76,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     canonicalProductId = identity?.id ?? null;
   }
   const statements = [
-    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)")
-      .bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId),
+    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?,?,?)")
+      .bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision),data.stock,canonicalProductId,currencyDefinition.minor_unit_precision,currencyDefinition.id),
   ];
   if (data.stock > 0) {
     statements.push(
@@ -81,7 +85,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
         .bind(crypto.randomUUID(),user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
     );
   }
-  await db.batch(statements);
+  const results = await db.batch(statements);
+  if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر حفظ المنتج مع تعريف العملة المعتمد؛ لم يتم تأكيد الإنشاء." };
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
 });
 
@@ -139,4 +144,36 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   return { ok: true as const, status: data.status, message: data.status === "verified"
     ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
     : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+});
+
+
+/** Owner-only, append-only activation of a source-verified currency definition. */
+export const approveCurrencyDefinition = createServerFn({ method: "POST" }).validator(z.object({
+  currencyCode: z.string().regex(/^[A-Z]{3}$/),
+  sourceDefinitionId: z.string().trim().min(1).max(160),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !ownerId || actor.id !== ownerId) {
+    return { ok: false as const, message: "اعتماد تعريفات العملة متاح لمالك المشروع فقط." };
+  }
+  const result = await requireDb().prepare(`
+    INSERT INTO currency_definition_versions (
+      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+      source_uri,source_release,source_evidence_reference,approval_status,
+      effective_at,approved_by,approved_at
+    )
+    SELECT currency_code || '-owner-approved-' || lower(hex(randomblob(8))),
+      currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+      source_uri,source_release,source_evidence_reference,'approved',
+      datetime('now'),?,datetime('now')
+    FROM currency_definition_versions
+    WHERE id=? AND currency_code=? AND approval_status='source_verified_pending_owner_approval'
+      AND NOT EXISTS (SELECT 1 FROM currency_definition_versions a
+        WHERE a.currency_code=? AND a.approval_status='approved')
+  `).bind(actor.id,data.sourceDefinitionId,data.currencyCode,data.currencyCode).run();
+  if (!result.meta.changes) {
+    return { ok: false as const, message: "لم يُعتمد التعريف: قد يكون المصدر غير موثق أو سبق اعتماد تعريف نشط للعملة." };
+  }
+  return { ok: true as const, currencyCode: data.currencyCode, message: "تم اعتماد إصدار تعريف العملة؛ ستستخدمه المنتجات والطلبات الجديدة فقط." };
 });
