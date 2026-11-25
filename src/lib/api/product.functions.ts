@@ -460,10 +460,10 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   return {
     ok: true as const,
     publicationDate: root[1],
-    importedOrApproved: definitions.size,
-    currentReleaseChanges: verified?.count ?? 0,
+    sourceCurrencyCount: definitions.size,
+    currentReleaseEventCount: verified?.count ?? 0,
     withdrawnCurrencies: withdrawnRows?.count ?? 0,
-    totalApprovedCurrencies: finalRows?.count ?? 0,
+    totalActiveCurrencies: finalRows?.count ?? 0,
     sourceSha256: sourceHash,
     message: "تم التحقق من مصدر SIX وتسجيل الاعتماد الموثق للعملات المؤهلة. لم يتم تفعيل أسعار صرف أو أي حركة مالية.",
   };
