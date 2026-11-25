@@ -12,6 +12,7 @@ import { buildPendingDestinationLedgerStatements } from "../src/lib/commerce/com
 
 const migration = readFileSync(join(import.meta.dir, "../migrations/0280_commission_destination_policy_snapshot.sql"), "utf8");
 const ledgerMigration = readFileSync(join(import.meta.dir, "../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql"), "utf8");
+const currencySnapshotMigration = readFileSync(join(import.meta.dir, "../migrations/0282_currency_definition_precision_snapshots.sql"), "utf8");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function setup() {
@@ -99,6 +100,19 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
     .run(vaultId,orderId,1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
   return { planSha256, evidenceSha256 };
 }
+
+
+test("migration 0282 binds pending destination currency precision to both the immutable order and vault snapshots", () => {
+  const trigger = currencySnapshotMigration.split("CREATE TRIGGER trg_pending_destination_currency_precision_insert_guard")[1]?.split("CREATE TRIGGER")[0] ?? "";
+  expect(trigger).toContain("JOIN commission_pending_vault v ON v.id=NEW.vault_id");
+  expect(trigger).toContain("o.currency_minor_unit_precision=NEW.currency_minor_unit_precision");
+  expect(trigger).toContain("o.currency_definition_version_id=NEW.currency_definition_version_id");
+  expect(trigger).toContain("v.currency_minor_unit_precision=NEW.currency_minor_unit_precision");
+  expect(trigger).toContain("v.currency_definition_version_id=NEW.currency_definition_version_id");
+  const surplusTrigger = currencySnapshotMigration.split("CREATE TRIGGER trg_pending_surplus_currency_precision_insert_guard")[1]?.split("CREATE TRIGGER")[0] ?? "";
+  expect(surplusTrigger).toContain("l.currency_minor_unit_precision=NEW.currency_minor_unit_precision");
+  expect(surplusTrigger).toContain("l.currency_definition_version_id=NEW.currency_definition_version_id");
+});
 
 test("pending destination writer rejects line totals that do not independently conserve the commission", () => {
   const plan = makePlan();
