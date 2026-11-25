@@ -844,6 +844,25 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
+          <h2>استحقاقات فائض العمولة المعلّقة — مستقلة عن النقد المحصّل</h2>
+          <p>هذه قيود تصنيف معلّقة مرتبطة بخطط العمولة الجديدة. ليست أموالًا محصّلة أو قابلة للصرف، ولا تُضاف إلى دفتر النقد المنشور. تُعرض هنا للمالك فقط للمراجعة والتتبع.</p>
+          {result.pendingDestinationSurplus.length === 0 ? <p>لا توجد استحقاقات فائض معلّقة مسجلة.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>التاريخ</th><th>المكوّن المصدر</th><th>المبلغ</th><th>السبب</th><th>الحالة</th><th>الطلب</th><th>القيد المصدر</th></tr></thead>
+                <tbody>
+                  {result.pendingDestinationSurplus.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td><td>{entry.source_component}</td>
+                      <td><code>{entry.amount_minor} {entry.currency} (وحدة صغرى)</code></td>
+                      <td>{entry.reason}</td><td>{entry.status} — غير محصّل</td>
+                      <td><code>{entry.order_id}</code></td><td><code>{entry.destination_line_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           <h2>سجل القيود النقدية التفصيلي — أحدث 500 قيد</h2>
           {result.entries.length === 0 ? <p>لا توجد قيود ضمن آخر 500 سجل.</p> : (
             <div className="sw-table-wrap">
