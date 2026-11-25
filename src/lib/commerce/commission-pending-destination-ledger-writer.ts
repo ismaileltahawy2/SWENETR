@@ -32,6 +32,9 @@ function validateDestinationLine(line: CommissionDestinationLine): void {
     }
     return;
   }
+  if (line.destination === "budget_surplus") {
+    throw new TypeError("Budget Surplus destination requires the budget_surplus disposition");
+  }
   if (line.disposition === "reward") {
     if (!hasRecipient || line.reason !== "eligible_beneficiary") {
       throw new TypeError("reward destination line requires an eligible recipient");
