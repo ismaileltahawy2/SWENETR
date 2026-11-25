@@ -309,3 +309,42 @@ test("migration 0281 keeps pending Budget Surplus append-only and separate from 
     db.close();
   }
 });
+
+test("migration 0281 rejects pending-surplus rows that do not exactly reconcile to their destination line", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("reconcile-surplus-order","seller","customer","reconcile-surplus-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = makeSurplusPlan();
+    const { planSha256, evidenceSha256 } = insertApprovedVault(db,"reconcile-surplus-order","reconcile-surplus-vault",plan);
+    const statements = buildPendingDestinationLedgerStatements({
+      db: {
+        prepare(sql: string) {
+          return { bind(...values: unknown[]) { return { run: () => db.query(sql).run(...values) }; } };
+        },
+      },
+      vaultId: "reconcile-surplus-vault", orderId: "reconcile-surplus-order", currency: "EGP",
+      plan, planSha256, evidenceSha256,
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
+
+    const source = db.query("SELECT * FROM commission_pending_budget_surplus_entries ORDER BY id LIMIT 1")
+      .get() as Record<string, unknown>;
+    expect(source).toBeTruthy();
+    expect(() => db.query(`INSERT INTO commission_pending_budget_surplus_entries
+      (id,vault_id,order_id,destination_line_id,source_component,currency,amount_minor,reason,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(
+        "forged-surplus-entry","reconcile-surplus-vault","reconcile-surplus-order",
+        source.destination_line_id,"association","EGP",Number(source.amount_minor)+1,
+        source.reason,"forged-surplus-idempotency",
+      )).toThrow(/exactly match a surplus destination line/);
+
+    const lineId = String(source.destination_line_id);
+    expect(() => db.query("UPDATE commission_pending_destination_lines SET amount_minor=amount_minor+1 WHERE id=?").run(lineId))
+      .toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM commission_pending_destination_lines WHERE id=?").run(lineId))
+      .toThrow(/append-only/);
+  } finally {
+    db.close();
+  }
+});
