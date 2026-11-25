@@ -12,7 +12,7 @@ const NON_TRANSACTION_CODES = new Set([
 ]);
 
 function tag(block, name) {
-  const match = block.match(new RegExp("<" + name + "(?: +[^>]*)?>([^<]*)</" + name + ">"));
+  const match = block.match(new RegExp("<" + name + "(?:\\s+[^>]*)?>([^<]*)</" + name + ">"));
   return match?.[1]?.trim() ?? null;
 }
 
