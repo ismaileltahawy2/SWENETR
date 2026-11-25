@@ -2,6 +2,10 @@ name: DroidRunner manual verification
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/droidrunner-manual.yml'
 
 permissions:
   contents: read
