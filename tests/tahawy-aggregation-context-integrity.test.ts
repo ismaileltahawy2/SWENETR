@@ -175,13 +175,16 @@ afterEach(() => db.close());
 describe("TAHAWY aggregation source precision integrity", () => {
   test("rejects claiming another account's existing referral entitlement", () => {
     insertUser("other-user");
-    insertClaim("owned-source-claim");
+    seedReferralEntitlement(claim({
+      id: "unclaimed-owned-source",
+      source_entitlement_id: "source-entitlement-unclaimed-owner-check",
+    }));
 
     expect(() => insertClaim("wrong-owner-source-claim", {
       account_user_id: "other-user",
-      source_entitlement_id: "source-entitlement-precision",
+      source_entitlement_id: "source-entitlement-unclaimed-owner-check",
       idempotency_key: "aggregate:wrong-owner-source-claim",
-    })).toThrow(/TAHAWY aggregation book entries cannot be replaced/);
+    })).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
