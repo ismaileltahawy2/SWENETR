@@ -1,6 +1,7 @@
 import {
-  resolveReferralMechanismPoolsV3Minor,
-  resolveReferralMechanismPoolsV3Tahawy,
+  resolveIndependentReferralMechanismPoolsMinor,
+  resolveIndependentReferralMechanismPoolsTahawy,
+  REFERRAL_MECHANISM_POOL_RULE_V2,
   resolveReferralSubpathMinorShares,
   resolveReferralSubpathTahawyShares,
   type ReferralSubpathEvidenceState,
@@ -260,11 +261,7 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   assertCrossPrincipalExclusion(input);
-  const pools = resolveReferralMechanismPoolsV3Minor(input.verticalPoolMinor, input.horizontalPoolMinor, {
-    verticalMerchant: input.orderEvidence.verticalMerchant.state,
-    verticalCustomer: input.orderEvidence.verticalCustomer.state,
-    horizontalMerchant: input.orderEvidence.horizontalMerchant.state,
-  });
+  const pools = resolveIndependentReferralMechanismPoolsMinor(input.verticalPoolMinor, input.horizontalPoolMinor);
   const lines = [
     ...planVerticalMinor(pools.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
     ...planHorizontalMerchantMinor(pools.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
@@ -277,7 +274,8 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
     treeWeightingRuleVersion: input.treeWeightingRuleVersion,
     orderId: snapshot.orderId,
     snapshotCanonicalMaterial: snapshot.snapshotCanonicalMaterial,
-    poolTransfers: pools.transfer ? [pools.transfer] : [],
+    poolAllocationRuleVersion: REFERRAL_MECHANISM_POOL_RULE_V2,
+    poolTransfers: [],
     lines,
     totalInputMinor,
     totalAccountedMinor,
@@ -304,11 +302,7 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   assertCrossPrincipalExclusion(input);
-  const pools = resolveReferralMechanismPoolsV3Tahawy(input.verticalPoolTahawy, input.horizontalPoolTahawy, {
-    verticalMerchant: input.orderEvidence.verticalMerchant.state,
-    verticalCustomer: input.orderEvidence.verticalCustomer.state,
-    horizontalMerchant: input.orderEvidence.horizontalMerchant.state,
-  });
+  const pools = resolveIndependentReferralMechanismPoolsTahawy(input.verticalPoolTahawy, input.horizontalPoolTahawy);
   const vertical = resolveReferralSubpathTahawyShares(
     pools.verticalPoolTahawy, input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalCustomer.state,
   );
@@ -338,7 +332,8 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     treeWeightingRuleVersion: input.treeWeightingRuleVersion,
     orderId: snapshot.orderId,
     snapshotCanonicalMaterial: snapshot.snapshotCanonicalMaterial,
-    poolTransfers: pools.transfer ? [pools.transfer] : [],
+    poolAllocationRuleVersion: REFERRAL_MECHANISM_POOL_RULE_V2,
+    poolTransfers: [],
     lines,
     totalInputTahawy: totalInput.toString(),
     totalAccountedTahawy: totalAccounted.toString(),
