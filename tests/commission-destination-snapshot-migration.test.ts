@@ -26,7 +26,7 @@ function setup() {
       status TEXT NOT NULL DEFAULT 'accepted',
       currency TEXT NOT NULL DEFAULT 'EGP'
     );
-    CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
+    CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL, note TEXT, actor_user_id TEXT);
     CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY);
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
@@ -272,6 +272,20 @@ test("migration 0280 rejects beneficiaries absent from the immutable evidence en
     ) VALUES (?,?,?,?,?,?,?)`).run(
       "evidence-vault","evidence-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
     )).toThrow(/complete conserved V2 destination plan/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("migration 0281 rejects a held event unless its exact fulfilled vault guard already exists", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,status,commission_destination_policy_version) VALUES (?,?,?,?,1,'fulfilled',?)")
+      .run("event-without-vault","seller","customer","event-without-vault-key",COMMISSION_DESTINATION_POLICY_V2);
+    expect(() => db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("forged-held-event","event-without-vault","commission_vault_held","vault:missing:".concat("e".repeat(64)),"seller"))
+      .toThrow(/exact fulfilled vault guard/);
   } finally {
     db.close();
   }
