@@ -624,6 +624,15 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     return { ok:false as const, message:"إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  const pendingVaults = await db.prepare(
+    "SELECT id,state FROM commission_pending_vault WHERE order_id=? LIMIT 2",
+  ).bind(data.orderId).all<{id:string;state:string}>();
+  if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+    return { ok:false as const, reason:"commission_vault_ambiguous" as const };
+  }
+  if (pendingVaults.results.length === 1) {
+    return { ok:false as const, reason:"commission_vault_promotion_not_implemented" as const };
+  }
   const v3Enrollments = await db.prepare(
     "SELECT id FROM commission_referral_v3_policy_enrollments WHERE order_id=? LIMIT 2",
   ).bind(data.orderId).all<{id:string}>();
