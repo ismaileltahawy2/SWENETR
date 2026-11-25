@@ -1521,3 +1521,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Added a final database commit guard requiring the pending vault currency, precision, and definition version to match the immutable order snapshot, and requiring every normalized destination line and pending Budget Surplus mirror to preserve that same scale/version.
 - Extended the migration contract test to cover the final commit guard as well as the individual line and surplus mirror guards. Tests remain authored only and unexecuted; no migration was applied and no financial records were changed.
+
+## 2026-11-25 — Pending vault settlement isolation
+
+- The legacy owner referral-entitlement materialization endpoint now explicitly rejects any order already held in `commission_pending_vault`, before it evaluates legacy V2 or V3 enrollment. This prevents a pending V2 destination plan from being mistaken for an eligible legacy allocation/settlement source.
+- Added a source-contract regression requiring the vault guard to execute before the legacy enrollment/materialization path. No promotion worker or financial posting was introduced; tests remain unexecuted.
