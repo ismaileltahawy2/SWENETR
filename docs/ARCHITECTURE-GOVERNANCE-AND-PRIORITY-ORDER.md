@@ -576,3 +576,10 @@ Migration 0281's normalized pending destination schema represents the V2 destina
 ### Explicit non-actions
 
 No tests were run; no migration was applied; no D1 state, currency registry, historical order, wallet, reserve, or financial ledger was changed; no collection, payout, settlement, reserve release, merge, or deployment occurred. The owner instruction to pause manual/automated test execution remains in force; hosted CI status is reported as observed, not manually triggered.
+
+
+## 2026-11-25 — V4 pending persistence contract specified
+
+The first sequential design step from the exact-head checkpoint is complete. See `docs/REFERRAL-V4-PENDING-PERSISTENCE-DESIGN-20261125.md` for the immutable envelope, V4 line/mirror/commit schema, source-V2 binding, currency-versus-TAHAWY unit separation, atomic write/replay contract, and fail-closed accounting invariants.
+
+**Next implementation step:** add the V4 append-only schema and database commit guards, then the pure statement builder and focused source/migration contracts. Do not wire a promotion endpoint. The V4 records remain unfunded and the commission vault remains in `policy_review`. The schema must preserve V4's null-subpath unverified vertical hold rather than coercing it into a V2 destination row.
