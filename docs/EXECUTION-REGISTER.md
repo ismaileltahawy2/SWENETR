@@ -8029,3 +8029,12 @@ This is a coupled migration/API/checkout/fulfillment change. A helper-only edit 
 - The branch workflow still had a push trigger during the first policy implementation commits, so GitHub automatically launched six push-triggered runs (latest IDs: 45630749739, 45630777667, 45630804358, 45630871731, 45630948528, 45631016538); all returned failure. These were unintended automatic runs, not owner-authorized comprehensive verification. Their failure causes are not being treated as validated defects in this policy change.
 - Updated `.github/workflows/verify.yml` to retain only `workflow_dispatch`; push and pull-request triggers are removed. No new runs appeared after the change. Manual execution remains disabled in practice until the owner explicitly asks to run verification.
 - Current branch head: `6d2f29ba55fda5f0891f10bfb4eee8713a757383`. Source changes and migration 0270 are committed but **not tested, not applied to a database, and not deployed**.
+
+
+## 2026-11-25 — Independent referral pool enforcement
+
+- Added `referral-mechanism-pools-v2-independent` as the active mechanism-pool rule. Vertical registration referrals and horizontal merchant transaction referrals now remain separate source pools; an absent beneficiary set is accounted within its own pool, and unverified evidence remains held within its own pool.
+- Updated the V3 minor-unit and TAHAWY settlement planners to use the independent resolver and emit no cross-mechanism transfers.
+- Updated both settlement payload paths and writer validation to require the new pool-policy version and reject any transfer rows.
+- Added forward migration `0271_independent_referral_mechanism_pools.sql` to enforce the independent-pool version and zero transfers for new normal and TAHAWY-only V3 settlement inserts. Existing rows and historical policy snapshots are untouched.
+- **Status: source and migration changes committed; NOT TESTED; NOT APPLIED to a database; NOT DEPLOYED.** Automated tests remain paused. No financial activation or balance movement occurred.
