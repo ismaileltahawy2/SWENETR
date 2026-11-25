@@ -126,3 +126,11 @@ Automated tests remain paused by owner direction. No test execution is implied b
 - Added a source-level contract test proving the order API resolves an approved product currency definition and verifies precision/version before the first stock decrement statement.
 - The database trigger in migration 0283 remains the independent enforcement layer for every order writer.
 - Tests were authored only; none were executed.
+
+
+## 2026-11-25 implementation follow-up — no inferred EGP precision
+
+- Removed the formatter's implicit EGP two-decimal fallback. Product and order displays now require the saved precision snapshot; a missing precision is shown as unverified rather than silently interpreted.
+- Removed the merchant order-summary fallback that previously assumed EGP precision for an order without a precision snapshot.
+- The two merchant planning-scenario calculations retain an explicit EGP/2-decimal assumption in their own call sites; this is a local scenario model, not a product/order/commission record.
+- Added authored regression assertions for the no-inference boundary. Tests remain unexecuted.
