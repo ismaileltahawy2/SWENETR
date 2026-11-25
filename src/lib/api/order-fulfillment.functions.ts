@@ -256,7 +256,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           try {
             const commits = (await db.prepare(`SELECT p.source_destination_commit_id,p.currency,p.currency_minor_unit_precision,
               p.currency_definition_version_id,p.vertical_pool_minor,p.horizontal_pool_minor,p.total_input_minor,
-              p.total_accounted_minor,p.evidence_json,p.evidence_sha256,p.plan_json,p.plan_sha256,p.line_count,
+              p.total_accounted_minor,p.evidence_json,p.evidence_sha256,p.source_fulfillment_evidence_sha256,p.plan_json,p.plan_sha256,p.line_count,
               c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
               c.line_count AS committed_line_count,c.total_input_minor AS committed_total_input_minor,
               c.vertical_pool_minor AS committed_vertical_pool_minor,c.horizontal_pool_minor AS committed_horizontal_pool_minor,
@@ -281,19 +281,28 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
               }>();
             const v4Rows=commits.results ?? [];
-            const payload=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{referralV4OrderEvidence?:unknown}};
+            const payload=JSON.parse(heldVault.payload_json) as {
+              fulfillmentEvidence?:{referralV4OrderEvidence?:unknown};
+              destinationPolicy?:{plan?:{lines?:Array<{sourceComponent:string;amountMinor:number}>}};
+            };
             if(order.commission_destination_policy_version===COMMISSION_DESTINATION_POLICY_V2){
               const row=v4Rows.length===1?v4Rows[0]:null;
               if(row && payload.fulfillmentEvidence?.referralV4OrderEvidence){
                 const verified=validateReferralV3OrderEvidence(payload.fulfillmentEvidence.referralV4OrderEvidence as never);
                 const evidenceSha=await digestReferralV3OrderEvidenceSnapshot(verified);
-                const plan=JSON.parse(row.plan_json) as {snapshotCanonicalMaterial?:string;totalInputMinor?:number;totalAccountedMinor?:number;verticalPoolMinor?:number;horizontalPoolMinor?:number;lines?:unknown[]};
+                const sourceLines=payload.destinationPolicy?.plan?.lines ?? [];
+                const sourceVertical=sourceLines.filter((line)=>line.sourceComponent==="vertical").reduce((sum,line)=>sum+line.amountMinor,0);
+                const sourceHorizontal=sourceLines.filter((line)=>line.sourceComponent==="horizontal").reduce((sum,line)=>sum+line.amountMinor,0);
+                const sourceCommit=destinationCommit.results?.length===1?destinationCommit.results[0]:null;
+                const plan=JSON.parse(row.plan_json) as {snapshotCanonicalMaterial?:string;totalInputMinor?:number;totalAccountedMinor?:number;lines?:unknown[]};
                 referralV4CommitValid= row.source_destination_commit_id===heldVault.id+":destination-plan-commit"
                   && row.currency===order.currency
                   && row.currency_minor_unit_precision===order.currency_minor_unit_precision
                   && row.currency_definition_version_id===order.currency_definition_version_id
                   && row.evidence_json===verified.snapshotCanonicalMaterial
                   && row.evidence_sha256===evidenceSha
+                  && !!sourceCommit && row.source_fulfillment_evidence_sha256===sourceCommit.evidence_sha256
+                  && row.vertical_pool_minor===sourceVertical && row.horizontal_pool_minor===sourceHorizontal
                   && await digestHex(row.plan_json)===row.plan_sha256
                   && plan.snapshotCanonicalMaterial===row.evidence_json
                   && plan.totalInputMinor===row.total_input_minor
