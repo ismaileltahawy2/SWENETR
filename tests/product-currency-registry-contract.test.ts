@@ -7,7 +7,8 @@ const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.ts
 
 test("product creation resolves selected currency precision from the approved server registry", () => {
   expect(source).toContain("currency: z.string().regex(/^[A-Z]{3}$/).default(\"EGP\")");
-  expect(source).toContain("WHERE currency_code=? AND approval_status='approved'");
+  expect(source).toContain("FROM currency_definition_registry_current c JOIN currency_definition_versions d");
+  expect(source).toContain("c.registry_status='active' AND d.approval_status='approved'");
   expect(source).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
   expect(source).toContain("currency_minor_unit_precision,currency_definition_version_id");
   expect(source).not.toContain("majorToMinorUnits(data.price, 2)");
@@ -15,7 +16,7 @@ test("product creation resolves selected currency precision from the approved se
 
 test("merchant product entry offers only currencies returned by the approved registry", () => {
   expect(source).toContain("export const listApprovedCurrencyDefinitions");
-  expect(source).toContain("WHERE approval_status='approved'");
+  expect(source).toContain("WHERE c.registry_status='active' AND d.approval_status='approved'");
   expect(dashboard).toContain("listApprovedCurrencyDefinitions()");
   expect(dashboard).toContain("currency: selectedCurrency");
   expect(dashboard).toContain("name=\"currency\"");
@@ -50,4 +51,20 @@ test("storefront and merchant price helpers require an explicit currency code", 
   expect(dashboard).toContain("function money(minor: number, currency: string,");
   expect(storefront).not.toContain('currency = "EGP"');
   expect(dashboard).not.toContain('currency = "EGP"');
+});
+
+
+test("currency registry lifecycle never reinterprets stale product or order snapshots", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/product.functions.ts"), "utf8");
+  const order = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
+  expect(api).toContain("currency_definition_registry_current");
+  expect(api).toContain("currency_definition_registry_events");
+  expect(api).toContain("registry_status='withdrawn'");
+  expect(api).toContain("d.minor_unit_precision=products.currency_minor_unit_precision");
+  expect(api).toContain("staleProductCount");
+  expect(order).toContain("c.definition_version_id=p.currency_definition_version_id");
+  const migration = readFileSync(join(import.meta.dir, "../migrations/0284_currency_registry_current_version_and_lifecycle.sql"), "utf8");
+  expect(migration).toContain("DROP INDEX IF EXISTS idx_currency_definition_one_approved");
+  expect(migration).toContain("currency registry pointer changes require matching immutable lifecycle evidence");
+  expect(migration).toContain("currency registry pointers must be withdrawn, not deleted");
 });
