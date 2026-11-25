@@ -1526,3 +1526,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - The legacy owner referral-entitlement materialization endpoint now explicitly rejects any order already held in `commission_pending_vault`, before it evaluates legacy V2 or V3 enrollment. This prevents a pending V2 destination plan from being mistaken for an eligible legacy allocation/settlement source.
 - Added a source-contract regression requiring the vault guard to execute before the legacy enrollment/materialization path. No promotion worker or financial posting was introduced; tests remain unexecuted.
+
+## 2026-11-25 — V3 settlement isolation for pending vaults
+
+- Applied the same explicit pending-vault exclusion to the owner V3 settlement preparation endpoint. Both V2 legacy materialization and V3 preparation now reject a pending-vault order before attempting allocation/enrollment reads; neither endpoint can be used as a substitute promotion path.
+- Added a source-contract test for V3 guard ordering. No promotion endpoint, reserve release, payout, or live-currency movement was added. Tests remain unexecuted under the active pause instruction.
