@@ -49,7 +49,7 @@ Automated tests remain paused by owner direction. No test execution is implied b
 ## 2026-11-25 implementation checkpoint
 
 - Added migration `0282_currency_definition_precision_snapshots.sql` with an append-only `currency_definition_versions` registry. The only seeded code is EGP / numeric 818 / precision 2, with SIX provenance. Its initial state is `source_verified_pending_owner_approval`; no owner identity or approval is fabricated.
-- Added an owner-only server action that appends a separate approved version after checking `SWENETR_OWNER_USER_ID`. It updates existing EGP product definition pointers in the same D1 batch; it does not rewrite any order.
+- Added an owner-only server action and private owner-center control. Approval requires `SWENETR_OWNER_USER_ID`, a written reason, and an explicit confirmation phrase; it appends a separate approved version and updates existing EGP product definition pointers in the same D1 batch. It does not rewrite any order.
 - New product creation requires an approved registry version. New idempotent commission orders snapshot precision and definition version before inventory decrement; the database guard rejects missing/mismatched snapshots.
 - Pending commission vault, destination lines, and pending Budget Surplus entries now carry the same precision/version pair. Fulfillment explicitly holds legacy orders whose currency precision snapshot is absent rather than inferring it from the current registry.
 - Authored migration tests for source-pending state, legacy-order preservation, pre-approval rejection, post-approval acceptance, and vault-payload equality. Updated existing destination-writer fixtures and added a static contract test.
