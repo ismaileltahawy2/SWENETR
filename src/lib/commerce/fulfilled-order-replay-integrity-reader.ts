@@ -39,6 +39,7 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
             AND a.currency=o.currency
             AND a.gross_minor=o.commission_basis_minor
             AND a.commission_minor=?
+            AND a.rounding_surplus_minor=o.commission_rounding_surplus_minor
             AND a.project_share_minor=?
             AND a.referral_tree_share_minor=?
             AND a.transaction_referral_share_minor=?
