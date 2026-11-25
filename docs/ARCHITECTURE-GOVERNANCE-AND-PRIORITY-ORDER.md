@@ -597,3 +597,10 @@ TAHAWY persistence is deliberately not included: the current pending-vault snaps
 Added `commission-pending-referral-v4-writer.ts`, a pure deterministic statement builder for the V4 currency-minor pending plan, normalized lines, separate pending Budget Surplus mirrors and commit marker. It performs no reads or writes. Added source-contract coverage for the migration and statement builder; tests remain paused and unexecuted.
 
 Do not wire the builder into fulfillment yet. The current vault payload does not preserve the complete canonical V3 horizontal fulfilled-order route/event evidence, and guest orders do not fit the current V3 customer evidence type. The next required step is to extend the immutable fulfillment evidence envelope and define safe guest-customer absence semantics, then implement a strict payload parser/replay verifier. Reconstructing missing facts from mutable route tables is prohibited.
+
+
+## 2026-11-25 — V4 database evidence constraints tightened
+
+The 0285 V4 line insert guard now checks reward recipients against the canonical V3 evidence arrays stored with the plan, including the exact root-to-leaf depth index. It also checks that held lines correspond to unverified evidence, verified-absence surplus lines correspond to authoritative absence for that mechanism, and fractional-remainder lines correspond to verified-present participant paths. The guest-customer principal exclusion uses explicit NULL-safe logic.
+
+The migration source-contract test now asserts these evidence-bound constraints. This is source review only; tests remain unexecuted and the migration remains unapplied.
