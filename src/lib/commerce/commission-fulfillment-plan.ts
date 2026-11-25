@@ -25,9 +25,14 @@ export function buildCommissionFulfillmentPlan(
   grossBasisMinor: number,
   policyVersion: ReferralDistributionPolicyVersion,
   channelAvailability: ReferralChannelAvailability,
+  roundingSurplusMinorOverride?: number,
 ) {
   const commissionMinor = calculateCommissionMinor(grossBasisMinor);
-  const roundingSurplusMinor = commissionMinor % 2;
+  const roundingSurplusMinor = roundingSurplusMinorOverride ?? commissionMinor % 2;
+  if (!Number.isSafeInteger(roundingSurplusMinor) || ![0, 1].includes(roundingSurplusMinor)
+    || roundingSurplusMinor > commissionMinor) {
+    throw new RangeError("rounding surplus must be zero or one minor unit within the commission total");
+  }
   const distributableCommissionMinor = commissionMinor - roundingSurplusMinor;
   const baseAllocation = calculateFixedCommissionComponents(distributableCommissionMinor);
   const allocation = {
