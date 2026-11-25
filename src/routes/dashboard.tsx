@@ -373,6 +373,14 @@ function DashboardPage() {
                   <small>لم يتم ربط قنوات خارجية بعد</small>
                 </article>
               </div>
+              <section className="sw-dashboard-panel" aria-label="توزيع العمولة">
+                <p className="sw-overline">COMMISSION POLICY</p>
+                <h2>توزيع العمولة داخليًا</h2>
+                <p className="sw-scenario-note">
+                  من إجمالي العمولة المعتمدة: 20% لشجرة إحالات التسجيل، و20% لإحالة البيع،
+                  و10% لجمعية التجار. هذه حصص داخلية من العمولة وليست مبالغ تُضاف إلى سعر التاجر.
+                </p>
+              </section>
               <section className="sw-dashboard-panel" id="stockout-referrals">
                 <p className="sw-overline">TRUSTED TRADE ROUTING</p>
                 <h2>توجيه المنتج عند نفاد المخزون</h2>
