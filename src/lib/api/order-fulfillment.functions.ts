@@ -282,13 +282,46 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               }>();
             const v4Rows=commits.results ?? [];
             const payload=JSON.parse(heldVault.payload_json) as {
-              fulfillmentEvidence?:{referralV4OrderEvidence?:unknown};
+              fulfillmentEvidence?:{
+                referralV4OrderEvidence?:unknown;
+                verticalAncestryEvidence?:{merchant?:unknown;customer?:unknown};
+                channelAvailability?:{
+                  horizontalReferralEligibilitySnapshotSha256?:string|null;
+                  horizontalReferralEligibilityDecisions?:Array<Record<string,unknown>>;
+                };
+                referralV3RoutePreflight?:unknown;
+                routeFulfilledEvidenceId?:string|null;routeFulfilledEventId?:string|null;
+              };
               destinationPolicy?:{plan?:{lines?:Array<{sourceComponent:string;amountMinor:number}>}};
             };
             if(order.commission_destination_policy_version===COMMISSION_DESTINATION_POLICY_V2){
               const row=v4Rows.length===1?v4Rows[0]:null;
-              if(row && payload.fulfillmentEvidence?.referralV4OrderEvidence){
-                const verified=validateReferralV3OrderEvidence(payload.fulfillmentEvidence.referralV4OrderEvidence as never);
+              if(row && payload.fulfillmentEvidence?.referralV4OrderEvidence
+                && payload.fulfillmentEvidence.verticalAncestryEvidence?.merchant
+                && payload.fulfillmentEvidence.channelAvailability
+                && payload.fulfillmentEvidence.referralV3RoutePreflight){
+                const fulfillment=payload.fulfillmentEvidence;
+                const availability=fulfillment.channelAvailability;
+                const rebuiltEvidence=await buildPendingReferralV4FulfillmentEvidence({
+                  orderId:order.id,
+                  merchantId:user.id,
+                  customerId:order.customer_user_id,
+                  merchantPath:fulfillment.verticalAncestryEvidence.merchant as never,
+                  customerPath:order.customer_user_id
+                    ? fulfillment.verticalAncestryEvidence.customer as never
+                    : null,
+                  routePreflight:fulfillment.referralV3RoutePreflight as never,
+                  eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
+                  eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
+                    ...decision,
+                    id:"horizontal-referral-eligibility-preflight:"+order.id+":"+String(decision.routeHopId ?? ""),
+                  })) as never,
+                  fulfilledEvidenceId:fulfillment.routeFulfilledEvidenceId ?? null,
+                  fulfilledEventId:fulfillment.routeFulfilledEventId ?? null,
+                });
+                if(JSON.stringify(rebuiltEvidence.orderEvidence)!==JSON.stringify(fulfillment.referralV4OrderEvidence))
+                  throw new Error("V4 canonical evidence does not match the immutable source envelope");
+                const verified=validateReferralV3OrderEvidence(fulfillment.referralV4OrderEvidence as never);
                 const evidenceSha=await digestReferralV3OrderEvidenceSnapshot(verified);
                 const sourceLines=payload.destinationPolicy?.plan?.lines ?? [];
                 const sourceVertical=sourceLines.filter((line)=>line.sourceComponent==="vertical").reduce((sum,line)=>sum+line.amountMinor,0);
