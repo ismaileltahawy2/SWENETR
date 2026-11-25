@@ -158,7 +158,7 @@ OR (NEW.commission_snapshot_required=1 AND (
    AND NEW.seller_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
    AND NEW.buyer_commission_minor+NEW.seller_commission_minor=NEW.commission_total_minor
    AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.buyer_commission_minor
-   AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor)))
+   AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor))))
 BEGIN SELECT RAISE(ABORT,'new orders require complete immutable commission snapshot'); END;
 
 DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot;
