@@ -652,3 +652,5 @@ Remaining gates:
 2. Migration 0285 is not applied. The atomic path cannot be treated as deployable until the migration is applied through the approved release process.
 3. TAHAWY V4 remains excluded until its own immutable pending-vault source-pool snapshot and digest are designed.
 4. No reserve promotion, allocation, payout, settlement, or live financial posting is implemented by this change.
+
+CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the CircleCI verify context as success. This workflow was triggered automatically by the branch pushes; no test or CI command was manually started from this session. The automatic run means the earlier test-pause intention was not fully preserved at the workflow level. No migration was applied and no financial action was performed.
