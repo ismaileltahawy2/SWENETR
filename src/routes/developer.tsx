@@ -864,6 +864,40 @@ function DeveloperBudgetSurplusPage() {
         </section>
       ) : null}
 
+          <h2>فائض تقريب العمولة — دفتر مستقل تحت إشراف المالك/المطور</h2>
+          <p>لا يدخل هذا القيد في مستحقات المشتري أو البائع ولا يُضاف مرة ثانية إلى توزيع مكوّنات العمولة. يُحجز كل باقي وحدة صغرى للمراجعة، وتظل القيود غير قابلة للصرف أو التعديل التلقائي.</p>
+          {result.commissionRoundingTotals.length === 0 ? <p>لا توجد وحدات تقريب محجوزة.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>العملة</th><th>عدد القيود</th><th>إجمالي الوحدات الصغرى المحجوزة</th></tr></thead>
+                <tbody>
+                  {result.commissionRoundingTotals.map((total) => (
+                    <tr key={total.currency}>
+                      <td>{total.currency}</td><td>{total.entries}</td><td><code>{total.amount_minor}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {result.commissionRoundingEntries.length === 0 ? <p>لا توجد قيود تقريب مسجلة.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>التاريخ</th><th>الطلب</th><th>التخصيص</th><th>المبلغ</th><th>الحالة</th><th>نطاق الظهور</th></tr></thead>
+                <tbody>
+                  {result.commissionRoundingEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td><td><code>{entry.order_id}</code></td>
+                      <td><code>{entry.allocation_id}</code></td>
+                      <td><code>{entry.amount_minor} {entry.currency} (وحدة صغرى)</code></td>
+                      <td>{entry.owner_review_status}</td><td>{entry.visibility_scope}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
       <section className="sw-dashboard-state" aria-labelledby="v3-referral-settlement-title">
         <p className="sw-overline">OWNER ONLY · V3 REFERRAL PLAN</p>
         <h2 id="v3-referral-settlement-title">إعداد خطة تسوية الإحالات V3</h2>
