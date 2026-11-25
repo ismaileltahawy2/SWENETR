@@ -130,7 +130,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     owner_review_status:string;visibility_scope:string;idempotency_key:string;created_at:string;
   }>();
   const commissionRoundingTotals = await db.prepare(
-    "SELECT currency,COUNT(*) AS entries,CAST(SUM(amount_minor) AS TEXT) AS amount_minor FROM budget_surplus_commission_rounding_entries GROUP BY currency ORDER BY currency"
+    "SELECT currency,COUNT(*) AS entries,CAST(COUNT(*) AS TEXT) AS amount_minor FROM budget_surplus_commission_rounding_entries GROUP BY currency ORDER BY currency"
   ).all<{currency:string;entries:number;amount_minor:string}>();
   const tahawyEntries = await db.prepare(
     "SELECT id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key,created_at FROM budget_surplus_tahawy_entries ORDER BY created_at DESC,id DESC LIMIT 500"
