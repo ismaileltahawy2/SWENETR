@@ -628,6 +628,27 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           if (!referralV3RoutePreflight) {
             return {ok:false as const,message:"تعذر تثبيت دليل مسار الإحالة V4؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية."};
           }
+          const routePreflightEvidence = referralV3RoutePreflight.evidence;
+          const finalRouteHop = referralV3RoutePreflight.hops[referralV3RoutePreflight.hops.length - 1];
+          const routePreflightMatchesIntent = routeIntent
+            ? routePreflightEvidence.state === "verified_present"
+              && referralV3RoutePreflight.intentId === routeIntent.id
+              && referralV3RoutePreflight.journeyId === routeIntent.journey_id
+              && referralV3RoutePreflight.terminalHopId === routeIntent.terminal_hop_id
+              && referralV3RoutePreflight.pathSnapshotSha256 === routeIntent.path_snapshot_sha256
+              && referralV3RoutePreflight.pathSnapshotJson === routeIntent.path_snapshot_json
+              && finalRouteHop?.routeId === routeIntent.route_id
+            : routePreflightEvidence.state === "verified_absent"
+              && referralV3RoutePreflight.journeyId === null
+              && referralV3RoutePreflight.intentId === null
+              && referralV3RoutePreflight.terminalHopId === null
+              && referralV3RoutePreflight.pathSnapshotJson === null
+              && referralV3RoutePreflight.pathSnapshotSha256 === null
+              && referralV3RoutePreflight.hops.length === 0
+              && referralV3RoutePreflight.recipientIdsInJourneyOrder.length === 0;
+          if (!routePreflightMatchesIntent) {
+            return {ok:false as const,message:"دليل مسار الإحالة غير موثوق أو لا يطابق نية المسار المحفوظة؛ أوقفنا إتمام الطلب للمراجعة دون إنشاء قيود مالية."};
+          }
           try {
             referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
               orderId:order.id,
