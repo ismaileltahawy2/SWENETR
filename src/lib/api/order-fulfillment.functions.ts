@@ -282,7 +282,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
         let verticalAncestryEvidence: { merchant: unknown; customer: unknown };
         let merchantPath: RoleAncestryResult;
-        let customerPath: RoleAncestryResult | null = null;
+        let customerPath: RoleAncestryResult | null;
         try {
           merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
           customerPath = order.customer_user_id
