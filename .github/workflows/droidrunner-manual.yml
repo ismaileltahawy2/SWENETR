@@ -2,16 +2,6 @@ name: DroidRunner manual verification
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/droidrunner-pr169-verification-20261125, fix/pr169-adaptation-check-order-20261125]
-    paths:
-      - '.github/workflows/droidrunner-manual.yml'
-      - 'src/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'migrations/**'
-      - 'package.json'
-      - 'bun.lock'
 
 permissions:
   contents: read
