@@ -3,7 +3,7 @@ name: DroidRunner manual verification
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/droidrunner-typecheck-20261125]
     paths:
       - '.github/workflows/droidrunner-manual.yml'
       - 'src/**'
