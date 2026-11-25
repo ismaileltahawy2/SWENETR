@@ -116,7 +116,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       state: "verified_absent",
       orderId: input.orderId,
       subjectId: input.merchantId,
-      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      source: "stockout_route_order_intents.accepted_order_preflight",
       evidenceIds: route.evidence.evidenceIds,
       beneficiaryIds: [],
       snapshotDigest: route.evidence.snapshotDigest,
