@@ -8038,3 +8038,10 @@ This is a coupled migration/API/checkout/fulfillment change. A helper-only edit 
 - Updated both settlement payload paths and writer validation to require the new pool-policy version and reject any transfer rows.
 - Added forward migration `0271_independent_referral_mechanism_pools.sql` to enforce the independent-pool version and zero transfers for new normal and TAHAWY-only V3 settlement inserts. Existing rows and historical policy snapshots are untouched.
 - **Status: source and migration changes committed; NOT TESTED; NOT APPLIED to a database; NOT DEPLOYED.** Automated tests remain paused. No financial activation or balance movement occurred.
+
+
+### Equal-payer rounding safety gate — 2026-11-25
+
+- Removed the unapproved convention that assigned an odd minor-unit commission remainder to the buyer.
+- The current calculator now fails closed when the total commission cannot be divided into equal integer minor-unit shares. Exact even-unit commissions calculate 50/50. The odd-unit disposition remains an owner decision and blocks those new commission snapshots until approved.
+- Not tested; no automated tests were run. Commission launch remains disabled; no live collection or payout.
