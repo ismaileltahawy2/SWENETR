@@ -1434,12 +1434,29 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(() => db.query("UPDATE agent_tasks SET input_schema_version='v2' WHERE task_id='task:test'").run()).toThrow();
   });
 
-  test("database requires a one-time persisted execution-start timestamp", () => {
+  test("database requires a one-time persisted execution-start timestamp", async () => {
     const now = Math.floor(Date.now()/1000);
-    db.query("UPDATE agent_tasks SET status='claimed',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
-    expect(() => db.query("UPDATE agent_tasks SET status='running',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1)).toThrow();
-    db.query("UPDATE agent_tasks SET status='running',execution_started_at_epoch_seconds=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1,now+1);
-    expect(db.query("SELECT execution_started_at_epoch_seconds FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ execution_started_at_epoch_seconds: now+1 });
+    expect(() => db.query("UPDATE agent_tasks SET status='running',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now)).toThrow();
+    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db), principal, {
+      taskId: "task:test", idempotencyKey: "dispatch:execution-start-boundary", dispatchLifetimeSeconds: 120,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if (dispatch.status !== "dispatched") return;
+    const claimed = await claimAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", dispatchId: dispatch.dispatchId, workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:execution-start-boundary", leaseDurationSeconds: 120,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const started = await startAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: dispatch.dispatchId,
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:execution-start-boundary",
+    });
+    expect(started.status).toBe("started");
+    const persisted = db.query("SELECT execution_started_at_epoch_seconds FROM agent_tasks WHERE task_id='task:test'").get();
+    expect(persisted).toMatchObject({ execution_started_at_epoch_seconds: expect.any(Number) });
     expect(() => db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=NULL WHERE task_id='task:test'").run()).toThrow();
   });
 
