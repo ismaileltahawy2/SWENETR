@@ -1633,3 +1633,10 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Added a fail-closed consistency gate before V4 evidence creation: a persisted route intent must match the accepted-order preflight's exact intent, journey, terminal hop, path JSON/digest, and final route ID; absence is accepted only when the preflight independently proves no intent, journey, path, hops, or recipients.
 - An unverified or mismatched route preflight can no longer be persisted into a fulfilled V4 vault that would inevitably fail replay verification. The order remains unfulfilled for review; no absence is inferred and no financial rows are created.
 - Added static source-contract assertions. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-26 — Atomic route-evidence write bound to preflight
+
+- Hardened the fulfilled-route evidence INSERT with exact expected intent ID, terminal route ID, journey ID, terminal hop, path digest, and path JSON predicates. The same values are supplied from the immutable accepted-order preflight already checked against the persisted intent.
+- The evidence INSERT now produces no row if route intent/session material changes between preflight and the atomic fulfillment batch; the existing batch result guard then rejects fulfillment rather than committing mismatched route proof.
+- Added source-contract assertions for the SQL binding and its fulfillment call site. Tests remain unexecuted under the owner-directed pause.
