@@ -1,0 +1,23 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const source = readFileSync(join(import.meta.dir, "../src/lib/api/product.functions.ts"), "utf8");
+const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+
+test("product creation resolves selected currency precision from the approved server registry", () => {
+  expect(source).toContain("currency: z.string().regex(/^[A-Z]{3}$/).default(\"EGP\")");
+  expect(source).toContain("WHERE currency_code=? AND approval_status='approved'");
+  expect(source).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
+  expect(source).toContain("currency_minor_unit_precision,currency_definition_version_id");
+  expect(source).not.toContain("majorToMinorUnits(data.price, 2)");
+});
+
+test("merchant product entry offers only currencies returned by the approved registry", () => {
+  expect(source).toContain("export const listApprovedCurrencyDefinitions");
+  expect(source).toContain("WHERE approval_status='approved'");
+  expect(dashboard).toContain("listApprovedCurrencyDefinitions()");
+  expect(dashboard).toContain("currency: selectedCurrency");
+  expect(dashboard).toContain("name=\"currency\"");
+  expect(dashboard).toContain("minor_unit_precision");
+});
