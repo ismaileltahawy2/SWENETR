@@ -1,4 +1,5 @@
 import type { ReferralV3SettlementPersistencePayload } from "./referral-v3-settlement-persistence-payload";
+import { REFERRAL_MECHANISM_POOL_RULE_V2 } from "./referral-channel-allocation";
 
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
@@ -61,7 +62,9 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
   catch { throw new TypeError("V3 settlement plan JSON is invalid"); }
   if (JSON.stringify(plan) !== header.planJson
     || plan.preparedByUserId !== header.preparedByUserId
-    || plan.ruleVersion !== header.policyVersion || plan.orderId !== header.orderId
+    || plan.ruleVersion !== header.policyVersion
+    || plan.poolAllocationRuleVersion !== REFERRAL_MECHANISM_POOL_RULE_V2
+    || plan.orderId !== header.orderId
     || plan.allocationId !== header.allocationId || plan.enrollmentId !== header.enrollmentId
     || plan.evidenceSnapshotId !== header.evidenceSnapshotId || plan.reserveId !== header.reserveId
     || plan.tahawyHoldId !== header.tahawyHoldId
@@ -76,7 +79,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || sourcePools.horizontalTahawy !== header.horizontalSourcePoolTahawy) {
     throw new TypeError("V3 settlement plan source pools do not match the immutable header");
   }
-  if (!Array.isArray(plan.transfers)
+  if (!Array.isArray(plan.transfers) || plan.transfers.length !== 0 || payload.transfers.length !== 0
     || JSON.stringify(plan.transfers) !== JSON.stringify(payload.transfers)) {
     throw new TypeError("V3 settlement plan JSON transfers do not match persistence rows");
   }
@@ -143,7 +146,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || tahawyTotals.horizontal !== BigInt(header.horizontalSourcePoolTahawy)) {
     throw new Error("V3 settlement lines do not conserve all original minor and TAHAWY source pools");
   }
-  if (payload.transfers.length > 1) throw new TypeError("V3 settlement supports at most one broad-mechanism transfer");
+  if (payload.transfers.length !== 0) throw new TypeError("Independent referral pools cannot contain cross-mechanism transfers");
   if (payload.transfers.some((transfer) => transfer.settlementId !== header.id
     || transfer.id !== transfer.idempotencyKey || !isClean(transfer.id)
     || !["vertical", "horizontal"].includes(transfer.sourceMechanism)
