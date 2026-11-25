@@ -75,7 +75,7 @@ test("merchant inventory flags stale currency versions and excludes them from re
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
   expect(merchantApi).toContain("currency_definition_is_current");
   expect(merchantApi).toContain("LEFT JOIN currency_definition_registry_current c");
-  expect(dashboard).toContain("المنتج مخفي عن المشترين حتى مراجعة السعر");
+  expect(dashboard).toContain("المنتج مخفي عن المشترين حتى إعادة التسعير");
   expect(dashboard).toContain("product.currency_definition_is_current !== 0");
 });
 
