@@ -160,6 +160,32 @@ export const approveCurrencyDefinition = createServerFn({ method: "POST" }).vali
     return { ok: false as const, message: "اعتماد تعريفات العملة متاح لمالك المشروع فقط." };
   }
   const db = requireDb();
+  const source = await db.prepare(`
+    SELECT currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,source_release
+    FROM currency_definition_versions
+    WHERE id=? AND currency_code=? AND approval_status='source_verified_pending_owner_approval'
+  `).bind(data.sourceDefinitionId,data.currencyCode).first<{
+    currency_code:string;iso_numeric_code:string;minor_unit_precision:number;
+    source_authority:string;source_uri:string;source_release:string;
+  }>();
+  if (!source) {
+    return { ok: false as const, message: "تعريف المصدر المطلوب غير موجود أو لم يعد في حالة انتظار الاعتماد." };
+  }
+  const existingApproval = await db.prepare(`
+    SELECT id FROM currency_definition_versions
+    WHERE currency_code=? AND iso_numeric_code=? AND minor_unit_precision=?
+      AND source_authority=? AND source_uri=? AND source_release=? AND approval_status='approved'
+    LIMIT 1
+  `).bind(source.currency_code,source.iso_numeric_code,source.minor_unit_precision,
+    source.source_authority,source.source_uri,source.source_release).first<{id:string}>();
+  if (existingApproval) {
+    await db.prepare(`
+      UPDATE products SET currency_definition_version_id=?
+      WHERE currency=? AND currency_definition_version_id=?
+    `).bind(existingApproval.id,data.currencyCode,data.sourceDefinitionId).run();
+    return { ok: true as const, repeated: true as const, currencyCode: data.currencyCode,
+      message: "تعريف العملة معتمد بالفعل؛ تم التحقق من الإصدار دون إنشاء اعتماد أو إصدار مكرر." };
+  }
   const approvedId = data.currencyCode + "-owner-approved-" + crypto.randomUUID();
   const results = await db.batch([
     db.prepare(`
