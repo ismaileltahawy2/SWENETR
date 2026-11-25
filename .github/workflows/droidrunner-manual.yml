@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/droidrunner-manual.yml'
+      - 'src/**'
+      - 'tests/**'
+      - 'migrations/**'
+      - 'package.json'
+      - 'bun.lock'
 
 permissions:
   contents: read
@@ -86,8 +91,9 @@ jobs:
           if "$target_dir/bun" --version; then
             echo "Android ARM64 Bun installed and executed successfully."
             exit 0
+          else
+            direct_status=$?
           fi
-          direct_status=$?
           echo "Direct execution failed (status $direct_status); checking Android dynamic linker."
 
           linker=""
