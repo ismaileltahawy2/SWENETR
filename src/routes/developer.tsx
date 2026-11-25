@@ -4,7 +4,7 @@ import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionReques
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
-import { approveCurrencyDefinition, getOwnerCurrencyDefinitionStatus } from "@/lib/api/product.functions";
+import { approveCurrencyDefinition, getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies } from "@/lib/api/product.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -94,6 +94,10 @@ function DeveloperBudgetSurplusPage() {
   const [currencyApprovalBusy, setCurrencyApprovalBusy] = useState(false);
   const [currencyApprovalFeedback, setCurrencyApprovalFeedback] = useState<string | null>(null);
   const [currencyDefinitionStatus, setCurrencyDefinitionStatus] = useState<Awaited<ReturnType<typeof getOwnerCurrencyDefinitionStatus>> | null>(null);
+  const [currencyBulkReason, setCurrencyBulkReason] = useState("");
+  const [currencyBulkConfirmation, setCurrencyBulkConfirmation] = useState("");
+  const [currencyBulkBusy, setCurrencyBulkBusy] = useState(false);
+  const [currencyBulkFeedback, setCurrencyBulkFeedback] = useState<string | null>(null);
 
 
   async function prepareV3ReferralSettlementPlan() {
@@ -385,6 +389,30 @@ function DeveloperBudgetSurplusPage() {
     }
   }
 
+  async function importAndApproveAllCurrencies() {
+    const reason = currencyBulkReason.trim();
+    if (reason.length < 10 || currencyBulkConfirmation.trim() !== "اعتماد جميع عملات ISO 4217" || currencyBulkBusy) return;
+    setCurrencyBulkBusy(true);
+    setCurrencyBulkFeedback(null);
+    try {
+      const response = await importAndApproveAllIso4217Currencies({
+        data: { approvalReason: reason, confirmationPhrase: "اعتماد جميع عملات ISO 4217" },
+      });
+      setCurrencyBulkFeedback(response.ok
+        ? `تم اعتماد ${response.importedOrApproved} تعريفًا من إصدار SIX بتاريخ ${response.publicationDate}. إجمالي العملات المعتمدة في السجل: ${response.totalApprovedCurrencies}. بصمة المصدر: ${response.sourceSha256}.`
+        : response.message);
+      if (response.ok) {
+        setCurrencyBulkReason("");
+        setCurrencyBulkConfirmation("");
+        await refreshCurrencyDefinitionStatus();
+      }
+    } catch {
+      setCurrencyBulkFeedback("تعذر إثبات نتيجة الاستيراد والاعتماد. حدّث حالة سجل العملات قبل إعادة المحاولة.");
+    } finally {
+      setCurrencyBulkBusy(false);
+    }
+  }
+
   async function approveEgpCurrencyDefinition() {
     const reason = currencyApprovalReason.trim();
     if (reason.length < 10 || currencyApprovalConfirmation.trim() !== "اعتماد تعريف دقة العملة" || currencyApprovalBusy) return;
@@ -466,37 +494,32 @@ function DeveloperBudgetSurplusPage() {
 
       <section className="sw-dashboard-state" aria-labelledby="currency-definition-approval-title">
         <p className="sw-overline">OWNER ONLY · CURRENCY POLICY</p>
-        <h2 id="currency-definition-approval-title">اعتماد تعريف دقة العملة</h2>
+        <h2 id="currency-definition-approval-title">استيراد واعتماد جميع العملات</h2>
         <p>
-          المصدر الرسمي يثبت أن EGP رقمها ISO 4217 هو 818 ودقتها وحدتان عشريتان.
-          الاعتماد يؤثر على المنتجات والطلبات الجديدة فقط، ولا يعيد تفسير أي طلب قديم.
+          هذا الإجراء يتحقق من قائمة SIX ISO 4217 الحالية مباشرة، ويستبعد رموز الصناديق والمعادن الثمينة ووحدات السندات والاختبار وعدم وجود عملة، ثم يسجل الرمز والرقم الدولي والدقة المنشورة لكل عملة مؤهلة. لا يعتمد أسعار صرف ولا ينفذ أي حركة مالية.
         </p>
         {currencyDefinitionStatus?.ok ? (
           <p role="status">
-            الحالة الحالية: <strong>{currencyDefinitionStatus.definition?.approval_status === "approved" ? "معتمد" : currencyDefinitionStatus.definition?.approval_status === "source_verified_pending_owner_approval" ? "موثق وينتظر اعتماد المالك" : "غير متاح"}</strong>
+            تعريف EGP الحالي: <strong>{currencyDefinitionStatus.definition?.approval_status === "approved" ? "معتمد" : currencyDefinitionStatus.definition?.approval_status === "source_verified_pending_owner_approval" ? "موثق وينتظر الاعتماد" : "غير متاح"}</strong>
             {currencyDefinitionStatus.definition ? ` · ${currencyDefinitionStatus.definition.currency_code} · ${currencyDefinitionStatus.definition.iso_numeric_code} · دقة ${currencyDefinitionStatus.definition.minor_unit_precision}` : ""}
           </p>
-        ) : currencyDefinitionStatus ? <p role="status">{currencyDefinitionStatus.message}</p> : <p>جارٍ تحميل حالة التعريف…</p>}
+        ) : currencyDefinitionStatus ? <p role="status">{currencyDefinitionStatus.message}</p> : <p>جارٍ تحميل حالة تعريف العملة…</p>}
         <div className="sw-owner-policy-form">
-          {currencyDefinitionStatus?.ok && currencyDefinitionStatus.definition?.approval_status !== "approved" ? <>
-          <label htmlFor="currency-approval-reason">سبب الاعتماد
-            <textarea id="currency-approval-reason" value={currencyApprovalReason}
-              onChange={(event) => setCurrencyApprovalReason(event.target.value)} rows={3} maxLength={500}
-              placeholder="اكتب سبب اعتماد تعريف EGP ومصدره الرسمي" />
-          </label>
-          <label htmlFor="currency-approval-confirmation">اكتب عبارة التأكيد: اعتماد تعريف دقة العملة
-            <input id="currency-approval-confirmation" value={currencyApprovalConfirmation}
-              onChange={(event) => setCurrencyApprovalConfirmation(event.target.value)}
-              autoComplete="off" />
-          </label>
+          <label htmlFor="currency-bulk-reason">سبب اعتماد جميع العملات</label>
+          <textarea id="currency-bulk-reason" value={currencyBulkReason}
+            onChange={(event) => setCurrencyBulkReason(event.target.value)} rows={3} maxLength={500}
+            placeholder="اعتماد مجموعة العملات الحالية من مصدر SIX الرسمي وفق موافقة المالك." />
+          <label htmlFor="currency-bulk-confirmation">اكتب عبارة التأكيد: اعتماد جميع عملات ISO 4217</label>
+          <input id="currency-bulk-confirmation" value={currencyBulkConfirmation}
+            onChange={(event) => setCurrencyBulkConfirmation(event.target.value)} autoComplete="off" />
           <button type="button" className="sw-nav-cta"
-            disabled={currencyApprovalBusy || currencyApprovalReason.trim().length < 10 || currencyApprovalConfirmation.trim() !== "اعتماد تعريف دقة العملة"}
-            onClick={() => void approveEgpCurrencyDefinition()}>
-            {currencyApprovalBusy ? "جارٍ حفظ الاعتماد…" : "اعتماد تعريف EGP"}
+            disabled={currencyBulkBusy || currencyBulkReason.trim().length < 10 || currencyBulkConfirmation.trim() !== "اعتماد جميع عملات ISO 4217"}
+            onClick={() => void importAndApproveAllCurrencies()}>
+            {currencyBulkBusy ? "جارٍ التحقق من SIX واعتماد العملات…" : "استيراد واعتماد العملات الرسمية كلها"}
           </button>
-          {currencyApprovalFeedback ? <p role="status">{currencyApprovalFeedback}</p> : null}
-          </> : null}
-          <button type="button" className="sw-nav-cta" disabled={currencyApprovalBusy} onClick={() => void refreshCurrencyDefinitionStatus()}>تحديث حالة تعريف العملة</button>
+          {currencyBulkFeedback ? <p role="status">{currencyBulkFeedback}</p> : null}
+          <button type="button" className="sw-nav-cta" disabled={currencyApprovalBusy || currencyBulkBusy}
+            onClick={() => void refreshCurrencyDefinitionStatus()}>تحديث حالة تعريف العملة</button>
         </div>
       </section>
 
