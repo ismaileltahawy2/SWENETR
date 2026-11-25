@@ -102,6 +102,7 @@ WHEN (
       AND e.source_release=NEW.source_release AND e.source_sha256=NEW.source_sha256
       AND e.actor_user_id=NEW.changed_by AND e.reason=NEW.change_reason
   ))
+  OR (NEW.registry_status='withdrawn' AND OLD.registry_status='withdrawn')
 )
 BEGIN SELECT RAISE(ABORT,'currency registry pointer changes require matching immutable lifecycle evidence'); END;
 CREATE TRIGGER trg_currency_registry_current_no_delete
