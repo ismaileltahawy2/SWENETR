@@ -54,7 +54,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, 8_000,
+    "01000000000", "Test address, Cairo", quantity, unitPriceMinor, unitPriceMinor * quantity, unitPriceMinor * quantity,
     currency, "pending", ...values,
   );
 }
