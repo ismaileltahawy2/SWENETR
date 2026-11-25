@@ -154,6 +154,12 @@ CREATE TABLE budget_surplus_commission_rounding_entries (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TRIGGER trg_orders_commission_rounding_surplus_immutable
+BEFORE UPDATE OF commission_rounding_surplus_minor ON orders
+BEGIN
+  SELECT RAISE(ABORT, 'order commission rounding surplus snapshot is immutable');
+END;
+
 CREATE INDEX idx_budget_surplus_commission_rounding_order
   ON budget_surplus_commission_rounding_entries(order_id, created_at);
 
