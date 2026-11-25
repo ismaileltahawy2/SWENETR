@@ -52,6 +52,13 @@ test("fulfilled-order replay recomputes V4 evidence and plan digests and reconci
   expect(fulfillment).toContain("JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial)");
 });
 
+test("verified absence of a horizontal route retains its accepted-order preflight provenance", () => {
+  const evidenceValidator = readFileSync(new URL("../src/lib/commerce/referral-v3-order-evidence.ts", import.meta.url), "utf8");
+  expect(evidenceValidator).toContain('"stockout_route_order_intents.accepted_order_preflight"');
+  expect(evidenceValidator).toContain('item.state === "verified_absent"');
+  expect(evidence).toContain('source: "stockout_route_order_intents.accepted_order_preflight"');
+});
+
 test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
   expect(writer).toContain("plan.lines.forEach((line,index)");
   expect(planner).toContain("shares.filter((share) => share.amount > 0n)");
