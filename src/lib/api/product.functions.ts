@@ -151,6 +151,8 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
 export const approveCurrencyDefinition = createServerFn({ method: "POST" }).validator(z.object({
   currencyCode: z.string().regex(/^[A-Z]{3}$/),
   sourceDefinitionId: z.string().trim().min(1).max(160),
+  approvalReason: z.string().trim().min(10).max(500),
+  confirmationPhrase: z.literal("اعتماد تعريف دقة العملة"),
 })).handler(async ({ data }) => {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
@@ -164,16 +166,16 @@ export const approveCurrencyDefinition = createServerFn({ method: "POST" }).vali
       INSERT INTO currency_definition_versions (
         id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
         source_uri,source_release,source_evidence_reference,approval_status,
-        effective_at,approved_by,approved_at
+        effective_at,approved_by,approved_at,approval_reason
       )
       SELECT ?,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
         source_uri,source_release,source_evidence_reference,'approved',
-        datetime('now'),?,datetime('now')
+        datetime('now'),?,datetime('now'),?
       FROM currency_definition_versions
       WHERE id=? AND currency_code=? AND approval_status='source_verified_pending_owner_approval'
         AND NOT EXISTS (SELECT 1 FROM currency_definition_versions a
           WHERE a.currency_code=? AND a.approval_status='approved')
-    `).bind(approvedId,actor.id,data.sourceDefinitionId,data.currencyCode,data.currencyCode),
+    `).bind(approvedId,actor.id,data.approvalReason,data.sourceDefinitionId,data.currencyCode,data.currencyCode),
     db.prepare(`
       UPDATE products SET currency_definition_version_id=?
       WHERE currency=? AND currency_definition_version_id=?
