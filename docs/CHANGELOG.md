@@ -1,3 +1,10 @@
+## 2026-11-25 — Merchant stale-currency visibility
+
+- Merchant inventory now reports whether a product's currency version remains current. Stale products display a warning and are excluded from stockout reroute choices.
+- The public storefront hides products whose currency version is superseded or withdrawn. A precision change never silently rewrites the merchant's stored price.
+- A merchant-facing reprice/relist workflow remains pending; stale products stay hidden until that workflow is implemented.
+- Added static contract assertions and expanded lifecycle migration tests. Tests remain unexecuted.
+
 ## 2026-11-25 — Append-only currency version lifecycle
 
 - Added migration 0284 with a separate current-version pointer and append-only activation/supersession/withdrawal event ledger. Currency definition rows remain immutable.
