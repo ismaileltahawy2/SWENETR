@@ -1,3 +1,8 @@
+## 2026-11-25 — Explicit currency arguments in UI formatters
+
+- Removed implicit EGP defaults from storefront and merchant dashboard money helpers. Call sites must specify the currency; product/order displays also pass their persisted precision.
+- Added authored static assertions. Tests remain unexecuted.
+
 ## 2026-11-25 — No inferred currency precision in financial displays
 
 - Removed the formatter's implicit EGP two-decimal fallback. Product/order views now require their saved currency precision snapshot and display an explicit unavailable/unverified message if it is absent.
