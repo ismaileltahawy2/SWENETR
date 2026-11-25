@@ -53,6 +53,10 @@ test("vault retries verify canonical payload and snapshot digests instead of reb
   expect(fulfillment).toContain("await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256");
   expect(fulfillment).toContain("event_type='commission_vault_held'");
   expect(fulfillment).toContain("stockout_route_vault_fulfilled_evidence");
+  expect(fulfillment).toContain("commission_pending_destination_plan_commits");
+  expect(fulfillment).toContain("destinationCommitValid");
+  expect(fulfillment).toContain("heldVault.destination_plan_sha256===policy.planSha256");
+  expect(fulfillment).toContain("actual_surplus_line_count===commit.surplus_line_count");
 });
 
 test("database requires a matching immutable snapshot or pending vault as fulfillment anchor", () => {
