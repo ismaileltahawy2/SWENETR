@@ -1,4 +1,5 @@
 import { attributeReferralV3TahawyLineOrigins } from "./referral-v3-source-attribution";
+import { REFERRAL_MECHANISM_POOL_RULE_V2 } from "./referral-channel-allocation";
 
 type Statement = {
   bind(...values: unknown[]): Statement;
@@ -55,6 +56,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
     sourcePools: { vertical: string; horizontal: string };
     plan: {
       ruleVersion: string;
+      poolAllocationRuleVersion: string;
       treeWeightingRuleVersion: string;
       orderId: string;
       lines: readonly PlanLine[];
@@ -73,7 +75,10 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
       || !/^[A-Z]{3}$/.test(input.currency)
       || !/^[0-9a-f]{64}$/.test(input.evidenceSnapshotSha256)
       || input.policyVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
-      || input.plan.ruleVersion !== input.policyVersion || input.plan.orderId !== input.orderId
+      || input.plan.ruleVersion !== input.policyVersion
+      || input.plan.poolAllocationRuleVersion !== REFERRAL_MECHANISM_POOL_RULE_V2
+      || input.plan.poolTransfers.length !== 0
+      || input.plan.orderId !== input.orderId
       || !canonical(input.sourcePools.vertical) || !canonical(input.sourcePools.horizontal)
       || BigInt(input.sourcePools.vertical) + BigInt(input.sourcePools.horizontal) <= 0n
       || !canonical(input.plan.totalInputTahawy) || !canonical(input.plan.totalAccountedTahawy)
@@ -138,7 +143,8 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
 
     const canonicalPlan = {
       preparedByUserId: input.preparedByUserId,
-      policyVersion: input.policyVersion, orderId: input.orderId, allocationId: input.allocationId,
+      policyVersion: input.policyVersion, poolAllocationRuleVersion: REFERRAL_MECHANISM_POOL_RULE_V2,
+      orderId: input.orderId, allocationId: input.allocationId,
       enrollmentId: input.enrollmentId, evidenceSnapshotId: input.evidenceSnapshotId,
       evidenceSnapshotSha256: input.evidenceSnapshotSha256, holdId: input.holdId,
       currency: input.currency,
