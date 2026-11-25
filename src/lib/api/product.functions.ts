@@ -171,7 +171,7 @@ export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }
     source_release:string;approved_at:string;
   }>();
   const pending = await db.prepare(
-    "SELECT COUNT(*) AS count FROM currency_definition_versions WHERE approval_status='source_verified_pending_owner_approval'",
+    "SELECT COUNT(*) AS count FROM currency_definition_versions d WHERE d.approval_status='source_verified_pending_owner_approval' AND NOT EXISTS (SELECT 1 FROM currency_definition_registry_current c WHERE c.currency_code=d.currency_code AND c.registry_status='active')",
   ).first<{count:number}>();
   const withdrawn = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='withdrawn'",
@@ -181,7 +181,7 @@ export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }
     approvedCurrencies: approved.results ?? [],
     approvedCount: approved.results?.length ?? 0,
     pendingCount: pending?.count ?? 0,
-    revokedCount: withdrawn?.count ?? 0,
+    withdrawnCount: withdrawn?.count ?? 0,
   };
 });
 
