@@ -10,7 +10,7 @@ CREATE TABLE commission_pending_referral_v4_plans (
  order_id TEXT NOT NULL REFERENCES orders(id),
  source_destination_commit_id TEXT NOT NULL REFERENCES commission_pending_destination_plan_commits(id),
  policy_version TEXT NOT NULL CHECK(policy_version='referral-settlement-v4-independent-vertical-horizontal-pools'),
- evidence_rule_version TEXT NOT NULL,
+ evidence_rule_version TEXT NOT NULL CHECK(evidence_rule_version='referral-channel-v3-sole-available-mechanism-transfer'),
  tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version='registration-tree-v1-child-double-parent'),
  unit_domain TEXT NOT NULL CHECK(unit_domain='currency_minor'),
  currency TEXT NOT NULL CHECK(length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'),
@@ -179,7 +179,7 @@ WHEN EXISTS (SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c
    AND NEW.currency_minor_unit_precision=p.currency_minor_unit_precision
    AND NEW.currency_definition_version_id=p.currency_definition_version_id
    AND o.status='fulfilled' AND v.id=p.vault_id
-   AND NOT (NEW.disposition='reward' AND NEW.recipient_id IN (o.merchant_id,o.customer_user_id))
+   AND (NEW.disposition<>'reward' OR (NEW.recipient_id<>o.merchant_id AND (o.customer_user_id IS NULL OR NEW.recipient_id<>o.customer_user_id)))
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].mechanism')=NEW.mechanism
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].subpath') IS NEW.subpath
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].recipientId') IS NEW.recipient_id
