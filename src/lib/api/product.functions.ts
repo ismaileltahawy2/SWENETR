@@ -371,6 +371,18 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   } catch {
     return { ok: false as const, message: "تعذر إتمام الاستيراد الذري؛ لم نعلن نجاح الاعتماد. حدّث حالة سجل العملات قبل إعادة المحاولة." };
   }
+  const currencyCodes = [...definitions.keys()];
+  const placeholders = currencyCodes.map(() => "?").join(",");
+  const persisted = await db.prepare(
+    "SELECT currency_code,iso_numeric_code,minor_unit_precision FROM currency_definition_versions WHERE approval_status='approved' AND currency_code IN (" + placeholders + ")",
+  ).bind(...currencyCodes).all<{currency_code:string;iso_numeric_code:string;minor_unit_precision:number}>();
+  const persistedByCode = new Map((persisted.results ?? []).map((row) => [row.currency_code,row]));
+  for (const definition of definitions.values()) {
+    const saved = persistedByCode.get(definition.code);
+    if (!saved || saved.iso_numeric_code !== definition.numeric || saved.minor_unit_precision !== definition.precision) {
+      return { ok: false as const, message: "تعذر إثبات تطابق التعريفات المحفوظة مع إصدار SIX؛ أوقفنا تأكيد الاعتماد." };
+    }
+  }
   const verified = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_versions WHERE approval_status='approved' AND source_release=? AND approved_by=?",
   ).bind(sourceRelease,actor.id).first<{count:number}>();
