@@ -1,3 +1,9 @@
+## 2026-11-25 — Pending destination writer preflight conservation
+
+- Hardened the pending destination statement builder to reject an unapproved destination-policy version, malformed commission totals, and line arrays whose independently summed minor units do not equal the immutable commission before preparing any SQL.
+- Added focused contract tests proving malformed plans fail before database preparation. Tests are authored only and were not executed, consistent with the active correction pause.
+- No cash Budget Surplus posting, pending-vault promotion, collection, payout, settlement, merge, or deployment was enabled.
+
 ## 2026-11-25 — Equal-share minor-unit remainder and test pause
 
 - Clarified that equal-share allocations pay each eligible recipient the same whole minor-unit amount; the indivisible remainder is a separate fractional_remainder Budget Surplus line, never selectively awarded to a recipient.
