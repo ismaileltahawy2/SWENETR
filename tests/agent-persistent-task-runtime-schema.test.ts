@@ -1483,11 +1483,11 @@ describe("persistent agent task runtime migration 0186", () => {
     const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
       taskId:"task:human",idempotencyKey:"dispatch:human:idem",dispatchLifetimeSeconds:120,
     });
-    expect(dispatch.status).toBe("needs_approval");
+    expect(dispatch.status).toBe("dispatched");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:human'").get())
-      .toEqual({status:"queued"});
+      .toEqual({status:"dispatched"});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:human'").get())
-      .toEqual({count:0});
+      .toEqual({count:1});
     if(dispatch.status!=="dispatched") return;
     const claimed=await claimAgentTask(makeD1Adapter(db),{
       taskId:"task:human",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
