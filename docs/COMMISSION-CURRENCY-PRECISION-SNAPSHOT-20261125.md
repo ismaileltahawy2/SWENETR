@@ -162,5 +162,13 @@ Automated tests remain paused by owner direction. No test execution is implied b
 
 - Merchant inventory reads now expose whether each product's currency-definition version is still the active registry version.
 - The merchant dashboard warns when a product is hidden from buyers because the official currency precision changed, and excludes stale products from stockout reroute choices.
-- This does not rewrite the listed price or automatically choose a new price. A merchant-facing reprice/relist workflow is still pending; until that workflow is implemented, stale products remain hidden and cannot be ordered.
+- This does not rewrite the listed price or automatically choose a new price. Added an explicit merchant reprice action: the merchant must enter a new price and choose an active currency, and the server resolves the active precision before updating the product. The product becomes visible again only when its currency/version matches the active registry. Existing orders retain their original snapshots.
 - Added authored static assertions; tests remain unexecuted.
+
+
+## 2026-11-25 implementation follow-up — merchant repricing action
+
+- Added `updateMerchantProductPrice`, restricted to the authenticated owner of the product. It resolves the current active currency definition server-side, converts the newly entered major-unit price using that definition's precision, and updates only the product listing snapshot.
+- The merchant dashboard now offers an explicit reprice action for stale products. It requires a newly entered price rather than pre-filling or converting the old minor-unit amount, and lets the merchant select an active currency.
+- Existing orders are not updated. The action does not touch stock, commission ledgers, pending vaults, settlement or cash.
+- Added authored static contract assertions. Tests remain unexecuted.
