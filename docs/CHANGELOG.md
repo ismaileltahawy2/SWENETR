@@ -1332,3 +1332,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - The race snapshot now also records the immutable allocation identity/status/rule/currency/gross and component split, plus fully qualified reserve row identities; this prevents same-count allocation or reserve rewrites from escaping retry comparison.
 - The race snapshot now includes the full order-linked stockout journey session, ordered hops, fulfilled evidence, and journey event identities/statuses/path hashes, so retries cannot silently alter the route proof while preserving row counts.
 - Association replay additionally requires non-seller beneficiaries, nonblank immutable eligibility snapshots, and nonblank idempotency keys on both cash and TAHAWY surplus destinations.
+
+## 2026-11-25 — Pending Budget Surplus reconciliation guard coverage
+
+- Added migration-backed regression coverage proving pending Budget Surplus rows cannot be updated or deleted, cannot be promoted by changing their status, and remain separate from collected-cash `budget_surplus_entries`.
+- Added a second regression proving a pending-surplus row with an amount that differs from its linked destination line is rejected, and that the linked destination line itself cannot be updated or deleted.
+- Clarified the current owner-approved 50/10/20/20 destination policy, merchant-only horizontal referrals, equal-share minor-unit remainder routing to a separate pending Budget Surplus line, and the distinction between weighted vertical ancestry and equal-share groups in `docs/COMMISSION-ENTITLEMENT-CORE.md`.
+- These are authored source and migration regression assertions only. Tests were not executed under the current pause instruction. Pending-to-cash promotion, reconciliation worker/API, payout, collection, settlement, merge, and deployment remain disabled/unimplemented.
