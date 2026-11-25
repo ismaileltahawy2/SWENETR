@@ -5,6 +5,8 @@ import { calculateCommissionMinor, calculateFixedCommissionComponents } from "..
 test("merchant-listed price remains unchanged while 2.5% commission is calculated separately", () => {
   const order = calculateMerchantListedOrderPrice(50_000, 1);
   expect(order).toEqual({
+    merchantUnitGrossMinor: 50_000,
+    merchantGrossTotalMinor: 50_000,
     baseUnitMinor: 50_000,
     payableUnitMinor: 50_000,
     quantity: 1,
@@ -23,6 +25,8 @@ test("merchant-listed price remains unchanged while 2.5% commission is calculate
 test("quantity multiplies the merchant-listed price without adding commission to checkout", () => {
   const order = calculateMerchantListedOrderPrice(50_000, 3);
   expect(order).toEqual({
+    merchantUnitGrossMinor: 50_000,
+    merchantGrossTotalMinor: 150_000,
     baseUnitMinor: 50_000,
     payableUnitMinor: 50_000,
     quantity: 3,
@@ -47,6 +51,8 @@ test("merchant-listed pricing rejects invalid quantities, amounts, and overflow"
 test("merchant-listed pricing accepts the exact safe-integer ceiling without changing the listed price", () => {
   const maxSafeInteger = Number.MAX_SAFE_INTEGER;
   expect(calculateMerchantListedOrderPrice(maxSafeInteger, 1)).toEqual({
+    merchantUnitGrossMinor: maxSafeInteger,
+    merchantGrossTotalMinor: maxSafeInteger,
     baseUnitMinor: maxSafeInteger,
     payableUnitMinor: maxSafeInteger,
     quantity: 1,
