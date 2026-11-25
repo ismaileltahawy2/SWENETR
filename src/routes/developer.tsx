@@ -474,6 +474,7 @@ function DeveloperBudgetSurplusPage() {
               العملات المعتمدة: <strong>{currencyDefinitionStatus.approvedCount}</strong>
               {" · "}تعريفات تنتظر الاعتماد: <strong>{currencyDefinitionStatus.pendingCount}</strong>
               {" · "}عملات مسحوبة من القائمة: <strong>{currencyDefinitionStatus.withdrawnCount}</strong>
+              {" · "}منتجات تحتاج مراجعة العملة: <strong>{currencyDefinitionStatus.staleProductCount}</strong>
             </p>
             {currencyDefinitionStatus.approvedCurrencies.length > 0 ? (
               <ul>
