@@ -4,6 +4,16 @@
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
 **Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
 
+## Exact verification correction — 2026-11-25
+
+This correction supersedes earlier exact-head status statements below wherever they conflict:
+
+- **PR #97:** current head is `41e9bbf724538f7891b7072d016fdf7145cf004c`; CircleCI `ci/circleci: verify` is **failure** (2026-11-24 23:22:16 UTC): https://app.circleci.com/workflow/4ebc723d-591a-4f9e-a370-369c9e50d02e/job/d275db5a-88dd-4d57-95a7-0e4d0ba27efa. The earlier `8951db4...` success is historical and does not describe the current PR head. PR #97 remains Draft/open/unmerged.
+- **PR #169:** current head is `c27a854b87af6141dc84a52dd3c847642f4833a8`; CircleCI `ci/circleci: verify` is **failure** (2026-11-24 22:50:26 UTC): https://app.circleci.com/workflow/672f6eb9-6d84-40d0-b8b2-366ab1962334/job/f882ae8e-568f-4aff-90a6-43c0cae4a4d1. The preceding source/test checkpoint `5a734a2...` passed at 22:47:49 UTC. The subsequent four commits include a migration-0281 trigger qualification change and a fulfillment response-text change; these are candidate change points, not a proven root cause. CircleCI logs are not accessible through the connected GitHub interface, so cause remains **unknown**.
+- PR #169 still targets `fix/termux-verification-defects-20261122` at base SHA `79c5168cac9bed3dfa03638ac63dfcf6fd9ba8f9`, while PR #97's current head branch is at `41e9bbf...`. The stacked base is stale; no rebase, retarget, or merge has been performed.
+- Issue #170 has zero runner comments/results. No Termux execution is claimed.
+- No production migration, D1 write, collection, payout, reserve release, deployment, or public launch is authorized or claimed.
+
 ## Current execution reset — 2026-11-24
 
 This is the controlling execution order. It supersedes older undated or conflicting "next task" lists for sequencing only; it does not erase accepted requirements or authorize merge/deployment/financial activation.
