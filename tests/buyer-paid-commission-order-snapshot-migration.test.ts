@@ -174,7 +174,7 @@ test("database rejects partial or policy-invalid shared commission snapshots", (
     ["wrong-seller-share", { ...SNAPSHOT, seller_commission_minor: 101 }],
     ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_201 }],
     ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_999 }],
-    ["wrong-currency", { ...SNAPSHOT }, "USD"],
+    ["malformed-currency", { ...SNAPSHOT }, "US"],
   ];
   const db = createDatabase();
   try {
