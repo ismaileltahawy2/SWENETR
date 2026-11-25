@@ -59,29 +59,36 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   );
 }
 
-function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string, grossMinor = 8_000, commissionMinor = 200) {
-  const projectShare = commissionMinor === 1 ? 1 : 100;
-  const referralShare = commissionMinor === 1 ? 0 : 80;
-  const associationShare = commissionMinor === 1 ? 0 : 20;
-  const referralTreeShare = commissionMinor === 1 ? 0 : 40;
-  const transactionReferralShare = commissionMinor === 1 ? 0 : 40;
-  const tahawyFor = (amount: number) => (BigInt(amount) * 100_000_000n).toString();
+function insertCurrentCommissionAllocation(
+  db: Database, orderId: string, id: string, grossMinor = 8_000, commissionMinor = 200, roundingSurplusMinor = 0,
+) {
+  const distributable = commissionMinor - roundingSurplusMinor;
+  const projectShare = distributable === 0 ? 0 : distributable === 200 ? 100 : distributable;
+  const referralShare = distributable === 200 ? 80 : 0;
+  const associationShare = distributable === 200 ? 20 : 0;
+  const referralTreeShare = distributable === 200 ? 40 : 0;
+  const transactionReferralShare = distributable === 200 ? 40 : 0;
+  const tahawyTotal = BigInt(grossMinor) * 2_500_000n;
+  const projectTahawy = tahawyTotal * 50n / 100n;
+  const referralTreeTahawy = tahawyTotal * 20n / 100n;
+  const transactionReferralTahawy = tahawyTotal * 20n / 100n;
+  const associationTahawy = tahawyTotal - projectTahawy - referralTreeTahawy - transactionReferralTahawy;
   db.query(
     `INSERT INTO commission_allocations
-      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,rounding_surplus_minor,
        commission_rate_rule_version,project_share_minor,referral_share_minor,
        association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
        rule_version,referral_channel_rule_version)
-     VALUES (?,?,?,'EGP',?,?,'commission-rate-v2-250bp',?,?,?,?,?,?,?,?,?,?,
+     VALUES (?,?,?,'EGP',?,?,?,'commission-rate-v2-250bp',?,?,?,?,?,?,?,?,?,?,
        'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
        'referral-channel-v2-full-share-to-sole-verified-path')`,
   ).run(
-    id, orderId, "commission:" + orderId, grossMinor, commissionMinor,
+    id, orderId, "commission:" + orderId, grossMinor, commissionMinor, roundingSurplusMinor,
     projectShare, referralShare, associationShare, referralTreeShare, transactionReferralShare,
-    tahawyFor(commissionMinor), tahawyFor(projectShare), tahawyFor(referralTreeShare),
-    tahawyFor(transactionReferralShare), tahawyFor(associationShare),
+    tahawyTotal.toString(), projectTahawy.toString(), referralTreeTahawy.toString(),
+    transactionReferralTahawy.toString(), associationTahawy.toString(),
   );
 }
 
@@ -368,7 +375,7 @@ test("odd commission minor unit is booked to the separate owner-held rounding su
     };
     insertOrder(db, "buyer-fee-odd-rounding", oddSnapshot, "EGP", 20, 1);
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-odd-rounding'").run();
-    insertCurrentCommissionAllocation(db, "buyer-fee-odd-rounding", "buyer-fee-odd-rounding-allocation", 20, 1);
+    insertCurrentCommissionAllocation(db, "buyer-fee-odd-rounding", "buyer-fee-odd-rounding-allocation", 20, 1, 1);
     expect(db.query(
       "SELECT allocation_id,order_id,amount_minor,currency,reason,owner_review_status,visibility_scope FROM budget_surplus_commission_rounding_entries WHERE order_id='buyer-fee-odd-rounding'",
     ).get()).toEqual({
