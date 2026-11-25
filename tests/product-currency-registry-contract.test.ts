@@ -32,3 +32,12 @@ test("order creation resolves approved product currency before touching stock", 
   expect(order).toContain("product.currency_minor_unit_precision");
   expect(order).toContain("product.currency_definition_version_id");
 });
+
+
+test("currency display refuses to infer missing precision from EGP or locale defaults", () => {
+  const formatter = readFileSync(join(import.meta.dir, "../src/lib/commerce/format-merchant-listed-price.ts"), "utf8");
+  expect(formatter).toContain("const digits = minorUnitPrecision ?? null");
+  expect(formatter).not.toContain('currency === "EGP" ? 2');
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  expect(dashboard).not.toContain('return money(minor, "EGP", 2)');
+});
