@@ -135,9 +135,51 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_line_count:number;actual_surplus_line_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
 
           ]);
-          const routeValid=routeEvidence?.intent_count===0
+          let routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
             : routeEvidence?.intent_count===1 && routeEvidence.evidence_count===1 && routeEvidence.session_count===1 && routeEvidence.event_count===1;
+          try {
+            const routePayload=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
+              routeIntent?:{id?:string;journey_id?:string|null;terminal_hop_id?:string|null;path_snapshot_sha256?:string|null}|null;
+              routeFulfilledEvidenceId?:string|null;routeFulfilledEventId?:string|null;
+              referralV3RoutePreflight?:{evidence?:{state?:string};journeyId?:string|null;intentId?:string|null;
+                terminalHopId?:string|null;pathSnapshotSha256?:string|null}|null;
+            }};
+            const proof=routePayload.fulfillmentEvidence;
+            const intent=proof?.routeIntent;
+            const preflight=proof?.referralV3RoutePreflight;
+            if(routeEvidence?.intent_count===0){
+              routeValid=routeValid && !intent && proof?.routeFulfilledEvidenceId===null
+                && proof?.routeFulfilledEventId===null && preflight?.evidence?.state==="verified_absent";
+            } else {
+              const evidenceId=proof?.routeFulfilledEvidenceId;
+              const eventId=proof?.routeFulfilledEventId;
+              const journeyId=preflight?.journeyId;
+              const intentId=preflight?.intentId;
+              const terminalHopId=preflight?.terminalHopId;
+              const pathSha=preflight?.pathSnapshotSha256;
+              const exactIds=[evidenceId,eventId,journeyId,intentId,terminalHopId,pathSha,intent?.id,intent?.journey_id,intent?.terminal_hop_id,intent?.path_snapshot_sha256];
+              if(exactIds.some((value)=>typeof value!=="string" || value.length===0)
+                || preflight?.evidence?.state!=="verified_present"
+                || intent?.id!==intentId || intent?.journey_id!==journeyId
+                || intent?.terminal_hop_id!==terminalHopId || intent?.path_snapshot_sha256!==pathSha){
+                routeValid=false;
+              } else {
+                const [exactEvidence,exactIntent,exactSession,exactEvent]=await Promise.all([
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_vault_fulfilled_evidence WHERE id=? AND vault_id=? AND order_id=? AND journey_id=? AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(evidenceId,heldVault.id,order.id,journeyId,terminalHopId,pathSha).first<{count:number}>(),
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_order_intents WHERE id=? AND order_id=? AND journey_id=? AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(intentId,order.id,journeyId,terminalHopId,pathSha).first<{count:number}>(),
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_chain_sessions WHERE id=? AND order_id=? AND status='fulfilled' AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(journeyId,order.id,terminalHopId,pathSha).first<{count:number}>(),
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_chain_events WHERE id=? AND journey_id=? AND order_id=? AND from_status='order_pending' AND to_status='fulfilled' AND idempotency_key=?")
+                    .bind(eventId,journeyId,order.id,"journey-fulfilled:"+order.id).first<{count:number}>(),
+                ]);
+                routeValid=routeValid && exactEvidence?.count===1 && exactIntent?.count===1
+                  && exactSession?.count===1 && exactEvent?.count===1;
+              }
+            }
+          } catch { routeValid=false; }
           let destinationCommitValid=false;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
