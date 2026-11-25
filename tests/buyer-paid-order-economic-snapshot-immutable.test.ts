@@ -81,8 +81,13 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
         // SQLite RAISE(IGNORE) is also a valid immutable rejection: it must
         // leave the target row unchanged even though it does not throw.
         expect(result.changes).toBe(0);
-      } catch {
-        // ABORT-style guards reject the write with an exception instead.
+      } catch (error) {
+        // ABORT-style guards reject the write with the specific immutable
+        // snapshot reason; unrelated SQL/fixture errors must not pass.
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain(
+          "buyer-paid order economic and attribution snapshots are immutable",
+        );
       }
     }
 
