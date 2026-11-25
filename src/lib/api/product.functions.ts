@@ -292,7 +292,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const withdrawalRows = (currentRows.results ?? [])
     .filter((row) => row.registry_status === "active" && !definitions.has(row.currency_code))
     .map((row) => ({
-      id: "currency-registry-withdrawal-" + row.currency_code + "-" + sourceHash.slice(0,16),
+      id: "currency-registry-withdrawal-" + row.currency_code + "-" + sourceHash.slice(0,24),
       currencyCode: row.currency_code,
       previousDefinitionVersionId: row.definition_version_id,
       sourceRelease,
