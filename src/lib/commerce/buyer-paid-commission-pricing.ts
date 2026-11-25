@@ -22,6 +22,7 @@ export type BuyerPaidCommissionOrderPrice = {
   commissionMinor: number;
   buyerCommissionMinor: number;
   sellerCommissionMinor: number;
+  roundingSurplusMinor: number;
   buyerPayableTotalMinor: number;
   sellerNetMinor: number;
   commissionTransactionKind: "ordinary_sale";
@@ -34,9 +35,10 @@ export type BuyerPaidCommissionOrderPrice = {
 
 /**
  * Calculates the 2.50% gross-sale commission once, then apportions it equally
- * between buyer and seller. An odd total in the currency's minor unit cannot be
- * split equally; the calculation fails closed until the owner approves a rounding
- * disposition. No payment or ledger is settled.
+ * between buyer and seller in whole minor units. If the total is odd, both payers
+ * contribute the same floor amount and the indivisible remainder is isolated in
+ * the owner-supervised Budget Surplus rounding line. This calculator only creates
+ * the immutable order snapshot; fulfillment persists the surplus ledger entry.
  */
 export function calculateBuyerPaidCommissionOrderPrice(
   listedUnitMinor: number,
@@ -56,11 +58,9 @@ export function calculateBuyerPaidCommissionOrderPrice(
 
   const grossSaleMinor = Number(gross);
   const commissionMinor = calculateCommissionMinor(grossSaleMinor);
-  if (commissionMinor % 2 !== 0) {
-    throw new RangeError("odd commission minor-unit amount requires an owner-approved equal-split rounding rule");
-  }
-  const buyerCommissionMinor = commissionMinor / 2;
-  const sellerCommissionMinor = commissionMinor / 2;
+  const buyerCommissionMinor = Math.floor(commissionMinor / 2);
+  const sellerCommissionMinor = buyerCommissionMinor;
+  const roundingSurplusMinor = commissionMinor - buyerCommissionMinor - sellerCommissionMinor;
   const buyerPayable = gross + BigInt(buyerCommissionMinor);
   const sellerNet = gross - BigInt(sellerCommissionMinor);
   if (buyerPayable > BigInt(Number.MAX_SAFE_INTEGER) || sellerNet < 0n) {
@@ -74,6 +74,7 @@ export function calculateBuyerPaidCommissionOrderPrice(
     commissionMinor,
     buyerCommissionMinor,
     sellerCommissionMinor,
+    roundingSurplusMinor,
     buyerPayableTotalMinor: Number(buyerPayable),
     sellerNetMinor: Number(sellerNet),
     commissionTransactionKind: "ordinary_sale",
@@ -102,6 +103,7 @@ export type PersistedBuyerPaidCommissionOrderSnapshot = {
   commissionTotalMinor: number | null;
   buyerCommissionMinor: number | null;
   sellerCommissionMinor: number | null;
+  roundingSurplusMinor: number | null;
   buyerPayableTotalMinor: number | null;
   sellerNetMinor: number | null;
 };
@@ -129,6 +131,7 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       && snapshot.commissionTotalMinor === expected.commissionMinor
       && snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
       && snapshot.sellerCommissionMinor === expected.sellerCommissionMinor
+      && snapshot.roundingSurplusMinor === expected.roundingSurplusMinor
       && snapshot.buyerPayableTotalMinor === expected.buyerPayableTotalMinor
       && snapshot.sellerNetMinor === expected.sellerNetMinor;
   } catch {
