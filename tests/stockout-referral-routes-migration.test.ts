@@ -1161,7 +1161,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          'canonical-1','order-route-evidence-key',NULL,1,
          'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
          'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -1218,7 +1218,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          'canonical-1','order-route-evidence-other-key',NULL,1,
          'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
          'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query(
       `INSERT INTO commission_allocations
@@ -1639,7 +1639,7 @@ test("referral reserve reclassification schema stays held until destinations rec
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
          'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -1739,7 +1739,7 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reclass-contract-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
          'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query(
       `INSERT INTO commission_allocations
@@ -1818,7 +1818,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-success-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
          'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -2561,7 +2561,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
            'EGP', 'canonical-1', ?, 'accepted', 1,
            'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
            'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-           'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
+           'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
       ).run(id, `merchant-b-sale-key-${index + 1}`);
       db.query(
         `INSERT INTO commission_allocations
