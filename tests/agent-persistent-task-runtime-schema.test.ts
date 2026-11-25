@@ -2072,8 +2072,26 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
   test("persists unknown outcomes as blocked snapshots", async () => {
     const now=Math.floor(Date.now()/1000);
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:blocked-snapshot:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:blocked-snapshot:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:blocked-snapshot:idem",
+    });
+    expect(started.status).toBe("started");
+    if(started.status!=="started") return;
     quarantineTask(now);
-    db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=? WHERE task_id='task:test'").run(now-10);
     const result=await persistAgentTaskReconciliationEvidence(
       makeD1Adapter(db),"task:test","hr3a:snapshot:blocked:idem",now,
     );
