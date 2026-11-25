@@ -28,7 +28,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     const insertAllocation = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')
         AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `);
