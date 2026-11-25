@@ -109,9 +109,14 @@ export function validateReferralV3OrderEvidence(
       throw new TypeError(`V3 ${key} evidence source or evidence IDs are invalid`);
     }
     if (item.state !== "unverified") {
+      const guestCustomerAbsence = key === "vertical_customer"
+        && item.state === "verified_absent"
+        && item.subjectId === "guest-order:" + input.orderId;
       const expectedSource = key === "horizontal_merchant"
         ? "stockout_route_chain_sessions.order_bound_fulfillment_evidence"
-        : `referral_tree_edges.role_bound.${key === "vertical_merchant" ? "merchant" : "customer"}.fulfilled_order`;
+        : guestCustomerAbsence
+          ? "orders.customer_user_id.null_guest_order"
+          : `referral_tree_edges.role_bound.${key === "vertical_merchant" ? "merchant" : "customer"}.fulfilled_order`;
       if (item.source !== expectedSource) {
         throw new TypeError(`V3 ${key} verified evidence is not from its approved fulfilled-order source`);
       }
