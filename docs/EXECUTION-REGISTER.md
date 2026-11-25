@@ -7991,3 +7991,12 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - [x] Confirmed the exact branch name appears in the Worker diagnostic `case "$CIRCLE_BRANCH"` allowlist. Therefore this run selects `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:currency-precision-runtime`, and `bun run test:http-rpc-security` rather than the diagnostic skip branch. The CircleCI artifact JSON was not independently downloaded/inspected; the conclusion is based on the committed branch selector and successful complete verify job.
 - [x] Current compare against `fix/commission-reserve-terminal-states`: **11 commits ahead / 0 behind**, with exactly the seven intended PR #83 paths in the net diff.
 - **Disposition:** candidate's configured CI verification is green after the branch-selector correction. This remains isolated local Worker/D1 verification; Hosted/production D1 is not tested. No merge, PR retarget, deployment, or publication.
+
+
+## 2026-11-25 — P0 static audit: commission payer and allocation mismatch
+
+- Inspected `src/lib/commerce/commission-allocation.ts`: the helper still defines `commission-split-v2-50-20-20-10` and weights 50/20/20/10.
+- Inspected `migrations/0153_buyer_paid_commission_order_snapshot.sql`: insert guards require buyer-full-fee payer version, buyer as sole payer, seller fee zero, and the legacy 50/20/20/10 split version.
+- This conflicts with the 2026-11-24 owner policy: 1.25% buyer + 1.25% seller; component allocation 50% project / 10% Association / 20% horizontal merchant referrals / 20% vertical registration referrals (two 10% vertical transaction-side paths).
+- Classification: **P0 / BLOCKED / NOT COMPLIANT** for new policy writes. Historical snapshots remain immutable. Before implementation, map all writers/readers/triggers/migrations/reserve and reward consumers; do not patch only the helper or only migration 0153.
+- Automated tests were not run and remain paused by owner instruction. This is static source inspection only. No production database, balances, payout, collection or release was changed.
