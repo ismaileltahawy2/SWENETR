@@ -133,30 +133,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .bind(order.id,order.id,order.id,order.id,order.id).first<{intent_count:number;evidence_count:number;session_count:number;event_count:number}>(),
             db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_minor,c.surplus_line_count,c.surplus_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_total_minor,(SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_total_minor FROM commission_pending_destination_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
               .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_line_count:number;actual_surplus_line_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
-            db.prepare(`SELECT p.source_destination_commit_id,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,
-              p.vertical_pool_minor,p.horizontal_pool_minor,p.total_input_minor,p.total_accounted_minor,p.evidence_json,p.evidence_sha256,
-              p.plan_json,p.plan_sha256,p.line_count,c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
-              c.line_count AS committed_line_count,c.total_input_minor AS committed_total_input_minor,
-              c.vertical_pool_minor AS committed_vertical_pool_minor,c.horizontal_pool_minor AS committed_horizontal_pool_minor,
-              c.surplus_line_count,c.surplus_total_minor,
-              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_line_count,
-              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_total_minor,
-              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='vertical') AS actual_vertical_minor,
-              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='horizontal') AS actual_horizontal_minor,
-              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
-              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_total_minor,
-              (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count,
-              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor
-             FROM commission_pending_referral_v4_plans p
-             JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
-             WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id)
-              .all<{source_destination_commit_id:string;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;
-                vertical_pool_minor:number;horizontal_pool_minor:number;total_input_minor:number;total_accounted_minor:number;
-                evidence_json:string;evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
-                committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;committed_total_input_minor:number;
-                committed_vertical_pool_minor:number;committed_horizontal_pool_minor:number;surplus_line_count:number;surplus_total_minor:number;
-                actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
-                actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number}>(),
+
           ]);
           const routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
