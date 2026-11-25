@@ -1,3 +1,9 @@
+## 2026-11-25 — Order-entry currency validation contract
+
+- Added a static regression contract asserting the order API resolves the approved product currency definition and verifies its precision/version before stock reservation.
+- Database migration 0283 remains the independent all-order enforcement layer.
+- Test authored but not run under the owner-directed pause.
+
 ## 2026-11-25 — Currency re-approval and bounded registry verification
 
 - Bulk currency import now creates a fresh immutable version ID, allowing a previously revoked ISO currency to be re-approved without rewriting its revoked record.
