@@ -170,3 +170,5 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 The verified-absent horizontal path now preserves its actual accepted-order preflight provenance (`stockout_route_order_intents.accepted_order_preflight`); verified-present horizontal evidence remains bound to the fulfilled route session. This prevents a no-route order from being mislabeled as a fulfilled route while still allowing authoritative absence to be validated.
 
 Fulfilled-route replay additionally recomputes SHA-256 from the persisted path snapshot JSON and compares it with the route digest before accepting the exact intent/session/event and ordered-hop reconciliation. The corresponding source-contract test was added. Tests remain unexecuted under the active pause.
+
+The verified-absent route adapter also rejects stray journey, intent, terminal-hop, snapshot, or hop data and requires the accepted-order preflight source. This prevents an inconsistent mixed state from being accepted as proof that no horizontal route existed.
