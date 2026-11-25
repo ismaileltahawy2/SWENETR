@@ -61,7 +61,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     }
     customerEvidence = {
       ...path.evidence,
-      source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+      source: "referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound",
     };
   } else {
     const evidenceId = "guest-customer-absence:" + input.orderId;
@@ -85,7 +85,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
 
   const merchantEvidence: ReferralV3Evidence = {
     ...input.merchantPath.evidence,
-    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
   };
 
   const route = input.routePreflight;
