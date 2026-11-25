@@ -1545,3 +1545,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Confirmed the V4 ordinary-currency and TAHAWY planners remain pure. The pending destination tables and commit marker persist the V2 destination-plan shape, not a separately committed V4 referral-settlement plan. In particular, V4's unverified vertical hold has no selected side/subpath, so it must not be silently coerced into an ordinary V2 destination line.
 - Recorded the sequential next task in the architecture governance document: define and implement append-only, evidence-bound V4 plan/line/commit persistence with idempotent replay and explicit independent-pool dispositions. No financial postings, reserve release, promotion, payout, or settlement are authorized by this work.
 - Tests remain paused and unexecuted; migrations remain unapplied; no live D1 or historical financial data was changed.
+
+
+## 2026-11-25 — V4 pending referral persistence contract
+
+- Added `docs/REFERRAL-V4-PENDING-PERSISTENCE-DESIGN-20261125.md` specifying the V4 plan envelope, normalized lines, distinct pending-surplus mirrors, immutable commit proof, exact V2 source-pool binding, currency/TAHAWY separation, atomic write/replay, and required regression coverage.
+- The design explicitly preserves an unverified vertical pool as a held line with no selected side; it does not coerce V4 data into the V2 pending destination schema.
+- Next step is schema and writer implementation only. No promotion, cash posting, reserve release, payout, settlement, migration application, or test execution was performed.
