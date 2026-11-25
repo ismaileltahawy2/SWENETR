@@ -73,7 +73,7 @@ test("0282 rejects product and order writes until the owner approves the source-
   expect(() => db.query(`
     INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency,
       currency_minor_unit_precision,currency_definition_version_id)
-    VALUES ('blocked-order','legacy-product','blocked-key',1,'EGP',2,'iso4217-egp-818-minor2-v1')
+    VALUES ('blocked-order','initial-product','blocked-key',1,'EGP',2,'iso4217-egp-818-minor2-v1')
   `).run()).toThrow(/approved currency precision snapshot/);
   db.close();
 });
@@ -145,7 +145,7 @@ test("0283 requires an approved currency snapshot for every new order, including
   db.exec(allOrdersMigration);
   expect(() => db.query(`
     INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency)
-    VALUES ('unapproved-order','legacy-product','unapproved-key',0,'EGP')
+    VALUES ('unapproved-order','initial-product','unapproved-key',0,'EGP')
   `).run()).toThrow(/every new order requires/);
   db.query(`
     INSERT INTO currency_definition_versions (
@@ -161,12 +161,12 @@ test("0283 requires an approved currency snapshot for every new order, including
   db.query(`
     UPDATE products
     SET currency_minor_unit_precision=2,currency_definition_version_id='egp-approved-for-all-orders'
-    WHERE id='legacy-product'
+    WHERE id='initial-product'
   `).run();
   db.query(`
     INSERT INTO orders (id,product_id,idempotency_key,commission_snapshot_required,currency,
       currency_minor_unit_precision,currency_definition_version_id)
-    VALUES ('approved-non-commission-order','legacy-product','approved-non-commission-key',0,
+    VALUES ('approved-non-commission-order','initial-product','approved-non-commission-key',0,
       'EGP',2,'egp-approved-for-all-orders')
   `).run();
   expect(db.query(`
