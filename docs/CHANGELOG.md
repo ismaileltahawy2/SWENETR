@@ -1301,3 +1301,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added migration `0273_commission_rounding_remainder_budget_surplus.sql`; historical payer snapshots are preserved and the prior split remains accepted only for existing snapshots.
 - Updated the pure pricing regression definitions for equal whole-unit payer amounts and the isolated remainder.
 - Status: CODED / SOURCE READ-BACK ONLY. Automated tests remain paused by owner instruction; migration not applied; no commission collected, surplus settled, or money moved.
+ 
+
+- **Conservation follow-up:** the indivisible minor unit is now carved out before the 50/20/20/10 destination split. The allocation header retains the full commission total, while `rounding_surplus_minor` records the carved-out unit and the four component pools distribute only the remainder. This prevents the separate Budget Surplus entry from duplicating an amount already assigned to project/referral/Association.
+- Added migration `0274_exclude_rounding_surplus_from_commission_distribution.sql` to enforce the five-destination conservation equation: project + vertical referral + horizontal referral + Association + rounding surplus = total commission. Historical allocations retain zero rounding surplus and their original component split.
+- Fulfillment replay now verifies the immutable rounding amount and applies the order's saved rounding disposition; legacy snapshots with no rounding field retain their prior behavior.
+- Added regression definitions for the pure fulfillment planner and the owner-held database ledger entry. These tests have NOT been executed.
