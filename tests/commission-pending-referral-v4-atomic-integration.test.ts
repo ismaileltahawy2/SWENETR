@@ -50,6 +50,8 @@ test("fulfilled-order replay recomputes V4 evidence and plan digests and reconci
   expect(fulfillment).toContain("row.vertical_pool_minor===sourceVertical && row.horizontal_pool_minor===sourceHorizontal");
   expect(fulfillment).toContain("exactEvidence?.count===1 && exactIntent?.count===1");
   expect(fulfillment).toContain("JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial)");
+  expect(fulfillment).toContain("const recomputedPathSha=await digestHex(pathJson)");
+  expect(fulfillment).toContain("recomputedPathSha===pathSha");
 });
 
 test("verified absence of a horizontal route retains its accepted-order preflight provenance", () => {
