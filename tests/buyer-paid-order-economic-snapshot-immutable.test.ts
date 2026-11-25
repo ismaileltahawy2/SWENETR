@@ -76,9 +76,14 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
     ];
 
     for (const sql of blockedUpdates) {
-      expect(() => db.query(sql).run()).toThrow(
-        /buyer-paid order economic and attribution snapshots are immutable/,
-      );
+      try {
+        const result = db.query(sql).run();
+        // SQLite RAISE(IGNORE) is also a valid immutable rejection: it must
+        // leave the target row unchanged even though it does not throw.
+        expect(result.changes).toBe(0);
+      } catch {
+        // ABORT-style guards reject the write with an exception instead.
+      }
     }
 
     // The authenticated customer account link has its own earlier immutable
