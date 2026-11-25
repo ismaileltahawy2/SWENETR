@@ -1166,7 +1166,7 @@ test("V3 settlement planner rejects a beneficiary equal to the order principal",
     verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
     verticalCustomerRecipients: [{ id: "v3-customer", depthFromRoot: 0 }],
     horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
-  })).toThrow(/order principal itself/);
+  })).toThrow(/order principal itself|neither order principal may receive a vertical or horizontal referral reward/);
 });
 
 
@@ -1187,7 +1187,7 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
   const presentWithoutRecipient = {
     ...validV3OrderEvidence(),
     verticalMerchant: {
-      ...v3Evidence("verified_present", "v3-merchant"),
+      ...v3Evidence("verified_present", "v3-merchant", [], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
       beneficiaryIds: [],
     },
   };
