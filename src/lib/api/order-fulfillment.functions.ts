@@ -49,6 +49,7 @@ import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillme
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
 import { buildPendingReferralV4CurrencyPersistencePlan } from "../commerce/commission-pending-referral-v4-writer";
+import { validateReferralV3OrderEvidence, digestReferralV3OrderEvidenceSnapshot } from "../commerce/referral-v3-order-evidence";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: ReferralDistributionPolicyVersion; created_at: string };
@@ -132,6 +133,30 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .bind(order.id,order.id,order.id,order.id,order.id).first<{intent_count:number;evidence_count:number;session_count:number;event_count:number}>(),
             db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_minor,c.surplus_line_count,c.surplus_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_total_minor,(SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_total_minor FROM commission_pending_destination_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
               .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_line_count:number;actual_surplus_line_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
+            db.prepare(`SELECT p.source_destination_commit_id,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,
+              p.vertical_pool_minor,p.horizontal_pool_minor,p.total_input_minor,p.total_accounted_minor,p.evidence_json,p.evidence_sha256,
+              p.plan_json,p.plan_sha256,p.line_count,c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+              c.line_count AS committed_line_count,c.total_input_minor AS committed_total_input_minor,
+              c.vertical_pool_minor AS committed_vertical_pool_minor,c.horizontal_pool_minor AS committed_horizontal_pool_minor,
+              c.surplus_line_count,c.surplus_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_line_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_total_minor,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='vertical') AS actual_vertical_minor,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='horizontal') AS actual_horizontal_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor
+             FROM commission_pending_referral_v4_plans p
+             JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
+             WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id)
+              .all<{source_destination_commit_id:string;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;
+                vertical_pool_minor:number;horizontal_pool_minor:number;total_input_minor:number;total_accounted_minor:number;
+                evidence_json:string;evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
+                committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;committed_total_input_minor:number;
+                committed_vertical_pool_minor:number;committed_horizontal_pool_minor:number;surplus_line_count:number;surplus_total_minor:number;
+                actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
+                actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number}>(),
           ]);
           const routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
@@ -186,7 +211,76 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && commits.length===0 && policy?.status==="not_snapshotted";
             }
           } catch { destinationCommitValid=false; }
-          if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid)
+          let referralV4CommitValid=false;
+          try {
+            const commits = (await db.prepare(`SELECT p.source_destination_commit_id,p.currency,p.currency_minor_unit_precision,
+              p.currency_definition_version_id,p.vertical_pool_minor,p.horizontal_pool_minor,p.total_input_minor,
+              p.total_accounted_minor,p.evidence_json,p.evidence_sha256,p.plan_json,p.plan_sha256,p.line_count,
+              c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+              c.line_count AS committed_line_count,c.total_input_minor AS committed_total_input_minor,
+              c.vertical_pool_minor AS committed_vertical_pool_minor,c.horizontal_pool_minor AS committed_horizontal_pool_minor,
+              c.surplus_line_count,c.surplus_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_line_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_total_minor,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='vertical') AS actual_vertical_minor,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='horizontal') AS actual_horizontal_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor
+              FROM commission_pending_referral_v4_plans p
+              JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
+              WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
+                source_destination_commit_id:string;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;
+                vertical_pool_minor:number;horizontal_pool_minor:number;total_input_minor:number;total_accounted_minor:number;
+                evidence_json:string;evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
+                committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;committed_total_input_minor:number;
+                committed_vertical_pool_minor:number;committed_horizontal_pool_minor:number;surplus_line_count:number;surplus_total_minor:number;
+                actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
+                actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
+              }>();
+            const v4Rows=commits.results ?? [];
+            const payload=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{referralV4OrderEvidence?:unknown}};
+            if(order.commission_destination_policy_version===COMMISSION_DESTINATION_POLICY_V2){
+              const row=v4Rows.length===1?v4Rows[0]:null;
+              if(row && payload.fulfillmentEvidence?.referralV4OrderEvidence){
+                const verified=validateReferralV3OrderEvidence(payload.fulfillmentEvidence.referralV4OrderEvidence as never);
+                const evidenceSha=await digestReferralV3OrderEvidenceSnapshot(verified);
+                const plan=JSON.parse(row.plan_json) as {snapshotCanonicalMaterial?:string;totalInputMinor?:number;totalAccountedMinor?:number;verticalPoolMinor?:number;horizontalPoolMinor?:number;lines?:unknown[]};
+                referralV4CommitValid= row.source_destination_commit_id===heldVault.id+":destination-plan-commit"
+                  && row.currency===order.currency
+                  && row.currency_minor_unit_precision===order.currency_minor_unit_precision
+                  && row.currency_definition_version_id===order.currency_definition_version_id
+                  && row.evidence_json===verified.snapshotCanonicalMaterial
+                  && row.evidence_sha256===evidenceSha
+                  && await digestHex(row.plan_json)===row.plan_sha256
+                  && plan.snapshotCanonicalMaterial===row.evidence_json
+                  && plan.totalInputMinor===row.total_input_minor
+                  && plan.totalAccountedMinor===row.total_accounted_minor
+                  && row.total_input_minor===row.vertical_pool_minor+row.horizontal_pool_minor
+                  && row.vertical_pool_minor===row.actual_vertical_minor
+                  && row.horizontal_pool_minor===row.actual_horizontal_minor
+                  && row.line_count===plan.lines?.length
+                  && row.line_count===row.actual_line_count
+                  && row.total_input_minor===row.actual_total_minor
+                  && row.plan_sha256===row.committed_plan_sha256
+                  && row.evidence_sha256===row.committed_evidence_sha256
+                  && row.line_count===row.committed_line_count
+                  && row.total_input_minor===row.committed_total_input_minor
+                  && row.vertical_pool_minor===row.committed_vertical_pool_minor
+                  && row.horizontal_pool_minor===row.committed_horizontal_pool_minor
+                  && row.surplus_line_count===row.actual_surplus_line_count
+                  && row.surplus_total_minor===row.actual_surplus_total_minor
+                  && row.surplus_line_count===row.actual_surplus_count
+                  && row.surplus_total_minor===row.actual_surplus_mirror_total_minor;
+              }
+            } else {
+              const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_plans WHERE vault_id=?")
+                .bind(heldVault.id).first<{count:number}>();
+              referralV4CommitValid=(count?.count ?? 0)===0 && v4Rows.length===0;
+            }
+          } catch { referralV4CommitValid=false; }
+          if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid || !referralV4CommitValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
