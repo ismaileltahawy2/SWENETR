@@ -654,3 +654,6 @@ Remaining gates:
 4. No reserve promotion, allocation, payout, settlement, or live financial posting is implemented by this change.
 
 CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the CircleCI verify context as success. This workflow was triggered automatically by the branch pushes; no test or CI command was manually started from this session. The automatic run means the earlier test-pause intention was not fully preserved at the workflow level. No migration was applied and no financial action was performed.
+### 2026-11-26 — route evidence replay correction
+
+A verified absence of a stockout route is now explicitly accepted only from the accepted-order preflight source; it is not represented as a fulfilled route session. For present routes, replay recomputes the path-snapshot SHA-256 and reconciles the exact intent, session, fulfilled event, and ordered hop material. Source-contract coverage was added; no tests were run.
