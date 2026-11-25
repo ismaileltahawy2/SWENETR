@@ -59,14 +59,18 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 });
 
 
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), currency: z.string().regex(/^[A-Z]{3}$/).default("EGP"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const db = requireDb();
-  const currencyDefinition = await db.prepare("SELECT id,minor_unit_precision FROM currency_definition_versions WHERE currency_code='EGP' AND approval_status='approved' ORDER BY effective_at DESC LIMIT 1").first<{id:string;minor_unit_precision:number}>();
-  if (!currencyDefinition || currencyDefinition.minor_unit_precision !== 2) {
-    return { ok: false as const, message: "تعريف دقة الجنيه المصري لم يحصل على اعتماد المالك بعد؛ لم يتم إنشاء المنتج." };
+  const currencyDefinition = await db.prepare("SELECT id,minor_unit_precision FROM currency_definition_versions WHERE currency_code=? AND approval_status='approved' ORDER BY effective_at DESC LIMIT 1").bind(data.currency).first<{id:string;minor_unit_precision:number}>();
+  if (!currencyDefinition || !Number.isInteger(currencyDefinition.minor_unit_precision) || currencyDefinition.minor_unit_precision < 0 || currencyDefinition.minor_unit_precision > 4) {
+    return { ok: false as const, message: "العملة المختارة غير معتمدة أو لا يتوفر لها تعريف دقة موثوق؛ لم يتم إنشاء المنتج." };
   }
+  let priceMinor: number;
+  try { priceMinor = majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision); }
+  catch { return { ok: false as const, message: "السعر يتجاوز نطاق الدقة أو التخزين الآمن للعملة المختارة." }; }
+  if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
   const id = crypto.randomUUID();
   let canonicalProductId: string | null = null;
   if (data.brand && data.model) {
@@ -76,8 +80,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     canonicalProductId = identity?.id ?? null;
   }
   const statements = [
-    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?,?,?)")
-      .bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision),data.stock,canonicalProductId,currencyDefinition.minor_unit_precision,currencyDefinition.id),
+    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,?,?, 'active',?,?,?)")
+      .bind(id,user.id,data.title,data.description,data.category,priceMinor,data.currency,data.stock,canonicalProductId,currencyDefinition.minor_unit_precision,currencyDefinition.id),
   ];
   if (data.stock > 0) {
     statements.push(
