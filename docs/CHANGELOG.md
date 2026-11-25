@@ -1552,3 +1552,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added `docs/REFERRAL-V4-PENDING-PERSISTENCE-DESIGN-20261125.md` specifying the V4 plan envelope, normalized lines, distinct pending-surplus mirrors, immutable commit proof, exact V2 source-pool binding, currency/TAHAWY separation, atomic write/replay, and required regression coverage.
 - The design explicitly preserves an unverified vertical pool as a held line with no selected side; it does not coerce V4 data into the V2 pending destination schema.
 - Next step is schema and writer implementation only. No promotion, cash posting, reserve release, payout, settlement, migration application, or test execution was performed.
+
+
+## 2026-11-25 — V4 currency-minor pending schema
+
+- Added migration 0285 with append-only V4 currency plan, line, pending Budget Surplus mirror and commit tables.
+- Database guards bind each V4 plan to the exact fulfilled vault, V2 destination commit, source evidence digest and approved currency precision/version; commit checks independently conserve vertical and horizontal pools and match canonical plan lines to normalized rows.
+- Added a focused source-contract test file. It remains unexecuted while the owner test pause is active.
+- TAHAWY was intentionally deferred because the current pending-vault payload has no immutable TAHAWY source-pool snapshot. No migration was applied and no financial posting or settlement occurred.
