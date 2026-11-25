@@ -115,12 +115,15 @@ BEGIN SELECT RAISE(ABORT,'pending commission vault must preserve the order curre
 CREATE TRIGGER trg_pending_destination_currency_precision_insert_guard
 BEFORE INSERT ON commission_pending_destination_lines
 WHEN NOT EXISTS (
- SELECT 1 FROM orders o
+ SELECT 1 FROM orders o JOIN commission_pending_vault v ON v.id=NEW.vault_id
  WHERE o.id=NEW.order_id AND o.currency=NEW.currency
   AND o.currency_minor_unit_precision=NEW.currency_minor_unit_precision
   AND o.currency_definition_version_id=NEW.currency_definition_version_id
+  AND v.order_id=o.id AND v.currency=NEW.currency
+  AND v.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND v.currency_definition_version_id=NEW.currency_definition_version_id
 )
-BEGIN SELECT RAISE(ABORT,'pending destination line must preserve the order currency precision snapshot'); END;
+BEGIN SELECT RAISE(ABORT,'pending destination line must preserve the order and vault currency precision snapshot'); END;
 
 CREATE TRIGGER trg_pending_surplus_currency_precision_insert_guard
 BEFORE INSERT ON commission_pending_budget_surplus_entries
