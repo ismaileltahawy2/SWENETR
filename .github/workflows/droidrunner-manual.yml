@@ -41,7 +41,7 @@ jobs:
               printf '%s: ' "$tool"
               command -v "$tool"
             else
-              printf '%s: unavailable\\n' "$tool"
+              printf '%s: unavailable\n' "$tool"
             fi
           done
           for path in /system/bin/linker64 /system/bin/linker /apex/com.android.runtime/bin/linker64; do
