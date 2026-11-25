@@ -23,6 +23,17 @@ test("V3 settlement preparation is owner-only and requires one fulfilled enrolle
   expect(handler).toContain("rows.results[0].allocation_id, actor.id");
 });
 
+test("V3 owner preparation refuses pending commission vaults before reading an allocation enrollment", () => {
+  const handler = ownerV3Handler();
+  const vaultRead = handler.indexOf("commission_pending_vault");
+  const vaultGuard = handler.indexOf("commission_vault_promotion_not_implemented");
+  const allocationRead = handler.indexOf("commission_referral_v3_policy_enrollments");
+  expect(vaultRead).toBeGreaterThanOrEqual(0);
+  expect(vaultGuard).toBeGreaterThan(vaultRead);
+  expect(vaultGuard).toBeLessThan(allocationRead);
+  expect(handler.slice(vaultRead, vaultGuard)).toContain("commission_vault_ambiguous");
+});
+
 test("V3 owner API exposes plan persistence without authorizing reserve release or payout", () => {
   const handler = ownerV3Handler();
   expect(handler).toContain("referralReserveReleased: false as const");
