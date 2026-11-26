@@ -12,6 +12,7 @@ ALTER TABLE commission_pending_vault ADD COLUMN tahawy_tree_weighting_rule_versi
 CREATE TRIGGER trg_commission_pending_vault_requires_tahawy_snapshot
 BEFORE INSERT ON commission_pending_vault
 WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+ AND NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
  AND (
    NEW.commission_tahawy IS NULL OR NEW.commission_tahawy='' OR NEW.commission_tahawy GLOB '*[^0-9]*'
    OR (NEW.commission_tahawy<>'0' AND substr(NEW.commission_tahawy,1,1) NOT BETWEEN '1' AND '9')
@@ -244,6 +245,7 @@ WHEN NEW.event_type='commission_vault_held'
   SELECT 1 FROM commission_pending_vault v
   WHERE v.order_id=NEW.order_id
    AND v.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+   AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
  )
  AND NOT EXISTS (
   SELECT 1 FROM commission_pending_vault v
