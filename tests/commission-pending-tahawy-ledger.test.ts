@@ -77,12 +77,15 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     // A valid TAHAWY snapshot is not enough: its cash-currency destination
     // plan must already be committed in the same vault before TAHAWY lines.
     const unlinkedVaultId = "tahawy-vault-without-cash-destination";
+    const unlinkedOrderId = "tahawy-order-without-cash-destination";
+    db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(unlinkedOrderId,plan.treeWeightingRuleVersion);
     db.query(`INSERT INTO commission_pending_vault(
       id,order_id,commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
       destination_policy_version,payload_json,payload_sha256,state,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
       association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
-    ) VALUES (?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
-      unlinkedVaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+    ) VALUES (?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+      unlinkedVaultId,unlinkedOrderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "commission-rate-v2-250bp",250,
       "commission-destination-v2-project50-association10-horizontal20-vertical20",
       payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
       plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
@@ -92,7 +95,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       id,vault_id,order_id,line_index,component,destination,recipient_id,disposition,reason,
       amount_tahawy,depth_from_root,rate_rule_version,split_rule_version,tree_weighting_rule_version,idempotency_key
     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      unlinkedVaultId+":line:0",unlinkedVaultId,orderId,0,lines[0].component,lines[0].destination,
+      unlinkedVaultId+":line:0",unlinkedVaultId,unlinkedOrderId,0,lines[0].component,lines[0].destination,
       lines[0].recipientId,lines[0].disposition,lines[0].reason,lines[0].amountTahawy,
       lines[0].depthFromRoot,plan.rateRuleVersion,plan.splitRuleVersion,plan.treeWeightingRuleVersion,
       "tahawy-line:"+unlinkedVaultId+":0",
@@ -136,7 +139,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-after-commit',?,'commission_vault_held')").run(orderId);
 
     const entries = db.query(`SELECT account_code,component,disposition,unit_domain,currency,amount_minor,amount_tahawy
-      FROM commission_ledger_entries ORDER BY id`).all() as Array<Record<string,unknown>>;
+      FROM commission_ledger_entries WHERE order_id=? ORDER BY id`).all(orderId) as Array<Record<string,unknown>>;
     expect(entries).toHaveLength(5);
     expect(entries.every((entry)=>entry.unit_domain==="tahawy_units" && entry.currency===null && entry.amount_minor===null)).toBe(true);
     expect(entries.reduce((sum,entry)=>sum+BigInt(String(entry.amount_tahawy)),0n)).toBe(40_000_000_000n);
