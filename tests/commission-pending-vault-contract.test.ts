@@ -133,6 +133,8 @@ test("currency precision snapshots are source-backed, owner-approved, and propag
   expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_immutable");
   expect(vaultWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
   expect(vaultWriter).toContain("currencyMinorUnitPrecision");
+  expect(vaultWriter).toContain("commission_tahawy,project_share_tahawy");
+  expect(vaultWriter).toContain("pending vault TAHAWY amounts do not match the gross-sale 250bp policy snapshot");
   expect(pendingDestinationWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
   expect(placement).toContain("currency_minor_unit_precision");
   expect(placement).toContain("currency_definition_version_id");
