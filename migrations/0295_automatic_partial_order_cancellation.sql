@@ -77,6 +77,12 @@ WHEN NOT EXISTS (
     AND NEW.currency=o.currency
     AND NEW.currency_minor_unit_precision=o.currency_minor_unit_precision
     AND NEW.currency_definition_version_id=o.currency_definition_version_id
+    AND (
+      NOT EXISTS(SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL)
+      OR EXISTS(SELECT 1 FROM stockout_route_order_intents i
+        JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
+        WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='order_pending')
+    )
     AND NEW.accepted_quantity=NEW.requested_quantity
     AND NEW.remaining_quantity=o.quantity
       - COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
