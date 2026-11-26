@@ -928,7 +928,7 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
-          <h2>دفتر فائض العمولة الموحد — المصدر المحاسبي المعتمد</h2>
+          <h2>دفتر فائض العمولة الموحد — أحدث 1000 قيد</h2>
           <p>
             هذا العرض يقرأ من دفتر العمولة المركزي غير القابل للتعديل. لا تُجمع وحدات
             العملة الصغرى مع وحدات TAHAWY، وقيد memo لا يعني تحصيلًا أو صرفًا.
@@ -970,6 +970,27 @@ function DeveloperBudgetSurplusPage() {
                       <td>{entry.disposition} · {entry.direction}</td>
                       <td><code>{entry.order_id ?? "—"}</code></td>
                       <td><code>{entry.source_table}:{entry.source_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h3>عدد القيود الكامل في الدفتر المركزي حسب الوحدة والمكوّن والحالة</h3>
+          <p>هذا الملخص يحصي كامل القيود المطابقة، بينما يعرض الجدول السابق أحدث 1000 قيد تفصيلي فقط.</p>
+          {result.canonicalBudgetSurplusTotals.length === 0 ? (
+            <p>لا توجد قيود فائض في الدفتر المركزي.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>نطاق الوحدة</th><th>العملة</th><th>الدقة</th><th>المكوّن</th><th>التصنيف</th><th>عدد القيود</th></tr></thead>
+                <tbody>
+                  {result.canonicalBudgetSurplusTotals.map((total) => (
+                    <tr key={total.unit_domain + ":" + (total.currency ?? "TAHAWY") + ":" + total.component + ":" + total.disposition}>
+                      <td>{total.unit_domain === "currency_minor" ? "عملة صغرى" : "TAHAWY"}</td>
+                      <td>{total.currency ?? "—"}</td>
+                      <td>{total.currency_minor_unit_precision ?? "—"}</td>
+                      <td>{total.component}</td><td>{total.disposition}</td><td>{total.entries}</td>
                     </tr>
                   ))}
                 </tbody>
