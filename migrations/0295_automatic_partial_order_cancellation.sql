@@ -207,7 +207,13 @@ DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
 CREATE TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot
 BEFORE UPDATE OF status ON orders
 WHEN NEW.status='fulfilled' AND NEW.commission_snapshot_required=1
- AND NOT EXISTS (
+ AND NOT (
+  EXISTS (SELECT 1 FROM commission_allocations a
+    WHERE a.order_id=NEW.id AND a.gross_minor=NEW.commission_basis_minor
+      AND a.currency=NEW.currency AND a.commission_minor=NEW.commission_total_minor
+      AND a.commission_rate_rule_version=NEW.commission_rate_rule_version
+      AND a.rule_version=NEW.commission_split_rule_version)
+  OR EXISTS (
   SELECT 1 FROM commission_pending_vault v
   WHERE v.order_id=NEW.id AND v.currency=NEW.currency
     AND v.gross_minor=NEW.unit_price_minor*(NEW.quantity-COALESCE(
@@ -223,7 +229,7 @@ WHEN NEW.status='fulfilled' AND NEW.commission_snapshot_required=1
       ELSE CAST(v.commission_total_minor/2 AS INTEGER) END
     AND v.buyer_payable_total_minor=v.gross_minor+v.buyer_commission_minor
     AND v.seller_net_minor=v.gross_minor-v.seller_commission_minor
- )
+ ))
 BEGIN
- SELECT RAISE(ABORT,'fulfilled order requires pending-vault evidence matching the remaining quantity and commission snapshot');
+ SELECT RAISE(ABORT,'fulfilled order requires matching immutable allocation or pending-vault evidence for its effective quantity');
 END;
