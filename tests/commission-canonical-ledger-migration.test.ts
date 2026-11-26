@@ -107,6 +107,10 @@ test("canonical journal rejects entries that are not exact projections of immuta
   expect(pendingSourceGuardMigration).toContain("NEW.source_table='commission_pending_destination_lines'");
   expect(pendingSourceGuardMigration).toContain("commission_pending_tahawy_lines");
   expect(pendingSourceGuardMigration).toContain("NEW.source_sha256 IS v.payload_sha256");
+  expect(pendingSourceGuardMigration).toContain("NEW.idempotency_key='commission-ledger:hold:'||v.id");
+  expect(pendingSourceGuardMigration).toContain("NEW.id='commission-entry:'||l.id");
+  expect(pendingSourceGuardMigration).toContain("NEW.idempotency_key IS l.idempotency_key");
+  expect(pendingSourceGuardMigration).toContain("NEW.created_at IS l.created_at");
   expect(pendingSourceGuardMigration).toContain("NEW.amount_minor IS l.amount_minor");
   expect(pendingSourceGuardMigration).toContain("NEW.amount_tahawy IS l.amount_tahawy");
   expect(pendingSourceGuardMigration).toContain("NEW.direction='memo'");
