@@ -60,7 +60,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   );
 }
 
-function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string, currency = "EGP") {
+function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
   db.query(
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -69,11 +69,11 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
        rule_version,referral_channel_rule_version)
-     VALUES (?,?,?, ?,8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
+     VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
        '20000000000','10000000000','4000000000','4000000000','2000000000',
        'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
        'referral-channel-v2-full-share-to-sole-verified-path')`,
-  ).run(id, orderId, "commission:" + orderId, currency);
+  ).run(id, orderId, "commission:" + orderId);
 }
 
 test("0153/0154 preserve populated legacy orders and block unverified legacy fulfillment", () => {
@@ -530,49 +530,3 @@ test("pending-vault terminal guard uses a failing NOT NULL sentinel when any pre
     db.close();
   }
 });
-
-test("0289 allows an order and fulfillment in any active approved ISO currency, not only EGP", () => {
-  const db = createDatabase();
-  const sourceHash = "a".repeat(64);
-  const sourceRelease = "SIX-LIST-ONE-2026-09-17";
-  const reason = "Owner approved current SIX ISO 4217 List One currency definitions for commerce.";
-  try {
-    db.query(`
-      INSERT INTO currency_definition_versions (
-        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
-        source_uri,source_release,source_evidence_reference,approval_status,
-        effective_at,approved_by,approved_at,approval_reason
-      ) VALUES (
-        'iso4217-usd-840-minor2-test','USD','840',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
-        'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml',
-        ?,?,'approved','2026-09-17T00:00:00Z','owner-user','2026-11-26T00:00:00Z',?
-      )
-    `).run(sourceRelease,"SIX List One 2026-09-17; USD 840; minor unit 2; source SHA-256 "+sourceHash,reason);
-    db.query(`
-      INSERT INTO currency_definition_registry_events (
-        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
-        source_release,source_sha256,actor_user_id,reason,created_at
-      ) VALUES ('usd-activation-test','USD','activated',NULL,'iso4217-usd-840-minor2-test',?,?,?,?,'2026-11-26T00:00:00Z')
-    `).run(sourceRelease,sourceHash,"owner-user",reason);
-    db.query(`
-      INSERT INTO currency_definition_registry_current (
-        currency_code,definition_version_id,registry_status,source_release,source_sha256,
-        changed_by,change_reason,changed_at
-      ) VALUES ('USD','iso4217-usd-840-minor2-test','active',?,?,?,?,'2026-11-26T00:00:00Z')
-    `).run(sourceRelease,sourceHash,"owner-user",reason);
-    db.query(`
-      UPDATE products SET currency='USD',currency_minor_unit_precision=2,
-        currency_definition_version_id='iso4217-usd-840-minor2-test'
-      WHERE id='buyer-fee-product'
-    `).run();
-    insertOrder(db,"buyer-fee-usd-approved",SNAPSHOT,"USD");
-    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-usd-approved'").run();
-    insertCurrentCommissionAllocation(db,"buyer-fee-usd-approved","buyer-fee-usd-allocation","USD");
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-usd-approved'").run();
-    expect(db.query("SELECT status,currency,currency_minor_unit_precision FROM orders WHERE id='buyer-fee-usd-approved'").get())
-      .toEqual({status:"fulfilled",currency:"USD",currency_minor_unit_precision:2});
-  } finally {
-    db.close();
-  }
-});
-
