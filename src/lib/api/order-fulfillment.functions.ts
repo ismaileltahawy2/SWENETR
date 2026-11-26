@@ -29,7 +29,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, planCommissionTahawyEntitlements, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -680,6 +680,22 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             destinationPlan = planCommissionEntitlements({
               commissionMinor: order.commission_total_minor!,
               evidence: commissionEvidence,
+            });
+            const commissionLineSnapshot = snapshotCommissionOrderLine({
+              lineId: order.id,
+              merchantId: user.id,
+              listedUnitMinor: order.unit_price_minor,
+              merchantDiscountUnitMinor: 0,
+              quantity: order.quantity,
+              currency: {
+                currency: order.currency,
+                minorUnitPrecision: order.currency_minor_unit_precision!,
+                definitionVersionId: order.currency_definition_version_id!,
+              },
+            });
+            assertCommissionEntitlementConservation({
+              lineSnapshots: [commissionLineSnapshot],
+              destinationPlans: [destinationPlan],
             });
             tahawyPlan = planCommissionTahawyEntitlements({
               grossMinor: order.commission_basis_minor,
