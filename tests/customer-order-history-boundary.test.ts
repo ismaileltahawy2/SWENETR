@@ -88,3 +88,39 @@ describe("customer-owned order history boundary", () => {
     expect(account).not.toContain("إلغاء الطلب الآن");
   });
 });
+
+
+  test("creation, acceptance, full cancellation and partial cancellation bind lifecycle events to their committed state changes", async () => {
+    const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
+    const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
+    const partialCancellation = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
+    const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+
+    // Creation emits its event only after the order row exists, and success/replay
+    // requires that exact event rather than an order row by itself.
+    expect(placement).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created'");
+    expect(placement).toContain("e.id=? AND e.event_type='created'");
+    expect(placement).toContain("prior.has_created_event !== 1");
+
+    // Acceptance is a pending -> accepted transition followed by an event in the
+    // same batch; its NULL-order sentinel forces rollback if either is absent.
+    expect(acceptance).toContain("status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
+    expect(acceptance).toContain("SELECT ?,?,?,?,? WHERE changes()=1");
+    expect(acceptance).toContain("'acceptance_guard'");
+    expect(acceptance).toContain("hasCommittedAcceptance");
+
+    // Full cancellation binds the event to the successful status transition and
+    // uses an atomic sentinel; retry reconciliation requires the actor-bound event.
+    expect(cancellation).toContain("status='cancelled'");
+    expect(cancellation).toContain("SELECT ?,?,?,?,? WHERE changes()=1");
+    expect(cancellation).toContain("'cancellation_guard'");
+    expect(cancellation).toContain("hasCommittedCancellation");
+
+    // Partial cancellation uses one immutable adjustment/event pair; replay is
+    // accepted only when the linked event and the exact idempotency identity exist.
+    expect(partialCancellation).toContain("e.quantity_adjustment_id=a.id");
+    expect(partialCancellation).toContain("e.event_type='partially_cancelled'");
+    expect(partialCancellation).toContain("quantity_adjustment_id");
+    expect(partialCancellation).toContain("'partial_event_guard'");
+    expect(partialCancellation).toContain("prior.requested_quantity!==data.quantity");
+  });
