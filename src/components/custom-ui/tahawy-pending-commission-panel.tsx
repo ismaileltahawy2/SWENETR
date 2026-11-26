@@ -38,6 +38,19 @@ export function TahawyPendingCommissionPanel({
           <p>
             {t("المطالبة والتحويل غير مفعّلين لهذه القيود.","Claiming and conversion are disabled for these entries.")}
           </p>
+          {status.pendingCommissionContexts.length > 0 ? (
+            <div className="sw-dashboard-state">
+              <strong>{t("الإجمالي المعلّق حسب عملة المصدر","Pending totals by source currency")}</strong>
+              {status.pendingCommissionContexts.map((context) => (
+                <p key={`${context.sourceCurrency}:${context.sourceMinorDigits}:${context.currencyDefinitionVersionId}`}>
+                  <code>{context.pendingTahawyTotal} TAHAWY</code>
+                  {" · "}{context.sourceCurrency}
+                  {" · "}{t("الدقة ","precision ")}{context.sourceMinorDigits}
+                  {" · "}{context.currencyDefinitionVersionId}
+                </p>
+              ))}
+            </div>
+          ) : null}
           <div className="sw-table-wrap">
             <table>
               <thead>
