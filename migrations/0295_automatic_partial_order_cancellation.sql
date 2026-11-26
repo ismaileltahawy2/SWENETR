@@ -167,6 +167,12 @@ WHEN NOT EXISTS (
   AND json_extract(NEW.payload_json,'$.snapshot.customerUserId') IS o.customer_user_id
   AND json_extract(NEW.payload_json,'$.snapshot.currency') IS o.currency
   AND json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor
+  AND json_extract(NEW.payload_json,'$.snapshot.originalQuantity') IS o.quantity
+  AND json_extract(NEW.payload_json,'$.snapshot.cancelledQuantity') IS COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
+  AND json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') IS NOT NULL
+  AND json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))=(SELECT COUNT(*) FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+  AND length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentsSha256'))=64
+  AND NOT EXISTS(SELECT 1 FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j WHERE NOT EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.id=j.value AND a.order_id=o.id))
   AND json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE(
     (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
   AND json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor
