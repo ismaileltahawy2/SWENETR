@@ -353,3 +353,9 @@ Source-level integration audit on PR #169 head `c52557ad2c8bf6f941356a51c9cf7c48
 - Route state remains `order_pending` through partial cancellation; it is not cancelled or reset. The existing full-cancellation path remains the terminal route-cancellation operation.
 
 **Status:** migration and API/UI source are committed but migration 0295 is not applied to D1. Source-contract tests are authored but have not been run. This audit is static source review only: no SQLite/D1 execution, Bun tests, typecheck, build, CI, or runtime acceptance is claimed. Do not apply the migration, merge, deploy, or activate financial operations without separate authorization and verified upgrade evidence.
+
+## 2026-11-26 — Pending-vault adjustment evidence cardinality and ordering
+
+A follow-up static audit found that migration 0295's pending-vault insert guard checked the adjustment-ID array length and rejected IDs not belonging to the order, but did not independently reject a duplicate ID replacing another adjustment. The guard now requires every persisted adjustment to appear exactly once at the JSON array index matching its immutable `sequence_number - 1`. Combined with the existing array-length and membership checks, this binds the complete ordered adjustment set rather than merely a same-length subset with duplicates.
+
+The source-contract test `tests/partial-order-cancellation.test.ts` now asserts the sequence-index constraint. The migration and test source were reviewed after the edit. No test, SQL migration, D1/SQLite execution, typecheck, build, CI, or runtime validation was run. Migration 0295 remains unapplied; PR #169 remains open, Draft, and unmerged.
