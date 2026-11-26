@@ -24,7 +24,7 @@ const TASKS = Object.freeze({
   "test": { command: "bun", args: ["run", "test"], timeout: 30 * 60_000 },
   "tahawy-focused": {
     command: "bun",
-    args: ["test", "tests/commission-tahawy-order-snapshot.test.ts", "tests/tahawy-order-payer-snapshot-migration.test.ts"],
+    args: ["test", "tests/commission-tahawy-order-snapshot.test.ts", "tests/tahawy-order-payer-snapshot-migration.test.ts", "tests/commission-tahawy.test.ts"],
     timeout: 10 * 60_000,
   },
   "lint": { command: "bun", args: ["run", "lint"], timeout: 20 * 60_000 },
