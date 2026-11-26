@@ -16,7 +16,8 @@ const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-f
 
 test("new order placement persists a v5 snapshot regardless of the commission posting gate", () => {
   expect(placement).toContain("const commissionSnapshotRequired = 1");
-  expect(placement).toContain("calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity)");
+  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
   expect(placement).not.toContain("isCommissionLaunchEnabled");
   expect(placement).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
 });
