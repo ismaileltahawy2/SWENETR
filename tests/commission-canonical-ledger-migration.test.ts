@@ -86,6 +86,11 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("commission-tahawy-v2-250bp");
   expect(tahawyMigration).toContain("commission-tahawy-v1-50-20-20-10");
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_lines");
+  expect(tahawyMigration).toContain("ALTER TABLE commission_ledger_entries ADD COLUMN source_currency TEXT");
+  expect(tahawyMigration).toContain("source_currency_minor_unit_precision");
+  expect(tahawyMigration).toContain("source_currency_definition_version_id");
+  expect(tahawyMigration).toContain("source_amount_minor");
+  expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_tahawy_source_context_guard");
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_plan_commits");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
   expect(tahawyMigration).toContain("unit_domain,amount_tahawy,direction");
