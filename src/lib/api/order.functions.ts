@@ -3,7 +3,8 @@ import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
+import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
+import { snapshotCommissionOrderLine } from "../commerce/commission-engine";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
@@ -129,11 +130,22 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
   const commissionBasis = merchantGrossTotalMinor;
-  let buyerCommissionPrice: ReturnType<typeof calculateBuyerPaidCommissionOrderPrice>;
+  let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine>;
   try {
-    buyerCommissionPrice = calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity);
+    buyerCommissionPrice = snapshotCommissionOrderLine({
+      lineId: data.idempotencyKey,
+      merchantId: product.owner_id,
+      listedUnitMinor: merchantGrossUnitMinor,
+      merchantDiscountUnitMinor: 0,
+      quantity: data.quantity,
+      currency: {
+        currency: product.currency,
+        minorUnitPrecision: product.currency_minor_unit_precision!,
+        definitionVersionId: product.currency_definition_version_id!,
+      },
+    });
   } catch {
-    return { ok: false as const, message: "تعذر حساب العمولة بصورة آمنة. تواصل مع التاجر." };
+    return { ok: false as const, message: "تعذر إنشاء لقطة العمولة الموحدة بصورة آمنة. تواصل مع التاجر." };
   }
   if (buyerCommissionPrice.grossSaleMinor !== commissionBasis) {
     return { ok: false as const, message: "تعذر مطابقة أساس العمولة مع إجمالي سعر التاجر." };
