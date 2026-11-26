@@ -41,6 +41,22 @@ describe("exact TAHAWY order payer snapshot", () => {
     })).toBe(false);
     expect(hasValidTahawyOrderPayerSnapshot({
       ...snapshot,
+      buyerPayableTotalTahawy: "1",
+    })).toBe(false);
+    expect(hasValidTahawyOrderPayerSnapshot({
+      ...snapshot,
+      sellerNetTahawy: "1",
+    })).toBe(false);
+    expect(hasValidTahawyOrderPayerSnapshot({
+      ...snapshot,
+      grossTahawy: "1",
+    })).toBe(false);
+    expect(hasValidTahawyOrderPayerSnapshot({
+      ...snapshot,
+      commissionTahawy: "1",
+    })).toBe(false);
+    expect(hasValidTahawyOrderPayerSnapshot({
+      ...snapshot,
       currency: "egp",
     })).toBe(false);
   });
