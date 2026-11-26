@@ -56,12 +56,13 @@ test("canonical journal guard accepts exact vault and destination projections on
         id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
         unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
         amount_minor,direction,commission_policy_version,destination_policy_version,
-        source_sha256,idempotency_key,created_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        source_sha256,idempotency_key,created_at,source_currency,
+        source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run("commission-hold:vault-1", "commission_pending_vault", "vault-1", "order-1",
       "commission_hold", "commission_pending", "commission_total", "policy_review", "currency_minor",
       "EGP", 2, "egp-v1", amount, "memo", "commission-policy-v5", "destination-v2",
-      "a".repeat(64), key, "2026-11-26T12:00:00.000Z");
+      "a".repeat(64), key, "2026-11-26T12:00:00.000Z", "USD", 2, "usd-v1", "10000");
 
     expect(() => insertVaultHold(249)).toThrow();
     expect(() => insertVaultHold(250, "forged-idempotency-key")).toThrow();
@@ -76,12 +77,13 @@ test("canonical journal guard accepts exact vault and destination projections on
       INSERT INTO commission_ledger_entries (
         id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
         disposition,reason,unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
-        amount_minor,direction,destination_policy_version,source_sha256,idempotency_key,created_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        amount_minor,direction,destination_policy_version,source_sha256,idempotency_key,created_at,
+        source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run("commission-entry:line-1", "commission_pending_destination_lines", "line-1", "order-1", "line-1",
       "entitlement", overrides.account ?? "swenetr_project", "project", overrides.recipient ?? "swenetr_project", "retained", "project_share",
       "currency_minor", "EGP", 2, "egp-v1", 125, overrides.direction ?? "memo", "destination-v2", overrides.sourceHash ?? "a".repeat(64),
-      key, "2026-11-26T12:01:00.000Z");
+      key, "2026-11-26T12:01:00.000Z", "USD", 2, "usd-v1", "10000");
 
     expect(() => insertDestination("forged-destination-key")).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { sourceHash: "b".repeat(64) })).toThrow();
