@@ -65,9 +65,12 @@ test("new canonical journal rows retain the immutable source-vault payload diges
   expect(sourceHashMigration).toContain("Historical rows remain unchanged; no digest is guessed");
 });
 
-test("commission snapshots support every active approved currency without weakening currency precision controls", () => {
+test("commission snapshots preserve the 0279 all-currency policy without weakening currency precision controls", () => {
   expect(allCurrencyMigration).toContain("DROP TRIGGER trg_orders_buyer_commission_snapshot_insert_guard");
   expect(allCurrencyMigration).toContain("DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot");
+  expect(allCurrencyMigration).toContain("Preserve 0279's support for both immutable v4 historical and v5 shared snapshots");
+  const originalAllCurrencyGuard = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
+  expect(originalAllCurrencyGuard).toContain("OR NEW.currency IS NULL OR length(NEW.currency)<>3");
   expect(allCurrencyMigration).not.toContain("NEW.currency IS NOT 'EGP'");
   expect(allCurrencyMigration).toContain("NEW.commission_rate_basis_points IS NOT 250");
   expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version IS NOT 'commission-payer-v2-shared-125bp'");
