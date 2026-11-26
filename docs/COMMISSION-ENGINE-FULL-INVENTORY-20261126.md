@@ -1,6 +1,6 @@
 # Commission Engine — Full Prior-Work Inventory
 **Date:** 2026-11-26  
-**Inspected reference:** PR #169 branch at commit 43cdfa666b48dd138e024ef73c2dc408810bbd5b.  
+**Initial inventory reference:** PR #169 branch at commit 43cdfa666b48dd138e024ef73c2dc408810bbd5b. See the current-head addendum below.  
 **Purpose:** Preserve prior work, establish the exact integration surface, and prevent duplicate implementations.
 
 ## Scope and counting
@@ -12,7 +12,7 @@ The repository tree contains 178 directly relevant or adjacent paths in this inv
 - Legacy calculators/planners/writers are candidates for historical-read-only or compatibility adapters. They must not receive new v5 writes after cutover.
 - Existing migrations are immutable schema history. Never delete or rewrite them as a way of retiring runtime behavior.
 - Referral, Association, FX, currency registry and TAHAWY remain separate domain modules with explicit contracts; the commission engine orchestrates them without owning their internal policy.
-- Tests are authored source, not evidence of passing behavior. No tests were run in this work because the existing pause remains active.
+- Tests are authored source, not evidence of passing behavior. The latest exact-head CircleCI verification is recorded in the current-head addendum below; this does not prove live D1 or production acceptance.
 
 ## Classification key
 - **Core policy/engine:** commission rate, payer split, destination allocation, entitlement snapshots and launch gate.
@@ -229,3 +229,15 @@ The repository tree contains 178 directly relevant or adjacent paths in this inv
 
 ## Preservation rule
 Reuse completed, compatible implementation rather than duplicating it. Retire old behavior by removing new-write call sites and marking source superseded; retain immutable snapshots, applied migration lineage, ledger rows, audit evidence and historical readers. Physical source deletion is a separate cleanup step only after zero active callers and verified replacement coverage.
+
+## Current-head integration addendum — 2026-11-26
+
+**Verified head:** `d196ecc035ada3d1d12d913f935899d35ac32247` on `fix/shared-commission-payer-split-20261124`.
+
+- CircleCI `ci/circleci: verify` = success for this exact head: https://app.circleci.com/workflow/c9d02f0c-1922-42e4-927d-f89b75d8b353/job/42835a9a-cdc9-4df2-a6e6-89bb07c04bac.
+- Migration 0286 introduces `commission_ledger_entries` as the canonical append-only journal for pending commission holds, buyer/seller payer-share memo entries and V2 destination entitlement memo entries.
+- The owner Budget Surplus read API now exposes canonical journal rows and grouped counts, preserving currency-minor and TAHAWY unit domains. The developer owner view labels this journal as authoritative and the older pending-surplus rows as compatibility projections, explicitly preventing double-counting.
+- V5 fulfillment uses the split vault-anchor and destination-statement builders with the order fulfillment transition between them. The combined builder remains only as a deprecated compatibility surface; the active V5 fulfillment coordinator does not call it.
+- Stale source-contract tests were aligned with the canonical engine imports, order snapshot builder and split fulfillment sequence.
+- Remaining incomplete areas are unchanged: exactly-once promotion after verified receipt, posted-ledger settlement and payout integration, full legacy-ledger projection, TAHAWY source-pool integration, refunds/wallet integration, policy conflicts 9/10, 26/27, 46/47 and unanswered 70, populated D1/concurrency/replay/interruption acceptance.
+- PR #169 remains Draft/open/unmerged and GitHub reports mergeable=false. No live D1 migration, deployment, collection, payout, reserve release, settlement or real-money operation was performed.
