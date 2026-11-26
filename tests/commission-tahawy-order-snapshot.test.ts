@@ -23,7 +23,7 @@ describe("exact TAHAWY order payer snapshot", () => {
 
   test("keeps arbitrary precision decimal values without Number conversion", () => {
     const gross = 9_007_199_254_740_991n;
-    const snapshot = buildTahawyOrderPayerSnapshot(gross, "USD");
+    const snapshot = buildTahawyOrderPayerSnapshot(gross, "EGP");
     expect(BigInt(snapshot.grossTahawy)).toBe(gross * 100_000_000n);
     expect(BigInt(snapshot.commissionTahawy)).toBe(gross * 2_500_000n);
     expect(hasValidTahawyOrderPayerSnapshot(snapshot)).toBe(true);
@@ -65,5 +65,8 @@ describe("exact TAHAWY order payer snapshot", () => {
     expect(() => buildTahawyOrderPayerSnapshot(0n, "EGP")).toThrow(RangeError);
     expect(() => buildTahawyOrderPayerSnapshot(-1n, "EGP")).toThrow(RangeError);
     expect(() => buildTahawyOrderPayerSnapshot(1n, "egp")).toThrow(TypeError);
+    expect(() => buildTahawyOrderPayerSnapshot(1n, "USD")).toThrow(TypeError);
+    const valid = buildTahawyOrderPayerSnapshot(1n, "EGP");
+    expect(hasValidTahawyOrderPayerSnapshot({ ...valid, currency: "USD" })).toBe(false);
   });
 });
