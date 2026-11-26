@@ -26,6 +26,17 @@ WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-p
    OR NEW.tahawy_rate_rule_version IS NOT 'commission-tahawy-v2-250bp'
    OR NEW.tahawy_split_rule_version IS NOT 'commission-tahawy-v1-50-20-20-10'
    OR NEW.tahawy_tree_weighting_rule_version NOT IN ('registration-tree-v1','registration-tree-v2')
+   OR json_extract(NEW.payload_json,'$.snapshot.commissionTahawy') IS NOT NEW.commission_tahawy
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawyRateRuleVersion') IS NOT NEW.tahawy_rate_rule_version
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawySplitRuleVersion') IS NOT NEW.tahawy_split_rule_version
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawyTreeWeightingRuleVersion') IS NOT NEW.tahawy_tree_weighting_rule_version
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawyComponents.project') IS NOT NEW.project_share_tahawy
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawyComponents.referralTree') IS NOT NEW.referral_tree_share_tahawy
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawyComponents.transactionReferral') IS NOT NEW.transaction_referral_share_tahawy
+   OR json_extract(NEW.payload_json,'$.snapshot.tahawyComponents.association') IS NOT NEW.association_share_tahawy
+   OR json_extract(NEW.payload_json,'$.tahawyPolicy.plan.commissionTahawy') IS NOT NEW.commission_tahawy
+   OR json_extract(NEW.payload_json,'$.tahawyPolicy.planSha256') IS NULL
+   OR json_extract(NEW.payload_json,'$.tahawyPolicy.evidenceSha256') IS NULL
  )
 BEGIN
  SELECT RAISE(ABORT,'new shared-payer commission vault requires an exact immutable TAHAWY snapshot');
@@ -181,7 +192,30 @@ WHEN NOT EXISTS (
   AND NEW.association_total_tahawy=v.association_share_tahawy
   AND NEW.vertical_total_tahawy=v.referral_tree_share_tahawy
   AND NEW.horizontal_total_tahawy=v.transaction_referral_share_tahawy
+  AND NEW.plan_sha256=json_extract(v.payload_json,'$.tahawyPolicy.planSha256')
+  AND NEW.evidence_sha256=json_extract(v.payload_json,'$.tahawyPolicy.evidenceSha256')
+  AND NEW.evidence_sha256=(SELECT d.evidence_sha256 FROM commission_pending_destination_plan_commits d WHERE d.vault_id=v.id)
+  AND NEW.line_count=json_array_length(v.payload_json,'$.tahawyPolicy.plan.lines')
   AND NEW.line_count=(SELECT COUNT(*) FROM commission_pending_tahawy_lines l WHERE l.vault_id=v.id)
+  AND NEW.total_accounted_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.totalAccountedTahawy')
+  AND NEW.project_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.projectTahawy')
+  AND NEW.association_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.associationTahawy')
+  AND NEW.vertical_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.referralTreeTahawy')
+  AND NEW.horizontal_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.transactionReferralTahawy')
+  AND NOT EXISTS (
+   SELECT 1 FROM json_each(v.payload_json,'$.tahawyPolicy.plan.lines') p
+   WHERE NOT EXISTS (
+    SELECT 1 FROM commission_pending_tahawy_lines l
+    WHERE l.vault_id=v.id AND l.line_index=CAST(p.key AS INTEGER)
+     AND l.component=json_extract(p.value,'$.component')
+     AND l.destination=json_extract(p.value,'$.destination')
+     AND l.recipient_id IS json_extract(p.value,'$.recipientId')
+     AND l.disposition=json_extract(p.value,'$.disposition')
+     AND l.reason=json_extract(p.value,'$.reason')
+     AND l.amount_tahawy=json_extract(p.value,'$.amountTahawy')
+     AND l.depth_from_root IS json_extract(p.value,'$.depthFromRoot')
+   )
+  )
   AND NOT EXISTS (
    SELECT 1 FROM commission_pending_tahawy_lines l
    WHERE l.vault_id=v.id AND NOT EXISTS (
