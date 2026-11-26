@@ -297,6 +297,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_total_minor,
               (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count,
               (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor
+,(SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions h WHERE h.vault_id=p.vault_id) AS actual_eligibility_count
               FROM commission_pending_referral_v4_plans p
               JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
               WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
@@ -307,6 +308,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 committed_vertical_pool_minor:number;committed_horizontal_pool_minor:number;surplus_line_count:number;surplus_total_minor:number;
                 actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
                 actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
+                actual_eligibility_count:number;
               }>();
             const v4Rows=commits.results ?? [];
             const payload=JSON.parse(heldVault.payload_json) as {
@@ -352,6 +354,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 const verified=validateReferralV3OrderEvidence(fulfillment.referralV4OrderEvidence as never);
                 const evidenceSha=await digestReferralV3OrderEvidenceSnapshot(verified);
                 const sourceLines=payload.destinationPolicy?.plan?.lines ?? [];
+                const expectedEligibilityCount=availability.horizontalReferralEligibilityDecisions?.length ?? 0;
                 const sourceVertical=sourceLines.filter((line)=>line.sourceComponent==="vertical").reduce((sum,line)=>sum+line.amountMinor,0);
                 const sourceHorizontal=sourceLines.filter((line)=>line.sourceComponent==="horizontal").reduce((sum,line)=>sum+line.amountMinor,0);
                 const sourceCommit=destinationCommit.results?.length===1?destinationCommit.results[0]:null;
@@ -383,7 +386,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   && row.surplus_line_count===row.actual_surplus_line_count
                   && row.surplus_total_minor===row.actual_surplus_total_minor
                   && row.surplus_line_count===row.actual_surplus_count
-                  && row.surplus_total_minor===row.actual_surplus_mirror_total_minor;
+                  && row.surplus_total_minor===row.actual_surplus_mirror_total_minor
+                  && row.actual_eligibility_count===expectedEligibilityCount;
               }
             } else {
               const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_plans WHERE vault_id=?")
