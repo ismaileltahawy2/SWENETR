@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
+const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+
+test("one canonical append-only ledger captures commission holds, payer shares and destination components", () => {
+  expect(migration).toContain("CREATE TABLE commission_ledger_entries");
+  expect(migration).toContain("CREATE TRIGGER trg_commission_ledger_capture_vault");
+  expect(migration).toContain("CREATE TRIGGER trg_commission_ledger_capture_destination");
+  for (const account of ["merchant_association", "vertical_merchant", "vertical_customer", "horizontal_merchant", "budget_surplus", "buyer_commission", "seller_commission"]) {
+    expect(migration).toContain("'" + account + "'");
+  }
+  expect(migration).toContain("unit_domain IN ('currency_minor','tahawy_units')");
+  expect(migration).toContain("UNIQUE(source_table,source_id)");
+  expect(migration).toContain("trg_commission_ledger_no_update");
+  expect(migration).toContain("trg_commission_ledger_no_delete");
+});
+
+test("historical pending holds and destination rows are projected idempotently", () => {
+  expect(migration).toContain("INSERT OR IGNORE INTO commission_ledger_entries");
+  expect(migration).toContain("'commission-ledger:hold:'||v.id");
+  expect(migration).toContain("'commission-ledger:entitlement:'||l.id");
+  expect(migration).toContain("FROM commission_pending_destination_lines l");
+  expect(migration).not.toContain("INSERT INTO commission_pending_referral_v4_lines");
+});
+
+test("fulfillment stages vault anchor before status transition and destinations after it", () => {
+  const anchor = fulfillment.indexOf("buildCommissionPendingVaultAnchorStatement");
+  const transition = fulfillment.indexOf("buildOrderVaultFulfillmentTransition({db,orderId:order.id");
+  const destinations = fulfillment.indexOf("buildCommissionPendingDestinationStatements");
+  expect(anchor).toBeGreaterThan(-1);
+  expect(transition).toBeGreaterThan(anchor);
+  expect(destinations).toBeGreaterThan(transition);
+  expect(engine).toContain("buildCommissionPendingVaultAnchorStatement");
+  expect(engine).toContain("buildCommissionPendingDestinationStatements");
+});
