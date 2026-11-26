@@ -8,12 +8,13 @@ export function buildVaultFulfillmentGuard(input: {
   SELECT 1 FROM orders o JOIN commission_pending_vault v ON v.order_id=o.id
   WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled'
    AND v.id=? AND v.merchant_id=o.merchant_id AND v.payload_sha256=? AND v.state='policy_review'
-   AND v.gross_minor=o.commission_basis_minor AND v.currency=o.currency
-   AND v.commission_total_minor=o.commission_total_minor
-   AND v.buyer_commission_minor=o.buyer_commission_minor
-   AND v.seller_commission_minor=o.seller_commission_minor
-   AND v.buyer_payable_total_minor=o.buyer_payable_total_minor
-   AND v.seller_net_minor=o.seller_net_minor
+   AND v.currency=o.currency
+   AND v.gross_minor=o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))
+   AND v.commission_total_minor=CAST((v.gross_minor*250+5000)/10000 AS INTEGER)
+   AND v.buyer_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN v.commission_total_minor ELSE CAST((v.commission_total_minor+1)/2 AS INTEGER) END
+   AND v.seller_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0 ELSE CAST(v.commission_total_minor/2 AS INTEGER) END
+   AND v.buyer_payable_total_minor=v.gross_minor+v.buyer_commission_minor
+   AND v.seller_net_minor=v.gross_minor-v.seller_commission_minor
    AND NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)
    AND NOT EXISTS (SELECT 1 FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id)
    AND NOT EXISTS (SELECT 1 FROM budget_surplus_entries s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id=o.id)
