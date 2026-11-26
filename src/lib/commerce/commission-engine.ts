@@ -281,6 +281,14 @@ export function buildCommissionPendingDestinationStatements(
  * referral pools to the already-approved destination plan before delegating
  * the deterministic evidence-bound persistence planner.
  */
+/** @deprecated Use the separate anchor and destination builders with the fulfillment transition between them. */
+export function buildCommissionPendingStageStatements(input: CommissionPendingStageInput): unknown[] {
+  return [
+    buildCommissionPendingVaultAnchorStatement({ ...input.vault, db: input.db }),
+    ...buildCommissionPendingDestinationStatements(input),
+  ];
+}
+
 export async function buildCommissionReferralV4PendingPlan(
   db: PendingReferralV4WriterDb,
   input: PendingReferralV4CurrencyPersistenceInput,
