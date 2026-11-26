@@ -69,6 +69,16 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     // Fail closed if stored ledger facts are malformed or net to an impossible balance.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
+  const pendingByCurrency = new Map<string,{sourceCurrency:string;sourceMinorDigits:number;currencyDefinitionVersionId:string;amount:bigint}>();
+  for (const entry of pendingCommission.results ?? []) {
+    const key = [entry.source_currency,entry.source_currency_minor_unit_precision,entry.source_currency_definition_version_id].join("|");
+    const group = pendingByCurrency.get(key) ?? {
+      sourceCurrency:entry.source_currency,sourceMinorDigits:entry.source_currency_minor_unit_precision,
+      currencyDefinitionVersionId:entry.source_currency_definition_version_id,amount:0n,
+    };
+    group.amount += BigInt(entry.amount_tahawy);
+    pendingByCurrency.set(key,group);
+  }
   return {
     ok: true as const,
     pendingCommissionEntries: (pendingCommission.results ?? []).map((entry) => ({
@@ -76,23 +86,11 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
       claimable: false as const,
       status: "pending_receipt_or_policy_review" as const,
     })),
-    pendingCommissionContexts: (() => {
-      const groups = new Map<string,{sourceCurrency:string;sourceMinorDigits:number;currencyDefinitionVersionId:string;amount:bigint}>();
-      for (const entry of pendingCommission.results ?? []) {
-        const key = [entry.source_currency,entry.source_currency_minor_unit_precision,entry.source_currency_definition_version_id].join("|");
-        const group = groups.get(key) ?? {
-          sourceCurrency:entry.source_currency,sourceMinorDigits:entry.source_currency_minor_unit_precision,
-          currencyDefinitionVersionId:entry.source_currency_definition_version_id,amount:0n,
-        };
-        group.amount += BigInt(entry.amount_tahawy);
-        groups.set(key,group);
-      }
-      return [...groups.values()].map((group) => ({
-        sourceCurrency:group.sourceCurrency,sourceMinorDigits:group.sourceMinorDigits,
-        currencyDefinitionVersionId:group.currencyDefinitionVersionId,
-        pendingTahawyTotal:group.amount.toString(),claimable:false as const,
-      }));
-    })(),
+    pendingCommissionContexts: [...pendingByCurrency.values()].map((group) => ({
+      sourceCurrency:group.sourceCurrency,sourceMinorDigits:group.sourceMinorDigits,
+      currencyDefinitionVersionId:group.currencyDefinitionVersionId,
+      pendingTahawyTotal:group.amount.toString(),claimable:false as const,
+    })),
     pendingCommissionClaimingEnabled: false as const,
     currencyContexts: currencyContexts.map(({ sourceCurrency, sourceMinorDigits, summary }) => ({
       sourceCurrency,
