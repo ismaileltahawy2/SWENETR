@@ -232,7 +232,7 @@ function AccountPage() {
       setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
       setDetailsMessage(t("تم تنفيذ الإلغاء الجزئي تلقائيًا. لم يحتج إلى موافقة التاجر.", "Partial cancellation was executed automatically without merchant approval."));
     } catch {
-      setDetailsMessage(t("تعذر تأكيد نتيجة الإلغاء. حدّث تفاصيل الطلب قبل إعادة المحاولة.", "Could not confirm the cancellation result. Refresh order details before retrying."));
+      setDetailsMessage(t("تعذر تأكيد النتيجة. أعد المحاولة بنفس الكمية والسبب حتى لا يتكرر الإلغاء.", "Could not confirm the cancellation result. Refresh order details before retrying."));
     } finally {
       setPartialCancelBusyId(null);
     }
