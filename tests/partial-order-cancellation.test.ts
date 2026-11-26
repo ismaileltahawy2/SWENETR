@@ -30,6 +30,8 @@ test("partial cancellation records exact incremental and cumulative commission d
   expect(migration).toContain("NEW.remaining_commission_minor=CAST((NEW.remaining_gross_minor*250+5000)/10000 AS INTEGER)");
   expect(migration).toContain("NEW.cancelled_commission_minor=o.commission_total_minor-NEW.remaining_commission_minor");
   expect(migration).toContain("NEW.remaining_quantity>0");
+  expect(migration).toContain("EXISTS (SELECT 1 FROM commission_allocations a");
+  expect(migration).toContain("OR EXISTS (");
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
