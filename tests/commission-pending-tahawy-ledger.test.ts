@@ -1,0 +1,120 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+
+const migration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
+
+test("V5 TAHAWY entitlements are append-only, unit-separated, and required before commission vault hold", () => {
+  const db = new Database(":memory:");
+  const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+  try {
+    db.exec(`
+      CREATE TABLE orders (id TEXT PRIMARY KEY);
+      CREATE TABLE commission_pending_vault (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL, commission_policy_version TEXT NOT NULL,
+        destination_policy_version TEXT, payload_json TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
+        state TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT(datetime('now'))
+      );
+      CREATE TABLE commission_ledger_entries (
+        id TEXT PRIMARY KEY, source_table TEXT NOT NULL, source_id TEXT NOT NULL,
+        order_id TEXT, line_id TEXT, entry_kind TEXT NOT NULL, account_code TEXT NOT NULL,
+        component TEXT NOT NULL, recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT,
+        unit_domain TEXT NOT NULL, currency TEXT, currency_minor_unit_precision INTEGER,
+        currency_definition_version_id TEXT, amount_minor INTEGER, amount_tahawy TEXT,
+        direction TEXT NOT NULL, commission_policy_version TEXT, destination_policy_version TEXT,
+        source_sha256 TEXT, idempotency_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL,
+        UNIQUE(source_table,source_id)
+      );
+      CREATE TABLE commission_pending_destination_plan_commits (
+        vault_id TEXT PRIMARY KEY, evidence_sha256 TEXT NOT NULL
+      );
+      CREATE TABLE order_events (id TEXT PRIMARY KEY,order_id TEXT NOT NULL,event_type TEXT NOT NULL);
+    `);
+    db.exec(migration);
+
+    const vaultId = "tahawy-vault-1";
+    const orderId = "tahawy-order-1";
+    const planSha = "a".repeat(64);
+    const evidenceSha = "b".repeat(64);
+    const lines = [
+      {component:"project",destination:"project",recipientId:"swenetr_project",disposition:"retained",reason:"project_share",amountTahawy:"10000000000",depthFromRoot:null},
+      {component:"association",destination:"association",recipientId:null,disposition:"held",reason:"evidence_unverified",amountTahawy:"2000000000",depthFromRoot:null},
+      {component:"vertical",destination:"vertical_merchant",recipientId:null,disposition:"held",reason:"evidence_unverified",amountTahawy:"4000000000",depthFromRoot:null},
+      {component:"horizontal",destination:"horizontal_merchant",recipientId:null,disposition:"held",reason:"evidence_unverified",amountTahawy:"4000000000",depthFromRoot:null},
+    ];
+    const plan = {
+      rateRuleVersion:"commission-tahawy-v2-250bp",
+      splitRuleVersion:"commission-tahawy-v1-50-20-20-10",
+      treeWeightingRuleVersion:"registration-tree-v1",
+      commissionTahawy:"20000000000",projectTahawy:"10000000000",
+      associationTahawy:"2000000000",referralTreeTahawy:"4000000000",
+      transactionReferralTahawy:"4000000000",totalAccountedTahawy:"20000000000",lines,
+    };
+    const payload = JSON.stringify({
+      schemaVersion:1,
+      snapshot:{
+        commissionTahawy:plan.commissionTahawy,
+        tahawyRateRuleVersion:plan.rateRuleVersion,
+        tahawySplitRuleVersion:plan.splitRuleVersion,
+        tahawyTreeWeightingRuleVersion:plan.treeWeightingRuleVersion,
+        tahawyComponents:{
+          project:plan.projectTahawy,association:plan.associationTahawy,
+          referralTree:plan.referralTreeTahawy,transactionReferral:plan.transactionReferralTahawy,
+        },
+      },
+      tahawyPolicy:{plan,planSha256:planSha,evidenceSha256:evidenceSha},
+    });
+    db.query("INSERT INTO orders(id) VALUES (?)").run(orderId);
+    db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,evidence_sha256) VALUES (?,?)")
+      .run(vaultId,evidenceSha);
+    db.query(`INSERT INTO commission_pending_vault(
+      id,order_id,commission_policy_version,destination_policy_version,payload_json,payload_sha256,state,
+      commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
+      association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
+    ) VALUES (?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+      vaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+      payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
+      plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
+      plan.treeWeightingRuleVersion,
+    );
+
+    lines.forEach((line,index) => db.query(`INSERT INTO commission_pending_tahawy_lines(
+      id,vault_id,order_id,line_index,component,destination,recipient_id,disposition,reason,
+      amount_tahawy,depth_from_root,rate_rule_version,split_rule_version,tree_weighting_rule_version,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      vaultId+":line:"+index,vaultId,orderId,index,line.component,line.destination,line.recipientId,
+      line.disposition,line.reason,line.amountTahawy,line.depthFromRoot,plan.rateRuleVersion,
+      plan.splitRuleVersion,plan.treeWeightingRuleVersion,"tahawy-line:"+vaultId+":"+index,
+    ));
+
+    expect(() => db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-before-commit',?,'commission_vault_held')").run(orderId))
+      .toThrow(/complete TAHAWY entitlement plan is committed/);
+
+    db.query(`INSERT INTO commission_pending_tahawy_plan_commits(
+      id,vault_id,order_id,rate_rule_version,split_rule_version,tree_weighting_rule_version,
+      plan_sha256,evidence_sha256,line_count,total_input_tahawy,total_accounted_tahawy,
+      project_total_tahawy,association_total_tahawy,vertical_total_tahawy,horizontal_total_tahawy,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      vaultId+":commit",vaultId,orderId,plan.rateRuleVersion,plan.splitRuleVersion,
+      plan.treeWeightingRuleVersion,planSha,evidenceSha,lines.length,plan.commissionTahawy,
+      plan.totalAccountedTahawy,plan.projectTahawy,plan.associationTahawy,
+      plan.referralTreeTahawy,plan.transactionReferralTahawy,"tahawy-commit:"+vaultId,
+    );
+    db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-after-commit',?,'commission_vault_held')").run(orderId);
+
+    const entries = db.query(`SELECT account_code,component,disposition,unit_domain,currency,amount_minor,amount_tahawy
+      FROM commission_ledger_entries ORDER BY id`).all() as Array<Record<string,unknown>>;
+    expect(entries).toHaveLength(5);
+    expect(entries.every((entry)=>entry.unit_domain==="tahawy_units" && entry.currency===null && entry.amount_minor===null)).toBe(true);
+    expect(entries.reduce((sum,entry)=>sum+BigInt(String(entry.amount_tahawy)),0n)).toBe(40_000_000_000n);
+    expect(() => db.query("UPDATE commission_pending_tahawy_lines SET amount_tahawy='1' WHERE vault_id=?").run(vaultId))
+      .toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM commission_pending_tahawy_plan_commits WHERE vault_id=?").run(vaultId))
+      .toThrow(/append-only/);
+  } finally {
+    db.close();
+  }
+});
