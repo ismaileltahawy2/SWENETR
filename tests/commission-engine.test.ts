@@ -1,0 +1,135 @@
+import { expect, test } from "bun:test";
+import {
+  assertCommissionEntitlementConservation,
+  planCommissionEntitlements,
+  reviseCommissionLineQuantity,
+  snapshotCommissionOrderLine,
+  UNIFIED_COMMISSION_ENGINE_VERSION,
+} from "../src/lib/commerce/commission-engine";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+
+const currency = {
+  currency: "EGP",
+  minorUnitPrecision: 2,
+  definitionVersionId: "egp-iso4217-818-v1",
+};
+
+function line(quantity = 2) {
+  return snapshotCommissionOrderLine({
+    lineId: "line-1",
+    merchantId: "merchant-1",
+    listedUnitMinor: 10_000,
+    merchantDiscountUnitMinor: 1_000,
+    quantity,
+    currency,
+  });
+}
+
+function evidence() {
+  return {
+    sellerMerchantId: "merchant-1",
+    customerId: "customer-1",
+    associationMerchantIds: ["association-1"],
+    associationState: "verified_present" as const,
+    verticalMerchant: { state: "verified_present" as const, recipients: [{ id: "merchant-root", depthFromRoot: 0 }] },
+    verticalCustomer: { state: "verified_absent" as const, recipients: [] },
+    horizontalMerchant: { state: "verified_present" as const, recipients: [{ id: "route-merchant" }] },
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  };
+}
+
+test("creates a frozen per-line snapshot from merchant-discounted price only", () => {
+  const result = line();
+  expect(result).toMatchObject({
+    engineVersion: UNIFIED_COMMISSION_ENGINE_VERSION,
+    lineId: "line-1",
+    listedUnitMinor: 10_000,
+    merchantDiscountUnitMinor: 1_000,
+    merchantApprovedUnitMinor: 9_000,
+    grossSaleMinor: 18_000,
+    commissionBasisMinor: 18_000,
+    commissionMinor: 450,
+    buyerCommissionMinor: 225,
+    sellerCommissionMinor: 225,
+    buyerPayableTotalMinor: 18_225,
+    sellerNetMinor: 17_775,
+    currency,
+  });
+  expect(Object.isFrozen(result)).toBe(true);
+  expect(Object.isFrozen(result.currency)).toBe(true);
+});
+
+test("does not accept external fees or platform discount as commission inputs", () => {
+  const input = {
+    lineId: "line-1", merchantId: "merchant-1", listedUnitMinor: 10_000,
+    merchantDiscountUnitMinor: 1_000, quantity: 1, currency,
+    shippingMinor: 900, taxMinor: 400, platformDiscountMinor: 500,
+  };
+  const result = snapshotCommissionOrderLine(input);
+  expect(result.commissionBasisMinor).toBe(9_000);
+  expect(result.commissionMinor).toBe(225);
+});
+
+test("rejects invalid currency snapshots and discounts", () => {
+  expect(() => snapshotCommissionOrderLine({
+    lineId: "line-1", merchantId: "merchant-1", listedUnitMinor: 100,
+    merchantDiscountUnitMinor: 100, quantity: 1, currency,
+  })).toThrow(RangeError);
+  expect(() => snapshotCommissionOrderLine({
+    lineId: "line-1", merchantId: "merchant-1", listedUnitMinor: 100,
+    merchantDiscountUnitMinor: 0, quantity: 1,
+    currency: { ...currency, minorUnitPrecision: 5 },
+  })).toThrow(RangeError);
+  expect(() => snapshotCommissionOrderLine({
+    lineId: "line-1", merchantId: "merchant-1", listedUnitMinor: 100,
+    merchantDiscountUnitMinor: 0, quantity: 1,
+    currency: { ...currency, currency: "egp" },
+  })).toThrow(TypeError);
+});
+
+test("quantity reduction preserves the original snapshot and conserves cancelled and remaining fees", () => {
+  const original = line(5);
+  const revision = reviseCommissionLineQuantity({
+    original, remainingQuantity: 3, revisionLineId: "line-1-revision-1",
+  });
+  expect(revision.original).toBe(original);
+  expect(revision.cancelledQuantity).toBe(2);
+  expect(revision.remaining.quantity).toBe(3);
+  expect(revision.remaining.grossSaleMinor + revision.cancelledGrossMinor).toBe(original.grossSaleMinor);
+  expect(revision.remaining.commissionMinor + revision.cancelledCommissionMinor).toBe(original.commissionMinor);
+  expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor)
+    .toBe(revision.cancelledCommissionMinor);
+  expect(Object.isFrozen(revision)).toBe(true);
+});
+
+test("builds one conserved destination plan under the current 50/10/20/20 policy", () => {
+  const snapshot = line(1);
+  const plan = planCommissionEntitlements({ commissionMinor: snapshot.commissionMinor, evidence: evidence() });
+  const totals = assertCommissionEntitlementConservation({
+    lineSnapshots: [snapshot],
+    destinationPlans: [plan],
+  });
+  expect(totals).toEqual({
+    grossMinor: snapshot.grossSaleMinor,
+    commissionMinor: snapshot.commissionMinor,
+    destinationMinor: snapshot.commissionMinor,
+  });
+});
+
+test("rejects destination plans that do not reconcile with the line commission", () => {
+  const snapshot = line(1);
+  const plan = planCommissionEntitlements({ commissionMinor: snapshot.commissionMinor, evidence: evidence() });
+  expect(() => assertCommissionEntitlementConservation({
+    lineSnapshots: [snapshot],
+    destinationPlans: [{ ...plan, totalAccountedMinor: plan.totalAccountedMinor + 1 }],
+  })).toThrow("destination plan is not conserved");
+});
+
+test("rejects aggregate plans that differ from the immutable line snapshots", () => {
+  const snapshot = line(1);
+  const plan = planCommissionEntitlements({ commissionMinor: snapshot.commissionMinor - 1, evidence: evidence() });
+  expect(() => assertCommissionEntitlementConservation({
+    lineSnapshots: [snapshot],
+    destinationPlans: [plan],
+  })).toThrow("do not reconcile");
+});
