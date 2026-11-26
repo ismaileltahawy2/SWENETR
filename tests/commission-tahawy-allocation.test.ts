@@ -5,6 +5,7 @@ import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-refe
 function evidence(overrides: Record<string, unknown> = {}) {
   return {
     sellerMerchantId: "seller-1",
+    customerId: "customer-1",
     associationMerchantIds: [],
     associationState: "verified_absent" as const,
     verticalMerchant: { state: "verified_absent" as const, recipients: [] },
