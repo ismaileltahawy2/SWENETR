@@ -193,7 +193,8 @@ BEFORE INSERT ON commission_pending_tahawy_plan_commits
 WHEN NOT EXISTS (
  SELECT 1 FROM commission_pending_vault v
  WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
-  AND v.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+  AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+  AND v.commission_tahawy IS NOT NULL
   AND NEW.rate_rule_version=v.tahawy_rate_rule_version
   AND NEW.split_rule_version=v.tahawy_split_rule_version
   AND NEW.tree_weighting_rule_version=v.tahawy_tree_weighting_rule_version
