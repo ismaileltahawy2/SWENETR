@@ -28,7 +28,7 @@ describe("order cancellation authority and inventory boundary", () => {
 
   test("stock restoration is coupled to the single successful terminal transition", () => {
     expect(cancellation).toContain("UPDATE orders SET status='cancelled'");
-    expect(cancellation).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+    expect(cancellation).toContain("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)");
     expect(cancellation).toContain("AND changes()=1");
     expect(cancellation).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
     expect(cancellation).toContain("if (results[0]?.meta?.changes) return true;");
