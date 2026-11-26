@@ -69,6 +69,8 @@
 - 2026-11-26: new order placement now creates its v5 price snapshot through the unified engine using the product's approved currency precision/version snapshot.
 - 2026-11-26: gate-closed fulfillment now calls the unified engine for destination planning and pending-vault plus destination-line staging. The caller retains the existing single atomic D1 batch, route evidence, V4 pending evidence and terminal guard.
 - 2026-11-26: added focused tests in tests/commission-engine.test.ts and updated the pending-vault source contract to assert the unified staging boundary. These tests have not been run.
+- 2026-11-26: added tests/commission-engine-integration-contract.test.ts to guard the new-order, v5 pending-vault and unified destination-planning entry points. This test is authored only and has not been run.
+- 2026-11-26: latest observed PR #169 head is 94ff6ff6fed881cae49e05d6b3ad9fcf2e1049ff. GitHub reports CircleCI verify failure for this exact head; the failure cause has not been diagnosed. Do not treat the earlier success on a prior head as evidence for this head.
 - 2026-11-26: legacy V3 settlement and historical replay code remain in place; the live exactly-once promotion writer, posted successor ledgers, complete Budget Surplus cash postings and wallet/refund/conversion orchestration are not yet unified. Do not call the migration complete.
 - Tests: not run (existing owner pause).
 - Migrations: not applied.
