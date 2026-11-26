@@ -360,7 +360,7 @@ export function buildCommissionPendingTahawyStatements(input: {
   evidenceSha256: string;
 }): unknown[] {
   const { vault, plan } = input;
-  if (vault.commissionPolicyVersion !== SHARED_COMMISSION_POLICY_VERSION
+  if (vault.commissionDestinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2
     || vault.commissionTahawy !== plan.commissionTahawy
     || vault.projectShareTahawy !== plan.projectTahawy
     || vault.referralTreeShareTahawy !== plan.referralTreeTahawy
