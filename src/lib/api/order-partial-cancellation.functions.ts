@@ -1,0 +1,158 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { currentUser, requireDb } from "../server/identity-context.server";
+import { digestHex } from "../server/request-security.server";
+import {
+  hasValidBuyerPaidCommissionOrderSnapshot,
+  reviseBuyerPaidCommissionOrderSnapshot,
+} from "../commerce/buyer-paid-commission-pricing";
+
+type OrderSnapshot = {
+  id:string;product_id:string;merchant_id:string;customer_user_id:string|null;status:"pending"|"accepted"|"fulfilled"|"cancelled";
+  quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number;currency:string;
+  currency_minor_unit_precision:number;currency_definition_version_id:string;
+  commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
+  commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
+  commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
+  buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;
+};
+
+type AdjustmentReplay = {
+  id:string;order_id:string;actor_user_id:string;actor_role:"customer"|"merchant";requested_quantity:number;
+  accepted_quantity:number;reason:string;idempotency_key:string;remaining_quantity:number;
+};
+
+async function findCommittedReplay(db:ReturnType<typeof requireDb>,idempotencyKey:string):Promise<AdjustmentReplay|null>{
+  return db.prepare(
+    "SELECT a.id,a.order_id,a.actor_user_id,a.actor_role,a.requested_quantity,a.accepted_quantity,a.reason,a.idempotency_key,a.remaining_quantity FROM order_quantity_adjustments a JOIN order_events e ON e.quantity_adjustment_id=a.id AND e.order_id=a.order_id AND e.event_type='partially_cancelled' WHERE a.idempotency_key=? LIMIT 1",
+  ).bind(idempotencyKey).first<AdjustmentReplay>();
+}
+
+export const partiallyCancelOrder = createServerFn({method:"POST"})
+  .validator(z.object({
+    orderId:z.string().trim().min(1).max(120),
+    quantity:z.number().int().min(1).max(99),
+    reason:z.string().trim().min(1).max(500),
+    idempotencyKey:z.string().trim().min(8).max(160),
+  }))
+  .handler(async({data})=>{
+    const actor=await currentUser();
+    if(!actor || (actor.role!=="customer" && actor.role!=="merchant")){
+      return {ok:false as const,message:"يلزم تسجيل الدخول بحساب عميل أو تاجر لتنفيذ الإلغاء الجزئي."};
+    }
+    const db=requireDb();
+    const prior=await findCommittedReplay(db,data.idempotencyKey).catch(()=>null);
+    if(prior){
+      if(prior.order_id!==data.orderId || prior.actor_user_id!==actor.id || prior.actor_role!==actor.role
+        || prior.requested_quantity!==data.quantity || prior.reason!==data.reason){
+        return {ok:false as const,message:"مفتاح العملية مستخدم لطلب أو بيانات مختلفة؛ لم يتم تنفيذ تعديل جديد."};
+      }
+      return {ok:true as const,replayed:true,remainingQuantity:prior.remaining_quantity,message:"تم تأكيد نتيجة الإلغاء الجزئي السابق دون إعادة المخزون."};
+    }
+
+    const order=await db.prepare(
+      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
+    ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
+    if(!order) return {ok:false as const,message:"الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها."};
+    if(order.status!=="pending" && order.status!=="accepted"){
+      return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
+    }
+    if(!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision<0
+      || order.currency_minor_unit_precision>4 || !order.currency_definition_version_id
+      || !hasValidBuyerPaidCommissionOrderSnapshot({
+        unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
+        commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
+        commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
+        commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
+        commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
+        commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
+        buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
+        buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
+      })){
+      return {ok:false as const,message:"لقطة السعر أو العمولة أو العملة غير مكتملة؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
+    }
+
+    const existing=await db.prepare(
+      "SELECT COALESCE(SUM(accepted_quantity),0) AS cancelled_quantity FROM order_quantity_adjustments WHERE order_id=?",
+    ).bind(order.id).first<{cancelled_quantity:number}>();
+    const cancelledBefore=existing?.cancelled_quantity ?? 0;
+    const remainingBefore=order.quantity-cancelledBefore;
+    if(!Number.isSafeInteger(remainingBefore) || remainingBefore<=1 || data.quantity>=remainingBefore){
+      return {ok:false as const,message:"يجب أن تبقى قطعة واحدة على الأقل؛ الإلغاء الكامل له مسار منفصل."};
+    }
+
+    let revised;
+    try{
+      revised=reviseBuyerPaidCommissionOrderSnapshot({
+        original:{
+          unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
+          commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
+          commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
+          commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
+          commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
+          commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
+          buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
+          buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
+        },
+        remainingQuantity:remainingBefore-data.quantity,
+      });
+    }catch{
+      return {ok:false as const,message:"تعذر حساب أثر الإلغاء الجزئي بدقة؛ لم يتم تغيير الطلب أو المخزون."};
+    }
+
+    const adjustmentId=crypto.randomUUID();
+    const eventId=crypto.randomUUID();
+    const originalSnapshot={
+      orderId:order.id,productId:order.product_id,merchantId:order.merchant_id,customerUserId:order.customer_user_id,
+      quantity:order.quantity,unitPriceMinor:order.unit_price_minor,grossMinor:order.commission_basis_minor,
+      commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
+      sellerCommissionMinor:order.seller_commission_minor,currency:order.currency,
+      currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,
+      commissionPolicyVersion:order.commission_policy_version,
+    };
+    const originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
+    const adjustmentEvidence={
+      schemaVersion:1,adjustmentId,orderId:order.id,actorUserId:actor.id,actorRole:actor.role,
+      requestedQuantity:data.quantity,acceptedQuantity:data.quantity,remainingQuantity:revised.remainingQuantity,
+      reason:data.reason,idempotencyKey:data.idempotencyKey,originalSnapshotSha256,
+      originalQuantity:revised.originalQuantity,originalGrossMinor:revised.originalGrossMinor,
+      originalCommissionMinor:revised.originalCommissionMinor,
+      originalBuyerCommissionMinor:revised.originalBuyerCommissionMinor,
+      originalSellerCommissionMinor:revised.originalSellerCommissionMinor,
+      remainingGrossMinor:revised.remainingGrossMinor,remainingCommissionMinor:revised.remainingCommissionMinor,
+      remainingBuyerCommissionMinor:revised.remainingBuyerCommissionMinor,
+      remainingSellerCommissionMinor:revised.remainingSellerCommissionMinor,
+      cancelledGrossMinor:revised.cancelledGrossMinor,cancelledCommissionMinor:revised.cancelledCommissionMinor,
+      cancelledBuyerCommissionMinor:revised.cancelledBuyerCommissionMinor,
+      cancelledSellerCommissionMinor:revised.cancelledSellerCommissionMinor,
+      currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,
+      currencyDefinitionVersionId:order.currency_definition_version_id,
+    };
+    const adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
+    const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
+
+    try{
+      await db.batch([
+        db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(adjustmentId,order.id,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_adjustment_insert_guard','',? WHERE changes()<>1")
+          .bind(crypto.randomUUID(),actor.id),
+        db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock<=9007199254740991-? AND EXISTS(SELECT 1 FROM order_quantity_adjustments WHERE id=? AND order_id=?)")
+          .bind(data.quantity,order.product_id,order.merchant_id,data.quantity,adjustmentId,order.id),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_stock_restore_guard','',? WHERE changes()<>1")
+          .bind(crypto.randomUUID(),actor.id),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id,quantity_adjustment_id) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM products WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM order_quantity_adjustments WHERE id=?))")
+          .bind(eventId,order.id,"partially_cancelled",note,actor.id,adjustmentId,order.product_id,order.merchant_id,adjustmentId),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_event_guard','',? WHERE changes()<>1")
+          .bind(crypto.randomUUID(),actor.id),
+      ]);
+    }catch{
+      const replay=await findCommittedReplay(db,data.idempotencyKey).catch(()=>null);
+      if(replay && replay.order_id===data.orderId && replay.actor_user_id===actor.id
+        && replay.actor_role===actor.role && replay.requested_quantity===data.quantity && replay.reason===data.reason){
+        return {ok:true as const,replayed:true,remainingQuantity:replay.remaining_quantity,message:"تم تأكيد الإلغاء الجزئي السابق دون إعادة المخزون."};
+      }
+      return {ok:false as const,message:"تعذر تنفيذ الإلغاء الجزئي ذريًا؛ لم نعتمد التغيير وأوقفنا العملية للمراجعة."};
+    }
+    return {ok:true as const,replayed:false,remainingQuantity:revised.remainingQuantity,message:"تم تنفيذ الإلغاء الجزئي تلقائيًا وتحديث المخزون وسجل الطلب مرة واحدة."};
+  });
