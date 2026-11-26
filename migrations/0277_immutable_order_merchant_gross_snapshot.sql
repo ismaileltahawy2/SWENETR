@@ -46,6 +46,9 @@ AND NOT (
   AND NEW.canonical_product_id IS OLD.canonical_product_id
   AND NEW.referral_code IS OLD.referral_code
   AND NEW.commission_snapshot_required IS OLD.commission_snapshot_required
+  AND NOT EXISTS (
+    SELECT 1 FROM commission_allocations WHERE order_id = OLD.id
+  )
 )
 BEGIN
   SELECT RAISE(ABORT, 'merchant-listed order gross and currency snapshots are immutable');
