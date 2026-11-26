@@ -9,6 +9,7 @@ describe("exact TAHAWY order payer snapshot", () => {
     const snapshot = buildTahawyOrderPayerSnapshot(100_000n, "EGP");
     expect(snapshot).toMatchObject({
       currency: "EGP",
+      ruleVersion: "commission-payer-split-v2-tahawy-equal",
       grossMinor: "100000",
       grossTahawy: "10000000000000",
       commissionTahawy: "250000000000",
