@@ -82,8 +82,9 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     }
 
     let revised;
+    let previousRevision;
     try{
-      revised=reviseBuyerPaidCommissionOrderSnapshot({
+      const originalSnapshotForRevision={
         original:{
           unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
           commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
@@ -93,9 +94,12 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
           commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
           buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
           buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
-        },
-        remainingQuantity:remainingBefore-data.quantity,
-      });
+        };
+      previousRevision=cancelledBefore>0 ? reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore}) : {
+        remainingGrossMinor:order.commission_basis_minor,remainingCommissionMinor:order.commission_total_minor!,
+        remainingBuyerCommissionMinor:order.buyer_commission_minor!,remainingSellerCommissionMinor:order.seller_commission_minor!,
+      };
+      revised=reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore-data.quantity});
     }catch{
       return {ok:false as const,message:"تعذر حساب أثر الإلغاء الجزئي بدقة؛ لم يتم تغيير الطلب أو المخزون."};
     }
@@ -119,6 +123,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       originalCommissionMinor:revised.originalCommissionMinor,
       originalBuyerCommissionMinor:revised.originalBuyerCommissionMinor,
       originalSellerCommissionMinor:revised.originalSellerCommissionMinor,
+      previousRemainingGrossMinor:previousRevision.remainingGrossMinor,previousRemainingCommissionMinor:previousRevision.remainingCommissionMinor,
       remainingGrossMinor:revised.remainingGrossMinor,remainingCommissionMinor:revised.remainingCommissionMinor,
       remainingBuyerCommissionMinor:revised.remainingBuyerCommissionMinor,
       remainingSellerCommissionMinor:revised.remainingSellerCommissionMinor,
@@ -129,12 +134,16 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       currencyDefinitionVersionId:order.currency_definition_version_id,
     };
     const adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
+    const adjustmentCancelledGrossMinor=previousRevision.remainingGrossMinor-revised.remainingGrossMinor;
+    const adjustmentCancelledCommissionMinor=previousRevision.remainingCommissionMinor-revised.remainingCommissionMinor;
+    const adjustmentCancelledBuyerCommissionMinor=previousRevision.remainingBuyerCommissionMinor-revised.remainingBuyerCommissionMinor;
+    const adjustmentCancelledSellerCommissionMinor=previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor;
     const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
 
     try{
       await db.batch([
-        db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,sequence_number,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(adjustmentId,order.id,cancelledBefore===0?1:(await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>())?.next_sequence ?? 1,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256),
+        db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,sequence_number,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,adjustment_cancelled_gross_minor,adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,adjustment_cancelled_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(adjustmentId,order.id,cancelledBefore===0?1:(await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>())?.next_sequence ?? 1,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,adjustmentCancelledGrossMinor,adjustmentCancelledCommissionMinor,adjustmentCancelledBuyerCommissionMinor,adjustmentCancelledSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_adjustment_insert_guard','',? WHERE changes()<>1")
           .bind(crypto.randomUUID(),actor.id),
         db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock<=9007199254740991-? AND EXISTS(SELECT 1 FROM order_quantity_adjustments WHERE id=? AND order_id=?)")
