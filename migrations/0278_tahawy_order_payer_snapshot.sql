@@ -55,10 +55,29 @@ WHEN (
    -- Equal payer split and its sole possible indivisible remainder are
    -- enforceable without SQLite INTEGER/REAL coercion.
    OR NEW.buyer_commission_tahawy IS NOT NEW.seller_commission_tahawy
-   OR NEW.budget_surplus_remainder_tahawy IS NOT CASE
-     WHEN substr(NEW.commission_total_tahawy,-1,1) IN ('1','3','5','7','9') THEN '1'
-     ELSE '0'
-   END
+   OR NOT EXISTS (
+     WITH RECURSIVE
+     digits(pos, digit) AS (
+       SELECT 1, CAST(substr(NEW.commission_total_tahawy, 1, 1) AS INTEGER)
+       UNION ALL
+       SELECT pos + 1, CAST(substr(NEW.commission_total_tahawy, pos + 1, 1) AS INTEGER)
+       FROM digits
+       WHERE pos < length(NEW.commission_total_tahawy)
+     ),
+     half(pos, carry, quotient_text) AS (
+       SELECT 0, 0, ''
+       UNION ALL
+       SELECT
+         d.pos,
+         (h.carry * 10 + d.digit) % 2,
+         h.quotient_text || CAST((h.carry * 10 + d.digit) / 2 AS TEXT)
+       FROM half h JOIN digits d ON d.pos = h.pos + 1
+     )
+     SELECT 1 FROM half
+     WHERE pos = length(NEW.commission_total_tahawy)
+       AND COALESCE(NULLIF(ltrim(quotient_text, '0'), ''), '0') = NEW.buyer_commission_tahawy
+       AND CAST(carry AS TEXT) = NEW.budget_surplus_remainder_tahawy
+   )
  )
 BEGIN
  SELECT RAISE(ABORT, 'TAHAWY payer snapshot requires complete canonical decimal facts and the approved rule version');
