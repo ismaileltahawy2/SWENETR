@@ -85,16 +85,15 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     let previousRevision;
     try{
       const originalSnapshotForRevision={
-        original:{
-          unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
-          commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
-          commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
-          commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
-          commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
-          commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
-          buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
-          buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
-        };
+        unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
+        commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
+        commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
+        commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
+        commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
+        commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
+        buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
+        buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
+      };
       previousRevision=cancelledBefore>0 ? reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore}) : {
         remainingGrossMinor:order.commission_basis_minor,remainingCommissionMinor:order.commission_total_minor!,
         remainingBuyerCommissionMinor:order.buyer_commission_minor!,remainingSellerCommissionMinor:order.seller_commission_minor!,
