@@ -1,7 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createHash } from "node:crypto";
 
 const migration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
