@@ -1508,3 +1508,10 @@ An accepted adjustment must atomically conserve stock, order-event/route evidenc
 ### 2026-11-26 — Automatic customer partial-cancellation execution
 
 Owner clarification: a customer's partial-cancellation request is executed automatically, without merchant approval, when the authenticated customer owns the order and its status is `pending` or `accepted`, provided fulfillment has not started and all server-side inventory, idempotency, route and commission guards pass. The request and accepted adjustment must be recorded in the same atomic operation as the permitted effects. A positive remaining quantity preserves the existing order status. Partial cancellation cannot consume the entire remaining quantity; full cancellation remains a separate guarded flow. Existing pending-vault entitlements remain fail-closed until a safe append-only adjustment design exists. Merchant-initiated partial cancellation remains immediate and merchant-owned. This is an approved behavior contract, not an implementation claim. See the governance entry dated 2026-11-26 for the full state and data-integrity requirements.
+
+
+### 2026-11-26 — Automatic partial cancellation implementation checkpoint
+
+Implementation has started: append-only adjustment migration 0295, authenticated customer/merchant cancellation command, customer and merchant controls, remaining-quantity read models, and fulfillment/pending-vault recalculation from committed adjustments are present on the working branch. The original order and commission snapshots remain unchanged. The active pending commission vault and terminal guards now verify the remaining quantity and conserved payer amounts; replay verifies ordered adjustment evidence.
+
+This is not a completion or runtime-acceptance claim. Migration 0295 is not applied; source-contract and commission revision tests are authored but not executed; no local Bun run, populated D1 acceptance, or CI verification is claimed. Continue static integration review while the test pause remains active. No merge, deployment, financial posting, collection, payout, or settlement is authorized.
