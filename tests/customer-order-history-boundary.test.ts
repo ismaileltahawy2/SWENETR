@@ -69,7 +69,7 @@ describe("customer-owned order history boundary", () => {
   });
 
   test("fulfilled status and customer-visible fulfilled event commit in the same batch", () => {
-    expect(fulfillmentApi).toContain("event_type,'fulfilled'");
+    expect(fulfillmentApi).toContain("SELECT ?,?,'fulfilled'");
     expect(fulfillmentApi).toContain("const fulfilledEventIndex=statements.length");
     expect(fulfillmentApi).toContain("WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')");
     expect(fulfillmentApi).toContain("!results[fulfilledEventIndex]?.meta?.changes");
