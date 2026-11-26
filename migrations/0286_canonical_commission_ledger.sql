@@ -28,7 +28,7 @@ CREATE TABLE commission_ledger_entries (
   CHECK(
     (unit_domain='currency_minor' AND currency IS NOT NULL AND length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'
       AND currency_minor_unit_precision BETWEEN 0 AND 4 AND currency_definition_version_id IS NOT NULL
-      AND typeof(amount_minor)='integer' AND amount_minor>0 AND amount_tahawy IS NULL)
+      AND typeof(amount_minor)='integer' AND amount_minor>=0 AND amount_tahawy IS NULL)
     OR
     (unit_domain='tahawy_units' AND currency IS NULL AND currency_minor_unit_precision IS NULL
       AND currency_definition_version_id IS NULL AND amount_minor IS NULL
@@ -50,6 +50,25 @@ SELECT 'commission-hold:'||v.id,'commission_pending_vault',v.id,v.order_id,'comm
  v.currency_minor_unit_precision,v.currency_definition_version_id,v.commission_total_minor,
  'memo',v.commission_policy_version,v.destination_policy_version,
  'commission-ledger:hold:'||v.id,v.created_at
+FROM commission_pending_vault v;
+
+INSERT OR IGNORE INTO commission_ledger_entries (
+ id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+ unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+ amount_minor,direction,commission_policy_version,destination_policy_version,idempotency_key,created_at
+)
+SELECT 'commission-buyer-payer:'||v.id,'commission_pending_vault',v.id||':buyer',v.order_id,'entitlement',
+ 'buyer_commission','buyer_payer',v.state,'currency_minor',v.currency,
+ v.currency_minor_unit_precision,v.currency_definition_version_id,v.buyer_commission_minor,
+ 'memo',v.commission_policy_version,v.destination_policy_version,
+ 'commission-ledger:buyer-payer:'||v.id,v.created_at
+FROM commission_pending_vault v
+UNION ALL
+SELECT 'commission-seller-payer:'||v.id,'commission_pending_vault',v.id||':seller',v.order_id,'entitlement',
+ 'seller_commission','seller_payer',v.state,'currency_minor',v.currency,
+ v.currency_minor_unit_precision,v.currency_definition_version_id,v.seller_commission_minor,
+ 'memo',v.commission_policy_version,v.destination_policy_version,
+ 'commission-ledger:seller-payer:'||v.id,v.created_at
 FROM commission_pending_vault v;
 
 INSERT OR IGNORE INTO commission_ledger_entries (
