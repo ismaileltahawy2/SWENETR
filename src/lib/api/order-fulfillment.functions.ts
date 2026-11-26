@@ -440,7 +440,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               tahawyCommitValid=(count?.count ?? 0)===0 && commits.length===0
                 && heldVault.commission_tahawy===null && heldVault.project_share_tahawy===null
                 && heldVault.referral_tree_share_tahawy===null && heldVault.transaction_referral_share_tahawy===null
-                && heldVault.association_share_tahawy===null && payload.tahawyPolicy?.status==="not_snapshotted";
+                && heldVault.association_share_tahawy===null
+                && heldVault.tahawy_rate_rule_version===null && heldVault.tahawy_split_rule_version===null
+                && heldVault.tahawy_tree_weighting_rule_version===null
+                && payload.tahawyPolicy?.status==="not_snapshotted";
             }
           } catch { tahawyCommitValid=false; }
           if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
