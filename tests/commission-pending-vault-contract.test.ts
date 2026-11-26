@@ -42,7 +42,7 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   expect(branch).toContain("destinationPolicy:destinationPlan ?");
   expect(branch).toContain("snapshot_approved_pending");
   expect(branch).toContain("destinationPlanSha256");
-  expect(branch).toContain("buildPendingDestinationLedgerStatements");
+  expect(branch).toContain("buildCommissionPendingStageStatements");
   expect(branch).not.toContain("buildCommissionAllocationInsertPlan");
   expect(branch).not.toContain("buildCommissionComponentAccrualStatements");
   expect(branch).not.toContain("commission_allocations");
