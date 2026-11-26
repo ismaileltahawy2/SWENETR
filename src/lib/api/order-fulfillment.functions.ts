@@ -38,7 +38,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, planCommissionTahawyEntitlements, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -46,7 +46,7 @@ import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vaul
 import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
-import { planCommissionTahawyEntitlements } from "../commerce/commission-tahawy-allocation";
+
 import { validateReferralV3OrderEvidence, digestReferralV3OrderEvidenceSnapshot } from "../commerce/referral-v3-order-evidence";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
