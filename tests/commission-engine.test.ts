@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  appendCommissionLineForQuantityIncrease,
   assertCommissionEntitlementConservation,
   planCommissionEntitlements,
   reviseCommissionLineQuantity,
@@ -153,4 +154,26 @@ test("calculates each order line independently before aggregating commission tot
   expect(second.commissionMinor).toBe(1);
   expect(totals.commissionMinor).toBe(2);
   expect(totals.destinationMinor).toBe(2);
+});
+
+test("quantity increases append a new immutable line and never rewrite the original snapshot", () => {
+  const original = line(2);
+  const revision = appendCommissionLineForQuantityIncrease({
+    original,
+    additionalQuantity: 1,
+    additionalLineId: "line-1-increase-1",
+  });
+  expect(revision.original).toBe(original);
+  expect(revision.additional.lineId).toBe("line-1-increase-1");
+  expect(revision.additional.quantity).toBe(1);
+  expect(revision.combinedQuantity).toBe(3);
+  expect(revision.combinedGrossMinor).toBe(original.grossSaleMinor + revision.additional.grossSaleMinor);
+  expect(revision.combinedCommissionMinor).toBe(original.commissionMinor + revision.additional.commissionMinor);
+  expect(revision.combinedBuyerCommissionMinor + revision.combinedSellerCommissionMinor)
+    .toBe(revision.combinedCommissionMinor);
+  expect(Object.isFrozen(revision)).toBe(true);
+  expect(Object.isFrozen(revision.additional)).toBe(true);
+  expect(() => appendCommissionLineForQuantityIncrease({
+    original, additionalQuantity: 1, additionalLineId: original.lineId,
+  })).toThrow(/new commission line identity/);
 });
