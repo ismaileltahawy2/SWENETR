@@ -32,8 +32,8 @@ export function buildTahawyOrderPayerSnapshot(
   if (typeof grossMinor !== "bigint" || grossMinor <= 0n) {
     throw new RangeError("grossMinor must be a positive bigint");
   }
-  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
-    throw new TypeError("currency must be a three-letter uppercase ISO currency code");
+  if (currency !== "EGP") {
+    throw new TypeError("TAHAWY order payer snapshots are limited to approved EGP precision");
   }
 
   const grossTahawy = minorUnitsToTahawy(grossMinor);
@@ -70,7 +70,7 @@ export function hasValidTahawyOrderPayerSnapshot(
   snapshot: TahawyOrderPayerSnapshot,
 ): boolean {
   try {
-    if (!/^[A-Z]{3}$/.test(snapshot.currency)
+    if (snapshot.currency !== "EGP"
       || snapshot.ruleVersion !== TAHAWY_ORDER_PAYER_SNAPSHOT_VERSION) return false;
     const fields = [
       snapshot.grossMinor, snapshot.grossTahawy, snapshot.commissionTahawy,
