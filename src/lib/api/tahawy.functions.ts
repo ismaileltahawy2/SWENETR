@@ -40,7 +40,7 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     JOIN orders o ON o.id=e.order_id
     WHERE e.unit_domain='tahawy_units' AND e.recipient_id=?
       AND e.disposition='reward' AND v.state='policy_review' AND o.status='fulfilled'
-    ORDER BY e.created_at,e.id LIMIT 500
+    ORDER BY e.created_at,e.id
   `).bind(actor.id).all<{
     id:string;order_id:string;component:"association"|"vertical"|"horizontal";
     account_code:"merchant_association"|"vertical_merchant"|"vertical_customer"|"horizontal_merchant";
