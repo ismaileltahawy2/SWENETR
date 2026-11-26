@@ -19,6 +19,7 @@ test("partial cancellation schema is append-only, actor-bound, idempotent and pr
   expect(migration).toContain("o.merchant_id=NEW.actor_user_id");
   expect(migration).toContain("NOT EXISTS(SELECT 1 FROM commission_pending_vault");
   expect(migration).toContain("NOT EXISTS(SELECT 1 FROM commission_allocations");
+  expect(migration).toContain("s.status='order_pending'");
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_update");
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_delete");
 });
