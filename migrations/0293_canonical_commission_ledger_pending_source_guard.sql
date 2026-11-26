@@ -70,6 +70,7 @@ WHEN NOT (
           OR EXISTS (
             SELECT 1 FROM commission_pending_tahawy_lines l
             WHERE l.vault_id=v.id
+              AND NEW.order_id IS v.order_id
               AND NEW.id='commission-tahawy-entry:'||l.id
               AND NEW.source_id=v.id||':tahawy:line:'||l.id
               AND NEW.idempotency_key IS l.idempotency_key AND NEW.created_at IS l.created_at
