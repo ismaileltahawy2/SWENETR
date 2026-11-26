@@ -17,6 +17,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       CREATE TABLE orders (id TEXT PRIMARY KEY,referral_tree_rule_version TEXT NOT NULL);
       CREATE TABLE commission_pending_vault (
         id TEXT PRIMARY KEY, order_id TEXT NOT NULL, commission_policy_version TEXT NOT NULL,
+        commission_rate_rule_version TEXT NOT NULL, commission_rate_basis_points INTEGER NOT NULL,
         destination_policy_version TEXT, payload_json TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
         state TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT(datetime('now'))
       );
@@ -77,8 +78,8 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     // plan must already be committed in the same vault before TAHAWY lines.
     const unlinkedVaultId = "tahawy-vault-without-cash-destination";
     db.query(`INSERT INTO commission_pending_vault(
-      id,order_id,commission_policy_version,destination_policy_version,payload_json,payload_sha256,state,
-      commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
+      id,order_id,commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      destination_policy_version,payload_json,payload_sha256,state,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
       association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
     ) VALUES (?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
       unlinkedVaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
@@ -101,8 +102,9 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       id,order_id,commission_policy_version,destination_policy_version,payload_json,payload_sha256,state,
       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
       association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
-    ) VALUES (?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?)`).run(
       vaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "commission-rate-v2-250bp",250,
       "commission-destination-v2-project50-association10-horizontal20-vertical20",
       payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
       plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
