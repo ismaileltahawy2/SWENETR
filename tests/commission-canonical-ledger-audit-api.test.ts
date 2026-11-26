@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/lib/api/commission.functions.ts", import.meta.url), "utf8");
+const dashboard = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
 const audit = source.slice(source.indexOf("export const getOwnerCommissionLedgerAudit"));
 
 test("canonical commission ledger audit is owner-only and reads the single append-only source of truth", () => {
@@ -24,4 +25,14 @@ test("canonical ledger audit keeps cash and TAHAWY units separate and performs n
   expect(audit).not.toContain("INSERT INTO");
   expect(audit).not.toContain("UPDATE ");
   expect(audit).not.toContain("DELETE FROM");
+});
+
+test("owner dashboard renders the canonical journal with separate cash and TAHAWY source contexts", () => {
+  expect(dashboard).toContain("getOwnerCommissionLedgerAudit({ data: { limit: 200 } })");
+  expect(dashboard).toContain("commissionLedgerAudit.entries.map");
+  expect(dashboard).toContain('entry.unit_domain === "currency_minor"');
+  expect(dashboard).toContain("entry.source_currency");
+  expect(dashboard).toContain("entry.source_currency_definition_version_id");
+  expect(dashboard).toContain("entry.currency_definition_version_id");
+  expect(dashboard).toContain("لا يجري هذا العرض تحويل عملة أو تحصيلًا أو صرفًا أو تسوية");
 });
