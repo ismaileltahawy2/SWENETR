@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { getAccount, logoutAccount } from "@/lib/api/identity.functions";
 import { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "@/lib/api/fx-display.functions";
 import { getMyOrders, getMyOrderDetails } from "@/lib/api/customer-orders.functions";
+import { partiallyCancelOrder } from "@/lib/api/order-partial-cancellation.functions";
 import { getMyTahawyAggregationLedgerStatus } from "@/lib/api/tahawy.functions";
 import { TahawyPendingCommissionPanel } from "@/components/custom-ui/tahawy-pending-commission-panel";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
@@ -26,6 +27,8 @@ type CustomerOrder = {
   product_id: string;
   product_title: string;
   quantity: number;
+  cancelled_quantity: number;
+  remaining_quantity: number;
   unit_price_minor: number;
   total_minor: string;
   currency: string;
@@ -38,7 +41,7 @@ type CustomerOrder = {
 };
 
 type CustomerOrderEvent = {
-  event_type: "created" | "accepted" | "fulfilled" | "cancelled";
+  event_type: "created" | "accepted" | "fulfilled" | "cancelled" | "partially_cancelled";
   created_at: string;
 };
 
@@ -53,6 +56,7 @@ function orderEventLabel(event: CustomerOrderEvent["event_type"], language: "ar"
     accepted: { ar: "قبِل التاجر الطلب", en: "Accepted by merchant" },
     fulfilled: { ar: "تم إتمام الطلب", en: "Order fulfilled" },
     cancelled: { ar: "تم إلغاء الطلب", en: "Order cancelled" },
+    partially_cancelled: { ar: "تم إلغاء جزء من الكمية تلقائيًا", en: "Partial quantity cancelled automatically" },
   };
   return labels[event][language];
 }
@@ -104,6 +108,9 @@ function AccountPage() {
   const [orderDetails, setOrderDetails] = useState<Record<string, CustomerOrderDetail>>({});
   const [detailsLoadingId, setDetailsLoadingId] = useState<string | null>(null);
   const [detailsMessage, setDetailsMessage] = useState("");
+  const [partialCancelQuantity, setPartialCancelQuantity] = useState<Record<string,string>>({});
+  const [partialCancelReason, setPartialCancelReason] = useState<Record<string,string>>({});
+  const [partialCancelBusyId, setPartialCancelBusyId] = useState<string | null>(null);
   const isArabic = language === "ar";
   const direction = isArabic ? "rtl" : "ltr";
   const t = (arabic: string, english: string) => isArabic ? arabic : english;
@@ -185,6 +192,41 @@ function AccountPage() {
       setDetailsMessage(t("تعذر تحميل تفاصيل الطلب. حاول مرة أخرى.", "Could not load order details. Please try again."));
     } finally {
       setDetailsLoadingId(null);
+    }
+  }
+
+  async function submitPartialCancellation(orderId: string) {
+    const detail = orderDetails[orderId]?.order;
+    const quantity = Number(partialCancelQuantity[orderId] ?? "1");
+    const reason = (partialCancelReason[orderId] ?? t("طلب العميل", "Customer request")).trim();
+    if (!detail || !Number.isSafeInteger(quantity) || quantity < 1 || quantity >= detail.remaining_quantity) {
+      setDetailsMessage(t("حدد كمية أقل من الكمية المتبقية حتى يظل الطلب مفتوحًا.", "Choose a quantity below the remaining amount so the order stays open."));
+      return;
+    }
+    setPartialCancelBusyId(orderId);
+    setDetailsMessage("");
+    try {
+      const result = await partiallyCancelOrder({
+        data: { orderId, quantity, reason, idempotencyKey: crypto.randomUUID() },
+      });
+      if (!result.ok) {
+        setDetailsMessage(result.message);
+        return;
+      }
+      const [history, refreshed] = await Promise.all([
+        getMyOrders(),
+        getMyOrderDetails({ data: { orderId } }),
+      ]);
+      if (history.ok) setOrders(history.orders);
+      if (refreshed.ok) {
+        setOrderDetails(current => ({ ...current, [orderId]: { order: refreshed.order, events: refreshed.events } }));
+      }
+      setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
+      setDetailsMessage(t("تم تنفيذ الإلغاء الجزئي تلقائيًا. لم يحتج إلى موافقة التاجر.", "Partial cancellation was executed automatically without merchant approval."));
+    } catch {
+      setDetailsMessage(t("تعذر تأكيد نتيجة الإلغاء. حدّث تفاصيل الطلب قبل إعادة المحاولة.", "Could not confirm the cancellation result. Refresh order details before retrying."));
+    } finally {
+      setPartialCancelBusyId(null);
     }
   }
 
@@ -309,7 +351,7 @@ function AccountPage() {
                     </div>
                     <p className="sw-form-foot">{t("رقم الطلب", "Order")}: {order.id}</p>
                     <p className="sw-form-foot">{t("التاريخ", "Date")}: {new Date(order.created_at).toLocaleString(language === "ar" ? "ar-EG" : "en-EG")}</p>
-                    <p className="sw-form-foot">{t("الكمية", "Quantity")}: {order.quantity}</p>
+                    <p className="sw-form-foot">{t("الكمية الأصلية", "Original quantity")}: {order.quantity} · {t("المتبقي", "Remaining")}: {order.remaining_quantity}</p>
                     <button className="sw-button sw-submit sw-order-detail-toggle" type="button" onClick={() => void toggleOrderDetails(order.id)} aria-expanded={expandedOrderId === order.id}>
                       {detailsLoadingId === order.id
                         ? t("جارٍ تحميل التفاصيل...", "Loading details...")
@@ -335,7 +377,23 @@ function AccountPage() {
                                     </li>
                                   ))}
                                 </ol>}
-                            <p className="sw-form-foot">{t("الإلغاء متاح حاليًا من خلال التاجر وفق حالة الطلب؛ لا ينفذ هذا العرض أي تغيير على الطلب.", "Cancellation is currently handled by the merchant according to order state; this detail view does not change the order.")}</p>
+                            {(orderDetails[order.id].order.status === "pending" || orderDetails[order.id].order.status === "accepted") && orderDetails[order.id].order.remaining_quantity > 1 && (
+                              <div className="sw-form">
+                                <p className="sw-form-foot">{t("يمكنك إلغاء جزء من الكمية تلقائيًا قبل بدء التنفيذ، دون انتظار موافقة التاجر. يجب أن تبقى قطعة واحدة على الأقل.", "You can automatically cancel part of the quantity before fulfillment, without merchant approval. At least one item must remain.")}</p>
+                                <label>{t("الكمية المراد إلغاؤها", "Quantity to cancel")}</label>
+                                <input type="number" min={1} max={orderDetails[order.id].order.remaining_quantity - 1} step={1}
+                                  value={partialCancelQuantity[order.id] ?? "1"}
+                                  onChange={event => setPartialCancelQuantity(current => ({ ...current, [order.id]: event.target.value }))} />
+                                <label>{t("سبب الإلغاء", "Cancellation reason")}</label>
+                                <input type="text" maxLength={500}
+                                  value={partialCancelReason[order.id] ?? t("طلب العميل", "Customer request")}
+                                  onChange={event => setPartialCancelReason(current => ({ ...current, [order.id]: event.target.value }))} />
+                                <button className="sw-button sw-submit" type="button" disabled={partialCancelBusyId === order.id}
+                                  onClick={() => void submitPartialCancellation(order.id)}>
+                                  {partialCancelBusyId === order.id ? t("جارٍ التنفيذ...", "Executing...") : t("تنفيذ الإلغاء الجزئي تلقائيًا", "Execute partial cancellation automatically")}
+                                </button>
+                              </div>
+                            )}
                           </>
                         )}
                       </div>
