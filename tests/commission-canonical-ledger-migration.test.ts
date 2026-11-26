@@ -74,7 +74,8 @@ test("commission snapshots preserve the 0279 all-currency policy without weakeni
   expect(originalAllCurrencyGuard).toContain("OR NEW.currency IS NULL OR length(NEW.currency)<>3");
   expect(allCurrencyMigration).not.toContain("NEW.currency IS NOT 'EGP'");
   expect(allCurrencyMigration).toContain("NEW.commission_rate_basis_points IS NOT 250");
-  expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version IS NOT 'commission-payer-v2-shared-125bp'");
+  expect(allCurrencyMigration).toContain("NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'");
+  expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp'");
   expect(readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8")).toContain("every new order requires the current approved product currency precision snapshot");
   expect(readFileSync(new URL("../migrations/0284_currency_registry_current_version_and_lifecycle.sql", import.meta.url), "utf8")).toContain("registry_status='active'");
 });
