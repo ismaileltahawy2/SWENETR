@@ -56,7 +56,7 @@ describe("customer-owned order history boundary", () => {
     expect(handler).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
     expect(handler).toContain(".bind(data.orderId, actor.id)");
     expect(handler).toContain("LEFT JOIN products p");
-    expect(handler).toContain("event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+    expect(handler).toContain("event_type IN ('created', 'accepted', 'fulfilled', 'cancelled', 'partially_cancelled')");
     expect(handler).toContain("ORDER BY created_at ASC, id ASC");
     expect(handler).toContain("LIMIT 20");
     expect(handler).not.toContain("customer_phone");
@@ -67,12 +67,14 @@ describe("customer-owned order history boundary", () => {
     expect(handler).not.toMatch(/INSERT INTO|UPDATE orders|DELETE FROM/i);
   });
 
-  test("account renders order details and a read-only lifecycle timeline without customer cancellation", () => {
+  test("account renders a read-only lifecycle timeline and a separate automatic partial-cancellation command", () => {
     expect(account).toContain("getMyOrderDetails({ data: { orderId } })");
     expect(account).toContain("orderDetails[order.id].events.map");
     expect(account).toContain("aria-expanded={expandedOrderId === order.id}");
     expect(account).toContain("التسلسل الزمني");
-    expect(account).toContain("لا ينفذ هذا العرض أي تغيير على الطلب");
+    expect(account).toContain("partiallyCancelOrder");
+    expect(account).toContain("تنفيذ الإلغاء الجزئي تلقائيًا");
+    expect(account).toContain("دون انتظار موافقة التاجر");
     expect(account).not.toContain("cancelMyOrder");
     expect(account).not.toContain("إلغاء الطلب الآن");
   });
