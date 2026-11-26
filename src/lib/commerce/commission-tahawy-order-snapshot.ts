@@ -5,7 +5,7 @@ import {
 } from "./commission-tahawy";
 
 export const TAHAWY_ORDER_PAYER_SNAPSHOT_VERSION =
-  "commission-order-payer-snapshot-v1-tahawy-equal" as const;
+  "commission-payer-split-v2-tahawy-equal" as const;
 
 export type TahawyOrderPayerSnapshot = {
   currency: string;
