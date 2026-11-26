@@ -85,3 +85,12 @@ H. Keep the commission launch gate closed until explicit owner approval; no depl
 
 ## 9. Current verified repository checkpoint
 PR #169 is open, Draft and unmerged; recorded head at start of this work: b098840bb788655fb82d8b1b89a61183a06980b8. The commission inventory at that commit spans policy docs, API coordinators, commerce calculators/writers, migrations and tests. CI status is not a substitute for a local/focused runtime test; prior project records document exact-head CI failure and incomplete V4 persistence/promotion. This design does not claim those gaps are fixed.
+
+## 9. Current implementation evidence — 2026-11-26
+
+- Migration 0286 adds the append-only `commission_ledger_entries` journal. It currently records pending-vault holds, buyer/seller payer-share memo entries and V2 destination entitlements. These are non-cash states; promotion, collection, payout and settlement remain separate unimplemented lifecycle stages.
+- The owner Budget Surplus read API and owner page now use the canonical journal as the authoritative view for pending commission surplus. Older V2/V4 pending surplus tables remain compatibility projections and are displayed separately to prevent duplicate counting. TAHAWY is represented by its own `unit_domain`; no cash/TAHAWY aggregation is allowed.
+- The V5 fulfillment caller now emits the vault anchor, performs the order fulfillment transition, then emits destination rows. This ordering satisfies the destination commit's fulfilled-order precondition. The combined statement builder remains a deprecated compatibility adapter; it is not called by the active V5 fulfillment path.
+- Exact head `d196ecc035ada3d1d12d913f935899d35ac32247` passed CircleCI verify. Documentation commits after that head require their own exact-head CI result.
+- Remaining release blockers: exactly-once receipt promotion, posted successor-ledger entries, legacy V3/V4 projection and settlement migration, TAHAWY source-pool snapshot persistence, refund/wallet lifecycle integration, and unresolved policy precedence questions 9/10, 26/27, 46/47 and question 70. The engine must fail closed for these unresolved cases.
+- PR #169 remains open and Draft. No live D1 migration, deployment, collection, payout or settlement has been performed.
