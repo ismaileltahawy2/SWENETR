@@ -1,0 +1,222 @@
+import {
+  calculateSharedCommissionOrderPrice,
+  SHARED_COMMISSION_POLICY_VERSION,
+  type SharedCommissionOrderPrice,
+} from "./buyer-paid-commission-pricing";
+import {
+  buildCommissionDestinationPlanV2,
+  COMMISSION_DESTINATION_POLICY_V2,
+  type CommissionBeneficiaryPath,
+  type CommissionDestinationPlan,
+} from "./commission-destination-allocation-v2";
+import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
+
+export const UNIFIED_COMMISSION_ENGINE_VERSION =
+  "swenetr-commission-engine-v1-2026-11-26" as const;
+
+export type CommissionCurrencySnapshot = {
+  currency: string;
+  minorUnitPrecision: number;
+  definitionVersionId: string;
+};
+
+export type CommissionOrderLineSnapshot = SharedCommissionOrderPrice & {
+  engineVersion: typeof UNIFIED_COMMISSION_ENGINE_VERSION;
+  lineId: string;
+  merchantId: string;
+  currency: CommissionCurrencySnapshot;
+  listedUnitMinor: number;
+  merchantDiscountUnitMinor: number;
+  merchantApprovedUnitMinor: number;
+  commissionBasisMinor: number;
+  destinationPolicyVersion: typeof COMMISSION_DESTINATION_POLICY_V2;
+};
+
+function assertIdentity(value: string, label: string): void {
+  if (typeof value !== "string" || value.length === 0 || value.trim() !== value) {
+    throw new TypeError(label + " must be a non-empty trimmed identity");
+  }
+}
+
+function assertCurrencySnapshot(currency: CommissionCurrencySnapshot): void {
+  if (!currency || !/^[A-Z]{3}$/.test(currency.currency)) {
+    throw new TypeError("currency must be an uppercase ISO 4217 alphabetic code");
+  }
+  if (!Number.isInteger(currency.minorUnitPrecision)
+    || currency.minorUnitPrecision < 0 || currency.minorUnitPrecision > 4) {
+    throw new RangeError("currency minor-unit precision must be an integer from 0 through 4");
+  }
+  assertIdentity(currency.definitionVersionId, "currency definition version");
+}
+
+/**
+ * Canonical immutable input for a new ordinary-sale order line.
+ * The commission basis is the merchant-approved unit price after the merchant's
+ * own discount. Shipping, taxes, platform-funded discounts and other fees are
+ * deliberately absent from this API and cannot enter the basis accidentally.
+ */
+export function snapshotCommissionOrderLine(input: {
+  lineId: string;
+  merchantId: string;
+  listedUnitMinor: number;
+  merchantDiscountUnitMinor: number;
+  quantity: number;
+  currency: CommissionCurrencySnapshot;
+}): CommissionOrderLineSnapshot {
+  assertIdentity(input.lineId, "lineId");
+  assertIdentity(input.merchantId, "merchantId");
+  assertCurrencySnapshot(input.currency);
+  if (!Number.isSafeInteger(input.listedUnitMinor) || input.listedUnitMinor < 1) {
+    throw new RangeError("listedUnitMinor must be a positive safe integer");
+  }
+  if (!Number.isSafeInteger(input.merchantDiscountUnitMinor)
+    || input.merchantDiscountUnitMinor < 0
+    || input.merchantDiscountUnitMinor >= input.listedUnitMinor) {
+    throw new RangeError("merchant discount must be non-negative and lower than the listed unit price");
+  }
+  const merchantApprovedUnitMinor = input.listedUnitMinor - input.merchantDiscountUnitMinor;
+  const price = calculateSharedCommissionOrderPrice(merchantApprovedUnitMinor, input.quantity);
+  const snapshot: CommissionOrderLineSnapshot = {
+    ...price,
+    engineVersion: UNIFIED_COMMISSION_ENGINE_VERSION,
+    lineId: input.lineId,
+    merchantId: input.merchantId,
+    currency: Object.freeze({ ...input.currency }),
+    listedUnitMinor: input.listedUnitMinor,
+    merchantDiscountUnitMinor: input.merchantDiscountUnitMinor,
+    merchantApprovedUnitMinor,
+    commissionBasisMinor: price.grossSaleMinor,
+    destinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2,
+  };
+  return Object.freeze(snapshot);
+}
+
+export type CommissionLineQuantityRevision = {
+  original: CommissionOrderLineSnapshot;
+  remaining: CommissionOrderLineSnapshot;
+  cancelledQuantity: number;
+  cancelledGrossMinor: number;
+  cancelledCommissionMinor: number;
+  cancelledBuyerCommissionMinor: number;
+  cancelledSellerCommissionMinor: number;
+};
+
+/**
+ * Buyer-requested pre-completion quantity reduction. The original snapshot is
+ * retained; the returned remaining line is a new immutable snapshot. The
+ * cancelled fee is the exact difference between original and remaining line
+ * fees, preventing rounding drift across repeated partial cancellations.
+ */
+export function reviseCommissionLineQuantity(input: {
+  original: CommissionOrderLineSnapshot;
+  remainingQuantity: number;
+  revisionLineId: string;
+}): CommissionLineQuantityRevision {
+  const original = input.original;
+  assertIdentity(input.revisionLineId, "revisionLineId");
+  if (!Number.isSafeInteger(input.remainingQuantity)
+    || input.remainingQuantity < 1
+    || input.remainingQuantity >= original.quantity) {
+    throw new RangeError("remainingQuantity must be positive and lower than the original quantity");
+  }
+  const remaining = snapshotCommissionOrderLine({
+    lineId: input.revisionLineId,
+    merchantId: original.merchantId,
+    listedUnitMinor: original.listedUnitMinor,
+    merchantDiscountUnitMinor: original.merchantDiscountUnitMinor,
+    quantity: input.remainingQuantity,
+    currency: original.currency,
+  });
+  const cancelledQuantity = original.quantity - input.remainingQuantity;
+  const cancelledGrossMinor = original.grossSaleMinor - remaining.grossSaleMinor;
+  const cancelledCommissionMinor = original.commissionMinor - remaining.commissionMinor;
+  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor - remaining.buyerCommissionMinor;
+  const cancelledSellerCommissionMinor = original.sellerCommissionMinor - remaining.sellerCommissionMinor;
+  if (cancelledGrossMinor < 0 || cancelledCommissionMinor < 0
+    || cancelledBuyerCommissionMinor < 0 || cancelledSellerCommissionMinor < 0
+    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor !== cancelledCommissionMinor
+    || remaining.grossSaleMinor + cancelledGrossMinor !== original.grossSaleMinor
+    || remaining.commissionMinor + cancelledCommissionMinor !== original.commissionMinor) {
+    throw new Error("commission line quantity revision does not conserve the original snapshot");
+  }
+  return Object.freeze({
+    original,
+    remaining,
+    cancelledQuantity,
+    cancelledGrossMinor,
+    cancelledCommissionMinor,
+    cancelledBuyerCommissionMinor,
+    cancelledSellerCommissionMinor,
+  });
+}
+
+export type CommissionEntitlementEvidence = {
+  sellerMerchantId: string;
+  customerId: string;
+  associationMerchantIds: readonly string[];
+  associationState: "verified_present" | "verified_absent" | "unverified";
+  verticalMerchant: CommissionBeneficiaryPath;
+  verticalCustomer: CommissionBeneficiaryPath;
+  horizontalMerchant: CommissionBeneficiaryPath;
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
+};
+
+/** The only new-policy destination planner exposed to commission callers. */
+export function planCommissionEntitlements(input: {
+  commissionMinor: number;
+  evidence: CommissionEntitlementEvidence;
+}): CommissionDestinationPlan {
+  return buildCommissionDestinationPlanV2({
+    commissionMinor: input.commissionMinor,
+    sellerMerchantId: input.evidence.sellerMerchantId,
+    customerId: input.evidence.customerId,
+    associationMerchantIds: input.evidence.associationMerchantIds,
+    associationState: input.evidence.associationState,
+    verticalMerchant: input.evidence.verticalMerchant,
+    verticalCustomer: input.evidence.verticalCustomer,
+    horizontalMerchant: input.evidence.horizontalMerchant,
+    treeWeightingRuleVersion: input.evidence.treeWeightingRuleVersion,
+  });
+}
+
+/** Fail-closed envelope assertion used before a caller stages any entitlement. */
+export function assertCommissionEntitlementConservation(input: {
+  lineSnapshots: readonly CommissionOrderLineSnapshot[];
+  destinationPlans: readonly CommissionDestinationPlan[];
+}): { grossMinor: number; commissionMinor: number; destinationMinor: number } {
+  let grossMinor = 0n;
+  let commissionMinor = 0n;
+  let destinationMinor = 0n;
+  for (const line of input.lineSnapshots) {
+    if (line.engineVersion !== UNIFIED_COMMISSION_ENGINE_VERSION
+      || line.commissionPolicyVersion !== SHARED_COMMISSION_POLICY_VERSION
+      || line.destinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2
+      || line.commissionBasisMinor !== line.grossSaleMinor
+      || line.buyerCommissionMinor + line.sellerCommissionMinor !== line.commissionMinor) {
+      throw new TypeError("commission line snapshot does not satisfy the canonical policy envelope");
+    }
+    grossMinor += BigInt(line.grossSaleMinor);
+    commissionMinor += BigInt(line.commissionMinor);
+  }
+  for (const plan of input.destinationPlans) {
+    if (plan.policyVersion !== COMMISSION_DESTINATION_POLICY_V2
+      || plan.totalAccountedMinor !== plan.commissionMinor
+      || plan.lines.reduce((sum, line) => sum + line.amountMinor, 0) !== plan.commissionMinor) {
+      throw new TypeError("commission destination plan is not conserved under the canonical policy");
+    }
+    destinationMinor += BigInt(plan.totalAccountedMinor);
+  }
+  if (destinationMinor !== commissionMinor) {
+    throw new Error("commission line totals and destination plans do not reconcile");
+  }
+  if (grossMinor > BigInt(Number.MAX_SAFE_INTEGER)
+    || commissionMinor > BigInt(Number.MAX_SAFE_INTEGER)
+    || destinationMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("commission aggregate exceeds the safe integer range");
+  }
+  return {
+    grossMinor: Number(grossMinor),
+    commissionMinor: Number(commissionMinor),
+    destinationMinor: Number(destinationMinor),
+  };
+}
