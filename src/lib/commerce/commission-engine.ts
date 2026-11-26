@@ -300,5 +300,36 @@ export async function buildCommissionReferralV4PendingPlan(
     || destinationPlan.totalAccountedMinor !== destinationPlan.commissionMinor) {
     throw new TypeError("V4 referral pools do not match the immutable commission destination snapshot");
   }
-  return buildPendingReferralV4CurrencyPersistencePlan(db, input);
+  const persistence = await buildPendingReferralV4CurrencyPersistencePlan(db, input);
+  const persistedPlan = JSON.parse(persistence.planJson) as {
+    lines?: Array<{
+      mechanism: "vertical" | "horizontal";
+      subpath: "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | null;
+      recipientId: string | null;
+      disposition: "reward" | "budget_surplus" | "held";
+      dispositionReason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
+      amountMinor: number;
+      depthFromRoot: number | null;
+    }>;
+  };
+  const expectedReferralLines = destinationPlan.lines
+    .filter(line => line.sourceComponent === "vertical" || line.sourceComponent === "horizontal")
+    .map(line => ({
+      mechanism: line.sourceComponent,
+      subpath: line.disposition === "reward" ? line.destination as
+        "vertical_merchant" | "vertical_customer" | "horizontal_merchant" : null,
+      recipientId: line.recipientId,
+      disposition: line.disposition as "reward" | "budget_surplus" | "held",
+      dispositionReason: line.reason as
+        "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified",
+      amountMinor: line.amountMinor,
+      depthFromRoot: line.depthFromRoot,
+    }));
+  const canonicalize = (lines: NonNullable<typeof persistedPlan.lines>) =>
+    lines.map(line => JSON.stringify(line)).sort();
+  if (!persistedPlan.lines
+    || JSON.stringify(canonicalize(persistedPlan.lines)) !== JSON.stringify(canonicalize(expectedReferralLines))) {
+    throw new Error("V4 referral evidence rows diverge from the canonical V2 destination entitlements");
+  }
+  return persistence;
 }
