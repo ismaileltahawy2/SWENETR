@@ -386,7 +386,64 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               referralV4CommitValid=(count?.count ?? 0)===0 && v4Rows.length===0;
             }
           } catch { referralV4CommitValid=false; }
-          if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid || !referralV4CommitValid)
+          let tahawyCommitValid=false;
+          try {
+            const payload=JSON.parse(heldVault.payload_json) as {
+              destinationPolicy?:{evidenceSha256?:string};
+              tahawyPolicy?:{
+                status?:string;planSha256?:string;evidenceSha256?:string;
+                plan?:{
+                  commissionTahawy?:string;totalAccountedTahawy?:string;projectTahawy?:string;
+                  associationTahawy?:string;referralTreeTahawy?:string;transactionReferralTahawy?:string;
+                  rateRuleVersion?:string;splitRuleVersion?:string;treeWeightingRuleVersion?:string;lines?:unknown[];
+                };
+              };
+            };
+            const commits=tahawyCommit.results ?? [];
+            if(order.commission_destination_policy_version===COMMISSION_DESTINATION_POLICY_V2){
+              const commit=commits.length===1?commits[0]:null;
+              const policy=payload.tahawyPolicy;
+              const plan=policy?.plan;
+              const expectedTahawy=splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+              tahawyCommitValid=!!commit && !!policy && !!plan && Array.isArray(plan.lines)
+                && !!policy.planSha256 && await digestHex(JSON.stringify(plan))===policy.planSha256
+                && policy.evidenceSha256===payload.destinationPolicy?.evidenceSha256
+                && policy.evidenceSha256===commit.evidence_sha256
+                && plan.commissionTahawy===calculateCommissionTahawy(BigInt(order.commission_basis_minor)).toString()
+                && plan.totalAccountedTahawy===plan.commissionTahawy
+                && plan.projectTahawy===expectedTahawy.projectTahawy.toString()
+                && plan.associationTahawy===expectedTahawy.associationTahawy.toString()
+                && plan.referralTreeTahawy===expectedTahawy.referralTreeTahawy.toString()
+                && plan.transactionReferralTahawy===expectedTahawy.transactionReferralTahawy.toString()
+                && plan.rateRuleVersion===heldVault.tahawy_rate_rule_version
+                && plan.splitRuleVersion===heldVault.tahawy_split_rule_version
+                && plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
+                && plan.treeWeightingRuleVersion===order.referral_tree_rule_version
+                && heldVault.commission_tahawy===plan.commissionTahawy
+                && heldVault.project_share_tahawy===plan.projectTahawy
+                && heldVault.association_share_tahawy===plan.associationTahawy
+                && heldVault.referral_tree_share_tahawy===plan.referralTreeTahawy
+                && heldVault.transaction_referral_share_tahawy===plan.transactionReferralTahawy
+                && commit.plan_sha256===policy.planSha256
+                && commit.line_count===plan.lines.length
+                && commit.line_count===commit.actual_line_count
+                && commit.line_count===commit.actual_ledger_count
+                && commit.total_input_tahawy===plan.commissionTahawy
+                && commit.total_accounted_tahawy===plan.totalAccountedTahawy
+                && commit.project_total_tahawy===plan.projectTahawy
+                && commit.association_total_tahawy===plan.associationTahawy
+                && commit.vertical_total_tahawy===plan.referralTreeTahawy
+                && commit.horizontal_total_tahawy===plan.transactionReferralTahawy;
+            } else {
+              const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_tahawy_plan_commits WHERE vault_id=?")
+                .bind(heldVault.id).first<{count:number}>();
+              tahawyCommitValid=(count?.count ?? 0)===0 && commits.length===0
+                && heldVault.commission_tahawy===null && heldVault.project_share_tahawy===null
+                && heldVault.referral_tree_share_tahawy===null && heldVault.transaction_referral_share_tahawy===null
+                && heldVault.association_share_tahawy===null && payload.tahawyPolicy?.status==="not_snapshotted";
+            }
+          } catch { tahawyCommitValid=false; }
+          if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
