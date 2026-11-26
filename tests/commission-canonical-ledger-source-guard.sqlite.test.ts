@@ -90,6 +90,31 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { recipient: "forged-recipient" })).toThrow();
     insertDestination("commission-ledger:entitlement:line-1");
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 2 });
+
+    db.query(`INSERT INTO commission_pending_tahawy_lines
+      (id,vault_id,component,destination,recipient_id,disposition,reason,amount_tahawy,created_at,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run("tahawy-line-1", "vault-1", "project", "project", "swenetr_project", "retained",
+        "project_share", "500000", "2026-11-26T12:02:00.000Z", "commission-pending-tahawy:vault-1:0");
+
+    const insertTahawyLine = (amount: string, recipient: string | null) => db.query(`
+      INSERT INTO commission_ledger_entries (
+        id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
+        disposition,reason,unit_domain,amount_tahawy,direction,commission_policy_version,
+        destination_policy_version,source_sha256,idempotency_key,created_at,
+        source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run("commission-tahawy-entry:tahawy-line-1", "commission_pending_vault",
+      "vault-1:tahawy:line:tahawy-line-1", "order-1", "tahawy-line-1", "entitlement",
+      "swenetr_project", "project", recipient, "retained", "project_share", "tahawy_units",
+      amount, "memo", "commission-policy-v5", "destination-v2", "a".repeat(64),
+      "commission-pending-tahawy:vault-1:0", "2026-11-26T12:02:00.000Z",
+      "EGP", 2, "egp-v1", "10000");
+
+    expect(() => insertTahawyLine("500001", "swenetr_project")).toThrow();
+    expect(() => insertTahawyLine("500000", "forged-recipient")).toThrow();
+    insertTahawyLine("500000", "swenetr_project");
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 3 });
   } finally {
     db.close();
   }
