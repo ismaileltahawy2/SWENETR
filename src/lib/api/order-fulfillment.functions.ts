@@ -40,7 +40,6 @@ import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
 import { planCommissionEntitlements, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
-import { buildPendingDestinationLedgerStatements } from "../commerce/commission-pending-destination-ledger-writer";
 import { buildCommissionPendingStageStatements } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
