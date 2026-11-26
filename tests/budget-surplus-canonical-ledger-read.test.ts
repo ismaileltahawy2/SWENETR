@@ -7,7 +7,7 @@ test("owner Budget Surplus reconciliation exposes the canonical commission journ
   expect(source).toContain("FROM commission_ledger_entries WHERE account_code='budget_surplus'");
   expect(source).toContain("canonicalBudgetSurplusEntries: canonicalBudgetSurplusEntries.results ?? []");
   expect(source).toContain("canonicalBudgetSurplusTotals: canonicalBudgetSurplusTotals.results ?? []");
-  expect(source).toContain("unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition");
+  expect(source).toContain("unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,component,disposition");
   expect(source).toContain("amount_tahawy");
   expect(source).toContain("The V2/V4 pending surplus tables remain");
 });
