@@ -72,6 +72,31 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(orderId,"registration-tree-v1-child-double-parent");
     db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,evidence_sha256) VALUES (?,?)")
       .run(vaultId,evidenceSha);
+
+    // A valid TAHAWY snapshot is not enough: its cash-currency destination
+    // plan must already be committed in the same vault before TAHAWY lines.
+    const unlinkedVaultId = "tahawy-vault-without-cash-destination";
+    db.query(`INSERT INTO commission_pending_vault(
+      id,order_id,commission_policy_version,destination_policy_version,payload_json,payload_sha256,state,
+      commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
+      association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
+    ) VALUES (?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+      unlinkedVaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+      payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
+      plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
+      plan.treeWeightingRuleVersion,
+    );
+    expect(() => db.query(`INSERT INTO commission_pending_tahawy_lines(
+      id,vault_id,order_id,line_index,component,destination,recipient_id,disposition,reason,
+      amount_tahawy,depth_from_root,rate_rule_version,split_rule_version,tree_weighting_rule_version,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      unlinkedVaultId+":line:0",unlinkedVaultId,orderId,0,lines[0].component,lines[0].destination,
+      lines[0].recipientId,lines[0].disposition,lines[0].reason,lines[0].amountTahawy,
+      lines[0].depthFromRoot,plan.rateRuleVersion,plan.splitRuleVersion,plan.treeWeightingRuleVersion,
+      "tahawy-line:"+unlinkedVaultId+":0",
+    )).toThrow(/uncommitted canonical commission vault snapshot/);
+
     db.query(`INSERT INTO commission_pending_vault(
       id,order_id,commission_policy_version,destination_policy_version,payload_json,payload_sha256,state,
       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
