@@ -51,7 +51,7 @@ test("canonical journal guard accepts exact vault and destination projections on
       .run("vault-1", "order-1", "a".repeat(64), "policy_review", "EGP", 2, "egp-v1", 250, 125, 125,
         "commission-policy-v5", "destination-v2", "1000000", 10000, "2026-11-26T12:00:00.000Z");
 
-    const insertVaultHold = (amount: number, key = "commission-ledger:hold:vault-1") => db.query(`
+    const insertVaultHold = (amount: number, key = "commission-ledger:hold:vault-1", includeTahawySource = false) => db.query(`
       INSERT INTO commission_ledger_entries (
         id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
         unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
@@ -62,10 +62,12 @@ test("canonical journal guard accepts exact vault and destination projections on
     `).run("commission-hold:vault-1", "commission_pending_vault", "vault-1", "order-1",
       "commission_hold", "commission_pending", "commission_total", "policy_review", "currency_minor",
       "EGP", 2, "egp-v1", amount, "memo", "commission-policy-v5", "destination-v2",
-      "a".repeat(64), key, "2026-11-26T12:00:00.000Z", "USD", 2, "usd-v1", "10000");
+      "a".repeat(64), key, "2026-11-26T12:00:00.000Z", includeTahawySource ? "USD" : null,
+      includeTahawySource ? 2 : null, includeTahawySource ? "usd-v1" : null, includeTahawySource ? "10000" : null);
 
     expect(() => insertVaultHold(249)).toThrow();
     expect(() => insertVaultHold(250, "forged-idempotency-key")).toThrow();
+    expect(() => insertVaultHold(250, "commission-ledger:hold:vault-1", true)).toThrow();
     insertVaultHold(250);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 1 });
 
@@ -73,7 +75,7 @@ test("canonical journal guard accepts exact vault and destination projections on
       .run("line-1", "vault-1", "order-1", "destination-v2", "project", "project", "swenetr_project",
         "retained", "project_share", "EGP", 2, "egp-v1", 125, "2026-11-26T12:01:00.000Z");
 
-    const insertDestination = (key: string, overrides: { sourceHash?: string; direction?: string; account?: string; recipient?: string } = {}) => db.query(`
+    const insertDestination = (key: string, overrides: { sourceHash?: string; direction?: string; account?: string; recipient?: string; includeTahawySource?: boolean } = {}) => db.query(`
       INSERT INTO commission_ledger_entries (
         id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
         disposition,reason,unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
@@ -83,13 +85,16 @@ test("canonical journal guard accepts exact vault and destination projections on
     `).run("commission-entry:line-1", "commission_pending_destination_lines", "line-1", "order-1", "line-1",
       "entitlement", overrides.account ?? "swenetr_project", "project", overrides.recipient ?? "swenetr_project", "retained", "project_share",
       "currency_minor", "EGP", 2, "egp-v1", 125, overrides.direction ?? "memo", "destination-v2", overrides.sourceHash ?? "a".repeat(64),
-      key, "2026-11-26T12:01:00.000Z", "USD", 2, "usd-v1", "10000");
+      key, "2026-11-26T12:01:00.000Z", overrides.includeTahawySource ? "USD" : null,
+      overrides.includeTahawySource ? 2 : null, overrides.includeTahawySource ? "usd-v1" : null,
+      overrides.includeTahawySource ? "10000" : null);
 
     expect(() => insertDestination("forged-destination-key")).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { sourceHash: "b".repeat(64) })).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { direction: "credit" })).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { account: "commission_payable" })).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { recipient: "forged-recipient" })).toThrow();
+    expect(() => insertDestination("commission-ledger:entitlement:line-1", { includeTahawySource: true })).toThrow();
     insertDestination("commission-ledger:entitlement:line-1");
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 2 });
 
