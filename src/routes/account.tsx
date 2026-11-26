@@ -186,7 +186,6 @@ function AccountPage() {
     try {
       const result = await getMyOrderDetails({ data: { orderId } });
       if (!result.ok) {
-        setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
         setDetailsMessage(result.message);
         return;
       }
