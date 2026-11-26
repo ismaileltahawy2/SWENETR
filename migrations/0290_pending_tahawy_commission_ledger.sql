@@ -1,5 +1,23 @@
 -- Persist the already-approved TAHAWY commission rule in the same pending
 -- commission lifecycle, while keeping TAHAWY units separate from cash minor units.
+ALTER TABLE commission_ledger_entries ADD COLUMN source_currency TEXT;
+ALTER TABLE commission_ledger_entries ADD COLUMN source_currency_minor_unit_precision INTEGER;
+ALTER TABLE commission_ledger_entries ADD COLUMN source_currency_definition_version_id TEXT;
+ALTER TABLE commission_ledger_entries ADD COLUMN source_amount_minor TEXT;
+
+CREATE TRIGGER trg_commission_ledger_tahawy_source_context_guard
+BEFORE INSERT ON commission_ledger_entries
+WHEN NEW.unit_domain='tahawy_units' AND (
+ NEW.source_currency IS NULL OR length(NEW.source_currency)<>3 OR NEW.source_currency GLOB '*[^A-Z]*'
+ OR NEW.source_currency_minor_unit_precision IS NULL
+ OR NEW.source_currency_definition_version_id IS NULL OR NEW.source_currency_definition_version_id=''
+ OR NEW.source_amount_minor IS NULL OR NEW.source_amount_minor='' OR NEW.source_amount_minor GLOB '*[^0-9]*'
+ OR (NEW.source_amount_minor<>'0' AND substr(NEW.source_amount_minor,1,1) NOT BETWEEN '1' AND '9')
+)
+BEGIN
+ SELECT RAISE(ABORT,'TAHAWY journal entries require immutable source currency and amount provenance');
+END;
+
 ALTER TABLE commission_pending_vault ADD COLUMN commission_tahawy TEXT;
 ALTER TABLE commission_pending_vault ADD COLUMN project_share_tahawy TEXT;
 ALTER TABLE commission_pending_vault ADD COLUMN referral_tree_share_tahawy TEXT;
@@ -151,12 +169,14 @@ WHEN NEW.destination_policy_version='commission-destination-v2-project50-associa
 BEGIN
  INSERT INTO commission_ledger_entries (
   id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
-  unit_domain,amount_tahawy,direction,commission_policy_version,destination_policy_version,
-  source_sha256,idempotency_key,created_at
+  unit_domain,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,commission_policy_version,
+  destination_policy_version,source_sha256,idempotency_key,created_at
  ) VALUES (
   'commission-tahawy-hold:'||NEW.id,'commission_pending_vault',NEW.id||':tahawy:hold',
   NEW.order_id,'commission_hold','commission_pending','tahawy','policy_review',
-  'tahawy_units',NEW.commission_tahawy,'memo',NEW.commission_policy_version,
+  'tahawy_units',NEW.commission_tahawy,NEW.currency,NEW.currency_minor_unit_precision,
+  NEW.currency_definition_version_id,CAST(NEW.gross_minor AS TEXT),'memo',NEW.commission_policy_version,
   NEW.destination_policy_version,NEW.payload_sha256,
   'commission-ledger:tahawy-hold:'||NEW.id,NEW.created_at
  );
@@ -167,8 +187,9 @@ AFTER INSERT ON commission_pending_tahawy_lines
 BEGIN
  INSERT INTO commission_ledger_entries (
   id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
-  disposition,reason,unit_domain,amount_tahawy,direction,commission_policy_version,
-  destination_policy_version,source_sha256,idempotency_key,created_at
+  disposition,reason,unit_domain,amount_tahawy,source_currency,
+  source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor,
+  direction,commission_policy_version,destination_policy_version,source_sha256,idempotency_key,created_at
  )
  SELECT
   'commission-tahawy-entry:'||NEW.id,'commission_pending_vault',
@@ -183,7 +204,8 @@ BEGIN
    ELSE 'budget_surplus'
   END,
   NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,'tahawy_units',
-  NEW.amount_tahawy,'memo',v.commission_policy_version,v.destination_policy_version,
+  NEW.amount_tahawy,v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
+  CAST(v.gross_minor AS TEXT),'memo',v.commission_policy_version,v.destination_policy_version,
   v.payload_sha256,NEW.idempotency_key,NEW.created_at
  FROM commission_pending_vault v WHERE v.id=NEW.vault_id;
 END;
