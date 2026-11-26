@@ -5,6 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", 
 const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const login = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
 const identityApi = readFileSync(new URL("../src/lib/api/identity.functions.ts", import.meta.url), "utf8");
+const fulfillmentApi = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
 describe("customer-owned order history boundary", () => {
   test("derives the customer from the authenticated session and rejects other roles", () => {
@@ -65,6 +66,14 @@ describe("customer-owned order history boundary", () => {
     expect(handler).not.toContain("merchant_id");
     expect(handler).not.toContain("event.note");
     expect(handler).not.toMatch(/INSERT INTO|UPDATE orders|DELETE FROM/i);
+  });
+
+  test("fulfilled status and customer-visible fulfilled event commit in the same batch", () => {
+    expect(fulfillmentApi).toContain("event_type,'fulfilled'");
+    expect(fulfillmentApi).toContain("const fulfilledEventIndex=statements.length");
+    expect(fulfillmentApi).toContain("WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')");
+    expect(fulfillmentApi).toContain("!results[fulfilledEventIndex]?.meta?.changes");
+    expect(fulfillmentApi.indexOf("buildOrderVaultFulfillmentTransition")).toBeLessThan(fulfillmentApi.indexOf("const fulfilledEventIndex=statements.length"));
   });
 
   test("account renders a read-only lifecycle timeline and a separate automatic partial-cancellation command", () => {
