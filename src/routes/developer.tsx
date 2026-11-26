@@ -964,7 +964,14 @@ function DeveloperBudgetSurplusPage() {
                             </small>
                           </>
                         ) : (
-                          <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
+                          <>
+                            <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
+                            <small>
+                              أصل الاحتساب: {entry.source_amount_minor ?? "—"} {entry.source_currency ?? "—"}
+                              · الدقة: {entry.source_currency_minor_unit_precision ?? "—"}
+                              · إصدار التعريف: {entry.source_currency_definition_version_id ?? "—"}
+                            </small>
+                          </>
                         )}
                       </td>
                       <td>{entry.disposition} · {entry.direction}</td>
