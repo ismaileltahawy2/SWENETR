@@ -27,9 +27,9 @@ test("historical pending holds and destination rows are projected idempotently",
 });
 
 test("fulfillment stages vault anchor before status transition and destinations after it", () => {
-  const anchor = fulfillment.indexOf("buildCommissionPendingVaultAnchorStatement");
-  const transition = fulfillment.indexOf("buildOrderVaultFulfillmentTransition({db,orderId:order.id");
-  const destinations = fulfillment.indexOf("buildCommissionPendingDestinationStatements");
+  const anchor = fulfillment.indexOf("statements.push(buildCommissionPendingVaultAnchorStatement");
+  const transition = fulfillment.indexOf("statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id");
+  const destinations = fulfillment.indexOf("statements.push(...buildCommissionPendingDestinationStatements");
   expect(anchor).toBeGreaterThan(-1);
   expect(transition).toBeGreaterThan(anchor);
   expect(destinations).toBeGreaterThan(transition);
