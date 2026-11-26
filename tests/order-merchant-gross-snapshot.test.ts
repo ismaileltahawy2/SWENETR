@@ -10,6 +10,10 @@ let db: Database;
 beforeEach(() => {
   db = new Database(":memory:");
   db.exec(`
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL
+    );
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
       idempotency_key TEXT UNIQUE,
