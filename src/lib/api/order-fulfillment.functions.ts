@@ -169,6 +169,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 planSha256?:string;evidenceSha256?:string;status?:string};
             };
             const components=parsed.snapshot?.tahawyComponents as Record<string,unknown>|undefined;
+            const snapshotAdjustmentIds=parsed.snapshot?.quantityAdjustmentIds;
+            const adjustmentEvidenceValid=Array.isArray(snapshotAdjustmentIds)
+              && JSON.stringify(snapshotAdjustmentIds)===JSON.stringify(quantityAdjustments.map(row=>row.id))
+              && parsed.snapshot?.quantityAdjustmentsSha256===quantityAdjustmentEvidenceSha256
+              && parsed.snapshot?.originalQuantity===originalOrderQuantity
+              && parsed.snapshot?.cancelledQuantity===cancelledQuantity
+              && parsed.snapshot?.quantity===order.quantity;
             const tahawySnapshotValid=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2
               ? parsed.snapshot?.commissionTahawy===heldVault.commission_tahawy
                 && parsed.snapshot?.tahawyRateRuleVersion===heldVault.tahawy_rate_rule_version
@@ -181,7 +188,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && parsed.tahawyPolicy?.plan?.commissionTahawy===heldVault.commission_tahawy
                 && !!parsed.tahawyPolicy?.planSha256 && !!parsed.tahawyPolicy?.evidenceSha256
               : heldVault.commission_tahawy===null && parsed.tahawyPolicy?.status==="not_snapshotted";
-            payloadValid=parsed.schemaVersion===1 && !!parsed.snapshot && tahawySnapshotValid
+            payloadValid=parsed.schemaVersion===1 && !!parsed.snapshot && adjustmentEvidenceValid && tahawySnapshotValid
               && await digestHex(heldVault.payload_json)===heldVault.payload_sha256
               && await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256
               && parsed.snapshot.orderId===order.id && parsed.snapshot.merchantId===user.id
