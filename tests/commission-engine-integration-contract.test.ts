@@ -17,6 +17,7 @@ test("new v5 commission orders remain on the pending-vault path even if the lega
   expect(fulfillment).toContain("if(mustHoldCommission){");
   expect(fulfillment).toContain("buildCommissionPendingVaultAnchorStatement({");
   expect(fulfillment).toContain("buildCommissionPendingDestinationStatements({");
+  expect(fulfillment).not.toContain("buildCommissionPendingStageStatements");
   const anchor = fulfillment.indexOf("statements.push(buildCommissionPendingVaultAnchorStatement");
   const transition = fulfillment.indexOf("statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id");
   const destinations = fulfillment.indexOf("statements.push(...buildCommissionPendingDestinationStatements");
