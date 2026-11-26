@@ -276,15 +276,6 @@ export function buildCommissionPendingDestinationStatements(
   return buildPendingDestinationLedgerStatements({ ...destination, db: input.db, plan });
 }
 
-/** Backward-compatible composition; new callers must place the order transition between these stages. */
-export function buildCommissionPendingStageStatements(input: CommissionPendingStageInput): unknown[] {
-  return [
-    buildCommissionPendingVaultAnchorStatement({ ...input.vault, db: input.db }),
-    ...buildCommissionPendingDestinationStatements(input),
-  ];
-}
-
-
 /**
  * Canonical V4 referral sub-ledger staging boundary. It binds the independent
  * referral pools to the already-approved destination plan before delegating
