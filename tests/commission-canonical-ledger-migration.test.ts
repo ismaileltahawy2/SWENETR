@@ -6,6 +6,7 @@ const referralProjectionMigration = readFileSync(new URL("../migrations/0287_ref
 const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_ledger_source_hash_capture.sql", import.meta.url), "utf8");
 const allCurrencyMigration = readFileSync(new URL("../migrations/0289_commission_snapshots_support_all_approved_currencies.sql", import.meta.url), "utf8");
 const tahawyMigration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
+const pendingSourceGuardMigration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
@@ -97,4 +98,17 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_pending_tahawy_commit_guard");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_order_events_require_tahawy_commission_commit");
   expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");
+});
+
+
+test("canonical journal rejects entries that are not exact projections of immutable pending sources", () => {
+  expect(pendingSourceGuardMigration).toContain("CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source");
+  expect(pendingSourceGuardMigration).toContain("NEW.source_table='commission_pending_vault'");
+  expect(pendingSourceGuardMigration).toContain("NEW.source_table='commission_pending_destination_lines'");
+  expect(pendingSourceGuardMigration).toContain("commission_pending_tahawy_lines");
+  expect(pendingSourceGuardMigration).toContain("NEW.source_sha256 IS v.payload_sha256");
+  expect(pendingSourceGuardMigration).toContain("NEW.amount_minor IS l.amount_minor");
+  expect(pendingSourceGuardMigration).toContain("NEW.amount_tahawy IS l.amount_tahawy");
+  expect(pendingSourceGuardMigration).toContain("NEW.direction='memo'");
+  expect(pendingSourceGuardMigration).toContain("posting requires an approved settlement writer");
 });
