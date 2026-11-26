@@ -43,6 +43,7 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
   OR json_extract(NEW.snapshot_json,'$.merchantId')<>NEW.merchant_id
   OR json_extract(NEW.snapshot_json,'$.canonicalProductId')<>NEW.canonical_product_id
   OR json_extract(NEW.snapshot_json,'$.routeHopId')<>NEW.route_hop_id
+  OR json_extract(NEW.snapshot_json,'$.hopIndex')<>(SELECT hop_index FROM stockout_route_chain_hops WHERE id=NEW.route_hop_id)
   OR json_extract(NEW.snapshot_json,'$.priorFulfilledSales')<>NEW.prior_fulfilled_sales
   OR json_extract(NEW.snapshot_json,'$.stockAtDecision')<>NEW.stock_at_decision
   OR json_extract(NEW.snapshot_json,'$.stockoutEpisodeId') IS NOT NEW.stockout_episode_id
@@ -70,7 +71,6 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
       AND o.canonical_product_id=NEW.canonical_product_id
       AND hop.original_merchant_id=NEW.merchant_id
       AND hop.canonical_product_id=NEW.canonical_product_id
-      AND json_extract(session.path_snapshot_json,'$.hops[' || (hop.hop_index-1) || '].hopIndex')=hop.hop_index
       AND EXISTS (
         SELECT 1 FROM json_each(v.payload_json,'$.fulfillmentEvidence.channelAvailability.horizontalReferralEligibilityDecisions') decision
         WHERE json_extract(decision.value,'$.merchantId')=NEW.merchant_id
