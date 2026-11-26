@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/droidrunner-branch-verification.yml'
       - 'src/**'
+      - 'scripts/**'
       - 'tests/**'
       - 'migrations/**'
       - 'package.json'
