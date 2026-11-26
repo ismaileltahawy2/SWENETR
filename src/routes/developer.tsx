@@ -1015,8 +1015,10 @@ function DeveloperBudgetSurplusPage() {
           )}
           <h2>دفتر العمولة المركزي — أحدث 200 قيد من المصدر الوحيد للحقيقة</h2>
           <p>هذا سجل قراءة فقط. تُعرض وحدات العملة الصغرى وTAHAWY منفصلة، مع أصل العملة للطحاوي. لا يجري هذا العرض تحويل عملة أو تحصيلًا أو صرفًا أو تسوية.</p>
-          {commissionLedgerAuditLoading ? <p>جارٍ تحميل دفتر العمولة المركزي…</p> : commissionLedgerAudit?.ok !== true ? (
-            <p>{commissionLedgerAudit?.message ?? "تعذر تحميل دفتر العمولة المركزي."}</p>
+          {commissionLedgerAuditLoading ? <p>جارٍ تحميل دفتر العمولة المركزي…</p> : !commissionLedgerAudit ? (
+            <p>تعذر تحميل دفتر العمولة المركزي.</p>
+          ) : commissionLedgerAudit.ok === false ? (
+            <p>{commissionLedgerAudit.message}</p>
           ) : commissionLedgerAudit.entries.length === 0 ? (
             <p>لا توجد قيود في دفتر العمولة المركزي حتى الآن.</p>
           ) : (
