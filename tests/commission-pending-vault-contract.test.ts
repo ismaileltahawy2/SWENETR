@@ -22,9 +22,9 @@ test("new order placement persists a v5 snapshot regardless of the commission po
   expect(placement).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
 });
 
-test("closed-gate fulfillment stores a policy-review vault record in the same batch as fulfillment", () => {
+test("all commission fulfillment stores canonical pending-vault evidence in one batch", () => {
   const start = fulfillment.indexOf("const mustHoldCommission");
-  const end = fulfillment.indexOf("const allocationId = uuid()", start);
+  const end = fulfillment.indexOf("تم تعطيل مسار الترحيل المحاسبي القديم", start);
   const branch = fulfillment.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
@@ -44,6 +44,8 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   expect(branch).toContain("snapshot_approved_pending");
   expect(branch).toContain("destinationPlanSha256");
   expect(branch).toContain("buildCommissionPendingDestinationStatements");
+  expect(branch).toContain("buildCommissionPendingTahawyStatements");
+  expect(branch).toContain("planCommissionTahawyEntitlements");
   expect(branch).not.toContain("buildCommissionAllocationInsertPlan");
   expect(branch).not.toContain("buildCommissionComponentAccrualStatements");
   expect(branch).not.toContain("commission_allocations");
