@@ -42,6 +42,7 @@ export type TahawyCommissionPlan = {
 type PathState = "verified_present" | "verified_absent" | "unverified";
 type ReferralEvidence = {
   sellerMerchantId: string;
+  customerId: string;
   associationMerchantIds: readonly string[];
   associationState: PathState;
   verticalMerchant: { state: PathState; recipients: readonly { id: string; depthFromRoot: number }[] };
@@ -147,10 +148,12 @@ export function planCommissionTahawyEntitlements(input: {
     && evidence.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V2) {
     throw new TypeError("TAHAWY referral plan requires a supported persisted tree weighting rule");
   }
-  if (!evidence.sellerMerchantId || evidence.sellerMerchantId.trim() !== evidence.sellerMerchantId) {
-    throw new TypeError("TAHAWY commission seller identity is invalid");
+  if (!evidence.sellerMerchantId || evidence.sellerMerchantId.trim() !== evidence.sellerMerchantId
+    || !evidence.customerId || evidence.customerId.trim() !== evidence.customerId
+    || evidence.sellerMerchantId === evidence.customerId) {
+    throw new TypeError("TAHAWY commission order principals must be distinct valid identities");
   }
-  const excluded = new Set([evidence.sellerMerchantId]);
+  const excluded = new Set([evidence.sellerMerchantId,evidence.customerId]);
   assertRecipients(evidence.verticalMerchant.state,evidence.verticalMerchant.recipients,"vertical merchant",true,excluded);
   assertRecipients(evidence.verticalCustomer.state,evidence.verticalCustomer.recipients,"vertical customer",true,excluded);
   assertRecipients(evidence.horizontalMerchant.state,evidence.horizontalMerchant.recipients,"horizontal merchant",false,excluded);
