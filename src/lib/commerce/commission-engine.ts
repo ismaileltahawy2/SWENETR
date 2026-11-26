@@ -11,7 +11,7 @@ import {
 } from "./commission-destination-allocation-v2";
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
 import { buildPendingTahawyLedgerStatements, type PendingTahawyLedgerDb } from "./commission-pending-tahawy-ledger-writer";
-import type { TahawyCommissionPlan } from "./commission-tahawy-allocation";
+import { planCommissionTahawyEntitlements as buildTahawyCommissionEntitlements, type TahawyCommissionPlan } from "./commission-tahawy-allocation";
 import {
   buildPendingCommissionVaultInsert,
   type PendingCommissionVaultDb,
@@ -280,6 +280,13 @@ export function planCommissionEntitlements(input: {
     horizontalMerchant: input.evidence.horizontalMerchant,
     treeWeightingRuleVersion: input.evidence.treeWeightingRuleVersion,
   });
+}
+
+/** Canonical engine entry point for the independent TAHAWY entitlement plan. */
+export function planCommissionTahawyEntitlements(
+  input: Parameters<typeof buildTahawyCommissionEntitlements>[0],
+): TahawyCommissionPlan {
+  return buildTahawyCommissionEntitlements(input);
 }
 
 /** Fail-closed envelope assertion used before a caller stages any entitlement. */
