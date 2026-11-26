@@ -95,6 +95,17 @@ test("partial cancellation writes are atomic and never rewrite the original orde
   expect(api).not.toContain("UPDATE orders SET total_minor=");
 });
 
+test("failed conditional writes force the whole D1 batch to roll back through NOT NULL sentinels", () => {
+  const schema = readFileSync(new URL("../migrations/0002_commerce_core.sql", import.meta.url), "utf8");
+  expect(schema).toMatch(/CREATE TABLE IF NOT EXISTS order_events \([\s\S]*?order_id TEXT NOT NULL REFERENCES orders\(id\)/);
+  expect(api).toContain("SELECT ?,NULL,'partial_adjustment_insert_guard'");
+  expect(api).toContain("SELECT ?,NULL,'partial_stock_restore_guard'");
+  expect(api).toContain("SELECT ?,NULL,'partial_event_guard'");
+  expect(api).toContain("WHERE changes()<>1");
+  expect(fullCancellation).toContain("SELECT ?,NULL,'cancellation_guard'");
+  expect(fullCancellation).toContain("WHERE NOT EXISTS");
+});
+
 test("fulfilled-order gate accepts the effective pending-vault snapshot but preserves legacy allocation evidence", () => {
   expect(migration).toContain("DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot");
   expect(migration).toContain("v.gross_minor=NEW.unit_price_minor*(NEW.quantity-COALESCE");
