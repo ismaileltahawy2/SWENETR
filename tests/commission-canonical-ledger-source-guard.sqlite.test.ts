@@ -1,0 +1,92 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { applyTestMigration } from "./helpers/apply-test-migration";
+
+function createGuardDatabase() {
+  const db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE commission_ledger_entries (
+      id TEXT PRIMARY KEY, source_table TEXT NOT NULL, source_id TEXT NOT NULL,
+      order_id TEXT, line_id TEXT, entry_kind TEXT NOT NULL, account_code TEXT NOT NULL,
+      component TEXT NOT NULL, recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT,
+      unit_domain TEXT NOT NULL, currency TEXT, currency_minor_unit_precision INTEGER,
+      currency_definition_version_id TEXT, amount_minor INTEGER, amount_tahawy TEXT,
+      direction TEXT NOT NULL, commission_policy_version TEXT, destination_policy_version TEXT,
+      source_sha256 TEXT, idempotency_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL,
+      source_currency TEXT, source_currency_minor_unit_precision INTEGER,
+      source_currency_definition_version_id TEXT, source_amount_minor TEXT,
+      UNIQUE(source_table,source_id)
+    );
+    CREATE TABLE commission_pending_vault (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
+      state TEXT NOT NULL, currency TEXT NOT NULL, currency_minor_unit_precision INTEGER NOT NULL,
+      currency_definition_version_id TEXT NOT NULL, commission_total_minor INTEGER NOT NULL,
+      buyer_commission_minor INTEGER NOT NULL, seller_commission_minor INTEGER NOT NULL,
+      commission_policy_version TEXT NOT NULL, destination_policy_version TEXT NOT NULL,
+      commission_tahawy TEXT, gross_minor INTEGER NOT NULL
+    );
+    CREATE TABLE commission_pending_destination_lines (
+      id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, order_id TEXT NOT NULL,
+      policy_version TEXT NOT NULL, source_component TEXT NOT NULL, destination TEXT NOT NULL,
+      recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT, currency TEXT NOT NULL,
+      currency_minor_unit_precision INTEGER NOT NULL, currency_definition_version_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE commission_pending_tahawy_lines (
+      id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, component TEXT NOT NULL, destination TEXT NOT NULL,
+      recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT, amount_tahawy TEXT NOT NULL,
+      created_at TEXT NOT NULL, idempotency_key TEXT NOT NULL
+    );
+  `);
+  const migration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
+  applyTestMigration(db, "0293_canonical_commission_ledger_pending_source_guard.sql", migration);
+  return db;
+}
+
+test("canonical journal guard accepts exact vault and destination projections only", () => {
+  const db = createGuardDatabase();
+  try {
+    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("vault-1", "order-1", "a".repeat(64), "policy_review", "EGP", 2, "egp-v1", 250, 125, 125,
+        "commission-policy-v5", "destination-v2", "1000000", 10000);
+
+    const insertVaultHold = (amount: number, key = "commission-ledger:hold:vault-1") => db.query(`
+      INSERT INTO commission_ledger_entries (
+        id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+        unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+        amount_minor,direction,commission_policy_version,destination_policy_version,
+        source_sha256,idempotency_key,created_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run("commission-hold:vault-1", "commission_pending_vault", "vault-1", "order-1",
+      "commission_hold", "commission_pending", "commission_total", "policy_review", "currency_minor",
+      "EGP", 2, "egp-v1", amount, "memo", "commission-policy-v5", "destination-v2",
+      "a".repeat(64), key, "2026-11-26T12:00:00.000Z");
+
+    expect(() => insertVaultHold(249)).toThrow();
+    expect(() => insertVaultHold(250, "forged-idempotency-key")).toThrow();
+    insertVaultHold(250);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 1 });
+
+    db.query(`INSERT INTO commission_pending_destination_lines VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("line-1", "vault-1", "order-1", "destination-v2", "project", "project", "swenetr_project",
+        "retained", "project_share", "EGP", 2, "egp-v1", 125, "2026-11-26T12:01:00.000Z");
+
+    const insertDestination = (key: string) => db.query(`
+      INSERT INTO commission_ledger_entries (
+        id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
+        disposition,reason,unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+        amount_minor,direction,destination_policy_version,source_sha256,idempotency_key,created_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run("commission-entry:line-1", "commission_pending_destination_lines", "line-1", "order-1", "line-1",
+      "entitlement", "swenetr_project", "project", "swenetr_project", "retained", "project_share",
+      "currency_minor", "EGP", 2, "egp-v1", 125, "memo", "destination-v2", "a".repeat(64),
+      key, "2026-11-26T12:01:00.000Z");
+
+    expect(() => insertDestination("forged-destination-key")).toThrow();
+    insertDestination("commission-ledger:entitlement:line-1");
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 2 });
+  } finally {
+    db.close();
+  }
+});
