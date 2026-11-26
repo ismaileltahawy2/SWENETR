@@ -5,6 +5,7 @@ const migration = readFileSync(new URL("../migrations/0286_canonical_commission_
 const referralProjectionMigration = readFileSync(new URL("../migrations/0287_referral_v4_lines_are_canonical_destination_projections.sql", import.meta.url), "utf8");
 const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_ledger_source_hash_capture.sql", import.meta.url), "utf8");
 const allCurrencyMigration = readFileSync(new URL("../migrations/0289_commission_snapshots_support_all_approved_currencies.sql", import.meta.url), "utf8");
+const tahawyMigration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
@@ -76,4 +77,17 @@ test("commission snapshots preserve the 0279 all-currency policy without weakeni
   expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version IS NOT 'commission-payer-v2-shared-125bp'");
   expect(readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8")).toContain("every new order requires the current approved product currency precision snapshot");
   expect(readFileSync(new URL("../migrations/0284_currency_registry_current_version_and_lifecycle.sql", import.meta.url), "utf8")).toContain("registry_status='active'");
+});
+
+test("V5 pending commission cannot be held before exact TAHAWY entitlements enter the canonical journal", () => {
+  expect(tahawyMigration).toContain("ALTER TABLE commission_pending_vault ADD COLUMN commission_tahawy TEXT");
+  expect(tahawyMigration).toContain("commission-tahawy-v2-250bp");
+  expect(tahawyMigration).toContain("commission-tahawy-v1-50-20-20-10");
+  expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_lines");
+  expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_plan_commits");
+  expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
+  expect(tahawyMigration).toContain("unit_domain,amount_tahawy,direction");
+  expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_pending_tahawy_commit_guard");
+  expect(tahawyMigration).toContain("CREATE TRIGGER trg_order_events_require_tahawy_commission_commit");
+  expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");
 });
