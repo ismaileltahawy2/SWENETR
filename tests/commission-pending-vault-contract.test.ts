@@ -137,7 +137,7 @@ test("currency precision snapshots are source-backed, owner-approved, and propag
   expect(vaultWriter).toContain("unit_price_minor*(quantity-COALESCE");
   expect(transitionWriter).toContain("orders.quantity-COALESCE");
   expect(terminalGuard).toContain("o.quantity-COALESCE");
-  expect(terminalGuard).toContain("remaining commission");
+  expect(terminalGuard).toContain("v.commission_total_minor=CAST((v.gross_minor*250+5000)/10000 AS INTEGER)");
 
   expect(vaultWriter).toContain("pending vault TAHAWY amounts do not match the gross-sale 250bp policy snapshot");
   expect(pendingDestinationWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
