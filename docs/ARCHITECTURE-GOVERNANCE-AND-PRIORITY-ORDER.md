@@ -714,3 +714,16 @@ These changes are source-reviewed and recorded with static contract assertions o
 ### 2026-11-26 — Owner clarification: automatic customer partial cancellation
 
 Customer-initiated partial cancellation is system-executed automatically, with no merchant approval, for an authenticated customer's own order in either `pending` or `accepted` status while fulfillment has not started. The request and accepted adjustment are committed together with stock restoration, event/route evidence and the allowed commission effect in one atomic idempotent operation. The same financial fail-closed rules continue to apply: an order already represented in the pending commission vault is not eligible until an append-only vaulted-entitlement adjustment contract exists. The request cannot cancel the entire remaining quantity; full cancellation remains on its separately guarded flow. A successful partial cancellation preserves `pending` or `accepted` status while positive quantity remains. Merchant-initiated partial cancellation is also immediate, but only for an order owned by that merchant. No approval queue or merchant veto is introduced.
+
+
+### 2026-11-26 — Partial-cancellation implementation checkpoint
+
+The automatic pre-fulfillment path has now been started on this branch:
+
+- Added migration 0295 with an append-only, sequence-bound quantity-adjustment ledger, actor/ownership guards, idempotency uniqueness, exact original/remaining/incremental commission conservation, and a linked order event.
+- Added one server-side command for customer and merchant actors. The actor and ownership are derived from the authenticated session; the operation atomically records the adjustment, restores only the accepted quantity to stock, and records the event.
+- Added customer and merchant UI controls and remaining-quantity/remaining-financial read models.
+- Updated fulfillment to derive the remaining line from immutable adjustment rows and recalculate the active payer snapshot without rewriting the original order. Updated pending-vault creation, fulfillment transition and terminal guard to bind the held commission to the remaining line. Replay now checks the adjustment evidence digest and ordered adjustment identities.
+- Added focused source-contract tests and extended the commission snapshot arithmetic tests. **Tests have not been run.**
+
+**Current status:** implementation is IN PROGRESS, not complete; migration 0295 is authored but NOT APPLIED; tests are authored but NOT RUN; no local runtime, D1 acceptance, or CI result is claimed. Remaining work is a full source-level review of every fulfillment/vault guard and migration dependency, test fixture/SQLite contract completion, and UI/API reconciliation. Keep the test pause in force. Do not apply the migration, run tests/CI, merge, deploy, or perform financial operations without separate authorization.
