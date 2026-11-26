@@ -38,8 +38,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
-import { planCommissionEntitlements, buildCommissionPendingStageStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -700,8 +699,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
           destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
         };
+        statements.push(buildCommissionPendingVaultAnchorStatement({db,...vaultInput}));
+        statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}));
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
-          statements.push(...buildCommissionPendingStageStatements({
+          statements.push(...buildCommissionPendingDestinationStatements({
             db,
             vault:vaultInput,
             destination:{
@@ -711,10 +712,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             },
             plan:destinationPlan,
           }));
-        } else {
-          statements.push(buildPendingCommissionVaultInsert({db,...vaultInput}));
         }
-        statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}));
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
         if(routeIntent){
           routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({
