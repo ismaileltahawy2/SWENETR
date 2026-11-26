@@ -8,6 +8,7 @@ import { createStockoutReferral, listMyStockoutReferrals, listStockoutReferralCa
 import { getMerchantDashboard } from "@/lib/api/merchant-dashboard.functions";
 import { listMyNotifications, markMyNotificationRead } from "@/lib/api/notification.functions";
 import { updateOrderStatus } from "@/lib/api/order-fulfillment.functions";
+import { partiallyCancelOrder } from "@/lib/api/order-partial-cancellation.functions";
 import { getMyTahawyAggregationLedgerStatus } from "@/lib/api/tahawy.functions";
 import { TahawyPendingCommissionPanel } from "@/components/custom-ui/tahawy-pending-commission-panel";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
@@ -61,6 +62,8 @@ function DashboardPage() {
   const [categoryMain, setCategoryMain] = useState<string>(PRODUCT_CATEGORIES[0].name);
   const [categorySub, setCategorySub] = useState<string>(PRODUCT_CATEGORIES[0].subs[0]);
   const [customCategory, setCustomCategory] = useState(false);
+  const [partialCancelQuantity, setPartialCancelQuantity] = useState<Record<string,string>>({});
+  const [partialCancelReason, setPartialCancelReason] = useState<Record<string,string>>({});
   const hasLoadedData = useRef(false);
   const refresh = useCallback(async function refreshDashboard() {
     try {
@@ -210,6 +213,30 @@ function DashboardPage() {
       await refresh();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "تعذر تحديث الطلب.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function partiallyCancelMerchantOrder(orderId: string, remainingQuantity: number) {
+    const quantity = Number(partialCancelQuantity[orderId] ?? "1");
+    const reason = (partialCancelReason[orderId] ?? "تعذر توفير جزء من الكمية").trim();
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity >= remainingQuantity) {
+      setMessage("حدد كمية أقل من الكمية المتبقية حتى يظل الطلب مفتوحًا.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await partiallyCancelOrder({
+        data: { orderId, quantity, reason, idempotencyKey: crypto.randomUUID() },
+      });
+      setMessage(result.ok ? "تم تنفيذ الإلغاء الجزئي وإعادة الكمية المحددة إلى المخزون." : result.message);
+      if (result.ok) {
+        setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
+        await refresh();
+      }
+    } catch {
+      setMessage("تعذر تأكيد نتيجة الإلغاء الجزئي. حدّث الطلب قبل إعادة المحاولة.");
     } finally {
       setBusy(false);
     }
@@ -668,7 +695,7 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {orderAmount(o)}
+                          {o.customer_name} · {o.remaining_quantity} من أصل {o.quantity} قطعة متبقية · {orderAmount(o)}
                         </span>
                         {o.commission_snapshot_required === 1 && o.seller_commission_minor !== null && o.seller_commission_minor !== undefined && o.seller_net_minor !== null && o.seller_net_minor !== undefined ? (
                           <small>{o.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
@@ -689,6 +716,21 @@ function DashboardPage() {
                           <button disabled={busy} onClick={() => void status(o.id, "fulfilled")}>
                             تم التنفيذ
                           </button>
+                        )}
+                        {(o.status === "pending" || o.status === "accepted") && o.remaining_quantity > 1 && (
+                          <div className="sw-order-partial-cancel">
+                            <label>كمية الإلغاء الجزئي</label>
+                            <input type="number" min={1} max={o.remaining_quantity - 1} step={1}
+                              value={partialCancelQuantity[o.id] ?? "1"}
+                              onChange={event => setPartialCancelQuantity(current => ({ ...current, [o.id]: event.target.value }))} />
+                            <label>سبب الإلغاء</label>
+                            <input type="text" maxLength={500}
+                              value={partialCancelReason[o.id] ?? "تعذر توفير جزء من الكمية"}
+                              onChange={event => setPartialCancelReason(current => ({ ...current, [o.id]: event.target.value }))} />
+                            <button disabled={busy} onClick={() => void partiallyCancelMerchantOrder(o.id, o.remaining_quantity)}>
+                              إلغاء الكمية المحددة وإعادتها للمخزون
+                            </button>
+                          </div>
                         )}
                         {(o.status === "pending" || o.status === "accepted") && (
                           <button
