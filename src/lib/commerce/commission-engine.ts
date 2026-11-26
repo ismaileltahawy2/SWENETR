@@ -166,6 +166,66 @@ export function reviseCommissionLineQuantity(input: {
   });
 }
 
+export type CommissionLineQuantityIncrease = {
+  original: CommissionOrderLineSnapshot;
+  additional: CommissionOrderLineSnapshot;
+  combinedQuantity: number;
+  combinedGrossMinor: number;
+  combinedCommissionMinor: number;
+  combinedBuyerCommissionMinor: number;
+  combinedSellerCommissionMinor: number;
+};
+
+/**
+ * A post-confirmation quantity increase is a new immutable commission line.
+ * The original order-line snapshot is never repriced or rewritten.
+ */
+export function appendCommissionLineForQuantityIncrease(input: {
+  original: CommissionOrderLineSnapshot;
+  additionalQuantity: number;
+  additionalLineId: string;
+}): CommissionLineQuantityIncrease {
+  const original = input.original;
+  assertIdentity(input.additionalLineId, "additionalLineId");
+  if (input.additionalLineId === original.lineId) {
+    throw new TypeError("a quantity increase must use a new commission line identity");
+  }
+  if (!Number.isSafeInteger(input.additionalQuantity)
+    || input.additionalQuantity < 1 || input.additionalQuantity > 100) {
+    throw new RangeError("additionalQuantity must be an integer from 1 through 100");
+  }
+  const additional = snapshotCommissionOrderLine({
+    lineId: input.additionalLineId,
+    merchantId: original.merchantId,
+    listedUnitMinor: original.listedUnitMinor,
+    merchantDiscountUnitMinor: original.merchantDiscountUnitMinor,
+    quantity: input.additionalQuantity,
+    currency: original.currency,
+  });
+  const safeAggregate = (a: number, b: number, label: string) => {
+    const value = BigInt(a) + BigInt(b);
+    if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError(label + " exceeds the safe integer range");
+    return Number(value);
+  };
+  const combinedQuantity = safeAggregate(original.quantity, additional.quantity, "combined quantity");
+  const combinedGrossMinor = safeAggregate(original.grossSaleMinor, additional.grossSaleMinor, "combined gross");
+  const combinedCommissionMinor = safeAggregate(original.commissionMinor, additional.commissionMinor, "combined commission");
+  const combinedBuyerCommissionMinor = safeAggregate(original.buyerCommissionMinor, additional.buyerCommissionMinor, "combined buyer commission");
+  const combinedSellerCommissionMinor = safeAggregate(original.sellerCommissionMinor, additional.sellerCommissionMinor, "combined seller commission");
+  if (combinedBuyerCommissionMinor + combinedSellerCommissionMinor !== combinedCommissionMinor) {
+    throw new Error("quantity increase payer shares do not conserve the combined commission");
+  }
+  return Object.freeze({
+    original,
+    additional,
+    combinedQuantity,
+    combinedGrossMinor,
+    combinedCommissionMinor,
+    combinedBuyerCommissionMinor,
+    combinedSellerCommissionMinor,
+  });
+}
+
 export type CommissionEntitlementEvidence = {
   sellerMerchantId: string;
   customerId: string;
