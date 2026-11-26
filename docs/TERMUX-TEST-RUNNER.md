@@ -15,7 +15,7 @@ Create a GitHub issue whose title starts with `[TERMUX-RUNNER]` and whose entire
 }
 ```
 
-Only these task names are accepted: `check:ui`, `check:adapted`, `typecheck`, `test`, `lint`.
+Only these task names are accepted: `check:ui`, `check:adapted`, `typecheck`, `test`, `lint`, `tahawy-focused`. The `tahawy-focused` task runs only `tests/commission-tahawy-order-snapshot.test.ts` and `tests/tahawy-order-payer-snapshot-migration.test.ts` through the fixed command `bun test`; issue bodies cannot supply or alter command arguments.
 
 Only these refs are accepted in this bootstrap: `fix/commission-reserve-terminal-states`, `ops/termux-test-runner-bootstrap-20261122`, and the isolated verification branch `fix/termux-verification-defects-20261122`. The runner fetches the named remote branch and requires its current commit to equal the requested SHA. It then creates a detached temporary Git worktree at that exact commit. It shares the already-installed root `node_modules` directory by symlink; it does not run install scripts or modify the lockfile.
 
