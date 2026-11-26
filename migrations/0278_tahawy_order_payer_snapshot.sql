@@ -84,6 +84,67 @@ WHEN (
        AND carry = 0
        AND COALESCE(NULLIF(ltrim(quotient_text, '0'), ''), '0') = NEW.commission_total_tahawy
    )
+   -- Verify buyer payable = gross + buyer fee using digit-wise text arithmetic.
+   OR NOT EXISTS (
+     WITH RECURSIVE
+     add_digits(pos, carry, sum_text) AS (
+       SELECT 0, 0, ''
+       UNION ALL
+       SELECT
+         pos + 1,
+         (gross_digit + buyer_digit + carry) / 10,
+         CAST((gross_digit + buyer_digit + carry) % 10 AS TEXT) || sum_text
+       FROM (
+         SELECT
+           pos,
+           carry,
+           sum_text,
+           CASE WHEN pos < length(NEW.commission_gross_tahawy)
+             THEN CAST(substr(NEW.commission_gross_tahawy, length(NEW.commission_gross_tahawy) - pos, 1) AS INTEGER)
+             ELSE 0 END AS gross_digit,
+           CASE WHEN pos < length(NEW.buyer_commission_tahawy)
+             THEN CAST(substr(NEW.buyer_commission_tahawy, length(NEW.buyer_commission_tahawy) - pos, 1) AS INTEGER)
+             ELSE 0 END AS buyer_digit
+         FROM add_digits
+         WHERE pos < max(length(NEW.commission_gross_tahawy), length(NEW.buyer_commission_tahawy))
+            OR carry > 0
+       )
+     )
+     SELECT 1 FROM add_digits
+     WHERE pos = max(length(NEW.commission_gross_tahawy), length(NEW.buyer_commission_tahawy))
+       AND carry = 0
+       AND sum_text = NEW.buyer_payable_total_tahawy
+   )
+   -- Verify seller net = gross - seller fee using digit-wise text arithmetic.
+   OR NOT EXISTS (
+     WITH RECURSIVE
+     subtract_digits(pos, borrow, difference_text) AS (
+       SELECT 0, 0, ''
+       UNION ALL
+       SELECT
+         pos + 1,
+         CASE WHEN gross_digit - seller_digit - borrow < 0 THEN 1 ELSE 0 END,
+         CAST(CASE WHEN gross_digit - seller_digit - borrow < 0
+           THEN gross_digit - seller_digit - borrow + 10
+           ELSE gross_digit - seller_digit - borrow END AS TEXT) || difference_text
+       FROM (
+         SELECT
+           pos,
+           borrow,
+           difference_text,
+           CAST(substr(NEW.commission_gross_tahawy, length(NEW.commission_gross_tahawy) - pos, 1) AS INTEGER) AS gross_digit,
+           CASE WHEN pos < length(NEW.seller_commission_tahawy)
+             THEN CAST(substr(NEW.seller_commission_tahawy, length(NEW.seller_commission_tahawy) - pos, 1) AS INTEGER)
+             ELSE 0 END AS seller_digit
+         FROM subtract_digits
+         WHERE pos < length(NEW.commission_gross_tahawy)
+       )
+     )
+     SELECT 1 FROM subtract_digits
+     WHERE pos = length(NEW.commission_gross_tahawy)
+       AND borrow = 0
+       AND COALESCE(NULLIF(ltrim(difference_text, '0'), ''), '0') = NEW.seller_net_tahawy
+   )
    OR NOT EXISTS (
      WITH RECURSIVE
      digits(pos, digit) AS (
