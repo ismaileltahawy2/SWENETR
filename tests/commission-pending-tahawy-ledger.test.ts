@@ -50,7 +50,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     const plan = {
       rateRuleVersion:"commission-tahawy-v2-250bp",
       splitRuleVersion:"commission-tahawy-v1-50-20-20-10",
-      treeWeightingRuleVersion:"registration-tree-v1",
+      treeWeightingRuleVersion:"registration-tree-v1-child-double-parent",
       commissionTahawy:"20000000000",projectTahawy:"10000000000",
       associationTahawy:"2000000000",referralTreeTahawy:"4000000000",
       transactionReferralTahawy:"4000000000",totalAccountedTahawy:"20000000000",lines,
@@ -69,7 +69,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       },
       tahawyPolicy:{plan,planSha256:planSha,evidenceSha256:evidenceSha},
     });
-    db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(orderId,"registration-tree-v1");
+    db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(orderId,"registration-tree-v1-child-double-parent");
     db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,evidence_sha256) VALUES (?,?)")
       .run(vaultId,evidenceSha);
     db.query(`INSERT INTO commission_pending_vault(
@@ -190,7 +190,7 @@ test("pending vault writer verifies TAHAWY totals against gross-sale 250bp befor
     commissionTahawy:"50000000",projectShareTahawy:"25000000",referralTreeShareTahawy:"10000000",
     transactionReferralShareTahawy:"10000000",associationShareTahawy:"5000000",
     tahawyRateRuleVersion:"commission-tahawy-v2-250bp",tahawySplitRuleVersion:"commission-tahawy-v1-50-20-20-10",
-    tahawyTreeWeightingRuleVersion:"registration-tree-v1",
+    tahawyTreeWeightingRuleVersion:"registration-tree-v1-child-double-parent",
     commissionDestinationPolicyVersion:"commission-destination-v2-project50-association10-horizontal20-vertical20",
     snapshotSha256:"a".repeat(64),payloadJson:"{}",payloadSha256:"b".repeat(64),
     destinationPlanSha256:"c".repeat(64),destinationPlanStatus:"snapshot_approved_pending" as const,
