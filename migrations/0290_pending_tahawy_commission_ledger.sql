@@ -11,8 +11,7 @@ ALTER TABLE commission_pending_vault ADD COLUMN tahawy_tree_weighting_rule_versi
 
 CREATE TRIGGER trg_commission_pending_vault_requires_tahawy_snapshot
 BEFORE INSERT ON commission_pending_vault
-WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
- AND NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+WHEN NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
  AND (
    NEW.commission_tahawy IS NULL OR NEW.commission_tahawy='' OR NEW.commission_tahawy GLOB '*[^0-9]*'
    OR (NEW.commission_tahawy<>'0' AND substr(NEW.commission_tahawy,1,1) NOT BETWEEN '1' AND '9')
@@ -24,6 +23,8 @@ WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-p
    OR (NEW.transaction_referral_share_tahawy<>'0' AND substr(NEW.transaction_referral_share_tahawy,1,1) NOT BETWEEN '1' AND '9')
    OR NEW.association_share_tahawy IS NULL OR NEW.association_share_tahawy='' OR NEW.association_share_tahawy GLOB '*[^0-9]*'
    OR (NEW.association_share_tahawy<>'0' AND substr(NEW.association_share_tahawy,1,1) NOT BETWEEN '1' AND '9')
+   OR NEW.commission_rate_rule_version IS NOT 'commission-rate-v2-250bp'
+   OR NEW.commission_rate_basis_points IS NOT 250
    OR NEW.tahawy_rate_rule_version IS NOT 'commission-tahawy-v2-250bp'
    OR NEW.tahawy_split_rule_version IS NOT 'commission-tahawy-v1-50-20-20-10'
    OR NEW.tahawy_tree_weighting_rule_version NOT IN ('registration-tree-v1-child-double-parent','registration-tree-v2-parent-double-child')
@@ -121,7 +122,7 @@ BEFORE INSERT ON commission_pending_tahawy_lines
 WHEN NOT EXISTS (
  SELECT 1 FROM commission_pending_vault v
  WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
-  AND v.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+  AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
   AND v.commission_tahawy IS NOT NULL
   AND NEW.rate_rule_version=v.tahawy_rate_rule_version
   AND NEW.split_rule_version=v.tahawy_split_rule_version
@@ -146,8 +147,7 @@ BEGIN SELECT RAISE(ABORT,'pending TAHAWY commission lines are append-only'); END
 
 CREATE TRIGGER trg_commission_ledger_capture_tahawy_hold
 AFTER INSERT ON commission_pending_vault
-WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
- AND NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+WHEN NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
 BEGIN
  INSERT INTO commission_ledger_entries (
   id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
@@ -254,7 +254,6 @@ WHEN NEW.event_type='commission_vault_held'
  AND EXISTS (
   SELECT 1 FROM commission_pending_vault v
   WHERE v.order_id=NEW.order_id
-   AND v.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
    AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
  )
  AND NOT EXISTS (
