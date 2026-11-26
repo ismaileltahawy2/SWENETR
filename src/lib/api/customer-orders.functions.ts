@@ -9,6 +9,9 @@ type CustomerOrderRow = {
   quantity: number;
   cancelled_quantity: number;
   remaining_quantity: number;
+  remaining_total_minor: number;
+  remaining_commission_minor: number | null;
+  remaining_buyer_payable_total_minor: number | null;
   unit_price_minor: number;
   total_minor: string;
   currency: string;
@@ -47,6 +50,14 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
       COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) AS cancelled_quantity,
       o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) AS remaining_quantity,
       o.unit_price_minor,
+      o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)) AS remaining_total_minor,
+      CASE WHEN o.commission_snapshot_required=1 THEN CAST(((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000) AS INTEGER) END AS remaining_commission_minor,
+      CASE WHEN o.commission_snapshot_required=1 THEN
+        o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))
+        + CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+          THEN CAST(((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000) AS INTEGER)
+          ELSE CAST((CAST(((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000) AS INTEGER)+1)/2 AS INTEGER) END
+      END AS remaining_buyer_payable_total_minor,
       CAST(o.total_minor AS TEXT) AS total_minor,
       o.currency,
       o.status,
@@ -139,6 +150,9 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         quantity: order.quantity,
         cancelled_quantity: order.cancelled_quantity,
         remaining_quantity: order.remaining_quantity,
+        remaining_total_minor: order.remaining_total_minor,
+        remaining_commission_minor: order.remaining_commission_minor,
+        remaining_buyer_payable_total_minor: order.remaining_buyer_payable_total_minor,
         unit_price_minor: order.unit_price_minor,
         total_minor: order.total_minor,
         currency: order.currency,
