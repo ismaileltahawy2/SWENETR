@@ -341,7 +341,7 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
   accountCode: z.enum([
     "commission_pending","swenetr_project","merchant_association","vertical_merchant","vertical_customer",
     "horizontal_merchant","budget_surplus","buyer_commission","seller_commission","commission_collected",
-    "commission_refunded","commission_payable","tahawy_units",
+    "commission_refunded","commission_payable",
   ]).optional(),
   limit: z.number().int().min(1).max(500).optional(),
 })).handler(async ({ data }) => {
