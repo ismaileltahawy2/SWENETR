@@ -5,6 +5,7 @@ import { digestHex } from "../server/request-security.server";
 import {
   hasValidBuyerPaidCommissionOrderSnapshot,
   reviseBuyerPaidCommissionOrderSnapshot,
+  type RevisedBuyerPaidCommissionOrderSnapshot,
 } from "../commerce/buyer-paid-commission-pricing";
 
 type OrderSnapshot = {
@@ -81,8 +82,8 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       return {ok:false as const,message:"يجب أن تبقى قطعة واحدة على الأقل؛ الإلغاء الكامل له مسار منفصل."};
     }
 
-    let revised;
-    let previousRevision;
+    let revised:RevisedBuyerPaidCommissionOrderSnapshot;
+    let previousRevision:Pick<RevisedBuyerPaidCommissionOrderSnapshot,"remainingGrossMinor"|"remainingCommissionMinor"|"remainingBuyerCommissionMinor"|"remainingSellerCommissionMinor">;
     try{
       const originalSnapshotForRevision={
         unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
