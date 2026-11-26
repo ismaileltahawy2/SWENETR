@@ -889,7 +889,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             planSha256:tahawyPlanSha256,evidenceSha256:destinationEvidenceSha256,
           } : {status:"not_snapshotted",reason:"historical order has no canonical V2 destination evidence"},
         });
-        const payloadSha256=await digestHex(payloadJson),guardEventId=uuid();
+        const payloadSha256=await digestHex(payloadJson),guardEventId=uuid(),fulfilledEventId=uuid();
         const statements:unknown[]=[];
         const vaultInput={
           id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
@@ -914,6 +914,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         };
         statements.push(buildCommissionPendingVaultAnchorStatement({db,...vaultInput}));
         statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}));
+        const fulfilledEventIndex=statements.length;
+        statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfilled',?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')")
+          .bind(fulfilledEventId,order.id,"تم إتمام الطلب وتثبيت لقطة العمولة في المخزن المعلق",user.id,order.id,user.id));
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
           statements.push(...buildCommissionPendingDestinationStatements({
             db,
@@ -992,7 +995,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         let results;
         try{results=await db.batch(statements as never);}
         catch{return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};}
-        if(!results[0]?.meta?.changes || !results[1]?.meta?.changes
+        if(!results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[fulfilledEventIndex]?.meta?.changes
           || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
           || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
           || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
