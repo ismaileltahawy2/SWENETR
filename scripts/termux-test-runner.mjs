@@ -22,6 +22,11 @@ const TASKS = Object.freeze({
   "check:adapted": { command: "bun", args: ["run", "check:adapted"], timeout: 5 * 60_000 },
   "typecheck": { command: "bun", args: ["run", "typecheck"], timeout: 15 * 60_000 },
   "test": { command: "bun", args: ["run", "test"], timeout: 30 * 60_000 },
+  "tahawy-focused": {
+    command: "bun",
+    args: ["test", "tests/commission-tahawy-order-snapshot.test.ts", "tests/tahawy-order-payer-snapshot-migration.test.ts"],
+    timeout: 10 * 60_000,
+  },
   "lint": { command: "bun", args: ["run", "lint"], timeout: 20 * 60_000 },
 });
 const RUNNER_ID = randomUUID();
