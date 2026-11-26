@@ -668,3 +668,43 @@ The V4 pending-persistence path now has three additional fail-closed protections
 These changes are source-reviewed and recorded with static contract assertions only. The tests have not been executed under the active pause. CircleCI's green status on earlier heads did not mean the automated test suite ran; the branch-specific config skips tests, local D1 rehearsals, and runtime tests. The current latest-head CI result must be checked independently. Migration 0285 remains unapplied, and no live financial action is authorized.
 
 **Next priority:** continue source-level reconciliation of migration 0285, V4 writer statements, and fulfilled-order replay SQL. After the runtime corrections are complete, request authorization for the comprehensive test pass and populated disposable D1 acceptance before any migration or release step.
+
+
+
+## 2026-11-26 — Owner-approved partial order cancellation (customer and merchant)
+
+**Decision:** Partial cancellation is available to both the customer and the merchant, under actor-specific authorization and lifecycle controls. This supersedes any narrower assumption that only the merchant may reduce an order quantity. Approval is for the capability and its guardrails; it does not authorize implementation shortcuts, migration application, financial posting, or deployment.
+
+### Immutable source and adjustment model
+
+1. The original order row and its original commercial/commission snapshots remain immutable audit facts. Do not update the original `orders.quantity`, unit price, total, commission basis, payer split, currency definition, or commission snapshot to represent a partial cancellation.
+2. Represent each accepted partial cancellation as a separate append-only adjustment record bound to the order, product, merchant, customer, actor, actor role, requested quantity, accepted quantity, reason, state, timestamp, and an idempotency identity. Persist a digest or equivalent immutable evidence binding for the request and decision.
+3. Maintain an authoritative derived remaining quantity from the original quantity less all committed cancellation quantities. Enforce that every adjustment is positive, the cumulative cancelled quantity never exceeds the original quantity, and concurrent requests cannot over-cancel.
+4. A request and a committed cancellation are distinct states. Customer requests must not silently mutate stock or financial records before the applicable order-state and merchant/fulfillment rules authorize acceptance. Merchant-initiated cancellation must be authorized against the merchant that owns the order. A request may be accepted, rejected, or expire according to the state machine; every decision is auditable.
+5. Initial scope is pre-fulfillment only. Do not permit partial cancellation after fulfillment, terminal cancellation, or financial promotion/settlement. Returned goods, refunds after fulfillment, and post-settlement reversals require a separate return/refund design and are out of scope for this approval.
+
+### Atomic effects and financial conservation
+
+- The accepted adjustment, stock restoration for exactly the accepted quantity, order-event evidence, route/journey consequences, and pending commission adjustment must commit atomically and idempotently. A failed guard or failed write must abort the entire batch.
+- Repeated delivery of the same request/decision must return its prior outcome without a second stock increment, commission change, route transition, or audit record. Distinct concurrent requests must serialize or fail closed against the same remaining-quantity balance.
+- Commission is computed from the original immutable line snapshot and the approved remaining quantity using the existing quantity-revision arithmetic. The cancelled commission is the exact difference between original commission and remaining commission; do not independently round the cancelled quantity. Buyer/seller payer shares must reconcile to the cancelled total and the remaining total.
+- Existing pending-vault, destination-plan, referral V4, TAHAWY, and canonical-ledger records are immutable evidence. Do not edit or delete them to simulate a partial release. The implementation must first define append-only adjustment/reversal/hold records and prove how the reduced pending entitlement is represented without violating the canonical source guards. Until that contract exists, orders whose commission has already entered a pending vault are not eligible for partial cancellation; fail closed and leave them for an explicitly designed compensation path.
+- Horizontal route eligibility and entitlement history must not be silently reset by cancellation. Stock restoration alone is not a verified restock event. Any new route/session consequence must preserve the existing route cap, merchant eligibility, executor exclusion, and restock evidence rules.
+
+### Authorization and state controls
+
+- Customer: may submit a partial-cancellation request only for their own order, with server-derived customer identity; may not choose another merchant, alter accepted quantity, or directly write inventory/commission state.
+- Merchant: may initiate a partial cancellation only for an order owned by that merchant and only for the quantity it cannot fulfill; may not act on another merchant's order or override a terminal/fulfilled state.
+- The server derives order ownership, role, original and remaining quantities, order status, commission state, product identity, and stock effects. Client-supplied amounts, remaining quantity, actor role, or financial values are never authoritative.
+- The exact eligible pre-fulfillment statuses, whether customer requests require merchant acceptance in each status, expiry behavior, and treatment of already-accepted orders must be resolved in the state-machine contract before API/UI implementation. No new customer cancellation endpoint or button should be exposed before that contract is approved.
+
+### Required implementation sequence and acceptance evidence
+
+1. Inventory all order creation, customer-order, merchant-order, cancellation, fulfillment, stock, route, pending-vault, and replay writers at one exact branch head.
+2. Specify the adjustment schema, constraints, indexes, append-only triggers, idempotency key, concurrency guard, request/decision state machine, and exact atomic statement order. Confirm migration compatibility with the current schema and all existing immutable triggers.
+3. Specify how a pre-vault commission snapshot is revised and how an order already carrying a pending vault is rejected safely. Do not invent a mutable canonical-ledger update.
+4. Implement server-side customer request and merchant action contracts; keep UI changes downstream of API/schema acceptance.
+5. Add source-contract and SQLite migration/transaction tests for authorization, partial and repeated cancellation, cumulative over-cancel, concurrent requests, failed-batch rollback, exact stock restoration, route evidence, commission rounding conservation, payer-share conservation, replay, and forbidden fulfilled/vaulted cases.
+6. Keep tests paused under the owner's existing instruction. Mark tests as authored but not executed; do not start CI/reruns. Do not claim runtime acceptance until a separately authorized comprehensive test pass and disposable D1/Worker verification are completed.
+
+**Status:** OWNER-APPROVED requirement; architecture contract recorded; implementation NOT STARTED; tests NOT RUN; migration NOT APPLIED; no production data or financial records changed.
