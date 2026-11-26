@@ -166,6 +166,31 @@ export function reviseCommissionLineQuantity(input: {
   });
 }
 
+export type CommissionLineCancellation = {
+  original: CommissionOrderLineSnapshot;
+  cancelledQuantity: number;
+  cancelledGrossMinor: number;
+  cancelledCommissionMinor: number;
+  cancelledBuyerCommissionMinor: number;
+  cancelledSellerCommissionMinor: number;
+};
+
+/** Full pre-sale cancellation releases the complete line commission without mutating its audit snapshot. */
+export function cancelCommissionLine(original: CommissionOrderLineSnapshot): CommissionLineCancellation {
+  if (original.buyerCommissionMinor + original.sellerCommissionMinor !== original.commissionMinor
+    || original.commissionBasisMinor !== original.grossSaleMinor) {
+    throw new TypeError("cannot cancel a commission line with a non-conserving snapshot");
+  }
+  return Object.freeze({
+    original,
+    cancelledQuantity: original.quantity,
+    cancelledGrossMinor: original.grossSaleMinor,
+    cancelledCommissionMinor: original.commissionMinor,
+    cancelledBuyerCommissionMinor: original.buyerCommissionMinor,
+    cancelledSellerCommissionMinor: original.sellerCommissionMinor,
+  });
+}
+
 export type CommissionLineQuantityIncrease = {
   original: CommissionOrderLineSnapshot;
   additional: CommissionOrderLineSnapshot;
