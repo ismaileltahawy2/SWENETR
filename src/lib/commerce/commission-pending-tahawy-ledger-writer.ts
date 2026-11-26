@@ -1,3 +1,4 @@
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
 import type { TahawyCommissionPlan, TahawyCommissionLine } from "./commission-tahawy-allocation";
 
 export type PendingTahawyLedgerDb = {
@@ -62,7 +63,7 @@ export function buildPendingTahawyLedgerStatements(input: {
     || !/^[0-9a-f]{64}$/.test(input.evidenceSha256)
     || input.plan.rateRuleVersion !== "commission-tahawy-v2-250bp"
     || input.plan.splitRuleVersion !== "commission-tahawy-v1-50-20-20-10"
-    || !["registration-tree-v1","registration-tree-v2"].includes(input.plan.treeWeightingRuleVersion)
+    || ![REGISTRATION_TREE_RULE_V1,REGISTRATION_TREE_RULE_V2].includes(input.plan.treeWeightingRuleVersion)
     || !canonicalTahawy(input.plan.commissionTahawy)
     || !canonicalTahawy(input.plan.projectTahawy)
     || !canonicalTahawy(input.plan.referralTreeTahawy)
