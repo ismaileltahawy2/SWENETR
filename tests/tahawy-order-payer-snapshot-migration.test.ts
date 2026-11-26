@@ -10,7 +10,8 @@ function createDb() {
       id TEXT PRIMARY KEY,
       commission_snapshot_required INTEGER NOT NULL DEFAULT 0,
       commission_payer_rule_version TEXT,
-      total_minor INTEGER NOT NULL DEFAULT 0
+      total_minor INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'EGP'
     );
   `);
   db.exec(readFileSync(join(import.meta.dir,
@@ -21,6 +22,7 @@ function createDb() {
 const VALID_TAHAWY_SNAPSHOT = {
   commission_snapshot_required: 1,
   total_minor: 100000,
+  currency: "EGP",
   commission_payer_tahawy_rule_version: "commission-payer-split-v2-tahawy-equal",
   commission_gross_tahawy: "10000000000000",
   commission_total_tahawy: "250000000000",
@@ -102,6 +104,10 @@ test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", ()
     expect(() => insert("gross-mismatch", {
       ...VALID_TAHAWY_SNAPSHOT,
       total_minor: 100001,
+    })).toThrow(/TAHAWY payer snapshot/);
+    expect(() => insert("unsupported-currency", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      currency: "USD",
     })).toThrow(/TAHAWY payer snapshot/);
     expect(() => insert("leading-zero", {
       ...VALID_TAHAWY_SNAPSHOT,
