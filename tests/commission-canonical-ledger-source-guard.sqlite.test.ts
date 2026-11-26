@@ -34,7 +34,7 @@ function createGuardDatabase() {
       amount_minor INTEGER NOT NULL, created_at TEXT NOT NULL
     );
     CREATE TABLE commission_pending_tahawy_lines (
-      id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, component TEXT NOT NULL, destination TEXT NOT NULL,
+      id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, order_id TEXT NOT NULL, component TEXT NOT NULL, destination TEXT NOT NULL,
       recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT, amount_tahawy TEXT NOT NULL,
       created_at TEXT NOT NULL, idempotency_key TEXT NOT NULL
     );
@@ -110,9 +110,9 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 3 });
 
     db.query(`INSERT INTO commission_pending_tahawy_lines
-      (id,vault_id,component,destination,recipient_id,disposition,reason,amount_tahawy,created_at,idempotency_key)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`)
-      .run("tahawy-line-1", "vault-1", "project", "project", "swenetr_project", "retained",
+      (id,vault_id,order_id,component,destination,recipient_id,disposition,reason,amount_tahawy,created_at,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("tahawy-line-1", "vault-1", "order-1", "project", "project", "swenetr_project", "retained",
         "project_share", "500000", "2026-11-26T12:02:00.000Z", "commission-pending-tahawy:vault-1:0");
 
     const insertTahawyLine = (amount: string, recipient: string | null, orderId = "order-1") => db.query(`
