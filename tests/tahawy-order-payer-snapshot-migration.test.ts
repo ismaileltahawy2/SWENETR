@@ -133,6 +133,14 @@ test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", ()
       seller_commission_tahawy: "125000000000",
       budget_surplus_remainder_tahawy: "1",
     })).toThrow(/TAHAWY payer snapshot/);
+    expect(() => insert("wrong-buyer-total", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      buyer_payable_total_tahawy: "10125000000001",
+    })).toThrow(/TAHAWY payer snapshot/);
+    expect(() => insert("wrong-seller-net", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      seller_net_tahawy: "9875000000001",
+    })).toThrow(/TAHAWY payer snapshot/);
     expect(() => insert("wrong-surplus-parity", {
       ...VALID_TAHAWY_SNAPSHOT,
       commission_total_tahawy: "250000000001",
