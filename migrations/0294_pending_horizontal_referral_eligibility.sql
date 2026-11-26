@@ -72,6 +72,18 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
       AND hop.original_merchant_id=NEW.merchant_id
       AND hop.canonical_product_id=NEW.canonical_product_id
       AND EXISTS (
+        SELECT 1 FROM json_each(session.path_snapshot_json,'$.hops') path_hop
+        WHERE json_extract(path_hop.value,'$.hopIndex')=hop.hop_index
+          AND json_extract(path_hop.value,'$.routeId')=hop.route_id
+          AND json_extract(path_hop.value,'$.originalProductId')=hop.original_product_id
+          AND json_extract(path_hop.value,'$.originalMerchantId')=hop.original_merchant_id
+          AND json_extract(path_hop.value,'$.receivingProductId')=hop.receiving_product_id
+          AND json_extract(path_hop.value,'$.receivingMerchantId')=hop.receiving_merchant_id
+          AND json_extract(path_hop.value,'$.canonicalProductId')=hop.canonical_product_id
+          AND json_extract(path_hop.value,'$.manufacturingYear')=hop.manufacturing_year
+          AND json_extract(path_hop.value,'$.routeStatus')=hop.route_status_snapshot
+      )
+      AND EXISTS (
         SELECT 1 FROM json_each(v.payload_json,'$.fulfillmentEvidence.channelAvailability.horizontalReferralEligibilityDecisions') decision
         WHERE json_extract(decision.value,'$.merchantId')=NEW.merchant_id
           AND json_extract(decision.value,'$.routeHopId')=NEW.route_hop_id
