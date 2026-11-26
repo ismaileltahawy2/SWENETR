@@ -27,6 +27,7 @@ WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-p
    OR NEW.tahawy_rate_rule_version IS NOT 'commission-tahawy-v2-250bp'
    OR NEW.tahawy_split_rule_version IS NOT 'commission-tahawy-v1-50-20-20-10'
    OR NEW.tahawy_tree_weighting_rule_version NOT IN ('registration-tree-v1','registration-tree-v2')
+   OR NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.referral_tree_rule_version=NEW.tahawy_tree_weighting_rule_version)
    OR json_extract(NEW.payload_json,'$.snapshot.commissionTahawy') IS NOT NEW.commission_tahawy
    OR json_extract(NEW.payload_json,'$.snapshot.tahawyRateRuleVersion') IS NOT NEW.tahawy_rate_rule_version
    OR json_extract(NEW.payload_json,'$.snapshot.tahawySplitRuleVersion') IS NOT NEW.tahawy_split_rule_version
@@ -36,6 +37,9 @@ WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-p
    OR json_extract(NEW.payload_json,'$.snapshot.tahawyComponents.transactionReferral') IS NOT NEW.transaction_referral_share_tahawy
    OR json_extract(NEW.payload_json,'$.snapshot.tahawyComponents.association') IS NOT NEW.association_share_tahawy
    OR json_extract(NEW.payload_json,'$.tahawyPolicy.plan.commissionTahawy') IS NOT NEW.commission_tahawy
+   OR json_extract(NEW.payload_json,'$.tahawyPolicy.plan.rateRuleVersion') IS NOT NEW.tahawy_rate_rule_version
+   OR json_extract(NEW.payload_json,'$.tahawyPolicy.plan.splitRuleVersion') IS NOT NEW.tahawy_split_rule_version
+   OR json_extract(NEW.payload_json,'$.tahawyPolicy.plan.treeWeightingRuleVersion') IS NOT NEW.tahawy_tree_weighting_rule_version
    OR json_extract(NEW.payload_json,'$.tahawyPolicy.planSha256') IS NULL
    OR json_extract(NEW.payload_json,'$.tahawyPolicy.evidenceSha256') IS NULL
  )
