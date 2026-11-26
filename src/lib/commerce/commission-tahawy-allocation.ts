@@ -9,7 +9,7 @@ import {
   resolveReferralSubpathTahawyShares,
 } from "./referral-channel-allocation";
 import {
-  distributeRegistrationReferralPool,
+  distributeRegistrationReferralTahawy,
   REGISTRATION_TREE_RULE_V1,
   REGISTRATION_TREE_RULE_V2,
   type RegistrationTreeRuleVersion,
