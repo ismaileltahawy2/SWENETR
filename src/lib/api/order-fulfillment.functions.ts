@@ -146,7 +146,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
               && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
           } catch { payloadValid=false; }
-          const [guard,routeEvidence,destinationCommit,tahawyCommit]=await Promise.all([
+          const [guard,routeEvidence,destinationCommit,tahawyCommit,horizontalEligibilityRows]=await Promise.all([
             db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
               .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
             db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
@@ -160,6 +160,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 project_total_tahawy:string;association_total_tahawy:string;vertical_total_tahawy:string;horizontal_total_tahawy:string;
                 actual_line_count:number;actual_ledger_count:number;
               }>(),
+            db.prepare("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE vault_id=? AND order_id=?")
+              .bind(heldVault.id,order.id).first<{count:number}>(),
           ]);
           let routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
@@ -455,7 +457,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && payload.tahawyPolicy?.status==="not_snapshotted";
             }
           } catch { tahawyCommitValid=false; }
-          if(!payloadValid || guard?.count!==1 || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
+          let horizontalEligibilityValid=false;
+          try {
+            const envelope=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
+              channelAvailability?:{horizontalReferralEligibilityDecisions?:unknown[]};
+            }};
+            const expected=envelope.fulfillmentEvidence?.channelAvailability?.horizontalReferralEligibilityDecisions;
+            horizontalEligibilityValid=Array.isArray(expected)
+              && expected.length===horizontalEligibilityRows?.count;
+          } catch { horizontalEligibilityValid=false; }
+          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
