@@ -171,11 +171,12 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     source_currency_definition_version_id:string|null;source_amount_minor:string|null;created_at:string;
   }>();
   const canonicalBudgetSurplusTotals = await db.prepare(
-    "SELECT unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition,COUNT(*) AS entries FROM commission_ledger_entries WHERE account_code='budget_surplus' GROUP BY unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition ORDER BY unit_domain,currency,component,disposition"
+    "SELECT unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,component,disposition,COUNT(*) AS entries FROM commission_ledger_entries WHERE account_code='budget_surplus' GROUP BY unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,component,disposition ORDER BY unit_domain,currency,source_currency,component,disposition"
   ).all<{
     unit_domain:"currency_minor"|"tahawy_units";currency:string|null;
     currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
-    component:string;disposition:string;entries:number;
+    source_currency:string|null;source_currency_minor_unit_precision:number|null;
+    source_currency_definition_version_id:string|null;component:string;disposition:string;entries:number;
   }>();
   const pendingDestinationSurplus = await db.prepare(
     "SELECT b.id,b.vault_id,b.order_id,b.destination_line_id,b.source_component,b.currency,b.currency_minor_unit_precision,b.currency_definition_version_id,CAST(b.amount_minor AS TEXT) AS amount_minor,b.reason,b.status,b.idempotency_key,b.created_at FROM commission_pending_budget_surplus_entries b ORDER BY b.created_at DESC,b.id DESC LIMIT 500"
