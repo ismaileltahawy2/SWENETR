@@ -65,6 +65,7 @@ function DashboardPage() {
   const [customCategory, setCustomCategory] = useState(false);
   const [partialCancelQuantity, setPartialCancelQuantity] = useState<Record<string,string>>({});
   const [partialCancelReason, setPartialCancelReason] = useState<Record<string,string>>({});
+  const [partialCancelIdempotencyKey, setPartialCancelIdempotencyKey] = useState<Record<string,string>>({});
   const hasLoadedData = useRef(false);
   const refresh = useCallback(async function refreshDashboard() {
     try {
@@ -225,16 +226,21 @@ function DashboardPage() {
       setMessage("حدد كمية أقل من الكمية المتبقية حتى يظل الطلب مفتوحًا.");
       return;
     }
+    const idempotencyKey = partialCancelIdempotencyKey[orderId] ?? crypto.randomUUID();
+    setPartialCancelIdempotencyKey(current => ({ ...current, [orderId]: idempotencyKey }));
     setBusy(true);
     setMessage("");
     try {
       const result = await partiallyCancelOrder({
-        data: { orderId, quantity, reason, idempotencyKey: crypto.randomUUID() },
+        data: { orderId, quantity, reason, idempotencyKey },
       });
       setMessage(result.ok ? "تم تنفيذ الإلغاء الجزئي وإعادة الكمية المحددة إلى المخزون." : result.message);
       if (result.ok) {
         setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
+        setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
         await refresh();
+      } else {
+        setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
       }
     } catch {
       setMessage("تعذر تأكيد نتيجة الإلغاء الجزئي. حدّث الطلب قبل إعادة المحاولة.");
