@@ -29,8 +29,6 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
         component TEXT NOT NULL, recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT,
         unit_domain TEXT NOT NULL, currency TEXT, currency_minor_unit_precision INTEGER,
         currency_definition_version_id TEXT, amount_minor INTEGER, amount_tahawy TEXT,
-        source_currency TEXT,source_currency_minor_unit_precision INTEGER,
-        source_currency_definition_version_id TEXT,source_amount_minor TEXT,
         direction TEXT NOT NULL, commission_policy_version TEXT, destination_policy_version TEXT,
         source_sha256 TEXT, idempotency_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL,
         UNIQUE(source_table,source_id)
