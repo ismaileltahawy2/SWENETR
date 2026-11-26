@@ -70,7 +70,11 @@
 - 2026-11-26: gate-closed fulfillment now calls the unified engine for destination planning and pending-vault plus destination-line staging. The caller retains the existing single atomic D1 batch, route evidence, V4 pending evidence and terminal guard.
 - 2026-11-26: added focused tests in tests/commission-engine.test.ts and updated the pending-vault source contract to assert the unified staging boundary. These tests have not been run.
 - 2026-11-26: added tests/commission-engine-integration-contract.test.ts to guard the new-order, v5 pending-vault and unified destination-planning entry points. This test is authored only and has not been run.
-- 2026-11-26: latest observed PR #169 head is 94ff6ff6fed881cae49e05d6b3ad9fcf2e1049ff. GitHub reports CircleCI verify failure for this exact head; the failure cause has not been diagnosed. Do not treat the earlier success on a prior head as evidence for this head.
+- 2026-11-26: inventory expanded to 178 directly relevant and adjacent paths: 19 docs, 49 source/API modules, 43 migrations, 63 tests and 4 scripts. Full exact-path list is in docs/COMMISSION-ENGINE-FULL-INVENTORY-20261126.md.
+- 2026-11-26: reviewed the import/export surfaces of the 49 source/API modules and enumerated the schema objects in migrations 0278–0285. This is dependency mapping, not a claim that all historical migrations have been runtime-tested.
+- 2026-11-26: consolidated order placement and fulfillment engine imports; routed the V4 pending referral plan builder through the canonical engine and updated the related source-contract tests.
+- 2026-11-26: latest observed PR #169 head is 2f7d6915cd337f1eeb748a180f2616c3cee39f5e. GitHub reports CircleCI verify pending for this exact head. Earlier exact-head failure on 94ff6ff... remains unexplained; no current test result is claimed.
+- 2026-11-26: migration 0285 explicitly omits TAHAWY pending persistence because the immutable commission vault lacks TAHAWY source-pool snapshot fields. Commission refund, wallet withdrawal and conversion endpoints are also absent from the current source inventory. These are open integration gaps, not completed engine capabilities.
 - 2026-11-26: legacy V3 settlement and historical replay code remain in place; the live exactly-once promotion writer, posted successor ledgers, complete Budget Surplus cash postings and wallet/refund/conversion orchestration are not yet unified. Do not call the migration complete.
 - Tests: not run (existing owner pause).
 - Migrations: not applied.
