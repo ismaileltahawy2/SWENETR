@@ -46,6 +46,7 @@ function setup() {
       stockout_episode_id TEXT, eligible INTEGER NOT NULL, entitlement_sequence INTEGER
     );
   `);
+  db.query("INSERT INTO users VALUES ('referrer'),('executor')").run();
   for (let i = 1; i <= 3; i += 1) {
     db.query("INSERT INTO orders VALUES (?,'fulfilled','referrer','canonical-a')").run("prior-" + i);
   }
