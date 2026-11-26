@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
+const referralProjectionMigration = readFileSync(new URL("../migrations/0287_referral_v4_lines_are_canonical_destination_projections.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
@@ -35,4 +36,14 @@ test("fulfillment stages vault anchor before status transition and destinations 
   expect(destinations).toBeGreaterThan(transition);
   expect(engine).toContain("buildCommissionPendingVaultAnchorStatement");
   expect(engine).toContain("buildCommissionPendingDestinationStatements");
+});
+
+test("database rejects V4 referral rows that are not unique exact projections of canonical destination entitlements", () => {
+  expect(referralProjectionMigration).toContain("CREATE TRIGGER trg_pending_referral_v4_line_matches_canonical_destination");
+  expect(referralProjectionMigration).toContain("d.source_component=NEW.mechanism");
+  expect(referralProjectionMigration).toContain("d.recipient_id IS NEW.recipient_id");
+  expect(referralProjectionMigration).toContain("d.amount_minor=NEW.amount_minor");
+  expect(referralProjectionMigration).toContain("d.currency_definition_version_id=NEW.currency_definition_version_id");
+  expect(referralProjectionMigration).toContain("prior.plan_id=NEW.plan_id AND used.id=d.id");
+  expect(referralProjectionMigration).toContain("V4 referral row must be a unique exact projection");
 });
