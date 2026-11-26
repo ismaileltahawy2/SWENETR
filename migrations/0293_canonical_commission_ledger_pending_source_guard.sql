@@ -13,7 +13,8 @@ WHEN NOT (
         AND NEW.source_sha256 IS v.payload_sha256
         AND (
           (
-            NEW.source_id=v.id AND NEW.line_id IS NULL
+            NEW.id='commission-hold:'||v.id AND NEW.source_id=v.id AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:hold:'||v.id AND NEW.created_at IS v.created_at
             AND NEW.entry_kind='commission_hold' AND NEW.account_code='commission_pending'
             AND NEW.component='commission_total' AND NEW.recipient_id IS NULL
             AND NEW.disposition=v.state AND NEW.reason IS NULL
@@ -25,7 +26,8 @@ WHEN NOT (
             AND NEW.destination_policy_version IS v.destination_policy_version
           )
           OR (
-            NEW.source_id=v.id||':buyer' AND NEW.line_id IS NULL
+            NEW.id='commission-buyer-payer:'||v.id AND NEW.source_id=v.id||':buyer' AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:buyer-payer:'||v.id AND NEW.created_at IS v.created_at
             AND NEW.entry_kind='entitlement' AND NEW.account_code='buyer_commission'
             AND NEW.component='buyer_payer' AND NEW.recipient_id IS NULL
             AND NEW.disposition=v.state AND NEW.reason IS NULL
@@ -37,7 +39,8 @@ WHEN NOT (
             AND NEW.destination_policy_version IS v.destination_policy_version
           )
           OR (
-            NEW.source_id=v.id||':seller' AND NEW.line_id IS NULL
+            NEW.id='commission-seller-payer:'||v.id AND NEW.source_id=v.id||':seller' AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:seller-payer:'||v.id AND NEW.created_at IS v.created_at
             AND NEW.entry_kind='entitlement' AND NEW.account_code='seller_commission'
             AND NEW.component='seller_payer' AND NEW.recipient_id IS NULL
             AND NEW.disposition=v.state AND NEW.reason IS NULL
@@ -49,7 +52,8 @@ WHEN NOT (
             AND NEW.destination_policy_version IS v.destination_policy_version
           )
           OR (
-            NEW.source_id=v.id||':tahawy:hold' AND NEW.line_id IS NULL
+            NEW.id='commission-tahawy-hold:'||v.id AND NEW.source_id=v.id||':tahawy:hold' AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:tahawy-hold:'||v.id AND NEW.created_at IS v.created_at
             AND NEW.entry_kind='commission_hold' AND NEW.account_code='commission_pending'
             AND NEW.component='tahawy' AND NEW.recipient_id IS NULL
             AND NEW.disposition='policy_review' AND NEW.reason IS NULL
@@ -66,7 +70,9 @@ WHEN NOT (
           OR EXISTS (
             SELECT 1 FROM commission_pending_tahawy_lines l
             WHERE l.vault_id=v.id
+              AND NEW.id='commission-tahawy-entry:'||l.id
               AND NEW.source_id=v.id||':tahawy:line:'||l.id
+              AND NEW.idempotency_key IS l.idempotency_key AND NEW.created_at IS l.created_at
               AND NEW.line_id IS l.id
               AND NEW.entry_kind='entitlement'
               AND NEW.account_code=CASE
@@ -97,7 +103,9 @@ WHEN NOT (
     AND EXISTS (
       SELECT 1 FROM commission_pending_destination_lines l
       JOIN commission_pending_vault v ON v.id=l.vault_id
-      WHERE NEW.source_id IS l.id AND NEW.line_id IS l.id AND NEW.order_id IS l.order_id
+      WHERE NEW.id='commission-entry:'||l.id AND NEW.source_id IS l.id AND NEW.line_id IS l.id
+        AND NEW.idempotency_key='commission-ledger:entitlement:'||l.id AND NEW.created_at IS l.created_at
+        AND NEW.order_id IS l.order_id
         AND NEW.source_sha256 IS v.payload_sha256
         AND NEW.entry_kind='entitlement'
         AND NEW.account_code=CASE l.destination
