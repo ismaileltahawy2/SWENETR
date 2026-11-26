@@ -2,6 +2,7 @@ import {
   calculateCommissionTahawy,
   splitCommissionTahawy,
   TAHAWY_COMMISSION_RULE_VERSION,
+  TAHAWY_COMMISSION_RATE_RULE_VERSION,
   type TahawyCommissionComponents,
 } from "./commission-tahawy";
 import {
@@ -14,7 +15,6 @@ import {
   type RegistrationTreeRuleVersion,
 } from "./registration-referral-weighting";
 
-export const TAHAWY_COMMISSION_RATE_RULE_VERSION = "commission-tahawy-v2-250bp" as const;
 
 export type TahawyCommissionLine = {
   component: "project" | "association" | "vertical" | "horizontal";
