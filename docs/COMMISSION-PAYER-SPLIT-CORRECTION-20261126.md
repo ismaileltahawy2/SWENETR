@@ -18,7 +18,7 @@ For a commission pool of `C` TAHAWY:
 - seller share = `floor(C / 2)` TAHAWY;
 - payer-split remainder = `C - buyer share - seller share` TAHAWY.
 
-The payer-split remainder is either zero or one TAHAWY. It belongs to the existing private Budget Surplus ledger. It is not charged to either party, is not rounded up to a piastre/cent, and is not discarded. No whole minor currency unit is donated by the buyer or seller.
+The payer-split remainder is mathematically either zero or one TAHAWY. It is never charged to either party, rounded up to a piastre/cent, or discarded. No whole minor currency unit is donated by the buyer or seller. Importantly, with the current 2.50% formula, `C = grossMinor * 2,500,000` is always even, so the payer-split remainder is always exactly zero for every valid current ordinary-sale order. The odd-pool examples below exercise the generic split helper's conservation behavior; they are not reachable from the current 2.50% gross calculation. If a future version can produce an odd pool, its one-unit remainder must be credited to the existing private Budget Surplus ledger in the same atomic posting.
 
 Examples:
 - 100 TAHAWY: buyer 50, seller 50, Budget Surplus 0.
@@ -47,4 +47,4 @@ Existing orders and historical snapshots under prior policy versions remain unch
 
 ## Implementation status
 
-The branch contains a pure TAHAWY payer-split function and regression tests for even, odd and one-unit commission pools. This does not yet mean order placement, immutable order snapshots, database guards, Budget Surplus ledger writes, fulfillment, refund/cancellation paths or UI are integrated. Those remain pending until implemented and verified together. No financial collection or settlement is authorized.
+The branch contains a pure TAHAWY payer-split function, an exact order-snapshot builder/validator, migration 0278, and focused regression tests. Migration 0278 currently limits this staged snapshot to EGP, ties gross TAHAWY to the immutable order `total_minor`, verifies the 2.50% gross commission by arbitrary-precision decimal division, verifies the exact equal payer halves, and protects the snapshot fields from updates. The application validator also checks buyer payable and seller net arithmetic. The new snapshot is not yet wired into order placement or fulfillment, and the database trigger does not yet independently verify buyer-payable/seller-net arithmetic. Budget Surplus ledger writes, commission component reconciliation, refunds/partial cancellations and UI remain unintegrated. Focused and full-suite verification on the exact current head are still pending. No financial collection or settlement is authorized.
