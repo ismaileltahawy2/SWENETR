@@ -22,12 +22,22 @@ function validateLine(line: TahawyCommissionLine): void {
     }
     return;
   }
+  const componentDestinationValid = line.component === "association"
+    ? line.destination === "association"
+    : line.component === "vertical"
+      ? ["vertical_merchant", "vertical_customer"].includes(line.destination)
+      : line.component === "horizontal"
+        ? line.destination === "horizontal_merchant"
+        : false;
   if (line.destination === "budget_surplus") {
     if (line.recipientId !== null || line.disposition !== "budget_surplus"
       || !["verified_absent","fractional_remainder"].includes(line.reason) || line.depthFromRoot !== null) {
       throw new TypeError("TAHAWY Budget Surplus line is malformed");
     }
     return;
+  }
+  if (!componentDestinationValid) {
+    throw new TypeError("TAHAWY component and beneficiary destination are inconsistent");
   }
   if (line.disposition === "held") {
     if (line.recipientId !== null || line.reason !== "evidence_unverified" || line.depthFromRoot !== null) {
@@ -44,8 +54,7 @@ function validateLine(line: TahawyCommissionLine): void {
       || !["vertical_merchant","vertical_customer"].includes(line.destination)) {
       throw new TypeError("TAHAWY vertical reward line requires a valid path and ancestry depth");
     }
-  } else if (line.depthFromRoot !== null
-    || !["association","horizontal_merchant"].includes(line.destination)) {
+  } else if (line.depthFromRoot !== null) {
     throw new TypeError("TAHAWY non-vertical reward line cannot carry ancestry depth");
   }
 }
