@@ -72,18 +72,22 @@ test("canonical journal guard accepts exact vault and destination projections on
       .run("line-1", "vault-1", "order-1", "destination-v2", "project", "project", "swenetr_project",
         "retained", "project_share", "EGP", 2, "egp-v1", 125, "2026-11-26T12:01:00.000Z");
 
-    const insertDestination = (key: string) => db.query(`
+    const insertDestination = (key: string, overrides: { sourceHash?: string; direction?: string; account?: string; recipient?: string } = {}) => db.query(`
       INSERT INTO commission_ledger_entries (
         id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
         disposition,reason,unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
         amount_minor,direction,destination_policy_version,source_sha256,idempotency_key,created_at
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run("commission-entry:line-1", "commission_pending_destination_lines", "line-1", "order-1", "line-1",
-      "entitlement", "swenetr_project", "project", "swenetr_project", "retained", "project_share",
-      "currency_minor", "EGP", 2, "egp-v1", 125, "memo", "destination-v2", "a".repeat(64),
+      "entitlement", overrides.account ?? "swenetr_project", "project", overrides.recipient ?? "swenetr_project", "retained", "project_share",
+      "currency_minor", "EGP", 2, "egp-v1", 125, overrides.direction ?? "memo", "destination-v2", overrides.sourceHash ?? "a".repeat(64),
       key, "2026-11-26T12:01:00.000Z");
 
     expect(() => insertDestination("forged-destination-key")).toThrow();
+    expect(() => insertDestination("commission-ledger:entitlement:line-1", { sourceHash: "b".repeat(64) })).toThrow();
+    expect(() => insertDestination("commission-ledger:entitlement:line-1", { direction: "credit" })).toThrow();
+    expect(() => insertDestination("commission-ledger:entitlement:line-1", { account: "commission_payable" })).toThrow();
+    expect(() => insertDestination("commission-ledger:entitlement:line-1", { recipient: "forged-recipient" })).toThrow();
     insertDestination("commission-ledger:entitlement:line-1");
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 2 });
   } finally {
