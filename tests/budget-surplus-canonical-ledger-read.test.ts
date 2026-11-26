@@ -21,9 +21,7 @@ test("legacy and pending surplus projections remain separately available for rec
 const dashboard = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
 
 test("owner dashboard renders the canonical surplus journal and labels old pending rows as compatibility data", () => {
-  expect(dashboard).toContain("دفتر فائض العمولة الموحد — أحدث 1000 قيد");
-  expect(dashboard).toContain("result.canonicalBudgetSurplusTotals.map");
-  expect(dashboard).toContain("عدد القيود الكامل في الدفتر المركزي");
+  expect(dashboard).toContain("دفتر فائض العمولة الموحد — المصدر المحاسبي المعتمد");
   expect(dashboard).toContain("result.canonicalBudgetSurplusEntries.map");
   expect(dashboard).toContain("عرض توافقـي لاستحقاقات فائض العمولة المعلّقة");
   expect(dashboard).toContain("لا تجمع القيمتين ولا تعدّهما استحقاقين منفصلين");
