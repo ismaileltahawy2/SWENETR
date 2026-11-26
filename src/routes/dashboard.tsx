@@ -239,8 +239,6 @@ function DashboardPage() {
         setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
         setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
         await refresh();
-      } else {
-        setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
       }
     } catch {
       setMessage("تعذر تأكيد نتيجة الإلغاء الجزئي. حدّث الطلب قبل إعادة المحاولة.");
