@@ -614,6 +614,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }
         } else if (order.commission_destination_policy_version !== null) {
           return {ok:false as const,message:"إصدار سياسة توزيع العمولة في الطلب غير مدعوم؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+        } else if (order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION) {
+          return {ok:false as const,message:"لقطة العمولة المشتركة الجديدة تتطلب إصدار توزيع V2 قبل تثبيت العمولة وTAHAWY؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
         }
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
