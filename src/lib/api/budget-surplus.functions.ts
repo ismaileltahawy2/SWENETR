@@ -155,6 +155,27 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
 
   // Pending V2 entitlements are intentionally reported separately from collected
   // Budget Surplus cash. This owner-only read does not promote or post funds.
+  // Canonical journal read model. The V2/V4 pending surplus tables remain
+  // immutable compatibility projections; owner reconciliation reads the
+  // canonical ledger as the authoritative entitlement source.
+  const canonicalBudgetSurplusEntries = await db.prepare(
+    "SELECT id,source_table,source_id,order_id,line_id,component,recipient_id,disposition,reason,unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,CAST(amount_minor AS TEXT) AS amount_minor,amount_tahawy,direction,commission_policy_version,destination_policy_version,idempotency_key,created_at FROM commission_ledger_entries WHERE account_code='budget_surplus' ORDER BY created_at DESC,id DESC LIMIT 1000"
+  ).all<{
+    id:string;source_table:string;source_id:string;order_id:string|null;line_id:string|null;
+    component:string;recipient_id:string|null;disposition:string;reason:string|null;
+    unit_domain:"currency_minor"|"tahawy_units";currency:string|null;
+    currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
+    amount_minor:string|null;amount_tahawy:string|null;direction:string;
+    commission_policy_version:string|null;destination_policy_version:string|null;
+    idempotency_key:string;created_at:string;
+  }>();
+  const canonicalBudgetSurplusTotals = await db.prepare(
+    "SELECT unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition,COUNT(*) AS entries FROM commission_ledger_entries WHERE account_code='budget_surplus' GROUP BY unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition ORDER BY unit_domain,currency,component,disposition"
+  ).all<{
+    unit_domain:"currency_minor"|"tahawy_units";currency:string|null;
+    currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
+    component:string;disposition:string;entries:number;
+  }>();
   const pendingDestinationSurplus = await db.prepare(
     "SELECT b.id,b.vault_id,b.order_id,b.destination_line_id,b.source_component,b.currency,b.currency_minor_unit_precision,b.currency_definition_version_id,CAST(b.amount_minor AS TEXT) AS amount_minor,b.reason,b.status,b.idempotency_key,b.created_at FROM commission_pending_budget_surplus_entries b ORDER BY b.created_at DESC,b.id DESC LIMIT 500"
   ).all<{
@@ -216,6 +237,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     ok: true as const,
     entries: rows.results ?? [],
     totals: totals.results ?? [],
+    canonicalBudgetSurplusEntries: canonicalBudgetSurplusEntries.results ?? [],
+    canonicalBudgetSurplusTotals: canonicalBudgetSurplusTotals.results ?? [],
     pendingDestinationSurplus: pendingDestinationSurplus.results ?? [],
     pendingDestinationSurplusTotals: pendingDestinationSurplusTotals.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
