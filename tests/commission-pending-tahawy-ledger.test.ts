@@ -2,6 +2,9 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { buildPendingTahawyLedgerStatements } from "../src/lib/commerce/commission-pending-tahawy-ledger-writer";
+import { planCommissionTahawyEntitlements } from "../src/lib/commerce/commission-tahawy-allocation";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
 const migration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
 
@@ -116,4 +119,47 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
   } finally {
     db.close();
   }
+});
+
+test("TAHAWY pending writer emits immutable lines and one conserving commit", () => {
+  const statements: Array<{sql:string;values:unknown[]}> = [];
+  const db = {
+    prepare(sql:string) {
+      return {
+        bind(...values:unknown[]) {
+          const statement = {sql,values};
+          statements.push(statement);
+          return statement;
+        },
+      };
+    },
+  };
+  const plan = planCommissionTahawyEntitlements({
+    grossMinor:20,
+    evidence:{
+      sellerMerchantId:"seller-1",customerId:"customer-1",
+      associationMerchantIds:[],associationState:"verified_absent",
+      verticalMerchant:{state:"verified_absent",recipients:[]},
+      verticalCustomer:{state:"verified_absent",recipients:[]},
+      horizontalMerchant:{state:"verified_absent",recipients:[]},
+      treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+    },
+  });
+  const output = buildPendingTahawyLedgerStatements({
+    db,
+    vaultId:"vault-writer-test",
+    orderId:"order-writer-test",
+    plan,
+    planSha256:"a".repeat(64),
+    evidenceSha256:"b".repeat(64),
+  });
+  expect(output).toHaveLength(plan.lines.length+1);
+  expect(statements.at(-1)?.sql).toContain("INSERT INTO commission_pending_tahawy_plan_commits");
+  expect(statements.at(-1)?.values).toContain(plan.commissionTahawy);
+  expect(statements.at(-1)?.values).toContain(plan.totalAccountedTahawy);
+  expect(statements.slice(0,-1).every((statement)=>statement.sql.includes("INSERT INTO commission_pending_tahawy_lines"))).toBe(true);
+  expect(() => buildPendingTahawyLedgerStatements({
+    db,vaultId:"vault-bad",orderId:"order-writer-test",
+    plan:{...plan,projectTahawy:"1"},planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
+  })).toThrow(/do not conserve/);
 });
