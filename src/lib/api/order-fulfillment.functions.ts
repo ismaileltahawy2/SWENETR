@@ -38,7 +38,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -46,6 +46,7 @@ import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vaul
 import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
+import { planCommissionTahawyEntitlements } from "../commerce/commission-tahawy-allocation";
 import { validateReferralV3OrderEvidence, digestReferralV3OrderEvidenceSnapshot } from "../commerce/referral-v3-order-evidence";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
@@ -553,6 +554,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         let destinationPlanSha256: string | null = null;
         let destinationEvidenceSha256: string | null = null;
         let destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending" = "not_snapshotted";
+        let tahawyPlan: ReturnType<typeof planCommissionTahawyEntitlements> | null = null;
+        let tahawyPlanSha256: string | null = null;
         if (order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
           const associationIdentityVerified = associationCandidates.identity?.verification_status === "verified"
             && typeof associationCandidates.identity.verified_at === "string"
@@ -573,21 +576,26 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const verticalCustomerRecipients = customerPath?.beneficiaryIdsRootToLeaf
             .map((id, depthFromRoot) => ({ id, depthFromRoot })) ?? [];
           try {
+            const commissionEvidence = {
+              sellerMerchantId: user.id,
+              customerId: order.customer_user_id ?? "guest-order:" + order.id,
+              associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
+              associationState,
+              verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
+              verticalCustomer: {
+                state: customerPath?.evidence.state ?? "verified_absent",
+                recipients: verticalCustomerRecipients,
+              },
+              horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
+              treeWeightingRuleVersion: order.referral_tree_rule_version,
+            };
             destinationPlan = planCommissionEntitlements({
               commissionMinor: order.commission_total_minor!,
-              evidence: {
-                sellerMerchantId: user.id,
-                customerId: order.customer_user_id ?? "guest-order:" + order.id,
-                associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
-                associationState,
-                verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
-                verticalCustomer: {
-                  state: customerPath?.evidence.state ?? "verified_absent",
-                  recipients: verticalCustomerRecipients,
-                },
-                horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
-                treeWeightingRuleVersion: order.referral_tree_rule_version,
-              },
+              evidence: commissionEvidence,
+            });
+            tahawyPlan = planCommissionTahawyEntitlements({
+              grossMinor: order.commission_basis_minor,
+              evidence: commissionEvidence,
             });
             if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
               throw new Error("order destination-policy snapshot does not match the planner");
@@ -598,6 +606,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               associationIdentity: associationCandidates.identity,
               associationCandidates: associationCandidates.candidates,
             }));
+            if (!tahawyPlan) throw new Error("TAHAWY commission plan is missing");
+            tahawyPlanSha256 = await digestHex(JSON.stringify(tahawyPlan));
             destinationPlanStatus = "snapshot_approved_pending";
           } catch {
             return {ok:false as const,message:"تعذر إنشاء لقطة توزيع العمولة المعتمدة من أدلة الطلب؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
@@ -617,6 +627,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
           sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
           sellerNetMinor:order.seller_net_minor,
+          commissionTahawy:tahawyPlan?.commissionTahawy ?? null,
+          tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null,
+          tahawySplitRuleVersion:tahawyPlan?.splitRuleVersion ?? null,
+          tahawyTreeWeightingRuleVersion:tahawyPlan?.treeWeightingRuleVersion ?? null,
+          tahawyComponents:tahawyPlan ? {
+            project:tahawyPlan.projectTahawy,referralTree:tahawyPlan.referralTreeTahawy,
+            transactionReferral:tahawyPlan.transactionReferralTahawy,association:tahawyPlan.associationTahawy,
+          } : null,
         };
         const snapshotSha256=await digestHex(JSON.stringify(snapshot));
         const routeFulfilledEvidenceId=routeIntent ? uuid() : null;
@@ -683,6 +701,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             status:"snapshot_approved_pending",policyVersion:destinationPlan.policyVersion,plan:destinationPlan,
             planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
           } : {status:"not_snapshotted",reason:"pre-0280 order has no immutable destination-policy version"},
+          tahawyPolicy:tahawyPlan ? {
+            rateRuleVersion:tahawyPlan.rateRuleVersion,splitRuleVersion:tahawyPlan.splitRuleVersion,
+            treeWeightingRuleVersion:tahawyPlan.treeWeightingRuleVersion,plan:tahawyPlan,
+            planSha256:tahawyPlanSha256,evidenceSha256:destinationEvidenceSha256,
+          } : {status:"not_snapshotted",reason:"historical order has no canonical V2 destination evidence"},
         });
         const payloadSha256=await digestHex(payloadJson),guardEventId=uuid();
         const statements:unknown[]=[];
@@ -695,6 +718,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
           commissionRateBasisPoints:order.commission_rate_basis_points!,commissionPayerRuleVersion:order.commission_payer_rule_version!,
           commissionPayer:order.commission_payer!,commissionSplitRuleVersion:order.commission_split_rule_version!,
+          commissionTahawy:tahawyPlan?.commissionTahawy ?? null,
+          projectShareTahawy:tahawyPlan?.projectTahawy ?? null,
+          referralTreeShareTahawy:tahawyPlan?.referralTreeTahawy ?? null,
+          transactionReferralShareTahawy:tahawyPlan?.transactionReferralTahawy ?? null,
+          associationShareTahawy:tahawyPlan?.associationTahawy ?? null,
+          tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null,
+          tahawySplitRuleVersion:tahawyPlan?.splitRuleVersion ?? null,
+          tahawyTreeWeightingRuleVersion:tahawyPlan?.treeWeightingRuleVersion ?? null,
           commissionDestinationPolicyVersion:destinationPlan?.policyVersion ?? null,
           snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
           destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
@@ -711,6 +742,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
             },
             plan:destinationPlan,
+          }));
+        }
+        if (tahawyPlan && tahawyPlanSha256 && destinationEvidenceSha256) {
+          statements.push(...buildCommissionPendingTahawyStatements({
+            db,
+            vault:vaultInput,
+            plan:tahawyPlan,
+            planSha256:tahawyPlanSha256,
+            evidenceSha256:destinationEvidenceSha256,
           }));
         }
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
