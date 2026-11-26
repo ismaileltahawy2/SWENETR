@@ -432,7 +432,12 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         rateRuleVersion: "commission-tahawy-v2-250bp",
         splitRuleVersion: "commission-tahawy-v1-50-20-20-10",
         treeWeightingRuleVersion: "registration-tree-v1",
+        planSha256: "a".repeat(64),
+        evidenceSha256: "b".repeat(64),
         plan: {
+          rateRuleVersion: "commission-tahawy-v2-250bp",
+          splitRuleVersion: "commission-tahawy-v1-50-20-20-10",
+          treeWeightingRuleVersion: "registration-tree-v1",
           commissionTahawy: "20000000000", projectTahawy: "10000000000",
           referralTreeTahawy: "4000000000", transactionReferralTahawy: "4000000000",
           associationTahawy: "2000000000", totalAccountedTahawy: "20000000000",
