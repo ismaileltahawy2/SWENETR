@@ -241,7 +241,7 @@ function DashboardPage() {
         await refresh();
       }
     } catch {
-      setMessage("تعذر تأكيد نتيجة الإلغاء الجزئي. حدّث الطلب قبل إعادة المحاولة.");
+      setMessage("تعذر تأكيد النتيجة. أعد المحاولة بنفس الكمية والسبب حتى لا يتكرر الإلغاء.");
     } finally {
       setBusy(false);
     }
