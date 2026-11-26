@@ -77,6 +77,7 @@ test("pending-vault evidence binds the complete ordered adjustment set and effec
   expect(migration).toContain("quantityAdjustmentIds");
   expect(migration).toContain("quantityAdjustmentsSha256");
   expect(migration).toContain("json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))");
+  expect(migration).toContain("SELECT COUNT(*) FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j WHERE j.value=a.id)<>1");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor");
   expect(migration).toContain("NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
