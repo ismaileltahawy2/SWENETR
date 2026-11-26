@@ -41,6 +41,7 @@ import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
 import { planCommissionEntitlements, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildPendingDestinationLedgerStatements } from "../commerce/commission-pending-destination-ledger-writer";
+import { buildCommissionPendingStageStatements } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -688,29 +689,35 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           } : {status:"not_snapshotted",reason:"pre-0280 order has no immutable destination-policy version"},
         });
         const payloadSha256=await digestHex(payloadJson),guardEventId=uuid();
-        const statements:unknown[]=[
-          buildPendingCommissionVaultInsert({
-            db,id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
-            currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
-            grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
-            buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
-            buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
-            commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
-            commissionRateBasisPoints:order.commission_rate_basis_points!,commissionPayerRuleVersion:order.commission_payer_rule_version!,
-            commissionPayer:order.commission_payer!,commissionSplitRuleVersion:order.commission_split_rule_version!,
-            commissionDestinationPolicyVersion:destinationPlan?.policyVersion ?? null,
-            snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
-            destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
-          }),
-          buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}),
-        ];
+        const statements:unknown[]=[];
+        const vaultInput={
+          id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
+          currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
+          grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
+          buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
+          buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
+          commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
+          commissionRateBasisPoints:order.commission_rate_basis_points!,commissionPayerRuleVersion:order.commission_payer_rule_version!,
+          commissionPayer:order.commission_payer!,commissionSplitRuleVersion:order.commission_split_rule_version!,
+          commissionDestinationPolicyVersion:destinationPlan?.policyVersion ?? null,
+          snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
+          destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
+        };
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
-          statements.push(...buildPendingDestinationLedgerStatements({
-            db,vaultId,orderId:order.id,currency:order.currency,
-            currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,plan:destinationPlan,
-            planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+          statements.push(...buildCommissionPendingStageStatements({
+            db,
+            vault:vaultInput,
+            destination:{
+              vaultId,orderId:order.id,currency:order.currency,
+              currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
+              planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+            },
+            plan:destinationPlan,
           }));
+        } else {
+          statements.push(buildPendingCommissionVaultInsert({db,...vaultInput}));
         }
+        statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}));
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
         if(routeIntent){
           routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({
