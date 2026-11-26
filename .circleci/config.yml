@@ -36,38 +36,18 @@ jobs:
           command: bun run typecheck
       - run:
           name: Automated tests (temporarily paused for owner-directed runtime corrections)
-          command: |
-            if [ "$CIRCLE_BRANCH" = "fix/shared-commission-payer-split-20261124" ]; then
-              echo "SKIPPED by owner direction: complete the runtime corrections before the comprehensive test pass."
-            else
-              circleci testsuite run "ci tests"
-            fi
+          command: circleci testsuite run "ci tests"
       - store_test_results:
           path: test-results
       - run:
           name: Local D1 migration smoke test (local emulator only)
-          command: |
-            if [ "$CIRCLE_BRANCH" = "fix/shared-commission-payer-split-20261124" ]; then
-              echo "SKIPPED by owner direction pending completion of runtime corrections."
-            else
-              bun run test:d1:local
-            fi
+          command: bun run test:d1:local
       - run:
           name: Disposable Wrangler D1 interrupted-migration rollback rehearsal
-          command: |
-            if [ "$CIRCLE_BRANCH" = "fix/shared-commission-payer-split-20261124" ]; then
-              echo "SKIPPED by owner direction pending completion of runtime corrections."
-            else
-              bun run test:d1:interrupted
-            fi
+          command: bun run test:d1:interrupted
       - run:
           name: Disposable Wrangler D1 backup and restore rehearsal
-          command: |
-            if [ "$CIRCLE_BRANCH" = "fix/shared-commission-payer-split-20261124" ]; then
-              echo "SKIPPED by owner direction pending completion of runtime corrections."
-            else
-              bun run test:d1:backup-restore
-            fi
+          command: bun run test:d1:backup-restore
       - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
@@ -76,12 +56,8 @@ jobs:
               hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|fix/stockout-hidden-terminal-route-journey|integration/pr83-selective-candidate-20261122|fix/termux-verification-defects-20261122|fix/shared-commission-payer-split-20261124|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 bun run check:server-transport
-                if [ "$CIRCLE_BRANCH" = "fix/shared-commission-payer-split-20261124" ]; then
-                  echo "SKIPPED runtime test commands by owner direction pending completion of corrections."
-                else
-                  bun run test:currency-precision-runtime
-                  bun run test:http-rpc-security
-                fi
+                bun run test:currency-precision-runtime
+                bun run test:http-rpc-security
                 ;;
               *)
                 echo '{"diagnosticOnly":true,"skipped":true,"reason":"Worker diagnostic branch filter"}' > test-results/currency-precision-runtime.json
