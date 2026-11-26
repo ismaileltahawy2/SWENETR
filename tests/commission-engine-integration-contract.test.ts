@@ -25,4 +25,6 @@ test("new fulfillment destination planning enters the unified engine rather than
   expect(fulfillment).toContain("destinationPlan = planCommissionEntitlements({");
   expect(fulfillment).not.toContain("buildCommissionDestinationPlanV2(");
   expect(fulfillment).not.toContain("buildPendingDestinationLedgerStatements(");
+  expect(fulfillment).toContain("buildCommissionReferralV4PendingPlan(db as never,{");
+  expect(fulfillment).not.toContain("buildPendingReferralV4CurrencyPersistencePlan(db as never,{");
 });
