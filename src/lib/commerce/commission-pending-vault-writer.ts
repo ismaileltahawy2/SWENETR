@@ -24,10 +24,11 @@ export function buildPendingCommissionVaultInsert(input: {
   || input.transactionReferralShareTahawy !== null || input.associationShareTahawy !== null
   || input.tahawyRateRuleVersion !== null || input.tahawySplitRuleVersion !== null
   || input.tahawyTreeWeightingRuleVersion !== null;
- const requiresTahawySnapshot = input.commissionPolicyVersion === "commission-policy-v5-ordinary-250bp-shared-payers"
-  && input.commissionDestinationPolicyVersion === "commission-destination-v2-project50-association10-horizontal20-vertical20";
+ const requiresTahawySnapshot = input.commissionDestinationPolicyVersion === "commission-destination-v2-project50-association10-horizontal20-vertical20";
  if (requiresTahawySnapshot || hasTahawySnapshot) {
   if (!Number.isSafeInteger(input.grossMinor) || input.grossMinor <= 0
+    || input.commissionRateRuleVersion !== "commission-rate-v2-250bp"
+    || input.commissionRateBasisPoints !== 250
     || input.tahawyRateRuleVersion !== TAHAWY_COMMISSION_RATE_RULE_VERSION
     || input.tahawySplitRuleVersion !== TAHAWY_COMMISSION_RULE_VERSION
     || ![REGISTRATION_TREE_RULE_V1,REGISTRATION_TREE_RULE_V2].includes(input.tahawyTreeWeightingRuleVersion as typeof REGISTRATION_TREE_RULE_V1 | typeof REGISTRATION_TREE_RULE_V2)) {
