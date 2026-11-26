@@ -55,7 +55,7 @@ export function buildPendingCommissionVaultInsert(input: {
   destination_plan_status,fulfillment_guard_event_id
  ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?
  WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted'
-  AND commission_snapshot_required=1 AND commission_basis_minor=? AND currency=?
+  AND commission_snapshot_required=1 AND unit_price_minor*(quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0))=? AND currency=?
   AND currency_minor_unit_precision=? AND currency_definition_version_id=?)
  AND NOT EXISTS (SELECT 1 FROM commission_pending_vault WHERE order_id=?)`).bind(
   input.id,input.orderId,input.merchantId,input.currency,input.currencyMinorUnitPrecision,input.currencyDefinitionVersionId,
