@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const fullCancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
 const customerApi = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
 const merchantApi = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
 const customerUi = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
@@ -59,6 +60,7 @@ test("customer and merchant order projections expose remaining quantity and fina
   expect(customerApi).toContain("AS remaining_buyer_commission_minor");
   expect(merchantApi).toContain("AS remaining_quantity");
   expect(merchantApi).toContain("AS remaining_seller_net_minor");
+  expect(fullCancellation).toContain("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)");
   expect(customerUi).toContain("partiallyCancelOrder");
   expect(merchantUi).toContain("partiallyCancelOrder");
 });
