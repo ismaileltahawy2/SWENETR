@@ -37,3 +37,11 @@ test("new fulfillment destination planning enters the unified engine rather than
   expect(fulfillment).toContain("buildCommissionReferralV4PendingPlan(db as never,{");
   expect(fulfillment).not.toContain("buildPendingReferralV4CurrencyPersistencePlan(db as never,{");
 });
+
+test("V4 referral compatibility rows must be an exact projection of canonical V2 vertical and horizontal entitlements", () => {
+  const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
+  expect(engine).toContain("destinationPlan.lines");
+  expect(engine).toContain('line.sourceComponent === "vertical" || line.sourceComponent === "horizontal"');
+  expect(engine).toContain("canonicalize(expectedReferralLines)");
+  expect(engine).toContain("V4 referral evidence rows diverge from the canonical V2 destination entitlements");
+});
