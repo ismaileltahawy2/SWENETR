@@ -4,6 +4,7 @@ import {
   SHARED_COMMISSION_PAYER_RULE_VERSION,
   calculateSharedCommissionOrderPrice,
   hasValidBuyerPaidCommissionOrderSnapshot,
+  reviseBuyerPaidCommissionOrderSnapshot,
 } from "../src/lib/commerce/buyer-paid-commission-pricing";
 
 test("ordinary-sale commission is 2.50% total and split between buyer and seller", () => {
@@ -144,4 +145,97 @@ test("continues accepting immutable v4 orders created under the earlier buyer-pa
     buyerPayableTotalMinor: 8_200,
     sellerNetMinor: 8_000,
   })).toBe(true);
+});
+
+
+test("derives a partial v5 commission snapshot by exact difference and conserves both payer shares", () => {
+  const original = {
+    unitPriceMinor: 49,
+    quantity: 3,
+    currency: "EGP",
+    totalMinor: 147,
+    commissionBasisMinor: 147,
+    commissionSnapshotRequired: 1,
+    commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commissionTransactionKind: "ordinary_sale",
+    commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionRateBasisPoints: 250,
+    commissionPayerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
+    commissionPayer: "shared",
+    commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionTotalMinor: 4,
+    buyerCommissionMinor: 2,
+    sellerCommissionMinor: 2,
+    buyerPayableTotalMinor: 149,
+    sellerNetMinor: 145,
+  };
+  expect(reviseBuyerPaidCommissionOrderSnapshot({ original, remainingQuantity: 2 })).toEqual({
+    originalQuantity: 3,
+    remainingQuantity: 2,
+    cancelledQuantity: 1,
+    originalGrossMinor: 147,
+    remainingGrossMinor: 98,
+    cancelledGrossMinor: 49,
+    originalCommissionMinor: 4,
+    remainingCommissionMinor: 2,
+    cancelledCommissionMinor: 2,
+    originalBuyerCommissionMinor: 2,
+    remainingBuyerCommissionMinor: 1,
+    cancelledBuyerCommissionMinor: 1,
+    originalSellerCommissionMinor: 2,
+    remainingSellerCommissionMinor: 1,
+    cancelledSellerCommissionMinor: 1,
+    remainingBuyerPayableTotalMinor: 99,
+    remainingSellerNetMinor: 97,
+  });
+});
+
+test("preserves the historical v4 buyer-pays rule when deriving a partial order snapshot", () => {
+  const original = {
+    unitPriceMinor: 49,
+    quantity: 3,
+    currency: "EGP",
+    totalMinor: 147,
+    commissionBasisMinor: 147,
+    commissionSnapshotRequired: 1,
+    commissionPolicyVersion: "commission-policy-v4-ordinary-250bp-buyer-pays",
+    commissionTransactionKind: "ordinary_sale",
+    commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionRateBasisPoints: 250,
+    commissionPayerRuleVersion: BUYER_PAYS_COMMISSION_RULE_VERSION,
+    commissionPayer: "buyer",
+    commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionTotalMinor: 4,
+    buyerCommissionMinor: 4,
+    sellerCommissionMinor: 0,
+    buyerPayableTotalMinor: 151,
+    sellerNetMinor: 147,
+  };
+  const revised = reviseBuyerPaidCommissionOrderSnapshot({ original, remainingQuantity: 2 });
+  expect(revised.remainingGrossMinor).toBe(98);
+  expect(revised.remainingCommissionMinor).toBe(2);
+  expect(revised.remainingBuyerCommissionMinor).toBe(2);
+  expect(revised.remainingSellerCommissionMinor).toBe(0);
+  expect(revised.cancelledCommissionMinor).toBe(2);
+  expect(revised.cancelledBuyerCommissionMinor).toBe(2);
+  expect(revised.cancelledSellerCommissionMinor).toBe(0);
+});
+
+test("rejects zero, full, oversized and invalid-snapshot quantity revisions", () => {
+  const original = {
+    unitPriceMinor: 1_000, quantity: 2, currency: "EGP", totalMinor: 2_000,
+    commissionBasisMinor: 2_000, commissionSnapshotRequired: 1,
+    commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commissionTransactionKind: "ordinary_sale", commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionRateBasisPoints: 250, commissionPayerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
+    commissionPayer: "shared", commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionTotalMinor: 50, buyerCommissionMinor: 25, sellerCommissionMinor: 25,
+    buyerPayableTotalMinor: 2_025, sellerNetMinor: 1_975,
+  };
+  for (const remainingQuantity of [0, 2, 3, 1.5, Number.NaN]) {
+    expect(() => reviseBuyerPaidCommissionOrderSnapshot({ original, remainingQuantity })).toThrow();
+  }
+  expect(() => reviseBuyerPaidCommissionOrderSnapshot({
+    original: { ...original, sellerCommissionMinor: 24 }, remainingQuantity: 1,
+  })).toThrow(TypeError);
 });
