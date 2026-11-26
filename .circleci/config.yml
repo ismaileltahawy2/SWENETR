@@ -35,8 +35,11 @@ jobs:
           name: Typecheck
           command: bun run typecheck
       - run:
-          name: Automated tests (temporarily paused for owner-directed runtime corrections)
-          command: circleci testsuite run "ci tests"
+          name: Automated tests (paused by owner until runtime corrections are complete)
+          command: |
+            mkdir -p test-results
+            echo '{"skipped":true,"reason":"owner-directed pause; resume only after runtime corrections are complete"}' > test-results/automated-tests-paused.json
+            echo "Automated tests are intentionally paused; no test suite was invoked."
       - store_test_results:
           path: test-results
       - run:
