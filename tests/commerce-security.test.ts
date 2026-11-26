@@ -92,7 +92,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;");
   expect(handler).toContain("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;");
   expect(handler).toContain("const commissionBasis = merchantGrossTotalMinor;");
-  expect(handler).toContain("calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity)");
+  expect(handler).toContain("snapshotCommissionOrderLine({");
   expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== commissionBasis");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
   expect(handler).toContain("buyerCommissionPrice.buyerCommissionMinor");
@@ -655,7 +655,7 @@ test("order placement persists the shared commission snapshot independently of t
   const end = api.indexOf("export const updateOrderStatus", start + 1);
   const handler = api.slice(start, end);
   const merchantPriceCalculation = handler.indexOf("calculateMerchantListedOrderPrice(");
-  const buyerCommissionCalculation = handler.indexOf("calculateBuyerPaidCommissionOrderPrice(");
+  const buyerCommissionCalculation = handler.indexOf("snapshotCommissionOrderLine(");
   const stockClaim = handler.indexOf("UPDATE products SET stock=stock-?");
   const orderBatch = handler.indexOf("await db.batch(statements)");
 
