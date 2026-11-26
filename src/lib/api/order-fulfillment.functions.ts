@@ -37,6 +37,7 @@ import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vaul
 import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
+import { buildPendingHorizontalEligibilityStatements } from "../commerce/pending-horizontal-eligibility-writer";
 
 import { validateReferralV3OrderEvidence, digestReferralV3OrderEvidenceSnapshot } from "../commerce/referral-v3-order-evidence";
 
@@ -871,6 +872,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }));
           routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
           routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:routeFulfilledEventId!,orderId:order.id,vaultId}));
+          statements.push(...buildPendingHorizontalEligibilityStatements({
+            db,vaultId,orderId:order.id,
+            decisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision)=>({
+              merchantId:decision.merchantId,hopIndex:decision.hopIndex,routeHopId:decision.routeHopId,
+              canonicalProductId:decision.canonicalProductId,priorFulfilledSales:decision.priorFulfilledSales,
+              stockAtDecision:decision.stockAtDecision,stockoutEpisodeId:decision.stockoutEpisodeId,
+              entitlementCountBefore:decision.entitlementCountBefore,entitlementSequence:decision.entitlementSequence,
+              eligible:decision.eligible,reason:decision.reason,snapshotJson:decision.snapshotJson,
+            })),
+          }));
         }
         let v4CommitIndex=-1;
         if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
