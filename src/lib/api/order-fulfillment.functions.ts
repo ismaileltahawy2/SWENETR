@@ -39,7 +39,7 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
-import { buildCommissionDestinationPlanV2, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-destination-allocation-v2";
+import { planCommissionEntitlements, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildPendingDestinationLedgerStatements } from "../commerce/commission-pending-destination-ledger-writer";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
@@ -576,19 +576,21 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const verticalCustomerRecipients = customerPath?.beneficiaryIdsRootToLeaf
             .map((id, depthFromRoot) => ({ id, depthFromRoot })) ?? [];
           try {
-            destinationPlan = buildCommissionDestinationPlanV2({
+            destinationPlan = planCommissionEntitlements({
               commissionMinor: order.commission_total_minor!,
-              sellerMerchantId: user.id,
-              customerId: order.customer_user_id ?? "guest-order:" + order.id,
-              associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
-              associationState,
-              verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
-              verticalCustomer: {
-                state: customerPath?.evidence.state ?? "verified_absent",
-                recipients: verticalCustomerRecipients,
+              evidence: {
+                sellerMerchantId: user.id,
+                customerId: order.customer_user_id ?? "guest-order:" + order.id,
+                associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
+                associationState,
+                verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
+                verticalCustomer: {
+                  state: customerPath?.evidence.state ?? "verified_absent",
+                  recipients: verticalCustomerRecipients,
+                },
+                horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
+                treeWeightingRuleVersion: order.referral_tree_rule_version,
               },
-              horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
-              treeWeightingRuleVersion: order.referral_tree_rule_version,
             });
             if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
               throw new Error("order destination-policy snapshot does not match the planner");
