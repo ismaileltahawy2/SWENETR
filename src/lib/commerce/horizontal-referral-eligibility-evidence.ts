@@ -259,8 +259,8 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
     const stockoutEpisodeId=state?.stockout_episode_id ?? null;
     const entitlementCount=stockoutEpisodeId
       ? await input.db.prepare(
-          "SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL",
-        ).bind(stockoutEpisodeId).first<{count:number}>()
+          "SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) + (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) AS count",
+        ).bind(stockoutEpisodeId,stockoutEpisodeId).first<{count:number}>()
       : {count:0};
     if (!state || !Number.isSafeInteger(state.prior_fulfilled_sales) || state.prior_fulfilled_sales < 0
       || !Number.isSafeInteger(state.stock_at_decision) || state.stock_at_decision < 0
