@@ -15,7 +15,7 @@ test("V4 evidence is included in the immutable vault payload before its digest i
 
 test("V4 plan statements share the order fulfillment D1 batch after route evidence and before the terminal guard", () => {
   const routeEvent = fulfillment.indexOf("buildRouteChainVaultFulfilledEvent");
-  const v4Writer = fulfillment.indexOf("buildPendingReferralV4CurrencyPersistencePlan(db as never");
+  const v4Writer = fulfillment.indexOf("buildCommissionReferralV4PendingPlan(db as never");
   const terminalGuard = fulfillment.indexOf("buildVaultFulfillmentGuard({db,eventId:guardEventId");
   const batch = fulfillment.indexOf("results=await db.batch(statements as never)");
   expect(routeEvent).toBeGreaterThanOrEqual(0);
