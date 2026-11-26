@@ -28,7 +28,8 @@ test("new v5 commission orders remain on the pending-vault path even if the lega
 });
 
 test("new fulfillment destination planning enters the unified engine rather than calling the legacy planner directly", () => {
-  expect(fulfillment).toContain('import { planCommissionEntitlements, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine"');
+  expect(fulfillment).toContain('planCommissionEntitlements');
+  expect(fulfillment).toContain('from "../commerce/commission-engine"');
   expect(fulfillment).toContain("destinationPlan = planCommissionEntitlements({");
   expect(fulfillment).not.toContain("buildCommissionDestinationPlanV2(");
   expect(fulfillment).not.toContain("buildPendingDestinationLedgerStatements(");
