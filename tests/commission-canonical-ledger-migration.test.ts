@@ -80,8 +80,9 @@ test("commission snapshots preserve the 0279 all-currency policy without weakeni
   expect(readFileSync(new URL("../migrations/0284_currency_registry_current_version_and_lifecycle.sql", import.meta.url), "utf8")).toContain("registry_status='active'");
 });
 
-test("V5 pending commission cannot be held before exact TAHAWY entitlements enter the canonical journal", () => {
+test("every V2 destination snapshot requires exact TAHAWY entitlements before the commission vault is held", () => {
   expect(tahawyMigration).toContain("ALTER TABLE commission_pending_vault ADD COLUMN commission_tahawy TEXT");
+  expect(tahawyMigration).toContain("WHEN NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'");
   expect(tahawyMigration).toContain("commission-tahawy-v2-250bp");
   expect(tahawyMigration).toContain("commission-tahawy-v1-50-20-20-10");
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_lines");
