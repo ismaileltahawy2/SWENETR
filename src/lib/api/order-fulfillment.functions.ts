@@ -593,10 +593,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               commissionMinor: order.commission_total_minor!,
               evidence: commissionEvidence,
             });
-            tahawyPlan = planCommissionTahawyEntitlements({
-              grossMinor: order.commission_basis_minor,
-              evidence: commissionEvidence,
-            });
+            if (order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION) {
+              tahawyPlan = planCommissionTahawyEntitlements({
+                grossMinor: order.commission_basis_minor,
+                evidence: commissionEvidence,
+              });
+            }
             if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
               throw new Error("order destination-policy snapshot does not match the planner");
             }
