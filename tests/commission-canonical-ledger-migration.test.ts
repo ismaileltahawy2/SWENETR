@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
 const referralProjectionMigration = readFileSync(new URL("../migrations/0287_referral_v4_lines_are_canonical_destination_projections.sql", import.meta.url), "utf8");
+const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_ledger_source_hash_capture.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
@@ -52,4 +53,13 @@ test("deprecated combined staging helper fails closed instead of emitting invali
   expect(engine).toContain("export function buildCommissionPendingStageStatements(_input: CommissionPendingStageInput): never");
   expect(engine).toContain("unsafe combined commission staging is disabled");
   expect(engine).not.toContain("return [\n    buildCommissionPendingVaultAnchorStatement");
+});
+
+test("new canonical journal rows retain the immutable source-vault payload digest", () => {
+  expect(sourceHashMigration).toContain("DROP TRIGGER trg_commission_ledger_capture_vault");
+  expect(sourceHashMigration).toContain("DROP TRIGGER trg_commission_ledger_capture_destination");
+  expect(sourceHashMigration).toContain("source_sha256,idempotency_key,created_at");
+  expect(sourceHashMigration).toContain("NEW.payload_sha256");
+  expect(sourceHashMigration).toContain("SELECT v.payload_sha256 FROM commission_pending_vault v WHERE v.id=NEW.vault_id");
+  expect(sourceHashMigration).toContain("Historical rows remain unchanged; no digest is guessed");
 });
