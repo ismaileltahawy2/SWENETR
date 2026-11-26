@@ -58,6 +58,10 @@ test("V5 cash and TAHAWY entitlements are snapshotted and committed in the same 
   expect(fulfillment).toContain("commissionTahawy:tahawyPlan?.commissionTahawy ?? null");
   expect(fulfillment).toContain("tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null");
   expect(fulfillment).toContain("buildCommissionPendingTahawyStatements({");
+  expect(fulfillment).toContain("const [guard,routeEvidence,destinationCommit,tahawyCommit]");
+  expect(fulfillment).toContain("tahawyCommitValid");
+  expect(fulfillment).toContain("commit.line_count===commit.actual_ledger_count");
+
   expect(fulfillment).toContain("لقطة العمولة المشتركة الجديدة تتطلب إصدار توزيع V2");
   expect(engine).toContain("export function buildCommissionPendingTahawyStatements(");
   expect(engine).toContain("pending commission vault and TAHAWY entitlement plan snapshots do not reconcile");
