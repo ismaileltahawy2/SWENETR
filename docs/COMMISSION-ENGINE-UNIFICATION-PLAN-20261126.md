@@ -1,7 +1,7 @@
 # Unified Commission Engine — Implementation Plan
 **Date:** 2026-11-26  
 **Parent design:** docs/COMMISSION-ENGINE-UNIFICATION-DESIGN-20261126.md  
-**Execution rule:** keep automated tests paused until owner lifts the pause; author tests now, do not claim they pass.
+**Execution rule (superseding the initial pause):** owner authorized commits and resumption of automated verification on 2026-11-26. Run CI after each coherent implementation stage; report only exact-head evidence. No merge, deployment, live D1 migration or money movement is authorized.
 
 ## Task 1 — Freeze canonical policy and inventory
 - Record this design as the single current commission policy/engine baseline.
@@ -73,9 +73,21 @@
 - 2026-11-26: inventory expanded to 178 directly relevant and adjacent paths: 19 docs, 49 source/API modules, 43 migrations, 63 tests and 4 scripts. Full exact-path list is in docs/COMMISSION-ENGINE-FULL-INVENTORY-20261126.md.
 - 2026-11-26: reviewed the import/export surfaces of the 49 source/API modules and enumerated the schema objects in migrations 0278–0285. This is dependency mapping, not a claim that all historical migrations have been runtime-tested.
 - 2026-11-26: consolidated order placement and fulfillment engine imports; routed the V4 pending referral plan builder through the canonical engine and updated the related source-contract tests.
-- 2026-11-26: latest observed PR #169 head is 2f7d6915cd337f1eeb748a180f2616c3cee39f5e. GitHub reports CircleCI verify pending for this exact head. Earlier exact-head failure on 94ff6ff... remains unexplained; no current test result is claimed.
+- 2026-11-26: the earlier 2f7d691... and 94ff6ff... status notes are historical and superseded by the current-head addendum below.
 - 2026-11-26: migration 0285 explicitly omits TAHAWY pending persistence because the immutable commission vault lacks TAHAWY source-pool snapshot fields. Commission refund, wallet withdrawal and conversion endpoints are also absent from the current source inventory. These are open integration gaps, not completed engine capabilities.
 - 2026-11-26: legacy V3 settlement and historical replay code remain in place; the live exactly-once promotion writer, posted successor ledgers, complete Budget Surplus cash postings and wallet/refund/conversion orchestration are not yet unified. Do not call the migration complete.
-- Tests: not run (existing owner pause).
+- Tests: the initial owner pause was lifted; see the exact-head CI evidence below.
 - Migrations: not applied.
 - Production writes/deployment/payout: not performed.
+
+## Current implementation and verification addendum — 2026-11-26
+
+- Owner authorization resumed commits and automated CI on 2026-11-26. The branch now runs `.circleci/config.yml` verification rather than retaining the prior branch-specific skips.
+- Migration 0286 adds `commission_ledger_entries` as the canonical append-only journal for pending-vault holds, buyer/seller payer-share memo entries and V2 destination entitlement entries. These are non-cash memo/entitlement rows; no collection or payout is implied.
+- The owner Budget Surplus API exposes canonical journal entries and grouped counts, separating `currency_minor` from `tahawy_units`. The developer page shows the canonical journal as authoritative and the pending V2/V4 table as a compatibility projection, with an explicit no-double-counting warning.
+- The V5 fulfillment coordinator uses the split sequence: pending-vault anchor → order fulfillment transition → destination/surplus rows. The legacy combined builder remains exported as deprecated compatibility surface because removing it caused the branch verification to fail; no active V5 fulfillment call site uses it.
+- Updated source-contract tests now match the canonical snapshot API, engine import surface and split fulfillment order.
+- Exact head `d196ecc035ada3d1d12d913f935899d35ac32247` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/c9d02f0c-1922-42e4-927d-f89b75d8b353/job/42835a9a-cdc9-4df2-a6e6-89bb07c04bac.
+- Documentation updates are now committed after that passing head; the latest documentation-inclusive head is `840e1213b375db183eb2acbfcee3042f306423e2` and its CI status must be checked separately before claiming it passed.
+- Still open: exactly-once promotion after verified receipt; posted successor-ledger and settlement/payout integration; full legacy allocation projection; TAHAWY source-pool integration; refund/wallet integration; unresolved policy conflicts 9/10, 26/27 and 46/47, plus unanswered question 70; populated D1, concurrency, replay, interruption and rollback acceptance.
+- No live D1 migration, merge, deployment, collection, payout, reserve release or settlement was performed.
