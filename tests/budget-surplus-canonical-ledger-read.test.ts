@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+const dashboard = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
 
 test("owner Budget Surplus reconciliation exposes the canonical commission journal as its authoritative read model", () => {
   expect(source).toContain("FROM commission_ledger_entries WHERE account_code='budget_surplus'");
@@ -26,4 +27,12 @@ test("owner dashboard renders the canonical surplus journal and labels old pendi
   expect(dashboard).toContain("عرض توافقـي لاستحقاقات فائض العمولة المعلّقة");
   expect(dashboard).toContain("لا تجمع القيمتين ولا تعدّهما استحقاقين منفصلين");
   expect(dashboard).toContain('entry.unit_domain === "currency_minor"');
+});
+
+test("owner Budget Surplus view shows TAHAWY source amount and currency snapshot without converting it", () => {
+  expect(dashboard).toContain("entry.source_amount_minor");
+  expect(dashboard).toContain("entry.source_currency");
+  expect(dashboard).toContain("entry.source_currency_minor_unit_precision");
+  expect(dashboard).toContain("entry.source_currency_definition_version_id");
+  expect(dashboard).toContain("TAHAWY");
 });
