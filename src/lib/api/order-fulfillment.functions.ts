@@ -296,8 +296,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
               (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_total_minor,
               (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count,
-              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor
-,(SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions h WHERE h.vault_id=p.vault_id) AS actual_eligibility_count
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions h WHERE h.vault_id=p.vault_id) AS actual_eligibility_count
               FROM commission_pending_referral_v4_plans p
               JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
               WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
