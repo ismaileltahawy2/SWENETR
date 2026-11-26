@@ -1013,6 +1013,40 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
+          <h2>دفتر العمولة المركزي — أحدث 200 قيد من المصدر الوحيد للحقيقة</h2>
+          <p>هذا سجل قراءة فقط. تُعرض وحدات العملة الصغرى وTAHAWY منفصلة، مع أصل العملة للطحاوي. لا يجري هذا العرض تحويل عملة أو تحصيلًا أو صرفًا أو تسوية.</p>
+          {commissionLedgerAuditLoading ? <p>جارٍ تحميل دفتر العمولة المركزي…</p> : commissionLedgerAudit?.ok !== true ? (
+            <p>{commissionLedgerAudit?.message ?? "تعذر تحميل دفتر العمولة المركزي."}</p>
+          ) : commissionLedgerAudit.entries.length === 0 ? (
+            <p>لا توجد قيود في دفتر العمولة المركزي حتى الآن.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>التاريخ</th><th>الحساب والمكوّن</th><th>المبلغ ووحدته</th><th>الحالة والاتجاه</th><th>المستفيد / الطلب</th><th>المصدر</th></tr></thead>
+                <tbody>
+                  {commissionLedgerAudit.entries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td>
+                      <td>{entry.account_code} · {entry.component} · {entry.entry_kind}</td>
+                      <td>
+                        {entry.unit_domain === "currency_minor" ? (
+                          <code>{entry.amount_minor ?? "0"} {entry.currency ?? ""} (وحدة صغرى)</code>
+                        ) : (
+                          <>
+                            <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
+                            <small>الأصل: {entry.source_amount_minor ?? "—"} {entry.source_currency ?? "—"} · الدقة {entry.source_currency_minor_unit_precision ?? "—"}</small>
+                          </>
+                        )}
+                      </td>
+                      <td>{entry.disposition} · {entry.direction}</td>
+                      <td><code>{entry.recipient_id ?? "—"}</code><small>{entry.order_id ?? "—"}</small></td>
+                      <td><code>{entry.source_table}:{entry.source_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           <h2>سجل القيود النقدية التفصيلي — أحدث 500 قيد</h2>
           {result.entries.length === 0 ? <p>لا توجد قيود ضمن آخر 500 سجل.</p> : (
             <div className="sw-table-wrap">
