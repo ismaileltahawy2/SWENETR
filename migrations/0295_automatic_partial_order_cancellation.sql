@@ -5,6 +5,7 @@
 CREATE TABLE order_quantity_adjustments (
   id TEXT PRIMARY KEY,
   order_id TEXT NOT NULL REFERENCES orders(id),
+  sequence_number INTEGER NOT NULL CHECK(typeof(sequence_number)='integer' AND sequence_number>=1),
   product_id TEXT NOT NULL REFERENCES products(id),
   merchant_id TEXT NOT NULL REFERENCES users(id),
   customer_user_id TEXT REFERENCES users(id),
@@ -34,6 +35,7 @@ CREATE TABLE order_quantity_adjustments (
   original_snapshot_sha256 TEXT NOT NULL CHECK(length(original_snapshot_sha256)=64 AND original_snapshot_sha256 NOT GLOB '*[^0-9a-f]*'),
   adjustment_snapshot_sha256 TEXT NOT NULL CHECK(length(adjustment_snapshot_sha256)=64 AND adjustment_snapshot_sha256 NOT GLOB '*[^0-9a-f]*'),
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
+  UNIQUE(order_id,sequence_number),
   CHECK(requested_quantity=accepted_quantity),
   CHECK(original_buyer_commission_minor+original_seller_commission_minor=original_commission_minor),
   CHECK(remaining_buyer_commission_minor+remaining_seller_commission_minor=remaining_commission_minor),
@@ -61,6 +63,7 @@ WHEN NOT EXISTS (
     AND o.customer_user_id IS NEW.customer_user_id
     AND o.status IN ('pending','accepted')
     AND o.commission_snapshot_required=1
+    AND NEW.sequence_number=COALESCE((SELECT MAX(a.sequence_number)+1 FROM order_quantity_adjustments a WHERE a.order_id=o.id),1)
     AND NEW.original_quantity=o.quantity
     AND NEW.original_gross_minor=o.commission_basis_minor
     AND NEW.original_commission_minor=o.commission_total_minor
