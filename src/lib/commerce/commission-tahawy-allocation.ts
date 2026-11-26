@@ -157,15 +157,17 @@ export function planCommissionTahawyEntitlements(input: {
   assertRecipients(evidence.verticalMerchant.state,evidence.verticalMerchant.recipients,"vertical merchant",true,excluded);
   assertRecipients(evidence.verticalCustomer.state,evidence.verticalCustomer.recipients,"vertical customer",true,excluded);
   assertRecipients(evidence.horizontalMerchant.state,evidence.horizontalMerchant.recipients,"horizontal merchant",false,excluded);
-  const associationIds = [...new Set(evidence.associationMerchantIds)].sort();
+  const associationIds = evidence.associationState === "verified_present"
+    ? [...new Set(evidence.associationMerchantIds)].sort()
+    : [];
   if (associationIds.some((id) => typeof id !== "string" || !id || id.trim() !== id || excluded.has(id))) {
-    throw new TypeError("association recipients must be unique verified merchant identities excluding the seller");
-  }
-  if (evidence.associationState !== "verified_present" && associationIds.length !== 0) {
-    throw new TypeError("association candidates require verified identity evidence");
+    throw new TypeError("association recipients must be unique verified merchant identities excluding order principals");
   }
   if (evidence.associationState === "verified_present" && associationIds.length === 0) {
     throw new TypeError("verified association presence requires eligible merchants");
+  }
+  if (evidence.associationState === "verified_absent" && evidence.associationMerchantIds.length > 0) {
+    throw new TypeError("verified absence cannot carry association candidates");
   }
 
   const components: TahawyCommissionComponents = splitCommissionTahawy(
