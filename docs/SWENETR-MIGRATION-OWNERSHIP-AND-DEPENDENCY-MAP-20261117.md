@@ -337,3 +337,19 @@ Migration 0285 evidence refinement: the line insert trigger validates reward ben
 The current pending-vault payload already contains the canonical `routeIntent.path_snapshot_json` plus its digest and the horizontal eligibility snapshot, digest, and per-hop decisions. The remaining horizontal dependency is a canonical envelope binding these facts to the deterministic `journey-fulfilled:<orderId>` event and a replay verifier that confirms exactly one matching event, route-vault evidence row, fulfilled session, intent, terminal hop, and path digest. No mutable-table reconstruction is required or permitted.
 
 The role ancestry evidence is sourced at `accepted_preflight`, whereas the current V3 evidence validator requires `fulfilled_order`. V4 must define a separate vault-bound preflight provenance contract and validate it without relabeling. Guest-customer absence remains unresolved; guest orders are excluded from V4 writer integration until a dedicated evidence rule exists. Migration 0285 remains source-only and unapplied; tests remain paused and unexecuted.
+
+
+## 2026-11-26 — Migration 0295 automatic partial-order cancellation
+
+`migrations/0295_automatic_partial_order_cancellation.sql` owns the append-only quantity-adjustment ledger and the effective-quantity compatibility boundary. It depends on the immutable order/payer snapshot (0277/0278), pending-vault fulfillment architecture (0279), destination and currency snapshots (0280/0282/0283), and the current canonical ledger guards (0286/0293).
+
+The API boundary is `src/lib/api/order-partial-cancellation.functions.ts`; customer and merchant read projections are `customer-orders.functions.ts` and `merchant-dashboard.functions.ts`; fulfillment derives the remaining line from ordered adjustment evidence in `order-fulfillment.functions.ts`. The existing merchant full-cancellation path restores only the effective remaining stock after any partial adjustments.
+
+Source-level integration audit on PR #169 head `c52557ad2c8bf6f941356a51c9cf7c48494ca308`:
+- Customer and merchant dashboards display remaining quantity and remaining gross/commission values while preserving original order snapshots as historical facts.
+- Pending-vault insert, vault transition, terminal fulfillment guard and fulfilled-order gate validate the effective remaining quantity; the original order snapshot remains immutable.
+- Commission allocation/reporting and legacy budget-surplus preview paths consume posted allocation facts or pre-snapshot legacy orders. Partial cancellation is blocked whenever an allocation or pending vault already exists, so those paths must not be rewritten to the adjusted quantity.
+- Full cancellation after partial cancellation restores only `original quantity - cumulative accepted adjustments`; no second stock restoration of already-cancelled units is intended.
+- Route state remains `order_pending` through partial cancellation; it is not cancelled or reset. The existing full-cancellation path remains the terminal route-cancellation operation.
+
+**Status:** migration and API/UI source are committed but migration 0295 is not applied to D1. Source-contract tests are authored but have not been run. This audit is static source review only: no SQLite/D1 execution, Bun tests, typecheck, build, CI, or runtime acceptance is claimed. Do not apply the migration, merge, deploy, or activate financial operations without separate authorization and verified upgrade evidence.
