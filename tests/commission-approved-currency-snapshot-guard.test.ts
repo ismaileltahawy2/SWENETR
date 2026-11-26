@@ -31,6 +31,12 @@ test("0289 removes the EGP-only commission restriction while retaining the share
         unit_price_minor INTEGER NOT NULL,
         quantity INTEGER NOT NULL
       );
+      CREATE TABLE commission_pending_vault (
+        id TEXT PRIMARY KEY,order_id TEXT NOT NULL,merchant_id TEXT NOT NULL,currency TEXT NOT NULL,
+        gross_minor INTEGER NOT NULL,commission_total_minor INTEGER NOT NULL,
+        buyer_commission_minor INTEGER NOT NULL,seller_commission_minor INTEGER NOT NULL,
+        buyer_payable_total_minor INTEGER NOT NULL,seller_net_minor INTEGER NOT NULL,state TEXT NOT NULL
+      );
       CREATE TABLE commission_allocations (
         id TEXT PRIMARY KEY,
         order_id TEXT NOT NULL,
