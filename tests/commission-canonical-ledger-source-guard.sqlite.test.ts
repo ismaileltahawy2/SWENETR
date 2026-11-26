@@ -70,15 +70,21 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertVaultHold(250, "commission-ledger:hold:vault-1", true)).toThrow();
     insertVaultHold(250);
 
-    const insertPayer = (side: "buyer" | "seller", amount: number, key = `commission-ledger:${side}-payer:vault-1`) => {
+    const insertPayer = (
+      side: "buyer" | "seller",
+      amount: number,
+      key = `commission-ledger:${side}-payer:vault-1`,
+      includeTahawySource = false,
+    ) => {
       const buyer = side === "buyer";
       db.query(`
         INSERT INTO commission_ledger_entries (
           id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
           unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
           amount_minor,direction,commission_policy_version,destination_policy_version,
-          source_sha256,idempotency_key,created_at
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          source_sha256,idempotency_key,created_at,source_currency,
+          source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).run(
         `commission-${side}-payer:vault-1`, "commission_pending_vault",
         `vault-1:${side}`, "order-1", "entitlement",
@@ -86,12 +92,16 @@ test("canonical journal guard accepts exact vault and destination projections on
         buyer ? "buyer_payer" : "seller_payer", "policy_review", "currency_minor",
         "EGP", 2, "egp-v1", amount, "memo", "commission-policy-v5", "destination-v2",
         "a".repeat(64), key, "2026-11-26T12:00:00.000Z",
+        includeTahawySource ? "USD" : null, includeTahawySource ? 2 : null,
+        includeTahawySource ? "usd-v1" : null, includeTahawySource ? "10000" : null,
       );
     };
 
     expect(() => insertPayer("buyer", 124)).toThrow();
     expect(() => insertPayer("buyer", 125, "forged-buyer-payer-key")).toThrow();
     expect(() => insertPayer("seller", 126)).toThrow();
+    expect(() => insertPayer("buyer", 125, "commission-ledger:buyer-payer:vault-1", true)).toThrow();
+    expect(() => insertPayer("seller", 125, "commission-ledger:seller-payer:vault-1", true)).toThrow();
     insertPayer("buyer", 125);
     insertPayer("seller", 125);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 3 });
