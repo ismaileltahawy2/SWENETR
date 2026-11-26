@@ -11,7 +11,16 @@ ALTER TABLE orders ADD COLUMN seller_net_tahawy TEXT;
 
 CREATE TRIGGER trg_orders_tahawy_payer_snapshot_insert_guard
 BEFORE INSERT ON orders
-WHEN NEW.commission_payer_tahawy_rule_version IS NOT NULL
+WHEN (
+   NEW.commission_payer_tahawy_rule_version IS NOT NULL
+   OR NEW.commission_gross_tahawy IS NOT NULL
+   OR NEW.commission_total_tahawy IS NOT NULL
+   OR NEW.buyer_commission_tahawy IS NOT NULL
+   OR NEW.seller_commission_tahawy IS NOT NULL
+   OR NEW.budget_surplus_remainder_tahawy IS NOT NULL
+   OR NEW.buyer_payable_total_tahawy IS NOT NULL
+   OR NEW.seller_net_tahawy IS NOT NULL
+ )
  AND (
    NEW.commission_snapshot_required IS NOT 1
    OR NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-split-v2-tahawy-equal'
