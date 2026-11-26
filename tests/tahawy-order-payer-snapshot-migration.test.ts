@@ -104,13 +104,13 @@ test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", ()
       commission_total_tahawy: "250000000001",
       budget_surplus_remainder_tahawy: "0",
     })).toThrow(/TAHAWY payer snapshot/);
-    expect(() => insert("missing-surplus-unit", {
+    expect(() => insert("odd-total-inconsistent-with-gross", {
       ...VALID_TAHAWY_SNAPSHOT,
       commission_total_tahawy: "250000000001",
       budget_surplus_remainder_tahawy: "1",
       buyer_commission_tahawy: "125000000000",
       seller_commission_tahawy: "125000000000",
-    })).not.toThrow();
+    })).toThrow(/TAHAWY payer snapshot/);
   } finally {
     db.close();
   }
