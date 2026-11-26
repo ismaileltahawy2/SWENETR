@@ -109,8 +109,27 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (heldVault) {
           let payloadValid=false;
           try {
-            const parsed=JSON.parse(heldVault.payload_json) as {schemaVersion?:number;snapshot?:Record<string,unknown>};
-            payloadValid=parsed.schemaVersion===1 && !!parsed.snapshot
+            const parsed=JSON.parse(heldVault.payload_json) as {
+              schemaVersion?:number;snapshot?:Record<string,unknown>;
+              tahawyPolicy?:{plan?:{commissionTahawy?:string;projectTahawy?:string;associationTahawy?:string;
+                referralTreeTahawy?:string;transactionReferralTahawy?:string;totalAccountedTahawy?:string;
+                rateRuleVersion?:string;splitRuleVersion?:string;treeWeightingRuleVersion?:string;lines?:unknown[]};
+                planSha256?:string;evidenceSha256?:string;status?:string};
+            };
+            const components=parsed.snapshot?.tahawyComponents as Record<string,unknown>|undefined;
+            const tahawySnapshotValid=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2
+              ? parsed.snapshot?.commissionTahawy===heldVault.commission_tahawy
+                && parsed.snapshot?.tahawyRateRuleVersion===heldVault.tahawy_rate_rule_version
+                && parsed.snapshot?.tahawySplitRuleVersion===heldVault.tahawy_split_rule_version
+                && parsed.snapshot?.tahawyTreeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
+                && components?.project===heldVault.project_share_tahawy
+                && components?.association===heldVault.association_share_tahawy
+                && components?.referralTree===heldVault.referral_tree_share_tahawy
+                && components?.transactionReferral===heldVault.transaction_referral_share_tahawy
+                && parsed.tahawyPolicy?.plan?.commissionTahawy===heldVault.commission_tahawy
+                && !!parsed.tahawyPolicy?.planSha256 && !!parsed.tahawyPolicy?.evidenceSha256
+              : heldVault.commission_tahawy===null && parsed.tahawyPolicy?.status==="not_snapshotted";
+            payloadValid=parsed.schemaVersion===1 && !!parsed.snapshot && tahawySnapshotValid
               && await digestHex(heldVault.payload_json)===heldVault.payload_sha256
               && await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256
               && parsed.snapshot.orderId===order.id && parsed.snapshot.merchantId===user.id
