@@ -62,6 +62,7 @@ interface NoApprovalEffectRow {
   capability_status: string;
   capability_approval_class: string;
   policy_decision: string;
+  policy_decision_version: string;
   policy_created_at: number;
   policy_expires_at: number | null;
   approval_count: number;
@@ -124,7 +125,8 @@ export async function authorizeNoApprovalAgentEffect(
         g.status AS grant_status,g.not_before_epoch_seconds AS grant_not_before,
         g.expires_at_epoch_seconds AS grant_expires_at,
         c.status AS capability_status,c.approval_class AS capability_approval_class,
-        p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,
+        p.decision AS policy_decision,p.policy_version AS policy_decision_version,
+        p.created_at_epoch_seconds AS policy_created_at,
         p.expires_at_epoch_seconds AS policy_expires_at,
         (SELECT COUNT(*) FROM agent_approval_records approval
           WHERE approval.effect_sha256=e.effect_sha256) AS approval_count
@@ -161,7 +163,8 @@ export async function authorizeNoApprovalAgentEffect(
     row.grant_not_before <= now && row.grant_expires_at > now &&
     row.grant_expires_at >= row.expires_at_epoch_seconds &&
     row.capability_status === "active" && row.capability_approval_class === "none" &&
-    row.policy_decision === "allow" && row.policy_created_at <= now &&
+    row.policy_decision === "allow" && row.policy_decision_version === row.policy_version &&
+    row.policy_created_at <= now &&
     (row.policy_expires_at === null || row.policy_expires_at >= row.expires_at_epoch_seconds) &&
     row.expires_at_epoch_seconds > now;
 
@@ -205,7 +208,8 @@ export async function authorizeNoApprovalAgentEffect(
       row.grant_not_before > now || row.grant_expires_at <= now ||
       row.grant_expires_at < row.expires_at_epoch_seconds ||
       row.capability_status !== "active" || row.capability_approval_class !== "none" ||
-      row.policy_decision !== "allow" || row.policy_created_at > now ||
+      row.policy_decision !== "allow" || row.policy_decision_version !== row.policy_version ||
+      row.policy_created_at > now ||
       (row.policy_expires_at !== null && row.policy_expires_at < row.expires_at_epoch_seconds) ||
       row.expires_at_epoch_seconds <= now) {
     return { status: "not_authorized" };
