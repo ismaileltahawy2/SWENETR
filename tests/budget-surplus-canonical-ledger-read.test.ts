@@ -17,3 +17,13 @@ test("legacy and pending surplus projections remain separately available for rec
   expect(source).toContain("FROM commission_pending_budget_surplus_entries b");
   expect(source).toContain("pendingDestinationSurplus: pendingDestinationSurplus.results ?? []");
 });
+
+const dashboard = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
+
+test("owner dashboard labels the canonical ledger as authoritative and legacy surplus rows as compatibility projections", () => {
+  expect(dashboard).toContain("دفتر فائض العمولة الموحد — المصدر المحاسبي المعتمد");
+  expect(dashboard).toContain("result.canonicalBudgetSurplusEntries.map");
+  expect(dashboard).toContain("عرض توافقـي لاستحقاقات فائض العمولة المعلّقة");
+  expect(dashboard).toContain("لا تجمع القيمتين ولا تعدّهما استحقاقين منفصلين");
+  expect(dashboard).toContain('entry.unit_domain === "currency_minor"');
+});
