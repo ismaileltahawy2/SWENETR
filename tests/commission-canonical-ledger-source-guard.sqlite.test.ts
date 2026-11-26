@@ -68,7 +68,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     insertVaultHold(250);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 1 });
 
-    db.query(`INSERT INTO commission_pending_destination_lines VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    db.query(`INSERT INTO commission_pending_destination_lines VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run("line-1", "vault-1", "order-1", "destination-v2", "project", "project", "swenetr_project",
         "retained", "project_share", "EGP", 2, "egp-v1", 125, "2026-11-26T12:01:00.000Z");
 
