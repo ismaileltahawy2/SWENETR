@@ -11,6 +11,8 @@ import {
 } from "./commission-destination-allocation-v2";
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
 
+export { COMMISSION_DESTINATION_POLICY_V2 };
+
 export const UNIFIED_COMMISSION_ENGINE_VERSION =
   "swenetr-commission-engine-v1-2026-11-26" as const;
 
