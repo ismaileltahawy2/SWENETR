@@ -250,31 +250,38 @@ export type CommissionPendingStageInput = {
  * for the caller's existing atomic D1 batch; it never executes SQL or moves cash.
  * The vault anchor is emitted before its dependent destination and surplus rows.
  */
-export function buildCommissionPendingStageStatements(
+/** Build the single pending-vault anchor before the order fulfillment transition. */
+export function buildCommissionPendingVaultAnchorStatement(
+  input: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db"> & { db: PendingCommissionVaultDb },
+): unknown {
+  return buildPendingCommissionVaultInsert(input);
+}
+
+/** Build destination and surplus compatibility rows only after the order is fulfilled. */
+export function buildCommissionPendingDestinationStatements(
   input: CommissionPendingStageInput,
 ): unknown[] {
-  const { vault, destination, plan } = input;
-  if (vault.orderId !== destination.orderId
-    || vault.currency !== destination.currency
-    || vault.currencyMinorUnitPrecision !== destination.currencyMinorUnitPrecision
-    || vault.currencyDefinitionVersionId !== destination.currencyDefinitionVersionId
-    || vault.commissionTotalMinor !== plan.commissionMinor
-    || vault.commissionDestinationPolicyVersion !== plan.policyVersion
-    || vault.destinationPlanSha256 !== destination.planSha256
-    || vault.destinationPlanStatus !== "snapshot_approved_pending"
+  const { destination, plan } = input;
+  if (input.vault.orderId !== destination.orderId
+    || input.vault.currency !== destination.currency
+    || input.vault.currencyMinorUnitPrecision !== destination.currencyMinorUnitPrecision
+    || input.vault.currencyDefinitionVersionId !== destination.currencyDefinitionVersionId
+    || input.vault.commissionTotalMinor !== plan.commissionMinor
+    || input.vault.commissionDestinationPolicyVersion !== plan.policyVersion
+    || input.vault.destinationPlanSha256 !== destination.planSha256
+    || input.vault.destinationPlanStatus !== "snapshot_approved_pending"
     || plan.totalAccountedMinor !== plan.commissionMinor) {
     throw new TypeError("pending commission vault and destination plan snapshots do not reconcile");
   }
-  const vaultStatement = buildPendingCommissionVaultInsert({
-    ...vault,
-    db: input.db,
-  });
-  const destinationStatements = buildPendingDestinationLedgerStatements({
-    ...destination,
-    db: input.db,
-    plan,
-  });
-  return [vaultStatement, ...destinationStatements];
+  return buildPendingDestinationLedgerStatements({ ...destination, db: input.db, plan });
+}
+
+/** Backward-compatible composition; new callers must place the order transition between these stages. */
+export function buildCommissionPendingStageStatements(input: CommissionPendingStageInput): unknown[] {
+  return [
+    buildCommissionPendingVaultAnchorStatement({ ...input.vault, db: input.db }),
+    ...buildCommissionPendingDestinationStatements(input),
+  ];
 }
 
 
