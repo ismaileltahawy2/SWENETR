@@ -108,9 +108,10 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
 
     db.query(`INSERT INTO commission_pending_vault(
       id,order_id,commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,
       destination_policy_version,payload_json,payload_sha256,state,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
       association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
-    ) VALUES (?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
       vaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
       "commission-rate-v2-250bp",250,"EGP",2,"egp-version-1",8000,
       "commission-destination-v2-project50-association10-horizontal20-vertical20",
