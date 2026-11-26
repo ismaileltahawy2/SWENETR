@@ -3,7 +3,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { digestHex } from "../server/request-security.server";
-import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
@@ -497,8 +496,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      const commissionGateOpen=isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
-      const mustHoldCommission=!commissionGateOpen || order.commission_policy_version===SHARED_COMMISSION_POLICY_VERSION;
+      // All new commission writes go through the pending vault and canonical journal.
+      // Legacy allocation writers remain unreachable compatibility code for historical review only.
+      const mustHoldCommission = true;
       if(mustHoldCommission){
         const channelAvailability=await loadOrderReferralChannelAvailability(db,order,user.id,"order_pending");
         if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
