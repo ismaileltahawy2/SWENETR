@@ -133,3 +133,24 @@ test("rejects aggregate plans that differ from the immutable line snapshots", ()
     destinationPlans: [plan],
   })).toThrow("do not reconcile");
 });
+
+test("calculates each order line independently before aggregating commission totals", () => {
+  const first = snapshotCommissionOrderLine({
+    lineId: "line-small-a", merchantId: "merchant-1", listedUnitMinor: 20,
+    merchantDiscountUnitMinor: 0, quantity: 1, currency,
+  });
+  const second = snapshotCommissionOrderLine({
+    lineId: "line-small-b", merchantId: "merchant-1", listedUnitMinor: 20,
+    merchantDiscountUnitMinor: 0, quantity: 1, currency,
+  });
+  const firstPlan = planCommissionEntitlements({ commissionMinor: first.commissionMinor, evidence: evidence() });
+  const secondPlan = planCommissionEntitlements({ commissionMinor: second.commissionMinor, evidence: evidence() });
+  const totals = assertCommissionEntitlementConservation({
+    lineSnapshots: [first, second],
+    destinationPlans: [firstPlan, secondPlan],
+  });
+  expect(first.commissionMinor).toBe(1);
+  expect(second.commissionMinor).toBe(1);
+  expect(totals.commissionMinor).toBe(2);
+  expect(totals.destinationMinor).toBe(2);
+});
