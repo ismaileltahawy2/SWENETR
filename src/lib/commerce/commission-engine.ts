@@ -281,12 +281,13 @@ export function buildCommissionPendingDestinationStatements(
  * referral pools to the already-approved destination plan before delegating
  * the deterministic evidence-bound persistence planner.
  */
-/** @deprecated Use the separate anchor and destination builders with the fulfillment transition between them. */
-export function buildCommissionPendingStageStatements(input: CommissionPendingStageInput): unknown[] {
-  return [
-    buildCommissionPendingVaultAnchorStatement({ ...input.vault, db: input.db }),
-    ...buildCommissionPendingDestinationStatements(input),
-  ];
+/**
+ * @deprecated Unsafe for fulfillment because the order-state transition must
+ * occur between the anchor and destination statements. Kept as a fail-closed
+ * compatibility export so stale callers cannot silently violate migration guards.
+ */
+export function buildCommissionPendingStageStatements(_input: CommissionPendingStageInput): never {
+  throw new Error("unsafe combined commission staging is disabled; append vault anchor, fulfillment transition, then destination statements to one atomic batch");
 }
 
 export async function buildCommissionReferralV4PendingPlan(
