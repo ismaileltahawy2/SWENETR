@@ -294,6 +294,9 @@ export function assertCommissionEntitlementConservation(input: {
   lineSnapshots: readonly CommissionOrderLineSnapshot[];
   destinationPlans: readonly CommissionDestinationPlan[];
 }): { grossMinor: number; commissionMinor: number; destinationMinor: number } {
+  if (input.lineSnapshots.length !== input.destinationPlans.length) {
+    throw new Error("each immutable commission line must have exactly one destination plan");
+  }
   let grossMinor = 0n;
   let commissionMinor = 0n;
   let destinationMinor = 0n;
@@ -308,7 +311,12 @@ export function assertCommissionEntitlementConservation(input: {
     grossMinor += BigInt(line.grossSaleMinor);
     commissionMinor += BigInt(line.commissionMinor);
   }
-  for (const plan of input.destinationPlans) {
+  for (let index = 0; index < input.destinationPlans.length; index += 1) {
+    const plan = input.destinationPlans[index];
+    const sourceLine = input.lineSnapshots[index];
+    if (plan.commissionMinor !== sourceLine.commissionMinor) {
+      throw new Error("destination plan commission does not match its immutable source line");
+    }
     if (plan.policyVersion !== COMMISSION_DESTINATION_POLICY_V2
       || plan.totalAccountedMinor !== plan.commissionMinor
       || plan.lines.reduce((sum, line) => sum + line.amountMinor, 0) !== plan.commissionMinor) {
