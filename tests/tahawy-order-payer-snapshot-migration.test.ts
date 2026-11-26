@@ -72,6 +72,9 @@ test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", ()
       ...VALID_TAHAWY_SNAPSHOT,
       seller_net_tahawy: null,
     })).toThrow(/TAHAWY payer snapshot/);
+    expect(() => db.query(
+      "INSERT INTO orders (id,commission_snapshot_required,commission_total_tahawy) VALUES ('orphan-field',1,'10')",
+    ).run()).toThrow(/TAHAWY payer snapshot/);
     expect(() => insert("leading-zero", {
       ...VALID_TAHAWY_SNAPSHOT,
       buyer_commission_tahawy: "0125",
