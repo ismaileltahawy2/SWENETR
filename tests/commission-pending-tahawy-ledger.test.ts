@@ -18,6 +18,8 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       CREATE TABLE commission_pending_vault (
         id TEXT PRIMARY KEY, order_id TEXT NOT NULL, commission_policy_version TEXT NOT NULL,
         commission_rate_rule_version TEXT NOT NULL, commission_rate_basis_points INTEGER NOT NULL,
+        currency TEXT NOT NULL,currency_minor_unit_precision INTEGER NOT NULL,
+        currency_definition_version_id TEXT NOT NULL,gross_minor INTEGER NOT NULL,
         destination_policy_version TEXT, payload_json TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
         state TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT(datetime('now'))
       );
@@ -27,6 +29,8 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
         component TEXT NOT NULL, recipient_id TEXT, disposition TEXT NOT NULL, reason TEXT,
         unit_domain TEXT NOT NULL, currency TEXT, currency_minor_unit_precision INTEGER,
         currency_definition_version_id TEXT, amount_minor INTEGER, amount_tahawy TEXT,
+        source_currency TEXT,source_currency_minor_unit_precision INTEGER,
+        source_currency_definition_version_id TEXT,source_amount_minor TEXT,
         direction TEXT NOT NULL, commission_policy_version TEXT, destination_policy_version TEXT,
         source_sha256 TEXT, idempotency_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL,
         UNIQUE(source_table,source_id)
@@ -81,11 +85,12 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(unlinkedOrderId,plan.treeWeightingRuleVersion);
     db.query(`INSERT INTO commission_pending_vault(
       id,order_id,commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,
       destination_policy_version,payload_json,payload_sha256,state,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
       association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
-    ) VALUES (?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
       unlinkedVaultId,unlinkedOrderId,"commission-policy-v5-ordinary-250bp-shared-payers",
-      "commission-rate-v2-250bp",250,
+      "commission-rate-v2-250bp",250,"EGP",2,"egp-version-1",8000,
       "commission-destination-v2-project50-association10-horizontal20-vertical20",
       payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
       plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
@@ -107,7 +112,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
     ) VALUES (?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
       vaultId,orderId,"commission-policy-v5-ordinary-250bp-shared-payers",
-      "commission-rate-v2-250bp",250,
+      "commission-rate-v2-250bp",250,"EGP",2,"egp-version-1",8000,
       "commission-destination-v2-project50-association10-horizontal20-vertical20",
       payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
       plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
@@ -138,10 +143,13 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     );
     db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-after-commit',?,'commission_vault_held')").run(orderId);
 
-    const entries = db.query(`SELECT account_code,component,disposition,unit_domain,currency,amount_minor,amount_tahawy
+    const entries = db.query(`SELECT account_code,component,disposition,unit_domain,currency,amount_minor,amount_tahawy,
+      source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
       FROM commission_ledger_entries WHERE order_id=? ORDER BY id`).all(orderId) as Array<Record<string,unknown>>;
     expect(entries).toHaveLength(5);
-    expect(entries.every((entry)=>entry.unit_domain==="tahawy_units" && entry.currency===null && entry.amount_minor===null)).toBe(true);
+    expect(entries.every((entry)=>entry.unit_domain==="tahawy_units" && entry.currency===null && entry.amount_minor===null
+      && entry.source_currency==="EGP" && entry.source_currency_minor_unit_precision===2
+      && entry.source_currency_definition_version_id==="egp-version-1" && entry.source_amount_minor==="8000")).toBe(true);
     expect(entries.reduce((sum,entry)=>sum+BigInt(String(entry.amount_tahawy)),0n)).toBe(40_000_000_000n);
     expect(() => db.query("UPDATE commission_pending_tahawy_lines SET amount_tahawy='1' WHERE vault_id=?").run(vaultId))
       .toThrow(/immutable/);
