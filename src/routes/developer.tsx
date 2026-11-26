@@ -928,8 +928,59 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
-          <h2>استحقاقات فائض العمولة المعلّقة — مستقلة عن النقد المحصّل</h2>
-          <p>هذه قيود تصنيف معلّقة مرتبطة بخطط العمولة الجديدة. ليست أموالًا محصّلة أو قابلة للصرف، ولا تُضاف إلى دفتر النقد المنشور. تُعرض هنا للمالك فقط للمراجعة والتتبع.</p>
+          <h2>دفتر فائض العمولة الموحد — المصدر المحاسبي المعتمد</h2>
+          <p>
+            هذا العرض يقرأ من دفتر العمولة المركزي غير القابل للتعديل. لا تُجمع وحدات
+            العملة الصغرى مع وحدات TAHAWY، وقيد memo لا يعني تحصيلًا أو صرفًا.
+          </p>
+          {result.canonicalBudgetSurplusEntries.length === 0 ? (
+            <p>لا توجد قيود فائض في دفتر العمولة المركزي.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>التاريخ</th>
+                    <th>المكوّن</th>
+                    <th>المبلغ ووحدة القياس</th>
+                    <th>الحالة والاتجاه</th>
+                    <th>الطلب</th>
+                    <th>المصدر</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.canonicalBudgetSurplusEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td>
+                      <td>{entry.component}</td>
+                      <td>
+                        {entry.unit_domain === "currency_minor" ? (
+                          <>
+                            <code>
+                              {entry.amount_minor ?? "0"} {entry.currency ?? ""} (وحدة صغرى)
+                            </code>
+                            <small>
+                              الدقة: {entry.currency_minor_unit_precision} · إصدار التعريف: {entry.currency_definition_version_id}
+                            </small>
+                          </>
+                        ) : (
+                          <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
+                        )}
+                      </td>
+                      <td>{entry.disposition} · {entry.direction}</td>
+                      <td><code>{entry.order_id ?? "—"}</code></td>
+                      <td><code>{entry.source_table}:{entry.source_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h2>عرض توافقـي لاستحقاقات فائض العمولة المعلّقة — لا يمثل دفترًا مستقلًا</h2>
+          <p>
+            الجدول التالي نسخة توافقية قديمة من قيود الوجهة. المرجع المحاسبي هو دفتر
+            العمولة الموحد أعلاه؛ لا تجمع القيمتين ولا تعدّهما استحقاقين منفصلين.
+          </p>
           {result.pendingDestinationSurplus.length === 0 ? <p>لا توجد استحقاقات فائض معلّقة مسجلة.</p> : (
             <div className="sw-table-wrap">
               <table>
