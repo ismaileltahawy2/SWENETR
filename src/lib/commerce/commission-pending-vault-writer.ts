@@ -1,3 +1,4 @@
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
 import {
   calculateCommissionTahawy,
   splitCommissionTahawy,
@@ -29,7 +30,7 @@ export function buildPendingCommissionVaultInsert(input: {
   if (!Number.isSafeInteger(input.grossMinor) || input.grossMinor <= 0
     || input.tahawyRateRuleVersion !== TAHAWY_COMMISSION_RATE_RULE_VERSION
     || input.tahawySplitRuleVersion !== TAHAWY_COMMISSION_RULE_VERSION
-    || !["registration-tree-v1","registration-tree-v2"].includes(input.tahawyTreeWeightingRuleVersion ?? "")) {
+    || ![REGISTRATION_TREE_RULE_V1,REGISTRATION_TREE_RULE_V2].includes(input.tahawyTreeWeightingRuleVersion as typeof REGISTRATION_TREE_RULE_V1 | typeof REGISTRATION_TREE_RULE_V2)) {
     throw new TypeError("pending vault TAHAWY rule snapshot is incomplete");
   }
   const expected = splitCommissionTahawy(calculateCommissionTahawy(BigInt(input.grossMinor)));
