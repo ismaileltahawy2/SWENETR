@@ -15,7 +15,14 @@ test("new order placement enters the unified commission engine and does not call
 test("new v5 commission orders remain on the pending-vault path even if the legacy launch gate is open", () => {
   expect(fulfillment).toContain("const mustHoldCommission=!commissionGateOpen || order.commission_policy_version===SHARED_COMMISSION_POLICY_VERSION");
   expect(fulfillment).toContain("if(mustHoldCommission){");
-  expect(fulfillment).toContain("buildCommissionPendingStageStatements({");
+  expect(fulfillment).toContain("buildCommissionPendingVaultAnchorStatement({");
+  expect(fulfillment).toContain("buildCommissionPendingDestinationStatements({");
+  const anchor = fulfillment.indexOf("statements.push(buildCommissionPendingVaultAnchorStatement");
+  const transition = fulfillment.indexOf("statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id");
+  const destinations = fulfillment.indexOf("statements.push(...buildCommissionPendingDestinationStatements");
+  expect(anchor).toBeGreaterThan(-1);
+  expect(transition).toBeGreaterThan(anchor);
+  expect(destinations).toBeGreaterThan(transition);
   expect(fulfillment).toContain("buildVaultFulfillmentGuard({");
   expect(fulfillment).toContain("await db.batch(statements as never)");
 });
