@@ -25,6 +25,10 @@ CREATE TABLE order_quantity_adjustments (
   remaining_commission_minor INTEGER NOT NULL CHECK(typeof(remaining_commission_minor)='integer' AND remaining_commission_minor>=0),
   remaining_buyer_commission_minor INTEGER NOT NULL CHECK(typeof(remaining_buyer_commission_minor)='integer' AND remaining_buyer_commission_minor>=0),
   remaining_seller_commission_minor INTEGER NOT NULL CHECK(typeof(remaining_seller_commission_minor)='integer' AND remaining_seller_commission_minor>=0),
+  adjustment_cancelled_gross_minor INTEGER NOT NULL CHECK(typeof(adjustment_cancelled_gross_minor)='integer' AND adjustment_cancelled_gross_minor>=0),
+  adjustment_cancelled_commission_minor INTEGER NOT NULL CHECK(typeof(adjustment_cancelled_commission_minor)='integer' AND adjustment_cancelled_commission_minor>=0),
+  adjustment_cancelled_buyer_commission_minor INTEGER NOT NULL CHECK(typeof(adjustment_cancelled_buyer_commission_minor)='integer' AND adjustment_cancelled_buyer_commission_minor>=0),
+  adjustment_cancelled_seller_commission_minor INTEGER NOT NULL CHECK(typeof(adjustment_cancelled_seller_commission_minor)='integer' AND adjustment_cancelled_seller_commission_minor>=0),
   cancelled_gross_minor INTEGER NOT NULL CHECK(typeof(cancelled_gross_minor)='integer' AND cancelled_gross_minor>=0),
   cancelled_commission_minor INTEGER NOT NULL CHECK(typeof(cancelled_commission_minor)='integer' AND cancelled_commission_minor>=0),
   cancelled_buyer_commission_minor INTEGER NOT NULL CHECK(typeof(cancelled_buyer_commission_minor)='integer' AND cancelled_buyer_commission_minor>=0),
@@ -43,7 +47,8 @@ CREATE TABLE order_quantity_adjustments (
   CHECK(remaining_gross_minor+cancelled_gross_minor=original_gross_minor),
   CHECK(remaining_commission_minor+cancelled_commission_minor=original_commission_minor),
   CHECK(remaining_buyer_commission_minor+cancelled_buyer_commission_minor=original_buyer_commission_minor),
-  CHECK(remaining_seller_commission_minor+cancelled_seller_commission_minor=original_seller_commission_minor)
+  CHECK(remaining_seller_commission_minor+cancelled_seller_commission_minor=original_seller_commission_minor),
+  CHECK(adjustment_cancelled_buyer_commission_minor+adjustment_cancelled_seller_commission_minor=adjustment_cancelled_commission_minor)
 );
 
 CREATE INDEX idx_order_quantity_adjustments_order_created
@@ -80,6 +85,10 @@ WHEN NOT EXISTS (
     AND NEW.accepted_quantity<=o.quantity
       - COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)-1
     AND NEW.remaining_gross_minor=o.unit_price_minor*NEW.remaining_quantity
+    AND NEW.adjustment_cancelled_gross_minor=o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))-NEW.remaining_gross_minor
+    AND NEW.adjustment_cancelled_commission_minor=CAST((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000 AS INTEGER)-NEW.remaining_commission_minor
+    AND NEW.adjustment_cancelled_buyer_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN CAST((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000 AS INTEGER) ELSE CAST((CAST((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000 AS INTEGER)+1)/2 AS INTEGER) END-NEW.remaining_buyer_commission_minor
+    AND NEW.adjustment_cancelled_seller_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0 ELSE CAST(CAST((o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))*250+5000)/10000 AS INTEGER)/2 AS INTEGER) END-NEW.remaining_seller_commission_minor
     AND NEW.remaining_commission_minor=CAST((NEW.remaining_gross_minor*250+5000)/10000 AS INTEGER)
     AND NEW.remaining_buyer_commission_minor=CASE
       WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
