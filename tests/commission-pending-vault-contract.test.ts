@@ -27,7 +27,7 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   const branch = fulfillment.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  expect(branch).toContain("buildPendingCommissionVaultInsert");
+  expect(branch).toContain("buildCommissionPendingVaultAnchorStatement");
   expect(branch).toContain("buildOrderVaultFulfillmentTransition");
   expect(branch).toContain("buildVaultFulfillmentGuard");
   expect(branch).toContain("verticalAncestryEvidence");
@@ -38,11 +38,11 @@ test("closed-gate fulfillment stores a policy-review vault record in the same ba
   expect(branch).toContain("authoritativeComplete");
   expect(fulfillment).toContain("loadVerifiedReferralV3RoleAncestry");
   expect(branch).toContain("await db.batch(statements as never)");
-  expect(branch).toContain("buildCommissionDestinationPlanV2");
+  expect(branch).toContain("planCommissionEntitlements");
   expect(branch).toContain("destinationPolicy:destinationPlan ?");
   expect(branch).toContain("snapshot_approved_pending");
   expect(branch).toContain("destinationPlanSha256");
-  expect(branch).toContain("buildCommissionPendingStageStatements");
+  expect(branch).toContain("buildCommissionPendingDestinationStatements");
   expect(branch).not.toContain("buildCommissionAllocationInsertPlan");
   expect(branch).not.toContain("buildCommissionComponentAccrualStatements");
   expect(branch).not.toContain("commission_allocations");
