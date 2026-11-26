@@ -8,6 +8,7 @@ import { planCommissionTahawyEntitlements } from "../src/lib/commerce/commission
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
 const migration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
+const precisionGuardMigration = readFileSync(new URL("../migrations/0291_tahawy_source_precision_guard.sql", import.meta.url), "utf8");
 
 test("V5 TAHAWY entitlements are append-only, unit-separated, and required before commission vault hold", () => {
   const db = new Database(":memory:");
@@ -39,6 +40,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       CREATE TABLE order_events (id TEXT PRIMARY KEY,order_id TEXT NOT NULL,event_type TEXT NOT NULL);
     `);
     db.exec(migration);
+    db.exec(precisionGuardMigration);
 
     const vaultId = "tahawy-vault-1";
     const orderId = "tahawy-order-1";
@@ -146,6 +148,15 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
       FROM commission_ledger_entries WHERE order_id=? ORDER BY id`).all(orderId) as Array<Record<string,unknown>>;
     expect(entries).toHaveLength(5);
+    expect(() => db.query(`INSERT INTO commission_ledger_entries(
+      id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+      unit_domain,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+      source_currency_definition_version_id,source_amount_minor,direction,idempotency_key,created_at
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "invalid-tahawy-precision","commission_pending_vault","invalid:precision",orderId,
+      "entitlement","vertical_merchant","vertical","reward","tahawy_units","1",
+      "EGP",99,"egp-version-1","8000","memo","invalid-tahawy-precision-key","2026-11-26T00:00:00Z",
+    )).toThrow(/canonical source currency precision/);
     expect(entries.every((entry)=>entry.unit_domain==="tahawy_units" && entry.currency===null && entry.amount_minor===null
       && entry.source_currency==="EGP" && entry.source_currency_minor_unit_precision===2
       && entry.source_currency_definition_version_id==="egp-version-1" && entry.source_amount_minor==="8000")).toBe(true);
