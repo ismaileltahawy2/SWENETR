@@ -34,6 +34,9 @@ WHEN (
    OR length(NEW.commission_gross_tahawy)=0
    OR NEW.commission_gross_tahawy GLOB '*[^0-9]*'
    OR NEW.commission_gross_tahawy GLOB '0*'
+   -- EGP orders store gross in piastres (total_minor); one piastre is
+   -- exactly 100,000,000 TAHAWY. Compare as text to avoid INTEGER overflow.
+   OR NEW.commission_gross_tahawy IS NOT (CAST(NEW.total_minor AS TEXT) || '00000000')
    OR length(NEW.commission_total_tahawy)=0
    OR NEW.commission_total_tahawy GLOB '*[^0-9]*'
    OR NEW.commission_total_tahawy GLOB '0*'
