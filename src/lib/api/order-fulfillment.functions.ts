@@ -795,7 +795,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
           || !results[guardIndex]?.meta?.changes)
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
-        return {ok:true as const,message:"تم إتمام الطلب. حُفظ استحقاق العمولة وخطوط التوزيع، بما فيها فائض الميزانية المستحق غير الممول، في الدفاتر المعلقة ذريًا دون تحصيل نقدي أو صرف أو تسوية."};
+        return {ok:true as const,message:destinationPlan ? "تم إتمام الطلب. حُفظت لقطة العمولة النقدية وTAHAWY وخطوط الاستحقاق وفائض الميزانية في دفتر العمولة الموحد ذريًا؛ دون تحصيل نقدي أو صرف أو تسوية." : "تم إتمام الطلب مع حجز العمولة في دفتر المراجعة؛ لم تُنشأ توزيعات مستفيدين أو مدفوعات لغياب لقطة سياسة التوزيع المعتمدة."};
       }
       return {ok:false as const,message:"تم تعطيل مسار الترحيل المحاسبي القديم؛ يجب أن تمر كل استحقاقات العمولة عبر دفتر العمولة الموحد قبل أي تسوية."};
     }
