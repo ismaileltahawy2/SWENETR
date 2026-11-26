@@ -7,6 +7,8 @@ type CustomerOrderRow = {
   product_id: string;
   product_title: string;
   quantity: number;
+  cancelled_quantity: number;
+  remaining_quantity: number;
   unit_price_minor: number;
   total_minor: string;
   currency: string;
@@ -42,6 +44,8 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
       o.product_id,
       COALESCE(p.title, 'منتج غير متاح') AS product_title,
       o.quantity,
+      COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) AS cancelled_quantity,
+      o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) AS remaining_quantity,
       o.unit_price_minor,
       CAST(o.total_minor AS TEXT) AS total_minor,
       o.currency,
@@ -65,7 +69,7 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
 type CustomerOrderDetail = CustomerOrderRow;
 
 type CustomerOrderEvent = {
-  event_type: "created" | "accepted" | "fulfilled" | "cancelled";
+  event_type: "created" | "accepted" | "fulfilled" | "cancelled" | "partially_cancelled";
   created_at: string;
 };
 
@@ -93,6 +97,8 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         o.product_id,
         COALESCE(p.title, 'منتج غير متاح') AS product_title,
         o.quantity,
+        COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) AS cancelled_quantity,
+        o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) AS remaining_quantity,
         o.unit_price_minor,
         CAST(o.total_minor AS TEXT) AS total_minor,
         o.currency,
@@ -119,7 +125,7 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
       `SELECT event_type, created_at
       FROM order_events
       WHERE order_id = ?
-        AND event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')
+        AND event_type IN ('created', 'accepted', 'fulfilled', 'cancelled', 'partially_cancelled')
       ORDER BY created_at ASC, id ASC
       LIMIT 20`,
     ).bind(order.id).all<CustomerOrderEvent>();
@@ -131,6 +137,8 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         product_id: order.product_id,
         product_title: order.product_title,
         quantity: order.quantity,
+        cancelled_quantity: order.cancelled_quantity,
+        remaining_quantity: order.remaining_quantity,
         unit_price_minor: order.unit_price_minor,
         total_minor: order.total_minor,
         currency: order.currency,
