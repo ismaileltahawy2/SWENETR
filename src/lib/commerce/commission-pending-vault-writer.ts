@@ -5,9 +5,9 @@ export function buildPendingCommissionVaultInsert(input: {
  buyerPayableTotalMinor: number; sellerNetMinor: number; commissionPolicyVersion: string;
  commissionRateRuleVersion: string; commissionRateBasisPoints: number; commissionPayerRuleVersion: string;
  commissionPayer: string; commissionSplitRuleVersion: string;
- commissionTahawy: string; projectShareTahawy: string; referralTreeShareTahawy: string;
- transactionReferralShareTahawy: string; associationShareTahawy: string;
- tahawyRateRuleVersion: string; tahawySplitRuleVersion: string; tahawyTreeWeightingRuleVersion: string;
+ commissionTahawy: string | null; projectShareTahawy: string | null; referralTreeShareTahawy: string | null;
+ transactionReferralShareTahawy: string | null; associationShareTahawy: string | null;
+ tahawyRateRuleVersion: string | null; tahawySplitRuleVersion: string | null; tahawyTreeWeightingRuleVersion: string | null;
  commissionDestinationPolicyVersion: string | null; snapshotSha256: string;
  payloadJson: string; payloadSha256: string; destinationPlanSha256: string | null; destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending"; fulfillmentGuardEventId: string;
 }): unknown {
