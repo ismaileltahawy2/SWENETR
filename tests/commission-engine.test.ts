@@ -192,3 +192,24 @@ test("full pre-sale line cancellation releases all commission shares without mut
     .toBe(cancellation.cancelledCommissionMinor);
   expect(Object.isFrozen(cancellation)).toBe(true);
 });
+
+
+test("requires exactly one destination plan per source line and rejects cross-line commission substitution", () => {
+  const first = line(1);
+  const second = snapshotCommissionOrderLine({
+    lineId: "line-2", merchantId: "merchant-1", listedUnitMinor: 10_000,
+    merchantDiscountUnitMinor: 1_000, quantity: 2, currency,
+  });
+  const firstPlan = planCommissionEntitlements({ commissionMinor: first.commissionMinor, evidence: evidence() });
+  const secondPlan = planCommissionEntitlements({ commissionMinor: second.commissionMinor, evidence: evidence() });
+
+  expect(() => assertCommissionEntitlementConservation({
+    lineSnapshots: [first, second], destinationPlans: [firstPlan],
+  })).toThrow("each immutable commission line must have exactly one destination plan");
+  expect(() => assertCommissionEntitlementConservation({
+    lineSnapshots: [first, second], destinationPlans: [secondPlan, firstPlan],
+  })).toThrow("destination plan commission does not match its immutable source line");
+  expect(assertCommissionEntitlementConservation({
+    lineSnapshots: [first, second], destinationPlans: [firstPlan, secondPlan],
+  }).commissionMinor).toBe(first.commissionMinor + second.commissionMinor);
+});
