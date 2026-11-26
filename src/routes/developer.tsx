@@ -1032,11 +1032,14 @@ function DeveloperBudgetSurplusPage() {
                       <td>{entry.account_code} · {entry.component} · {entry.entry_kind}</td>
                       <td>
                         {entry.unit_domain === "currency_minor" ? (
-                          <code>{entry.amount_minor ?? "0"} {entry.currency ?? ""} (وحدة صغرى)</code>
+                          <>
+                            <code>{entry.amount_minor ?? "0"} {entry.currency ?? ""} (وحدة صغرى)</code>
+                            <small>الدقة: {entry.currency_minor_unit_precision ?? "—"} · إصدار التعريف: {entry.currency_definition_version_id ?? "—"}</small>
+                          </>
                         ) : (
                           <>
                             <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
-                            <small>الأصل: {entry.source_amount_minor ?? "—"} {entry.source_currency ?? "—"} · الدقة {entry.source_currency_minor_unit_precision ?? "—"}</small>
+                            <small>الأصل: {entry.source_amount_minor ?? "—"} {entry.source_currency ?? "—"} · الدقة {entry.source_currency_minor_unit_precision ?? "—"} · إصدار التعريف {entry.source_currency_definition_version_id ?? "—"}</small>
                           </>
                         )}
                       </td>
