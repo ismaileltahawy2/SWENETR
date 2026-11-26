@@ -1,13 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
-import { bindings } from "../bindings.server";
 import { digestHex } from "../server/request-security.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
-import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
-import { buildOrderFulfillmentAtomicStatementPlan } from "../commerce/order-fulfillment-atomic-statement-plan";
-import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
@@ -17,21 +13,17 @@ import { loadFulfilledOrderReplayAllocation } from "../commerce/fulfilled-order-
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
-import { buildCommissionAllocationInsertPlan } from "../commerce/commission-allocation-insert-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
 
-import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
+import type { RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
-import { prepareReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-preparer";
 
-import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
-import { prepareReferralV3FulfillmentAllocation } from "../commerce/referral-v3-fulfillment-allocation-preparer";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
