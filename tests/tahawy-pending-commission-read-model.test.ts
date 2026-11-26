@@ -23,3 +23,9 @@ test("pending TAHAWY balances retain source currency precision and definition wi
   expect(api).not.toContain("convertTahawyToLiveCurrency");
   expect(api).not.toContain("issueSwenetrUnitsFromPendingCommission");
 });
+
+test("pending V2 commission TAHAWY lines cannot enter the legacy aggregation claim endpoint", () => {
+  expect(api).toContain('sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"])');
+  expect(api).not.toContain('"commission_pending_tahawy_line"');
+  expect(api).not.toContain('"commission_ledger_entry"');
+});
