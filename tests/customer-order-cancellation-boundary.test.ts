@@ -99,10 +99,9 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(customerOrders).toContain("WHERE o.customer_user_id = ?");
     expect(customerOrders).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
     expect(customerOrders).not.toMatch(/UPDATE orders|INSERT INTO orders|DELETE FROM orders/i);
-    expect(customerOrders).not.toMatch(/UPDATE orders|INSERT INTO orders|DELETE FROM orders/i);
     expect(partialCancellation).toContain("const actor=await currentUser()");
     expect(partialCancellation).toContain("actor.role!==\"customer\" && actor.role!==\"merchant\"");
-    expect(partialCancellation).toContain("o.status!==\"pending\" && order.status!==\"accepted\"");
+    expect(partialCancellation).toContain("order.status!==\"pending\" && order.status!==\"accepted\"");
     expect(partialCancellation).toContain("await db.batch([");
     expect(partialCancellation).toContain("actor.role===\"customer\"");
   });
