@@ -19,7 +19,7 @@ test("legacy and pending surplus projections remain separately available for rec
   expect(source).toContain("pendingDestinationSurplus: pendingDestinationSurplus.results ?? []");
 });
 
-const dashboard = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
+
 
 test("owner dashboard renders the canonical surplus journal and labels old pending rows as compatibility data", () => {
   expect(dashboard).toContain("دفتر فائض العمولة الموحد — المصدر المحاسبي المعتمد");
