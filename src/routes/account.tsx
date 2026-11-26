@@ -115,6 +115,7 @@ function AccountPage() {
   const [partialCancelQuantity, setPartialCancelQuantity] = useState<Record<string,string>>({});
   const [partialCancelReason, setPartialCancelReason] = useState<Record<string,string>>({});
   const [partialCancelBusyId, setPartialCancelBusyId] = useState<string | null>(null);
+  const [partialCancelIdempotencyKey, setPartialCancelIdempotencyKey] = useState<Record<string,string>>({});
   const isArabic = language === "ar";
   const direction = isArabic ? "rtl" : "ltr";
   const t = (arabic: string, english: string) => isArabic ? arabic : english;
@@ -185,6 +186,7 @@ function AccountPage() {
     try {
       const result = await getMyOrderDetails({ data: { orderId } });
       if (!result.ok) {
+        setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
         setDetailsMessage(result.message);
         return;
       }
@@ -207,11 +209,13 @@ function AccountPage() {
       setDetailsMessage(t("حدد كمية أقل من الكمية المتبقية حتى يظل الطلب مفتوحًا.", "Choose a quantity below the remaining amount so the order stays open."));
       return;
     }
+    const idempotencyKey = partialCancelIdempotencyKey[orderId] ?? crypto.randomUUID();
+    setPartialCancelIdempotencyKey(current => ({ ...current, [orderId]: idempotencyKey }));
     setPartialCancelBusyId(orderId);
     setDetailsMessage("");
     try {
       const result = await partiallyCancelOrder({
-        data: { orderId, quantity, reason, idempotencyKey: crypto.randomUUID() },
+        data: { orderId, quantity, reason, idempotencyKey },
       });
       if (!result.ok) {
         setDetailsMessage(result.message);
@@ -226,6 +230,7 @@ function AccountPage() {
         setOrderDetails(current => ({ ...current, [orderId]: { order: refreshed.order, events: refreshed.events } }));
       }
       setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
+      setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
       setDetailsMessage(t("تم تنفيذ الإلغاء الجزئي تلقائيًا. لم يحتج إلى موافقة التاجر.", "Partial cancellation was executed automatically without merchant approval."));
     } catch {
       setDetailsMessage(t("تعذر تأكيد نتيجة الإلغاء. حدّث تفاصيل الطلب قبل إعادة المحاولة.", "Could not confirm the cancellation result. Refresh order details before retrying."));
