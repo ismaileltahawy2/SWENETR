@@ -94,7 +94,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertPayer("seller", 126)).toThrow();
     insertPayer("buyer", 125);
     insertPayer("seller", 125);
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 5 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 3 });
 
     db.query(`INSERT INTO commission_pending_destination_lines VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run("line-1", "vault-1", "order-1", "destination-v2", "project", "project", "swenetr_project",
@@ -121,7 +121,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { recipient: "forged-recipient" })).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { includeTahawySource: true })).toThrow();
     insertDestination("commission-ledger:entitlement:line-1");
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 6 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 4 });
 
     const insertTahawyHold = (sourceAmount: string, precision = 2) => db.query(`
       INSERT INTO commission_ledger_entries (
@@ -139,7 +139,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertTahawyHold("10001")).toThrow();
     expect(() => insertTahawyHold("10000", 3)).toThrow();
     insertTahawyHold("10000");
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 3 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 5 });
 
     db.query(`INSERT INTO commission_pending_tahawy_lines
       (id,vault_id,order_id,component,destination,recipient_id,disposition,reason,amount_tahawy,created_at,idempotency_key)
@@ -165,7 +165,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertTahawyLine("500000", "forged-recipient")).toThrow();
     expect(() => insertTahawyLine("500000", "swenetr_project", "forged-order")).toThrow();
     insertTahawyLine("500000", "swenetr_project");
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 4 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 6 });
   } finally {
     db.close();
   }
