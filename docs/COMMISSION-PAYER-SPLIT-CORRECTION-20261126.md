@@ -1,30 +1,50 @@
 # Ordinary-sale commission payer split correction — 2026-11-26
 
-## Owner decision
+## Controlling owner decision
 
-For new ordinary-sale orders, the total SWENETR commission remains 2.50% of the immutable merchant gross sale value. The commission is borne equally by the buyer and seller: 1.25% each, calculated from the single rounded 2.50% order-level commission amount.
+For new ordinary-sale orders, the total SWENETR commission remains 2.50% of immutable merchant gross sale value. The buyer and seller bear the commission equally, but the split is performed in TAHAWY, not in whole minor currency units.
 
-All calculations use integer minor currency units. Calculate the total 250-basis-point commission once against the complete order gross using the existing half-up rule. Then split that integer amount:
-- buyer share = floor(total commission minor units / 2)
-- seller share = floor(total commission minor units / 2)
-- indivisible remainder = total commission minor units - buyer share - seller share
+TAHAWY is the same internal subunit already defined by `tahawy-subunit-v1`:
+- 1 smallest conventional currency unit (for example, one Egyptian piastre or one US cent) = 100,000,000 TAHAWY.
+- TAHAWY is an exact internal accounting unit, not an independently spendable or externally payable currency.
+- Every amount remains bound to its parent currency and precision/rule version. TAHAWY amounts in different currencies must not be mixed or compared.
 
-The indivisible remainder is assigned to neither buyer nor seller. It must be credited to the existing private Budget Surplus ledger as a distinct, auditable, immutable amount, linked to the same commission allocation and currency. It must not be silently rounded toward either party, discarded, included in either party's share, or treated as an Association/referral remainder.
+## Exact commission and payer split
 
-## Snapshot and accounting invariants
+Calculate the 2.50% commission in TAHAWY using exact integer arithmetic (BigInt), without first rounding the fee to a whole piastre/cent. For the current 2.50% rate, the existing TAHAWY calculation is `grossMinor * 2,500,000` TAHAWY.
 
-For newly created orders under the new policy:
+For a commission pool of `C` TAHAWY:
+- buyer share = `floor(C / 2)` TAHAWY;
+- seller share = `floor(C / 2)` TAHAWY;
+- payer-split remainder = `C - buyer share - seller share` TAHAWY.
+
+The payer-split remainder is either zero or one TAHAWY. It belongs to the existing private Budget Surplus ledger. It is not charged to either party, is not rounded up to a piastre/cent, and is not discarded. No whole minor currency unit is donated by the buyer or seller.
+
+Examples:
+- 100 TAHAWY: buyer 50, seller 50, Budget Surplus 0.
+- 101 TAHAWY: buyer 50, seller 50, Budget Surplus 1.
+- 1 TAHAWY: buyer 0, seller 0, Budget Surplus 1.
+
+All three amounts must conserve the original commission pool exactly. The Budget Surplus amount is a disposition of the original pool, not an additional fee. Ledger design must prevent counting the same TAHAWY both in the 50/20/20/10 commission component allocation and again as a second surplus credit.
+
+## Separate commission component distribution
+
+The 50% project / 20% vertical referral / 20% horizontal merchant transaction referral / 10% Association distribution is a separate axis from who bears the fee. Keep the existing exact TAHAWY component-allocation rule and its conservation invariant. Do not use whole-minor-unit arithmetic for payer allocation or component allocation. The two accounting views must reconcile to one original commission pool without duplication or loss.
+
+## Snapshot, database and lifecycle invariants
+
+For new orders under the new versioned payer policy:
 - merchant gross and commission basis remain unchanged and immutable;
-- buyer payable total = merchant gross + buyer commission share;
-- seller net = merchant gross - seller commission share;
-- total commission = buyer share + seller share + Budget Surplus remainder;
-- the 50/20/20/10 project/referral/transaction-referral/Association split applies to the full total commission, not to either payer share;
-- the Budget Surplus remainder is a separate disposition of an indivisible minor unit and must not be mixed with the four commission component pools;
-- creation, fulfillment allocation, surplus entry, audit evidence and state transition must be atomic and idempotent;
+- buyer payable amount = merchant gross + buyer's TAHAWY commission share, represented exactly in the order's currency/TAHAWY snapshot;
+- seller net = merchant gross - seller's TAHAWY commission share, represented exactly in the same currency/TAHAWY snapshot;
+- buyer share + seller share + payer-split remainder = total commission pool;
+- all TAHAWY amounts are integer BigInt values in application arithmetic and exact decimal/integer text in persistence where SQLite INTEGER cannot safely represent them;
+- payer split, Budget Surplus attribution, commission allocation, audit evidence and state transition must be atomic and idempotent;
+- refunds and partial cancellations must use immutable original TAHAWY snapshots and append-only compensating entries; never rewrite the original order snapshot;
 - no payment collection, payout or live settlement is enabled by this policy change.
 
-Existing orders and historical snapshots under prior policy versions remain unchanged. Existing migrations 0153 and 0154 must not be edited. The correction requires a new append-only migration and a new versioned policy identifier, plus coordinated changes to pricing, order snapshots, database guards, fulfillment/replay validation, customer/merchant reads, UI copy, reserve/refund/partial-cancellation handling and regression tests.
+Existing orders and historical snapshots under prior policy versions remain unchanged. Do not edit historical migrations 0153 or 0154. Any runtime/database integration requires a new append-only migration and a new policy version, with coordinated changes to order creation, snapshot validation, database guards, fulfillment/replay validation, customer/merchant reads, UI, surplus ledger, refunds/partial cancellation and regression tests.
 
 ## Implementation status
 
-This file records the owner's explicit rounding-remainder decision. It does not claim that the runtime, database migration, UI or ledger writer has been updated or tested. Those changes remain pending until implemented and verified together.
+The branch contains a pure TAHAWY payer-split function and regression tests for even, odd and one-unit commission pools. This does not yet mean order placement, immutable order snapshots, database guards, Budget Surplus ledger writes, fulfillment, refund/cancellation paths or UI are integrated. Those remain pending until implemented and verified together. No financial collection or settlement is authorized.
