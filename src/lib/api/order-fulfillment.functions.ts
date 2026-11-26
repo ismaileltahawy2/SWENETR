@@ -876,6 +876,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }));
         }
         let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
+        let horizontalEligibilityStartIndex=-1,horizontalEligibilityCount=0;
         if(routeIntent){
           routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({
             db,id:routeFulfilledEvidenceId!,vaultId,orderId:order.id,
@@ -887,7 +888,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }));
           routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
           routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:routeFulfilledEventId!,orderId:order.id,vaultId}));
-          statements.push(...buildPendingHorizontalEligibilityStatements({
+          const horizontalEligibilityStatements=buildPendingHorizontalEligibilityStatements({
             db,vaultId,orderId:order.id,
             decisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision)=>({
               merchantId:decision.merchantId,hopIndex:decision.hopIndex,routeHopId:decision.routeHopId,
@@ -896,7 +897,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               entitlementCountBefore:decision.entitlementCountBefore,entitlementSequence:decision.entitlementSequence,
               eligible:decision.eligible,reason:decision.reason,snapshotJson:decision.snapshotJson,
             })),
-          }));
+          });
+          horizontalEligibilityStartIndex=statements.length;
+          horizontalEligibilityCount=horizontalEligibilityStatements.length;
+          statements.push(...horizontalEligibilityStatements);
         }
         let v4CommitIndex=-1;
         if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
@@ -930,6 +934,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         catch{return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};}
         if(!results[0]?.meta?.changes || !results[1]?.meta?.changes
           || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
+          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
           || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
           || !results[guardIndex]?.meta?.changes)
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
