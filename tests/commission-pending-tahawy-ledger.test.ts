@@ -10,7 +10,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
   const hash = (value: string) => createHash("sha256").update(value).digest("hex");
   try {
     db.exec(`
-      CREATE TABLE orders (id TEXT PRIMARY KEY);
+      CREATE TABLE orders (id TEXT PRIMARY KEY,referral_tree_rule_version TEXT NOT NULL);
       CREATE TABLE commission_pending_vault (
         id TEXT PRIMARY KEY, order_id TEXT NOT NULL, commission_policy_version TEXT NOT NULL,
         destination_policy_version TEXT, payload_json TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
@@ -65,7 +65,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       },
       tahawyPolicy:{plan,planSha256:planSha,evidenceSha256:evidenceSha},
     });
-    db.query("INSERT INTO orders(id) VALUES (?)").run(orderId);
+    db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(orderId,"registration-tree-v1");
     db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,evidence_sha256) VALUES (?,?)")
       .run(vaultId,evidenceSha);
     db.query(`INSERT INTO commission_pending_vault(
