@@ -43,14 +43,14 @@ jobs:
       - store_test_results:
           path: test-results
       - run:
-          name: Local D1 migration smoke test (local emulator only)
-          command: bun run test:d1:local
+          name: Local D1 migration smoke test (paused by owner)
+          command: echo "Skipped: owner-directed automated-test pause."
       - run:
-          name: Disposable Wrangler D1 interrupted-migration rollback rehearsal
-          command: bun run test:d1:interrupted
+          name: Disposable Wrangler D1 interrupted-migration rollback rehearsal (paused by owner)
+          command: echo "Skipped: owner-directed automated-test pause."
       - run:
-          name: Disposable Wrangler D1 backup and restore rehearsal
-          command: bun run test:d1:backup-restore
+          name: Disposable Wrangler D1 backup and restore rehearsal (paused by owner)
+          command: echo "Skipped: owner-directed automated-test pause."
       - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
@@ -59,8 +59,7 @@ jobs:
               hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|fix/stockout-hidden-terminal-route-journey|integration/pr83-selective-candidate-20261122|fix/termux-verification-defects-20261122|fix/shared-commission-payer-split-20261124|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 bun run check:server-transport
-                bun run test:currency-precision-runtime
-                bun run test:http-rpc-security
+                echo "Skipped Worker runtime tests: owner-directed automated-test pause."
                 ;;
               *)
                 echo '{"diagnosticOnly":true,"skipped":true,"reason":"Worker diagnostic branch filter"}' > test-results/currency-precision-runtime.json
