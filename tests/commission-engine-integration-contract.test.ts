@@ -27,6 +27,10 @@ test("all commission fulfillment is routed through the canonical pending-vault p
   expect(destinations).toBeGreaterThan(transition);
   expect(fulfillment).toContain("buildVaultFulfillmentGuard({");
   expect(fulfillment).toContain("await db.batch(statements as never)");
+  expect(fulfillment).not.toContain("buildCommissionAllocationInsertPlan");
+  expect(fulfillment).not.toContain("buildOrderFulfillmentAtomicStatementPlan");
+  expect(fulfillment).not.toContain("buildCommissionComponentAccrualStatements");
+
 });
 
 test("new fulfillment destination planning enters the unified engine rather than calling the legacy planner directly", () => {
