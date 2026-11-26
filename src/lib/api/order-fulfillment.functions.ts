@@ -135,6 +135,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && parsed.snapshot.orderId===order.id && parsed.snapshot.merchantId===user.id
               && parsed.snapshot.grossMinor===order.commission_basis_minor
               && parsed.snapshot.currency===order.currency
+              && heldVault.gross_minor===order.commission_basis_minor
+              && heldVault.currency===order.currency
+              && heldVault.currency_minor_unit_precision===order.currency_minor_unit_precision
+              && heldVault.currency_definition_version_id===order.currency_definition_version_id
               && parsed.snapshot.commissionTotalMinor===order.commission_total_minor
               && parsed.snapshot.buyerCommissionMinor===order.buyer_commission_minor
               && parsed.snapshot.sellerCommissionMinor===order.seller_commission_minor
