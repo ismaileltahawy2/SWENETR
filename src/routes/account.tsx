@@ -29,6 +29,10 @@ type CustomerOrder = {
   quantity: number;
   cancelled_quantity: number;
   remaining_quantity: number;
+  remaining_total_minor: number;
+  remaining_total_commission_minor: number | null;
+  remaining_buyer_commission_minor: number | null;
+  remaining_buyer_payable_total_minor: number | null;
   unit_price_minor: number;
   total_minor: string;
   currency: string;
@@ -329,19 +333,19 @@ function AccountPage() {
           ) : (
             <div className="sw-form">
               {orders.map((order) => {
-                const totalMinor = Number(order.total_minor);
+                const totalMinor = order.remaining_total_minor;
                 const totalLabel = Number.isSafeInteger(totalMinor) && totalMinor > 0
                   ? formatMerchantListedPrice(totalMinor, order.currency, language === "ar" ? "ar-EG" : "en-EG")
                   : t("الإجمالي غير متاح", "Total unavailable");
                 const commissionLabel = order.commission_snapshot_required === 1
                   && Number.isSafeInteger(order.buyer_commission_minor)
                   && (order.buyer_commission_minor ?? 0) >= 0
-                  ? formatMerchantListedPrice(order.buyer_commission_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
+                  ? formatMerchantListedPrice(order.remaining_buyer_commission_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
                   : null;
                 const buyerPayableLabel = order.commission_snapshot_required === 1
                   && Number.isSafeInteger(order.buyer_payable_total_minor)
                   && (order.buyer_payable_total_minor ?? 0) > 0
-                  ? formatMerchantListedPrice(order.buyer_payable_total_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
+                  ? formatMerchantListedPrice(order.remaining_buyer_payable_total_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
                   : null;
                 return (
                   <article key={order.id} className="sw-order-history-item">
@@ -398,7 +402,7 @@ function AccountPage() {
                         )}
                       </div>
                     )}
-                    <p className="sw-form-foot">{t("إجمالي سعر التاجر", "Merchant-listed total")}: {totalLabel}</p>
+                    <p className="sw-form-foot">{t("إجمالي سعر التاجر للكمية المتبقية", "Merchant-listed total for remaining quantity")}: {totalLabel}</p>
                     {commissionLabel !== null && (
                       <p className="sw-form-foot">{order.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
                           ? t("عمولة المشتري 1.25% المسجلة", "Recorded buyer commission 1.25%")
@@ -407,7 +411,7 @@ function AccountPage() {
                             : t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
                     )}
                     {buyerPayableLabel !== null && (
-                      <p className="sw-form-foot">{t("إجمالي ما كان مستحقًا من المشتري عند إنشاء الطلب", "Buyer payable total at order creation")}: {buyerPayableLabel}</p>
+                      <p className="sw-form-foot">{t("إجمالي المشتري للكمية المتبقية", "Buyer payable total for remaining quantity")}: {buyerPayableLabel}</p>
                     )}
                   </article>
                 );
