@@ -61,6 +61,27 @@ test("0278 accepts complete canonical TAHAWY payer facts for the new version", (
   }
 });
 
+test("0278 performs exact TAHAWY division beyond SQLite signed 64-bit range", () => {
+  const db = createDb();
+  try {
+    const values = {
+      ...VALID_TAHAWY_SNAPSHOT,
+      commission_gross_tahawy: "1000000000000000000000000000000000",
+      commission_total_tahawy: "25000000000000000000000000000000",
+      buyer_commission_tahawy: "12500000000000000000000000000000",
+      seller_commission_tahawy: "12500000000000000000000000000000",
+      buyer_payable_total_tahawy: "1012500000000000000000000000000000",
+      seller_net_tahawy: "987500000000000000000000000000000",
+    };
+    const columns = Object.keys(values);
+    db.query(`INSERT INTO orders (id,${columns.join(",")}) VALUES (?,${columns.map(() => "?").join(",")})`)
+      .run("v2-large", ...columns.map((key) => values[key as keyof typeof values]));
+    expect(db.query("SELECT id FROM orders WHERE id='v2-large'").get()).toEqual({ id: "v2-large" });
+  } finally {
+    db.close();
+  }
+});
+
 test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", () => {
   const db = createDb();
   try {
