@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { buildPendingTahawyLedgerStatements } from "../src/lib/commerce/commission-pending-tahawy-ledger-writer";
+import { buildPendingCommissionVaultInsert } from "../src/lib/commerce/commission-pending-vault-writer";
 import { planCommissionTahawyEntitlements } from "../src/lib/commerce/commission-tahawy-allocation";
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
@@ -162,4 +163,42 @@ test("TAHAWY pending writer emits immutable lines and one conserving commit", ()
     db,vaultId:"vault-bad",orderId:"order-writer-test",
     plan:{...plan,projectTahawy:"1"},planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
   })).toThrow(/do not conserve/);
+});
+
+test("pending vault writer verifies TAHAWY totals against gross-sale 250bp before SQL staging", () => {
+  const statements: Array<{sql:string;values:unknown[]}> = [];
+  const db = {
+    prepare(sql:string) {
+      return {
+        bind(...values:unknown[]) {
+          const statement = {sql,values};
+          statements.push(statement);
+          return statement;
+        },
+      };
+    },
+  };
+  const valid = {
+    db,id:"vault-ta-hold",orderId:"order-ta-hold",merchantId:"seller-1",currency:"EGP",
+    currencyMinorUnitPrecision:2,currencyDefinitionVersionId:"egp-version-1",
+    grossMinor:20,commissionTotalMinor:1,buyerCommissionMinor:1,sellerCommissionMinor:0,
+    buyerPayableTotalMinor:21,sellerNetMinor:20,
+    commissionPolicyVersion:"commission-policy-v5-ordinary-250bp-shared-payers",
+    commissionRateRuleVersion:"commission-rate-v2-250bp",commissionRateBasisPoints:250,
+    commissionPayerRuleVersion:"commission-payer-v2-shared-125bp",commissionPayer:"shared",
+    commissionSplitRuleVersion:"commission-split-v2-50-20-20-10",
+    commissionTahawy:"50000000",projectShareTahawy:"25000000",referralTreeShareTahawy:"10000000",
+    transactionReferralShareTahawy:"10000000",associationShareTahawy:"5000000",
+    tahawyRateRuleVersion:"commission-tahawy-v2-250bp",tahawySplitRuleVersion:"commission-tahawy-v1-50-20-20-10",
+    tahawyTreeWeightingRuleVersion:"registration-tree-v1",
+    commissionDestinationPolicyVersion:"commission-destination-v2-project50-association10-horizontal20-vertical20",
+    snapshotSha256:"a".repeat(64),payloadJson:"{}",payloadSha256:"b".repeat(64),
+    destinationPlanSha256:"c".repeat(64),destinationPlanStatus:"snapshot_approved_pending" as const,
+    fulfillmentGuardEventId:"guard-1",
+  };
+  const statement = buildPendingCommissionVaultInsert(valid) as {sql:string;values:unknown[]};
+  expect(statement.sql).toContain("commission_tahawy");
+  expect(statement.values).toContain("50000000");
+  expect(() => buildPendingCommissionVaultInsert({...valid,commissionTahawy:"1"}))
+    .toThrow(/do not match the gross-sale 250bp policy snapshot/);
 });
