@@ -1489,3 +1489,17 @@ Implementation remains outstanding. Required controls include server-authoritati
 
 
 Detailed implementation contract: [Pending Commission Vault design (2026-11-24)](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md). This is the authoritative lifecycle specification for gate-closed fulfillment and gate-reopen promotion; implementation remains outstanding.
+
+
+
+### 2026-11-26 — Owner-approved partial cancellation for customers and merchants
+
+Partial cancellation is approved for both customers and merchants, subject to role-specific authorization and order-lifecycle controls. This is an approved product requirement, not a claim that the capability is implemented.
+
+The original order, price, quantity, currency, and commission snapshots remain immutable. Each accepted quantity reduction must be recorded as an append-only adjustment, with a server-derived actor, role, reason, requested/accepted quantity, timestamp, and idempotency identity. Remaining quantity is derived from the original quantity minus committed adjustments; concurrent requests must never over-cancel.
+
+Customer-initiated changes are requests, not direct inventory or accounting writes. Merchant-initiated reductions require ownership of the order and a valid pre-fulfillment state. The exact status-by-status customer/merchant transition contract must be settled before exposing endpoints or UI. Fulfilled/terminal orders and post-settlement returns/refunds are excluded from this partial-cancellation scope.
+
+An accepted adjustment must atomically conserve stock, order-event/route evidence, and the pending commission effect. The cancelled commission is the exact difference between the original immutable commission and the commission calculated for the remaining quantity; do not independently round the cancelled quantity. Existing pending-vault, destination, referral V4, TAHAWY, and canonical-ledger records must not be edited or deleted. Until an append-only adjustment contract can safely represent a change to an already vaulted entitlement, such orders must fail closed.
+
+**Implementation status:** architecture requirement approved and recorded; schema/API/UI implementation not started; tests not run; migrations not applied. The detailed dependency order and acceptance criteria are in [Architecture Governance and Priority Order](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md), entry dated 2026-11-26. Existing test-pause and no-deployment/no-financial-activation instructions remain in force.
