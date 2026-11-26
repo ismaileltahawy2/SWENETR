@@ -167,7 +167,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
     amount_minor:string|null;amount_tahawy:string|null;direction:string;
     commission_policy_version:string|null;destination_policy_version:string|null;
-    idempotency_key:string;created_at:string;
+    idempotency_key:string;source_currency:string|null;source_currency_minor_unit_precision:number|null;
+    source_currency_definition_version_id:string|null;source_amount_minor:string|null;created_at:string;
   }>();
   const canonicalBudgetSurplusTotals = await db.prepare(
     "SELECT unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition,COUNT(*) AS entries FROM commission_ledger_entries WHERE account_code='budget_surplus' GROUP BY unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,component,disposition ORDER BY unit_domain,currency,component,disposition"
