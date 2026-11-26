@@ -187,7 +187,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
 });
 
 
-/** Owner-only status read for the current EGP precision definition. */
+/** Owner-only status read for the active approved ISO 4217 currency registry. */
 export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }).handler(async () => {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
