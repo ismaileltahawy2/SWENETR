@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionRequests, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection } from "@/lib/api/budget-surplus.functions";
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
+import { getOwnerCommissionLedgerAudit } from "@/lib/api/commission.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
 import { getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies } from "@/lib/api/product.functions";
@@ -9,6 +10,7 @@ import { getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
+type CommissionLedgerAuditResult = Awaited<ReturnType<typeof getOwnerCommissionLedgerAudit>>;
 type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
 type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
 type V3SettlementResult = Awaited<ReturnType<typeof prepareOwnerReferralV3Settlement>>;
@@ -56,6 +58,8 @@ const ownerModules = [
 function DeveloperBudgetSurplusPage() {
   const [result, setResult] = useState<PageLedgerResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [commissionLedgerAudit, setCommissionLedgerAudit] = useState<CommissionLedgerAuditResult | null>(null);
+  const [commissionLedgerAuditLoading, setCommissionLedgerAuditLoading] = useState(true);
   const [projectShareDraft, setProjectShareDraft] = useState<boolean | null>(null);
   const [projectShareReason, setProjectShareReason] = useState("");
   const [projectShareConfirmation, setProjectShareConfirmation] = useState("");
@@ -208,6 +212,10 @@ function DeveloperBudgetSurplusPage() {
     void getMyBudgetSurplusCorrectionRequests()
       .then((response) => { if (active) setMyCorrectionRequests(response); })
       .catch(() => { if (active) setMyCorrectionRequests(null); });
+    void getOwnerCommissionLedgerAudit({ data: { limit: 200 } })
+      .then((response) => { if (active) setCommissionLedgerAudit(response); })
+      .catch(() => { if (active) setCommissionLedgerAudit(null); })
+      .finally(() => { if (active) setCommissionLedgerAuditLoading(false); });
     void getOwnerCurrencyDefinitionStatus().then((response) => { if (active) setCurrencyDefinitionStatus(response); }).catch(() => { if (active) setCurrencyDefinitionStatus({ ok: false, message: "تعذر تحميل حالة تعريف العملة." }); });
     void getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } })
       .then((response) => { if (active) { setTahawyCompensationQueue(response); setTahawyCompensationLoaded(true); } })
