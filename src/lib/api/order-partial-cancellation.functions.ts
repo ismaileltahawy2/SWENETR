@@ -108,11 +108,16 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     const eventId=crypto.randomUUID();
     const originalSnapshot={
       orderId:order.id,productId:order.product_id,merchantId:order.merchant_id,customerUserId:order.customer_user_id,
-      quantity:order.quantity,unitPriceMinor:order.unit_price_minor,grossMinor:order.commission_basis_minor,
-      commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
-      sellerCommissionMinor:order.seller_commission_minor,currency:order.currency,
-      currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,
-      commissionPolicyVersion:order.commission_policy_version,
+      quantity:order.quantity,unitPriceMinor:order.unit_price_minor,totalMinor:order.total_minor,
+      commissionBasisMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor,
+      buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
+      buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
+      commissionSnapshotRequired:order.commission_snapshot_required,commissionPolicyVersion:order.commission_policy_version,
+      commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
+      commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
+      commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
+      currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,
+      currencyDefinitionVersionId:order.currency_definition_version_id,
     };
     const originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
     const adjustmentEvidence={
