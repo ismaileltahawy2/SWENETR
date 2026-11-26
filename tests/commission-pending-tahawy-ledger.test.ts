@@ -226,6 +226,16 @@ test("TAHAWY pending writer emits immutable lines and one conserving commit", ()
     db,vaultId:"vault-bad",orderId:"order-writer-test",
     plan:{...plan,projectTahawy:"1"},planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
   })).toThrow(/do not conserve/);
+  const mismatchedDestinationPlan = {
+    ...plan,
+    lines: plan.lines.map((line,index) => index === 1
+      ? {...line,destination:"horizontal_merchant" as const,recipientId:"merchant-x",disposition:"reward" as const,reason:"eligible_beneficiary" as const}
+      : line),
+  };
+  expect(() => buildPendingTahawyLedgerStatements({
+    db,vaultId:"vault-mismatched-destination",orderId:"order-writer-test",
+    plan:mismatchedDestinationPlan,planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
+  })).toThrow(/component and beneficiary destination are inconsistent/);
 });
 
 test("pending vault writer verifies TAHAWY totals against gross-sale 250bp before SQL staging", () => {
