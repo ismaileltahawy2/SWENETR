@@ -26,7 +26,7 @@ WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-p
    OR (NEW.association_share_tahawy<>'0' AND substr(NEW.association_share_tahawy,1,1) NOT BETWEEN '1' AND '9')
    OR NEW.tahawy_rate_rule_version IS NOT 'commission-tahawy-v2-250bp'
    OR NEW.tahawy_split_rule_version IS NOT 'commission-tahawy-v1-50-20-20-10'
-   OR NEW.tahawy_tree_weighting_rule_version NOT IN ('registration-tree-v1','registration-tree-v2')
+   OR NEW.tahawy_tree_weighting_rule_version NOT IN ('registration-tree-v1-child-double-parent','registration-tree-v2-parent-double-child')
    OR NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.referral_tree_rule_version=NEW.tahawy_tree_weighting_rule_version)
    OR json_extract(NEW.payload_json,'$.snapshot.commissionTahawy') IS NOT NEW.commission_tahawy
    OR json_extract(NEW.payload_json,'$.snapshot.tahawyRateRuleVersion') IS NOT NEW.tahawy_rate_rule_version
@@ -64,7 +64,7 @@ CREATE TABLE commission_pending_tahawy_lines (
  depth_from_root INTEGER,
  rate_rule_version TEXT NOT NULL CHECK(rate_rule_version='commission-tahawy-v2-250bp'),
  split_rule_version TEXT NOT NULL CHECK(split_rule_version='commission-tahawy-v1-50-20-20-10'),
- tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version IN ('registration-tree-v1','registration-tree-v2')),
+ tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version IN ('registration-tree-v1-child-double-parent','registration-tree-v2-parent-double-child')),
  idempotency_key TEXT NOT NULL UNIQUE,
  created_at TEXT NOT NULL DEFAULT(datetime('now')),
  UNIQUE(vault_id,line_index),
@@ -101,7 +101,7 @@ CREATE TABLE commission_pending_tahawy_plan_commits (
  order_id TEXT NOT NULL REFERENCES orders(id),
  rate_rule_version TEXT NOT NULL CHECK(rate_rule_version='commission-tahawy-v2-250bp'),
  split_rule_version TEXT NOT NULL CHECK(split_rule_version='commission-tahawy-v1-50-20-20-10'),
- tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version IN ('registration-tree-v1','registration-tree-v2')),
+ tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version IN ('registration-tree-v1-child-double-parent','registration-tree-v2-parent-double-child')),
  plan_sha256 TEXT NOT NULL CHECK(length(plan_sha256)=64 AND plan_sha256 NOT GLOB '*[^0-9a-f]*'),
  evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64 AND evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
  line_count INTEGER NOT NULL CHECK(typeof(line_count)='integer' AND line_count>0),
