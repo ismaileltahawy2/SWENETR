@@ -48,6 +48,9 @@ test("V4 referral compatibility rows must be an exact projection of canonical V2
 
 test("V5 cash and TAHAWY entitlements are snapshotted and committed in the same atomic fulfillment batch", () => {
   expect(fulfillment).toContain("planCommissionTahawyEntitlements({");
+  expect(fulfillment).toContain('planCommissionTahawyEntitlements,');
+  expect(fulfillment).not.toContain('from "../commerce/commission-tahawy-allocation"');
+  expect(engine).toContain("export function planCommissionTahawyEntitlements(");
   expect(fulfillment).toContain("commissionTahawy:tahawyPlan?.commissionTahawy ?? null");
   expect(fulfillment).toContain("tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null");
   expect(fulfillment).toContain("buildCommissionPendingTahawyStatements({");
