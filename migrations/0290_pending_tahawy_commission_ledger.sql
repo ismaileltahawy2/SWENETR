@@ -18,6 +18,10 @@ BEGIN
  SELECT RAISE(ABORT,'TAHAWY journal entries require immutable source currency and amount provenance');
 END;
 
+CREATE INDEX idx_commission_ledger_tahawy_recipient_context
+ ON commission_ledger_entries(recipient_id,source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,created_at)
+ WHERE unit_domain='tahawy_units' AND disposition='reward';
+
 ALTER TABLE commission_pending_vault ADD COLUMN commission_tahawy TEXT;
 ALTER TABLE commission_pending_vault ADD COLUMN project_share_tahawy TEXT;
 ALTER TABLE commission_pending_vault ADD COLUMN referral_tree_share_tahawy TEXT;
