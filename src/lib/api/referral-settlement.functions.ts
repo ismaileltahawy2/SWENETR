@@ -98,6 +98,8 @@ async function loadReferralSettlementPreviewEvidence(
   orderId: string,
   allowExistingMaterialization = false,
 ) {
+  const policyGuard = await guardLegacyReferralSettlementPolicy(db,orderId);
+  if (!policyGuard.ok) return policyGuard;
   const source = await db.prepare(`
     SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,o.commission_basis_minor,
