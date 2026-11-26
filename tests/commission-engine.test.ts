@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   appendCommissionLineForQuantityIncrease,
+  cancelCommissionLine,
   assertCommissionEntitlementConservation,
   planCommissionEntitlements,
   reviseCommissionLineQuantity,
@@ -176,4 +177,18 @@ test("quantity increases append a new immutable line and never rewrite the origi
   expect(() => appendCommissionLineForQuantityIncrease({
     original, additionalQuantity: 1, additionalLineId: original.lineId,
   })).toThrow(/new commission line identity/);
+});
+
+test("full pre-sale line cancellation releases all commission shares without mutating the source snapshot", () => {
+  const original = line(3);
+  const cancellation = cancelCommissionLine(original);
+  expect(cancellation.original).toBe(original);
+  expect(cancellation.cancelledQuantity).toBe(3);
+  expect(cancellation.cancelledGrossMinor).toBe(original.grossSaleMinor);
+  expect(cancellation.cancelledCommissionMinor).toBe(original.commissionMinor);
+  expect(cancellation.cancelledBuyerCommissionMinor).toBe(original.buyerCommissionMinor);
+  expect(cancellation.cancelledSellerCommissionMinor).toBe(original.sellerCommissionMinor);
+  expect(cancellation.cancelledBuyerCommissionMinor + cancellation.cancelledSellerCommissionMinor)
+    .toBe(cancellation.cancelledCommissionMinor);
+  expect(Object.isFrozen(cancellation)).toBe(true);
 });
