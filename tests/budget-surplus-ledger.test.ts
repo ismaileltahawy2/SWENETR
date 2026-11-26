@@ -18,8 +18,8 @@ function migratedDatabase() {
     .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10);
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 2_500, 1_250, 500, 250, "referral-channel-v2-full-share-to-sole-verified-path");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, "commission-split-v2-50-20-20-10", 500, 500, "referral-channel-v2-full-share-to-sole-verified-path");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
   return db;
 }
@@ -28,11 +28,11 @@ test("clearly unearned referral and Association shares can be booked directly to
   const db = migratedDatabase();
   try {
     const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
-    insert.run("surplus-referral", "surplus-allocation", "referral", 400, "EGP", "no_referral_attribution", "budget-surplus:surplus-allocation:referral");
-    insert.run("surplus-association", "surplus-allocation", "association", 100, "EGP", "no_eligible_merchants", "budget-surplus:surplus-allocation:association");
+    insert.run("surplus-referral", "surplus-allocation", "referral", 1_000, "EGP", "no_referral_attribution", "budget-surplus:surplus-allocation:referral");
+    insert.run("surplus-association", "surplus-allocation", "association", 250, "EGP", "no_eligible_merchants", "budget-surplus:surplus-allocation:association");
     expect(db.query("SELECT bucket_key,amount_minor,currency,reason FROM budget_surplus_entries WHERE allocation_id=? ORDER BY bucket_key").all("surplus-allocation")).toEqual([
       { bucket_key: "association", amount_minor: 250, currency: "EGP", reason: "no_eligible_merchants" },
-      { bucket_key: "referral", amount_minor: 500, currency: "EGP", reason: "no_referral_attribution" },
+      { bucket_key: "referral", amount_minor: 1_000, currency: "EGP", reason: "no_referral_attribution" },
     ]);
   } finally { db.close(); }
 });
@@ -66,13 +66,13 @@ test("Budget Surplus cannot consume amounts already reserved in referral or Asso
 
     const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
 
-    // The referral share is 500; 100 is already reserved, so only 400 remains.
+    // The combined referral share is 1,000; 100 is reserved, so 900 remains.
     expect(() => insert.run(
-      "surplus-over-reserved-referral", "surplus-allocation", "referral", 401,
+      "surplus-over-reserved-referral", "surplus-allocation", "referral", 901,
       "EGP", "no_referral_attribution", "budget-surplus:over-reserved-referral",
     )).toThrow(/exceeds unallocated referral share/);
 
-    // The Association pool is 100; 25 is already reserved, so only 75 remains.
+    // The Association pool is 250; 25 is reserved, so 225 remains.
     expect(() => insert.run(
       "surplus-over-reserved-association", "surplus-allocation", "association", 226,
       "EGP", "no_eligible_merchants", "budget-surplus:over-reserved-association",
@@ -104,12 +104,12 @@ test("Budget Surplus allocations block later reserves and Association rewards fr
       const saleOrderId = `surplus-association-sale-${index}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?)")
         .run(saleOrderId, "surplus-association-product", "surplus-association-merchant", `Customer ${index}`, "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP", "surplus-canonical");
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-        .run(`surplus-association-allocation-${index}`, saleOrderId, `commission:surplus-association:${index}`, "EGP", 100_000, 2_500, 1_250, 500, 250);
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
+        .run(`surplus-association-allocation-${index}`, saleOrderId, `commission:surplus-association:${index}`, "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, "commission-split-v2-50-20-20-10", 500, 500);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
     }
     const surplus = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
-    surplus.run("surplus-full-referral", "surplus-allocation", "referral", 500, "EGP", "no_referral_attribution", "budget-surplus:full-referral");
+    surplus.run("surplus-full-referral", "surplus-allocation", "referral", 1_000, "EGP", "no_referral_attribution", "budget-surplus:full-referral");
     surplus.run("surplus-full-association", "surplus-allocation", "association", 250, "EGP", "no_eligible_merchants", "budget-surplus:full-association");
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
@@ -159,7 +159,7 @@ test("referral fractional minor-unit remainder has an explicit reason and conser
   const db = migratedDatabase();
   try {
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("surplus-remainder-reserve", "surplus-allocation", "referral", 499, "no_verified_referral");
+      .run("surplus-remainder-reserve", "surplus-allocation", "referral", 999, "no_verified_referral");
 
     const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
     insert.run(
