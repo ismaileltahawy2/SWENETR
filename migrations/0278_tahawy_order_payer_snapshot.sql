@@ -55,6 +55,31 @@ WHEN (
    -- Equal payer split and its sole possible indivisible remainder are
    -- enforceable without SQLite INTEGER/REAL coercion.
    OR NEW.buyer_commission_tahawy IS NOT NEW.seller_commission_tahawy
+   -- Gross is stored in TAHAWY; 2.5% equals exact division by 40.
+   -- Long division keeps the comparison exact beyond SQLite's 64-bit range.
+   OR NOT EXISTS (
+     WITH RECURSIVE
+     gross_digits(pos, digit) AS (
+       SELECT 1, CAST(substr(NEW.commission_gross_tahawy, 1, 1) AS INTEGER)
+       UNION ALL
+       SELECT pos + 1, CAST(substr(NEW.commission_gross_tahawy, pos + 1, 1) AS INTEGER)
+       FROM gross_digits
+       WHERE pos < length(NEW.commission_gross_tahawy)
+     ),
+     commission_division(pos, carry, quotient_text) AS (
+       SELECT 0, 0, ''
+       UNION ALL
+       SELECT
+         d.pos,
+         (c.carry * 10 + d.digit) % 40,
+         c.quotient_text || CAST((c.carry * 10 + d.digit) / 40 AS TEXT)
+       FROM commission_division c JOIN gross_digits d ON d.pos = c.pos + 1
+     )
+     SELECT 1 FROM commission_division
+     WHERE pos = length(NEW.commission_gross_tahawy)
+       AND carry = 0
+       AND COALESCE(NULLIF(ltrim(quotient_text, '0'), ''), '0') = NEW.commission_total_tahawy
+   )
    OR NOT EXISTS (
      WITH RECURSIVE
      digits(pos, digit) AS (
