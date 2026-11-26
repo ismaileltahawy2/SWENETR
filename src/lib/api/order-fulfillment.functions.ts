@@ -917,6 +917,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const fulfilledEventIndex=statements.length;
         statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfilled',?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')")
           .bind(fulfilledEventId,order.id,"تم إتمام الطلب وتثبيت لقطة العمولة في المخزن المعلق",user.id,order.id,user.id));
+        // The post-batch result check is diagnostic only; this in-batch NOT NULL
+        // sentinel makes a missing customer-visible event roll back the entire
+        // vault, order transition, destination, and fulfillment evidence batch.
+        statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfilled_event_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=? WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled')")
+          .bind(uuid(),user.id,fulfilledEventId,user.id,order.id,user.id));
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
           statements.push(...buildCommissionPendingDestinationStatements({
             db,
