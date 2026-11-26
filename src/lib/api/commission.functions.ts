@@ -335,3 +335,50 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
     },
   };
 });
+
+
+export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).validator(z.object({
+  accountCode: z.enum([
+    "commission_pending","swenetr_project","merchant_association","vertical_merchant","vertical_customer",
+    "horizontal_merchant","budget_surplus","buyer_commission","seller_commission","commission_collected",
+    "commission_refunded","commission_payable","tahawy_units",
+  ]).optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok: false as const, message: "دفتر العمولة الموحد متاح لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const limit = data.limit ?? 200;
+  const entries = await db.prepare(`
+    SELECT id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,
+      recipient_id,disposition,reason,unit_domain,currency,currency_minor_unit_precision,
+      currency_definition_version_id,CAST(amount_minor AS TEXT) AS amount_minor,amount_tahawy,
+      source_currency,source_currency_minor_unit_precision,source_currency_definition_version_id,
+      CAST(source_amount_minor AS TEXT) AS source_amount_minor,direction,commission_policy_version,
+      destination_policy_version,source_sha256,idempotency_key,created_at
+    FROM commission_ledger_entries
+    WHERE (? IS NULL OR account_code=?)
+    ORDER BY created_at DESC,id DESC
+    LIMIT ?
+  `).bind(data.accountCode ?? null,data.accountCode ?? null,limit).all<{
+    id:string;source_table:string;source_id:string;order_id:string|null;line_id:string|null;
+    entry_kind:string;account_code:string;component:string;recipient_id:string|null;
+    disposition:string;reason:string|null;unit_domain:"currency_minor"|"tahawy_units";
+    currency:string|null;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
+    amount_minor:string|null;amount_tahawy:string|null;source_currency:string|null;
+    source_currency_minor_unit_precision:number|null;source_currency_definition_version_id:string|null;
+    source_amount_minor:string|null;direction:string;commission_policy_version:string|null;
+    destination_policy_version:string|null;source_sha256:string|null;idempotency_key:string;created_at:string;
+  }>();
+  return {
+    ok: true as const,
+    sourceOfTruth: "commission_ledger_entries" as const,
+    entries: entries.results ?? [],
+    unitDomainsSeparated: true as const,
+    fxApplied: false as const,
+    settlementOrPayoutPerformed: false as const,
+  };
+});
