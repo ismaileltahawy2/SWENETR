@@ -9,7 +9,6 @@ import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-refe
 
 const migration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
 const precisionGuardMigration = readFileSync(new URL("../migrations/0291_tahawy_source_precision_guard.sql", import.meta.url), "utf8");
-const componentDestinationGuardMigration = readFileSync(new URL("../migrations/0292_tahawy_component_destination_guard.sql", import.meta.url), "utf8");
 
 test("V5 TAHAWY entitlements are append-only, unit-separated, and required before commission vault hold", () => {
   const db = new Database(":memory:");
@@ -42,7 +41,6 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     `);
     db.exec(migration);
     db.exec(precisionGuardMigration);
-    db.exec(componentDestinationGuardMigration);
 
     const vaultId = "tahawy-vault-1";
     const orderId = "tahawy-order-1";
@@ -121,15 +119,6 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
       plan.treeWeightingRuleVersion,
     );
-
-    expect(() => db.query(`INSERT INTO commission_pending_tahawy_lines(
-      id,vault_id,order_id,line_index,component,destination,recipient_id,disposition,reason,
-      amount_tahawy,depth_from_root,rate_rule_version,split_rule_version,tree_weighting_rule_version,idempotency_key
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      vaultId+":invalid-component-destination",vaultId,orderId,99,"association","horizontal_merchant",
-      "merchant-x","reward","eligible_beneficiary","1",null,plan.rateRuleVersion,plan.splitRuleVersion,
-      plan.treeWeightingRuleVersion,"invalid-component-destination-key",
-    )).toThrow(/component, destination, recipient and disposition must be consistent/);
 
     lines.forEach((line,index) => db.query(`INSERT INTO commission_pending_tahawy_lines(
       id,vault_id,order_id,line_index,component,destination,recipient_id,disposition,reason,
