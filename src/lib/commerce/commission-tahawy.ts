@@ -79,3 +79,42 @@ export function settleTahawy(tahawy: bigint): { settledMinorUnits: bigint; remai
     remainderTahawy: tahawy % TAHAWY_PER_MINOR_UNIT,
   };
 }
+
+
+export type TahawyCommissionPayerSplit = {
+  commissionTahawy: bigint;
+  buyerCommissionTahawy: bigint;
+  sellerCommissionTahawy: bigint;
+  budgetSurplusRemainderTahawy: bigint;
+  ruleVersion: "commission-payer-split-v2-tahawy-equal";
+};
+
+/**
+ * Split the exact commission pool equally between buyer and seller.
+ * Any indivisible TAHAWY unit is assigned to Budget Surplus, never to either
+ * payer. All values remain in TAHAWY; no minor-unit rounding is performed.
+ */
+export function splitCommissionPayersTahawy(
+  commissionTahawy: bigint,
+): TahawyCommissionPayerSplit {
+  assertNonNegativeBigInt(commissionTahawy, "commissionTahawy");
+  const buyerCommissionTahawy = commissionTahawy / 2n;
+  const sellerCommissionTahawy = commissionTahawy / 2n;
+  const budgetSurplusRemainderTahawy =
+    commissionTahawy - buyerCommissionTahawy - sellerCommissionTahawy;
+
+  if (
+    buyerCommissionTahawy + sellerCommissionTahawy + budgetSurplusRemainderTahawy
+    !== commissionTahawy
+  ) {
+    throw new Error("TAHAWY payer split conservation invariant failed");
+  }
+
+  return {
+    commissionTahawy,
+    buyerCommissionTahawy,
+    sellerCommissionTahawy,
+    budgetSurplusRemainderTahawy,
+    ruleVersion: "commission-payer-split-v2-tahawy-equal",
+  };
+}
