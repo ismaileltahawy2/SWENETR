@@ -37,6 +37,10 @@ test("new fulfillment destination planning enters the unified engine rather than
   expect(fulfillment).toContain('planCommissionEntitlements');
   expect(fulfillment).toContain('from "../commerce/commission-engine"');
   expect(fulfillment).toContain("destinationPlan = planCommissionEntitlements({");
+  expect(fulfillment).toContain("const commissionLineSnapshot = snapshotCommissionOrderLine({");
+  expect(fulfillment).toContain("assertCommissionEntitlementConservation({");
+  expect(fulfillment).toContain("lineSnapshots: [commissionLineSnapshot]");
+  expect(fulfillment).toContain("destinationPlans: [destinationPlan]");
   expect(fulfillment).not.toContain("buildCommissionDestinationPlanV2(");
   expect(fulfillment).not.toContain("buildPendingDestinationLedgerStatements(");
   expect(fulfillment).toContain("buildCommissionReferralV4PendingPlan(db as never,{");
