@@ -52,6 +52,13 @@ WHEN (
    OR length(NEW.seller_net_tahawy)=0
    OR NEW.seller_net_tahawy GLOB '*[^0-9]*'
    OR NEW.seller_net_tahawy GLOB '0*'
+   -- Equal payer split and its sole possible indivisible remainder are
+   -- enforceable without SQLite INTEGER/REAL coercion.
+   OR NEW.buyer_commission_tahawy IS NOT NEW.seller_commission_tahawy
+   OR NEW.budget_surplus_remainder_tahawy IS NOT CASE
+     WHEN substr(NEW.commission_total_tahawy,-1,1) IN ('1','3','5','7','9') THEN '1'
+     ELSE '0'
+   END
  )
 BEGIN
  SELECT RAISE(ABORT, 'TAHAWY payer snapshot requires complete canonical decimal facts and the approved rule version');
