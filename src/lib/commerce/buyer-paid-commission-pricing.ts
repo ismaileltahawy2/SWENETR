@@ -155,3 +155,101 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
     return false;
   }
 }
+
+
+export type RevisedBuyerPaidCommissionOrderSnapshot = {
+  originalQuantity: number;
+  remainingQuantity: number;
+  cancelledQuantity: number;
+  originalGrossMinor: number;
+  remainingGrossMinor: number;
+  cancelledGrossMinor: number;
+  originalCommissionMinor: number;
+  remainingCommissionMinor: number;
+  cancelledCommissionMinor: number;
+  originalBuyerCommissionMinor: number;
+  remainingBuyerCommissionMinor: number;
+  cancelledBuyerCommissionMinor: number;
+  originalSellerCommissionMinor: number;
+  remainingSellerCommissionMinor: number;
+  cancelledSellerCommissionMinor: number;
+  remainingBuyerPayableTotalMinor: number;
+  remainingSellerNetMinor: number;
+};
+
+/**
+ * Derives the effective pre-fulfillment line after committed partial
+ * cancellations without rewriting the original order snapshot. Historical v4
+ * buyer-paid orders retain their payer rule; v5 orders retain the shared split.
+ * All cancelled amounts are exact differences from the original snapshot.
+ */
+export function reviseBuyerPaidCommissionOrderSnapshot(input: {
+  original: PersistedBuyerPaidCommissionOrderSnapshot;
+  remainingQuantity: number;
+}): RevisedBuyerPaidCommissionOrderSnapshot {
+  const original = input.original;
+  if (!hasValidBuyerPaidCommissionOrderSnapshot(original)) {
+    throw new TypeError("cannot revise an invalid immutable buyer-paid commission snapshot");
+  }
+  if (!Number.isSafeInteger(input.remainingQuantity)
+    || input.remainingQuantity < 1
+    || input.remainingQuantity >= original.quantity) {
+    throw new RangeError("remainingQuantity must be positive and lower than the original quantity");
+  }
+
+  const originalPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, original.quantity);
+  const remainingPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, input.remainingQuantity);
+  const buyerPaid = original.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION;
+  const remainingBuyerCommissionMinor = buyerPaid
+    ? remainingPrice.commissionMinor
+    : remainingPrice.buyerCommissionMinor;
+  const remainingSellerCommissionMinor = buyerPaid
+    ? 0
+    : remainingPrice.sellerCommissionMinor;
+  const remainingBuyerPayableTotalMinor = remainingPrice.grossSaleMinor + remainingBuyerCommissionMinor;
+  const remainingSellerNetMinor = remainingPrice.grossSaleMinor - remainingSellerCommissionMinor;
+
+  const cancelledQuantity = original.quantity - input.remainingQuantity;
+  const cancelledGrossMinor = originalPrice.grossSaleMinor - remainingPrice.grossSaleMinor;
+  const cancelledCommissionMinor = original.commissionTotalMinor! - remainingPrice.commissionMinor;
+  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor! - remainingBuyerCommissionMinor;
+  const cancelledSellerCommissionMinor = original.sellerCommissionMinor! - remainingSellerCommissionMinor;
+
+  const values = [
+    remainingBuyerPayableTotalMinor,
+    remainingSellerNetMinor,
+    cancelledGrossMinor,
+    cancelledCommissionMinor,
+    cancelledBuyerCommissionMinor,
+    cancelledSellerCommissionMinor,
+  ];
+  if (values.some(value => !Number.isSafeInteger(value) || value < 0)
+    || remainingBuyerCommissionMinor + remainingSellerCommissionMinor !== remainingPrice.commissionMinor
+    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor !== cancelledCommissionMinor
+    || remainingPrice.grossSaleMinor + cancelledGrossMinor !== original.commissionBasisMinor
+    || remainingPrice.commissionMinor + cancelledCommissionMinor !== original.commissionTotalMinor
+    || remainingBuyerCommissionMinor + cancelledBuyerCommissionMinor !== original.buyerCommissionMinor
+    || remainingSellerCommissionMinor + cancelledSellerCommissionMinor !== original.sellerCommissionMinor) {
+    throw new Error("partial-cancellation commission revision does not conserve the immutable order snapshot");
+  }
+
+  return Object.freeze({
+    originalQuantity: original.quantity,
+    remainingQuantity: input.remainingQuantity,
+    cancelledQuantity,
+    originalGrossMinor: original.commissionBasisMinor,
+    remainingGrossMinor: remainingPrice.grossSaleMinor,
+    cancelledGrossMinor,
+    originalCommissionMinor: original.commissionTotalMinor!,
+    remainingCommissionMinor: remainingPrice.commissionMinor,
+    cancelledCommissionMinor,
+    originalBuyerCommissionMinor: original.buyerCommissionMinor!,
+    remainingBuyerCommissionMinor,
+    cancelledBuyerCommissionMinor,
+    originalSellerCommissionMinor: original.sellerCommissionMinor!,
+    remainingSellerCommissionMinor,
+    cancelledSellerCommissionMinor,
+    remainingBuyerPayableTotalMinor,
+    remainingSellerNetMinor,
+  });
+}
