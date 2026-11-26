@@ -18,6 +18,12 @@ import {
   buildPendingDestinationLedgerStatements,
   type PendingDestinationLedgerDb,
 } from "./commission-pending-destination-ledger-writer";
+import {
+  buildPendingReferralV4CurrencyPersistencePlan,
+  type PendingReferralV4WriterDb,
+  type PendingReferralV4CurrencyPersistenceInput,
+  type PendingReferralV4CurrencyPersistencePlan,
+} from "./commission-pending-referral-v4-writer";
 
 export { COMMISSION_DESTINATION_POLICY_V2 };
 
@@ -269,4 +275,24 @@ export function buildCommissionPendingStageStatements(
     plan,
   });
   return [vaultStatement, ...destinationStatements];
+}
+
+
+/**
+ * Canonical V4 referral sub-ledger staging boundary. It binds the independent
+ * referral pools to the already-approved destination plan before delegating
+ * the deterministic evidence-bound persistence planner.
+ */
+export async function buildCommissionReferralV4PendingPlan(
+  db: PendingReferralV4WriterDb,
+  input: PendingReferralV4CurrencyPersistenceInput,
+  destinationPlan: CommissionDestinationPlan,
+): Promise<PendingReferralV4CurrencyPersistencePlan> {
+  if (input.verticalPoolMinor !== destinationPlan.verticalPoolMinor
+    || input.horizontalPoolMinor !== destinationPlan.horizontalPoolMinor
+    || destinationPlan.policyVersion !== COMMISSION_DESTINATION_POLICY_V2
+    || destinationPlan.totalAccountedMinor !== destinationPlan.commissionMinor) {
+    throw new TypeError("V4 referral pools do not match the immutable commission destination snapshot");
+  }
+  return buildPendingReferralV4CurrencyPersistencePlan(db, input);
 }
