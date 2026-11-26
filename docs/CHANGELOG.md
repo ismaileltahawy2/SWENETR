@@ -1,3 +1,11 @@
+## 2026-11-26 — Canonical commission journal and owner reconciliation
+
+- Added migration 0286 with one append-only commission journal for pending-vault holds, immutable buyer/seller payer-share memo entries, and V2 destination entitlements. Cash and TAHAWY remain separate unit domains; the journal does not authorize collection, payout or settlement.
+- Exposed canonical Budget Surplus journal entries and grouped counts through the owner-only read API. The owner view identifies the canonical journal as authoritative and legacy pending-surplus rows as compatibility projections to prevent double-counting.
+- Split the V5 fulfillment statement sequence into vault anchor, order status transition, then destination rows. Kept the old combined builder only as a deprecated compatibility surface; active V5 fulfillment does not call it.
+- Updated regression contracts to reflect the canonical engine entry points and split fulfillment ordering.
+- CircleCI `ci/circleci: verify` passed on head `d196ecc035ada3d1d12d913f935899d35ac32247`. Later documentation-only commit verification is pending. No live D1 migration, deployment, collection, payout or settlement occurred.
+
 ## 2026-11-25 — Destination-ledger regression assertion alignment
 
 - Corrected a migration-contract test whose expected error text no longer matched the pending destination writer's component-reconciliation guard.
