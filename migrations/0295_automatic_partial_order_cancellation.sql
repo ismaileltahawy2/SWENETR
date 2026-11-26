@@ -189,7 +189,8 @@ WHEN NOT EXISTS (
   AND length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentsSha256'))=64
   AND NOT EXISTS(SELECT 1 FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j WHERE NOT EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.id=j.value AND a.order_id=o.id))
   AND NOT EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id
-    AND (SELECT COUNT(*) FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j WHERE j.value=a.id)<>1)
+    AND (SELECT COUNT(*) FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j
+      WHERE j.value=a.id AND CAST(j.key AS INTEGER)=a.sequence_number-1)<>1)
   AND json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE(
     (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
   AND json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor
