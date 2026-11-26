@@ -10,6 +10,8 @@ import {
   type CommissionDestinationPlan,
 } from "./commission-destination-allocation-v2";
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
+import { buildPendingTahawyLedgerStatements, type PendingTahawyLedgerDb } from "./commission-pending-tahawy-ledger-writer";
+import type { TahawyCommissionPlan } from "./commission-tahawy-allocation";
 import {
   buildPendingCommissionVaultInsert,
   type PendingCommissionVaultDb,
@@ -343,6 +345,36 @@ export function buildCommissionPendingVaultAnchorStatement(
 }
 
 /** Build destination and surplus compatibility rows only after the order is fulfilled. */
+export function buildCommissionPendingTahawyStatements(input: {
+  db: PendingTahawyLedgerDb;
+  vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db">;
+  plan: TahawyCommissionPlan;
+  planSha256: string;
+  evidenceSha256: string;
+}): unknown[] {
+  const { vault, plan } = input;
+  if (vault.commissionPolicyVersion !== SHARED_COMMISSION_POLICY_VERSION
+    || vault.commissionTahawy !== plan.commissionTahawy
+    || vault.projectShareTahawy !== plan.projectTahawy
+    || vault.referralTreeShareTahawy !== plan.referralTreeTahawy
+    || vault.transactionReferralShareTahawy !== plan.transactionReferralTahawy
+    || vault.associationShareTahawy !== plan.associationTahawy
+    || vault.tahawyRateRuleVersion !== plan.rateRuleVersion
+    || vault.tahawySplitRuleVersion !== plan.splitRuleVersion
+    || vault.tahawyTreeWeightingRuleVersion !== plan.treeWeightingRuleVersion
+    || plan.totalAccountedTahawy !== plan.commissionTahawy) {
+    throw new TypeError("pending commission vault and TAHAWY entitlement plan snapshots do not reconcile");
+  }
+  return buildPendingTahawyLedgerStatements({
+    db: input.db,
+    vaultId: vault.id,
+    orderId: vault.orderId,
+    plan,
+    planSha256: input.planSha256,
+    evidenceSha256: input.evidenceSha256,
+  });
+}
+
 export function buildCommissionPendingDestinationStatements(
   input: CommissionPendingStageInput,
 ): unknown[] {
