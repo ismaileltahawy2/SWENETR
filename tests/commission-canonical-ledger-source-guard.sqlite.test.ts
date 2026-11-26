@@ -24,7 +24,7 @@ function createGuardDatabase() {
       currency_definition_version_id TEXT NOT NULL, commission_total_minor INTEGER NOT NULL,
       buyer_commission_minor INTEGER NOT NULL, seller_commission_minor INTEGER NOT NULL,
       commission_policy_version TEXT NOT NULL, destination_policy_version TEXT NOT NULL,
-      commission_tahawy TEXT, gross_minor INTEGER NOT NULL
+      commission_tahawy TEXT, gross_minor INTEGER NOT NULL, created_at TEXT NOT NULL
     );
     CREATE TABLE commission_pending_destination_lines (
       id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, order_id TEXT NOT NULL,
@@ -47,9 +47,9 @@ function createGuardDatabase() {
 test("canonical journal guard accepts exact vault and destination projections only", () => {
   const db = createGuardDatabase();
   try {
-    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run("vault-1", "order-1", "a".repeat(64), "policy_review", "EGP", 2, "egp-v1", 250, 125, 125,
-        "commission-policy-v5", "destination-v2", "1000000", 10000);
+        "commission-policy-v5", "destination-v2", "1000000", 10000, "2026-11-26T12:00:00.000Z");
 
     const insertVaultHold = (amount: number, key = "commission-ledger:hold:vault-1") => db.query(`
       INSERT INTO commission_ledger_entries (
