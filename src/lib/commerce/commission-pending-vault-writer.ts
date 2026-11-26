@@ -40,8 +40,6 @@ export function buildPendingCommissionVaultInsert(input: {
     || input.associationShareTahawy !== expected.associationTahawy.toString()) {
     throw new TypeError("pending vault TAHAWY amounts do not match the gross-sale 250bp policy snapshot");
   }
- } else if (requiresTahawySnapshot) {
-  throw new TypeError("shared V5 commission vault requires a complete TAHAWY snapshot");
  }
  return input.db.prepare(`INSERT INTO commission_pending_vault (
   id,order_id,merchant_id,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_total_minor,buyer_commission_minor,
