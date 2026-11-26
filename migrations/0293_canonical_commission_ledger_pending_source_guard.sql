@@ -22,6 +22,8 @@ WHEN NOT (
             AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
             AND NEW.currency_definition_version_id IS v.currency_definition_version_id
             AND NEW.amount_minor IS v.commission_total_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
             AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
             AND NEW.destination_policy_version IS v.destination_policy_version
           )
@@ -35,6 +37,8 @@ WHEN NOT (
             AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
             AND NEW.currency_definition_version_id IS v.currency_definition_version_id
             AND NEW.amount_minor IS v.buyer_commission_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
             AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
             AND NEW.destination_policy_version IS v.destination_policy_version
           )
@@ -48,6 +52,8 @@ WHEN NOT (
             AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
             AND NEW.currency_definition_version_id IS v.currency_definition_version_id
             AND NEW.amount_minor IS v.seller_commission_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
             AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
             AND NEW.destination_policy_version IS v.destination_policy_version
           )
@@ -124,6 +130,8 @@ WHEN NOT (
         AND NEW.currency_minor_unit_precision IS l.currency_minor_unit_precision
         AND NEW.currency_definition_version_id IS l.currency_definition_version_id
         AND NEW.amount_minor IS l.amount_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
         AND NEW.direction='memo' AND NEW.commission_policy_version IS NULL
         AND NEW.destination_policy_version IS l.policy_version
     )
