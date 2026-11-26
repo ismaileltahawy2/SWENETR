@@ -3,6 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { getAccount, logoutAccount } from "@/lib/api/identity.functions";
 import { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "@/lib/api/fx-display.functions";
 import { getMyOrders, getMyOrderDetails } from "@/lib/api/customer-orders.functions";
+import { getMyTahawyAggregationLedgerStatus } from "@/lib/api/tahawy.functions";
+import { TahawyPendingCommissionPanel } from "@/components/custom-ui/tahawy-pending-commission-panel";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { CUSTOMER_DISPLAY_CURRENCY_CODES, type CustomerDisplayCurrency } from "@/lib/commerce/customer-display-currency";
 
@@ -16,6 +18,8 @@ function getStoredAccountLanguage(): "ar" | "en" {
 function subscribeToAccountLanguage(): () => void {
   return () => undefined;
 }
+
+type TahawyStatus = Awaited<ReturnType<typeof getMyTahawyAggregationLedgerStatus>>;
 
 type CustomerOrder = {
   id: string;
@@ -93,6 +97,8 @@ function AccountPage() {
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [tahawyStatus, setTahawyStatus] = useState<TahawyStatus | null>(null);
+  const [tahawyLoading, setTahawyLoading] = useState(true);
   const [ordersMessage, setOrdersMessage] = useState("");
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [orderDetails, setOrderDetails] = useState<Record<string, CustomerOrderDetail>>({});
@@ -109,8 +115,13 @@ function AccountPage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAccount(), getMyDisplayCurrencyPreference(), getMyOrders().catch(() => ({ ok: false as const, message: "تعذر تحميل سجل الطلبات. حاول مرة أخرى.", orders: [] as CustomerOrder[] }))])
-      .then(([account, preference, history]) => {
+    void Promise.all([
+      getAccount(),
+      getMyDisplayCurrencyPreference(),
+      getMyOrders().catch(() => ({ ok: false as const, message: "تعذر تحميل سجل الطلبات. حاول مرة أخرى.", orders: [] as CustomerOrder[] })),
+      getMyTahawyAggregationLedgerStatus().catch(() => ({ ok: false as const, message: "تعذر تحميل استحقاقات TAHAWY." })),
+    ])
+      .then(([account, preference, history, tahawy]) => {
         if (!active) return;
         if (!account.user) {
           window.location.replace("/login");
@@ -135,6 +146,8 @@ function AccountPage() {
         } else {
           setOrdersMessage(history.message);
         }
+        setTahawyStatus(tahawy);
+        setTahawyLoading(false);
         setLoaded(true);
       })
       .catch(() => {
@@ -344,6 +357,7 @@ function AccountPage() {
             </div>
           )}
         </section>
+        <TahawyPendingCommissionPanel status={tahawyStatus} loading={tahawyLoading} language={language} />
       </section>
     </main>
   );
