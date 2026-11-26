@@ -47,3 +47,9 @@ test("database rejects V4 referral rows that are not unique exact projections of
   expect(referralProjectionMigration).toContain("prior.plan_id=NEW.plan_id AND used.id=d.id");
   expect(referralProjectionMigration).toContain("V4 referral row must be a unique exact projection");
 });
+
+test("deprecated combined staging helper fails closed instead of emitting invalid statement order", () => {
+  expect(engine).toContain("export function buildCommissionPendingStageStatements(_input: CommissionPendingStageInput): never");
+  expect(engine).toContain("unsafe combined commission staging is disabled");
+  expect(engine).not.toContain("return [\n    buildCommissionPendingVaultAnchorStatement");
+});
