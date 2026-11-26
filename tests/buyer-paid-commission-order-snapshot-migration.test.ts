@@ -406,6 +406,14 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       sellerCommissionMinor: 100,
       buyerPayableTotalMinor: 8_100,
       sellerNetMinor: 7_900,
+      commissionTahawy: "20000000000",
+      tahawyRateRuleVersion: "commission-tahawy-v2-250bp",
+      tahawySplitRuleVersion: "commission-tahawy-v1-50-20-20-10",
+      tahawyTreeWeightingRuleVersion: "registration-tree-v1",
+      tahawyComponents: {
+        project: "10000000000", referralTree: "4000000000",
+        transactionReferral: "4000000000", association: "2000000000",
+      },
     };
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
@@ -420,6 +428,22 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         associationCandidates: [],
       },
       destinationPolicy: { status: "unresolved", reason: "owner policy reconciliation required" },
+      tahawyPolicy: {
+        rateRuleVersion: "commission-tahawy-v2-250bp",
+        splitRuleVersion: "commission-tahawy-v1-50-20-20-10",
+        treeWeightingRuleVersion: "registration-tree-v1",
+        plan: {
+          commissionTahawy: "20000000000", projectTahawy: "10000000000",
+          referralTreeTahawy: "4000000000", transactionReferralTahawy: "4000000000",
+          associationTahawy: "2000000000", totalAccountedTahawy: "20000000000",
+          lines: [
+            {component:"project",destination:"project",recipientId:"swenetr_project",disposition:"retained",reason:"project_share",amountTahawy:"10000000000",depthFromRoot:null},
+            {component:"association",destination:"association",recipientId:null,disposition:"held",reason:"evidence_unverified",amountTahawy:"2000000000",depthFromRoot:null},
+            {component:"vertical",destination:"vertical_merchant",recipientId:null,disposition:"held",reason:"evidence_unverified",amountTahawy:"4000000000",depthFromRoot:null},
+            {component:"horizontal",destination:"horizontal_merchant",recipientId:null,disposition:"held",reason:"evidence_unverified",amountTahawy:"4000000000",depthFromRoot:null},
+          ],
+        },
+      },
     });
     const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
     const snapshotSha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
@@ -427,13 +451,46 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
-      payload_json,payload_sha256,state,destination_policy_status,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?)`).run(
+      commission_payer,commission_split_rule_version,commission_tahawy,project_share_tahawy,
+      referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
+      tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,
+      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,
+      destination_policy_status,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?)`).run(
       vaultId,orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      "20000000000","10000000000","4000000000","4000000000","2000000000",
+      "commission-tahawy-v2-250bp","commission-tahawy-v1-50-20-20-10","registration-tree-v1",
       snapshotSha256,payloadJson,payloadSha256,guardEventId,
+    );
+    const tahawyLines = [
+      ["project","project","swenetr_project","retained","project_share","10000000000",null],
+      ["association","association",null,"held","evidence_unverified","2000000000",null],
+      ["vertical","vertical_merchant",null,"held","evidence_unverified","4000000000",null],
+      ["horizontal","horizontal_merchant",null,"held","evidence_unverified","4000000000",null],
+    ] as const;
+    tahawyLines.forEach((line,index) => db.query(`
+      INSERT INTO commission_pending_tahawy_lines (
+        id,vault_id,order_id,line_index,component,destination,recipient_id,disposition,reason,
+        amount_tahawy,depth_from_root,rate_rule_version,split_rule_version,tree_weighting_rule_version,idempotency_key
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run(
+      vaultId+":tahawy:"+index,vaultId,orderId,index,line[0],line[1],line[2],line[3],line[4],
+      line[5],line[6],"commission-tahawy-v2-250bp","commission-tahawy-v1-50-20-20-10",
+      "registration-tree-v1","commission-pending-tahawy:"+vaultId+":"+index,
+    ));
+    db.query(`
+      INSERT INTO commission_pending_tahawy_plan_commits (
+        id,vault_id,order_id,rate_rule_version,split_rule_version,tree_weighting_rule_version,
+        plan_sha256,evidence_sha256,line_count,total_input_tahawy,total_accounted_tahawy,
+        project_total_tahawy,association_total_tahawy,vertical_total_tahawy,horizontal_total_tahawy,idempotency_key
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run(
+      vaultId+":tahawy-plan-commit",vaultId,orderId,"commission-tahawy-v2-250bp",
+      "commission-tahawy-v1-50-20-20-10","registration-tree-v1","a".repeat(64),"b".repeat(64),4,
+      "20000000000","20000000000","10000000000","2000000000","4000000000","4000000000",
+      "commission-pending-tahawy-commit:"+vaultId,
     );
     expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
       .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
