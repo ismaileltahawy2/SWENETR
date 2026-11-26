@@ -142,6 +142,7 @@ BEGIN SELECT RAISE(ABORT,'pending TAHAWY commission lines are append-only'); END
 CREATE TRIGGER trg_commission_ledger_capture_tahawy_hold
 AFTER INSERT ON commission_pending_vault
 WHEN NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+ AND NEW.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
 BEGIN
  INSERT INTO commission_ledger_entries (
   id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
