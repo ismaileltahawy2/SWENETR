@@ -23,6 +23,7 @@ WHEN (
  )
  AND (
    NEW.commission_snapshot_required IS NOT 1
+   OR NEW.currency IS NOT 'EGP'
    OR NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-split-v2-tahawy-equal'
    OR NEW.commission_gross_tahawy IS NULL
    OR NEW.commission_total_tahawy IS NULL
