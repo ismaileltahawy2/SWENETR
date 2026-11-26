@@ -64,3 +64,40 @@ test("customer and merchant order projections expose remaining quantity and fina
   expect(customerUi).toContain("partiallyCancelOrder");
   expect(merchantUi).toContain("partiallyCancelOrder");
 });
+
+test("adjustment events are bound to the exact immutable actor and order", () => {
+  expect(migration).toContain("ALTER TABLE order_events ADD COLUMN quantity_adjustment_id TEXT REFERENCES order_quantity_adjustments(id)");
+  expect(migration).toContain("CREATE UNIQUE INDEX idx_order_events_quantity_adjustment");
+  expect(migration).toContain("a.order_id=NEW.order_id");
+  expect(migration).toContain("a.actor_user_id=NEW.actor_user_id");
+  expect(migration).toContain("NEW.event_type='partially_cancelled'");
+});
+
+test("pending-vault evidence binds the complete ordered adjustment set and effective line", () => {
+  expect(migration).toContain("quantityAdjustmentIds");
+  expect(migration).toContain("quantityAdjustmentsSha256");
+  expect(migration).toContain("json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor");
+  expect(migration).toContain("NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
+});
+
+test("partial cancellation writes are atomic and never rewrite the original order snapshot", () => {
+  expect(api).toContain("await db.batch([");
+  expect(api).toContain("INSERT INTO order_quantity_adjustments");
+  expect(api).toContain("UPDATE products SET stock=stock+?");
+  expect(api).toContain("event_type='partially_cancelled'");
+  expect(api).toContain("partial_adjustment_insert_guard");
+  expect(api).toContain("partial_stock_restore_guard");
+  expect(api).toContain("partial_event_guard");
+  expect(api).not.toContain("UPDATE orders SET quantity=");
+  expect(api).not.toContain("UPDATE orders SET total_minor=");
+});
+
+test("fulfilled-order gate accepts the effective pending-vault snapshot but preserves legacy allocation evidence", () => {
+  expect(migration).toContain("DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot");
+  expect(migration).toContain("v.gross_minor=NEW.unit_price_minor*(NEW.quantity-COALESCE");
+  expect(migration).toContain("v.buyer_payable_total_minor=v.gross_minor+v.buyer_commission_minor");
+  expect(migration).toContain("v.seller_net_minor=v.gross_minor-v.seller_commission_minor");
+  expect(migration).toContain("a.gross_minor=NEW.commission_basis_minor");
+});
