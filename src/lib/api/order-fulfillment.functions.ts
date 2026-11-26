@@ -39,7 +39,7 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 import { buildPendingCommissionVaultInsert } from "../commerce/commission-pending-vault-writer";
-import { planCommissionEntitlements, buildCommissionPendingStageStatements, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, buildCommissionPendingStageStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -47,7 +47,6 @@ import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vaul
 import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
-import { buildPendingReferralV4CurrencyPersistencePlan } from "../commerce/commission-pending-referral-v4-writer";
 import { validateReferralV3OrderEvidence, digestReferralV3OrderEvidenceSnapshot } from "../commerce/referral-v3-order-evidence";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
@@ -732,7 +731,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         let v4CommitIndex=-1;
         if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
           try {
-            const v4Persistence = await buildPendingReferralV4CurrencyPersistencePlan(db as never,{
+            const v4Persistence = await buildCommissionReferralV4PendingPlan(db as never,{
               vaultId,
               orderId:order.id,
               sourceDestinationCommitId:vaultId+":destination-plan-commit",
@@ -747,7 +746,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               verticalMerchantRecipients:referralV4Evidence.verticalMerchantRecipients,
               verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
               horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
-            });
+            },destinationPlan);
             v4CommitIndex=statements.length+v4Persistence.statements.length-1;
             statements.push(...v4Persistence.statements);
           } catch {
