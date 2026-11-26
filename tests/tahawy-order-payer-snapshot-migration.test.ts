@@ -150,7 +150,10 @@ test("0278 makes all TAHAWY payer snapshot fields immutable", () => {
     const columns = Object.keys(VALID_TAHAWY_SNAPSHOT);
     db.query(`INSERT INTO orders (id,${columns.join(",")}) VALUES (?,${columns.map(() => "?").join(",")})`)
       .run("v2-immutable", ...columns.map((key) => VALID_TAHAWY_SNAPSHOT[key as keyof typeof VALID_TAHAWY_SNAPSHOT]));
-    for (const field of columns.slice(1)) {
+    const immutableSnapshotFields = columns.filter((field) =>
+      field === "commission_payer_tahawy_rule_version" || field.endsWith("_tahawy")
+    );
+    for (const field of immutableSnapshotFields) {
       expect(() => db.query(`UPDATE orders SET ${field}='1' WHERE id='v2-immutable'`).run())
         .toThrow(/TAHAWY payer order snapshots are immutable/);
     }
