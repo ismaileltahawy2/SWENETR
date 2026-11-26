@@ -15,7 +15,7 @@ import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-repla
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
-import { hasValidBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
+import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
 
 import type { RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
@@ -60,7 +60,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+      let order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
         id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
@@ -95,6 +95,57 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return {
           ok: false as const,
           message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
+        };
+      }
+      const originalOrderQuantity = order.quantity;
+      const adjustmentResult = await db.prepare(
+        "SELECT id,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at FROM order_quantity_adjustments WHERE order_id=? ORDER BY created_at ASC,id ASC",
+      ).bind(order.id).all<{
+        id:string;accepted_quantity:number;remaining_quantity:number;actor_user_id:string;actor_role:"customer"|"merchant";
+        original_snapshot_sha256:string;adjustment_snapshot_sha256:string;created_at:string;
+      }>();
+      const quantityAdjustments = adjustmentResult.results ?? [];
+      const cancelledQuantity = quantityAdjustments.reduce((sum,row)=>sum+row.accepted_quantity,0);
+      if (!Number.isSafeInteger(cancelledQuantity) || cancelledQuantity < 0 || cancelledQuantity >= originalOrderQuantity
+        || quantityAdjustments.some((row,index)=>row.remaining_quantity !== originalOrderQuantity
+          - quantityAdjustments.slice(0,index+1).reduce((total,item)=>total+item.accepted_quantity,0))) {
+        return {ok:false as const,message:"سجل تعديلات الكمية غير متسق مع الكمية الأصلية؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+      }
+      const remainingOrderQuantity = originalOrderQuantity-cancelledQuantity;
+      const quantityAdjustmentEvidenceSha256 = await digestHex(JSON.stringify(quantityAdjustments));
+      if (cancelledQuantity > 0) {
+        let revised;
+        try {
+          revised = reviseBuyerPaidCommissionOrderSnapshot({
+            original:{
+              unitPriceMinor:order.unit_price_minor,quantity:originalOrderQuantity,currency:order.currency,
+              totalMinor:order.total_minor,commissionBasisMinor:order.commission_basis_minor,
+              commissionSnapshotRequired:order.commission_snapshot_required,
+              commissionPolicyVersion:order.commission_policy_version,
+              commissionTransactionKind:order.commission_transaction_kind,
+              commissionRateRuleVersion:order.commission_rate_rule_version,
+              commissionRateBasisPoints:order.commission_rate_basis_points,
+              commissionPayerRuleVersion:order.commission_payer_rule_version,
+              commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
+              commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
+              sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
+              sellerNetMinor:order.seller_net_minor,
+            },
+            remainingQuantity:remainingOrderQuantity,
+          });
+        } catch {
+          return {ok:false as const,message:"تعذر إعادة اشتقاق لقطة العمولة للكمية المتبقية مع الحفاظ على سياسة المشتري والبائع؛ أوقفنا الإتمام للمراجعة."};
+        }
+        order = {
+          ...order,
+          quantity:remainingOrderQuantity,
+          total_minor:revised.remainingGrossMinor,
+          commission_basis_minor:revised.remainingGrossMinor,
+          commission_total_minor:revised.remainingCommissionMinor,
+          buyer_commission_minor:revised.remainingBuyerCommissionMinor,
+          seller_commission_minor:revised.remainingSellerCommissionMinor,
+          buyer_payable_total_minor:revised.remainingBuyerPayableTotalMinor,
+          seller_net_minor:revised.remainingSellerNetMinor,
         };
       }
       if (order.status === "fulfilled") {
@@ -740,6 +791,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
           canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
+          originalQuantity:originalOrderQuantity,cancelledQuantity,quantityAdjustmentIds:quantityAdjustments.map(row=>row.id),
+          quantityAdjustmentsSha256:quantityAdjustmentEvidenceSha256,
           currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
           grossMinor:order.commission_basis_minor,commissionPolicyVersion:order.commission_policy_version,
           commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
