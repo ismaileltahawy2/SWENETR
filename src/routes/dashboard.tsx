@@ -21,12 +21,13 @@ function money(minor: number, currency: string, precision?: number | null) {
 }
 function orderAmount(order: {
   total_minor: string;
+  remaining_total_minor?: number;
   currency: string;
   currency_minor_unit_precision?: number | null;
   commission_snapshot_required?: number;
 }) {
   if (order.currency_minor_unit_precision !== null && order.currency_minor_unit_precision !== undefined) {
-    const minor = Number(order.total_minor);
+    const minor = Number(order.remaining_total_minor ?? order.total_minor);
     if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, order.currency, order.currency_minor_unit_precision);
   }
   return `${order.currency} ${order.total_minor} (وحدة صغرى؛ دقة غير موثقة)`;
@@ -697,10 +698,10 @@ function DashboardPage() {
                         <span>
                           {o.customer_name} · {o.remaining_quantity} من أصل {o.quantity} قطعة متبقية · {orderAmount(o)}
                         </span>
-                        {o.commission_snapshot_required === 1 && o.seller_commission_minor !== null && o.seller_commission_minor !== undefined && o.seller_net_minor !== null && o.seller_net_minor !== undefined ? (
+                        {o.commission_snapshot_required === 1 && o.remaining_seller_commission_minor !== null && o.remaining_seller_commission_minor !== undefined && o.remaining_seller_net_minor !== null && o.remaining_seller_net_minor !== undefined ? (
                           <small>{o.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
                             ? "حصة البائع 1.25%"
-                            : "حصة البائع المسجلة وفق السياسة التاريخية"}: {money(o.seller_commission_minor, o.currency, o.currency_minor_unit_precision)} · صافي البائع التقديري: {money(o.seller_net_minor, o.currency, o.currency_minor_unit_precision)}</small>
+                            : "حصة البائع المسجلة وفق السياسة التاريخية"}: {money(o.remaining_seller_commission_minor, o.currency, o.currency_minor_unit_precision)} · صافي البائع التقديري للكمية المتبقية: {money(o.remaining_seller_net_minor, o.currency, o.currency_minor_unit_precision)}</small>
                         ) : null}
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
