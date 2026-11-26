@@ -97,8 +97,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         };
       }
       if (order.status === "fulfilled") {
-        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status FROM commission_pending_vault WHERE order_id=?")
-          .bind(order.id).first<{id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string;destination_policy_version:string|null;destination_plan_sha256:string|null;destination_plan_status:"not_snapshotted"|"snapshot_approved_pending"}>();
+        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version FROM commission_pending_vault WHERE order_id=?")
+          .bind(order.id).first<{
+            id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string;
+            destination_policy_version:string|null;destination_plan_sha256:string|null;destination_plan_status:"not_snapshotted"|"snapshot_approved_pending";
+            currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;gross_minor:number;
+            commission_tahawy:string|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
+            transaction_referral_share_tahawy:string|null;association_share_tahawy:string|null;
+            tahawy_rate_rule_version:string|null;tahawy_split_rule_version:string|null;tahawy_tree_weighting_rule_version:string|null;
+          }>();
         if (heldVault) {
           let payloadValid=false;
           try {
