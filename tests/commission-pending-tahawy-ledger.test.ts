@@ -31,7 +31,7 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
         UNIQUE(source_table,source_id)
       );
       CREATE TABLE commission_pending_destination_plan_commits (
-        vault_id TEXT PRIMARY KEY, evidence_sha256 TEXT NOT NULL
+        vault_id TEXT PRIMARY KEY, order_id TEXT NOT NULL, evidence_sha256 TEXT NOT NULL
       );
       CREATE TABLE order_events (id TEXT PRIMARY KEY,order_id TEXT NOT NULL,event_type TEXT NOT NULL);
     `);
@@ -70,8 +70,8 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
       tahawyPolicy:{plan,planSha256:planSha,evidenceSha256:evidenceSha},
     });
     db.query("INSERT INTO orders(id,referral_tree_rule_version) VALUES (?,?)").run(orderId,"registration-tree-v1-child-double-parent");
-    db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,evidence_sha256) VALUES (?,?)")
-      .run(vaultId,evidenceSha);
+    db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,order_id,evidence_sha256) VALUES (?,?,?)")
+      .run(vaultId,orderId,evidenceSha);
 
     // A valid TAHAWY snapshot is not enough: its cash-currency destination
     // plan must already be committed in the same vault before TAHAWY lines.
