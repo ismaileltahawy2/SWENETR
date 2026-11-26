@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
 const referralProjectionMigration = readFileSync(new URL("../migrations/0287_referral_v4_lines_are_canonical_destination_projections.sql", import.meta.url), "utf8");
 const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_ledger_source_hash_capture.sql", import.meta.url), "utf8");
+const allCurrencyMigration = readFileSync(new URL("../migrations/0289_commission_snapshots_support_all_approved_currencies.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
@@ -62,4 +63,14 @@ test("new canonical journal rows retain the immutable source-vault payload diges
   expect(sourceHashMigration).toContain("NEW.payload_sha256");
   expect(sourceHashMigration).toContain("SELECT v.payload_sha256 FROM commission_pending_vault v WHERE v.id=NEW.vault_id");
   expect(sourceHashMigration).toContain("Historical rows remain unchanged; no digest is guessed");
+});
+
+test("commission snapshots support every active approved currency without weakening currency precision controls", () => {
+  expect(allCurrencyMigration).toContain("DROP TRIGGER trg_orders_buyer_commission_snapshot_insert_guard");
+  expect(allCurrencyMigration).toContain("DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot");
+  expect(allCurrencyMigration).not.toContain("NEW.currency IS NOT 'EGP'");
+  expect(allCurrencyMigration).toContain("NEW.commission_rate_basis_points IS NOT 250");
+  expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version IS NOT 'commission-payer-v2-shared-125bp'");
+  expect(readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8")).toContain("every new order requires the current approved product currency precision snapshot");
+  expect(readFileSync(new URL("../migrations/0284_currency_registry_current_version_and_lifecycle.sql", import.meta.url), "utf8")).toContain("registry_status='active'");
 });
