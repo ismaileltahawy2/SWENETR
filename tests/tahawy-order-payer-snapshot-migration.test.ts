@@ -9,7 +9,8 @@ function createDb() {
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
       commission_snapshot_required INTEGER NOT NULL DEFAULT 0,
-      commission_payer_rule_version TEXT
+      commission_payer_rule_version TEXT,
+      total_minor INTEGER NOT NULL DEFAULT 0
     );
   `);
   db.exec(readFileSync(join(import.meta.dir,
@@ -19,6 +20,7 @@ function createDb() {
 
 const VALID_TAHAWY_SNAPSHOT = {
   commission_snapshot_required: 1,
+  total_minor: 100000,
   commission_payer_tahawy_rule_version: "commission-payer-split-v2-tahawy-equal",
   commission_gross_tahawy: "10000000000000",
   commission_total_tahawy: "250000000000",
@@ -66,12 +68,13 @@ test("0278 performs exact TAHAWY division beyond SQLite signed 64-bit range", ()
   try {
     const values = {
       ...VALID_TAHAWY_SNAPSHOT,
-      commission_gross_tahawy: "1000000000000000000000000000000000",
-      commission_total_tahawy: "25000000000000000000000000000000",
-      buyer_commission_tahawy: "12500000000000000000000000000000",
-      seller_commission_tahawy: "12500000000000000000000000000000",
-      buyer_payable_total_tahawy: "1012500000000000000000000000000000",
-      seller_net_tahawy: "987500000000000000000000000000000",
+      total_minor: 9007199254740991,
+      commission_gross_tahawy: "900719925474099100000000",
+      commission_total_tahawy: "22517998136852477500000",
+      buyer_commission_tahawy: "11258999068426238750000",
+      seller_commission_tahawy: "11258999068426238750000",
+      buyer_payable_total_tahawy: "911978924542525338750000",
+      seller_net_tahawy: "889460926405672861250000",
     };
     const columns = Object.keys(values);
     db.query(`INSERT INTO orders (id,${columns.join(",")}) VALUES (?,${columns.map(() => "?").join(",")})`)
@@ -96,6 +99,10 @@ test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", ()
     expect(() => db.query(
       "INSERT INTO orders (id,commission_snapshot_required,commission_total_tahawy) VALUES ('orphan-field',1,'10')",
     ).run()).toThrow(/TAHAWY payer snapshot/);
+    expect(() => insert("gross-mismatch", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      total_minor: 100001,
+    })).toThrow(/TAHAWY payer snapshot/);
     expect(() => insert("leading-zero", {
       ...VALID_TAHAWY_SNAPSHOT,
       buyer_commission_tahawy: "0125",
