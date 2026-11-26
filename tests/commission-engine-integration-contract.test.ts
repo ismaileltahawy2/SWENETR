@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 
 test("new order placement enters the unified commission engine and does not call the legacy pricing helper", () => {
   expect(placement).toContain('from "../commerce/commission-engine"');
@@ -39,9 +40,22 @@ test("new fulfillment destination planning enters the unified engine rather than
 });
 
 test("V4 referral compatibility rows must be an exact projection of canonical V2 vertical and horizontal entitlements", () => {
-  const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
   expect(engine).toContain("destinationPlan.lines");
   expect(engine).toContain('line.sourceComponent === "vertical" || line.sourceComponent === "horizontal"');
   expect(engine).toContain("canonicalize(expectedReferralLines)");
   expect(engine).toContain("V4 referral evidence rows diverge from the canonical V2 destination entitlements");
+});
+
+test("V5 cash and TAHAWY entitlements are snapshotted and committed in the same atomic fulfillment batch", () => {
+  expect(fulfillment).toContain("planCommissionTahawyEntitlements({");
+  expect(fulfillment).toContain("commissionTahawy:tahawyPlan?.commissionTahawy ?? null");
+  expect(fulfillment).toContain("tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null");
+  expect(fulfillment).toContain("buildCommissionPendingTahawyStatements({");
+  expect(engine).toContain("export function buildCommissionPendingTahawyStatements(");
+  expect(engine).toContain("pending commission vault and TAHAWY entitlement plan snapshots do not reconcile");
+  const transition = fulfillment.indexOf("statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id");
+  const tahawy = fulfillment.indexOf("statements.push(...buildCommissionPendingTahawyStatements");
+  const guard = fulfillment.indexOf("const guardIndex=statements.length");
+  expect(tahawy).toBeGreaterThan(transition);
+  expect(guard).toBeGreaterThan(tahawy);
 });
