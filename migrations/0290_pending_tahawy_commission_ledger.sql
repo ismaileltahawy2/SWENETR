@@ -126,6 +126,11 @@ WHEN NOT EXISTS (
   AND NEW.rate_rule_version=v.tahawy_rate_rule_version
   AND NEW.split_rule_version=v.tahawy_split_rule_version
   AND NEW.tree_weighting_rule_version=v.tahawy_tree_weighting_rule_version
+  AND EXISTS (
+   SELECT 1 FROM commission_pending_destination_plan_commits d
+   WHERE d.vault_id=v.id AND d.order_id=v.order_id
+    AND d.evidence_sha256=json_extract(v.payload_json,'$.tahawyPolicy.evidenceSha256')
+  )
 )
 OR EXISTS (SELECT 1 FROM commission_pending_tahawy_plan_commits c WHERE c.vault_id=NEW.vault_id)
 BEGIN
