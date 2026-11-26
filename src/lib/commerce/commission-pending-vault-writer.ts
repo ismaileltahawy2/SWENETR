@@ -1,3 +1,10 @@
+import {
+  calculateCommissionTahawy,
+  splitCommissionTahawy,
+  TAHAWY_COMMISSION_RATE_RULE_VERSION,
+  TAHAWY_COMMISSION_RULE_VERSION,
+} from "./commission-tahawy";
+
 export type PendingCommissionVaultDb = { prepare(sql: string): { bind(...values: unknown[]): unknown } };
 export function buildPendingCommissionVaultInsert(input: {
  db: PendingCommissionVaultDb; id: string; orderId: string; merchantId: string; currency: string; currencyMinorUnitPrecision: number; currencyDefinitionVersionId: string;
@@ -11,6 +18,31 @@ export function buildPendingCommissionVaultInsert(input: {
  commissionDestinationPolicyVersion: string | null; snapshotSha256: string;
  payloadJson: string; payloadSha256: string; destinationPlanSha256: string | null; destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending"; fulfillmentGuardEventId: string;
 }): unknown {
+ const hasTahawySnapshot = input.commissionTahawy !== null
+  || input.projectShareTahawy !== null || input.referralTreeShareTahawy !== null
+  || input.transactionReferralShareTahawy !== null || input.associationShareTahawy !== null
+  || input.tahawyRateRuleVersion !== null || input.tahawySplitRuleVersion !== null
+  || input.tahawyTreeWeightingRuleVersion !== null;
+ const requiresTahawySnapshot = input.commissionPolicyVersion === "commission-policy-v5-ordinary-250bp-shared-payers"
+  && input.commissionDestinationPolicyVersion === "commission-destination-v2-project50-association10-horizontal20-vertical20";
+ if (requiresTahawySnapshot || hasTahawySnapshot) {
+  if (!Number.isSafeInteger(input.grossMinor) || input.grossMinor <= 0
+    || input.tahawyRateRuleVersion !== TAHAWY_COMMISSION_RATE_RULE_VERSION
+    || input.tahawySplitRuleVersion !== TAHAWY_COMMISSION_RULE_VERSION
+    || !["registration-tree-v1","registration-tree-v2"].includes(input.tahawyTreeWeightingRuleVersion ?? "")) {
+    throw new TypeError("pending vault TAHAWY rule snapshot is incomplete");
+  }
+  const expected = splitCommissionTahawy(calculateCommissionTahawy(BigInt(input.grossMinor)));
+  if (input.commissionTahawy !== expected.commissionTahawy.toString()
+    || input.projectShareTahawy !== expected.projectTahawy.toString()
+    || input.referralTreeShareTahawy !== expected.referralTreeTahawy.toString()
+    || input.transactionReferralShareTahawy !== expected.transactionReferralTahawy.toString()
+    || input.associationShareTahawy !== expected.associationTahawy.toString()) {
+    throw new TypeError("pending vault TAHAWY amounts do not match the gross-sale 250bp policy snapshot");
+  }
+ } else if (requiresTahawySnapshot) {
+  throw new TypeError("shared V5 commission vault requires a complete TAHAWY snapshot");
+ }
  return input.db.prepare(`INSERT INTO commission_pending_vault (
   id,order_id,merchant_id,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_total_minor,buyer_commission_minor,
   seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
