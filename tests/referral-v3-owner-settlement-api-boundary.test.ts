@@ -86,3 +86,18 @@ test("legacy V3 preparation and V2 materialization reject V5 or destination-vers
   expect(source).toContain('reason:"canonical_commission_engine_owns_v5_order"');
   expect(source).toContain("policy.commission_destination_policy_version !== null");
 });
+
+
+test("legacy referral preview and audit share the V5 policy guard through the evidence loader", () => {
+  const start = source.indexOf("async function loadReferralSettlementPreviewEvidence");
+  const end = source.indexOf("export const materializeOwnerReferralEntitlements", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const loader = source.slice(start, end);
+  const policyGuard = loader.indexOf("guardLegacyReferralSettlementPolicy(db,orderId)");
+  const sourceRead = loader.indexOf("SELECT o.id AS order_id");
+  expect(policyGuard).toBeGreaterThanOrEqual(0);
+  expect(policyGuard).toBeLessThan(sourceRead);
+  expect(source).toContain("loadReferralSettlementPreviewEvidence(requireDb(), data.orderId)");
+  expect(source).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
+});
