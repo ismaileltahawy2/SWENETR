@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+
+test("new order placement enters the unified commission engine and does not call the legacy pricing helper", () => {
+  expect(placement).toContain('from "../commerce/commission-engine"');
+  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
+  expect(placement).toContain("const commissionSnapshotRequired = 1");
+  expect(placement).not.toContain("isCommissionLaunchEnabled");
+});
+
+test("new v5 commission orders remain on the pending-vault path even if the legacy launch gate is open", () => {
+  expect(fulfillment).toContain("const mustHoldCommission=!commissionGateOpen || order.commission_policy_version===SHARED_COMMISSION_POLICY_VERSION");
+  expect(fulfillment).toContain("if(mustHoldCommission){");
+  expect(fulfillment).toContain("buildCommissionPendingStageStatements({");
+  expect(fulfillment).toContain("buildVaultFulfillmentGuard({");
+  expect(fulfillment).toContain("await db.batch(statements as never)");
+});
+
+test("new fulfillment destination planning enters the unified engine rather than calling the legacy planner directly", () => {
+  expect(fulfillment).toContain('import { planCommissionEntitlements, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine"');
+  expect(fulfillment).toContain("destinationPlan = planCommissionEntitlements({");
+  expect(fulfillment).not.toContain("buildCommissionDestinationPlanV2(");
+  expect(fulfillment).not.toContain("buildPendingDestinationLedgerStatements(");
+});
