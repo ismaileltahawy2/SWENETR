@@ -99,9 +99,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       const originalOrderQuantity = order.quantity;
       const adjustmentResult = await db.prepare(
-        "SELECT id,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at FROM order_quantity_adjustments WHERE order_id=? ORDER BY created_at ASC,id ASC",
+        "SELECT id,sequence_number,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at FROM order_quantity_adjustments WHERE order_id=? ORDER BY sequence_number ASC",
       ).bind(order.id).all<{
-        id:string;accepted_quantity:number;remaining_quantity:number;actor_user_id:string;actor_role:"customer"|"merchant";
+        id:string;sequence_number:number;accepted_quantity:number;remaining_quantity:number;actor_user_id:string;actor_role:"customer"|"merchant";
         original_snapshot_sha256:string;adjustment_snapshot_sha256:string;created_at:string;
       }>();
       const quantityAdjustments = adjustmentResult.results ?? [];
