@@ -64,7 +64,12 @@
 
 ## Progress ledger
 - 2026-11-26: inventory discovered 130 commission-related files/paths at PR #169 head b098840bb788655fb82d8b1b89a61183a06980b8.
-- 2026-11-26: source review confirmed separate calculators, destination planner, pending vault, V3/V4 settlement writers and multiple API coordinators; unified runtime cutover not yet implemented.
+- 2026-11-26: source review confirmed separate calculators, destination planner, pending vault, V3/V4 settlement writers and multiple API coordinators.
+- 2026-11-26: added the canonical pure engine facade at src/lib/commerce/commission-engine.ts. It composes the existing shared-payer calculator and current 50/10/20/20 destination planner; adds immutable currency-bound per-line snapshots, merchant-discount basis, quantity-revision conservation, aggregate checks and a unified pending-vault/destination statement builder.
+- 2026-11-26: new order placement now creates its v5 price snapshot through the unified engine using the product's approved currency precision/version snapshot.
+- 2026-11-26: gate-closed fulfillment now calls the unified engine for destination planning and pending-vault plus destination-line staging. The caller retains the existing single atomic D1 batch, route evidence, V4 pending evidence and terminal guard.
+- 2026-11-26: added focused tests in tests/commission-engine.test.ts and updated the pending-vault source contract to assert the unified staging boundary. These tests have not been run.
+- 2026-11-26: legacy V3 settlement and historical replay code remain in place; the live exactly-once promotion writer, posted successor ledgers, complete Budget Surplus cash postings and wallet/refund/conversion orchestration are not yet unified. Do not call the migration complete.
 - Tests: not run (existing owner pause).
 - Migrations: not applied.
 - Production writes/deployment/payout: not performed.
