@@ -8,6 +8,8 @@ import { createStockoutReferral, listMyStockoutReferrals, listStockoutReferralCa
 import { getMerchantDashboard } from "@/lib/api/merchant-dashboard.functions";
 import { listMyNotifications, markMyNotificationRead } from "@/lib/api/notification.functions";
 import { updateOrderStatus } from "@/lib/api/order-fulfillment.functions";
+import { getMyTahawyAggregationLedgerStatus } from "@/lib/api/tahawy.functions";
+import { TahawyPendingCommissionPanel } from "@/components/custom-ui/tahawy-pending-commission-panel";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
 function listedPriceMinor(priceMinor: number): number {
   // Display the merchant's recorded price without adding SWENETR commission.
@@ -40,6 +42,8 @@ function DashboardPage() {
   const [message, setMessage] = useState("");
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [tahawyStatus, setTahawyStatus] = useState<Awaited<ReturnType<typeof getMyTahawyAggregationLedgerStatus>> | null>(null);
+  const [tahawyLoading, setTahawyLoading] = useState(true);
   const [candidateProducts, setCandidateProducts] = useState<Awaited<ReturnType<typeof listStockoutReferralCandidates>>["candidates"]>([]);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
@@ -64,6 +68,14 @@ function DashboardPage() {
       hasLoadedData.current = true;
       setData(d);
       setLoadError(false);
+      try {
+        const tahawy = await getMyTahawyAggregationLedgerStatus();
+        setTahawyStatus(tahawy);
+      } catch {
+        setTahawyStatus(null);
+      } finally {
+        setTahawyLoading(false);
+      }
       try {
         const currencyResult = await listApprovedCurrencyDefinitions();
         setCurrencyOptions(currencyResult.currencies);
@@ -696,6 +708,7 @@ function DashboardPage() {
                   </p>
                 )}
               </section>
+              <TahawyPendingCommissionPanel status={tahawyStatus} loading={tahawyLoading} language="ar" />
             </>
           ) : (
             <section className="sw-dashboard-panel">
