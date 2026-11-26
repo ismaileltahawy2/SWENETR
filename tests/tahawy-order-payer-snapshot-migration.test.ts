@@ -1,0 +1,101 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+function createDb() {
+  const db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY,
+      commission_snapshot_required INTEGER NOT NULL DEFAULT 0,
+      commission_payer_rule_version TEXT
+    );
+  `);
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0278_tahawy_order_payer_snapshot.sql"), "utf8"));
+  return db;
+}
+
+const VALID_TAHAWY_SNAPSHOT = {
+  commission_snapshot_required: 1,
+  commission_payer_tahawy_rule_version: "commission-payer-split-v2-tahawy-equal",
+  commission_gross_tahawy: "10000000000000",
+  commission_total_tahawy: "250000000000",
+  buyer_commission_tahawy: "125000000000",
+  seller_commission_tahawy: "125000000000",
+  budget_surplus_remainder_tahawy: "0",
+  buyer_payable_total_tahawy: "10125000000000",
+  seller_net_tahawy: "9875000000000",
+};
+
+test("0278 preserves legacy and v1 orders without backfilling TAHAWY snapshots", () => {
+  const db = createDb();
+  try {
+    db.query("INSERT INTO orders (id,commission_snapshot_required) VALUES ('legacy',0)").run();
+    db.query("INSERT INTO orders (id,commission_snapshot_required,commission_payer_rule_version) VALUES ('v1',1,'commission-payer-v1-buyer-full-fee')").run();
+    expect(db.query("SELECT commission_payer_tahawy_rule_version,commission_total_tahawy FROM orders WHERE id='legacy'").get())
+      .toEqual({ commission_payer_tahawy_rule_version: null, commission_total_tahawy: null });
+    expect(db.query("SELECT commission_payer_tahawy_rule_version,commission_total_tahawy FROM orders WHERE id='v1'").get())
+      .toEqual({ commission_payer_tahawy_rule_version: null, commission_total_tahawy: null });
+  } finally {
+    db.close();
+  }
+});
+
+test("0278 accepts complete canonical TAHAWY payer facts for the new version", () => {
+  const db = createDb();
+  try {
+    const columns = Object.keys(VALID_TAHAWY_SNAPSHOT);
+    db.query(`INSERT INTO orders (id,${columns.join(",")}) VALUES (?,${columns.map(() => "?").join(",")})`)
+      .run("v2-valid", ...columns.map((key) => VALID_TAHAWY_SNAPSHOT[key as keyof typeof VALID_TAHAWY_SNAPSHOT]));
+    expect(db.query("SELECT commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy FROM orders WHERE id='v2-valid'").get())
+      .toEqual({
+        commission_total_tahawy: "250000000000",
+        buyer_commission_tahawy: "125000000000",
+        seller_commission_tahawy: "125000000000",
+        budget_surplus_remainder_tahawy: "0",
+      });
+  } finally {
+    db.close();
+  }
+});
+
+test("0278 rejects incomplete, malformed, or wrong-version TAHAWY snapshots", () => {
+  const db = createDb();
+  try {
+    const columns = Object.keys(VALID_TAHAWY_SNAPSHOT);
+    const insert = (id: string, values: Record<string, unknown>) => db.query(
+      `INSERT INTO orders (id,${columns.join(",")}) VALUES (?,${columns.map(() => "?").join(",")})`,
+    ).run(id, ...columns.map((key) => values[key] ?? null));
+    expect(() => insert("incomplete", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      seller_net_tahawy: null,
+    })).toThrow(/TAHAWY payer snapshot/);
+    expect(() => insert("leading-zero", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      buyer_commission_tahawy: "0125",
+    })).toThrow(/TAHAWY payer snapshot/);
+    expect(() => insert("wrong-version", {
+      ...VALID_TAHAWY_SNAPSHOT,
+      commission_payer_tahawy_rule_version: "unknown",
+    })).toThrow(/TAHAWY payer snapshot/);
+  } finally {
+    db.close();
+  }
+});
+
+test("0278 makes all TAHAWY payer snapshot fields immutable", () => {
+  const db = createDb();
+  try {
+    const columns = Object.keys(VALID_TAHAWY_SNAPSHOT);
+    db.query(`INSERT INTO orders (id,${columns.join(",")}) VALUES (?,${columns.map(() => "?").join(",")})`)
+      .run("v2-immutable", ...columns.map((key) => VALID_TAHAWY_SNAPSHOT[key as keyof typeof VALID_TAHAWY_SNAPSHOT]));
+    for (const field of columns.slice(1)) {
+      expect(() => db.query(`UPDATE orders SET ${field}='1' WHERE id='v2-immutable'`).run())
+        .toThrow(/TAHAWY payer order snapshots are immutable/);
+    }
+  } finally {
+    db.close();
+  }
+});
