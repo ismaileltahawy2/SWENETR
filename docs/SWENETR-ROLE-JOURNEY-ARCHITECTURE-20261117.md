@@ -308,7 +308,7 @@ Status: schema/trigger constraints are source-tested; the server command end-to-
 - Split into two independent 10% pools, one associated with each transaction party's account/referral tree.
 - For each party's 10% pool, eligible ancestors are weighted root-to-nearest-executor as 1:2:4:8: the root receives weight 1; the next ancestor weight 2; then 4; and the first level above the transaction executor receives weight 8.
 - The customer or merchant who is a party to the transaction is excluded from receiving either vertical or horizontal referral commission for that transaction.
-- The policy therefore supersedes the earlier 1:2:4 target and rejects 4:2:1 for future activation. The 1:2:4:8 rule must receive a distinct immutable policy version.
+- The current rule is root-to-leaf 1:2:4:8:...; 1:2:4 is its three-ancestor prefix, not a conflicting alternative. The inverse 4:2:1 rule is historical only. New orders must snapshot the current immutable weighting version.
 
 **Implementation boundaries still requiring design, not owner-policy reinterpretation**
 1. Preserve all historical order/enrollment snapshots, settled rewards, ledger entries and replay behavior under their original versions; never rewrite them to 1:2:4:8.
