@@ -38,8 +38,9 @@ const TASKS = Object.freeze({
       "tests/format-merchant-listed-price.test.ts",
       "tests/customer-order-history-boundary.test.ts",
       "tests/merchant-dashboard-attribution.test.ts",
+      "tests/tahawy-aggregation-book.test.ts",
     ],
-    timeout: 15 * 60_000,
+    timeout: 20 * 60_000,
   },
   "lint": { command: "bun", args: ["run", "lint"], timeout: 20 * 60_000 },
 });
