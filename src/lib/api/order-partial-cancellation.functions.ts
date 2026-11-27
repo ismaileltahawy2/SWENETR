@@ -7,6 +7,11 @@ import {
   reviseBuyerPaidCommissionOrderSnapshot,
   type RevisedBuyerPaidCommissionOrderSnapshot,
 } from "../commerce/buyer-paid-commission-pricing";
+import {
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  reviseCommissionPayerTahawyOrderLine,
+  snapshotCommissionPayerTahawyOrderLine,
+} from "../commerce/commission-payer-tahawy";
 
 type OrderSnapshot = {
   id:string;product_id:string;merchant_id:string;customer_user_id:string|null;status:"pending"|"accepted"|"fulfilled"|"cancelled";
@@ -16,6 +21,9 @@ type OrderSnapshot = {
   commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
   commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
   buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;
+  idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;
+  buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;
+  commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
 };
 
 type AdjustmentReplay = {
@@ -52,7 +60,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     }
 
     const order=await db.prepare(
-      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
+      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
     ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
     if(!order) return {ok:false as const,message:"الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها."};
     if(order.status!=="pending" && order.status!=="accepted"){
@@ -73,6 +81,29 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       return {ok:false as const,message:"لقطة السعر أو العمولة أو العملة غير مكتملة؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
     }
 
+    let originalPayerSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
+    if (order.commission_payer_tahawy_rule_version !== null) {
+      try {
+        if (order.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION) throw new Error("unsupported payer rule");
+        originalPayerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+          lineId:order.idempotency_key,merchantId:order.merchant_id,unitPriceMinor:order.unit_price_minor,
+          quantity:order.quantity,currency:order.currency,
+          currencyMinorUnitPrecision:order.currency_minor_unit_precision,
+          currencyDefinitionVersionId:order.currency_definition_version_id,
+        });
+        const originalPayerJson=JSON.stringify(originalPayerSnapshot);
+        if (order.commission_total_tahawy!==originalPayerSnapshot.commissionTahawy
+          || order.buyer_commission_tahawy!==originalPayerSnapshot.buyerCommissionTahawy
+          || order.seller_commission_tahawy!==originalPayerSnapshot.sellerCommissionTahawy
+          || order.budget_surplus_remainder_tahawy!==originalPayerSnapshot.budgetSurplusRemainderTahawy
+          || order.commission_payer_tahawy_snapshot_json!==originalPayerJson
+          || order.commission_payer_tahawy_snapshot_sha256!==await digestHex(originalPayerJson)) {
+          throw new Error("stored TAHAWY payer snapshot mismatch");
+        }
+      } catch {
+        return {ok:false as const,message:"لقطة توزيع TAHAWY الأصلية غير مكتملة أو تغيرت؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
+      }
+    }
     const existing=await db.prepare(
       "SELECT COALESCE(SUM(accepted_quantity),0) AS cancelled_quantity FROM order_quantity_adjustments WHERE order_id=?",
     ).bind(order.id).first<{cancelled_quantity:number}>();
@@ -104,6 +135,58 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       return {ok:false as const,message:"تعذر حساب أثر الإلغاء الجزئي بدقة؛ لم يتم تغيير الطلب أو المخزون."};
     }
 
+    let payerAdjustmentFields: Record<string,string|null>;
+    if (originalPayerSnapshot) {
+      try {
+        const previous = cancelledBefore > 0
+          ? reviseCommissionPayerTahawyOrderLine({original:originalPayerSnapshot,remainingQuantity:remainingBefore}).remaining
+          : originalPayerSnapshot;
+        const next = reviseCommissionPayerTahawyOrderLine({
+          original:originalPayerSnapshot,remainingQuantity:remainingBefore-data.quantity,
+        });
+        const deltaTotal=BigInt(previous.commissionTahawy)-BigInt(next.remaining.commissionTahawy);
+        const deltaBuyer=BigInt(previous.buyerCommissionTahawy)-BigInt(next.remaining.buyerCommissionTahawy);
+        const deltaSeller=BigInt(previous.sellerCommissionTahawy)-BigInt(next.remaining.sellerCommissionTahawy);
+        if (deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n || deltaBuyer!==deltaSeller
+          || deltaBuyer+deltaSeller!==deltaTotal
+          || BigInt(next.remaining.commissionTahawy)+BigInt(next.cancelledCommissionTahawy)!==BigInt(originalPayerSnapshot.commissionTahawy)
+          || BigInt(next.remaining.buyerCommissionTahawy)+BigInt(next.cancelledBuyerCommissionTahawy)!==BigInt(originalPayerSnapshot.buyerCommissionTahawy)
+          || BigInt(next.remaining.sellerCommissionTahawy)+BigInt(next.cancelledSellerCommissionTahawy)!==BigInt(originalPayerSnapshot.sellerCommissionTahawy)) {
+          throw new Error("TAHAWY cancellation delta does not conserve original payer shares");
+        }
+        payerAdjustmentFields={
+          payerRuleVersion:originalPayerSnapshot.payerRuleVersion,
+          originalPayerCommissionTotalTahawy:originalPayerSnapshot.commissionTahawy,
+          originalPayerBuyerCommissionTahawy:originalPayerSnapshot.buyerCommissionTahawy,
+          originalPayerSellerCommissionTahawy:originalPayerSnapshot.sellerCommissionTahawy,
+          previousRemainingPayerCommissionTotalTahawy:previous.commissionTahawy,
+          previousRemainingPayerBuyerCommissionTahawy:previous.buyerCommissionTahawy,
+          previousRemainingPayerSellerCommissionTahawy:previous.sellerCommissionTahawy,
+          remainingPayerCommissionTotalTahawy:next.remaining.commissionTahawy,
+          remainingPayerBuyerCommissionTahawy:next.remaining.buyerCommissionTahawy,
+          remainingPayerSellerCommissionTahawy:next.remaining.sellerCommissionTahawy,
+          adjustmentCancelledPayerCommissionTotalTahawy:deltaTotal.toString(),
+          adjustmentCancelledPayerBuyerCommissionTahawy:deltaBuyer.toString(),
+          adjustmentCancelledPayerSellerCommissionTahawy:deltaSeller.toString(),
+          cancelledPayerCommissionTotalTahawy:next.cancelledCommissionTahawy,
+          cancelledPayerBuyerCommissionTahawy:next.cancelledBuyerCommissionTahawy,
+          cancelledPayerSellerCommissionTahawy:next.cancelledSellerCommissionTahawy,
+        };
+      } catch {
+        return {ok:false as const,message:"تعذر حساب فروق TAHAWY للإلغاء الجزئي؛ لم يتم تغيير المخزون أو سجل الطلب."};
+      }
+    } else {
+      payerAdjustmentFields={
+        payerRuleVersion:null,originalPayerCommissionTotalTahawy:null,originalPayerBuyerCommissionTahawy:null,
+        originalPayerSellerCommissionTahawy:null,previousRemainingPayerCommissionTotalTahawy:null,
+        previousRemainingPayerBuyerCommissionTahawy:null,previousRemainingPayerSellerCommissionTahawy:null,
+        remainingPayerCommissionTotalTahawy:null,remainingPayerBuyerCommissionTahawy:null,
+        remainingPayerSellerCommissionTahawy:null,adjustmentCancelledPayerCommissionTotalTahawy:null,
+        adjustmentCancelledPayerBuyerCommissionTahawy:null,adjustmentCancelledPayerSellerCommissionTahawy:null,
+        cancelledPayerCommissionTotalTahawy:null,cancelledPayerBuyerCommissionTahawy:null,
+        cancelledPayerSellerCommissionTahawy:null,
+      };
+    }
     const adjustmentId=crypto.randomUUID();
     const eventId=crypto.randomUUID();
     const originalSnapshot={
@@ -118,6 +201,11 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
       currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,
       currencyDefinitionVersionId:order.currency_definition_version_id,
+      commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
+      commissionTotalTahawy:order.commission_total_tahawy,buyerCommissionTahawy:order.buyer_commission_tahawy,
+      sellerCommissionTahawy:order.seller_commission_tahawy,budgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
+      commissionPayerTahawySnapshotJson:order.commission_payer_tahawy_snapshot_json,
+      commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
     };
     const originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
     const adjustmentEvidence={
@@ -137,6 +225,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       cancelledSellerCommissionMinor:revised.cancelledSellerCommissionMinor,
       currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,
       currencyDefinitionVersionId:order.currency_definition_version_id,
+      payerAdjustmentFields,
     };
     const adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
     const adjustmentCancelledGrossMinor=previousRevision.remainingGrossMinor-revised.remainingGrossMinor;
@@ -147,8 +236,16 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
 
     try{
       await db.batch([
-        db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,sequence_number,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,adjustment_cancelled_gross_minor,adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,adjustment_cancelled_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(adjustmentId,order.id,cancelledBefore===0?1:(await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>())?.next_sequence ?? 1,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,adjustmentCancelledGrossMinor,adjustmentCancelledCommissionMinor,adjustmentCancelledBuyerCommissionMinor,adjustmentCancelledSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256),
+        db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,sequence_number,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,adjustment_cancelled_gross_minor,adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,adjustment_cancelled_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256,payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,cancelled_payer_seller_commission_tahawy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(adjustmentId,order.id,cancelledBefore===0?1:(await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>())?.next_sequence ?? 1,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,adjustmentCancelledGrossMinor,adjustmentCancelledCommissionMinor,adjustmentCancelledBuyerCommissionMinor,adjustmentCancelledSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256,
+            payerAdjustmentFields.payerRuleVersion,payerAdjustmentFields.originalPayerCommissionTotalTahawy,
+            payerAdjustmentFields.originalPayerBuyerCommissionTahawy,payerAdjustmentFields.originalPayerSellerCommissionTahawy,
+            payerAdjustmentFields.previousRemainingPayerCommissionTotalTahawy,payerAdjustmentFields.previousRemainingPayerBuyerCommissionTahawy,
+            payerAdjustmentFields.previousRemainingPayerSellerCommissionTahawy,payerAdjustmentFields.remainingPayerCommissionTotalTahawy,
+            payerAdjustmentFields.remainingPayerBuyerCommissionTahawy,payerAdjustmentFields.remainingPayerSellerCommissionTahawy,
+            payerAdjustmentFields.adjustmentCancelledPayerCommissionTotalTahawy,payerAdjustmentFields.adjustmentCancelledPayerBuyerCommissionTahawy,
+            payerAdjustmentFields.adjustmentCancelledPayerSellerCommissionTahawy,payerAdjustmentFields.cancelledPayerCommissionTotalTahawy,
+            payerAdjustmentFields.cancelledPayerBuyerCommissionTahawy,payerAdjustmentFields.cancelledPayerSellerCommissionTahawy),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_adjustment_insert_guard','',? WHERE changes()<>1")
           .bind(crypto.randomUUID(),actor.id),
         db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock<=9007199254740991-? AND EXISTS(SELECT 1 FROM order_quantity_adjustments WHERE id=? AND order_id=?)")
