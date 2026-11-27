@@ -70,7 +70,7 @@ test("fulfilled-order replay recomputes V4 evidence and plan digests and reconci
   expect(fulfillment).toContain("row.vertical_pool_minor===sourceVertical && row.horizontal_pool_minor===sourceHorizontal");
   expect(fulfillment).toContain("exactEvidence?.count===1 && exactIntent?.count===1");
   expect(fulfillment).toContain("JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial)");
-  expect(fulfillment).toContain("const recomputedPathSha=await digestHex(pathJson)");
+  expect(fulfillment).toContain("const recomputedPathSha=await digestHex(pathJson as string);");
   expect(fulfillment).toContain("recomputedPathSha===pathSha");
 });
 
@@ -84,7 +84,7 @@ test("verified absence of a horizontal route retains its accepted-order prefligh
 
 test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
   expect(writer).toContain("plan.lines.forEach((line,index)");
-  expect(planner).toContain("shares.filter((share) => share.amount > 0n)");
+  expect(planner).toContain("shares.flatMap((share, index) => share.amount > 0n ? [{");
   expect(planner).toContain("const rewards: ReferralV4SettlementLine[] = each > 0n ?");
 });
 
