@@ -36,7 +36,7 @@ OR (NEW.commission_snapshot_required=1 AND (
    AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor))))
 BEGIN SELECT RAISE(ABORT,'new orders require complete immutable commission snapshot'); END;
 
-DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot;
+
 -- The first 0278 trigger still validates the snapshot; this second trigger accepts
 -- either the ordinary allocation anchor or a matching pending-vault anchor.
 DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
