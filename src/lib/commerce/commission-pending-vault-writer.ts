@@ -21,6 +21,9 @@ export function buildPendingCommissionVaultInsert(input: {
  payerCommissionTahawyRuleVersion: string | null; payerCommissionTotalTahawy: string | null;
  payerBuyerCommissionTahawy: string | null; payerSellerCommissionTahawy: string | null;
  payerBudgetSurplusRemainderTahawy: string | null; payerSnapshotJson: string | null; payerSnapshotSha256: string | null;
+ effectivePayerCommissionTotalTahawy: string | null; effectivePayerBuyerCommissionTahawy: string | null;
+ effectivePayerSellerCommissionTahawy: string | null; effectivePayerBudgetSurplusRemainderTahawy: string | null;
+ effectivePayerSnapshotJson: string | null; effectivePayerSnapshotSha256: string | null;
 }): unknown {
  const hasTahawySnapshot = input.commissionTahawy !== null
   || input.projectShareTahawy !== null || input.referralTreeShareTahawy !== null
@@ -52,6 +55,11 @@ export function buildPendingCommissionVaultInsert(input: {
   input.payerBudgetSurplusRemainderTahawy,input.payerSnapshotJson,input.payerSnapshotSha256,
  ];
  const hasPayerSnapshot = payerFields.some(value => value !== null);
+ const effectivePayerFields = [
+  input.effectivePayerCommissionTotalTahawy,input.effectivePayerBuyerCommissionTahawy,
+  input.effectivePayerSellerCommissionTahawy,input.effectivePayerBudgetSurplusRemainderTahawy,
+  input.effectivePayerSnapshotJson,input.effectivePayerSnapshotSha256,
+ ];
  if (hasPayerSnapshot) {
   if (input.payerCommissionTahawyRuleVersion !== "commission-payer-v3-equal-125bp-tahawy"
     || !payerFields.every(value => value !== null)
@@ -75,6 +83,29 @@ export function buildPendingCommissionVaultInsert(input: {
     || payerSnapshot.grossMinor !== input.grossMinor) {
    throw new TypeError("pending vault payer snapshot does not match its order envelope");
   }
+  if (!effectivePayerFields.every(value => value !== null)
+    || !/^(0|[1-9][0-9]*)$/.test(input.effectivePayerCommissionTotalTahawy!)
+    || !/^(0|[1-9][0-9]*)$/.test(input.effectivePayerBuyerCommissionTahawy!)
+    || input.effectivePayerBuyerCommissionTahawy !== input.effectivePayerSellerCommissionTahawy
+    || input.effectivePayerBudgetSurplusRemainderTahawy !== "0"
+    || !/^[0-9a-f]{64}$/.test(input.effectivePayerSnapshotSha256!)) {
+   throw new TypeError("pending vault effective TAHAWY payer snapshot is incomplete or non-conserving");
+  }
+  let effectivePayerSnapshot: Record<string, unknown>;
+  try { effectivePayerSnapshot = JSON.parse(input.effectivePayerSnapshotJson!) as Record<string, unknown>; }
+  catch { throw new TypeError("pending vault effective TAHAWY payer snapshot JSON is invalid"); }
+  if (effectivePayerSnapshot.payerRuleVersion !== input.payerCommissionTahawyRuleVersion
+    || effectivePayerSnapshot.commissionTahawy !== input.effectivePayerCommissionTotalTahawy
+    || effectivePayerSnapshot.buyerCommissionTahawy !== input.effectivePayerBuyerCommissionTahawy
+    || effectivePayerSnapshot.sellerCommissionTahawy !== input.effectivePayerSellerCommissionTahawy
+    || effectivePayerSnapshot.budgetSurplusRemainderTahawy !== input.effectivePayerBudgetSurplusRemainderTahawy
+    || effectivePayerSnapshot.merchantId !== input.merchantId
+    || effectivePayerSnapshot.currency !== input.currency
+    || effectivePayerSnapshot.grossMinor !== input.grossMinor) {
+   throw new TypeError("pending vault effective payer snapshot does not match its remaining order envelope");
+  }
+ } else if (effectivePayerFields.some(value => value !== null)) {
+  throw new TypeError("legacy pending vault cannot carry an unanchored effective TAHAWY payer snapshot");
  }
  return input.db.prepare(`INSERT INTO commission_pending_vault (
   id,order_id,merchant_id,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_total_minor,buyer_commission_minor,
@@ -86,8 +117,10 @@ export function buildPendingCommissionVaultInsert(input: {
   snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,
   destination_policy_status,destination_policy_version,destination_plan_sha256,
   destination_plan_status,fulfillment_guard_event_id,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,
-  payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256
- ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?,?,?,?,?,?,?,?
+  payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
+  effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,effective_payer_seller_commission_tahawy,
+  effective_payer_budget_surplus_remainder_tahawy,effective_payer_snapshot_json,effective_payer_snapshot_sha256
+ ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?,?,?,?,?,?,?,?,?,?
  WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted'
   AND commission_snapshot_required=1 AND unit_price_minor*(quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0))=? AND currency=?
   AND currency_minor_unit_precision=? AND currency_definition_version_id=?)
@@ -102,6 +135,8 @@ export function buildPendingCommissionVaultInsert(input: {
   input.destinationPlanSha256,input.destinationPlanStatus,input.fulfillmentGuardEventId,
   input.payerCommissionTahawyRuleVersion,input.payerCommissionTotalTahawy,input.payerBuyerCommissionTahawy,
   input.payerSellerCommissionTahawy,input.payerBudgetSurplusRemainderTahawy,input.payerSnapshotJson,input.payerSnapshotSha256,
+  input.effectivePayerCommissionTotalTahawy,input.effectivePayerBuyerCommissionTahawy,input.effectivePayerSellerCommissionTahawy,
+  input.effectivePayerBudgetSurplusRemainderTahawy,input.effectivePayerSnapshotJson,input.effectivePayerSnapshotSha256,
   input.orderId,input.merchantId,input.grossMinor,input.currency,input.currencyMinorUnitPrecision,
   input.currencyDefinitionVersionId,input.orderId);
 }
