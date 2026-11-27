@@ -1,8 +1,8 @@
 -- Reassert the 0279 all-currency commission guards as the final policy surface.
 -- 0278's EGP-only definitions are historical and were already superseded by 0279.
 -- Preserve 0279's support for both immutable v4 historical and v5 shared snapshots.
-DROP TRIGGER trg_orders_buyer_commission_snapshot_insert_guard;
-DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot;
+DROP TRIGGER IF EXISTS trg_orders_buyer_commission_snapshot_insert_guard;
+DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot;
 
 CREATE TRIGGER trg_orders_buyer_commission_snapshot_insert_guard BEFORE INSERT ON orders
 WHEN (NEW.commission_snapshot_required=0 AND (
@@ -39,7 +39,7 @@ BEGIN SELECT RAISE(ABORT,'new orders require complete immutable commission snaps
 
 -- The first 0278 trigger still validates the snapshot; this second trigger accepts
 -- either the ordinary allocation anchor or a matching pending-vault anchor.
-DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
 CREATE TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot
 BEFORE UPDATE OF status ON orders
 WHEN NEW.status='fulfilled' AND NEW.commission_snapshot_required=1
@@ -57,7 +57,7 @@ AND NOT (
   AND v.state='policy_review'))
 BEGIN SELECT RAISE(ABORT,'fulfilled order requires matching allocation or pending vault evidence'); END;
 
-DROP TRIGGER trg_stockout_route_chain_session_update_guard;
+DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_update_guard;
 CREATE TRIGGER trg_stockout_route_chain_session_update_guard
 BEFORE UPDATE ON stockout_route_chain_sessions
 WHEN NEW.id IS NOT OLD.id
