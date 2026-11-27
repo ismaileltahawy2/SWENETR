@@ -1,3 +1,9 @@
+## 2026-11-27 — Knowledge Base exact-head checkpoint correction
+
+- Replaced the stale PR #201 documentation checkpoint in the Knowledge Base index with the verified `badbe19e9145064e2b2cd13f95c2c91c36350ea6` checkpoint and its exact CircleCI verification reference.
+- Explicitly retained the boundary that documentation CI does not establish source/runtime, Termux, hosted D1 or production acceptance; any subsequent commit requires its own exact-head verification.
+- Documentation-only index/evidence correction. No source runtime, migration, order, ledger, reserve, payout, deployment or public release changed.
+
 ## 2026-11-27 — Canonical policy-to-architecture conflict closure
 
 - Refreshed the canonical baseline and traceability map with exact PR #201/#202/#204 source heads and separate Termux #200/#203/#206 evidence; Issue #203's 1,663/364 failure remains bound to SHA `0f707a9`, while Issue #206 targets only SHA `78676ad`.
