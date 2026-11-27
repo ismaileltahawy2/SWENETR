@@ -40,7 +40,7 @@ The following percentages are percentages of the **total 2.50% commission amount
 | Vertical registration-referral trees of the two transaction sides | 20% | 0.50% |
 | **Total** | **100%** | **2.50%** |
 
-Payer responsibility (buyer 1.25% / seller 1.25%) and destination allocation (50/10/20/20) are separate accounting axes. They must reconcile to one commission source without duplicate charging or duplicate crediting.
+Payer responsibility (buyer 1.25% / seller 1.25%) and destination allocation (50/10/20/20) are separate accounting axes. They must reconcile to one commission source without duplicate charging or duplicate crediting. The project's 50% share is controlled by the project owner/developer, who may use, convert or replace that project share independently; TAHAWY and SWENETR denomination restrictions do not constrain the owner's project-share allocation. This does not authorize conversion of customer/merchant balances or TAHAWY.
 
 ## 4. Vertical registration-referral mechanism — 20%
 
@@ -100,6 +100,7 @@ Vertical and horizontal are independent mechanisms and independent source pools.
 
 - EGP is ISO 4217 numeric code **818**, with **two minor-unit decimal places**. This owner-approved definition does not itself activate a production currency-registry row or foreign-currency commerce.
 - Current order/commission financial writes remain restricted to currencies with an approved, active, versioned registry definition and matching precision. Do not infer accounting precision from display formatting metadata.
+- The initial free/public-data source selected for indicative USD↔EGP product-display conversion is the Central Bank of Egypt; any source replacement must be evidence-backed, free/appropriately licensed and versioned. This is not an approval for FX settlement or reporting conversion.
 - FX is for indicative foreign-product price display only. It is not used in commission calculation, commission reporting, TAHAWY, reserves, Budget Surplus, settlement or payout.
 - Display conversion must be clearly indicative and source/freshness-bound; it must never mutate the merchant's listed currency or order snapshot.
 
@@ -146,6 +147,7 @@ Reviewed source snapshot: `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169.
 - The destination-allocation V2 pure planner models the 50/10/20/20 destinations.
 - Pending-vault and V4 persistence work is staged as unfunded evidence/planning. The V4 writer builds a deterministic statement batch; this does not establish completed funded settlement/promotion or payout.
 - TAHAWY destination persistence, all-destination posting/reconciliation, exactly-once promotion and owner-only funded Budget Surplus operations remain separate implementation/acceptance gates.
+- This remains a pre-launch build with no actual completed business transactions. Do not manufacture historical orders, receivables or restatement entries; the superseded 1% policy is corrected in design/source for the 2.50% launch policy.
 - No production/shared D1 migration, live collection, payout, reserve release, funded settlement or public deployment is authorized or claimed by this policy document.
 - Test status must always be reported against the exact SHA, command and environment. A policy document is not test evidence.
 
