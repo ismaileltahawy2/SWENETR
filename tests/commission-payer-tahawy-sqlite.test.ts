@@ -98,6 +98,16 @@ test("SQLite cancellation triggers enforce payer equality and sequential exact d
   try {
     insert.run(...first);
     insert.run(...second);
+    // Different digit lengths must be added from the least-significant side.
+    const differentDigitWidths = [
+      rule, "200", "100", "100",
+      "200", "100", "100",
+      "18", "9", "9",
+      "182", "91", "91",
+      "182", "91", "91",
+      "order-2", 1,
+    ];
+    insert.run(...differentDigitWidths);
     const brokenDelta = [...first];
     brokenDelta[10] = "42";
     brokenDelta[11] = "21";
