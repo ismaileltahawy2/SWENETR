@@ -1,0 +1,46 @@
+name: Commission payer TAHAWY focused verification
+
+on:
+  push:
+    branches:
+      - fix/shared-commission-payer-split-20261124
+    paths:
+      - "src/lib/commerce/commission-payer-tahawy.ts"
+      - "tests/commission-payer-tahawy.test.ts"
+      - "bun.lock"
+      - "package.json"
+      - ".github/workflows/commission-payer-tahawy-focused.yml"
+  pull_request:
+    branches:
+      - fix/termux-verification-defects-20261122
+    paths:
+      - "src/lib/commerce/commission-payer-tahawy.ts"
+      - "tests/commission-payer-tahawy.test.ts"
+      - "bun.lock"
+      - "package.json"
+      - ".github/workflows/commission-payer-tahawy-focused.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commission-payer-tahawy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Run exact TAHAWY payer snapshot regressions
+        run: bun test tests/commission-payer-tahawy.test.ts
