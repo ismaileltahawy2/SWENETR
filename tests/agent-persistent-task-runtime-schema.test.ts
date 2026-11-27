@@ -3612,7 +3612,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id=?").run(insertedDispatchId);
     db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=heartbeat_at_epoch_seconds+1,expires_at_epoch_seconds=expires_at_epoch_seconds+1 WHERE lease_id=?")
       .run(insertedLeaseId);
-    db.query("UPDATE agent_effect_intents SET status='rejected' WHERE effect_id=?").run(insertedEffectId);
+    // Effect intents are immutable; the post-request insert itself is the source change.
 
     const attemptId="attempt:cancel-invalidation:second";
     db.query(`INSERT INTO agent_effect_execution_attempts
@@ -3623,11 +3623,24 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("UPDATE agent_effect_execution_attempts SET status='outcome_unknown',finished_at_epoch_seconds=?,outcome_sha256=? WHERE attempt_id=?")
       .run(now+1,"d".repeat(64),attemptId);
 
+    db.query(`INSERT INTO agent_verifier_registry
+      (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
+       verification_mode,status,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('verifier:test','1','test-source',?,'test-independent',
+       'authoritative_read_only','draft',?,?)`).run("9".repeat(64),now-1,now-1);
+    db.query("UPDATE agent_verifier_registry SET status='active',updated_at_epoch_seconds=? WHERE verifier_id='verifier:test' AND verifier_version='1'").run(now);
+    db.query(`INSERT INTO agent_verifier_capability_grants
+      (verifier_grant_id,verifier_id,verifier_version,source_system,tenant_id,resource_type,
+       resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
+       issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('verifier-grant:cancel-invalidation','verifier:test','1','test-source','tenant:test',
+       'record','record:1','read','record.annotation.prepare','active',?,?, 'user:owner',?,
+       'verifier-grant:cancel-invalidation:idem')`).run(now-1,now+120,now-1);
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,
-       evidence_sha256,created_at_epoch_seconds,idempotency_key)
-      VALUES (?, ?, ?, ?, ?, 'inconclusive','verifier:test','1','test-source',NULL,?,?,?,?)`)
+       evidence_sha256,created_at_epoch_seconds,idempotency_key,verifier_grant_id)
+      VALUES (?, ?, ?, ?, ?, 'inconclusive','verifier:test','1','test-source',NULL,?,?,?,?,'verifier-grant:cancel-invalidation')`)
       .run("verification:cancel-invalidation:second",attemptId,insertedEffectId,
         "c".repeat(64),"b".repeat(64),now+1,"e".repeat(64),now+1,
         "verification:cancel-invalidation:second:idem");
@@ -3637,7 +3650,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
       {source_table:"agent_effect_execution_attempts",operation:"insert"},
       {source_table:"agent_effect_execution_attempts",operation:"update"},
       {source_table:"agent_effect_intents",operation:"insert"},
-      {source_table:"agent_effect_intents",operation:"update"},
       {source_table:"agent_effect_verification_evidence",operation:"insert"},
       {source_table:"agent_missions",operation:"update"},
       {source_table:"agent_task_dispatches",operation:"insert"},
