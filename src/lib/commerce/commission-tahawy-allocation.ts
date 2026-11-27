@@ -101,7 +101,7 @@ function weightedVerticalLines(
   weightingRule: RegistrationTreeRuleVersion,
 ): TahawyCommissionLine[] {
   if (amount === 0n) return [];
-  const shares = distributeRegistrationReferralPool(amount, recipients.map((recipient) => recipient.id), weightingRule).shares;
+  const shares = distributeRegistrationReferralTahawy(amount, recipients.map((recipient) => recipient.id), weightingRule).shares;
   return shares.flatMap((share, index) => share.amount > 0n
     ? [line(component, destination, recipients[index].id, "reward", "eligible_beneficiary", share.amount, recipients[index].depthFromRoot)]
     : []);
