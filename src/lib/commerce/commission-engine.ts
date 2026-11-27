@@ -448,7 +448,7 @@ export async function buildCommissionReferralV4PendingPlan(
   const expectedReferralLines = destinationPlan.lines
     .filter(line => line.sourceComponent === "vertical" || line.sourceComponent === "horizontal")
     .map(line => ({
-      mechanism: line.sourceComponent,
+      mechanism: line.sourceComponent as "vertical" | "horizontal",
       subpath: line.disposition === "reward" ? line.destination as
         "vertical_merchant" | "vertical_customer" | "horizontal_merchant" : null,
       recipientId: line.recipientId,
