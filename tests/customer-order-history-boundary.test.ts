@@ -137,7 +137,8 @@ test("customer order read models expose exact TAHAWY payer amounts and hide roun
   expect(source).toContain("remaining_seller_commission_tahawy");
   expect(source).toContain("remaining_buyer_payable_total_tahawy");
   expect(source).toContain("CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor");
-  expect(source).toContain("BigInt(row.remaining_total_commission_tahawy ?? \"-1\")");
+  expect(source).toContain("const canonicalUnsigned = /^(0|[1-9][0-9]*)$/");
+  expect(source).toContain("BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare");
   expect(account).toContain("formatTahawyCurrencyAmount");
   expect(account).toContain("commission_payer_tahawy_rule_version");
   expect(account).toContain("عمولة المشتري الدقيقة 1.25%");
