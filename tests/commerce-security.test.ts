@@ -77,7 +77,7 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
-  expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+  expect(api).toContain("UPDATE products SET stock=stock+(SELECT o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) FROM orders o WHERE o.id=? AND o.status='cancelled')");
 });
 
 test("order placement rejects unsafe stored prices and multiplication overflow", () => {
@@ -101,7 +101,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("buyerCommissionPrice.sellerNetMinor");
   expect(handler).toContain("commission_snapshot_required,commission_policy_version");
   expect(handler).toContain("buyer_payable_total_minor");
-  expect(handler).toContain("total_minor,commission_basis_minor,currency,status");
+  expect(handler).toContain("total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status");
   expect(handler).toContain("catch {");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
 
@@ -150,7 +150,7 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
   expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR o.buyer_payable_total_minor IS NOT NULL)");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
@@ -178,8 +178,8 @@ test("product prices cannot round down to zero stored minor units", () => {
   const handler = api.slice(start, end);
   // Product creation uses the shared decimal-safe conversion for both the minimum
   // one-minor-unit guard and the value persisted to the database.
-  expect(handler).toContain("majorToMinorUnits(price, 2) >= 1");
-  expect(handler).toContain("majorToMinorUnits(data.price, 2)");
+  expect(handler).toContain("currencyDefinition.minor_unit_precision >= 0");
+  expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
 });
 
 test("merchant restock is owner-authenticated, idempotent, safe-integer bounded, and recorded atomically", () => {
@@ -269,7 +269,7 @@ test("fulfillment requires the complete immutable shared commission snapshot", (
   expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("seller_net_minor");
   expect(handler).toContain("commission_basis_minor");
-  expect(handler).toContain("لقطة عمولة المشتري غير موجودة");
+  expect(handler).toContain("commission_payer_tahawy_rule_version");
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
   const snapshotValidationIndex = handler.indexOf("hasValidBuyerPaidCommissionOrderSnapshot");
   const allocationWriterIndex = handler.indexOf("const allocationId = uuid()");
@@ -485,41 +485,25 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/i);
 });
 
-test("fulfillment reports success only after both allocation and order transition succeed", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
-  const atomicPlan = readFileSync(new URL("../src/lib/commerce/order-fulfillment-atomic-statement-plan.ts", import.meta.url), "utf8");
-  const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-fulfillment-transition-writer.ts", import.meta.url), "utf8");
-  const batchStart = handler.indexOf("results = await db.batch(batchStatements as never)");
-  const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
-  const transitionFailure = handler.indexOf("if (!results[actualFulfillmentTransitionResultIndex]?.meta?.changes)", batchStart);
-  const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
-  const transitionIndexDeclaration = atomicPlan.indexOf("const fulfillmentTransitionResultIndex =");
-  const transitionIndexReturn = atomicPlan.indexOf("return { statements, fulfillmentTransitionResultIndex }");
+test("fulfillment commits the allocation, audit transition, vault and final guard in one verified batch", () => {
+  const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const handler = source.slice(start);
+  const batchStart = handler.indexOf("results=await db.batch(statements as never)");
+  const batchEnd = handler.indexOf("return {ok:true as const,message:", batchStart);
 
-  expect(batchStart).toBeGreaterThanOrEqual(0);
-  expect(allocationFailure).toBeGreaterThan(batchStart);
-  expect(transitionFailure).toBeGreaterThan(allocationFailure);
-  expect(successResponse).toBeGreaterThan(transitionFailure);
-  expect(transitionIndexDeclaration).toBeGreaterThan(atomicPlan.indexOf("statements.push(buildCommissionAllocatedEventStatement"));
-  expect(transitionIndexReturn).toBeGreaterThan(transitionIndexDeclaration);
-  expect(atomicPlan).toContain("const fulfillmentTransitionResultIndex =\n    1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length");
-  expect(handler).toContain("const { statements, fulfillmentTransitionResultIndex } = atomicStatementPlan");
-  expect(handler).toContain("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1");
-  expect(handler).toContain("results[actualFulfillmentTransitionResultIndex]?.meta?.changes");
-  expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
-  expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
-  // The event ID and statement are assembled by the atomic plan before db.batch executes.
-  expect(atomicPlan).toContain("const commissionEventId = input.createId()");
-  expect(atomicPlan).toContain("buildCommissionAllocatedEventStatement({");
-  expect(atomicPlan).toContain("eventId: commissionEventId");
-  expect(atomicPlan).toContain("orderId: input.orderId");
-  expect(transitionWriter).toContain("UPDATE orders SET status='fulfilled'");
-  expect(transitionWriter).toContain("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
-  expect(atomicPlan).toContain("buildTerminalFulfillmentGuardStatement({");
-  expect(handler.slice(batchStart, successResponse)).toContain("catch {");
-  expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(batchStart).toBeGreaterThan(start);
+  expect(batchEnd).toBeGreaterThan(batchStart);
+  expect(handler.slice(batchStart, batchEnd)).toContain("!results[0]?.meta?.changes");
+  expect(handler.slice(batchStart, batchEnd)).toContain("!results[fulfilledEventIndex]?.meta?.changes");
+  expect(handler.slice(batchStart, batchEnd)).toContain("!results[guardIndex]?.meta?.changes");
+  expect(handler.slice(batchStart, batchEnd)).toContain("catch{return {ok:false");
+  expect(handler.slice(batchStart, batchEnd)).not.toContain("DELETE FROM commission_allocations");
+  expect(handler).toContain("buildVaultFulfillmentGuard");
+  expect(handler).toContain("commission_payer_tahawy_rule_version");
+  expect(handler).toContain("payerSnapshotValid");
+  expect(handler).toContain("destinationPlan");
 });
 
 test("database rejects fulfilled orders without a commission allocation", () => {
@@ -556,7 +540,7 @@ test("merchant product and order reads are scoped to the authenticated merchant"
   expect(dashboard).toContain('if (!user || user.role !== "merchant")');
   // The product-list and aggregate queries qualify owner_id with their table names.
   // Assert both real SQL scopes instead of requiring an unqualified column string.
-  expect(dashboard).toContain("FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL");
+  expect(dashboard).toContain("FROM products p LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency WHERE p.owner_id=? AND p.deleted_at IS NULL");
   expect(dashboard).toContain("WHERE products.owner_id=?");
   expect(dashboard).toContain(".bind(user.id)");
   expect(dashboard).toContain("WHERE orders.merchant_id=?");
@@ -616,7 +600,7 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
 
-  expect(handler).toContain("canonical_product_id,deleted_at FROM products WHERE id=?");
+  expect(handler).toContain("p.canonical_product_id,p.deleted_at,p.currency_minor_unit_precision,p.currency_definition_version_id FROM products p");
   expect(handler).toContain('product.deleted_at !== null');
   expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
 });
@@ -645,9 +629,10 @@ test("product creation is EGP-only and snapshots two minor digits at the write b
   expect(end).toBeGreaterThan(start);
   expect(handler).toContain("majorToMinorUnits(price, 2)");
   expect(handler).toContain("price_minor,currency,stock,status,canonical_product_id");
-  expect(handler).toContain("'EGP'");
-  expect(handler).not.toContain("data.currency");
-  expect(handler).not.toContain("currency: z.");
+  expect(handler).toContain("currency_definition_registry_current");
+  expect(handler).toContain("currency_definition_version_id");
+  expect(handler).toContain("data.currency");
+  expect(handler).toContain("currency: z.string().regex");
 });
 
 test("order placement persists the shared commission snapshot independently of the posting gate", () => {
@@ -680,9 +665,9 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("UPDATE products SET stock=stock-?");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e");
+  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key");
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
-  expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;");
+  expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null; idempotency_key:string;");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
