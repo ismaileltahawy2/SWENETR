@@ -120,7 +120,7 @@ export function buildPendingCommissionVaultInsert(input: {
   payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
   effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,effective_payer_seller_commission_tahawy,
   effective_payer_budget_surplus_remainder_tahawy,effective_payer_snapshot_json,effective_payer_snapshot_sha256
- ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?,?,?,?,?,?,?,?,?,?
+ ) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
  WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted'
   AND commission_snapshot_required=1 AND unit_price_minor*(quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0))=? AND currency=?
   AND currency_minor_unit_precision=? AND currency_definition_version_id=?)
