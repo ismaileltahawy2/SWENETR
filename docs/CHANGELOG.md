@@ -1678,3 +1678,11 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Corrected the architecture traceability record: these payer integration paths are source-present on PR #202, not merely proposed. CircleCI verify is a separate success record; Termux Issue #203 remains pending and no production D1 migration is claimed.
 - Clarified TAHAWY as exact sub-minor-unit precision (100,000,000 per smallest live-currency unit), not a spendable currency or parallel commission ledger. FX remains presentation-only for indicative foreign-product price display.
 - No source changes, production migrations, financial activation, payout or deployment were performed in this documentation update.
+
+
+## 2026-11-27 — Termux Issue #203 exact-head failure and #206 rerun
+
+- Recorded Termux Issue #203's exact result on `0f707a9ee2a77f81ca0b6e468627402a981b45e3`: exit 1, 1,663 passed / 364 failed. This is distinct from Issue #200's earlier 1,667 passed / 360 failed on `d2c9534158b256efd161d23aa84d41c05bc02a0c`.
+- PR #202 current head advanced to `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`, with CircleCI verify success on that exact SHA.
+- Opened Termux Issue #206 to run the full Bun suite on that exact PR #202 head. No Termux pass is claimed until the exact-SHA device result is exit 0.
+
