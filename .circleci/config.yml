@@ -35,22 +35,28 @@ jobs:
           name: Typecheck
           command: bun run typecheck
       - run:
-          name: Automated tests (paused by owner until runtime corrections are complete)
+          name: Full Bun test suite
           command: |
             mkdir -p test-results
-            echo '{"skipped":true,"reason":"owner-directed pause; resume only after runtime corrections are complete"}' > test-results/automated-tests-paused.json
-            echo "Automated tests are intentionally paused; no test suite was invoked."
-      - store_test_results:
-          path: test-results
+            bun run test
       - run:
-          name: Local D1 migration smoke test (paused by owner)
-          command: echo "Skipped: owner-directed automated-test pause."
+          name: Local Wrangler D1 full migration smoke test
+          command: bun run test:d1:local
       - run:
-          name: Disposable Wrangler D1 interrupted-migration rollback rehearsal (paused by owner)
-          command: echo "Skipped: owner-directed automated-test pause."
+          name: Disposable Wrangler D1 interrupted-migration rollback rehearsal
+          command: bun run test:d1:interrupted
       - run:
-          name: Disposable Wrangler D1 backup and restore rehearsal (paused by owner)
-          command: echo "Skipped: owner-directed automated-test pause."
+          name: Disposable Wrangler D1 backup and restore rehearsal
+          command: bun run test:d1:backup-restore
+      - run:
+          name: Local Cloudflare Worker HTTP RPC security and lifecycle tests
+          command: |
+            bun run build:cloudflare
+            bun run check:server-transport
+            bun run test:http-rpc-security
+      - run:
+          name: Local Workerd currency precision runtime comparison
+          command: bun run test:currency-precision-runtime
       - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
