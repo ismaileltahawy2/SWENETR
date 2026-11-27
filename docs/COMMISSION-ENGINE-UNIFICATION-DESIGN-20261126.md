@@ -38,7 +38,7 @@ Reuse after full contract and caller review:
 - New shared payer snapshot and immutable v4/v5 compatibility validator in buyer-paid-commission-pricing.ts; historical snapshots remain read-only and are not recalculated.
 - V2 destination planner's 50/10/20/20 policy, evidence-state handling, principal exclusion, destination conservation and explicit Budget Surplus lines.
 - Pending vault and pending destination ledger writers, including order binding, policy/evidence digests, idempotency keys and pending-vs-cash distinction.
-- V4 independent vertical/horizontal settlement planner, two-sided vertical ancestry and 1:2:4 weighting; verify and correct TAHAWY/minor-unit parity before activation.
+- V4 independent vertical/horizontal settlement planner, two-sided vertical ancestry and root-to-leaf 1:2:4:8... weighting; verify TAHAWY/minor-unit parity before activation.
 - Currency precision registry snapshots and order immutability guards.
 - Existing order atomic statement plan, fulfillment evidence, replay readers, route attribution, Association evidence, Budget Surplus access controls, audit/materialization verification and authored regression tests.
 - Existing wallet/refund/withdrawal/conversion components only after proving their contracts fit this commission lifecycle.
