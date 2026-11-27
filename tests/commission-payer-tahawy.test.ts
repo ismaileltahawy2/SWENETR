@@ -105,5 +105,10 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
       original,
       remainingQuantity: 2,
     })).toThrow(RangeError);
+    const reordered = Object.fromEntries(Object.entries(original).reverse()) as typeof original;
+    expect(reviseCommissionPayerTahawyOrderLine({
+      original: reordered,
+      remainingQuantity: 1,
+    }).cancelledBuyerCommissionTahawy).toBe("625000000");
   });
 });
