@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { logoutAccount } from "@/lib/api/identity.functions";
-import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
+import { formatMerchantListedPrice, formatTahawyCurrencyAmount } from "@/lib/commerce/format-merchant-listed-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createProduct, deleteMerchantProduct, listApprovedCurrencyDefinitions, updateMerchantProductPrice } from "@/lib/api/product.functions";
 import { createStockoutReferral, listMyStockoutReferrals, listStockoutReferralCandidates } from "@/lib/api/route.functions";
@@ -702,11 +702,15 @@ function DashboardPage() {
                         <span>
                           {o.customer_name} · {o.remaining_quantity} من أصل {o.quantity} قطعة متبقية · {orderAmount(o)}
                         </span>
-                        {o.commission_snapshot_required === 1 && o.remaining_seller_commission_minor !== null && o.remaining_seller_commission_minor !== undefined && o.remaining_seller_net_minor !== null && o.remaining_seller_net_minor !== undefined ? (
-                          <small>{o.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
-                            ? "حصة البائع 1.25%"
-                            : "حصة البائع المسجلة وفق السياسة التاريخية"}: {money(o.remaining_seller_commission_minor, o.currency, o.currency_minor_unit_precision)} · صافي البائع التقديري للكمية المتبقية: {money(o.remaining_seller_net_minor, o.currency, o.currency_minor_unit_precision)}</small>
-                        ) : null}
+                        {o.commission_payer_tahawy_rule_version === "commission-payer-v3-equal-125bp-tahawy"
+                          ? o.remaining_seller_commission_tahawy !== null && o.remaining_seller_net_tahawy !== null
+                            ? <small>حصة البائع الدقيقة 1.25% (TAHAWY): {formatTahawyCurrencyAmount(o.remaining_seller_commission_tahawy, o.currency, "ar-EG", o.currency_minor_unit_precision)} · صافي البائع الدقيق للكمية المتبقية: {formatTahawyCurrencyAmount(o.remaining_seller_net_tahawy, o.currency, "ar-EG", o.currency_minor_unit_precision)}</small>
+                            : <small>بيانات حصة البائع الدقيقة بوحدات TAHAWY غير متاحة للتحقق.</small>
+                          : o.commission_snapshot_required === 1 && o.remaining_seller_commission_minor !== null && o.remaining_seller_commission_minor !== undefined && o.remaining_seller_net_minor !== null && o.remaining_seller_net_minor !== undefined ? (
+                            <small>{o.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
+                              ? "حصة البائع 1.25%"
+                              : "حصة البائع المسجلة وفق السياسة التاريخية"}: {money(o.remaining_seller_commission_minor, o.currency, o.currency_minor_unit_precision)} · صافي البائع التقديري للكمية المتبقية: {money(o.remaining_seller_net_minor, o.currency, o.currency_minor_unit_precision)}</small>
+                          ) : null}
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
                         </small>
