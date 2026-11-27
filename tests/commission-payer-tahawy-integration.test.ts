@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const orderMigration = readFileSync(new URL("../migrations/0296_exact_tahawy_payer_order_snapshots.sql", import.meta.url), "utf8");
 const cancellationMigration = readFileSync(new URL("../migrations/0297_exact_tahawy_partial_cancellation.sql", import.meta.url), "utf8");
+const cancellationBaseMigration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
 const orderApi = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const cancellationApi = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
@@ -56,8 +57,8 @@ test("0297 preserves exact payer snapshots and append-only cancellation deltas",
     "cancelled_payer_commission_total_tahawy",
   ]) expect(cancellationMigration).toContain("ADD COLUMN " + column);
   expect(cancellationMigration).toContain("trg_order_quantity_adjustment_exact_tahawy_payer_guard");
-  expect(cancellationMigration).toContain("BEFORE UPDATE ON order_quantity_adjustments");
-  expect(cancellationMigration).toContain("BEFORE DELETE ON order_quantity_adjustments");
+  expect(cancellationBaseMigration).toContain("BEFORE UPDATE ON order_quantity_adjustments");
+  expect(cancellationBaseMigration).toContain("BEFORE DELETE ON order_quantity_adjustments");
   expect(cancellationApi).toContain("TAHAWY cancellation delta does not conserve original payer shares");
   expect(cancellationApi).toContain("adjustmentCancelledPayerBuyerCommissionTahawy");
   expect(cancellationApi).toContain("previousRemainingPayerCommissionTotalTahawy");
