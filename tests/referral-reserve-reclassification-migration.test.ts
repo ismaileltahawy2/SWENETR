@@ -785,7 +785,7 @@ test("referral settlement cannot commit before both referral components are full
       orderId: "settlement-other-order",
       reserveId: "atomic-failure-reserve",
       currency: "EGP",
-      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, invalidMaterialization)).rejects.toThrow(/source, component cap, or destination identity is invalid/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='atomic-failure-settlement'").get() as { count: number }).count)
       .toBe(0);
@@ -861,7 +861,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
       orderId: "writer-order",
       reserveId: "writer-reserve",
       currency: "EGP",
-      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, materialization);
 
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='writer-settlement'").get())
@@ -882,7 +882,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
       orderId: "writer-order",
       reserveId: "writer-reserve",
       currency: "EGP",
-      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, materialization)).rejects.toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='writer-allocation'").get())
       .toEqual({ count: 1 });
