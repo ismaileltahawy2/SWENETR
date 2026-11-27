@@ -190,3 +190,46 @@ BEGIN
     NEW.effective_payer_snapshot_sha256,'commission-ledger:seller-payer-tahawy:'||NEW.id,NEW.created_at
   );
 END;
+
+
+-- For v3 orders the old integer-minor payer values are display/compatibility
+-- projections only. Keep legacy integer payer memo rows for historical rules,
+-- but journal v3 payer responsibility only in the exact TAHAWY unit domain above.
+DROP TRIGGER IF EXISTS trg_commission_ledger_capture_vault;
+CREATE TRIGGER trg_commission_ledger_capture_vault
+AFTER INSERT ON commission_pending_vault
+BEGIN
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+    unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+    amount_minor,direction,commission_policy_version,destination_policy_version,idempotency_key,created_at
+  ) VALUES (
+    'commission-hold:'||NEW.id,'commission_pending_vault',NEW.id,NEW.order_id,'commission_hold',
+    'commission_pending','commission_total',NEW.state,'currency_minor',NEW.currency,
+    NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,NEW.commission_total_minor,
+    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    'commission-ledger:hold:'||NEW.id,NEW.created_at
+  );
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+    unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+    amount_minor,direction,commission_policy_version,destination_policy_version,idempotency_key,created_at
+  )
+  SELECT 'commission-buyer-payer:'||NEW.id,'commission_pending_vault',NEW.id||':buyer',NEW.order_id,'entitlement',
+    'buyer_commission','buyer_payer',NEW.state,'currency_minor',NEW.currency,
+    NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,NEW.buyer_commission_minor,
+    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    'commission-ledger:buyer-payer:'||NEW.id,NEW.created_at
+  WHERE NEW.payer_commission_tahawy_rule_version IS NULL;
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+    unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+    amount_minor,direction,commission_policy_version,destination_policy_version,idempotency_key,created_at
+  )
+  SELECT 'commission-seller-payer:'||NEW.id,'commission_pending_vault',NEW.id||':seller',NEW.order_id,'entitlement',
+    'seller_commission','seller_payer',NEW.state,'currency_minor',NEW.currency,
+    NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,NEW.seller_commission_minor,
+    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    'commission-ledger:seller-payer:'||NEW.id,NEW.created_at
+  WHERE NEW.payer_commission_tahawy_rule_version IS NULL;
+END;
