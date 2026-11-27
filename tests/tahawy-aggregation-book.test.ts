@@ -18,12 +18,15 @@ describe("migration inventory", () => {
       counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
       return counts;
     }, new Map<string, number>());
-    for (const [prefix, expectedCount] of [
-      ["0116", 2], ["0117", 2], ["0118", 3], ["0119", 2],
-      ["0122", 2], ["0123", 2], ["0268", 2],
-    ] as const) {
-      expect(prefixCounts.get(prefix)).toBe(expectedCount);
-    }
+    expect([...prefixCounts.entries()].filter(([, count]) => count > 1)).toEqual([
+      ["0116", 2],
+      ["0117", 2],
+      ["0118", 3],
+      ["0119", 2],
+      ["0122", 2],
+      ["0123", 2],
+      ["0268", 2],
+    ]);
   });
 });
 
