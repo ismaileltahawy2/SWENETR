@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0298_exact_tahawy_database_arithmetic_guards.sql", import.meta.url), "utf8");
+const conservationMigration = readFileSync(new URL("../migrations/0299_exact_tahawy_cancellation_conservation.sql", import.meta.url), "utf8");
 
 function database() {
   const db = new Database(":memory:");
@@ -38,10 +39,13 @@ function database() {
       adjustment_cancelled_payer_seller_commission_tahawy TEXT,
       cancelled_payer_commission_total_tahawy TEXT,
       cancelled_payer_buyer_commission_tahawy TEXT,
-      cancelled_payer_seller_commission_tahawy TEXT
+      cancelled_payer_seller_commission_tahawy TEXT,
+      order_id TEXT NOT NULL,
+      sequence_number INTEGER NOT NULL
     );
   `);
   db.exec(migration);
+  db.exec(conservationMigration);
   return db;
 }
 
@@ -71,20 +75,44 @@ test("SQLite pending-vault trigger conserves the effective exact payer shares", 
   }
 });
 
-test("SQLite cancellation trigger checks every persisted total against equal payer shares", () => {
+test("SQLite cancellation triggers enforce payer equality and sequential exact decimal conservation", () => {
   const db = database();
-  const values = [
+  const columns = "payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,cancelled_payer_seller_commission_tahawy,order_id,sequence_number";
+  const insert = db.query("INSERT INTO order_quantity_adjustments (" + columns + ") VALUES (" + Array(18).fill("?").join(",") + ")");
+  const first = [
+    rule, "200", "100", "100",
+    "200", "100", "100",
+    "160", "80", "80",
+    "40", "20", "20",
+    "40", "20", "20",
+    "order-1", 1,
+  ];
+  const second = [
     rule, "200", "100", "100",
     "160", "80", "80",
     "120", "60", "60",
     "40", "20", "20",
     "80", "40", "40",
+    "order-1", 2,
   ];
   try {
-    db.query("INSERT INTO order_quantity_adjustments VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(...values);
-    const invalid = [...values];
-    invalid[6] = "79";
-    expect(() => db.query("INSERT INTO order_quantity_adjustments VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(...invalid)).toThrow();
+    insert.run(...first);
+    insert.run(...second);
+    const brokenDelta = [...first];
+    brokenDelta[10] = "42";
+    brokenDelta[11] = "21";
+    brokenDelta[12] = "21";
+    expect(() => insert.run(...brokenDelta)).toThrow();
+    const brokenCumulative = [...second];
+    brokenCumulative[13] = "82";
+    brokenCumulative[14] = "41";
+    brokenCumulative[15] = "41";
+    expect(() => insert.run(...brokenCumulative)).toThrow();
+    const brokenPrevious = [...second];
+    brokenPrevious[4] = "158";
+    brokenPrevious[5] = "79";
+    brokenPrevious[6] = "79";
+    expect(() => insert.run(...brokenPrevious)).toThrow();
   } finally {
     db.close();
   }
