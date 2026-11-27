@@ -78,8 +78,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   db.query(
     `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
   ).run(
     "origin-product",
@@ -93,8 +92,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   db.query(
     `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
   ).run(
     "receiver-product",
@@ -108,8 +106,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   db.query(
     `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
   ).run(
     "receiver-product-b",
@@ -123,8 +120,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   db.query(
     `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
   ).run(
     "receiver-product-c",
@@ -138,8 +134,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   db.query(
     `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
   ).run(
     "receiver-product-d",
@@ -661,8 +656,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
 
     db.query(
       `INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status,
-         canonical_product_id)
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
     ).run(
       "origin-unverified",
@@ -676,8 +670,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
 
     db.query(
       `INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status,
-         canonical_product_id)
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
     ).run(
       "receiver-unverified",
