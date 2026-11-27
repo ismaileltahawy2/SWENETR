@@ -107,3 +107,18 @@ The initial temporary fulfillment block has been removed after wiring exact paye
 - Canonical payer journal source rows, customer/merchant read models, refunds/reversals and display/settlement projection boundaries still require the v3 exact TAHAWY contract. The integer-minor v5 fields remain legacy compatibility projections and must not become the authoritative payer entitlement.
 - The new migrations have not been applied to a live database. Exact-head focused tests, TypeScript typecheck, full Bun suite and populated SQLite/D1 migration acceptance are queued or pending; no success is claimed until their outputs are inspected.
 - The PR remains Draft/open/unmerged. No collection, payout, settlement, reserve release, migration against live D1 or deployment was performed.
+## Implementation update 3 — canonical journal and buyer/merchant read models
+
+The payer snapshot now reaches the existing canonical commission journal and both transaction-principal read models:
+
+- Migration 0296 creates exact TAHAWY commission-hold, buyer-payer and seller-payer memo entries in the existing `commission_ledger_entries` table. It replaces the prior vault-capture trigger so v3 orders do not create rounded integer-minor buyer/seller payer entitlement rows; legacy rules retain their historical currency-minor journal entries. No parallel payer ledger is created.
+- The existing owner commission-ledger audit read model already exposes `unit_domain` and `amount_tahawy`, so it can display these exact canonical entries without a separate journal reader.
+- `src/lib/api/customer-orders.functions.ts` now returns exact remaining buyer/seller payer amounts from the immutable order snapshot or latest verified adjustment row, suppresses v3 integer-minor payer projections, and derives buyer payable / seller net in TAHAWY using BigInt.
+- `src/lib/api/merchant-dashboard.functions.ts` now returns exact remaining seller commission and seller net for v3 orders while hiding rounded minor-unit payer projections. Both customer account and merchant dashboard render the exact amounts using the immutable currency precision plus TAHAWY's eight additional decimal places.
+- Added tests for exact TAHAWY formatting, customer and merchant read-model boundaries, and canonical journal capture/suppression of rounded v3 payer rows.
+
+### Remaining blockers
+
+- Reversal/refund and post-fulfillment correction pathways still need an explicit v3 TAHAWY journal reversal contract before any such workflow is enabled. No cash collection, payout, reserve release or settlement is implemented by these payer memo entries.
+- Exact-head focused tests, TypeScript typecheck, full Bun suite and populated SQLite/D1 migration acceptance remain pending. Migration 0296/0297 have not been applied to any live database.
+- The PR remains Draft/open/unmerged. No merge, deployment or public activation occurred.
