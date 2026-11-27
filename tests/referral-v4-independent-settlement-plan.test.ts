@@ -50,7 +50,7 @@ test("V4 keeps an absent vertical pool in Budget Surplus instead of transferring
 test("V4 keeps an absent horizontal pool in Budget Surplus instead of transferring it to vertical", () => {
   const data = input();
   data.orderEvidence.horizontalMerchant = { state: "verified_absent", orderId: "order-v4",
-    subjectId: "merchant-executor", source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    subjectId: "merchant-executor", source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["complete-no-horizontal-route"], beneficiaryIds: [], snapshotDigest: digest("f"), authoritativeComplete: true };
   const plan = buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [] });
   expect(plan.poolTransfers).toEqual([]);
@@ -111,7 +111,7 @@ test("V4 TAHAWY keeps the vertical and horizontal pools independent and routes a
   data.orderEvidence.verticalCustomer = { state: "verified_absent", orderId: "order-v4",
     subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.fulfilled_order",
     evidenceIds: ["complete-no-customer-ancestry"], beneficiaryIds: [], snapshotDigest: digest("e"), authoritativeComplete: true };
-  const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalMerchantRecipients: [], verticalCustomerRecipients: [], verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
   expect(plan.poolTransfers).toEqual([]);
   expect(plan.lines).toContainEqual(expect.objectContaining({
     mechanism: "vertical", disposition: "budget_surplus", amountTahawy: "700",
@@ -142,7 +142,7 @@ test("V4 TAHAWY rejects historical reverse weighting", () => {
 test("V4 TAHAWY keeps an absent horizontal pool in horizontal Budget Surplus", () => {
   const data = input();
   data.orderEvidence.horizontalMerchant = { state: "verified_absent", orderId: "order-v4",
-    subjectId: "merchant-executor", source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    subjectId: "merchant-executor", source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["complete-no-horizontal-route"], beneficiaryIds: [], snapshotDigest: digest("f"), authoritativeComplete: true };
   const plan = buildReferralV4SettlementPlanTahawy({ ...data, horizontalMerchantRecipients: [],
     verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
