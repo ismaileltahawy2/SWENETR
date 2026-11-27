@@ -1,0 +1,140 @@
+# SWENETR — Canonical Current Policy Baseline
+**Effective policy review:** 2026-11-27  
+**Authority:** Latest explicit owner clarifications, reconciled against the current V4 source contracts  
+**Applies to:** New policy decisions, new architecture, new writes, new tests, UI journeys and future implementation  
+**Status:** Current canonical policy register. Implementation status is stated separately and is not implied by policy approval.
+
+> **Controlling rule:** This document is the sole current business-policy reference for the domains listed below. Earlier policy drafts, superseded amendments, dated audits and implementation checkpoints are historical evidence only. They must not be used as authority for new architecture, new writes, new UI behavior or new acceptance criteria. Historical database rows and versioned snapshots remain immutable and are interpreted only under their own recorded versions.
+
+## 1. Authority and versioning
+
+Precedence for new work:
+1. Latest explicit owner decision recorded in this document or a newer dated owner-approved amendment.
+2. This canonical policy baseline.
+3. Versioned implementation contracts and tests, which may verify policy but cannot change it.
+4. Historical policy documents and dated technical audits, for provenance and compatibility analysis only.
+
+A source-code constant, migration label, old test fixture, commit message, assistant-authored summary or document modification date does not independently establish owner approval. When an implementation artifact conflicts with this baseline, block the affected new-write path and reconcile it; do not silently choose one side.
+
+Policy versions are immutable. A new policy requires a new version identifier and coordinated updates to source, database constraints, snapshots, tests, UI and read models. Do not rename or reinterpret historical version identifiers, migrations, orders, allocations, reserves, evidence or ledger rows.
+
+## 2. Ordinary-sale commission and payer responsibility
+
+- Ordinary-sale commission rate: **2.50% of immutable merchant gross sale value**, not profit.
+- The former 1.00% policy is superseded for current/new qualifying business. No 1.00% calculation, approval, UI rule or new-write path is authoritative.
+- For new ordinary-sale orders under the active shared-payer policy, buyer responsibility is **1.25% of gross** and seller responsibility is **1.25% of gross**. Neither party bears the other's share.
+- Merchant-listed gross remains unchanged. Buyer payable is gross plus the buyer's own commission share; seller net is gross less the seller's own commission share. The commission is separately disclosed and is not silently embedded in the merchant-listed price.
+- Calculate payer amounts using exact TAHAWY integer arithmetic and immutable order snapshots. Do not round a payer's share up to a whole piastre/cent or treat a whole minor currency unit as a gift from either payer.
+- Historical buyer-pays-full-2.50% snapshots remain historical and immutable. They are not the payer rule for new orders.
+- Auction commission replaces ordinary-sale commission; it is not added on top of it.
+
+## 3. Destination allocation of the total commission
+
+The following percentages are percentages of the **total 2.50% commission amount**, not percentages of gross sale value:
+
+| Destination | Share of total commission | Equivalent share of gross sale |
+|---|---:|---:|
+| SWENETR project | 50% | 1.25% |
+| Merchant Association | 10% | 0.25% |
+| Horizontal merchant transaction referral | 20% | 0.50% |
+| Vertical registration-referral trees of the two transaction sides | 20% | 0.50% |
+| **Total** | **100%** | **2.50%** |
+
+Payer responsibility (buyer 1.25% / seller 1.25%) and destination allocation (50/10/20/20) are separate accounting axes. They must reconcile to one commission source without duplicate charging or duplicate crediting.
+
+## 4. Vertical registration-referral mechanism — 20%
+
+- The vertical mechanism has an independent **20%** commission pool.
+- Divide it initially into two equal transaction-side paths: **10% for the merchant side and 10% for the customer side**.
+- The two vertical sides may resolve availability only within the vertical mechanism. If one side is authoritatively verified absent and the other side has eligible verified recipients, the remaining eligible vertical side may receive the full vertical 20%. If both sides are verified absent, the vertical pool goes to Budget Surplus.
+- Unverified or incomplete evidence is not absence. Hold the affected vertical pool for review; do not transfer it to another mechanism or call it surplus merely because evidence is incomplete.
+- Use only the actual, verified registration ancestry of the relevant transaction-side account. The executing account/principal is excluded. At most one direct ancestor on the actual chain participates at each depth; siblings, cousins and unrelated accounts do not.
+- New-order weighting is **root-to-leaf 1:2:4:8:...**: each next ancestor closer to the referred account has twice the preceding ancestor's weight. Normalize across the complete verified eligible chain and apportion deterministically with exact integer arithmetic.
+- The vertical tree is not a horizontal transaction route. Do not apply tree weighting to horizontal merchants.
+- Customer participation in the vertical registration ancestry does not create a customer horizontal entitlement. Customers do not earn horizontal commission for sharing product links, recommending products or suggesting items.
+
+## 5. Horizontal merchant transaction-referral mechanism — 20%
+
+- The horizontal mechanism has its own independent **20%** commission pool. It is merchant-only and tied to the actual order-bound stockout/reroute journey.
+- Eligible prior/referring merchants on the verified route share equally. The final merchant executing/fulfilling the sale is excluded. The buyer/customer is not a horizontal beneficiary.
+- Preserve the full ordered route, hop/participant roles and order-bound fulfillment evidence. Do not infer a route from product similarity, attempt counters, timestamps, referral codes or unrelated route rows.
+- The established eligibility rules remain: at least three qualifying completed sales of the exact same canonical product before a merchant earns horizontal referral entitlement; after stockout, a merchant may consume at most three further horizontal entitlements for that product/stockout episode until restock restores eligibility. Enforce the approved maximum reroute count and restock notifications.
+- **If no eligible horizontal merchant exists, the entire unearned horizontal amount goes to the separate Budget Surplus ledger. It must never be transferred to the vertical pool.**
+- Unverified route/eligibility evidence is held; it is not treated as verified absence.
+
+## 6. Non-transfer boundary between mechanisms
+
+Vertical and horizontal are independent mechanisms and independent source pools. There is **no cross-mechanism transfer in either direction**.
+
+- Missing horizontal entitlement → horizontal amount to Budget Surplus, never to vertical.
+- Missing vertical entitlement → resolve only within the two vertical transaction-side paths; if neither side has eligible verified recipients, vertical amount to Budget Surplus, never to horizontal.
+- Unverified evidence → held under the relevant mechanism, not reallocated and not mislabeled as absent.
+- V4 is the current policy model for new independent-pool planning. V3/V2 transfer behavior is historical compatibility only and must not be invoked for new-policy allocations.
+
+## 7. Merchant Association — 10%
+
+- Association receives 10% of the total commission.
+- Eligibility requires exact verified canonical product identity/specification matching and the existing qualifying merchant rules, including at least three confirmed completed sales of that exact product/specification.
+- Exclude the selling merchant and duplicate listings belonging to the same merchant. Stockout/ineligible/unverified product identity does not create an Association reward.
+- If no eligible Association beneficiary exists, its unearned amount goes to Budget Surplus. Equal-share indivisible minor-unit remainder is separately identified and conserved; it is not silently assigned to a selected merchant.
+
+## 8. Budget Surplus
+
+- Budget Surplus is a distinct, owner-controlled accounting destination, separate from the project's 50% commission share, user wallets, TAHAWY balances and operating budget.
+- It receives amounts proven unearned because the relevant mechanism has no eligible beneficiary, and genuine indivisible allocation remainders under the applicable policy.
+- Record each disposition atomically, idempotently and append-only with source allocation, component/mechanism, amount, transaction currency/precision, reason, policy version and evidence reference.
+- Do not move an amount between vertical and horizontal pools to avoid a surplus disposition.
+- Do not treat missing/unverified evidence as proof of non-entitlement.
+- Payer-split arithmetic is exact in TAHAWY; neither buyer nor seller donates a whole minor currency unit through rounding. Do not confuse that payer rule with legitimate unearned component amounts or fractional allocation remainders that belong to Budget Surplus.
+
+## 9. TAHAWY and financial precision
+
+- **100,000,000 TAHAWY = one smallest unit of the relevant live transaction currency** (for example, one piastre or one cent).
+- TAHAWY is the exact internal precision unit for calculations and allocation; it is not a separate spendable currency, not a parallel commission ledger and not directly payable.
+- Preserve source currency, currency-definition version and precision with every TAHAWY amount. Never add unlike currency contexts or use FX to value TAHAWY as a standalone currency.
+- Use BigInt in application arithmetic and exact decimal-string persistence where SQLite integer limits require it. Do not use floating-point arithmetic for money.
+- The canonical financial journal remains the existing append-only commission ledger; do not create a parallel commission ledger.
+- Any future SWENETR denomination/mining or live-currency conversion remains deferred and disabled pending separate explicit policy, legal and technical approval.
+
+## 10. Currency and FX boundaries
+
+- EGP is ISO 4217 numeric code **818**, with **two minor-unit decimal places**. This owner-approved definition does not itself activate a production currency-registry row or foreign-currency commerce.
+- Current order/commission financial writes remain restricted to currencies with an approved, active, versioned registry definition and matching precision. Do not infer accounting precision from display formatting metadata.
+- FX is for indicative foreign-product price display only. It is not used in commission calculation, commission reporting, TAHAWY, reserves, Budget Surplus, settlement or payout.
+- Display conversion must be clearly indicative and source/freshness-bound; it must never mutate the merchant's listed currency or order snapshot.
+
+## 11. Orders, snapshots, cancellation and reversals
+
+- Order gross, unit price, quantity, currency, currency precision/version, commission basis, payer split and policy versions are immutable snapshots. Later product-price, currency or policy changes apply only to new orders.
+- Partial cancellation is available to both merchant and customer under distinct role permissions and limits. Record each cancellation as a separate append-only event/delta; never rewrite the original order, price, quantity, commission or payer snapshots.
+- Update remaining quantity, inventory, commission effect and cancellation evidence atomically and idempotently. Cumulative cancellation cannot exceed the original quantity/amount; repeated or concurrent requests cannot apply the same delta twice.
+- Refunds, returns and reversals use append-only compensating evidence/ledger entries. Never delete or rewrite the original financial fact.
+
+## 12. Historical archive and compatibility
+
+The following are historical-only for new policy and architecture. Preserve them for audit, migration replay and interpretation of records carrying their original version; do not use them to derive new behavior:
+
+- Former 1.00% commission rate and 1% approval/calculation paths.
+- Former buyer-pays-full-2.50% payer policy (historical v4 snapshots only).
+- Former 50/20/20/10 destination interpretation where it means 20% vertical + 20% horizontal + 10% Association only if the version's component identities match; the current semantic destination policy is the explicitly versioned 50% project / 10% Association / 20% horizontal / 20% vertical policy.
+- V2/V3 broad-mechanism or sole-available-mechanism transfer behavior between vertical and horizontal.
+- Former 4:2:1 registration-tree weighting. New-order weighting is 1:2:4:8:... root-to-leaf.
+- Old draft customer horizontal/link/product-suggestion reward concepts.
+- Old SWENETR fixed-denomination proposals and any TAHAWY↔SWENETR/live-currency conversion proposals not separately approved.
+
+Do not delete historical migrations or rewrite historical rows to make them look current. Archive documentation by marking it HISTORICAL / NOT POLICY AUTHORITY and linking it to this baseline. New architecture, source writers, UI and tests must consume only the current policy version.
+
+## 13. Implementation and activation status at the reviewed source snapshot
+
+Reviewed source snapshot: `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169.
+
+- The pure V4 referral planner and regression tests model independent vertical/horizontal pools, within-vertical side resolution, Budget Surplus dispositions, unverified holds, principal exclusion and root-to-leaf 1:2:4 weighting.
+- The destination-allocation V2 pure planner models the 50/10/20/20 destinations.
+- Pending-vault and V4 persistence work is staged as unfunded evidence/planning. The V4 writer builds a deterministic statement batch; this does not establish completed funded settlement/promotion or payout.
+- TAHAWY destination persistence, all-destination posting/reconciliation, exactly-once promotion and owner-only funded Budget Surplus operations remain separate implementation/acceptance gates.
+- No production/shared D1 migration, live collection, payout, reserve release, funded settlement or public deployment is authorized or claimed by this policy document.
+- Test status must always be reported against the exact SHA, command and environment. A policy document is not test evidence.
+
+## 14. Required change-control rule
+
+Any owner-approved policy change must update this baseline (or a newer successor), its policy/version registry, source/schema contracts, migration tests, domain/API writers, read models, UI journeys, business model and roadmap together. Old versions move to the historical archive and remain available only for compatibility/audit. A conflicting historical document must never outrank this baseline merely because source code or a test still references it.
