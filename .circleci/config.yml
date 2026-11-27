@@ -39,15 +39,19 @@ jobs:
           command: |
             mkdir -p test-results
             bun run test
+        when: always
       - run:
           name: Local Wrangler D1 full migration smoke test
           command: bun run test:d1:local
+        when: always
       - run:
           name: Disposable Wrangler D1 interrupted-migration rollback rehearsal
           command: bun run test:d1:interrupted
+        when: always
       - run:
           name: Disposable Wrangler D1 backup and restore rehearsal
           command: bun run test:d1:backup-restore
+        when: always
       - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
@@ -64,6 +68,7 @@ jobs:
                 echo "Skipping Cloudflare Worker build on branch: $CIRCLE_BRANCH"
                 ;;
             esac
+        when: always
       - store_artifacts:
           path: test-results/currency-precision-runtime.json
           destination: currency-precision-runtime.json
