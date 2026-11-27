@@ -178,7 +178,17 @@ export function reviseCommissionPayerTahawyOrderLine(input: {
     currencyMinorUnitPrecision: original.currencyMinorUnitPrecision,
     currencyDefinitionVersionId: original.currencyDefinitionVersionId,
   });
-  if (JSON.stringify(expectedOriginal) !== JSON.stringify(original)) {
+  const snapshotFields: (keyof CommissionPayerTahawyOrderLineSnapshot)[] = [
+    "schemaVersion", "payerRuleVersion", "lineId", "merchantId",
+    "unitPriceMinor", "quantity", "grossMinor", "currency",
+    "currencyMinorUnitPrecision", "currencyDefinitionVersionId",
+    "commissionTahawy", "buyerCommissionTahawy", "sellerCommissionTahawy",
+    "budgetSurplusRemainderTahawy",
+  ];
+  const hasExactFields = Object.keys(original).length === snapshotFields.length
+    && snapshotFields.every((field) => Object.hasOwn(original, field));
+  const hasExactValues = snapshotFields.every((field) => original[field] === expectedOriginal[field]);
+  if (!hasExactFields || !hasExactValues) {
     throw new TypeError("original TAHAWY payer snapshot failed deterministic reconstruction");
   }
 
