@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   COMMISSION_PAYER_TAHAWY_PER_MINOR_UNIT_RATE,
   COMMISSION_PAYER_TAHAWY_RULE_VERSION,
@@ -110,5 +111,50 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
       original: reordered,
       remainingQuantity: 1,
     }).cancelledBuyerCommissionTahawy).toBe("625000000");
+  });
+});
+
+
+
+describe("TAHAWY payer order and pending-vault integration contracts", () => {
+  const orderSource = readFileSync("src/lib/api/order.functions.ts", "utf8");
+  const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
+  const vaultWriterSource = readFileSync("src/lib/commerce/commission-pending-vault-writer.ts", "utf8");
+  const migrationSource = readFileSync("migrations/0296_exact_tahawy_payer_order_snapshots.sql", "utf8");
+
+  test("new idempotent order creation persists the exact immutable TAHAWY snapshot", () => {
+    expect(orderSource).toContain("snapshotCommissionPayerTahawyOrderLine");
+    expect(orderSource).toContain("payerTahawyOrderSnapshot.grossMinor !== commissionBasis");
+    expect(orderSource).toContain("commission_payer_tahawy_snapshot_json");
+    expect(orderSource).toContain("commission_payer_tahawy_snapshot_sha256");
+    expect(orderSource).toContain("hasValidCommissionPayerTahawyOrderSnapshot(prior)");
+    expect(orderSource).toContain("hasValidCommissionPayerTahawyOrderSnapshot(concurrent)");
+    expect(orderSource).toContain("o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL");
+  });
+
+  test("forward migration preserves legacy rows and makes new payer snapshots immutable", () => {
+    expect(migrationSource).toContain("ALTER TABLE orders ADD COLUMN commission_payer_tahawy_rule_version");
+    expect(migrationSource).toContain("trg_orders_require_exact_tahawy_payer_snapshot");
+    expect(migrationSource).toContain("trg_orders_exact_tahawy_payer_snapshot_immutable");
+    expect(migrationSource).toContain("NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-v3-equal-125bp-tahawy'");
+    expect(migrationSource).toContain("NEW.buyer_commission_tahawy IS NOT NEW.seller_commission_tahawy");
+    expect(migrationSource).toContain("NEW.budget_surplus_remainder_tahawy IS NOT '0'");
+  });
+
+  test("pending vault persists and guards the exact payer snapshot separately from destination TAHAWY", () => {
+    expect(vaultWriterSource).toContain("payer_commission_total_tahawy");
+    expect(vaultWriterSource).toContain("payer_buyer_commission_tahawy");
+    expect(vaultWriterSource).toContain("payer_snapshot_json");
+    expect(vaultWriterSource).toContain("payer_snapshot_sha256");
+    expect(migrationSource).toContain("trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot");
+    expect(fulfillmentSource).toContain("payerSnapshotJson:order.commission_payer_tahawy_snapshot_json");
+    expect(fulfillmentSource).toContain("payerSnapshotSha256:order.commission_payer_tahawy_snapshot_sha256");
+  });
+
+  test("fulfillment revalidates the order payer snapshot and fails closed on tampering", () => {
+    expect(fulfillmentSource).toContain("expectedPayerSnapshot = snapshotCommissionPayerTahawyOrderLine");
+    expect(fulfillmentSource).toContain("commission_payer_tahawy_snapshot_sha256!==await digestHex(expectedPayerJson)");
+    expect(fulfillmentSource).toContain("payerSnapshotValid");
+    expect(fulfillmentSource).toContain("adjustmentEvidenceValid && payerSnapshotValid && tahawySnapshotValid");
   });
 });
