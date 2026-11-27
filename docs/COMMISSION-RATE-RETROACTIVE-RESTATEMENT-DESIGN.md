@@ -1,3 +1,5 @@
+> **WITHDRAWN HISTORICAL PROPOSAL — NOT CURRENT POLICY (2026-11-27).** The proposed 1.00%→2.50% historical restatement workflow is not authorized for execution. The project has no qualifying completed transactions requiring a financial restatement. The 2.50% rate is the current launch policy; do not create synthetic orders, receivables, correction entries or backdated entitlements. See [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # SWENETR Retroactive Commission Rate Restatement — Design Gate
 
 **Status:** SUPERSEDED / NOT TO BE EXECUTED. This document preserves an earlier contingency design only. The owner clarified on 2026-11-21 that no qualifying sales/completed transactions have occurred, no commission has been collected, and the 1%→2.5% change is a forward launch-policy replacement. No historical restatement, correction entry, buyer/project receivable, reserve, or backdated entitlement is due or authorized. Do not invoke preview endpoints or create preview/restatement records for this superseded scenario.
