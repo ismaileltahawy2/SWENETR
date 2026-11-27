@@ -123,6 +123,7 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
   const cancellationSource = readFileSync("src/lib/api/order-partial-cancellation.functions.ts", "utf8");
   const migrationSource = readFileSync("migrations/0296_exact_tahawy_payer_order_snapshots.sql", "utf8");
   const cancellationMigrationSource = readFileSync("migrations/0297_exact_tahawy_partial_cancellation.sql", "utf8");
+  const ledgerReadModelSource = readFileSync("src/lib/api/commission.functions.ts", "utf8");
 
   test("new idempotent order creation persists the exact immutable TAHAWY snapshot", () => {
     expect(orderSource).toContain("snapshotCommissionPayerTahawyOrderLine");
@@ -175,4 +176,11 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
     expect(fulfillmentSource).toContain("effectivePayerSnapshotJson");
     expect(vaultWriterSource).toContain("effective_payer_snapshot_json");
     expect(migrationSource).toContain("effective_payer_commission_total_tahawy");
+    expect(migrationSource).toContain("trg_commission_ledger_capture_exact_tahawy_payers");
+    expect(migrationSource).toContain("commission-hold-tahawy:");
+    expect(migrationSource).toContain("commission-buyer-payer-tahawy:");
+    expect(migrationSource).toContain("commission-seller-payer-tahawy:");
+    expect(migrationSource).toContain("WHERE NEW.payer_commission_tahawy_rule_version IS NULL");
+    expect(ledgerReadModelSource).toContain("amount_tahawy");
+    expect(ledgerReadModelSource).toContain("unit_domain");
   });
