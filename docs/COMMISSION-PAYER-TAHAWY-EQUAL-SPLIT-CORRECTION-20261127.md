@@ -174,3 +174,16 @@ The payer snapshot now reaches the existing canonical commission journal and bot
 
 
 - Expanded the focused workflow and Termux `payer-tahawy-focused` allowlist to include `tests/tahawy-aggregation-book.test.ts`, the existing SQLite migration application regression that encountered 0279. The workflow now also watches migration 0279. This ensures the parser defect is exercised in the focused task rather than only in the full suite.
+
+
+## TypeScript compiler defect follow-up — 2026-11-27
+
+A Termux typecheck on the earlier exact head `d0db107edc1b7deff164e9e85b418ee2bd5342ad` returned exit code 2. The reported defects were in fulfillment evidence narrowing, the V4 evidence row type, destination-plan return typing, registration-tree version compatibility, TAHAWY referral allocator naming, V4 referral line discriminant typing, and the account TAHAWY status fallback.
+
+Corrective source changes were committed:
+- `1624ddc5426eadfba9ac854d3f5ebc22771ae0a9`: narrow the persisted route path digest input, explicitly require the V1 registration-tree policy before V4 pending-plan persistence, use the exported destination planner return type, and include the selected source fulfillment evidence digest in the row type.
+- `5cb8d207c5905aef4824783e30e51b096d3e4382`: call the imported exact TAHAWY registration-referral adapter rather than the nonexistent minor-unit function.
+- `b38f14df847eac48ede8eb343580817196d7aaea`: narrow V4 referral mechanism lines to the vertical/horizontal subset before canonical comparison.
+- `1bd2b461e62fe520591449bd9b951901264d1b0d`: align the account page's TAHAWY failure fallback with its declared status union.
+
+The fixes are source changes only. A fresh Termux typecheck, focused TAHAWY/SQLite suite, and full Bun suite have been queued against exact head `1bd2b461e62fe520591449bd9b951901264d1b0d` in Issues #183, #178, and #182 respectively. **No verification result is claimed until the runner posts the exact-head outputs.**
