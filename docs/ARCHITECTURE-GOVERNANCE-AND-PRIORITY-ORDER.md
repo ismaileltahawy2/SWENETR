@@ -771,3 +771,12 @@ The policy baseline and its architecture traceability document are the active au
 ## P0 source checkpoint — exact TAHAWY payer integration (2026-11-27)
 
 PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` now contains the source integration for exact buyer/seller 1.25%/1.25% TAHAWY payer snapshots: immutable order and pending-vault snapshots (migration 0296), append-only exact partial-cancellation deltas (migration 0297), canonical commission journal capture, idempotency/replay validation, fulfillment checks and customer/merchant read models. This P0 item is **source-integrated, not yet fully accepted**. Keep reversal/refund and post-fulfillment correction work open; require the exact-SHA Termux result from Issue #203 and populated SQLite/D1 migration evidence before marking verification complete. Do not rerun the unchanged SHA or alter it while the runner owns the job.
+
+
+## 2026-11-27 — Exact-head Termux rerun gate after Issue #203
+
+- Issue #203 tested `fix/termux-issue-200-full-suite-20261127` at the earlier SHA `0f707a9ee2a77f81ca0b6e468627402a981b45e3` and exited 1: **1,663 passed / 364 failed** across 2,027 tests. Preserve this result against that exact SHA; do not collapse it into the earlier Issue #200 result (1,667/360) or call it successful.
+- PR #202 subsequently advanced to `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`; CircleCI verify is successful on that exact current head. Hosted CI does not replace Termux device acceptance.
+- Exact-head device rerun is queued in [Termux Issue #206](https://github.com/ismaileltahawy2/SWENETR/issues/206), targeting only `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. Acceptance remains blocked until the runner reports exit 0 on that exact SHA with complete output.
+- Do not rerun the unchanged failing SHA, silently retarget the runner to a moving branch, or mark the 364 failures resolved based on CI alone. If Issue #206 fails, classify its actual output before any further correction batch; do not assume the same causes as Issue #203.
+
