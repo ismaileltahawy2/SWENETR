@@ -155,7 +155,7 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
   });
 
   test("fulfillment revalidates the order payer snapshot and fails closed on tampering", () => {
-    expect(fulfillmentSource).toContain("expectedPayerSnapshot = snapshotCommissionPayerTahawyOrderLine");
+    expect(fulfillmentSource).toContain("originalPayerTahawySnapshot = snapshotCommissionPayerTahawyOrderLine");
     expect(fulfillmentSource).toContain("commission_payer_tahawy_snapshot_sha256!==await digestHex(expectedPayerJson)");
     expect(fulfillmentSource).toContain("payerSnapshotValid");
     expect(fulfillmentSource).toContain("adjustmentEvidenceValid && payerSnapshotValid && tahawySnapshotValid");
