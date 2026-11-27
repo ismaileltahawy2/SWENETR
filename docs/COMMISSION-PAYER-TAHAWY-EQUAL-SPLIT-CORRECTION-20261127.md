@@ -139,3 +139,16 @@ The payer snapshot now reaches the existing canonical commission journal and bot
 - Reversal/refund and post-fulfillment correction pathways still need an explicit v3 TAHAWY journal reversal contract.
 - No populated SQLite/D1 migration acceptance has been recorded. Migrations 0296/0297 remain unapplied to any live database.
 - PR #169 remains Draft/open/unmerged. No collection, payout, settlement, reserve release, or deployment is authorized or performed.
+
+
+## Implementation update 5 — SQLite exact-arithmetic guards
+
+- Added forward-only migration `0298_exact_tahawy_database_arithmetic_guards.sql`.
+- New v3 order inserts are now checked in SQLite against the exact formula `gross_minor × 1,250,000` for each payer. The total must equal twice the equal payer share and the payer-split Budget Surplus remainder must be zero.
+- Pending-vault effective payer values are checked independently for equality and exact total conservation.
+- Each persisted partial-cancellation snapshot (original, previous remaining, new remaining, per-adjustment cancelled, cumulative cancelled) is checked so its total equals the sum of the two equal payer shares.
+- Monetary TAHAWY strings are processed digit-by-digit using recursive SQLite CTEs. The migration deliberately avoids CAST of TAHAWY amounts to INTEGER or REAL, so large exact amounts are not rounded or overflowed by SQLite numeric coercion.
+- Added `tests/commission-payer-tahawy-sqlite.test.ts`, which executes migration 0298 against in-memory SQLite tables and attempts valid and deliberately tampered inserts, including a gross amount at the JavaScript safe-integer boundary.
+- Updated the focused GitHub Actions workflow to run the new SQLite test and trigger on migration 0298 changes.
+
+**Verification remains pending:** these files have been committed but have not yet been executed by Termux or GitHub Actions. This is executable migration-0298 trigger coverage against a minimal SQLite schema; it is not yet a full replay of migrations 0296–0298 against a populated D1-compatible production schema. Migration 0298 has not been applied to any live database.
