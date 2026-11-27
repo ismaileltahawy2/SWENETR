@@ -513,7 +513,7 @@ function HomePage() {
       if (result.ok) {
         const buyerFeeSummary = result.buyerCommissionTahawy !== null && result.buyerCommissionTahawy !== undefined
           && result.buyerPayableTotalTahawy !== null && result.buyerPayableTotalTahawy !== undefined
-          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${formatTahawyAmount(result.buyerCommissionTahawy, result.currency, selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")} · ${t("الإجمالي:", "Total:")} ${formatTahawyAmount(result.buyerPayableTotalTahawy, result.currency, selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}`
+          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${formatTahawyAmount(result.buyerCommissionTahawy, result.currency, result.currencyMinorUnitPrecision ?? selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")} · ${t("الإجمالي:", "Total:")} ${formatTahawyAmount(result.buyerPayableTotalTahawy, result.currency, result.currencyMinorUnitPrecision ?? selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}`
           : result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
             && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
             ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)}`
