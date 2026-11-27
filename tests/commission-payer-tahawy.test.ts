@@ -3,6 +3,8 @@ import {
   COMMISSION_PAYER_TAHAWY_PER_MINOR_UNIT_RATE,
   COMMISSION_PAYER_TAHAWY_RULE_VERSION,
   splitCommissionPayersTahawy,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
 } from "../src/lib/commerce/commission-payer-tahawy";
 
 describe("equal commission payer split in TAHAWY", () => {
@@ -59,9 +61,7 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
     currencyDefinitionVersionId: "EGP-818-v1",
   };
 
-  test("snapshots exact equal payer amounts when the rounded cash commission is odd", async () => {
-    const { snapshotCommissionPayerTahawyOrderLine } =
-      await import("../src/lib/commerce/commission-payer-tahawy");
+  test("snapshots exact equal payer amounts when the rounded cash commission is odd", () => {
     const snapshot = snapshotCommissionPayerTahawyOrderLine(base);
     expect(snapshot.grossMinor).toBe(1_000);
     expect(snapshot.commissionTahawy).toBe("2500000000");
@@ -73,11 +73,7 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
     expect(snapshot.currencyDefinitionVersionId).toBe("EGP-818-v1");
   });
 
-  test("partial cancellation conserves the original TAHAWY payer snapshot", async () => {
-    const {
-      snapshotCommissionPayerTahawyOrderLine,
-      reviseCommissionPayerTahawyOrderLine,
-    } = await import("../src/lib/commerce/commission-payer-tahawy");
+  test("partial cancellation conserves the original TAHAWY payer snapshot", () => {
     const original = snapshotCommissionPayerTahawyOrderLine(base);
     const revised = reviseCommissionPayerTahawyOrderLine({
       original,
@@ -99,11 +95,7 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
     expect(revised.cancelledBuyerCommissionTahawy).toBe(revised.cancelledSellerCommissionTahawy);
   });
 
-  test("rejects altered immutable snapshots and invalid quantity revisions", async () => {
-    const {
-      snapshotCommissionPayerTahawyOrderLine,
-      reviseCommissionPayerTahawyOrderLine,
-    } = await import("../src/lib/commerce/commission-payer-tahawy");
+  test("rejects altered immutable snapshots and invalid quantity revisions", () => {
     const original = snapshotCommissionPayerTahawyOrderLine(base);
     expect(() => reviseCommissionPayerTahawyOrderLine({
       original: { ...original, buyerCommissionTahawy: "1" },
