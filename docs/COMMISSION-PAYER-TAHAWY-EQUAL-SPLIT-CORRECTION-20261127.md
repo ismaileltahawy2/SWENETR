@@ -213,3 +213,6 @@ Commits:
 - `6f5c0bc06af56f1f45466431be4f19b3622d5fcd` — SQLite regression for the pending-vault gross binding.
 
 The exact-head focused SQLite test, typecheck, and full Bun suite remain pending. This is a source-level guard addition; no live migration has been applied.
+
+
+The source-contract integration suite was also extended to assert the 0298 order/vault gross arithmetic guards and the 0299 right-aligned decimal-conservation equations. The executable SQLite regression remains the primary behavior check; the source assertions prevent accidental removal of the SQL contract.
