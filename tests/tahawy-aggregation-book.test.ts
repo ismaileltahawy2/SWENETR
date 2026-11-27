@@ -27,6 +27,14 @@ describe("migration inventory", () => {
       ["0123", 2],
       ["0268", 2],
     ]);
+
+    const currencySnapshotMigration = readFileSync(
+      join(migrationDirectory, "0289_commission_snapshots_support_all_approved_currencies.sql"),
+      "utf8",
+    );
+    const triggerNames = [...currencySnapshotMigration.matchAll(/CREATE TRIGGER\\s+([A-Za-z0-9_]+)/g)]
+      .map((match) => match[1]);
+    expect(new Set(triggerNames).size).toBe(triggerNames.length);
   });
 });
 
