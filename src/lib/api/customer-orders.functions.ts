@@ -42,11 +42,17 @@ function withExactPayerPayables(row: CustomerOrderRow): CustomerOrderRow {
     || row.remaining_total_minor < 0) {
     return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
   }
+  const canonicalUnsigned = /^(0|[1-9][0-9]*)$/;
+  if (!canonicalUnsigned.test(row.remaining_total_commission_tahawy ?? "")
+    || !canonicalUnsigned.test(row.remaining_buyer_commission_tahawy)
+    || !canonicalUnsigned.test(row.remaining_seller_commission_tahawy)) {
+    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
+  }
   const remainingGrossTahawy = BigInt(row.remaining_total_minor) * 100_000_000n;
   const buyerShare = BigInt(row.remaining_buyer_commission_tahawy);
   const sellerShare = BigInt(row.remaining_seller_commission_tahawy);
-  if (buyerShare < 0n || sellerShare < 0n || buyerShare !== sellerShare
-    || BigInt(row.remaining_total_commission_tahawy ?? "-1") !== buyerShare + sellerShare) {
+  if (buyerShare !== sellerShare || sellerShare > remainingGrossTahawy
+    || BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare) {
     return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
   }
   return {
