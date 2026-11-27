@@ -1,3 +1,9 @@
+## 2026-11-27 — V4 pending-referral persistence evidence reconciliation
+
+- Updated the policy-to-architecture trace and Knowledge Base to distinguish the already-wired V4 pending-plan persistence from the still-unimplemented funded settlement lifecycle.
+- Source inspection on PR #202 @ `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` confirms `commission-pending-referral-v4-writer.ts` calls the V4 planner and appends plan/evidence/line/pending-surplus/commit statements to the same atomic fulfillment batch. Historical V3 readers remain in the fulfilled-order replay branch; they are not the new-write referral allocator.
+- Canonical funded-journal promotion, authoritative funded Budget Surplus posting, exactly-once promotion/reversal/reconciliation, payout and hosted D1 acceptance remain open. No source runtime or financial behavior changed in this documentation update.
+
 ## 2026-11-27 — Exact-head verification and Knowledge Base alignment
 
 - Verified CircleCI `ci/circleci: verify` success on PR #201 documentation head `307bbcf60efb8fdf877ca25ad05aafaec13cd877` (job `c66fe29d-5aff-4b1d-98fc-99394c93167f`).
