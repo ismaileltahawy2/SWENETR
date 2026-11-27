@@ -133,7 +133,7 @@ test("rejects aggregate plans that differ from the immutable line snapshots", ()
   expect(() => assertCommissionEntitlementConservation({
     lineSnapshots: [snapshot],
     destinationPlans: [plan],
-  })).toThrow("do not reconcile");
+  })).toThrow("destination plan commission does not match its immutable source line");
 });
 
 test("calculates each order line independently before aggregating commission totals", () => {
