@@ -1,3 +1,5 @@
+> **DATED ROLE-JOURNEY ARCHITECTURE — CURRENT POLICY AMENDMENT (2026-11-27).** Current payer and destination rules are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Older buyer-pays-full, 4:2:1 and V3 cross-transfer statements in this dated journey record are historical only. New journeys must show the shared payer split and independent V4 referral mechanisms.
+
 ## 11. Merchant cancellation contract and customer-action gate — 2026-11-20
 
 Source trace of `order-fulfillment.functions.ts` and `order-cancellation.functions.ts` establishes the current command boundary:
@@ -69,7 +71,7 @@ Therefore:
 1. Browse products and merchants using public-safe projections.
 2. Select product and quantity; see the merchant-listed price and currency.
 3. If a display-currency quote is available and explicitly selected, show it as indicative only; otherwise retain the original merchant price.
-4. Disclose the buyer-borne 2.5% commission separately from the merchant-listed price according to the controlling order snapshot contract.
+4. Disclose the buyer's 1.25% commission share separately from the merchant-listed price; the seller bears a separate 1.25% share under the current new-order snapshot.
 5. Submit an explicit order request; server validates product ownership, current stock, price, idempotency and commission snapshot.
 6. Receive an order reference and clear next state; no claim of payment/settlement unless a separately approved payment path exists.
 7. If a stockout route is offered, preserve customer consent, route participant identities, next hop and bounded reroute evidence.
@@ -80,7 +82,7 @@ Therefore:
 **Order identity nuance:** `placeOrder` permits guest/public order submission. When a server-derived session belongs to a customer, the order may be linked to that customer; a session is not mandatory for checkout. The GitHub `/account` route currently handles account identity and display-currency preference only; it does not provide order history/detail. The primary Trade checkout also supports guest orders and has no `/account` route at all.
 
 
-**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is already source-observed in the GitHub order modal for EGP: it previews merchant subtotal, 2.5% buyer-paid commission and buyer payable total before the explicit unpaid-order request. This remains subject to runtime/UI acceptance tests.
+**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is already source-observed in the GitHub order modal for EGP: it previews merchant subtotal, the buyer's 1.25% commission share and buyer payable total before the explicit unpaid-order request. This remains subject to runtime/UI acceptance tests.
 
 ### 3.2 Merchant
 
@@ -260,7 +262,7 @@ Confirmed: `account.tsx` reads account identity and display-currency preference,
 
 Observed positive control:
 - The GitHub public order modal computes a preview from the selected merchant-listed EGP price and quantity.
-- Before submission, it displays merchant subtotal, SWENETR 2.5% commission paid by the buyer, and buyer payable total.
+- Before submission, it displays merchant subtotal, the buyer's 1.25% share of the 2.50% SWENETR commission, and buyer payable total.
 - The submit action is explicitly labeled as an unpaid order request; the UI states that no online payment is collected.
 - The server independently recomputes the amount from the persisted product price and quantity, verifies the commission basis, and rejects non-EGP order placement before stock reservation.
 
