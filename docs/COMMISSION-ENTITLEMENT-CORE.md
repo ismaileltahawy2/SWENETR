@@ -314,7 +314,9 @@ This dated clarification governs over any earlier sentence in this document that
 - This is an approved policy rule, **not activation authorization**. Because denomination and valuation remain unresolved, do not calculate or post a real fee, debit a user, credit project income, or enable the conversion until the denomination, valuation/FX, accounting, legal disclosure, rounding, reconciliation, security and explicit owner activation gates pass.
 
 
-## Owner-approved referral model clarification — 2026-11-05
+## HISTORICAL / SUPERSEDED — Owner-approved referral model clarification — 2026-11-05
+
+> **Not an executable policy or architecture contract.** This dated four-subpath draft is retained only to explain historical design decisions. Its customer-horizontal subpath, four-subpath evidence model, 50/20/20/10 destination schedule, cross-subpath redistribution, and statement that the buyer-pays-commission rule remains unchanged are superseded. The current model has three referral paths only: vertical merchant ancestry, vertical customer ancestry, and horizontal merchant-only order routing. New orders use the 2.50% gross commission with buyer 1.25% / seller 1.25%, destinations 50% project / 10% Association / 20% horizontal / 20% vertical, no transfer between horizontal and vertical pools, root-to-leaf 1:2:4:8... weighting, verified-absence handling within the relevant mechanism, and held unverified evidence. See [the canonical policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The later dated amendments below remain provenance and must be read only under that precedence.
 
 The referral portion of total commission is **40%**, made of two independent mechanisms. This preserves the fixed overall commission split of **50% project / 20% vertical referral / 20% horizontal referral / 10% Merchant Association**. The 50% project share remains protected.
 
