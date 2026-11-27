@@ -2568,7 +2568,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
   });
 
   test("invalidates ready review when an execution attempt outcome changes", async () => {
-    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:attempt-review','test.attempt.review','record','read','internal',1,'owner','policy-v1','active')").run();
+    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:attempt-review','test.attempt.review','record','read','internal',1,'none','policy-v1','active')").run();
     db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:attempt-review','workload:test','cap:attempt-review','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:attempt-review:idem')").run();
     db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:attempt-review','agent','agent:test','workload:test','grant:attempt-review','tenant:test','cap:attempt-review','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:attempt-review:idem')").run("f".repeat(64));
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:attempt-review','mission:test','attempt-review','agent:test','cap:attempt-review','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:attempt-review:idem',150,150)").run("1".repeat(64));
@@ -2597,17 +2597,15 @@ describe("agent task reconciliation evidence migration 0208", () => {
       payload:{annotation:"attempt invalidation"},
       expiresAtEpochSeconds:Math.floor(Date.now()/1000)+120,idempotencyKey:"effect:attempt-review:idem",
     });
-    expect(pending.status).toBe("approval_pending");
-    if(pending.status!=="approval_pending") return;
+    expect(pending.status).toBe("prepared");
+    if(pending.status!=="prepared") return;
     const now=Math.floor(Date.now()/1000);
-    db.query("INSERT INTO users (id) VALUES ('owner:attempt-review')").run();
-    db.query(`INSERT INTO agent_approval_records
-      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
-       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
-       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT 'approval:attempt-review','agent','workload:test','owner:attempt-review','owner',?,
-       effect_sha256,policy_version,'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run("a".repeat(64),now,now+120,"approval:attempt-review:idem",pending.effectId);
+    const authorization=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"authorize:attempt-review:idem",
+    });
+    expect(authorization.status).toBe("authorized");
+    if(authorization.status!=="authorized") return;
     const execution=await beginAgentEffectExecution(makeD1Adapter(db),principal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,idempotencyKey:"attempt:review-start:idem",
