@@ -159,3 +159,34 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'pending vault must preserve the exact immutable TAHAWY payer snapshot from its order');
 END;
+
+
+-- Exact payer responsibilities are memo entitlements in the existing canonical
+-- commission journal, using TAHAWY as a separate unit domain (not a parallel ledger).
+CREATE TRIGGER trg_commission_ledger_capture_exact_tahawy_payers
+AFTER INSERT ON commission_pending_vault
+WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'
+BEGIN
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
+    unit_domain,amount_tahawy,direction,commission_policy_version,destination_policy_version,
+    source_sha256,idempotency_key,created_at
+  ) VALUES (
+    'commission-buyer-payer-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':buyer-payer-tahawy',
+    NEW.order_id,'entitlement','buyer_commission','buyer_payer',NEW.state,
+    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_buyer_commission_tahawy,
+    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    NEW.effective_payer_snapshot_sha256,'commission-ledger:buyer-payer-tahawy:'||NEW.id,NEW.created_at
+  );
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
+    unit_domain,amount_tahawy,direction,commission_policy_version,destination_policy_version,
+    source_sha256,idempotency_key,created_at
+  ) VALUES (
+    'commission-seller-payer-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':seller-payer-tahawy',
+    NEW.order_id,'entitlement','seller_commission','seller_payer',NEW.state,
+    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_seller_commission_tahawy,
+    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    NEW.effective_payer_snapshot_sha256,'commission-ledger:seller-payer-tahawy:'||NEW.id,NEW.created_at
+  );
+END;
