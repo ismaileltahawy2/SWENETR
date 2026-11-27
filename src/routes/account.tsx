@@ -21,6 +21,7 @@ function subscribeToAccountLanguage(): () => void {
 }
 
 type TahawyStatus = Awaited<ReturnType<typeof getMyTahawyAggregationLedgerStatus>>;
+type TahawyStatusState = TahawyStatus | { ok: false; message: string };
 
 type CustomerOrder = {
   id: string;
@@ -112,7 +113,7 @@ function AccountPage() {
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
-  const [tahawyStatus, setTahawyStatus] = useState<TahawyStatus | null>(null);
+  const [tahawyStatus, setTahawyStatus] = useState<TahawyStatusState | null>(null);
   const [tahawyLoading, setTahawyLoading] = useState(true);
   const [ordersMessage, setOrdersMessage] = useState("");
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
