@@ -41,7 +41,7 @@
 ## Task 6 — Promotion, ledgers and Budget Surplus
 - Complete the V4 pending evidence/enrollment/settlement writer and exactly-once promotion coordinator.
 - Add posted destination snapshot fields and atomic append-only successor ledgers.
-- Add atomic Budget Surplus postings for every source component; preserve owner-only access and separate TAHAWY ledger.
+- Add atomic Budget Surplus postings for every eligible source component; preserve owner-only access and the original currency context. TAHAWY is exact precision in the canonical journal, not a parallel commission ledger.
 - Add concurrency, replay, idempotency, interruption and reversal tests.
 - Keep all posting/payout/promotion endpoints disabled until acceptance.
 
@@ -86,10 +86,17 @@
 
 - Owner authorization resumed commits and automated CI on 2026-11-26. The branch now runs `.circleci/config.yml` verification rather than retaining the prior branch-specific skips.
 - Migration 0286 adds `commission_ledger_entries` as the canonical append-only journal for pending-vault holds, buyer/seller payer-share memo entries and V2 destination entitlement entries. These are non-cash memo/entitlement rows; no collection or payout is implied.
-- The owner Budget Surplus API exposes canonical journal entries and grouped counts, separating `currency_minor` from `tahawy_units`. The developer page shows the canonical journal as authoritative and the pending V2/V4 table as a compatibility projection, with an explicit no-double-counting warning.
+- The owner Budget Surplus API exposes canonical journal entries and grouped counts, separating `currency_minor` from `tahawy_units` as amount domains within the canonical journal. The developer page shows the canonical journal as authoritative and the pending V2/V4 table as a compatibility projection, with an explicit no-double-counting warning.
 - The V5 fulfillment coordinator uses the split sequence: pending-vault anchor → order fulfillment transition → destination/surplus rows. The legacy combined builder remains exported as deprecated compatibility surface because removing it caused the branch verification to fail; no active V5 fulfillment call site uses it.
 - Updated source-contract tests now match the canonical snapshot API, engine import surface and split fulfillment order.
 - Exact head `d196ecc035ada3d1d12d913f935899d35ac32247` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/c9d02f0c-1922-42e4-927d-f89b75d8b353/job/42835a9a-cdc9-4df2-a6e6-89bb07c04bac.
 - Documentation updates are now committed after that passing head; the latest documentation-inclusive head is `840e1213b375db183eb2acbfcee3042f306423e2` and its CI status must be checked separately before claiming it passed.
-- Still open: exactly-once promotion after verified receipt; posted successor-ledger and settlement/payout integration; full legacy allocation projection; TAHAWY source-pool integration; refund/wallet integration; unresolved policy conflicts 9/10, 26/27 and 46/47, plus unanswered question 70; populated D1, concurrency, replay, interruption and rollback acceptance.
+- Still open: exactly-once promotion after verified receipt; posted successor-ledger and settlement/payout integration; full legacy allocation projection; V4 destination TAHAWY source-pool/evidence persistence and atomic Budget Surplus posting; reversal/refund and wallet integration; populated D1, concurrency, replay, interruption and rollback acceptance. The 2026-11-27 canonical policy has resolved the older price-snapshot and partial-cancellation permission questions; refund/payment execution remains separate and is not implied.
 - No live D1 migration, merge, deployment, collection, payout, reserve release or settlement was performed.
+
+
+## 2026-11-27 exact payer and TAHAWY status reconciliation
+
+PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` contains exact payer rule `commission-payer-v3-equal-125bp-tahawy` end-to-end across order snapshots, migrations 0296/0297, pending-vault original/effective payer fields, fulfillment verification, append-only partial-cancellation deltas, canonical commission journal memo/hold rows, idempotent replay and customer/merchant read models. These payer-specific paths are source-present; CircleCI verify is green on that exact SHA, while Termux Issue #203 remains the separate full-suite device gate.
+
+Do not confuse payer TAHAWY integration with the still-open **destination** TAHAWY/V4 settlement work: the V4 independent-pool evidence/enrollment, full destination journal posting, funded Budget Surplus writer, exactly-once promotion and settlement/reconciliation lifecycle remain incomplete. No hosted/production D1 migration, collection, payout, reserve release or deployment is claimed.
