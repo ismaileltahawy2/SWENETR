@@ -237,7 +237,8 @@ WHEN EXISTS (SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c
        AND json_extract(e.value,'$[1]')='verified_present'
     ))
    )
- );
+ )
+BEGIN SELECT RAISE(ABORT,'V4 pending line must match an uncommitted exact plan line and its evidence disposition'); END;
 
 CREATE TRIGGER trg_pending_referral_v4_surplus_insert_guard
 BEFORE INSERT ON commission_pending_referral_v4_budget_surplus_entries
@@ -255,7 +256,8 @@ WHEN EXISTS (SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c
    AND p.currency=NEW.currency
    AND p.currency_minor_unit_precision=NEW.currency_minor_unit_precision
    AND p.currency_definition_version_id=NEW.currency_definition_version_id
- );
+ )
+BEGIN SELECT RAISE(ABORT,'V4 pending surplus mirror must match an exact Budget Surplus plan line'); END;
 
 CREATE TRIGGER trg_pending_referral_v4_commit_guard
 BEFORE INSERT ON commission_pending_referral_v4_plan_commits
