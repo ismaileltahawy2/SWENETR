@@ -253,3 +253,23 @@ These assertions run only against the test-only local Wrangler D1 database confi
 Exact commit: `716d003318df678b6304074ae2761ae55957e540`.
 
 GitHub reports `ci/circleci: verify = success` for this exact commit. The CircleCI status is visible, but its individual job-step logs were not independently accessible in the connected view. The focused Termux payer/SQLite suite, full Bun suite, and TypeScript check remain separate exact-head verification tasks; no success is assumed until their runner results are published.
+
+
+## Exact-head integration and verification result — 2026-11-27
+
+This section supersedes earlier checkpoint statements in this document that described the TAHAWY payer split as not yet integrated or its focused tests as unexecuted.
+
+On exact branch head `76e6eecceb1507714ac61c179de111f51593ebeb`, the implementation now includes:
+- New order creation and idempotent/concurrent replay verification of the immutable exact TAHAWY payer snapshot.
+- Forward-only migrations 0296–0299 for order and pending-vault payer snapshots, canonical journal memo projections, append-only partial-cancellation deltas, exact gross-to-payer arithmetic and sequential decimal-string conservation.
+- Pending-vault original/effective payer snapshots and fulfillment/replay validation.
+- Customer order history and merchant dashboard exact payer read models; rounded v3 integer-minor payer projections are suppressed.
+- Existing canonical `commission_ledger_entries` is reused for TAHAWY memo entitlements; no parallel payer ledger is created.
+
+**Termux evidence:** Issue #199 completed against the exact SHA above with exit code 0. The command ran seven focused test files: 64 passed, 0 failed, 60,325 assertions, 82.96 seconds. Coverage included migrations 0296–0299 contracts, SQLite exact payer and cancellation guards, payer helper arithmetic, order/vault integration, customer and merchant read models, formatting, and TAHAWY aggregation-book ownership/reversal guards. This is a focused suite, not a substitute for the full project suite or TypeScript typecheck.
+
+**CircleCI evidence:** GitHub's `ci/circleci: verify` combined status is success on the same exact SHA. The branch's CircleCI verify job defines the full Bun suite, local D1 migration smoke test, interrupted-migration rollback rehearsal, backup/restore rehearsal, Worker build, transport and HTTP RPC security checks, currency runtime tests, and production build. The connected view exposes the combined job status, not independently inspectable step logs.
+
+**Additional scope clarification:** migration 0285 and `buildCommissionReferralV4PendingPlan` now stage the currency-minor V4 independent vertical/horizontal referral evidence plan inside the same atomic fulfillment batch. This is pending, unfunded evidence persistence only. It is not a live Budget Surplus posting or settlement/promotion mechanism. The separate TAHAWY destination plan remains in the TAHAWY unit domain and must not be mixed with currency-minor V4 rows.
+
+**Still not accepted:** no populated remote/production D1 migration replay, production deployment, collection, payout, reserve release, or funded settlement has occurred. The PR remains Draft/open/unmerged. GitHub still reports `mergeable_state=dirty`; although the current compare reports the PR head 1,059 commits ahead and zero behind its recorded base, that dirty state remains unresolved and must be diagnosed before any merge. No merge was performed.
