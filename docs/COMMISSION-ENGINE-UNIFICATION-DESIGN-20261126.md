@@ -65,13 +65,13 @@ No implementation is considered complete solely because a helper or test file ex
 - Every write path is authenticated, authorized, append-only where financial facts are concerned, concurrency-safe and auditable.
 - No automated workflow can activate collection, promotion, payout, reserve release, migration or deployment without explicit owner authorization.
 
-## 7. Unresolved policy conflicts — fail closed
-1. Question 9 (seller changing a price after order confirmation) versus question 10 (storefront repricing affects new orders only). Clarify whether question 9 meant a listing-only change or an in-order amendment.
+## 7. Unresolved implementation/product gates — fail closed
+1. **Resolved:** merchant price/currency changes apply only to new orders; the original order price, currency, precision and policy snapshots remain immutable. Any in-order amendment must be represented by a separately authorized append-only line/event, not by editing the original snapshot.
 2. Question 26 says unreceived lines are automatically cancelled in a partial-receipt case; question 27 says a non-received line remains pending review. Separate confirmed non-delivery from disputed/unknown delivery before enabling the transition.
-3. Question 46 says prepaid commission becomes finally due on payment; question 47 says cancellation before receipt refunds it. Implement a guarded refund path only after a single precedence rule is approved.
-4. Wallet conversion/withdrawal fee behavior must charge only fees actually incurred by the provider; the recorded answer to question 56 must not debit an uncharged fee.
-5. Question 70 (immutability of conversion records) is unanswered. Use append-only correction events by default; never edit/delete a financial audit fact.
-6. For wallet conversion request history, retain every attempt (success/failure) with quote, source, fee, provider reference and terminal state.
+3. **Boundary clarified:** customer and merchant partial cancellation are permitted under distinct role guards, but this does not by itself authorize a refund, cash movement or reversal of a funded journal entry. Define any refund/reversal lifecycle separately and keep it fail-closed until its legal/accounting contract and evidence rules are approved.
+4. Future wallet conversion/withdrawal fee behavior must charge only fees actually incurred by a provider. This is outside the current commission/FX policy and does not authorize wallet conversion.
+5. Future conversion-record immutability must use append-only correction events; never edit/delete a financial audit fact. No FX financial conversion is active.
+6. If a future wallet conversion feature is separately approved, retain every attempt (success/failure) with quote, source, fee, provider reference and terminal state. This does not alter the current FX display-only boundary.
 
 Unresolved transitions must return an explicit blocked/review state and must not create a payable entitlement, refund or cash movement.
 
