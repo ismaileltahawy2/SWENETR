@@ -216,3 +216,19 @@ The exact-head focused SQLite test, typecheck, and full Bun suite remain pending
 
 
 The source-contract integration suite was also extended to assert the 0298 order/vault gross arithmetic guards and the 0299 right-aligned decimal-conservation equations. The executable SQLite regression remains the primary behavior check; the source assertions prevent accidental removal of the SQL contract.
+
+
+## CircleCI verification gate restored — 2026-11-27
+
+The prior `.circleci/config.yml` explicitly replaced the full Bun test suite with a JSON skip marker and no-op commands for local D1 migration, interrupted-migration rollback, and D1 backup/restore. On the selected Cloudflare/ledger branches it built the Worker but explicitly skipped Worker runtime tests. These steps were not evidence of passing tests.
+
+Restored executable verification steps:
+- `bun run test` — full Bun test suite.
+- `bun run test:d1:local` — full local Wrangler D1 migration application, idempotent re-application, migration-ledger parity, foreign-key checks, schema and trigger-body assertions.
+- `bun run test:d1:interrupted` — disposable local D1 interrupted-migration rollback and corrected forward retry.
+- `bun run test:d1:backup-restore` — isolated local D1 export/import restoration, exact text-value preservation, schema object/trigger preservation, and integrity checks.
+- On the existing Cloudflare/ledger branch allowlist (including this PR branch): `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:http-rpc-security`, and `bun run test:currency-precision-runtime`.
+
+The D1 rehearsal scripts are pinned to Wrangler local mode, use synthetic test database names/placeholder IDs and temporary persistence, and reject remote/preview flags. No production D1 database is targeted by these CI steps.
+
+CircleCI will report an actual failing command as failed; there is no success marker for a skipped suite. The CI config has been committed, but this change itself does not prove the jobs passed. The PR must remain unverified for these gates until CircleCI executes the new head and reports successful results.
