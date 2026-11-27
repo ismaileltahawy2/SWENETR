@@ -38,6 +38,56 @@ describe("migration inventory", () => {
   });
 });
 
+const TEST_CURRENCY_DEFINITIONS = {
+  EGP: { numeric: "818", precision: 2, versionId: "test-iso4217-egp-818-minor2-v1" },
+  USD: { numeric: "840", precision: 2, versionId: "test-iso4217-usd-840-minor2-v1" },
+} as const;
+
+function currencySnapshot(currency: string) {
+  const snapshot = TEST_CURRENCY_DEFINITIONS[currency as keyof typeof TEST_CURRENCY_DEFINITIONS];
+  if (!snapshot) throw new Error(`Missing approved test currency fixture for ${currency}`);
+  return snapshot;
+}
+
+function seedApprovedCurrencyFixtures() {
+  const sourceRelease = "SIX-LIST-ONE-TEST-FIXTURE-2026-11-27";
+  const sourceSha256 = "0".repeat(64);
+  const approvedAt = "2026-11-27T00:00:00Z";
+  const reason = "Synthetic test fixture for the explicitly approved ISO currency scope";
+  for (const [code, definition] of Object.entries(TEST_CURRENCY_DEFINITIONS)) {
+    db.query(`
+      INSERT INTO currency_definition_versions (
+        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+        source_release,source_evidence_reference,approval_status,effective_at,
+        approved_by,approved_at,approval_reason
+      ) VALUES (
+        ?,?,?,?,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+        'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml',
+        ?,'Synthetic fixture only; not production source evidence','approved',?,
+        'test-owner',?,?
+      )
+    `).run(definition.versionId, code, definition.numeric, definition.precision,
+      sourceRelease, approvedAt, approvedAt, reason);
+    db.query(`
+      INSERT INTO currency_definition_registry_events (
+        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+        source_release,source_sha256,actor_user_id,reason,created_at
+      ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+    `).run(`test-currency-activation-${code}`, code, definition.versionId,
+      sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+    db.query(`
+      INSERT INTO currency_definition_registry_current (
+        currency_code,definition_version_id,registry_status,source_release,source_sha256,
+        changed_by,change_reason,changed_at
+      ) VALUES (?,?,'active',?,?,?,?,?)
+    `).run(code, definition.versionId, sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+    db.query(`
+      UPDATE products SET currency_minor_unit_precision=?,currency_definition_version_id=?
+      WHERE currency=?
+    `).run(definition.precision, definition.versionId, code);
+  }
+}
+
 function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "customer") {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
@@ -78,41 +128,35 @@ function seedReferralEntitlement(
   const allocationId = `aggregation-allocation-${sourceId}`;
   const productId = `aggregation-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+  const currency = currencySnapshot(sourceCurrency);
 
   db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
-    VALUES (?, 'aggregation-merchant', 'Test Product', 1000000, ?, 10)
-  `).run(productId, sourceCurrency);
+    INSERT INTO products (
+      id, owner_id, title, price_minor, currency, currency_minor_unit_precision,
+      currency_definition_version_id, stock
+    ) VALUES (?, 'aggregation-merchant', 'Test Product', 1000000, ?, ?, ?, 10)
+  `).run(productId, sourceCurrency, currency.precision, currency.versionId);
   const childUserId = row.account_user_id === "other-user" ? "aggregation-user" : "other-user";
 
-  if (sourceCurrency === "EGP") {
-    db.query(`
-      INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
-        delivery_address, quantity, unit_price_minor, total_minor, currency,
-        commission_basis_minor, status, commission_snapshot_required,
-        commission_policy_version, commission_transaction_kind,
-        commission_rate_rule_version, commission_rate_basis_points,
-        commission_payer_rule_version, commission_payer,
-        commission_split_rule_version, commission_total_minor,
-        buyer_commission_minor, seller_commission_minor,
-        buyer_payable_total_minor, seller_net_minor
-      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-        '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
-        1000000, 'accepted', 1,
-        'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-        'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-        'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000)
-    `).run(orderId, productId);
-  } else {
-    db.query(`
-      INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
-        delivery_address, quantity, unit_price_minor, total_minor, currency, status
-      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-        '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
-    `).run(orderId, productId, sourceCurrency);
-  }
+  db.query(`
+    INSERT INTO orders (
+      id, product_id, merchant_id, customer_name, customer_phone,
+      delivery_address, quantity, unit_price_minor, total_minor, currency,
+      currency_minor_unit_precision, currency_definition_version_id,
+      commission_basis_minor, status, commission_snapshot_required,
+      commission_policy_version, commission_transaction_kind,
+      commission_rate_rule_version, commission_rate_basis_points,
+      commission_payer_rule_version, commission_payer,
+      commission_split_rule_version, commission_total_minor,
+      buyer_commission_minor, seller_commission_minor,
+      buyer_payable_total_minor, seller_net_minor
+    ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?, ?,
+      1000000, 'accepted', 1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
+      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
+      'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000)
+  `).run(orderId, productId, sourceCurrency, currency.precision, currency.versionId);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -127,26 +171,7 @@ function seedReferralEntitlement(
   `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
 
   if (orderStatus === "fulfilled") {
-    if (sourceCurrency === "EGP") {
-      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
-    } else {
-      const guards = db.query(
-        `SELECT name, sql FROM sqlite_master
-         WHERE type='trigger' AND tbl_name='orders'
-           AND name IN (
-             'trg_orders_fulfillment_requires_buyer_commission_snapshot',
-             'trg_fulfilled_order_requires_buyer_paid_snapshot'
-           ) ORDER BY name`,
-      ).all() as Array<{ name: string; sql: string }>;
-      for (const guard of guards) {
-        db.query(`DROP TRIGGER "${guard.name}"`).run();
-      }
-      try {
-        db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
-      } finally {
-        for (const guard of guards) db.exec(guard.sql);
-      }
-    }
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
   }
 
   db.query(`
@@ -160,6 +185,7 @@ function seedReferralEntitlement(
 }
 
 function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "association-beneficiary", includeMinorReward = true) {
+  const currency = currencySnapshot("EGP");
   insertUser(beneficiaryUserId, "merchant");
   db.query(`
     INSERT INTO canonical_product_identities (
@@ -168,17 +194,24 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       'association-test-model-new', 'verified', '2026-10-26T00:00:00Z')
   `).run();
   db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('association-sold-product', 'aggregation-merchant', 'Association Sale', 1000000, 'EGP', 10, 'association-canonical')
-  `).run();
+    INSERT INTO products (
+      id, owner_id, title, price_minor, currency, currency_minor_unit_precision,
+      currency_definition_version_id, stock, canonical_product_id
+    ) VALUES ('association-sold-product', 'aggregation-merchant', 'Association Sale',
+      1000000, 'EGP', ?, ?, 10, 'association-canonical')
+  `).run(currency.precision, currency.versionId);
   db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('association-match-product', ?, 'Matching Association Product', 1000000, 'EGP', 10, 'association-canonical')
-  `).run(beneficiaryUserId);
+    INSERT INTO products (
+      id, owner_id, title, price_minor, currency, currency_minor_unit_precision,
+      currency_definition_version_id, stock, canonical_product_id
+    ) VALUES ('association-match-product', ?, 'Matching Association Product',
+      1000000, 'EGP', ?, ?, 10, 'association-canonical')
+  `).run(beneficiaryUserId, currency.precision, currency.versionId);
   db.query(`
     INSERT INTO orders (
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency,
+      currency_minor_unit_precision, currency_definition_version_id,
       commission_basis_minor, status, canonical_product_id,
       commission_snapshot_required, commission_policy_version,
       commission_transaction_kind, commission_rate_rule_version,
@@ -188,12 +221,12 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       buyer_payable_total_minor, seller_net_minor
     ) VALUES ('association-source-order', 'association-sold-product',
       'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
-      1, 1000000, 1000000, 'EGP', 1000000, 'accepted', 'association-canonical',
+      1, 1000000, 1000000, 'EGP', ?, ?, 1000000, 'accepted', 'association-canonical',
       1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
       'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
       'buyer', 'commission-split-v2-50-20-20-10',
       25000, 25000, 0, 1025000, 1000000)
-  `).run();
+  `).run(currency.precision, currency.versionId);
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
@@ -221,6 +254,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       INSERT INTO orders (
         id, product_id, merchant_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
+        currency_minor_unit_precision, currency_definition_version_id,
         commission_basis_minor, status, canonical_product_id,
         commission_snapshot_required, commission_policy_version,
         commission_transaction_kind, commission_rate_rule_version,
@@ -229,13 +263,13 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         commission_total_minor, buyer_commission_minor, seller_commission_minor,
         buyer_payable_total_minor, seller_net_minor
       ) VALUES (?, 'association-match-product', ?, 'Test Customer',
-        '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
+        '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP', ?, ?,
         1000000, 'accepted', 'association-canonical',
         1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
         'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
         'buyer', 'commission-split-v2-50-20-20-10',
         25000, 25000, 0, 1025000, 1000000)
-    `).run(saleOrderId, beneficiaryUserId);
+    `).run(saleOrderId, beneficiaryUserId, currency.precision, currency.versionId);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
@@ -299,6 +333,7 @@ beforeEach(() => {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
+  seedApprovedCurrencyFixtures();
   insertUser("aggregation-user");
   insertUser("other-user");
   insertUser("aggregation-merchant", "merchant");
