@@ -1,3 +1,5 @@
+> **ACTIVE PENDING-VAULT IMPLEMENTATION CONTRACT — CURRENT POLICY BOUNDARY (2026-11-27).** The vault must snapshot the canonical 2.50% shared-payer commission and 50/10/20/20 destination policy. New referral planning uses independent V4 vertical/horizontal pools; old V3 cross-mechanism transfer behavior is historical replay only. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Pending evidence is not funded settlement or payout.
+
 # Pending Commission Vault — Design Contract (2026-11-24)
 
 ## Owner-approved behavior
