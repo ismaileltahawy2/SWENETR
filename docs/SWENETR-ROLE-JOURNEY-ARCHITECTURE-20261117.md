@@ -410,3 +410,20 @@ The GitHub target branch now has a first implemented customer post-order account
 - `/account` now expands order details on demand and displays the lifecycle timeline. It is read-only; no customer cancellation endpoint or button was introduced because the existing cancellation command is merchant-owned and customer cancellation policy is not yet evidenced.
 
 **Status:** CODED on the GitHub working branch. Source-boundary regressions added; Bun, TypeScript, lint, browser/Worker integration and hosted D1 remain unverified. No Trade sync, production migration, deployment or financial action.
+
+
+
+
+## 0C. Canonical role-journey policy reconciliation — 2026-11-27
+
+This addendum overrides conflicting dated role-journey text below. The policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md); the domain/UI/agent contracts are in [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md).
+
+- **Customer checkout:** disclose merchant gross separately from the buyer's 1.25% share; seller bears a separate 1.25%. Indicative FX is display-only and never changes payable/accounting amounts.
+- **Customer referral:** no horizontal referral commission for links or product suggestions. Customer's only referral attribution is the verified registration ancestry path attached to the buyer side, excluding the buyer principal.
+- **Merchant route:** horizontal referral is limited to eligible prior merchants on the persisted transaction route; the final executing merchant is excluded. Enforce three-sale eligibility, per-product/restock entitlement limits and the maximum three reroutes.
+- **Customer and merchant cancellation:** both roles may initiate partial cancellation, but permissions, eligible states, timing, validation and user-facing actions differ by role. A cancellation is a separate append-only delta, not an edit to the original order. Update remaining quantity, stock, commission effect and audit record atomically/idempotently. Refund/payment movement is not implied; it remains a separate capability and legal/payment gate. The older customer-read-only statement in the dated merchant-cancellation section is superseded as a policy gate; source implementation and UI acceptance must still be verified.
+- **Merchant Association:** show eligibility only for exact canonical product/specification matches and at least three qualifying completed sales; stockout excludes eligibility.
+- **Owner console:** show 50% project share separately from Association, horizontal, vertical and Budget Surplus; do not treat pending entitlement as cash or project surplus.
+- **Status disclosure:** all roles distinguish estimated, pending/held, funded, settled, reversed and unavailable; no UI action bypasses server authorization.
+
+This is a target-journey amendment, not a claim that every listed screen or command is implemented or accepted in the primary Trade source.
