@@ -187,3 +187,16 @@ Corrective source changes were committed:
 - `1bd2b461e62fe520591449bd9b951901264d1b0d`: align the account page's TAHAWY failure fallback with its declared status union.
 
 The fixes are source changes only. A fresh Termux typecheck, focused TAHAWY/SQLite suite, and full Bun suite have been queued against exact head `1bd2b461e62fe520591449bd9b951901264d1b0d` in Issues #183, #178, and #182 respectively. **No verification result is claimed until the runner posts the exact-head outputs.**
+
+
+## Decimal-width conservation correction — 2026-11-27
+
+A further static review of migration 0299 found that its digit-wise decimal addition indexed both operands from the left. That is incorrect when the operands have different string lengths (for example, `9 + 91`); the existing equal-width test examples did not expose it.
+
+Corrected all three recursive addition equations to align operands from the least-significant (rightmost) digit, padding the shorter operand on the left. Added a SQLite regression case with unequal digit widths (`9 + 91 = 100`) while retaining the sequential cancellation and tamper cases.
+
+Commits:
+- `ccbca2abfd05c8efaae398d55c168f13f01cb3ec` — right-aligned decimal addition in migration 0299.
+- `7de9c459e091a47d9f6ecc0a2c400228a1e4a679` — unequal-width SQLite regression.
+
+The focused migration test and full Bun suite must execute against the resulting exact head before this correction is considered verified. No live migration was applied.
