@@ -1,0 +1,74 @@
+name: DroidRunner branch verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/termux-verification-defects-20261122
+    paths:
+      - '.github/workflows/droidrunner-branch-verification.yml'
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'migrations/**'
+      - 'package.json'
+      - 'bun.lock'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: droidrunner-branch-verification-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-on-android:
+    name: Verify selected branch on Android ARM64
+    runs-on: [self-hosted, android, arm64]
+    timeout-minutes: 60
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+      - name: Report runner environment
+        shell: bash
+        run: |
+          set -eu
+          uname -a
+          getconf LONG_BIT
+          df -h .
+      - name: Install Linux ARM64 Bun
+        shell: bash
+        run: |
+          set -eu
+          version="1.4.5"
+          package="bun-linux-aarch64"
+          archive="$(mktemp "${TMPDIR:-/tmp}/bun.XXXXXX.tgz")"
+          extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/bun-extract.XXXXXX")"
+          trap 'rm -f "$archive"; rm -rf "$extract_dir"' EXIT
+          url="https://registry.npmjs.org/@oven/${package}/-/${package}-${version}.tgz"
+          curl -fL --retry 3 --connect-timeout 20 "$url" -o "$archive"
+          tar -xzf "$archive" -C "$extract_dir"
+          bun_source="$(find "$extract_dir" -type f -name bun -print -quit)"
+          test -n "$bun_source"
+          target_dir="$HOME/.bun/bin"
+          mkdir -p "$target_dir"
+          cp "$bun_source" "$target_dir/bun"
+          chmod 755 "$target_dir/bun"
+          echo "$target_dir" >> "$GITHUB_PATH"
+          actual_version="$("$target_dir/bun" --version)"
+          test "$actual_version" = "$version"
+          echo "Verified Bun $actual_version"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Check UI contract
+        run: bun run check:ui
+      - name: Check SWENETR adaptation contract
+        run: bun run check:adapted
+      - name: Lint
+        run: bun run lint
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Run complete automated tests
+        run: bun run test
+      - name: Verify complete D1 migration sequence locally
+        run: bun run test:d1:local

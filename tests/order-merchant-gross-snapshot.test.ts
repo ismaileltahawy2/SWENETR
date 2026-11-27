@@ -10,6 +10,10 @@ let db: Database;
 beforeEach(() => {
   db = new Database(":memory:");
   db.exec(`
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL
+    );
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
       idempotency_key TEXT UNIQUE,
@@ -136,4 +140,29 @@ describe("immutable merchant gross order snapshot", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='invalid-gross'").get())
       .toEqual({ count: 0 });
   });
+  test("allows exactly one legacy gross-basis initialization only before any allocation exists", () => {
+    db.query(`
+      INSERT INTO orders (
+        id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,commission_snapshot_required
+      ) VALUES ('legacy-initializable',1000,2,2000,0,'EGP',0)
+    `).run();
+
+    db.query("UPDATE orders SET commission_basis_minor=total_minor WHERE id='legacy-initializable'").run();
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='legacy-initializable'").get())
+      .toEqual({ commission_basis_minor: 2000 });
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=1999 WHERE id='legacy-initializable'").run())
+      .toThrow(/merchant-listed order gross and currency snapshots are immutable/);
+
+    db.query(`
+      INSERT INTO orders (
+        id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,commission_snapshot_required
+      ) VALUES ('legacy-allocated',1000,2,2000,0,'EGP',0)
+    `).run();
+    db.query("INSERT INTO commission_allocations (id,order_id) VALUES ('existing-allocation','legacy-allocated')").run();
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=total_minor WHERE id='legacy-allocated'").run())
+      .toThrow(/merchant-listed order gross and currency snapshots are immutable/);
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='legacy-allocated'").get())
+      .toEqual({ commission_basis_minor: 0 });
+  });
+
 });

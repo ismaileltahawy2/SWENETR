@@ -1424,3 +1424,19 @@ for REQUIRED_SQL in 'WHERE NEW.payer_commission_tahawy_rule_version IS NULL' 'co
 done
 
 echo "PASS: D1 effective schema includes exact TAHAWY payer snapshots, arithmetic, cancellation conservation, and canonical journal guards."
+
+
+# 0277 merchant-gross snapshot immutability, including the one-time safe
+# initialization window for legacy orders that have no commission allocation.
+MERCHANT_GROSS_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_merchant_gross_snapshot_immutable';")"
+for REQUIRED_SQL in \
+  'OLD.commission_snapshot_required=0' \
+  'OLD.commission_basis_minor=0' \
+  'NEW.commission_basis_minor=OLD.total_minor' \
+  'NOT EXISTS' \
+  'FROM commission_allocations allocation'; do
+  printf '%s' "$MERCHANT_GROSS_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: legacy-safe merchant gross immutability exception is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done

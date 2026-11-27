@@ -273,3 +273,17 @@ On exact branch head `76e6eecceb1507714ac61c179de111f51593ebeb`, the implementat
 **Additional scope clarification:** migration 0285 and `buildCommissionReferralV4PendingPlan` now stage the currency-minor V4 independent vertical/horizontal referral evidence plan inside the same atomic fulfillment batch. This is pending, unfunded evidence persistence only. It is not a live Budget Surplus posting or settlement/promotion mechanism. The separate TAHAWY destination plan remains in the TAHAWY unit domain and must not be mixed with currency-minor V4 rows.
 
 **Still not accepted:** no populated remote/production D1 migration replay, production deployment, collection, payout, reserve release, or funded settlement has occurred. The PR remains Draft/open/unmerged. GitHub still reports `mergeable_state=dirty`; although the current compare reports the PR head 1,059 commits ahead and zero behind its recorded base, that dirty state remains unresolved and must be diagnosed before any merge. No merge was performed.
+
+
+## Base-branch reconciliation — 2026-11-27
+
+PR #169 has now been reconciled with the then-current base commit `21422404523b546a14fd7cf67ca74ce307b8e59e`, whose merge base with the PR was `41e9bbf724538f7891b7072d016fdf7145cf004c`.
+
+Resolution decisions:
+- Retained the base branch's `0277_immutable_order_merchant_gross_snapshot.sql` guard, including its narrowly scoped one-time initialization for legacy rows only when `commission_snapshot_required=0`, `commission_basis_minor=0`, the immutable gross facts remain unchanged, and no commission allocation exists. Added an executable SQLite regression for allowed initialization, rejection after initialization, and rejection when an allocation already exists; the local D1 smoke script now asserts the SQL guard contract.
+- Retained the PR's newer `0278_shared_commission_payer_split.sql` and exact v3 payer implementation in migrations 0296–0299. The base branch's separate `0278_tahawy_order_payer_snapshot.sql` was not carried forward: it adds overlapping columns and a v2 EGP-only trigger that conflicts with the integrated v3 snapshot contract. Its old helper and migration tests were removed as superseded; the historical 2026-11-26 specification is retained with an explicit superseded notice.
+- For the seven overlapping files, retained the PR implementation where its v5/v3 currency-registry, exact payer, pending-vault and D1 contracts supersede the older base-branch buyer-paid/v2 assumptions. The merchant-gross migration and its regression were the exception above, where the newer base-side legacy initialization rule was preserved and tested.
+- Carried forward the non-overlapping base changes, including agent authorization/dispatch safeguards, branch-verification workflow, gross-basis/reserve/Budget Surplus regressions, and the relevant policy/architecture documentation.
+- Restored the PR's existing `commission-tahawy.test.ts` rather than the base-side v2 payer-helper additions; v3 payer arithmetic is covered by `commission-payer-tahawy.test.ts` and the integrated exact-payer suites.
+
+This reconciliation is a source-tree merge only. It does not itself establish runtime success. The merged exact head must pass the complete CircleCI workflow and fresh Termux typecheck/full-suite verification. No production D1 migration, collection, payout, reserve release, funded settlement, or deployment is authorized or performed.

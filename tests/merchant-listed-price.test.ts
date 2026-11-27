@@ -3,6 +3,8 @@ import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-
 
 test("merchant-listed price remains the exact customer payable price", () => {
   expect(calculateMerchantListedOrderPrice(50_000, 1)).toEqual({
+    merchantUnitGrossMinor: 50_000,
+    merchantGrossTotalMinor: 50_000,
     baseUnitMinor: 50_000,
     payableUnitMinor: 50_000,
     quantity: 1,
@@ -13,6 +15,8 @@ test("merchant-listed price remains the exact customer payable price", () => {
 
 test("quantity scales the payable total and commission basis without adding commission to price", () => {
   expect(calculateMerchantListedOrderPrice(12_345, 3)).toEqual({
+    merchantUnitGrossMinor: 12_345,
+    merchantGrossTotalMinor: 37_035,
     baseUnitMinor: 12_345,
     payableUnitMinor: 12_345,
     quantity: 3,

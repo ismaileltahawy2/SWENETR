@@ -636,11 +636,16 @@ test("fulfilled and cancelled orders are terminal database states", () => {
       "SELECT status FROM orders WHERE id = 'commission-basis-order'",
     ).get()).toEqual({ status: "fulfilled" });
 
-    for (const nextStatus of ["pending", "accepted", "cancelled"]) {
+    for (const nextStatus of ["pending", "accepted"]) {
       expect(() => db.query(
         "UPDATE orders SET status = ? WHERE id = 'commission-basis-order'",
       ).run(nextStatus)).toThrow(/invalid order status transition/);
     }
+    // The allocation-specific cancellation guard may reject before the generic
+    // terminal-state guard; either database invariant must prevent cancellation.
+    expect(() => db.query(
+      "UPDATE orders SET status = 'cancelled' WHERE id = 'commission-basis-order'",
+    ).run()).toThrow(/invalid order status transition|an order with a commission allocation cannot be cancelled/);
 
     db.query(
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
