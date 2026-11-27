@@ -20,6 +20,19 @@ This correction supersedes earlier exact-head status statements below wherever t
 
 This is the controlling execution order. It supersedes older undated or conflicting "next task" lists for sequencing only; it does not erase accepted requirements or authorize merge/deployment/financial activation.
 
+## P0 acceptance overlay — Termux full-suite Issue #200 (2026-11-27)
+
+This is an active blocking acceptance item and is reviewed together with PR #169's commission/fulfillment work; it is not a separate feature queue.
+
+- Exact tested source: `fix/shared-commission-payer-split-20261124` @ `d2c9534158b256efd161d23aa84d41c05bc02a0c`.
+- Termux full-suite result: exit 1; 1,667 passed / 360 failed; 2,027 tests across 230 files. Evidence: [Issue #200 result](https://github.com/ismaileltahawy2/SWENETR/issues/200#issuecomment-7209800236).
+- Integrated diagnostic record: [TERMUX-ISSUE-200-INTEGRATED-ACCEPTANCE-REVIEW-20261127.md](./TERMUX-ISSUE-200-INTEGRATED-ACCEPTANCE-REVIEW-20261127.md).
+- Confirmed first fixture defect: `tests/tahawy-aggregation-context-integrity.test.ts` creates EGP products without the current approved immutable currency-definition snapshot/registry pointer. Fix the fixture to seed the full owner-approved registry evidence and exact product precision snapshot. Never weaken migration 0284 or mark the bootstrap pending EGP definition approved merely to satisfy tests.
+- Remaining failures span agent task/reconciliation and credential controls, Association/Budget Surplus, payer/order/vault guards, currency registry/conversion, stockout route/journey, V2/V3/V4 referral evidence/settlement, and historical replay/migration assertions. The captured runner tail does not expose each first underlying assertion/error; no common cause is assumed.
+- **Execution rule:** classify every failure before changing code; prepare one coherent correction set that preserves financial guards and historical versioned replay. Do not rerun the unchanged failing SHA. Run the full Termux suite once after the complete correction set is ready, on a new exact SHA, and require exit 0. Exact-head CI and Worker/D1 migration/replay acceptance remain separate gates.
+- The V1 resolver and V3 settlement path are compatibility-only; new orders use the destination V2 snapshot and the current fulfillment handler's pending V4 plan. Preserve historical records, but prevent legacy transfer behavior from entering new writes.
+- Issue #200 is closed as a runner execution ticket, but this acceptance item remains **BLOCKED** until all failures are fixed and the new exact-SHA full suite passes. PR #169 and PR #201 remain unmerged; no financial activation or deployment is authorized.
+
 ## Owner-approved commission destination policy — 2026-11-24
 
 The complete destination split is now settled for new policy versions: 50% SWENETR project, 10% Association, 20% horizontal merchant-only transaction referral (excluding the executing merchant), and 20% vertical referral split 10% per transaction side. If one side has no eligible vertical tree, its 10% moves to the other side's eligible tree; if neither side has an eligible tree, the entire vertical pool moves immediately to Budget Surplus. Within each actual eligible tree, use the previously approved root-to-leaf weights 1:2:4:8..., excluding the executor. Any amount with authoritatively verified absence of an eligible beneficiary, plus indivisible minor-unit remainders, goes immediately to the separate Budget Surplus ledger. Unverified or incomplete evidence is held for review and must never be mislabeled as surplus. Historical allocation snapshots remain immutable. The payer split is independent. This policy decision is approved; its implementation and verification remain open.
