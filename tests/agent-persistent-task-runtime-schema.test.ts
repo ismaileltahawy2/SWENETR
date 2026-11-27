@@ -3192,8 +3192,7 @@ describe("HR3 persisted-snapshot resolution service", () => {
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
 
-    db.query("UPDATE agent_tasks SET input_sha256=?,updated_at_epoch_seconds=? WHERE task_id='task:review'")
-      .run("e".repeat(64),now+1);
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:review'").run();
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?").get(snapshot.caseId))
       .toEqual({status:"blocked"});
 
