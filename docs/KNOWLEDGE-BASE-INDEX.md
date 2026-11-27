@@ -1,8 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
-**Current index date:** 2026-11-25  
-**Audited branch:** `fix/shared-commission-payer-split-20261124`  
-**Latest checked HEAD:** `27d53d70fe11bdaec64914b1fb9920480dd0d663` on PR #169; CircleCI verify failure at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause unknown. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base is one commit behind PR #97 current head. No rebase/retarget. Termux issue #170 has no runner result. No hosted D1 application or production acceptance is claimed.  
+**Current index date:** 2026-11-27  
+**Policy documentation branch:** `docs/canonical-policy-archive-20261127`; policy baseline is based on source snapshot `d2c9534158b256efd161d23aa84d41c05bc02a0c`.  
+**Latest checked source HEAD:** `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169. CircleCI `ci/circleci: verify` is successful on this exact SHA. GitHub Actions attempts failed before runner assignment (`runner_id=0`, no steps/logs); this is not evidence of a source-test assertion failure. PR #169 remains Draft/open/unmerged. Termux Issue #200 was claimed by the authorized runner, but no final result had been recorded at the last check. No hosted/production D1 application or production acceptance is claimed.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
@@ -30,10 +30,10 @@ This index defines where current product, architecture, business, legal, IP, bra
 ## 2. Authority and conflict precedence
 
 1. Latest explicit owner decision, with its effective scope.
-2. Immutable order/allocation/ledger policy-version snapshots for historical transactions.
-3. Current canonical policy document reconciled to owner decisions.
+2. [Canonical current policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) for all new architecture, writes, tests and UI behavior.
+3. Immutable order/allocation/ledger policy-version snapshots, solely to interpret historical records under their original versions.
 4. Current source/schema guards and tests, which implement or verify policy but cannot authorize a policy change.
-5. Dated audit, roadmap, execution register and historical design documents.
+5. Dated audit, roadmap, execution register and historical design documents, for evidence only.
 6. UI copy, comments and generated summaries.
 
 When sources conflict, record the conflict and block dependent implementation. Do not silently choose the newest file by modification date, rewrite historical rows or infer owner approval from a commit.
@@ -42,6 +42,7 @@ When sources conflict, record the conflict and block dependent implementation. D
 
 | Knowledge area | Canonical location | Use |
 |---|---|---|
+| Historical policy archive | [archive/POLICY-ARCHIVE-REGISTER-20261127.md](./archive/POLICY-ARCHIVE-REGISTER-20261127.md) | Catalog of superseded policy drafts and compatibility-only artifacts; never a source for new behavior |
 | Product vision / master plan | [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | Approved product concept, roles and business scope; reconcile any dated updates against explicit owner decisions |
 | Architecture execution order / roadmap | [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) | **Only active dependency-ordered execution queue**; `ARCHITECTURE-EXECUTION-ORDER.md` is retained as historical evidence, not a current priority authority |
 | Current source baseline | [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) | Exact branch snapshot, source-to-domain map, repository discrepancy and current implementation status |
@@ -58,9 +59,9 @@ When sources conflict, record the conflict and block dependent implementation. D
 | Commerce API export inventory | [SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md](./SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md) | 40 current commerce exports, authority boundaries and incremental decomposition plan |
 | Bounded contexts and ownership | [SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) | Authoritative domain ownership draft, API anchors, migration anchors and cross-context boundaries |
 | Invariants / state machines | [SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) | Cross-domain invariants, transition rules and acceptance gates |
-| Owner policy reconciliation (latest referral clarifications) | [SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md](./SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) | Current owner direction for referral weighting, merchant-only horizontal path, total referral pool, and unresolved allocation arithmetic |
-| Financial model / ledgers | [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [P1-REFERRAL-SETTLEMENT-DESIGN.md](./P1-REFERRAL-SETTLEMENT-DESIGN.md), [SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) | Current commission, attribution, reserve, TAHAWY and Budget Surplus contracts; unresolved conflicts remain open |
-| Current commission rate / payer policy | [MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md](./MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md), [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md), [COMMISSION-PENDING-VAULT-DESIGN-20261124.md](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md) | 2.50% gross-sale commission: new v5 buyer 1.25% + seller 1.25%; destination split is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical, with immediate Budget Surplus fallback for unclaimable amounts. Pure planner/tests committed but not integrated; vault promotion remains disabled pending versioned snapshot, ledger/migration integration and verification. |
+| **Current policy authority** | [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) | Sole current reference for commission, payer split, 50/10/20/20 destinations, independent V4 vertical/horizontal pools, 1:2:4 weighting, TAHAWY, Budget Surplus, currency, FX and cancellation rules |
+| Financial implementation evidence | [SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md), [P1-REFERRAL-SETTLEMENT-DESIGN.md](./P1-REFERRAL-SETTLEMENT-DESIGN.md), [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md) | Dated technical and compatibility history only; policy conflicts in these documents are superseded by the canonical baseline |
+| Current commission / payer / destination policy | [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md), [COMMISSION-PAYER-TAHAWY-EQUAL-SPLIT-CORRECTION-20261127.md](./COMMISSION-PAYER-TAHAWY-EQUAL-SPLIT-CORRECTION-20261127.md) | 2.50% gross commission; buyer/seller 1.25% each; destination 50% project / 10% Association / 20% horizontal / 20% vertical; V4 pools independent. Implementation and funded promotion remain separate acceptance gates. |
 | Role journeys / UI traceability | [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) | Current route inventory and target customer/merchant/supplier/owner/reviewer/agent journeys |
 | AI platform and capabilities | [AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md](./AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md), [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) | Agent roles, autonomy tiers, capabilities, control plane and domain command boundaries |
 | Integrations / deployment | [SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md](./SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md) | Worker/D1 topology, connector register, trust boundaries, deployment and recovery gates |
