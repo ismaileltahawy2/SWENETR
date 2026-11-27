@@ -57,7 +57,25 @@ CREATE TRIGGER trg_commission_pending_vault_exact_tahawy_arithmetic
 BEFORE INSERT ON commission_pending_vault
 WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'
  AND (
-   NEW.effective_payer_buyer_commission_tahawy IS NOT NEW.effective_payer_seller_commission_tahawy
+   NEW.gross_minor IS NULL
+   OR NEW.effective_payer_buyer_commission_tahawy IS NOT (
+     WITH RECURSIVE
+     input(value) AS (VALUES(CAST(NEW.gross_minor AS TEXT))),
+     digits(pos,carry,output) AS (
+       SELECT length(value),0,'' FROM input
+       UNION ALL
+       SELECT pos-1,
+         CAST((CAST(substr(value,pos,1) AS INTEGER)*1250000+carry)/10 AS INTEGER),
+         CAST((CAST(substr(value,pos,1) AS INTEGER)*1250000+carry)%10 AS TEXT)||output
+       FROM digits,input WHERE pos>0
+     ),
+     result(value) AS (
+       SELECT CASE WHEN carry>0 THEN CAST(carry AS TEXT)||output ELSE output END
+       FROM digits WHERE pos=0
+     )
+     SELECT value FROM result
+   )
+   OR NEW.effective_payer_buyer_commission_tahawy IS NOT NEW.effective_payer_seller_commission_tahawy
    OR NEW.effective_payer_budget_surplus_remainder_tahawy IS NOT '0'
    OR NEW.effective_payer_commission_total_tahawy IS NOT (
      WITH RECURSIVE
