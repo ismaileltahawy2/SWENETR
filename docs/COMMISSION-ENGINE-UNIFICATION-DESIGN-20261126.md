@@ -12,12 +12,12 @@ Consolidate the existing commission engines, files and completed work into one a
 - Exclude shipping, tax, administrative charges, platform-funded discounts and all other fees outside the merchant item value.
 - Platform-funded discounts are a separate marketing expense and do not reduce merchant proceeds or commission basis.
 - Calculate per order line using the immutable unit price, quantity and currency precision snapshot; aggregate only after line-level calculation. Partial quantity cancellation removes only the cancelled quantity's commission before final completion.
-- New ordinary-sale payer policy: buyer 125bp and seller 125bp. Calculate the 2.50% total once in integer minor units; if the total is indivisible, the buyer receives the one-minor-unit split remainder. Merchant gross is unchanged.
+- New ordinary-sale payer policy: buyer 125bp and seller 125bp. Calculate both shares independently from immutable gross in exact TAHAWY precision (1 minor unit = 100,000,000 TAHAWY); do not round total commission to a minor unit before splitting and do not assign a whole minor-unit remainder to either payer or Budget Surplus. Merchant gross is unchanged.
 - Total-commission destinations: project 50%, Association 10%, horizontal merchant transaction referral 20%, vertical two-sided registration referral 20%. This is independent of payer responsibility.
-- Equal-share minor-unit remainder goes to a separate Budget Surplus line. Vertical ancestry within each side remains root-to-leaf weighted 1:2:4:8...; the two vertical sides split equally first.
+- Equal-share fractional remainder is represented in exact TAHAWY precision and routed to Budget Surplus only when it is genuinely indivisible under the applicable allocation rule. Do not route a whole payer minor unit to surplus. Vertical ancestry within each side remains root-to-leaf weighted 1:2:4:8...; the two vertical sides split equally first.
 - Commission is not finally earned until verified product receipt, except that a buyer's explicitly prepaid commission is treated as collected subject to the separately approved pre-receipt cancellation refund rule. That interaction remains a policy reconciliation item and must fail closed.
-- Currency amount, precision, currency-definition version and policy snapshots are immutable per order/line. Commission reports remain in transaction currency; FX is only for a user-requested wallet conversion and is not part of commission reporting.
-- TAHAWY is a distinct precision/accounting ledger, never a live wallet currency and never mixed with Budget Surplus or user funds.
+- Currency amount, precision, currency-definition version and policy snapshots are immutable per order/line. Commission calculations and reports remain in transaction currency; FX is presentation-only for indicative foreign-product price display and never enters commission reports, payer amounts, reserves, wallets, settlement or payouts.
+- TAHAWY is exact sub-minor-unit precision within the original live-currency context (100,000,000 TAHAWY = one smallest currency unit), not a spendable currency or parallel commission ledger. Persist its exact values in the canonical financial journal with currency/precision/definition provenance; keep Budget Surplus as a separate destination, and do not mix unlike currency contexts or user wallet balances.
 
 ## 3. Unified engine boundaries
 The engine is the only entry point for new commission lifecycle decisions. It is a deterministic domain orchestrator over pure calculators, evidence validators, statement planners and append-only ledgers. It does not bypass the order command, identity/authentication, D1 atomic batch or owner authorization boundaries.
@@ -49,16 +49,16 @@ No implementation is considered complete solely because a helper or test file ex
 - One canonical engine entry point owns all new commission writes and lifecycle transitions.
 - Old V1/V2/V3/V4 planners/writers are not callable by new transaction paths after cutover. Keep them only where needed to read immutable persisted historical records or to support a documented one-time compatibility adapter.
 - Do not delete or rewrite applied migration files, historical policy records, immutable snapshots, audit events or existing ledgers. Mark obsolete source adapters explicitly as superseded and remove their new-write call sites only after replacement coverage is proven.
-- No new 1% policy, legacy 50/20/20/10 destination split, full-buyer-paid payer rule, or historical referral transfer behavior may be selected for new orders.
+- No new 1% policy, legacy 50/20/20/10 destination split, full-buyer-paid payer rule, buyer-favored minor-unit payer rounding, or historical referral transfer behavior may be selected for new orders.
 - No historical order/transaction is assumed to exist; the project has no real transactions or balances yet.
 
 ## 6. Required invariants
 - Per-line commission basis = merchant-approved line price × live quantity, excluding all non-item charges and platform-funded discount.
-- Total commission = one deterministic 250bp calculation on the eligible line gross in integer minor units.
+- Total commission and each payer share are calculated exactly from eligible line gross in TAHAWY precision; any required minor-unit projection is presentation/settlement-specific and cannot overwrite the exact source amounts.
 - Buyer share + seller share = total commission exactly; gross = buyer payable excluding commission; seller net = gross less seller share.
 - Destination lines sum exactly to commission; source component subtotals also reconcile exactly.
 - No beneficiary receives a share without verified evidence; neither transaction principal nor executing merchant is rewarded where excluded by policy.
-- Equal-share remainder is explicit Budget Surplus, not a selected user's reward.
+- Only a genuinely indivisible fractional allocation remainder may be an explicit Budget Surplus entry; never assign a whole buyer/seller minor unit as a rounding gift.
 - Pending entitlement is never spendable and never equivalent to collected cash.
 - Receipt, cancellation, refund, conversion, withdrawal and payout state transitions are idempotent, monotonic where applicable and evidence-bound.
 - Currency and financial policy snapshots are immutable.
@@ -96,3 +96,12 @@ PR #169 is open, Draft and unmerged; recorded head at start of this work: b09884
 - Exact head `d196ecc035ada3d1d12d913f935899d35ac32247` passed CircleCI verify. Documentation commits after that head require their own exact-head CI result.
 - Remaining release blockers: exactly-once receipt promotion, posted successor-ledger entries, legacy V3/V4 projection and settlement migration, TAHAWY source-pool snapshot persistence, refund/wallet lifecycle integration, and unresolved policy precedence questions 9/10, 26/27, 46/47 and question 70. The engine must fail closed for these unresolved cases.
 - PR #169 remains open and Draft. No live D1 migration, deployment, collection, payout or settlement has been performed.
+
+
+## 2A. Mandatory canonical precision and payer correction — 2026-11-27
+
+This section resolves any conflicting implementation prose elsewhere in this dated design. The canonical policy baseline and the active payer implementation contract govern. The payer split is exactly 1.25% of gross for each side, calculated independently in TAHAWY: 100,000,000 TAHAWY per smallest live-currency unit. Do not first round the 2.50% commission to integer minor units, do not assign the indivisible minor-unit difference to the buyer, and do not send a whole minor unit to Budget Surplus. A 25-minor-unit commission on a 1,000-minor-unit gross is represented as 2,500,000,000 TAHAWY total, with 1,250,000,000 TAHAWY per payer.
+
+TAHAWY is not a separate commission ledger or spendable currency. It is exact arithmetic precision carried with the original currency/precision/approved-definition context. Commission source facts and destination facts remain in the canonical financial journal; Budget Surplus remains a distinct destination. The separate account-scoped TAHAWY aggregation/claim feature, where retained for its explicitly versioned source claims, must not be confused with the commission journal or used to move commission balances between currencies.
+
+The unresolved-items list below is technical workflow evidence, not authority to reopen settled owner policy. Merchant price/currency edits affect new orders only; old order snapshots remain immutable. Customer and merchant partial cancellation are both allowed under distinct role guards, but refund/payment movement is not implied. FX does not authorize wallet conversion. Any old statement to the contrary is superseded for new work.
