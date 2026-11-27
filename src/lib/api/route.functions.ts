@@ -760,7 +760,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
     }
     const db = requireDb();
     const origin = await db.prepare(
@@ -798,10 +798,10 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
     }
     const rows = await db.prepare(
-      `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
+      `SELECT p.id,p.title,p.price_minor,p.currency,p.currency_minor_unit_precision,p.stock
        FROM products p
        JOIN currency_definition_registry_current currency_current
          ON currency_current.currency_code=p.currency
