@@ -6,9 +6,11 @@
  * is grossMinor * 1,250,000 TAHAWY. Never round the full commission to a
  * currency minor unit before splitting it between payers.
  *
- * This module is a precision primitive only. Order snapshots, SQL guards,
- * pending-vault records and canonical-ledger projections must be migrated
- * before this policy can be treated as integrated.
+ * The precision primitive is integrated into new order snapshots, forward-only
+ * SQL guards, pending-vault payer snapshots, the canonical commission journal,
+ * idempotent replay, fulfillment validation, partial-cancellation deltas and
+ * customer/merchant read models. It does not itself authorize collection,
+ * funding, settlement, payout or production database activation.
  */
 export const COMMISSION_PAYER_TAHAWY_PER_MINOR_UNIT_RATE = 1_250_000n;
 export const COMMISSION_PAYER_TAHAWY_RULE_VERSION =
@@ -92,8 +94,8 @@ export type CommissionPayerTahawyQuantityRevision = {
 
 /**
  * Build an immutable, serializable TAHAWY payer snapshot for one order line.
- * The existing integer-minor snapshot remains untouched; callers must persist
- * this versioned object in dedicated columns before using it as an order gate.
+ * The historical integer-minor compatibility projection remains untouched;
+ * callers persist this exact versioned object in the canonical order snapshot.
  */
 export function snapshotCommissionPayerTahawyOrderLine(input: {
   lineId: string;
