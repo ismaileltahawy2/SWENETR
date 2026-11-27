@@ -55,6 +55,12 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
       || row.remaining_total_minor < 0) {
       return { ...row, remaining_seller_net_tahawy: null };
     }
+    const canonicalUnsigned = /^(0|[1-9][0-9]*)$/;
+    if (!canonicalUnsigned.test(row.remaining_total_commission_tahawy)
+      || !canonicalUnsigned.test(row.remaining_buyer_commission_tahawy)
+      || !canonicalUnsigned.test(row.remaining_seller_commission_tahawy)) {
+      return { ...row, remaining_seller_net_tahawy: null };
+    }
     const grossTahawy = BigInt(row.remaining_total_minor) * 100_000_000n;
     const buyerShare = BigInt(row.remaining_buyer_commission_tahawy);
     const sellerShare = BigInt(row.remaining_seller_commission_tahawy);
