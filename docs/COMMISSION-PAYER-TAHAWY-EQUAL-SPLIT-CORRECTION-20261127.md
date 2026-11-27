@@ -171,3 +171,6 @@ The payer snapshot now reaches the existing canonical commission journal and bot
 - Inspection isolated a missing closing parenthesis in the `trg_orders_buyer_commission_snapshot_insert_guard` WHEN expression. Corrected the expression terminator in migration 0279 so fresh test databases can parse and install the trigger.
 - This is a syntax-only correction to the migration source; it does not alter commission policy, stored values, or existing rows. The migration has not been applied to a live database in this project.
 - The complete Bun suite must be rerun at the corrected exact head to establish whether this resolves the reported failure and reveal any subsequent blockers. No test pass is claimed yet.
+
+
+- Expanded the focused workflow and Termux `payer-tahawy-focused` allowlist to include `tests/tahawy-aggregation-book.test.ts`, the existing SQLite migration application regression that encountered 0279. The workflow now also watches migration 0279. This ensures the parser defect is exercised in the focused task rather than only in the full suite.
