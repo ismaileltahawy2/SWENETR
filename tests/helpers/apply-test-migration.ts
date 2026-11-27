@@ -33,7 +33,7 @@ export function seedApprovedEgpCurrencyFixture(db: Database): void {
 
   db.transaction(() => {
     db.query(`
-      INSERT INTO currency_definition_versions (
+      INSERT OR IGNORE INTO currency_definition_versions (
         id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
         source_uri,source_release,source_evidence_reference,approval_status,
         effective_at,approved_by,approved_at,approval_reason
@@ -46,7 +46,7 @@ export function seedApprovedEgpCurrencyFixture(db: Database): void {
     `).run(definitionId, sourceRelease, timestamp, actor, timestamp, reason);
 
     db.query(`
-      INSERT INTO currency_definition_registry_events (
+      INSERT OR IGNORE INTO currency_definition_registry_events (
         id,currency_code,event_type,previous_definition_version_id,
         new_definition_version_id,source_release,source_sha256,
         actor_user_id,reason,created_at
@@ -57,7 +57,7 @@ export function seedApprovedEgpCurrencyFixture(db: Database): void {
     `).run(definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
 
     db.query(`
-      INSERT INTO currency_definition_registry_current (
+      INSERT OR IGNORE INTO currency_definition_registry_current (
         currency_code,definition_version_id,registry_status,source_release,
         source_sha256,changed_by,change_reason,changed_at
       ) VALUES ('EGP',?,'active',?,?,?,?,?)
@@ -68,6 +68,26 @@ export function seedApprovedEgpCurrencyFixture(db: Database): void {
       SET currency_minor_unit_precision=2,currency_definition_version_id=?
       WHERE currency='EGP'
     `).run(definitionId);
+
+    // Legacy SQLite fixtures insert EGP products without the new immutable
+    // registry columns. In this test-only harness, model the already-approved
+    // owner fixture at the insert boundary without weakening production SQL.
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS test_products_seed_approved_egp_currency
+      BEFORE INSERT ON products
+      WHEN NEW.currency='EGP' AND NEW.currency_definition_version_id IS NULL
+      BEGIN
+        INSERT INTO products (
+          id,owner_id,title,description,category,price_minor,currency,stock,status,
+          created_at,deleted_at,currency_minor_unit_precision,currency_definition_version_id
+        ) VALUES (
+          NEW.id,NEW.owner_id,NEW.title,NEW.description,NEW.category,NEW.price_minor,
+          NEW.currency,NEW.stock,NEW.status,NEW.created_at,NEW.deleted_at,2,
+          'test-owner-approved-egp-818-2dp-v1'
+        );
+        SELECT RAISE(IGNORE);
+      END;
+    `);
   })();
 }
 
