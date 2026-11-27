@@ -13,7 +13,7 @@
 | Layer | Current source | Observed contract | Boundary |
 |---|---|---|---|
 | TAHAWY unit | `src/lib/commerce/tahawy-units.ts` | Exact `bigint`; 100,000,000 TAHAWY per smallest currency minor unit; `tahawy-subunit-v1` | Currency identity must travel with the amount; unlike currency contexts cannot be added |
-| Commission TAHAWY | `src/lib/commerce/commission-tahawy.ts` | 2.5% exact gross commission; 50/20/20/10 split; arbitrary-precision remainder conservation | Calculation helper only; no wallet credit |
+| Commission TAHAWY | `src/lib/commerce/commission-tahawy.ts` | 2.5% exact gross commission; shared buyer/seller 1.25% payer split; 50% project / 10% Association / 20% horizontal / 20% vertical destination plan; arbitrary-precision remainder conservation | Calculation helper only; no wallet credit |
 | Aggregation planning | `src/lib/commerce/tahawy-aggregation.ts` | Keeps separate route totals and groups by source currency + minor digits; contains a 100,000,000-per-planned-SWENETR expression | The SWENETR denomination is unresolved. This expression is planning-only and cannot determine an operational threshold or balance |
 | Wallet policy | `docs/TAHAWY-SWENETR-WALLET-CORE.md` | Separate account ledgers; no buying/selling; no active SWENETR issuance or cash settlement | The 100,000,000 TAHAWY-per-SWENETR assumption is explicitly superseded |
 
