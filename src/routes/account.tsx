@@ -21,7 +21,7 @@ function subscribeToAccountLanguage(): () => void {
 }
 
 type TahawyStatus = Awaited<ReturnType<typeof getMyTahawyAggregationLedgerStatus>>;
-type TahawyStatusState = TahawyStatus | { ok: false; message: string };
+type TahawyStatusState = TahawyStatus;
 
 type CustomerOrder = {
   id: string;
