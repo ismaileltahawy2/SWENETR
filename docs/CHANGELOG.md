@@ -1,3 +1,9 @@
+## 2026-11-27 — Verified V4 policy-architecture reconciliation checkpoint
+
+- CircleCI `ci/circleci: verify` passed on exact documentation head `a20b724fad34802fcc9ca1987a77fd92f67fce10` (job `4c95f2b9-f1ab-4896-bc6c-c3e36d91e38e`).
+- The Knowledge Base index now records that exact verified checkpoint and preserves the distinction between documentation CI, source CI, Termux device execution and production acceptance.
+- This record describes the preceding verified checkpoint; the resulting documentation commit requires its own exact-head check. No source runtime, migration, order, ledger, reserve, payout, deployment or public release changed.
+
 ## 2026-11-27 — V4 pending-referral persistence evidence reconciliation
 
 - Updated the policy-to-architecture trace and Knowledge Base to distinguish the already-wired V4 pending-plan persistence from the still-unimplemented funded settlement lifecycle.
