@@ -703,7 +703,7 @@ function DashboardPage() {
                           {o.customer_name} · {o.remaining_quantity} من أصل {o.quantity} قطعة متبقية · {orderAmount(o)}
                         </span>
                         {o.commission_payer_tahawy_rule_version === "commission-payer-v3-equal-125bp-tahawy"
-                          ? o.remaining_seller_commission_tahawy !== null && o.remaining_seller_net_tahawy !== null
+                          ? o.remaining_seller_commission_tahawy != null && o.remaining_seller_net_tahawy != null
                             ? <small>حصة البائع الدقيقة 1.25% (TAHAWY): {formatTahawyCurrencyAmount(o.remaining_seller_commission_tahawy, o.currency, "ar-EG", o.currency_minor_unit_precision)} · صافي البائع الدقيق للكمية المتبقية: {formatTahawyCurrencyAmount(o.remaining_seller_net_tahawy, o.currency, "ar-EG", o.currency_minor_unit_precision)}</small>
                             : <small>بيانات حصة البائع الدقيقة بوحدات TAHAWY غير متاحة للتحقق.</small>
                           : o.commission_snapshot_required === 1 && o.remaining_seller_commission_minor !== null && o.remaining_seller_commission_minor !== undefined && o.remaining_seller_net_minor !== null && o.remaining_seller_net_minor !== undefined ? (
