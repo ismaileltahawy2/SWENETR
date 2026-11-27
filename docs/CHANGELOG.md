@@ -1661,3 +1661,12 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Corrected V4 vertical reward mapping to retain each share's original recipient index while omitting zero-value shares. Filtering before mapping had shifted indices and could attribute a small positive share to the wrong ancestor.
 - Applied the same positive-share filtering to the deferred TAHAWY vertical planner and prevented zero-value horizontal TAHAWY reward rows when the pool is smaller than the recipient count; the indivisible remainder remains a separate Budget Surplus line.
 - Added low-pool regression cases for root-to-leaf 1:2 weighting and TAHAWY zero-row behavior. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-27 — Canonical policy synchronization across architecture
+
+- Added `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md` as the normative mapping from current policy to bounded contexts, server commands/queries, immutable evidence, transaction choreography, role journeys, agent boundaries and acceptance criteria.
+- Reconciled the bounded-context ownership matrix, cross-domain invariants, financial-flow/ledger architecture, role-journey architecture, architecture priority queue and master plan with the 2026-11-27 canonical policy baseline.
+- Explicitly superseded dated conflict gates for the 1.25%/1.25% payer split, 50/10/20/20 destinations, independent vertical/horizontal pools, root-to-leaf 1:2:4:8... weighting, merchant-only horizontal referral, TAHAWY precision and partial cancellation by both customer and merchant.
+- Preserved old policy descriptions as historical evidence; no historical order/ledger snapshots were rewritten. No source code, migrations, production data, payout, settlement, deployment or public release changed.
+- Verification: documentation edits only. Exact-head CircleCI and the active Termux Issue #203 remain separate verification gates; no test pass is claimed by this changelog entry.
