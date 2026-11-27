@@ -495,7 +495,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
                 actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
                 actual_eligibility_count:number;
-              }>();
+              }>());
             const v4Rows=commits.results ?? [];
             const payload=JSON.parse(heldVault.payload_json) as {
               fulfillmentEvidence?:{
