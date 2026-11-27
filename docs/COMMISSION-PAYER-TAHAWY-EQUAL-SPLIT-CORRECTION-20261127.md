@@ -227,8 +227,11 @@ Restored executable verification steps:
 - `bun run test:d1:local` — full local Wrangler D1 migration application, idempotent re-application, migration-ledger parity, foreign-key checks, schema and trigger-body assertions.
 - `bun run test:d1:interrupted` — disposable local D1 interrupted-migration rollback and corrected forward retry.
 - `bun run test:d1:backup-restore` — isolated local D1 export/import restoration, exact text-value preservation, schema object/trigger preservation, and integrity checks.
-- On the existing Cloudflare/ledger branch allowlist (including this PR branch): `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:http-rpc-security`, and `bun run test:currency-precision-runtime`.
+- On every branch, without a branch skip: `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:http-rpc-security`, and `bun run test:currency-precision-runtime`.
 
 The D1 rehearsal scripts are pinned to Wrangler local mode, use synthetic test database names/placeholder IDs and temporary persistence, and reject remote/preview flags. No production D1 database is targeted by these CI steps.
 
 CircleCI will report an actual failing command as failed; there is no success marker for a skipped suite. The CI config has been committed, but this change itself does not prove the jobs passed. The PR must remain unverified for these gates until CircleCI executes the new head and reports successful results.
+
+
+The verification steps use CircleCI `when: always` after dependency installation so a preceding lint/typecheck/test failure does not silently prevent the remaining independent test groups from executing. The Worker suite is now unconditional; the former branch filter and its green diagnostic-only skip artifact were removed. The production build remains a separate final gate.
