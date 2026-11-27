@@ -55,6 +55,9 @@ function seedApprovedCurrencyFixtures() {
   const approvedAt = "2026-11-27T00:00:00Z";
   const reason = "Synthetic test fixture for the explicitly approved ISO currency scope";
   for (const [code, definition] of Object.entries(TEST_CURRENCY_DEFINITIONS)) {
+    // EGP is already seeded by the shared test migration harness; keep one
+    // current registry pointer instead of inserting a second active EGP row.
+    if (code === "EGP") continue;
     db.query(`
       INSERT INTO currency_definition_versions (
         id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
