@@ -225,7 +225,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         };
       }
       if (order.status === "fulfilled") {
-        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256 FROM commission_pending_vault WHERE order_id=?")
+        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,effective_payer_snapshot_json,effective_payer_snapshot_sha256 FROM commission_pending_vault WHERE order_id=?")
           .bind(order.id).first<{
             id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string;
             destination_policy_version:string|null;destination_plan_sha256:string|null;destination_plan_status:"not_snapshotted"|"snapshot_approved_pending";
@@ -236,6 +236,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             payer_commission_tahawy_rule_version:string|null;payer_commission_total_tahawy:string|null;
             payer_buyer_commission_tahawy:string|null;payer_seller_commission_tahawy:string|null;
             payer_budget_surplus_remainder_tahawy:string|null;payer_snapshot_json:string|null;payer_snapshot_sha256:string|null;
+            effective_payer_commission_total_tahawy:string|null;effective_payer_buyer_commission_tahawy:string|null;
+            effective_payer_seller_commission_tahawy:string|null;effective_payer_budget_surplus_remainder_tahawy:string|null;
+            effective_payer_snapshot_json:string|null;effective_payer_snapshot_sha256:string|null;
           }>();
         if (heldVault) {
           let payloadValid=false;
@@ -262,7 +265,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                  && heldVault.payer_seller_commission_tahawy===null
                  && heldVault.payer_budget_surplus_remainder_tahawy===null
                  && heldVault.payer_snapshot_json===null && heldVault.payer_snapshot_sha256===null
+                 && heldVault.effective_payer_commission_total_tahawy===null
+                 && heldVault.effective_payer_buyer_commission_tahawy===null
+                 && heldVault.effective_payer_seller_commission_tahawy===null
+                 && heldVault.effective_payer_budget_surplus_remainder_tahawy===null
+                 && heldVault.effective_payer_snapshot_json===null && heldVault.effective_payer_snapshot_sha256===null
                  && parsed.snapshot?.commissionPayerTahawyRuleVersion===null
+                 && parsed.snapshot?.effectiveCommissionPayerTahawySnapshotJson===null
                : heldVault.payer_commission_tahawy_rule_version===order.commission_payer_tahawy_rule_version
                  && heldVault.payer_commission_total_tahawy===order.commission_total_tahawy
                  && heldVault.payer_buyer_commission_tahawy===order.buyer_commission_tahawy
@@ -278,7 +287,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                  && parsed.snapshot?.commissionPayerTahawySnapshotJson===order.commission_payer_tahawy_snapshot_json
                  && parsed.snapshot?.commissionPayerTahawySnapshotSha256===order.commission_payer_tahawy_snapshot_sha256
                  && typeof heldVault.payer_snapshot_json==="string"
-                 && await digestHex(heldVault.payer_snapshot_json)===heldVault.payer_snapshot_sha256;
+                 && await digestHex(heldVault.payer_snapshot_json)===heldVault.payer_snapshot_sha256
+                 && heldVault.effective_payer_commission_total_tahawy===effectivePayerTahawySnapshot?.commissionTahawy
+                 && heldVault.effective_payer_buyer_commission_tahawy===effectivePayerTahawySnapshot?.buyerCommissionTahawy
+                 && heldVault.effective_payer_seller_commission_tahawy===effectivePayerTahawySnapshot?.sellerCommissionTahawy
+                 && heldVault.effective_payer_budget_surplus_remainder_tahawy===effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy
+                 && parsed.snapshot?.effectiveCommissionTotalTahawy===effectivePayerTahawySnapshot?.commissionTahawy
+                 && parsed.snapshot?.effectiveBuyerCommissionTahawy===effectivePayerTahawySnapshot?.buyerCommissionTahawy
+                 && parsed.snapshot?.effectiveSellerCommissionTahawy===effectivePayerTahawySnapshot?.sellerCommissionTahawy
+                 && parsed.snapshot?.effectiveBudgetSurplusRemainderTahawy===effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy
+                 && heldVault.effective_payer_snapshot_json===JSON.stringify(effectivePayerTahawySnapshot)
+                 && parsed.snapshot?.effectiveCommissionPayerTahawySnapshotJson===heldVault.effective_payer_snapshot_json
+                 && parsed.snapshot?.effectiveCommissionPayerTahawySnapshotSha256===heldVault.effective_payer_snapshot_sha256
+                 && typeof heldVault.effective_payer_snapshot_json==="string"
+                 && await digestHex(heldVault.effective_payer_snapshot_json)===heldVault.effective_payer_snapshot_sha256;
              const tahawySnapshotValid=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2
               ? parsed.snapshot?.commissionTahawy===heldVault.commission_tahawy
                 && parsed.snapshot?.tahawyRateRuleVersion===heldVault.tahawy_rate_rule_version
