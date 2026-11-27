@@ -6,7 +6,7 @@ import { getMyOrders, getMyOrderDetails } from "@/lib/api/customer-orders.functi
 import { partiallyCancelOrder } from "@/lib/api/order-partial-cancellation.functions";
 import { getMyTahawyAggregationLedgerStatus } from "@/lib/api/tahawy.functions";
 import { TahawyPendingCommissionPanel } from "@/components/custom-ui/tahawy-pending-commission-panel";
-import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
+import { formatMerchantListedPrice, formatTahawyCurrencyAmount } from "@/lib/commerce/format-merchant-listed-price";
 import { CUSTOMER_DISPLAY_CURRENCY_CODES, type CustomerDisplayCurrency } from "@/lib/commerce/customer-display-currency";
 
 export const Route = createFileRoute("/account")({ component: AccountPage });
@@ -42,6 +42,13 @@ type CustomerOrder = {
   buyer_commission_minor: number | null;
   buyer_payable_total_minor: number | null;
   commission_policy_version: string | null;
+  commission_payer_tahawy_rule_version: string | null;
+  currency_minor_unit_precision: number;
+  remaining_total_commission_tahawy: string | null;
+  remaining_buyer_commission_tahawy: string | null;
+  remaining_seller_commission_tahawy: string | null;
+  remaining_buyer_payable_total_tahawy: string | null;
+  remaining_seller_net_tahawy: string | null;
 };
 
 type CustomerOrderEvent = {
@@ -338,19 +345,29 @@ function AccountPage() {
             <div className="sw-form">
               {orders.map((order) => {
                 const totalMinor = order.remaining_total_minor;
+                const locale = language === "ar" ? "ar-EG" : "en-EG";
+                const exactTahawyPayer = order.commission_payer_tahawy_rule_version === "commission-payer-v3-equal-125bp-tahawy";
                 const totalLabel = Number.isSafeInteger(totalMinor) && totalMinor > 0
-                  ? formatMerchantListedPrice(totalMinor, order.currency, language === "ar" ? "ar-EG" : "en-EG")
+                  ? formatMerchantListedPrice(totalMinor, order.currency, locale, order.currency_minor_unit_precision)
                   : t("الإجمالي غير متاح", "Total unavailable");
-                const commissionLabel = order.commission_snapshot_required === 1
-                  && Number.isSafeInteger(order.buyer_commission_minor)
-                  && (order.buyer_commission_minor ?? 0) >= 0
-                  ? formatMerchantListedPrice(order.remaining_buyer_commission_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
-                  : null;
-                const buyerPayableLabel = order.commission_snapshot_required === 1
-                  && Number.isSafeInteger(order.buyer_payable_total_minor)
-                  && (order.buyer_payable_total_minor ?? 0) > 0
-                  ? formatMerchantListedPrice(order.remaining_buyer_payable_total_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
-                  : null;
+                const commissionLabel = exactTahawyPayer
+                  ? order.remaining_buyer_commission_tahawy !== null
+                    ? formatTahawyCurrencyAmount(order.remaining_buyer_commission_tahawy, order.currency, locale, order.currency_minor_unit_precision)
+                    : null
+                  : order.commission_snapshot_required === 1
+                    && Number.isSafeInteger(order.buyer_commission_minor)
+                    && (order.buyer_commission_minor ?? 0) >= 0
+                    ? formatMerchantListedPrice(order.remaining_buyer_commission_minor ?? 0, order.currency, locale, order.currency_minor_unit_precision)
+                    : null;
+                const buyerPayableLabel = exactTahawyPayer
+                  ? order.remaining_buyer_payable_total_tahawy !== null
+                    ? formatTahawyCurrencyAmount(order.remaining_buyer_payable_total_tahawy, order.currency, locale, order.currency_minor_unit_precision)
+                    : null
+                  : order.commission_snapshot_required === 1
+                    && Number.isSafeInteger(order.buyer_payable_total_minor)
+                    && (order.buyer_payable_total_minor ?? 0) > 0
+                    ? formatMerchantListedPrice(order.remaining_buyer_payable_total_minor ?? 0, order.currency, locale, order.currency_minor_unit_precision)
+                    : null;
                 return (
                   <article key={order.id} className="sw-order-history-item">
                     <div className="sw-console-top">
@@ -373,7 +390,7 @@ function AccountPage() {
                         {detailsLoadingId === order.id && <p className="sw-form-foot">{t("جارٍ تحميل سجل الطلب...", "Loading order timeline...")}</p>}
                         {orderDetails[order.id] && (
                           <>
-                            <p className="sw-form-foot">{t("سعر الوحدة عند إنشاء الطلب", "Unit price at order creation")}: {formatMerchantListedPrice(orderDetails[order.id].order.unit_price_minor, orderDetails[order.id].order.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+                            <p className="sw-form-foot">{t("سعر الوحدة عند إنشاء الطلب", "Unit price at order creation")}: {formatMerchantListedPrice(orderDetails[order.id].order.unit_price_minor, orderDetails[order.id].order.currency, language === "ar" ? "ar-EG" : "en-EG", orderDetails[order.id].order.currency_minor_unit_precision)}</p>
                             <h3>{t("التسلسل الزمني", "Order timeline")}</h3>
                             {orderDetails[order.id].events.length === 0
                               ? <p className="sw-form-foot">{t("لا تتوفر أحداث حالة مسجلة للعرض.", "No customer-visible lifecycle events are available.")}</p>
@@ -408,14 +425,16 @@ function AccountPage() {
                     )}
                     <p className="sw-form-foot">{t("إجمالي سعر التاجر للكمية المتبقية", "Merchant-listed total for remaining quantity")}: {totalLabel}</p>
                     {commissionLabel !== null && (
-                      <p className="sw-form-foot">{order.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
+                      <p className="sw-form-foot">{exactTahawyPayer
+                          ? t("عمولة المشتري الدقيقة 1.25% بوحدات TAHAWY", "Exact buyer commission 1.25% in TAHAWY units")
+                          : order.commission_policy_version === "commission-policy-v5-ordinary-250bp-shared-payers"
                           ? t("عمولة المشتري 1.25% المسجلة", "Recorded buyer commission 1.25%")
                           : order.commission_policy_version === "commission-policy-v4-ordinary-250bp-buyer-pays"
                             ? t("عمولة المشتري 2.5% المسجلة وفق السياسة التاريخية", "Recorded historical buyer commission 2.5%")
                             : t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
                     )}
                     {buyerPayableLabel !== null && (
-                      <p className="sw-form-foot">{t("إجمالي المشتري للكمية المتبقية", "Buyer payable total for remaining quantity")}: {buyerPayableLabel}</p>
+                      <p className="sw-form-foot">{exactTahawyPayer ? t("إجمالي المشتري الدقيق للكمية المتبقية", "Exact buyer payable total for remaining quantity") : t("إجمالي المشتري للكمية المتبقية", "Buyer payable total for remaining quantity")}: {buyerPayableLabel}</p>
                     )}
                   </article>
                 );
