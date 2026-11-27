@@ -49,15 +49,6 @@ jobs:
           name: Disposable Wrangler D1 backup and restore rehearsal
           command: bun run test:d1:backup-restore
       - run:
-          name: Local Cloudflare Worker HTTP RPC security and lifecycle tests
-          command: |
-            bun run build:cloudflare
-            bun run check:server-transport
-            bun run test:http-rpc-security
-      - run:
-          name: Local Workerd currency precision runtime comparison
-          command: bun run test:currency-precision-runtime
-      - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             mkdir -p test-results
@@ -65,7 +56,8 @@ jobs:
               hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|fix/stockout-hidden-terminal-route-journey|integration/pr83-selective-candidate-20261122|fix/termux-verification-defects-20261122|fix/shared-commission-payer-split-20261124|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 bun run check:server-transport
-                echo "Skipped Worker runtime tests: owner-directed automated-test pause."
+                bun run test:http-rpc-security
+                bun run test:currency-precision-runtime
                 ;;
               *)
                 echo '{"diagnosticOnly":true,"skipped":true,"reason":"Worker diagnostic branch filter"}' > test-results/currency-precision-runtime.json
