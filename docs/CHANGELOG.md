@@ -1,3 +1,11 @@
+## 2026-11-27 — Canonical policy-to-architecture conflict closure
+
+- Refreshed the canonical baseline and traceability map with exact PR #201/#202/#204 source heads and separate Termux #200/#203/#206 evidence; Issue #203's 1,663/364 failure remains bound to SHA `0f707a9`, while Issue #206 targets only SHA `78676ad`.
+- Corrected the Knowledge Base index's stale source checkpoint and weighting description; it now points to root-to-leaf 1:2:4:8:... and the latest exact-head verification snapshot.
+- Clarified the cross-domain invariant hierarchy so the canonical baseline overrides dated referral-conflict gates; marked old customer-cancellation gate text historical and recorded the approved automatic partial-cancellation constraints.
+- Reconciled bounded-context and financial architecture notices with independent horizontal/vertical pools, vertical-only side resolution, verified-absence-only Budget Surplus routing and held unverified evidence.
+- Documentation-only changes. No source runtime, migration, order, ledger, reserve, payout, deployment or public release was changed. CI status must be recorded against the final documentation SHA.
+
 ## 2026-11-26 — Canonical commission journal and owner reconciliation
 
 - Added migration 0286 with one append-only commission journal for pending-vault holds, immutable buyer/seller payer-share memo entries, and V2 destination entitlements. Cash and TAHAWY remain separate unit domains; the journal does not authorize collection, payout or settlement.
