@@ -29,7 +29,7 @@ Detailed gate-closed lifecycle: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
 ## Commission accounting
 
-- At launch, the SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value. Before explicit launch, no commission is calculated for collection, charged, accrued, reserved, or added as a price difference.
+- New orders preserve the immutable 2.50% gross-sale commission snapshot and exact TAHAWY payer split even while the launch gate is closed. The gate controls posting/promotion, not snapshot calculation. No commission is collected, charged as a payment, funded, paid out, or added as a price difference before explicit launch/activation.
 - The owner-approved destination allocation of the calculated commission is 50% SWENETR project, 10% Association (جمعية التجار), 20% horizontal merchant-only transaction referral, and 20% vertical referral split 10% per transaction side. The field mapping may retain the legacy 50/20/20/10 component columns, but new orders require a distinct destination-policy version and V4 independent-mechanism settlement semantics. Historical V3 snapshots and transfer facts remain immutable.
 - Merchant gross-price and conventional currency projections use integer minor units; exact commission and payer entitlements use TAHAWY precision (100,000,000 TAHAWY per smallest currency unit) with currency/precision/definition provenance. Never use floating-point arithmetic for financial values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
