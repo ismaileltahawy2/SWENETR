@@ -74,3 +74,21 @@ The integration cannot safely be implemented by changing only the order snapshot
 - Add migration-level tests for v4/v5 compatibility, v6 exact shares, vault source matching, partial-cancellation conservation, replay and tamper rejection before activating the new rule for any order.
 
 No production integration or migration was applied in this checkpoint. The correct next implementation is a coordinated new snapshot version and forward-only schema/guard migration, not a local replacement of the current integer split formula.
+
+## Implementation update — order and pending-vault source snapshots
+
+The following integration code has now been added on the PR branch, pending exact-head execution:
+
+- New forward-only migration `0296_exact_tahawy_payer_order_snapshots.sql` adds nullable exact payer TAHAWY fields, version, canonical JSON snapshot and SHA-256 to `orders`. New idempotent order inserts require the v3 equal-split snapshot; existing rows are not backfilled. Snapshot fields are immutable after insertion.
+- `src/lib/api/order.functions.ts` now builds the exact TAHAWY snapshot from the merchant gross line before the inventory/order batch, persists the dedicated fields, and verifies the JSON/hash on newly created, prior-idempotent and concurrent-replay paths. The existing v5 integer-minor fields remain compatibility/display projections and are not the authoritative exact payer amounts.
+- The same migration adds separate payer-snapshot fields to `commission_pending_vault`; these are deliberately distinct from the vault's existing destination-allocation `commission_tahawy` amount.
+- `src/lib/commerce/commission-pending-vault-writer.ts` now writes and validates those payer fields. `src/lib/api/order-fulfillment.functions.ts` revalidates the order snapshot, includes it in the hashed vault payload, persists it to the vault and checks it on fulfilled-order replay.
+- A temporary fail-closed guard blocks fulfillment of a v3 payer-snapshot order after any partial quantity cancellation until the append-only adjustment rows carry the exact TAHAWY original/remaining/delta amounts. This avoids silently using the legacy integer-minor cancellation path.
+
+### Remaining integration blockers
+
+- Partial-cancellation API and `order_quantity_adjustments` schema/guards still need exact TAHAWY original, previous-remaining, current-remaining and cancelled deltas. The temporary fulfillment guard must remain until this is completed and tested.
+- The canonical commission journal, payer read models, reversals/refunds and any amount display/settlement projection still need an explicit v3 source contract. No rounded integer-minor field may replace the exact payer shares.
+- The focused tests now include source-contract checks for order creation, migration immutability, pending-vault matching and fulfillment replay. Exact-head Termux execution and a full typecheck/migration test remain pending.
+
+This is code integration in the repository branch, not production activation. No migration was applied to a live database; no collection, payout, settlement, reserve release or deployment occurred.
