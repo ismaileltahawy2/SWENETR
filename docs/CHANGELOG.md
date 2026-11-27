@@ -1,3 +1,9 @@
+## 2026-11-27 — Exact-head verification and Knowledge Base alignment
+
+- Verified CircleCI `ci/circleci: verify` success on PR #201 documentation head `307bbcf60efb8fdf877ca25ad05aafaec13cd877` (job `c66fe29d-5aff-4b1d-98fc-99394c93167f`).
+- Updated the Knowledge Base index to point to that exact verified documentation checkpoint; this evidence remains documentation-only and does not establish Termux, source-runtime or production acceptance.
+- Subsequent documentation commits require a fresh exact-head check. No source runtime, migration, order, ledger, reserve, payout, deployment or public release changed.
+
 ## 2026-11-27 — Knowledge Base exact-head checkpoint correction
 
 - Replaced the stale PR #201 documentation checkpoint in the Knowledge Base index with the verified `badbe19e9145064e2b2cd13f95c2c91c36350ea6` checkpoint and its exact CircleCI verification reference.
