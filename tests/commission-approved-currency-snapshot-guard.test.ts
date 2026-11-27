@@ -46,6 +46,8 @@ test("0289 removes the EGP-only commission restriction while retaining the share
         commission_rate_rule_version TEXT NOT NULL,
         rule_version TEXT NOT NULL
       );
+      CREATE TABLE commission_pending_vault (order_id TEXT,state TEXT);
+      CREATE TABLE order_events (order_id TEXT,event_type TEXT);
       CREATE TABLE stockout_route_chain_sessions (
         id TEXT PRIMARY KEY,starting_route_id TEXT,idempotency_key TEXT,
         resolution_policy_version TEXT,created_at TEXT,status TEXT,order_id TEXT,
