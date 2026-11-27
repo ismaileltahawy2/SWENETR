@@ -1,0 +1,135 @@
+# SWENETR — Canonical Policy to Architecture Traceability
+**Date:** 2026-11-27  
+**Status:** Architecture synchronization specification; policy authority remains the canonical policy baseline.  
+**Scope:** Domain boundaries, application commands, persistence contracts, read models, role journeys, agent permissions, tests and release gates.
+
+> **Authority:** [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) is the sole current business-policy authority. This document translates it into architecture obligations; it does not create or amend policy. Historical records and versioned snapshots remain immutable and replayable only under their recorded versions.
+
+## 1. Architecture-wide enforcement rules
+
+1. Policy selection is server-owned and versioned. A client, UI route, agent, fixture, source constant name or historical document cannot select or reinterpret a financial policy.
+2. Every new order captures immutable gross amount, quantity, currency code, approved currency-definition version, minor-unit precision, commission basis, payer split, destination policy version, referral policy version and relevant eligibility/evidence snapshots.
+3. Payer responsibility and commission destination are independent axes. Their calculations must conserve the same commission source without duplicate debit, credit or destination posting.
+4. Horizontal and vertical referral are separate source pools. There is no transfer in either direction. Verified absence is resolved only within the same mechanism; incomplete or unverified evidence is held.
+5. Budget Surplus is a separate destination and append-only journal context. It receives only policy-authorized unearned amounts and genuine indivisible allocation remainders. It is not the project share, a wallet, a reserve, or a rounding sink for either payer.
+6. TAHAWY is exact calculation precision attached to a live-currency context, not an independent spendable currency or parallel commission ledger. Persist exact source currency, precision and definition version.
+7. All money mutations are server-side, atomic, idempotent, concurrency-safe and append-only. Corrections use compensating entries; original order and financial snapshots are never rewritten.
+8. UI and agents are projections/orchestrators of authoritative domain results. They cannot calculate competing amounts, infer eligibility, move balances or convert held evidence into absence.
+9. Historical V1/V2/V3 behavior is selected only by explicit historical record/version routing. New writes must fail closed if the current policy version cannot be resolved or validated.
+
+## 2. Policy-to-domain ownership matrix
+
+| Canonical policy capability | Owning bounded context | Required command/query boundary | Required invariant |
+|---|---|---|---|
+| Product gross price, stock, canonical identity | Catalog & Inventory | Product commands; stock availability/reservation queries | Price and canonical product identity are snapshotted into the order; later edits do not rewrite orders |
+| Order creation and immutable snapshots | Order Management | Place/accept/cancel/fulfill commands | Snapshot includes currency-definition and policy versions; state transitions are atomic/idempotent |
+| 2.50% gross commission and 1.25%/1.25% payer split | Commission Policy & Calculation | Server-only quote/snapshot command | Buyer and seller shares reconcile exactly to commission; no whole minor-unit gift by rounding |
+| 50/10/20/20 destination plan | Commission Allocation | Pure deterministic planner + immutable destination-plan writer | 100% destination conservation; payer split is not conflated with destination percentages |
+| Vertical registration ancestry (20%, initially 10% per side) | Registration Referral | Verified ancestry resolver and versioned contribution planner | Executor/principal excluded; root-to-leaf 1:2:4:8...; redistribution stays within vertical sides |
+| Horizontal merchant route (20%) | Transaction Routing & Merchant Referral | Order-bound route evidence and merchant entitlement resolver | Merchant-only; final executor excluded; exact product, three-sale threshold, stockout/restock episode and reroute cap enforced |
+| Association (10%) | Merchant Association | Exact canonical product eligibility query and allocation command | Exact identity/spec match, three confirmed sales, stockout exclusion, no duplicate merchant beneficiary |
+| Budget Surplus | Financial Journal / Budget Surplus | Owner-authorized, source-attributed append-only posting | Only verified unearned components or valid allocation dust; never cross-pool transfers or payer rounding gifts |
+| TAHAWY precision | Financial Arithmetic / Commission Journal | Exact BigInt arithmetic and decimal-string persistence | 100,000,000 TAHAWY = one minor currency unit; currency contexts never mix |
+| Currency definition and indicative FX | Currency Registry / Product Presentation | Approved registry lookup; presentation-only quote query | EGP 818 precision 2; FX never enters accounting, commission, reserves or settlement |
+| Partial cancellation and reversals | Order Management + Commission Journal | Role-authorized cancellation delta and compensating financial command | Append-only, atomic, idempotent; original order and commission snapshots immutable |
+| Agent explanation, audit and reconciliation | Agent Control Plane | Read-only domain queries; narrowly authorized task/effect commands | Agents cannot select policy, calculate competing payables or post financial facts directly |
+
+## 3. Cross-context transaction choreography
+
+A new ordinary-sale order must follow this dependency sequence:
+
+1. Catalog/Inventory validates the canonical product, current merchant gross price and stock state.
+2. Order Management resolves the authenticated buyer/merchant principals and creates a versioned immutable order snapshot. Currency must reference an approved active registry definition; display metadata alone is insufficient.
+3. Commission Policy calculates 2.50% of gross and the equal 1.25% buyer / 1.25% seller payer responsibilities using exact TAHAWY arithmetic.
+4. Commission Allocation constructs the independent destination envelope: project 50%, Association 10%, horizontal 20%, vertical 20%. This is a destination split of the commission, not a second fee.
+5. Association, horizontal-route and vertical-ancestry contexts provide versioned, order-bound evidence. Each mechanism resolves only its own eligibility and absence.
+6. A verified-absent component is routed to Budget Surplus only under that component's rule. Unverified evidence remains held. Horizontal never transfers to vertical; vertical may resolve only between its two transaction-side paths.
+7. Pending destination and referral evidence are persisted atomically with the order/fulfillment gate as unfunded entitlements. A pending entitlement is not collected cash, a funded balance or a payout.
+8. Settlement promotion, funded journal posting, reserve release and payout remain separate gated operations requiring their own idempotency, reconciliation, Worker/D1 and authorization evidence.
+
+No later step may silently repair missing evidence by changing the original order snapshot or by choosing a historical transfer policy.
+
+## 4. Canonical state and evidence contracts
+
+### Order and policy snapshot
+- Immutable: gross/unit price, quantity, currency, precision, currency-definition version, commission rate/basis, payer rule/version, destination rule/version and referral rule/version.
+- Mutable lifecycle state is represented by explicit append-only events or controlled state transitions, never by rewriting the financial facts.
+- Product price/currency changes apply only to subsequent orders.
+
+### Referral evidence
+- Vertical: actual verified registration ancestry for each transaction-side principal, one ancestor per depth, exact ordered edge IDs and rule versions, principal/executor exclusion, root-to-leaf weights.
+- Horizontal: actual order-bound merchant route, ordered hops, route participants/roles, stockout episode, exact canonical product, completed-sale eligibility, restock epoch and reroute count.
+- Missing or invalid evidence is not equivalent to verified absence. Hold or reject the affected component according to its state; do not redirect it to the other mechanism.
+
+### Association evidence
+- Exact canonical product/specification identity and qualifying completed-sale evidence.
+- Selling merchant and duplicate listings of the same merchant excluded.
+- Stockout or unresolved product identity cannot produce a reward.
+
+### Financial journal and surplus
+- One canonical append-only commission journal; do not create a parallel TAHAWY commission ledger.
+- Each destination posting carries source allocation, component, amount, currency context, policy version, evidence reference and idempotency identity.
+- Surplus disposition must reconcile to a verified unearned source component or an allowed fractional remainder.
+- Payer-split residuals are conserved in TAHAWY; do not assign a whole piastre/cent to surplus as a donation from either party.
+
+### Cancellation and reversal
+- Customer and merchant cancellation permissions/limits are distinct.
+- Each partial cancellation is an append-only delta, atomically coupled to remaining quantity, inventory and commission effects.
+- Cumulative cancellation cannot exceed the original order; duplicate/concurrent requests cannot apply the same delta twice.
+- Refund/return/reversal uses compensating evidence and journal entries; never delete the original entry.
+
+## 5. Role journeys and UI contracts
+
+| Role / surface | Must display or request | Must not do |
+|---|---|---|
+| Customer checkout/order history | Merchant gross price; buyer's own 1.25% commission separately; currency and indicative FX clearly labeled; order/cancellation status | Hide seller share inside price; offer horizontal referral rewards; use FX for payable totals |
+| Merchant store/order desk | Gross listed price; seller's own 1.25% responsibility; stock/route eligibility; buyer and seller cancellation actions under distinct permissions | Change the buyer's share; claim an entitlement without verified evidence; alter historical order snapshots |
+| Referring merchant route view | Exact order-bound route, next merchant, stockout/restock state, three-sale eligibility and remaining reroute allowance | Treat customer product links as referrals; count final executor as beneficiary; exceed approved reroute cap |
+| Association view | Exact product/specification match, confirmed-sale count, in-stock state, eligible share and held/rejected reason | Use fuzzy similarity or reward stockout/ineligible products |
+| Owner financial console | Project 50% share, Association, horizontal, vertical and Budget Surplus as separate components; pending vs funded vs settled states; audit evidence | Conflate project share with surplus, treat pending as cash, or trigger payout from a display action |
+| Agent/reviewer console | Policy version, source evidence, discrepancy and permitted review action | Select a policy version, override server-calculated amounts, or post/transfer money outside authorized commands |
+
+All financial screens must distinguish estimated, pending/held, funded, settled, reversed and unavailable states. UI visibility is not authorization; every mutation is revalidated by the server.
+
+## 6. Agent architecture constraints
+
+- Policy explanation agents read the canonical policy and authoritative calculation outputs.
+- Reconciliation agents compare immutable snapshots, pending plans and journal facts; they produce discrepancy cases, not silent repairs.
+- Audit/re-audit agents read evidence and append audit findings through authorized commands; they cannot mutate the original evidence or financial rows.
+- Owner-control agents may invoke only explicit owner-authorized commands. Project-owner control of the project's 50% share does not grant access to customer/merchant balances, TAHAWY conversion or other destinations.
+- An agent must fail closed when policy version, currency context, entitlement evidence or authorization is missing/inconsistent.
+
+## 7. Implementation trace and known acceptance gaps
+
+The following are source-level routing notes, not a claim of full implementation:
+
+- The reviewed order creation path snapshots destination/referral policy identifiers in `src/lib/api/order.functions.ts`.
+- The destination V2 planner is `commission-destination-allocation-v2.ts`; the fulfillment path is `src/lib/api/order-fulfillment.functions.ts`; the independent referral planner is `referral-v4-settlement-plan.ts`.
+- The canonical baseline records V3 enrollment/replay readers as historical compatibility. V3 evidence loaders may be reused only as evidence adapters; they must not activate V3 transfer semantics for new allocations.
+- `referral-channel-allocation.ts` contains legacy V1/V3 transfer helpers. A complete exact-branch call-site proof that no unguarded new-write path can invoke them remains an open source-audit item. Do not claim they are unreachable solely from the current fulfillment handler's imports.
+- The V4 planner's pure-plan behavior is distinct from funded settlement. Complete persistence/promotion, funded Budget Surplus posting, exactly-once reconciliation and payout remain separate acceptance gates.
+- The policy baseline's source snapshot is PR #169 at `d2c9534158b256efd161d23aa84d41c05bc02a0c`. Corrective source work is separately tracked in PR #202 at `0f707a9ee2a77f81ca0b6e468627402a981b45e3`; do not imply that a docs-only branch has been tested as runtime source.
+- Termux Issue #200's 360 failures on `d2c9534` remain immutable historical evidence. PR #202 CircleCI success on `0f707a9` is a separate environment result; Termux Issue #203 is the exact-SHA device verification gate and must be recorded independently.
+
+## 8. Dependency-ordered architecture synchronization
+
+1. **P0 — Policy authority parity:** ensure the policy registry, order snapshot builders, destination planner and all new-write guards select the same current immutable versions.
+2. **P0 — Financial conservation:** prove payer split and 50/10/20/20 destination envelope independently, then prove combined source-to-destination conservation with exact TAHAWY arithmetic.
+3. **P0 — Referral isolation:** prove vertical and horizontal evidence, verified-absence/held behavior, no cross-pool transfer and explicit historical replay isolation.
+4. **P0 — Journal completeness:** prove Association, project, referral and Budget Surplus pending/funded/settled journal behavior with idempotency and concurrency.
+5. **P0 — Currency/snapshot integrity:** approved registry definition and precision must flow from product to order, commission, pending plan and journal without implicit defaults or FX contamination.
+6. **P0 — Cancellation/reversal integrity:** prove customer and merchant role limits, append-only deltas, inventory atomicity and compensating commission entries.
+7. **P1 — Role-journey parity:** map every visible control and displayed amount to an authorized server command/query and a canonical policy rule.
+8. **P1 — Agent parity:** map every agent capability to read-only queries or explicitly authorized domain commands; remove any competing policy arithmetic.
+9. **P1 — Documentation closure:** reconcile bounded-context matrix, cross-domain invariants, role journeys, financial architecture, business model, execution register and changelog to this traceability map.
+10. **P2 — Release acceptance:** complete legal/accounting/security/accessibility, full E2E and explicit owner release approval. No public deployment or financial activation is implied.
+
+## 9. Acceptance criteria
+
+- Every canonical policy clause maps to one owning context, one server-side command/query contract, one persisted evidence/snapshot requirement, one or more acceptance tests, and the affected UI/agent journeys.
+- No current document instructs a new write to use 1%, buyer-pays-full, 4:2:1, customer horizontal referral, or V2/V3 cross-mechanism transfer.
+- Every historical behavior is explicitly version-gated and replay-only.
+- Payer shares sum exactly to the commission source; destination shares sum exactly to the commission amount; all final dispositions conserve the source.
+- Unverified evidence is held, verified absence is handled only within its own mechanism, and no whole payer minor-unit is gifted through rounding.
+- All order snapshots and original journal facts remain immutable under product edits, currency changes, cancellations and reversals.
+- Source presence, unit tests, CI, Termux, Worker/D1, funded settlement and production acceptance are reported as separate evidence levels.
