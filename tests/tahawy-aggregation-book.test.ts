@@ -457,13 +457,32 @@ describe("isolated TAHAWY aggregation book", () => {
 
   test("requires an existing source entitlement owned by the claiming account with the exact amount", () => {
     insertEntry(claim());
+
+    // Use fresh, still-unclaimed source entitlements for these negative cases.
+    // Reusing the first source would correctly hit the already-reserved/immutable
+    // claim guard before the beneficiary-ownership and amount guards are evaluated.
+    const wrongOwnerSource = claim({
+      id: "source-entitlement-wrong-owner",
+      source_entitlement_id: "source-entitlement-wrong-owner",
+      idempotency_key: "seed:source-entitlement-wrong-owner",
+    });
+    seedReferralEntitlement(wrongOwnerSource);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-wrong-owner",
+      source_entitlement_id: "source-entitlement-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
     }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
+
+    const wrongAmountSource = claim({
+      id: "source-entitlement-wrong-amount",
+      source_entitlement_id: "source-entitlement-wrong-amount",
+      idempotency_key: "seed:source-entitlement-wrong-amount",
+    });
+    seedReferralEntitlement(wrongAmountSource);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-wrong-amount",
+      source_entitlement_id: "source-entitlement-wrong-amount",
       amount_tahawy: "200001",
       idempotency_key: "aggregate:wrong-amount",
     }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
