@@ -229,3 +229,20 @@ These are domain event contracts. A durable outbox/event bus is not assumed to e
 4. Any later change to commission split, buyer payer, reserve release, payout, public exposure or production deployment requires separate explicit owner authorization.
 
 **No production state, financial balance, migration, payout, public release or external provider effect was changed or activated by this catalogue.**
+
+
+
+
+## 0B. Canonical invariant amendments — 2026-11-27
+
+This addendum controls over any older dated conflict, open-decision or acceptance text in this snapshot. Apply it with [the canonical policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and [policy-to-architecture traceability](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md).
+
+1. **Referral policy is resolved:** destination components are 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical registration. Horizontal and vertical pools never transfer value to one another. Verified absence routes only the affected mechanism's unearned amount to Budget Surplus; unverified/incomplete evidence stays held. The old subsection 4.4 conflict text and its “unmatched 20 percentage points” gate are historical only.
+2. **Vertical weighting is resolved:** root-to-leaf 1:2:4:8:... for new verified ancestry; 4:2:1 is historical only. The prior statement that the fourth weight is undefined is superseded.
+3. **Payer rule is shared:** buyer 1.25% and seller 1.25% of the 2.50% gross-sale commission, each independently snapshotted. Do not use buyer-pays-full behavior for new orders.
+4. **Horizontal referral is merchant-only:** customers earn no horizontal commission for links or product suggestions. Customer-side vertical attribution uses the buyer's verified registration ancestry, excluding the buyer principal.
+5. **Partial cancellation is permitted to both customer and merchant under distinct role permissions.** Every cancellation is an append-only delta; preserve original order/commission snapshots; atomically and idempotently update remaining quantity, stock, commission effect and cancellation evidence. The older customer-read-only text is historical and must not constrain the approved target journey. Runtime completeness remains subject to exact tests.
+6. **TAHAWY** is 100,000,000 units per smallest live-currency unit, exact precision within its original currency context; it is not directly spendable, a separate currency or a parallel commission book. No live↔SWENETR conversion or mining is active.
+7. These resolutions do not authorize settlement, payout, production D1 activation or deployment. Pending, held, funded, settled and reversed remain distinct states.
+
+Update the acceptance matrix and state diagrams against these resolved invariants; do not reopen owner decisions by quoting the dated 2026-11-17 conflict inventory.
