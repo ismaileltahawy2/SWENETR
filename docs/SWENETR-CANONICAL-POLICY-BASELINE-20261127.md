@@ -116,7 +116,7 @@ The following are historical-only for new policy and architecture. Preserve them
 
 - Former 1.00% commission rate and 1% approval/calculation paths.
 - Former buyer-pays-full-2.50% payer policy (historical v4 snapshots only).
-- Former 50/20/20/10 destination interpretation where it means 20% vertical + 20% horizontal + 10% Association only if the version's component identities match; the current semantic destination policy is the explicitly versioned 50% project / 10% Association / 20% horizontal / 20% vertical policy.
+- Legacy identifiers such as `commission-split-v2-50-20-20-10` are not semantic authority by name alone. Interpret historical rows from their immutable component columns and recorded policy versions. New orders use the explicit destination version `commission-destination-v2-project50-association10-horizontal20-vertical20` and the 50% project / 10% Association / 20% horizontal / 20% vertical semantics above.
 - V2/V3 broad-mechanism or sole-available-mechanism transfer behavior between vertical and horizontal.
 - Former 4:2:1 registration-tree weighting. New-order weighting is 1:2:4:8:... root-to-leaf.
 - Old draft customer horizontal/link/product-suggestion reward concepts.
@@ -124,7 +124,21 @@ The following are historical-only for new policy and architecture. Preserve them
 
 Do not delete historical migrations or rewrite historical rows to make them look current. Archive documentation by marking it HISTORICAL / NOT POLICY AUTHORITY and linking it to this baseline. New architecture, source writers, UI and tests must consume only the current policy version.
 
-## 13. Implementation and activation status at the reviewed source snapshot
+## 13. Current new-order architecture routing
+
+At the reviewed source snapshot, the new-order path is versioned separately from historical replay:
+
+- `src/lib/api/order.functions.ts` snapshots `REFERRAL_DISTRIBUTION_POLICY_V2`, `COMMISSION_DESTINATION_POLICY_V2` and `REGISTRATION_TREE_RULE_V1` for new orders.
+- `commission-destination-allocation-v2.ts` builds the 50/10/20/20 all-destination plan, with independent vertical and horizontal source pools.
+- `order-fulfillment.functions.ts` builds and validates the pending destination plan, then calls `buildCommissionReferralV4PendingPlan` for the V4 independent referral evidence plan.
+- `referral-v4-settlement-plan.ts` is the current new-policy referral planner. Its `poolTransfers` is empty by contract; it sends a verified-absent mechanism's own amount to Budget Surplus and holds unverified evidence.
+- The V3 enrollment/replay readers and V3 settlement planner remain in the repository for exact historical V3 records. They must not be selected for new allocations. V3 evidence types/loaders may still be used as source-bound evidence adapters for V4; that reuse does not activate V3 transfer policy.
+- `referral-channel-allocation.ts` contains legacy V1/V3 cross-mechanism transfer helpers. Those helpers and their labels are compatibility artifacts, not authority for new writes. The independent V2 distribution path and V4 destination/referral planners govern new orders.
+
+This routing description is source inspection, not a claim that funded settlement, TAHAWY V4 persistence, payout or production activation is complete.
+
+## 14. Implementation and activation status at the reviewed source snapshot
+
 
 Reviewed source snapshot: `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169.
 
@@ -135,6 +149,6 @@ Reviewed source snapshot: `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169.
 - No production/shared D1 migration, live collection, payout, reserve release, funded settlement or public deployment is authorized or claimed by this policy document.
 - Test status must always be reported against the exact SHA, command and environment. A policy document is not test evidence.
 
-## 14. Required change-control rule
+## 15. Required change-control rule
 
 Any owner-approved policy change must update this baseline (or a newer successor), its policy/version registry, source/schema contracts, migration tests, domain/API writers, read models, UI journeys, business model and roadmap together. Old versions move to the historical archive and remain available only for compatibility/audit. A conflicting historical document must never outrank this baseline merely because source code or a test still references it.
