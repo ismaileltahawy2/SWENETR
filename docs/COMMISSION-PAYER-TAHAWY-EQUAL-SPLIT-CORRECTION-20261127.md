@@ -235,3 +235,21 @@ CircleCI will report an actual failing command as failed; there is no success ma
 
 
 The verification steps use CircleCI `when: always` after dependency installation so a preceding lint/typecheck/test failure does not silently prevent the remaining independent test groups from executing. The Worker suite is now unconditional; the former branch filter and its green diagnostic-only skip artifact were removed. The production build remains a separate final gate.
+
+## Exact-head D1 migration acceptance — 2026-11-27
+
+The local D1 migration smoke harness previously verified the replayed schema through migration 0269, while the new exact payer persistence and cancellation guards were introduced in migrations 0296–0299. The harness now inspects the effective local D1 schema after full migration replay and asserts:
+
+- All exact payer snapshot columns on `orders` and `commission_pending_vault`.
+- All original, remaining, adjustment-delta, and cumulative payer fields on `order_quantity_adjustments`.
+- The effective trigger family from migrations 0296–0299.
+- Order-to-pending-vault snapshot binding, including exact snapshot digest and zero Budget Surplus payer remainder.
+- Exact `gross_minor × 1,250,000` arithmetic, equal buyer/seller shares, and total conservation.
+- Sequential partial-cancellation arithmetic and decimal-string conservation.
+- Legacy currency-minor payer journal rows remain excluded for v3 TAHAWY payer snapshots while exact payer memo rows use the existing canonical commission journal.
+
+These assertions run only against the test-only local Wrangler D1 database configured with the all-zero local placeholder ID. They do not apply migrations to remote, preview, or production D1.
+
+Exact commit: `716d003318df678b6304074ae2761ae55957e540`.
+
+GitHub reports `ci/circleci: verify = success` for this exact commit. The CircleCI status is visible, but its individual job-step logs were not independently accessible in the connected view. The focused Termux payer/SQLite suite, full Bun suite, and TypeScript check remain separate exact-head verification tasks; no success is assumed until their runner results are published.
