@@ -37,6 +37,9 @@ function setup() {
       destination_line_id TEXT NOT NULL,
       currency TEXT NOT NULL
     );
+    CREATE TABLE commission_pending_destination_plan_commits (
+      id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, order_id TEXT NOT NULL
+    );
     INSERT INTO products (id,currency) VALUES ('initial-product','EGP');
   `);
   db.exec(migration);
