@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const orderMigration = readFileSync(new URL("../migrations/0296_exact_tahawy_payer_order_snapshots.sql", import.meta.url), "utf8");
 const cancellationMigration = readFileSync(new URL("../migrations/0297_exact_tahawy_partial_cancellation.sql", import.meta.url), "utf8");
+const cancellationConservationMigration = readFileSync(new URL("../migrations/0299_exact_tahawy_cancellation_conservation.sql", import.meta.url), "utf8");
 const cancellationBaseMigration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
 const orderApi = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const cancellationApi = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
