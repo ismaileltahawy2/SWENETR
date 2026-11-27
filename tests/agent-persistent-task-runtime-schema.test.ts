@@ -729,8 +729,8 @@ describe("persistent agent task runtime migration 0186", () => {
       .get(fixture.prepared.effectId)).toEqual({count:0});
 
     db.query("UPDATE agent_policy_decisions SET policy_version='policy-v1' WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)").run(fixture.prepared.effectId);
-    db.query("UPDATE agent_policy_decisions SET expires_at_epoch_seconds=? WHERE decision_id='decision:test'")
-      .run(Math.floor(Date.now()/1000)-1);
+    db.query("UPDATE agent_policy_decisions SET expires_at_epoch_seconds=? WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)")
+      .run(Math.floor(Date.now()/1000)-1,fixture.prepared.effectId);
     const expiredPolicy=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
       effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
       leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
@@ -2092,8 +2092,10 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
   test("persists unknown outcomes as blocked snapshots", async () => {
     const now=Math.floor(Date.now()/1000);
-    await startTaskForTest("task:test","unknown-outcome");
+    const unknownOutcomeExecution=await startTaskForTest("task:test","unknown-outcome");
     quarantineTask(now);
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='expired' WHERE lease_id=?")
+      .run(now,unknownOutcomeExecution.claimed.leaseId);
     const result=await persistAgentTaskReconciliationEvidence(
       makeD1Adapter(db),"task:test","hr3a:snapshot:blocked:idem",now,
     );
