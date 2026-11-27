@@ -17,12 +17,13 @@ const ALLOWED_REFS = new Set([
   "ops/termux-test-runner-bootstrap-20261122",
   "fix/termux-verification-defects-20261122",
   "fix/shared-commission-payer-split-20261124",
+  "fix/termux-issue-200-full-suite-20261127",
 ]);
 const TASKS = Object.freeze({
   "check:ui": { command: "bun", args: ["run", "check:ui"], timeout: 5 * 60_000 },
   "check:adapted": { command: "bun", args: ["run", "check:adapted"], timeout: 5 * 60_000 },
   "typecheck": { command: "bun", args: ["run", "typecheck"], timeout: 15 * 60_000 },
-  "test": { command: "bun", args: ["run", "test"], timeout: 30 * 60_000 },
+  "test": { command: "bun", args: ["run", "test", "--timeout", "30000"], timeout: 60 * 60_000 },
   "tahawy-focused": {
     command: "bun",
     args: ["test", "tests/commission-tahawy-order-snapshot.test.ts", "tests/tahawy-order-payer-snapshot-migration.test.ts", "tests/commission-tahawy.test.ts"],
@@ -165,18 +166,29 @@ async function processIssue(issue) {
     result = { exitCode: 2, output: `RUNNER REJECTED JOB: ${error.message}` };
   }
 
+  const output = result.output.replace(/```/g, "` ` `");
+  const chunkSize = 42_000;
+  const chunks = [];
+  for (let offset = 0; offset < output.length; offset += chunkSize) {
+    chunks.push(output.slice(offset, offset + chunkSize));
+  }
   const summary = [
     `SWENETR_TERMUX_RESULT: ${RUNNER_ID}`,
     `Task: ${job?.task ?? "unvalidated"}`,
     `Target: ${job?.ref ?? "unvalidated"} @ ${job?.sha ?? "unvalidated"}`,
     `Exit code: ${result.exitCode}`,
-    "",
-    "Output (tail):",
-    "```text",
-    result.output.replace(/```/g, "` ` `").slice(-55_000),
-    "```",
+    `Diagnostic output chunks: ${chunks.length}`,
+    "Full output follows in consecutively numbered comments; no tail truncation.",
   ].join("\n");
   postComment(number, summary);
+  for (let index = 0; index < chunks.length; index += 1) {
+    postComment(number, [
+      `SWENETR_TERMUX_OUTPUT: ${RUNNER_ID} part ${index + 1}/${chunks.length}`,
+      "```text",
+      chunks[index],
+      "```",
+    ].join("\n"));
+  }
   closeIssue(number);
   process.stdout.write(`Job #${number} completed with exit code ${result.exitCode}.\n`);
   return true;
