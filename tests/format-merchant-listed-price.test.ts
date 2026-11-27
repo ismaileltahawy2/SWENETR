@@ -8,8 +8,8 @@ test("formats the active EGP listed price in major units", () => {
 test("does not expose an unapproved foreign-currency minor-unit amount", () => {
   const arabic = formatMerchantListedPrice(123_456, "USD", "ar-EG");
   const english = formatMerchantListedPrice(123_456, "USD", "en-US");
-  expect(arabic).toContain("السعر غير متاح");
-  expect(english).toContain("price unavailable");
+  expect(arabic).toContain("دقة العملة غير موثقة");
+  expect(english).toContain("currency precision unavailable");
   expect(arabic).not.toContain("123");
   expect(english).not.toContain("123");
 });
