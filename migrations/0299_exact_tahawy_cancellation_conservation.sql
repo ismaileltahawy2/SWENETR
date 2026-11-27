@@ -13,11 +13,11 @@ WHEN NEW.payer_rule_version='commission-payer-v3-equal-125bp-tahawy'
         SELECT max(length(a),length(b)),0,'' FROM input
         UNION ALL
         SELECT pos-1,
-          CAST((CASE WHEN pos>length(a) THEN 0 ELSE CAST(substr(a,pos,1) AS INTEGER) END
-            + CASE WHEN pos>length(b) THEN 0 ELSE CAST(substr(b,pos,1) AS INTEGER) END
+          CAST((CASE WHEN pos<=max(length(a),length(b))-length(a) THEN 0 ELSE CAST(substr(a,pos-(max(length(a),length(b))-length(a)),1) AS INTEGER) END
+            + CASE WHEN pos<=max(length(a),length(b))-length(b) THEN 0 ELSE CAST(substr(b,pos-(max(length(a),length(b))-length(b)),1) AS INTEGER) END
             + carry)/10 AS INTEGER),
-          CAST((CASE WHEN pos>length(a) THEN 0 ELSE CAST(substr(a,pos,1) AS INTEGER) END
-            + CASE WHEN pos>length(b) THEN 0 ELSE CAST(substr(b,pos,1) AS INTEGER) END
+          CAST((CASE WHEN pos<=max(length(a),length(b))-length(a) THEN 0 ELSE CAST(substr(a,pos-(max(length(a),length(b))-length(a)),1) AS INTEGER) END
+            + CASE WHEN pos<=max(length(a),length(b))-length(b) THEN 0 ELSE CAST(substr(b,pos-(max(length(a),length(b))-length(b)),1) AS INTEGER) END
             + carry)%10 AS TEXT)||output
         FROM digits,input WHERE pos>0
       ),
@@ -34,11 +34,11 @@ WHEN NEW.payer_rule_version='commission-payer-v3-equal-125bp-tahawy'
         SELECT max(length(a),length(b)),0,'' FROM input
         UNION ALL
         SELECT pos-1,
-          CAST((CASE WHEN pos>length(a) THEN 0 ELSE CAST(substr(a,pos,1) AS INTEGER) END
-            + CASE WHEN pos>length(b) THEN 0 ELSE CAST(substr(b,pos,1) AS INTEGER) END
+          CAST((CASE WHEN pos<=max(length(a),length(b))-length(a) THEN 0 ELSE CAST(substr(a,pos-(max(length(a),length(b))-length(a)),1) AS INTEGER) END
+            + CASE WHEN pos<=max(length(a),length(b))-length(b) THEN 0 ELSE CAST(substr(b,pos-(max(length(a),length(b))-length(b)),1) AS INTEGER) END
             + carry)/10 AS INTEGER),
-          CAST((CASE WHEN pos>length(a) THEN 0 ELSE CAST(substr(a,pos,1) AS INTEGER) END
-            + CASE WHEN pos>length(b) THEN 0 ELSE CAST(substr(b,pos,1) AS INTEGER) END
+          CAST((CASE WHEN pos<=max(length(a),length(b))-length(a) THEN 0 ELSE CAST(substr(a,pos-(max(length(a),length(b))-length(a)),1) AS INTEGER) END
+            + CASE WHEN pos<=max(length(a),length(b))-length(b) THEN 0 ELSE CAST(substr(b,pos-(max(length(a),length(b))-length(b)),1) AS INTEGER) END
             + carry)%10 AS TEXT)||output
         FROM digits,input WHERE pos>0
       ),
@@ -55,11 +55,11 @@ WHEN NEW.payer_rule_version='commission-payer-v3-equal-125bp-tahawy'
         SELECT max(length(a),length(b)),0,'' FROM input
         UNION ALL
         SELECT pos-1,
-          CAST((CASE WHEN pos>length(a) THEN 0 ELSE CAST(substr(a,pos,1) AS INTEGER) END
-            + CASE WHEN pos>length(b) THEN 0 ELSE CAST(substr(b,pos,1) AS INTEGER) END
+          CAST((CASE WHEN pos<=max(length(a),length(b))-length(a) THEN 0 ELSE CAST(substr(a,pos-(max(length(a),length(b))-length(a)),1) AS INTEGER) END
+            + CASE WHEN pos<=max(length(a),length(b))-length(b) THEN 0 ELSE CAST(substr(b,pos-(max(length(a),length(b))-length(b)),1) AS INTEGER) END
             + carry)/10 AS INTEGER),
-          CAST((CASE WHEN pos>length(a) THEN 0 ELSE CAST(substr(a,pos,1) AS INTEGER) END
-            + CASE WHEN pos>length(b) THEN 0 ELSE CAST(substr(b,pos,1) AS INTEGER) END
+          CAST((CASE WHEN pos<=max(length(a),length(b))-length(a) THEN 0 ELSE CAST(substr(a,pos-(max(length(a),length(b))-length(a)),1) AS INTEGER) END
+            + CASE WHEN pos<=max(length(a),length(b))-length(b) THEN 0 ELSE CAST(substr(b,pos-(max(length(a),length(b))-length(b)),1) AS INTEGER) END
             + carry)%10 AS TEXT)||output
         FROM digits,input WHERE pos>0
       ),
