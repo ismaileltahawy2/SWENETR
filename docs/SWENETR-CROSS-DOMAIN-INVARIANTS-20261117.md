@@ -121,9 +121,9 @@ Same-state updates may occur for unrelated fields, but a terminal order status c
 
 **Open:** trace all Association writers, remainder handling, reversal and merchant-facing visibility to one persisted acceptance matrix.
 
-### 4.4 Referral model — policy conflict gate
+### 4.4 Referral model — historical policy-conflict record (resolved 2026-11-27)
 
-The latest owner-direction addendum (SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) supersedes older draft wording for new-policy design while preserving all historical versioned rows.
+This subsection records the policy conflict as it appeared in the 2026-11-17 snapshot. It is resolved for new policy by SWENETR-CANONICAL-POLICY-BASELINE-20261127.md. The 2026-11-17 addendum is archived and is not current authority.
 
 - New registration-tree weighting direction is toward larger shares for descendants nearer the executor; the explicitly recorded three-position ratio is **1:2:4**. The four-ancestor example A/B/C/D does not have an unambiguously recorded numeric fourth weight, so do not assume 1:2:4:8. **Current implementation mismatch:** new order creation persists V2 (4:2:1); V1's 1:2:4 geometric implementation is not yet confirmed for the four-ancestor example. Preserve historical versions and add a distinct explicit rule version only after the complete four-ancestor schedule is confirmed.
 - Horizontal transaction referral is merchant-only. Eligible prior merchants split equally; the final executing merchant and customers are excluded.
