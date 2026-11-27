@@ -1530,3 +1530,8 @@ For all new ordinary-sale orders: commission is 2.50% of gross, split 1.25% buye
 Customer and merchant both have partial-cancellation rights under distinct permissions. Cancellation is append-only and cannot rewrite original order or commission snapshots; remaining quantity, stock, commission effect and audit evidence must update atomically/idempotently. This supersedes dated master-plan text that limited cancellation to merchants or described customer order views as read-only. Refund/payment execution remains separate and is not implied.
 
 The approved vision remains broad, but execution must follow the dependency queue in [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md). Product vision does not imply implementation, public release or financial activation.
+
+
+## 2026-11-27 implementation status correction — exact payer precision
+
+The exact TAHAWY payer policy is no longer merely a proposed helper: PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` contains the v3 exact payer snapshot across order placement/replay, migrations 0296/0297, pending vault, fulfillment, append-only partial cancellation, canonical commission journal and customer/merchant read models. This remains source-integrated only until the exact-SHA Termux suite (Issue #203) and populated SQLite/D1 migration verification pass. Reversal/refund and post-fulfillment correction remain separate open implementation contracts. The documentation branch PR #201 is based on PR #169 and does not itself contain PR #202 source changes.
