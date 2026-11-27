@@ -39,19 +39,19 @@ jobs:
           command: |
             mkdir -p test-results
             bun run test
-        when: always
+          when: always
       - run:
           name: Local Wrangler D1 full migration smoke test
           command: bun run test:d1:local
-        when: always
+          when: always
       - run:
           name: Disposable Wrangler D1 interrupted-migration rollback rehearsal
           command: bun run test:d1:interrupted
-        when: always
+          when: always
       - run:
           name: Disposable Wrangler D1 backup and restore rehearsal
           command: bun run test:d1:backup-restore
-        when: always
+          when: always
       - run:
           name: Cloudflare Worker build, HTTP RPC security, and Workerd runtime tests
           command: |
@@ -60,7 +60,7 @@ jobs:
             bun run check:server-transport
             bun run test:http-rpc-security
             bun run test:currency-precision-runtime
-        when: always
+          when: always
       - store_artifacts:
           path: test-results/currency-precision-runtime.json
           destination: currency-precision-runtime.json
