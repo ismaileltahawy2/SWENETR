@@ -128,3 +128,17 @@ describe("customer-owned order history boundary", () => {
     expect(partialCancellation).toContain("'partial_event_guard'");
     expect(partialCancellation).toContain("prior.requested_quantity!==data.quantity");
   });
+
+
+test("customer order read models expose exact TAHAWY payer amounts and hide rounded v5 payer projections", () => {
+  const source = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+  const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
+  expect(source).toContain("remaining_buyer_commission_tahawy");
+  expect(source).toContain("remaining_seller_commission_tahawy");
+  expect(source).toContain("remaining_buyer_payable_total_tahawy");
+  expect(source).toContain("CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor");
+  expect(source).toContain("BigInt(row.remaining_total_commission_tahawy ?? \"-1\")");
+  expect(account).toContain("formatTahawyCurrencyAmount");
+  expect(account).toContain("commission_payer_tahawy_rule_version");
+  expect(account).toContain("عمولة المشتري الدقيقة 1.25%");
+});
