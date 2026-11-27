@@ -1,3 +1,5 @@
+> **ACTIVE PAYER IMPLEMENTATION CONTRACT (2026-11-27).** This document governs the exact TAHAWY arithmetic and immutable buyer/seller payer snapshot implementation. The complete current business-policy context, including destination allocation and independent V4 referral mechanisms, is defined by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not use superseded payer v2 or historical buyer-pays-full-fee specifications for new orders.
+
 # Equal commission payer split in TAHAWY — 2026-11-27
 
 ## Approved rule
