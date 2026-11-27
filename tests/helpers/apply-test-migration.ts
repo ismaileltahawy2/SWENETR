@@ -79,10 +79,10 @@ export function seedApprovedEgpCurrencyFixture(db: Database): void {
       BEGIN
         INSERT INTO products (
           id,owner_id,title,description,category,price_minor,currency,stock,status,
-          created_at,deleted_at,currency_minor_unit_precision,currency_definition_version_id
+          created_at,canonical_product_id,deleted_at,currency_minor_unit_precision,currency_definition_version_id
         ) VALUES (
           NEW.id,NEW.owner_id,NEW.title,NEW.description,NEW.category,NEW.price_minor,
-          NEW.currency,NEW.stock,NEW.status,NEW.created_at,NEW.deleted_at,2,
+          NEW.currency,NEW.stock,NEW.status,NEW.created_at,NEW.canonical_product_id,NEW.deleted_at,2,
           'test-owner-approved-egp-818-2dp-v1'
         );
         SELECT RAISE(IGNORE);
