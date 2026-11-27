@@ -149,6 +149,9 @@ export async function authorizeNoApprovalAgentEffect(
 
   if (!row) return { status: "not_found" };
   if (row.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
+  // A persisted policy-decision version drift is an integrity conflict, not a
+  // generic lack of authority. Keep this distinction visible to the caller.
+  if (row.policy_decision_version !== row.policy_version) return { status: "conflict" };
   const liveAuthority = row.approval_class === "none" && row.approval_id === null &&
     row.approval_count === 0 && row.lease_released_at === null &&
     row.lease_expires_at > now && row.lease_expires_at >= row.expires_at_epoch_seconds &&
