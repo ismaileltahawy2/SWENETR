@@ -120,7 +120,9 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
   const orderSource = readFileSync("src/lib/api/order.functions.ts", "utf8");
   const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
   const vaultWriterSource = readFileSync("src/lib/commerce/commission-pending-vault-writer.ts", "utf8");
+  const cancellationSource = readFileSync("src/lib/api/order-partial-cancellation.functions.ts", "utf8");
   const migrationSource = readFileSync("migrations/0296_exact_tahawy_payer_order_snapshots.sql", "utf8");
+  const cancellationMigrationSource = readFileSync("migrations/0297_exact_tahawy_partial_cancellation.sql", "utf8");
 
   test("new idempotent order creation persists the exact immutable TAHAWY snapshot", () => {
     expect(orderSource).toContain("snapshotCommissionPayerTahawyOrderLine");
@@ -158,3 +160,19 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
     expect(fulfillmentSource).toContain("adjustmentEvidenceValid && payerSnapshotValid && tahawySnapshotValid");
   });
 });
+
+
+
+  test("partial cancellation appends exact payer deltas and fulfillment reconstructs the effective remaining snapshot", () => {
+    expect(cancellationSource).toContain("reviseCommissionPayerTahawyOrderLine");
+    expect(cancellationSource).toContain("adjustmentCancelledPayerCommissionTotalTahawy");
+    expect(cancellationSource).toContain("previousRemainingPayerCommissionTotalTahawy");
+    expect(cancellationSource).toContain("cancelledPayerCommissionTotalTahawy");
+    expect(cancellationMigrationSource).toContain("trg_order_quantity_adjustment_exact_tahawy_payer_guard");
+    expect(cancellationMigrationSource).toContain("previous.remaining_payer_commission_total_tahawy IS NEW.previous_remaining_payer_commission_total_tahawy");
+    expect(fulfillmentSource).toContain("effectivePayerTahawySnapshot = originalPayerTahawySnapshot");
+    expect(fulfillmentSource).toContain("effectiveCommissionPayerTahawySnapshotJson");
+    expect(fulfillmentSource).toContain("effectivePayerSnapshotJson");
+    expect(vaultWriterSource).toContain("effective_payer_snapshot_json");
+    expect(migrationSource).toContain("effective_payer_commission_total_tahawy");
+  });
