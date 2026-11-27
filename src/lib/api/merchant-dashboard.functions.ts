@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; currency_definition_is_current?: number; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
-type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; cancelled_quantity: number; remaining_quantity: number; remaining_total_minor: number; remaining_total_commission_minor: number | null; remaining_seller_commission_minor: number | null; remaining_seller_net_minor: number | null; unit_price_minor: number; total_minor: string; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; commission_policy_version?: string | null; buyer_commission_minor?: number | null; seller_commission_minor?: number | null; buyer_payable_total_minor?: number | null; seller_net_minor?: number | null; commission_payer_tahawy_rule_version?: string | null; remaining_total_commission_tahawy?: string | null; remaining_buyer_commission_tahawy?: string | null; remaining_seller_commission_tahawy?: string | null; remaining_seller_net_tahawy?: string | null; referral_distribution_policy_version?: string; created_at: string };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; cancelled_quantity: number; remaining_quantity: number; remaining_total_minor: number; remaining_total_commission_minor: number | null; remaining_seller_commission_minor: number | null; remaining_seller_net_minor: number | null; unit_price_minor: number; total_minor: string; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; commission_policy_version?: string | null; buyer_commission_minor?: number | null; seller_commission_minor?: number | null; buyer_payable_total_minor?: number | null; seller_net_minor?: number | null; commission_payer_tahawy_rule_version: string | null; remaining_total_commission_tahawy: string | null; remaining_buyer_commission_tahawy: string | null; remaining_seller_commission_tahawy: string | null; remaining_seller_net_tahawy?: string | null; referral_distribution_policy_version?: string; created_at: string };
 type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
@@ -48,9 +48,9 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   const projectedOrders = (orders.results ?? []).map(({ total_minor_text, ...order }) => {
     const row = { ...order, total_minor: total_minor_text };
     if (row.commission_payer_tahawy_rule_version !== "commission-payer-v3-equal-125bp-tahawy"
-      || row.remaining_total_commission_tahawy === null
-      || row.remaining_buyer_commission_tahawy === null
-      || row.remaining_seller_commission_tahawy === null
+      || row.remaining_total_commission_tahawy == null
+      || row.remaining_buyer_commission_tahawy == null
+      || row.remaining_seller_commission_tahawy == null
       || !Number.isSafeInteger(row.remaining_total_minor)
       || row.remaining_total_minor < 0) {
       return { ...row, remaining_seller_net_tahawy: null };
