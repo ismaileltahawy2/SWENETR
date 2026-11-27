@@ -2,7 +2,7 @@
 
 **Current index date:** 2026-11-27  
 **Policy documentation branch:** `docs/canonical-policy-archive-20261127`; policy baseline is based on source snapshot `d2c9534158b256efd161d23aa84d41c05bc02a0c`.  
-**Latest checked source HEAD:** `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169. CircleCI `ci/circleci: verify` is successful on this exact SHA. GitHub Actions attempts failed before runner assignment (`runner_id=0`, no steps/logs); this is not evidence of a source-test assertion failure. PR #169 remains Draft/open/unmerged. Termux Issue #200 was claimed by the authorized runner, but no final result had been recorded at the last check. No hosted/production D1 application or production acceptance is claimed.  
+**Latest checked source HEAD:** `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169. CircleCI `ci/circleci: verify` is successful on this exact SHA. GitHub Actions attempts failed before runner assignment (`runner_id=0`, no steps/logs); this is not evidence of a source-test assertion failure. Termux Issue #200 completed on this exact SHA with exit code 1: 1,667 passed, 360 failed across 2,027 tests / 230 files. Visible failures include TAHAWY aggregation fixtures rejected by the approved-currency registry guard and additional agent-task/reconciliation, Association/Budget Surplus, commission-snapshot and fulfillment-guard failures; root-cause triage remains open. PR #169 remains Draft/open/unmerged. Documentation PR #201 is Draft/open; CircleCI verify is successful on its current documentation head, and no Termux result is claimed for that docs-only branch. No hosted/production D1 application or production acceptance is claimed.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
