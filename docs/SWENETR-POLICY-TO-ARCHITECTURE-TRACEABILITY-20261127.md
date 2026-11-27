@@ -138,7 +138,7 @@ The following are source-level routing notes, not a claim of full implementation
 
 ## 16. Exact source-branch verification refresh — 2026-11-27
 
-The source references in Sections 13–14 above identify the original PR #169 policy baseline and must not be mistaken for the latest corrective source head. The following exact-head evidence supersedes earlier source-head/status references for the named branches only:
+The source references in Section 7 and the dependency queue in Section 8 above identify the original PR #169 policy baseline and must not be mistaken for the latest corrective source head. The following exact-head evidence supersedes earlier source-head/status references for the named branches only:
 
 - **PR #202 — full-suite corrective source:** branch `fix/termux-issue-200-full-suite-20261127`, exact head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. GitHub reports `ci/circleci: verify = success` on this exact SHA: https://app.circleci.com/workflow/50739665-b0ef-481b-a5a5-b535266f3815/job/3cc86cdb-94c4-46ab-a563-9727c0afb82d. This is hosted CI evidence only; it is not a Termux Issue #203 device-run result and does not establish production D1 acceptance.
 - **PR #204 — storefront exact payer display:** branch `fix/tahawy-payer-ui-exact-display-20261127`, exact head `e14beeb98911c1ad6f4c9db848be0711d0024eb4`. GitHub reports `ci/circleci: verify = success` on this exact SHA: https://app.circleci.com/workflow/a7e61dce-1036-4b36-90af-1c22e581ed1e/job/d77cf13d-7c44-4830-bd06-db0557309813. This does not prove browser/Worker/D1 production acceptance.
