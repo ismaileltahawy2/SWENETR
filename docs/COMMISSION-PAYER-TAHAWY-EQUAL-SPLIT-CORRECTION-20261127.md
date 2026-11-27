@@ -122,3 +122,20 @@ The payer snapshot now reaches the existing canonical commission journal and bot
 - Reversal/refund and post-fulfillment correction pathways still need an explicit v3 TAHAWY journal reversal contract before any such workflow is enabled. No cash collection, payout, reserve release or settlement is implemented by these payer memo entries.
 - Exact-head focused tests, TypeScript typecheck, full Bun suite and populated SQLite/D1 migration acceptance remain pending. Migration 0296/0297 have not been applied to any live database.
 - The PR remains Draft/open/unmerged. No merge, deployment or public activation occurred.
+
+## Implementation update 4 — read-model validation and expanded verification
+
+- Customer and merchant read-model projections now validate canonical unsigned decimal TAHAWY strings before calling BigInt. They fail closed instead of allowing malformed persisted text to throw through the request handler.
+- Both projections independently check equal buyer/seller shares, total commission conservation, and that the seller share does not exceed the remaining gross before deriving payer payable/net values.
+- Added `tests/commission-payer-tahawy-integration.test.ts` to cover migration 0296/0297 contracts, immutable order snapshots, pending-vault mirroring, canonical journal capture, cancellation integration, order placement and vault writer contracts.
+- Expanded `.github/workflows/commission-payer-tahawy-focused.yml` to include payer helper, integration contract, exact TAHAWY formatter, customer history, and merchant dashboard tests, and to trigger on the affected production source and migration paths.
+- Latest branch head: `6581032643f7d68a2c984a432c40c3aee912a9c3`.
+- GitHub push runs 45927283296 and 45927283281 failed within seconds; GitHub returned no job step summaries and the job-log download returned BlobNotFound. The cause is unknown. Do not treat this as a test assertion failure or as evidence that the code passed.
+- Termux tasks #178, #179, and #180 are pinned to the latest exact head for isolated payer tests, typecheck, and the full Bun suite respectively. They remain pending runner execution.
+
+### Outstanding integrity and release gates
+
+- The app-level partial-cancellation service calculates and checks exact TAHAWY conservation before writing, while migration 0297 independently checks field completeness, canonical decimal representation, snapshot linkage, and equal buyer/seller amounts. Further database-level arithmetic conservation checks remain a hardening item; do not treat application checks as a replacement for database acceptance.
+- Reversal/refund and post-fulfillment correction pathways still need an explicit v3 TAHAWY journal reversal contract.
+- No populated SQLite/D1 migration acceptance has been recorded. Migrations 0296/0297 remain unapplied to any live database.
+- PR #169 remains Draft/open/unmerged. No collection, payout, settlement, reserve release, or deployment is authorized or performed.
