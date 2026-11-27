@@ -46,3 +46,72 @@ describe("equal commission payer split in TAHAWY", () => {
     expect(() => splitCommissionPayersTahawy(1 as never)).toThrow(RangeError);
   });
 });
+
+
+describe("immutable TAHAWY payer order-line snapshots", () => {
+  const base = {
+    lineId: "line-odd-commission",
+    merchantId: "merchant-1",
+    unitPriceMinor: 500,
+    quantity: 2,
+    currency: "EGP",
+    currencyMinorUnitPrecision: 2,
+    currencyDefinitionVersionId: "EGP-818-v1",
+  };
+
+  test("snapshots exact equal payer amounts when the rounded cash commission is odd", async () => {
+    const { snapshotCommissionPayerTahawyOrderLine } =
+      await import("../src/lib/commerce/commission-payer-tahawy");
+    const snapshot = snapshotCommissionPayerTahawyOrderLine(base);
+    expect(snapshot.grossMinor).toBe(1_000);
+    expect(snapshot.commissionTahawy).toBe("2500000000");
+    expect(snapshot.buyerCommissionTahawy).toBe("1250000000");
+    expect(snapshot.sellerCommissionTahawy).toBe("1250000000");
+    expect(snapshot.budgetSurplusRemainderTahawy).toBe("0");
+    expect(snapshot.currency).toBe("EGP");
+    expect(snapshot.currencyMinorUnitPrecision).toBe(2);
+    expect(snapshot.currencyDefinitionVersionId).toBe("EGP-818-v1");
+  });
+
+  test("partial cancellation conserves the original TAHAWY payer snapshot", async () => {
+    const {
+      snapshotCommissionPayerTahawyOrderLine,
+      reviseCommissionPayerTahawyOrderLine,
+    } = await import("../src/lib/commerce/commission-payer-tahawy");
+    const original = snapshotCommissionPayerTahawyOrderLine(base);
+    const revised = reviseCommissionPayerTahawyOrderLine({
+      original,
+      remainingQuantity: 1,
+    });
+    expect(revised.cancelledQuantity).toBe(1);
+    expect(revised.remaining.grossMinor + revised.cancelledGrossMinor).toBe(original.grossMinor);
+    expect(
+      BigInt(revised.remaining.commissionTahawy) + BigInt(revised.cancelledCommissionTahawy),
+    ).toBe(BigInt(original.commissionTahawy));
+    expect(
+      BigInt(revised.remaining.buyerCommissionTahawy)
+        + BigInt(revised.cancelledBuyerCommissionTahawy),
+    ).toBe(BigInt(original.buyerCommissionTahawy));
+    expect(
+      BigInt(revised.remaining.sellerCommissionTahawy)
+        + BigInt(revised.cancelledSellerCommissionTahawy),
+    ).toBe(BigInt(original.sellerCommissionTahawy));
+    expect(revised.cancelledBuyerCommissionTahawy).toBe(revised.cancelledSellerCommissionTahawy);
+  });
+
+  test("rejects altered immutable snapshots and invalid quantity revisions", async () => {
+    const {
+      snapshotCommissionPayerTahawyOrderLine,
+      reviseCommissionPayerTahawyOrderLine,
+    } = await import("../src/lib/commerce/commission-payer-tahawy");
+    const original = snapshotCommissionPayerTahawyOrderLine(base);
+    expect(() => reviseCommissionPayerTahawyOrderLine({
+      original: { ...original, buyerCommissionTahawy: "1" },
+      remainingQuantity: 1,
+    })).toThrow(TypeError);
+    expect(() => reviseCommissionPayerTahawyOrderLine({
+      original,
+      remainingQuantity: 2,
+    })).toThrow(RangeError);
+  });
+});
