@@ -19,6 +19,18 @@ The current policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](
 | Earlier V2/V3 referral transfer helpers, policy labels and tests | Historical compatibility behavior | Read-only replay for records carrying those exact versions; never select for new allocations |
 | Earlier 4:2:1 weighting constants and snapshots | Historical weighting version | Read-only replay for rows carrying that version; never select for new orders |
 
+| `ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md` | Historical architecture inventory with superseded 20%-total-referral and 4:2:1 conflict gates | Source/architecture chronology only |
+| `SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md` | Dated domain inventory with superseded commission/referral conflict gates | Domain ownership/source map only |
+| `SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md` | Dated invariant register; referral conflict section is historical | Technical invariant inventory only; current policy comes from canonical baseline |
+| `SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md` | Dated journey model with older payer/V3 transfer statements | Journey implementation evidence only; new journeys follow canonical policy |
+| `AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md` | Dated agent architecture with stale commission/referral summary | Agent authority/security design only; agents consume current policy |
+| `CURRENCY-PRECISION-REGISTRY-PLAN.md` | Historical design contains old 1% and unresolved-rate audit notes | Currency-registry technical history only |
+| `COMMISSION-ENGINE-UNIFICATION-DESIGN-20261126.md` and `COMMISSION-ENGINE-UNIFICATION-PLAN-20261126.md` | Technical implementation plans subordinate to the canonical policy | Implementation sequencing only; no policy authority |
+| `P1-REFERRAL-V3-PERSISTENCE-AND-SETTLEMENT-SCHEMA.md` and `P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md` | V3 schema/migration history | Historical V3 replay/compatibility only |
+| `P1-HORIZONTAL-REFERRAL-CURRENT-INTEGRATION-AUDIT.md` | Dated integration audit | Source gap evidence only |
+| `REFERRAL-SETTLEMENT-EVIDENCE-INTEGRITY-GAP-20261118.md` | Dated V2 evidence audit | Evidence/replay history only |
+| `TAHAWY-SOURCE-TO-UI-INVENTORY.md` | Dated TAHAWY inventory with V3 settlement references | Source-to-UI history only; current TAHAWY rules are canonical |
+
 ## Required handling
 
 1. Do not delete historical migrations, immutable financial rows, order snapshots, allocation snapshots, evidence, or ledger entries to make the repository appear current.
