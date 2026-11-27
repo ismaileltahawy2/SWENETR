@@ -1125,6 +1125,7 @@ function HomePage() {
                 </label>
               </div>
               {buyerFeePreview ? (
+                <>
                 <div className="sw-commission-breakdown" aria-live="polite">
                   <div>
                     <span>{t("إجمالي سعر التاجر", "Merchant subtotal")}</span>
@@ -1142,10 +1143,10 @@ function HomePage() {
                     <span>{t("إجمالي ما سيدفعه المشتري", "Buyer payable total")}</span>
                     <strong>{formatTahawyAmount(buyerFeePreview.buyerPayableTotalTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
-                </div>
                 {!commissionPreviewEnabled ? (
                   <p className="sw-form-foot">{t("بوابة العمولة مغلقة حاليًا؛ لا يتم تحصيل العمولة أو ترحيلها الآن، لكن تُحفظ لقطتا المشتري والبائع الدقيقتان مع الطلب.", "The commission gate is closed; no commission is collected or posted, but exact buyer and seller snapshots are still stored with the order.")}</p>
                 ) : null}
+                </>
               ) : (
                 <p className="sw-form-foot">{selectedProduct.currency !== "EGP"
                   ? t("تعذر إثبات دقة العملة المعتمدة لحساب العمولة.", "The approved currency precision could not be verified for commission calculation.")
