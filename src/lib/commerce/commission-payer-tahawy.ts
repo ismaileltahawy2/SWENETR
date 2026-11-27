@@ -61,3 +61,168 @@ export function splitCommissionPayersTahawy(
     ruleVersion: COMMISSION_PAYER_TAHAWY_RULE_VERSION,
   });
 }
+
+
+export type CommissionPayerTahawyOrderLineSnapshot = {
+  schemaVersion: 1;
+  payerRuleVersion: typeof COMMISSION_PAYER_TAHAWY_RULE_VERSION;
+  lineId: string;
+  merchantId: string;
+  unitPriceMinor: number;
+  quantity: number;
+  grossMinor: number;
+  currency: string;
+  currencyMinorUnitPrecision: number;
+  currencyDefinitionVersionId: string;
+  commissionTahawy: string;
+  buyerCommissionTahawy: string;
+  sellerCommissionTahawy: string;
+  budgetSurplusRemainderTahawy: string;
+};
+
+export type CommissionPayerTahawyQuantityRevision = {
+  original: CommissionPayerTahawyOrderLineSnapshot;
+  remaining: CommissionPayerTahawyOrderLineSnapshot;
+  cancelledQuantity: number;
+  cancelledGrossMinor: number;
+  cancelledCommissionTahawy: string;
+  cancelledBuyerCommissionTahawy: string;
+  cancelledSellerCommissionTahawy: string;
+};
+
+/**
+ * Build an immutable, serializable TAHAWY payer snapshot for one order line.
+ * The existing integer-minor snapshot remains untouched; callers must persist
+ * this versioned object in dedicated columns before using it as an order gate.
+ */
+export function snapshotCommissionPayerTahawyOrderLine(input: {
+  lineId: string;
+  merchantId: string;
+  unitPriceMinor: number;
+  quantity: number;
+  currency: string;
+  currencyMinorUnitPrecision: number;
+  currencyDefinitionVersionId: string;
+}): CommissionPayerTahawyOrderLineSnapshot {
+  if (typeof input.lineId !== "string" || input.lineId.length === 0
+    || input.lineId.trim() !== input.lineId
+    || typeof input.merchantId !== "string" || input.merchantId.length === 0
+    || input.merchantId.trim() !== input.merchantId) {
+    throw new TypeError("line and merchant identities must be non-empty canonical strings");
+  }
+  if (!Number.isSafeInteger(input.unitPriceMinor) || input.unitPriceMinor <= 0
+    || !Number.isSafeInteger(input.quantity) || input.quantity < 1 || input.quantity > 100) {
+    throw new RangeError("unit price and quantity are outside the supported order-line range");
+  }
+  if (!/^[A-Z]{3}$/.test(input.currency)
+    || !Number.isSafeInteger(input.currencyMinorUnitPrecision)
+    || input.currencyMinorUnitPrecision < 0 || input.currencyMinorUnitPrecision > 6
+    || typeof input.currencyDefinitionVersionId !== "string"
+    || input.currencyDefinitionVersionId.length === 0
+    || input.currencyDefinitionVersionId.trim() !== input.currencyDefinitionVersionId) {
+    throw new TypeError("currency definition snapshot is incomplete or non-canonical");
+  }
+
+  const gross = BigInt(input.unitPriceMinor) * BigInt(input.quantity);
+  if (gross > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("gross sale exceeds the safe integer range");
+  }
+  const split = splitCommissionPayersTahawy(gross);
+  return Object.freeze({
+    schemaVersion: 1,
+    payerRuleVersion: COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+    lineId: input.lineId,
+    merchantId: input.merchantId,
+    unitPriceMinor: input.unitPriceMinor,
+    quantity: input.quantity,
+    grossMinor: Number(gross),
+    currency: input.currency,
+    currencyMinorUnitPrecision: input.currencyMinorUnitPrecision,
+    currencyDefinitionVersionId: input.currencyDefinitionVersionId,
+    commissionTahawy: split.commissionTahawy.toString(),
+    buyerCommissionTahawy: split.buyerCommissionTahawy.toString(),
+    sellerCommissionTahawy: split.sellerCommissionTahawy.toString(),
+    budgetSurplusRemainderTahawy: split.budgetSurplusRemainderTahawy.toString(),
+  });
+}
+
+/**
+ * Derive a remaining line and cancellation deltas without rewriting the
+ * original immutable snapshot. The TAHAWY amounts are recomputed from the
+ * original unit price and quantities, then reconciled by exact subtraction.
+ */
+export function reviseCommissionPayerTahawyOrderLine(input: {
+  original: CommissionPayerTahawyOrderLineSnapshot;
+  remainingQuantity: number;
+}): CommissionPayerTahawyQuantityRevision {
+  const original = input.original;
+  if (original.schemaVersion !== 1
+    || original.payerRuleVersion !== COMMISSION_PAYER_TAHAWY_RULE_VERSION
+    || !canonicalUnsigned(original.commissionTahawy)
+    || !canonicalUnsigned(original.buyerCommissionTahawy)
+    || !canonicalUnsigned(original.sellerCommissionTahawy)
+    || !canonicalUnsigned(original.budgetSurplusRemainderTahawy)) {
+    throw new TypeError("original TAHAWY payer snapshot is malformed or unsupported");
+  }
+  if (!Number.isSafeInteger(input.remainingQuantity)
+    || input.remainingQuantity < 1 || input.remainingQuantity >= original.quantity) {
+    throw new RangeError("remaining quantity must be positive and lower than the original quantity");
+  }
+
+  const expectedOriginal = snapshotCommissionPayerTahawyOrderLine({
+    lineId: original.lineId,
+    merchantId: original.merchantId,
+    unitPriceMinor: original.unitPriceMinor,
+    quantity: original.quantity,
+    currency: original.currency,
+    currencyMinorUnitPrecision: original.currencyMinorUnitPrecision,
+    currencyDefinitionVersionId: original.currencyDefinitionVersionId,
+  });
+  if (JSON.stringify(expectedOriginal) !== JSON.stringify(original)) {
+    throw new TypeError("original TAHAWY payer snapshot failed deterministic reconstruction");
+  }
+
+  const remaining = snapshotCommissionPayerTahawyOrderLine({
+    lineId: original.lineId,
+    merchantId: original.merchantId,
+    unitPriceMinor: original.unitPriceMinor,
+    quantity: input.remainingQuantity,
+    currency: original.currency,
+    currencyMinorUnitPrecision: original.currencyMinorUnitPrecision,
+    currencyDefinitionVersionId: original.currencyDefinitionVersionId,
+  });
+  const originalCommission = BigInt(original.commissionTahawy);
+  const remainingCommission = BigInt(remaining.commissionTahawy);
+  const originalBuyer = BigInt(original.buyerCommissionTahawy);
+  const remainingBuyer = BigInt(remaining.buyerCommissionTahawy);
+  const originalSeller = BigInt(original.sellerCommissionTahawy);
+  const remainingSeller = BigInt(remaining.sellerCommissionTahawy);
+  const cancelledCommission = originalCommission - remainingCommission;
+  const cancelledBuyer = originalBuyer - remainingBuyer;
+  const cancelledSeller = originalSeller - remainingSeller;
+  const cancelledGross = original.grossMinor - remaining.grossMinor;
+
+  if (cancelledCommission < 0n || cancelledBuyer < 0n || cancelledSeller < 0n
+    || cancelledBuyer !== cancelledSeller
+    || cancelledBuyer + cancelledSeller !== cancelledCommission
+    || remainingCommission + cancelledCommission !== originalCommission
+    || remainingBuyer + cancelledBuyer !== originalBuyer
+    || remainingSeller + cancelledSeller !== originalSeller
+    || remaining.grossMinor + cancelledGross !== original.grossMinor) {
+    throw new Error("TAHAWY partial-cancellation conservation invariant failed");
+  }
+
+  return Object.freeze({
+    original,
+    remaining,
+    cancelledQuantity: original.quantity - input.remainingQuantity,
+    cancelledGrossMinor: cancelledGross,
+    cancelledCommissionTahawy: cancelledCommission.toString(),
+    cancelledBuyerCommissionTahawy: cancelledBuyer.toString(),
+    cancelledSellerCommissionTahawy: cancelledSeller.toString(),
+  });
+}
+
+function canonicalUnsigned(value: unknown): value is string {
+  return typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value);
+}
