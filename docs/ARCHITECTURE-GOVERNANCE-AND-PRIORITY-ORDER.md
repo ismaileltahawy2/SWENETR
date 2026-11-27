@@ -744,3 +744,25 @@ The automatic pre-fulfillment path has now been started on this branch:
 - Added focused source-contract tests and extended the commission snapshot arithmetic tests. **Tests have not been run.**
 
 **Current status:** implementation is IN PROGRESS, not complete; migration 0295 is authored but NOT APPLIED; tests are authored but NOT RUN; no local runtime, D1 acceptance, or CI result is claimed. Remaining work is a full source-level review of every fulfillment/vault guard and migration dependency, test fixture/SQLite contract completion, and UI/API reconciliation. Keep the test pause in force. Do not apply the migration, run tests/CI, merge, deploy, or perform financial operations without separate authorization.
+
+
+
+
+## Canonical-policy architecture synchronization — 2026-11-27
+
+The policy baseline and its architecture traceability document are the active authorities for all P0/P1 design and implementation. Any older queue text that describes buyer-pays-full, 4:2:1, customer horizontal referral, unresolved 20% referral arithmetic, or V2/V3 cross-mechanism transfer is superseded for new writes and retained only as historical evidence.
+
+### Dependency-ordered synchronization work
+
+1. **P0 — Version authority and snapshot parity:** ensure order placement, destination snapshots, commission calculation, fulfillment and all new-write guards resolve the same approved policy versions; historical replay must select its original version explicitly.
+2. **P0 — Financial conservation:** independently prove buyer/seller payer shares and 50/10/20/20 destinations, then prove exact end-to-end source-to-destination conservation using TAHAWY precision.
+3. **P0 — Referral evidence and isolation:** prove merchant-only horizontal routes, customer-side vertical ancestry, 1:2:4:8 weighting, principal/executor exclusion, eligibility limits, verified absence vs held evidence, and no cross-pool transfer.
+4. **P0 — Journal completeness:** prove project, Association, horizontal, vertical and Budget Surplus pending/funded/settled/reversed lifecycle with idempotency, concurrency and append-only corrections.
+5. **P0 — Currency and immutable snapshots:** require approved currency registry ID/version and precision across product/order/commission/pending plan/journal; FX remains presentation-only.
+6. **P0 — Partial cancellation:** implement/verify distinct customer and merchant cancellation permissions; append-only partial deltas; atomic inventory/remaining-quantity/commission/audit effects; duplicate and concurrent request safety. Preserve original snapshots; do not infer a refund or payment operation.
+7. **P1 — Role journey parity:** align customer, merchant, Association, owner and reviewer screens/read models with the traceability document; remove stale copy and controls that imply superseded rules.
+8. **P1 — Agent authority parity:** restrict agents to read-only evidence queries or typed, authorized domain commands; no competing policy arithmetic or direct financial writes.
+9. **P1 — Document closure:** reconcile the bounded-context matrix, invariants, financial architecture, role journeys, master plan, changelog and execution register; archive obsolete policy statements without deleting historical evidence.
+10. **P2 — Release acceptance:** complete legal/accounting/security/accessibility, full E2E, Worker/D1 and explicit owner release gates. No public deployment or financial activation is implied.
+
+**Acceptance rule:** do not mark a policy synchronized merely because a banner or index link exists. Each policy clause must map to an owner context, command/query, snapshot/evidence contract, test and affected role journey; record exact tested/untested status.
