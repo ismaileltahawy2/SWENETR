@@ -508,8 +508,8 @@ test("migration 0281 records equal-split minor-unit remainders as separate Budge
       { recipient_id: "route-b", amount_minor: 66 },
       { recipient_id: "route-c", amount_minor: 66 },
     ]);
-    expect(db.query("SELECT COUNT(*) AS count,SUM(amount_minor) AS amount FROM budget_surplus_entries").get())
-      .toEqual({ count: 0, amount: null });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
