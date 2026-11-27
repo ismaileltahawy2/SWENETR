@@ -1,3 +1,5 @@
+> **DATED COMMISSION ENGINE INVENTORY — POLICY AUTHORITY MOVED (2026-11-27).** This is a source/consumer inventory, not a policy authority. Any old destination, payer or referral semantics in the inventory are subordinate to [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Historical calculators remain compatibility-only unless explicitly selected by a persisted historical version.
+
 # Commission Engine — Full Prior-Work Inventory
 **Date:** 2026-11-26  
 **Initial inventory reference:** PR #169 branch at commit 43cdfa666b48dd138e024ef73c2dc408810bbd5b. See the current-head addendum below.  
