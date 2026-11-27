@@ -31,6 +31,55 @@ type PersistedCommissionPayerTahawySnapshot = {
   commission_payer_tahawy_snapshot_sha256: string | null;
 };
 
+type OrderPayerResponseSource = {
+  total_minor: number;
+  buyer_commission_minor: number | null;
+  seller_commission_minor: number | null;
+  buyer_payable_total_minor: number | null;
+  commission_payer_tahawy_rule_version: string | null;
+  commission_total_tahawy: string | null;
+  buyer_commission_tahawy: string | null;
+  seller_commission_tahawy: string | null;
+};
+
+function orderPayerResponseFields(row: OrderPayerResponseSource) {
+  if (row.commission_payer_tahawy_rule_version === COMMISSION_PAYER_TAHAWY_RULE_VERSION
+    && row.commission_total_tahawy !== null
+    && row.buyer_commission_tahawy !== null
+    && row.seller_commission_tahawy !== null) {
+    const grossTahawy = BigInt(row.total_minor) * 100_000_000n;
+    const buyerShare = BigInt(row.buyer_commission_tahawy);
+    const sellerShare = BigInt(row.seller_commission_tahawy);
+    if (buyerShare !== sellerShare || buyerShare + sellerShare !== BigInt(row.commission_total_tahawy)
+      || sellerShare > grossTahawy) {
+      throw new Error("exact TAHAWY payer response failed conservation");
+    }
+    return {
+      // Do not expose the rounded v5 integer-minor projection as a v3 payer amount.
+      buyerCommissionMinor: null,
+      sellerCommissionMinor: null,
+      buyerPayableTotalMinor: null,
+      commissionPayerTahawyRuleVersion: row.commission_payer_tahawy_rule_version,
+      commissionTotalTahawy: row.commission_total_tahawy,
+      buyerCommissionTahawy: row.buyer_commission_tahawy,
+      sellerCommissionTahawy: row.seller_commission_tahawy,
+      buyerPayableTotalTahawy: (grossTahawy + buyerShare).toString(),
+      sellerNetTahawy: (grossTahawy - sellerShare).toString(),
+    };
+  }
+  return {
+    buyerCommissionMinor: row.buyer_commission_minor,
+    sellerCommissionMinor: row.seller_commission_minor,
+    buyerPayableTotalMinor: row.buyer_payable_total_minor,
+    commissionPayerTahawyRuleVersion: null,
+    commissionTotalTahawy: null,
+    buyerCommissionTahawy: null,
+    sellerCommissionTahawy: null,
+    buyerPayableTotalTahawy: null,
+    sellerNetTahawy: null,
+  };
+}
+
 async function hasValidCommissionPayerTahawyOrderSnapshot(
   row: PersistedCommissionPayerTahawySnapshot,
 ): Promise<boolean> {
@@ -112,7 +161,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       && !(await hasValidCommissionPayerTahawyOrderSnapshot(prior))) {
       return { ok: false as const, message: "تعذر إثبات لقطة توزيع TAHAWY الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة الحساب أو إنشاء طلب جديد." };
     }
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, sellerCommissionMinor: prior.seller_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, ...orderPayerResponseFields(prior), commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
   // New order attempts still fail closed when the request IP cannot be established.
@@ -332,9 +381,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // Do not infer success from an order row alone after a batch error. Confirm this
   // request's exact creation event and merchant-owned order before reporting success.
-  let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null; idempotency_key:string; merchant_id:string; unit_price_minor:number; quantity:number; currency:string; currency_minor_unit_precision:number; currency_definition_version_id:string; commission_payer_tahawy_rule_version:string|null; commission_total_tahawy:string|null; buyer_commission_tahawy:string|null; seller_commission_tahawy:string|null; budget_surplus_remainder_tahawy:string|null; commission_payer_tahawy_snapshot_json:string|null; commission_payer_tahawy_snapshot_sha256:string|null } | null;
+  let created: { id: string; total_minor: number; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_payer_tahawy_rule_version: string | null; commission_total_tahawy: string | null; buyer_commission_tahawy: string | null; seller_commission_tahawy: string | null; commission_policy_version: string | null; idempotency_key:string; merchant_id:string; unit_price_minor:number; quantity:number; currency:string; currency_minor_unit_precision:number; currency_definition_version_id:string; commission_payer_tahawy_rule_version:string|null; commission_total_tahawy:string|null; buyer_commission_tahawy:string|null; seller_commission_tahawy:string|null; budget_surplus_remainder_tahawy:string|null; commission_payer_tahawy_snapshot_json:string|null; commission_payer_tahawy_snapshot_sha256:string|null } | null;
   try {
-    created = await db.prepare("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key,o.merchant_id,o.unit_price_minor,o.quantity,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;commission_policy_version:string|null;idempotency_key:string;merchant_id:string;unit_price_minor:number;quantity:number;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null}>();
+    created = await db.prepare("SELECT o.id,o.total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.commission_policy_version,o.idempotency_key,o.merchant_id,o.unit_price_minor,o.quantity,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id) .first<{id:string;total_minor:number;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;commission_policy_version:string|null;idempotency_key:string;merchant_id:string;unit_price_minor:number;quantity:number;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null}>();
   } catch {
     // If reconciliation itself is unavailable, the commit outcome is unknown.
     // Do not encourage an immediate retry that could create a duplicate order.
@@ -344,7 +393,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     if (!(await hasValidCommissionPayerTahawyOrderSnapshot(created))) {
       return { ok: false as const, message: "تم العثور على سجل الطلب لكن تعذر إثبات لقطة TAHAWY الدقيقة؛ أوقفنا تأكيد النجاح للمراجعة." };
     }
-    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, buyerCommissionMinor: created.buyer_commission_minor, sellerCommissionMinor: created.seller_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: "تم تسجيل الطلب. حُفظت لقطتا حصة المشتري والبائع بصورة منفصلة؛ لا يعني ذلك تحصيل العمولة أو صرفها، ولن تمنع حالة بوابة العمولة إنشاء الطلب." };
+    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, ...orderPayerResponseFields(created), commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: "تم تسجيل الطلب. حُفظت لقطتا حصة المشتري والبائع الدقيقة؛ لا يعني ذلك تحصيل العمولة أو صرفها، ولن تمنع حالة بوابة العمولة إنشاء الطلب." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
@@ -393,7 +442,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
         && !(await hasValidCommissionPayerTahawyOrderSnapshot(concurrent))) {
         return { ok: false as const, message: "تعذر إثبات لقطة TAHAWY الدقيقة للطلب المتزامن؛ أوقفنا إعادة التأكيد دون إنشاء طلب آخر." };
       }
-      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, sellerCommissionMinor: concurrent.seller_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.buyer_commission_minor !== null ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
+      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, ...orderPayerResponseFields(concurrent), commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.commission_payer_tahawy_rule_version !== null ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
