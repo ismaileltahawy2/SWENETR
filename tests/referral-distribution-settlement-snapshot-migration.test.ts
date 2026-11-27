@@ -20,7 +20,7 @@ test("V2 settlement header must persist the same immutable distribution policy a
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("policy-merchant", "Policy Merchant", "policy-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',2,'egp-owner-approved-v1')")
       .run("policy-product", "policy-merchant", "Policy Fixture", 40_000, 10);
 
     db.query(`INSERT INTO orders
