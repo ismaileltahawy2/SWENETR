@@ -32,7 +32,7 @@ describe("migration inventory", () => {
       join(migrationDirectory, "0289_commission_snapshots_support_all_approved_currencies.sql"),
       "utf8",
     );
-    const triggerNames = [...currencySnapshotMigration.matchAll(/CREATE TRIGGER\\s+([A-Za-z0-9_]+)/g)]
+    const triggerNames = [...currencySnapshotMigration.matchAll(/CREATE TRIGGER\s+([A-Za-z0-9_]+)/g)]
       .map((match) => match[1]);
     expect(new Set(triggerNames).size).toBe(triggerNames.length);
   });
