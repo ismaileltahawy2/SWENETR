@@ -6,7 +6,20 @@ on:
       - fix/shared-commission-payer-split-20261124
     paths:
       - "src/lib/commerce/commission-payer-tahawy.ts"
+      - "src/lib/commerce/format-merchant-listed-price.ts"
+      - "src/lib/api/order.functions.ts"
+      - "src/lib/api/order-partial-cancellation.functions.ts"
+      - "src/lib/api/customer-orders.functions.ts"
+      - "src/lib/api/merchant-dashboard.functions.ts"
+      - "src/routes/account.tsx"
+      - "src/routes/dashboard.tsx"
+      - "migrations/0296_exact_tahawy_payer_order_snapshots.sql"
+      - "migrations/0297_exact_tahawy_partial_cancellation.sql"
       - "tests/commission-payer-tahawy.test.ts"
+      - "tests/commission-payer-tahawy-integration.test.ts"
+      - "tests/format-merchant-listed-price.test.ts"
+      - "tests/customer-order-history-boundary.test.ts"
+      - "tests/merchant-dashboard-attribution.test.ts"
       - "bun.lock"
       - "package.json"
       - ".github/workflows/commission-payer-tahawy-focused.yml"
@@ -15,7 +28,20 @@ on:
       - fix/termux-verification-defects-20261122
     paths:
       - "src/lib/commerce/commission-payer-tahawy.ts"
+      - "src/lib/commerce/format-merchant-listed-price.ts"
+      - "src/lib/api/order.functions.ts"
+      - "src/lib/api/order-partial-cancellation.functions.ts"
+      - "src/lib/api/customer-orders.functions.ts"
+      - "src/lib/api/merchant-dashboard.functions.ts"
+      - "src/routes/account.tsx"
+      - "src/routes/dashboard.tsx"
+      - "migrations/0296_exact_tahawy_payer_order_snapshots.sql"
+      - "migrations/0297_exact_tahawy_partial_cancellation.sql"
       - "tests/commission-payer-tahawy.test.ts"
+      - "tests/commission-payer-tahawy-integration.test.ts"
+      - "tests/format-merchant-listed-price.test.ts"
+      - "tests/customer-order-history-boundary.test.ts"
+      - "tests/merchant-dashboard-attribution.test.ts"
       - "bun.lock"
       - "package.json"
       - ".github/workflows/commission-payer-tahawy-focused.yml"
@@ -43,4 +69,4 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
       - name: Run exact TAHAWY payer snapshot regressions
-        run: bun test tests/commission-payer-tahawy.test.ts
+        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts
