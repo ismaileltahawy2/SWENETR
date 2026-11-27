@@ -16,6 +16,7 @@ const ALLOWED_REFS = new Set([
   "fix/commission-reserve-terminal-states",
   "ops/termux-test-runner-bootstrap-20261122",
   "fix/termux-verification-defects-20261122",
+  "fix/shared-commission-payer-split-20261124",
 ]);
 const TASKS = Object.freeze({
   "check:ui": { command: "bun", args: ["run", "check:ui"], timeout: 5 * 60_000 },
@@ -25,6 +26,11 @@ const TASKS = Object.freeze({
   "tahawy-focused": {
     command: "bun",
     args: ["test", "tests/commission-tahawy-order-snapshot.test.ts", "tests/tahawy-order-payer-snapshot-migration.test.ts", "tests/commission-tahawy.test.ts"],
+    timeout: 10 * 60_000,
+  },
+  "payer-tahawy-focused": {
+    command: "bun",
+    args: ["test", "tests/commission-payer-tahawy.test.ts"],
     timeout: 10 * 60_000,
   },
   "lint": { command: "bun", args: ["run", "lint"], timeout: 20 * 60_000 },
