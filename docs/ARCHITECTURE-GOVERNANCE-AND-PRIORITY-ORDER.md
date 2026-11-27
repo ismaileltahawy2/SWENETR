@@ -1,5 +1,7 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+> **Current policy authority (2026-11-27):** New architecture, writes, tests and UI must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This file remains the single dependency-ordered task queue, but dated policy/implementation chronology below is not a policy authority. The 2026-11-07 4:2:1 weighting section is archived; V2/V3 cross-mechanism transfer behavior is historical compatibility only. See [POLICY-ARCHIVE-REGISTER-20261127.md](./archive/POLICY-ARCHIVE-REGISTER-20261127.md).
+
 **Status:** Owner-directed working rule, recorded 2026-10-27.  
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
 **Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
@@ -63,7 +65,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 - **Transaction integrity:** atomic writes, idempotency, concurrency-safe state transitions, immutable snapshots, append-only audit evidence, and explicit compensating entries for reversals.
 - **Financial separation:** keep project commission, registration-referral tree, transaction-referral/reroute, Association, TAHAWY aggregation, ordinary live-currency wallets, and Budget Surplus distinct. Shared orchestration does not mean shared balances.
 - **Policy immutability:** the 2.50% gross-sale commission and 1.25% buyer / 1.25% seller payer split are current. New destination allocation is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical (10% per transaction side). The vertical pool reallocates only between the two vertical trees; the horizontal pool is independent. Any amount without an eligible beneficiary goes immediately to Budget Surplus. Existing V3 cross-mechanism transfer behavior is historical and must not be used for new policy snapshots. The V2 minor-unit all-destination planner, immutable order/vault snapshots, and gate-closed fulfillment evidence binding are committed on PR #169. The separate V4 referral planner and tests cover vertical/horizontal minor-unit and TAHAWY pools only. The complete V4 destination settlement ledger/writer and Budget Surplus persistence are not yet implemented; surplus lines currently exist in the held plan snapshot only. Keep `policy_review` and promotion disabled until those integrations and tests pass.
-- **TAHAWY/SWENETR:** 100,000,000 eligible TAHAWY represents one planned SWENETR unit, not a fiat exchange rate. No buying/selling SWENETR. Ordinary-holder conversion/threshold paths remain gated by the latest owner decision plus legal, accounting, security, FX, reconciliation, and explicit activation gates. The owner's separate exception applies only to the project's own 50% share and does not by itself change any financial calculation or move money.
+- **TAHAWY/SWENETR:** 100,000,000 TAHAWY represents one smallest unit of its source live currency, not one SWENETR unit. TAHAWY is a precision/accounting unit, not independently spendable. SWENETR denomination/mining remains unresolved and deferred; no buying/selling or live-currency conversion is active. Ordinary-holder conversion/threshold paths remain gated by the latest owner decision plus legal, accounting, security, FX, reconciliation, and explicit activation gates. The owner's separate exception applies only to the project's own 50% share and does not by itself change any financial calculation or move money.
 - **No false completion:** code exists, unit tests pass, local Worker/D1 integration passes, CI passes, and production acceptance are different statuses. Cite exact commit and observed check. Never infer the reason for a failed CI run without logs.
 
 ## 3. Ordered implementation queue
@@ -250,7 +252,9 @@ This is evaluation-only. No provider is production-approved, no API credentials/
 Keep the existing non-EGP reporting guard. Keep reference/reporting rates separate from settlement quotes. Preserve immutable history. The earlier deal-local → gold → cross-rate fallback policy is not superseded by this note; review it separately before any code change. P0 Worker/D1 and migration acceptance remains ahead of unrelated P2/P3 work, and no payout, settlement, issuance or deployment is authorized.
 
 
-## Owner-approved change — normalized registration-referral tree weighting — 2026-11-07
+> **HISTORICAL / SUPERSEDED WEIGHTING DECISION:** The following 2026-11-07 section records the rejected 4:2:1 proposal and its rollout history. It is retained for provenance only. New-order weighting is root-to-leaf 1:2:4:8... under the current canonical policy.
+
+## Archived owner proposal — normalized registration-referral tree weighting — 2026-11-07
 
 **Status:** OWNER-APPROVED POLICY; implementation remains BLOCKED pending versioned historical compatibility.
 
@@ -494,7 +498,7 @@ PR #68 also advances `referral-settlement-atomic-batch.ts`, its tests, the API, 
 
 The active branch and PR68–PR70 use different versioned rate representations:
 
-- Active branch: migration `0133_versioned_commission_rate_rebuild.sql` stores `commission_rate_rule_version`; it preserves any pre-existing source rows as v1/100bp, but blocks new allocations from using the old split and requires the active 50/20/20/10 split to use v2/250bp. `commission-allocation.ts` computes new commission at 250bp.
+- Active branch: migration `0133_versioned_commission_rate_rebuild.sql` stores `commission_rate_rule_version`; it preserves any pre-existing source rows as v1/100bp, but blocks new allocations from using the old split and requires the legacy allocation split identifier to use v2/250bp; the current new-policy destination semantics are defined by `commission-destination-v2-project50-association10-horizontal20-vertical20`. `commission-allocation.ts` computes new commission at 250bp.
 - Active branch: migration `0134_commission_rate_restatement_preview.sql` and owner-only endpoints calculate and record a restatement *preview* from a source v1 row to v2/250bp. The preview explicitly creates no receivable, collection, payable, settlement, or balance movement. This is not an active 1% rate for new orders.
 - PR68–PR70: migration `0151_commission_rate_250bp_versioned.sql` instead adds `commission_rate_basis_points` and `commission_rate_version`, defaults existing rows to 100bp/v1, and allows 100/250bp. Its v2 split trigger requires 250bp for new v2 allocations. The PR70 calculation module also retains a deprecated 1% helper for historical compatibility while the current calculation uses 250bp.
 
@@ -516,8 +520,8 @@ This section is the current execution checkpoint. It supersedes older priority s
 ### Corrected source-of-truth hierarchy
 
 1. Explicit owner decisions and their effective scope.
-2. Immutable transaction snapshots and policy versions for historical facts.
-3. Current canonical policy/architecture documents, including the latest owner-policy reconciliation.
+2. [Canonical current policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) for new architecture and writes.
+3. Immutable transaction snapshots and policy versions only for interpreting historical facts.
 4. Current source, migrations and tests as implementation/evidence only.
 5. Dated audits, historical execution plans, PR descriptions and UI copy.
 
@@ -533,7 +537,7 @@ The single active task queue is this document. `SWENETR-MASTER-PLAN.md` is the f
 
 **P0-D — Runtime security and commerce acceptance.** Re-run the configured pipeline on the exact selected head; preserve the distinction between source-contract, SQLite, local D1, Worker/RPC, browser and hosted evidence. Verify authentication, authorization, order/idempotency, stock concurrency, cancellation/fulfillment races and rollback on the actual Worker with disposable D1. No production acceptance inferred from CI.
 
-**P1-A — Financial policy and ledger conservation.** Keep the 50/20/20/10 destination allocation distinct from the 1.25%/1.25% payer split. Vertical 20% = 10% merchant ancestry + 10% purchasing-customer ancestry; sole-present verified path may receive the full vertical pool, while unverified evidence is held. Horizontal 20% is merchant-only and independent. No cross-mechanism transfer. Association is 10%. Current referral weighting is root-to-leaf V1 1:2:4:8:...; V2 4:2:1 remains historical only. Continue reversal, reserve, TAHAWY and Budget Surplus conservation review.
+**P1-A — Financial policy and ledger conservation.** Follow the canonical 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical two-sided allocation and the separate 1.25% buyer / 1.25% seller payer split. Vertical starts at 10% per transaction side and resolves only within the vertical mechanism; horizontal is independent, and an absent horizontal entitlement goes to Budget Surplus, never to vertical. Unverified evidence is held. New tree weighting is root-to-leaf 1:2:4:8:...; 4:2:1 is historical only. Continue reversal, reserve, TAHAWY and Budget Surplus conservation review.
 
 **P1-B — Lifecycle completeness.** Design and implement returns/refunds/disputes/chargebacks and post-fulfillment compensation before describing the money lifecycle as complete. Current order states do not yet establish a general refund/dispute workflow.
 
