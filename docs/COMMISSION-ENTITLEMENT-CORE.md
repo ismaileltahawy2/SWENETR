@@ -1,3 +1,9 @@
+
+
+## 0. Historical-document scope and current-policy override — 2026-11-27
+
+The historical sections below preserve earlier policy drafts and implementation checkpoints. They are not an active specification. In particular, do not use any earlier 50/20/20/10 destination semantics, full-buyer-paid payer rule, transfer of value between horizontal and vertical pools, 4:2:1 new-order weighting, SWENETR denomination/conversion proposals, or any claim that unearned/unverified amounts may be treated interchangeably. New orders follow the canonical baseline: 2.50% gross commission; buyer 1.25% and seller 1.25%; destinations 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical two-sided; root-to-leaf 1:2:4:8... weighting; horizontal/vertical independence; verified absence resolved only within its own mechanism; unverified evidence held; TAHAWY as exact source-currency precision (100,000,000 per smallest live-currency unit), not SWENETR denomination or conversion. Budget Surplus is separate and owner-controlled. See [canonical baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This archive does not authorize implementation, collection, settlement, conversion, payout, or deployment.
+
 > **HISTORICAL POLICY ARCHIVE — NOT CURRENT AUTHORITY (2026-11-27).** This cumulative document contains superseded and conflicting commission destination, referral and wallet drafts. Its implementation history is preserved for audit only. New policy and architecture must use [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not derive new writes or UI behavior from the historical sections below.
 
 # SWENETR Commission Policy — Owner Approved
