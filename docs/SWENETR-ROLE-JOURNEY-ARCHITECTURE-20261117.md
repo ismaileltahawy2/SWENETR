@@ -1,3 +1,9 @@
+
+
+## 0. Current-policy override for dated role journeys — 2026-11-27
+
+The dated audit in Section 11 and the earlier implementation checkpoints below are historical source observations, not current permission policy. Their statements that customer order history is read-only or that customer cancellation requires a future owner decision are superseded by the approved role-specific partial-cancellation policy recorded in the current architecture addendum (Section 7.8 and the final policy amendment): both customer and merchant may initiate partial cancellation under distinct authorization, state, timing and validation rules. Cancellation must be an append-only delta, with original order/price/quantity/commission snapshots unchanged and remaining quantity, stock, commission effect and audit evidence committed atomically and idempotently. Refund/payment movement is not implied. The source/UI/runtime implementation is not thereby certified; keep any unimplemented or untested command unavailable and report the acceptance gap accurately. New payer, destination, referral and TAHAWY behavior is governed exclusively by the canonical policy baseline.
+
 > **DATED ROLE-JOURNEY ARCHITECTURE — CURRENT POLICY AMENDMENT (2026-11-27).** Current payer and destination rules are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Older buyer-pays-full, 4:2:1 and V3 cross-transfer statements in this dated journey record are historical only. New journeys must show the shared payer split and independent V4 referral mechanisms.
 
 ## 11. Merchant cancellation contract and customer-action gate — 2026-11-20
