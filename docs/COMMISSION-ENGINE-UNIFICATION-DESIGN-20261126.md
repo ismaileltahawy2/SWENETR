@@ -1,3 +1,5 @@
+> **ACTIVE TECHNICAL DESIGN — CURRENT POLICY BOUNDARY (2026-11-27).** The unified engine must implement the canonical 2.50% rate, shared 1.25%/1.25% payer split, 50/10/20/20 destination allocation, independent V4 vertical/horizontal pools and root-to-leaf 1:2:4:8 weighting. Old V2/V3 transfer behavior is historical replay only. Policy source: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # SWENETR Unified Commission Engine — Canonical Design
 **Date:** 2026-11-26  
 **Status:** Owner-directed implementation baseline; implementation and runtime acceptance are not yet complete.
