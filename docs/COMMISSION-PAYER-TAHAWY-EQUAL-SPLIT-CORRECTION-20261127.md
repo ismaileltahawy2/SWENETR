@@ -39,3 +39,15 @@ Added a pure precision primitive in `src/lib/commerce/commission-payer-tahawy.ts
 6. Keep all collection, payout, settlement, reserve release and deployment gates closed until separately approved.
 
 No live migration, payment, collection, payout, settlement, or deployment is authorized by this document.
+
+
+## Additional domain checkpoint — immutable line snapshot and partial cancellation
+
+Added:
+- `snapshotCommissionPayerTahawyOrderLine`: creates a serializable, versioned order-line snapshot carrying currency code, minor-unit precision, currency-definition version, gross minor units, total commission TAHAWY, equal buyer/seller TAHAWY shares and a zero payer-split remainder for the approved 2.5% rule.
+- `reviseCommissionPayerTahawyOrderLine`: derives the remaining line and cancellation deltas without mutating the original snapshot; it reconstructs the original deterministically and checks gross, commission and each payer's exact TAHAWY conservation.
+- Focused tests cover a 25-minor-unit rounded commission, immutable snapshot tampering and partial cancellation.
+
+A dedicated GitHub Actions workflow now runs only this focused test file on changes to the primitive/test/dependency lock. This is a verification path, not a substitute for the full project suite.
+
+**Still not wired into production order placement or persistence:** `order.functions.ts`, `commission-engine.ts`, migrations 0278/0279, pending-vault payload and columns, canonical journal rows, fulfillment guards, idempotency replay, customer/merchant read models and cancellation APIs still use the existing integer-minor v5 payer fields. The new version is not active for orders until all those boundaries are changed together. No existing v4/v5 snapshot is rewritten.
