@@ -1,3 +1,5 @@
+> **HISTORICAL POLICY ARCHIVE — NOT CURRENT AUTHORITY (2026-11-27).** This addendum contains mutually conflicting draft statements about referral-pool transfers and destination percentages. It is retained only as provenance. Do not use it for new policy, architecture, source writers, UI or tests. The controlling current policy is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Historical snapshots remain immutable.
+
 # SWENETR — Owner Policy Reconciliation Addendum
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
