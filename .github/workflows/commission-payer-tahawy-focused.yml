@@ -17,12 +17,14 @@ on:
       - "migrations/0297_exact_tahawy_partial_cancellation.sql"
       - "migrations/0298_exact_tahawy_database_arithmetic_guards.sql"
       - "migrations/0299_exact_tahawy_cancellation_conservation.sql"
+      - "migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql"
       - "tests/commission-payer-tahawy.test.ts"
       - "tests/commission-payer-tahawy-integration.test.ts"
       - "tests/commission-payer-tahawy-sqlite.test.ts"
       - "tests/format-merchant-listed-price.test.ts"
       - "tests/customer-order-history-boundary.test.ts"
       - "tests/merchant-dashboard-attribution.test.ts"
+      - "tests/tahawy-aggregation-book.test.ts"
       - "bun.lock"
       - "package.json"
       - ".github/workflows/commission-payer-tahawy-focused.yml"
@@ -42,12 +44,14 @@ on:
       - "migrations/0297_exact_tahawy_partial_cancellation.sql"
       - "migrations/0298_exact_tahawy_database_arithmetic_guards.sql"
       - "migrations/0299_exact_tahawy_cancellation_conservation.sql"
+      - "migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql"
       - "tests/commission-payer-tahawy.test.ts"
       - "tests/commission-payer-tahawy-integration.test.ts"
       - "tests/commission-payer-tahawy-sqlite.test.ts"
       - "tests/format-merchant-listed-price.test.ts"
       - "tests/customer-order-history-boundary.test.ts"
       - "tests/merchant-dashboard-attribution.test.ts"
+      - "tests/tahawy-aggregation-book.test.ts"
       - "bun.lock"
       - "package.json"
       - ".github/workflows/commission-payer-tahawy-focused.yml"
@@ -75,4 +79,4 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
       - name: Run exact TAHAWY payer snapshot regressions
-        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/commission-payer-tahawy-sqlite.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts
+        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/commission-payer-tahawy-sqlite.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts tests/tahawy-aggregation-book.test.ts
