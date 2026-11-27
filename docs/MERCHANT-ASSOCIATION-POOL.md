@@ -1,3 +1,5 @@
+> **ACTIVE ASSOCIATION IMPLEMENTATION CONTRACT — SUBORDINATE TO CANONICAL POLICY (2026-11-27).** Association's current destination share is 10% of total commission. Exact canonical-product identity/specification and merchant eligibility remain governed by this technical contract; current commission-wide policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # Current commission/Association amendment — 2026-11-24
 
 The 2026-10-20 50/40/10 and 1% examples below are historical and superseded for new ordinary-sale policy. The current commission is 2.50% of gross sale value. The Association receives 10% of the total commission (not 10% of gross sale value), under the owner-approved 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical destination split.
