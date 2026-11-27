@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const orderMigration = readFileSync(new URL("../migrations/0296_exact_tahawy_payer_order_snapshots.sql", import.meta.url), "utf8");
 const cancellationMigration = readFileSync(new URL("../migrations/0297_exact_tahawy_partial_cancellation.sql", import.meta.url), "utf8");
 const cancellationConservationMigration = readFileSync(new URL("../migrations/0299_exact_tahawy_cancellation_conservation.sql", import.meta.url), "utf8");
+const arithmeticMigration = readFileSync(new URL("../migrations/0298_exact_tahawy_database_arithmetic_guards.sql", import.meta.url), "utf8");
 const cancellationBaseMigration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
 const orderApi = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const cancellationApi = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
@@ -63,6 +64,22 @@ test("0297 preserves exact payer snapshots and append-only cancellation deltas",
   expect(cancellationApi).toContain("TAHAWY cancellation delta does not conserve original payer shares");
   expect(cancellationApi).toContain("adjustmentCancelledPayerBuyerCommissionTahawy");
   expect(cancellationApi).toContain("previousRemainingPayerCommissionTotalTahawy");
+});
+
+
+test("0298 binds order and pending-vault payer shares to exact gross arithmetic", () => {
+  expect(arithmeticMigration).toContain("NEW.commission_basis_minor");
+  expect(arithmeticMigration).toContain("NEW.gross_minor");
+  expect(arithmeticMigration).toContain("*1250000+carry");
+  expect(arithmeticMigration).toContain("NEW.effective_payer_buyer_commission_tahawy");
+  expect(arithmeticMigration).toContain("trg_commission_pending_vault_exact_tahawy_arithmetic");
+});
+
+test("0299 right-aligns decimal operands for sequential cancellation conservation", () => {
+  expect(cancellationConservationMigration).toContain("previous_remaining_payer_buyer_commission_tahawy");
+  expect(cancellationConservationMigration).toContain("max(length(a),length(b))-length(a)");
+  expect(cancellationConservationMigration).toContain("max(length(a),length(b))-length(b)");
+  expect(cancellationConservationMigration).toContain("prior.cancelled_payer_buyer_commission_tahawy");
 });
 
 test("order placement and pending-vault writer persist and verify the exact payer snapshot", () => {
