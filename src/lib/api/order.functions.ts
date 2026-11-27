@@ -33,6 +33,7 @@ type PersistedCommissionPayerTahawySnapshot = {
 
 type OrderPayerResponseSource = {
   total_minor: number;
+  currency_minor_unit_precision: number;
   buyer_commission_minor: number | null;
   seller_commission_minor: number | null;
   buyer_payable_total_minor: number | null;
@@ -55,6 +56,7 @@ function orderPayerResponseFields(row: OrderPayerResponseSource) {
       throw new Error("exact TAHAWY payer response failed conservation");
     }
     return {
+      currencyMinorUnitPrecision: row.currency_minor_unit_precision,
       // Do not expose the rounded v5 integer-minor projection as a v3 payer amount.
       buyerCommissionMinor: null,
       sellerCommissionMinor: null,
@@ -68,6 +70,7 @@ function orderPayerResponseFields(row: OrderPayerResponseSource) {
     };
   }
   return {
+    currencyMinorUnitPrecision: row.currency_minor_unit_precision,
     buyerCommissionMinor: row.buyer_commission_minor,
     sellerCommissionMinor: row.seller_commission_minor,
     buyerPayableTotalMinor: row.buyer_payable_total_minor,
@@ -113,8 +116,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const db = requireDb();
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
-  // New orders always retain their immutable v5 commission snapshot. The
-  // server-side launch gate controls ledger posting, not commerce availability.
+  // New orders always retain the exact v3 TAHAWY payer snapshot plus the
+  // immutable v5 integer-minor compatibility projection. The server-side
+  // launch gate controls ledger posting, not snapshot creation or availability.
   const commissionSnapshotRequired = 1;
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
