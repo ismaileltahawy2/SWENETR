@@ -138,7 +138,7 @@ function AccountPage() {
       getAccount(),
       getMyDisplayCurrencyPreference(),
       getMyOrders().catch(() => ({ ok: false as const, message: "تعذر تحميل سجل الطلبات. حاول مرة أخرى.", orders: [] as CustomerOrder[] })),
-      getMyTahawyAggregationLedgerStatus().catch(() => ({ ok: false as const, message: "تعذر تحميل استحقاقات TAHAWY." })),
+      getMyTahawyAggregationLedgerStatus().catch(() => ({ ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." })), 
     ])
       .then(([account, preference, history, tahawy]) => {
         if (!active) return;
