@@ -152,3 +152,14 @@ The payer snapshot now reaches the existing canonical commission journal and bot
 - Updated the focused GitHub Actions workflow to run the new SQLite test and trigger on migration 0298 changes.
 
 **Verification remains pending:** these files have been committed but have not yet been executed by Termux or GitHub Actions. This is executable migration-0298 trigger coverage against a minimal SQLite schema; it is not yet a full replay of migrations 0296–0298 against a populated D1-compatible production schema. Migration 0298 has not been applied to any live database.
+
+
+## Implementation update 6 — sequential cancellation conservation
+
+- Added forward-only migration `0299_exact_tahawy_cancellation_conservation.sql`.
+- The new database trigger checks, using decimal-string digit arithmetic only, that each adjustment's previous remaining buyer share equals the new remaining share plus that adjustment's cancelled delta.
+- It also checks that the immutable original buyer share equals the new remaining share plus cumulative cancelled share, and that cumulative cancelled share equals the prior adjustment's cumulative amount plus the current delta.
+- The trigger relies on migration 0297's exact prior-sequence linkage and migration 0298's equality/total checks; it does not cast TAHAWY monetary strings to SQLite INTEGER or REAL.
+- Extended the in-memory SQLite test to execute migrations 0298 and 0299 together and exercise a two-adjustment sequence plus tampered delta, cumulative, and previous-balance cases. This remains a focused trigger test using a minimal schema, not a full replay of 0295–0299 against the complete application schema or a populated D1 database.
+- Added 0299 to the focused GitHub Actions path filters and migration contract test.
+- **Verification pending:** no claim is made that the updated SQLite test, TypeScript check, or full suite has passed. The migrations remain unapplied to any live database. PR #169 remains Draft/open/unmerged; no deployment or financial activation occurred.
