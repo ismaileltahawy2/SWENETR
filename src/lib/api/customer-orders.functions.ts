@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../commerce/commission-payer-tahawy";
 
 type CustomerOrderRow = {
   id: string;
@@ -22,7 +23,38 @@ type CustomerOrderRow = {
   buyer_commission_minor: number | null;
   buyer_payable_total_minor: number | null;
   commission_policy_version: string | null;
+  commission_payer_tahawy_rule_version: string | null;
+  currency_minor_unit_precision: number;
+  remaining_total_commission_tahawy: string | null;
+  remaining_buyer_commission_tahawy: string | null;
+  remaining_seller_commission_tahawy: string | null;
+  remaining_buyer_payable_total_tahawy: string | null;
+  remaining_seller_net_tahawy: string | null;
 };
+
+
+
+function withExactPayerPayables(row: CustomerOrderRow): CustomerOrderRow {
+  if (row.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION
+    || row.remaining_buyer_commission_tahawy === null
+    || row.remaining_seller_commission_tahawy === null
+    || !Number.isSafeInteger(row.remaining_total_minor)
+    || row.remaining_total_minor < 0) {
+    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
+  }
+  const remainingGrossTahawy = BigInt(row.remaining_total_minor) * 100_000_000n;
+  const buyerShare = BigInt(row.remaining_buyer_commission_tahawy);
+  const sellerShare = BigInt(row.remaining_seller_commission_tahawy);
+  if (buyerShare < 0n || sellerShare < 0n || buyerShare !== sellerShare
+    || BigInt(row.remaining_total_commission_tahawy ?? "-1") !== buyerShare + sellerShare) {
+    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
+  }
+  return {
+    ...row,
+    remaining_buyer_payable_total_tahawy: (remainingGrossTahawy + buyerShare).toString(),
+    remaining_seller_net_tahawy: (remainingGrossTahawy - sellerShare).toString(),
+  };
+}
 
 /**
  * Customer-owned order history.
@@ -52,13 +84,13 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
       CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END AS remaining_quantity,
       o.unit_price_minor,
       o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END)) AS remaining_total_minor,
-      CASE WHEN o.commission_snapshot_required=1 THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER) END AS remaining_total_commission_minor,
-      CASE WHEN o.commission_snapshot_required=1 THEN
+      CASE WHEN o.commission_snapshot_required=1 AND o.commission_payer_tahawy_rule_version IS NULL THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER) END AS remaining_total_commission_minor,
+      CASE WHEN o.commission_snapshot_required=1 AND o.commission_payer_tahawy_rule_version IS NULL THEN
         CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
           THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER)
           ELSE CAST((CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER)+1)/2 AS INTEGER) END
       END AS remaining_buyer_commission_minor,
-      CASE WHEN o.commission_snapshot_required=1 THEN
+      CASE WHEN o.commission_snapshot_required=1 AND o.commission_payer_tahawy_rule_version IS NULL THEN
         o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))
         + CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
           THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER)
@@ -69,9 +101,45 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
       o.status,
       o.created_at,
       o.commission_snapshot_required,
-      o.buyer_commission_minor,
-      o.buyer_payable_total_minor,
-      o.commission_policy_version
+      CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor END AS buyer_commission_minor,
+
+      CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_payable_total_minor END AS buyer_payable_total_minor,
+
+      o.commission_policy_version,
+
+      o.commission_payer_tahawy_rule_version,
+
+      o.currency_minor_unit_precision,
+
+      CASE WHEN o.commission_payer_tahawy_rule_version IS NOT NULL THEN
+
+        CASE WHEN o.status='cancelled' THEN '0'
+
+          WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+
+            THEN (SELECT a.remaining_payer_commission_total_tahawy FROM order_quantity_adjustments a WHERE a.order_id=o.id AND a.payer_rule_version=o.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
+
+          ELSE o.commission_total_tahawy END END AS remaining_total_commission_tahawy,
+
+      CASE WHEN o.commission_payer_tahawy_rule_version IS NOT NULL THEN
+
+        CASE WHEN o.status='cancelled' THEN '0'
+
+          WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+
+            THEN (SELECT a.remaining_payer_buyer_commission_tahawy FROM order_quantity_adjustments a WHERE a.order_id=o.id AND a.payer_rule_version=o.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
+
+          ELSE o.buyer_commission_tahawy END END AS remaining_buyer_commission_tahawy,
+
+      CASE WHEN o.commission_payer_tahawy_rule_version IS NOT NULL THEN
+
+        CASE WHEN o.status='cancelled' THEN '0'
+
+          WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+
+            THEN (SELECT a.remaining_payer_seller_commission_tahawy FROM order_quantity_adjustments a WHERE a.order_id=o.id AND a.payer_rule_version=o.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
+
+          ELSE o.seller_commission_tahawy END END AS remaining_seller_commission_tahawy
     FROM orders o
     LEFT JOIN products p ON p.id = o.product_id
     WHERE o.customer_user_id = ?
@@ -79,7 +147,7 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
     LIMIT 50`,
   ).bind(actor.id).all<CustomerOrderRow>();
 
-  return { ok: true as const, orders: result.results ?? [] };
+  return { ok: true as const, orders: (result.results ?? []).map(withExactPayerPayables) };
 });
 
 
@@ -118,13 +186,13 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END AS remaining_quantity,
         o.unit_price_minor,
         o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END)) AS remaining_total_minor,
-        CASE WHEN o.commission_snapshot_required=1 THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER) END AS remaining_total_commission_minor,
-      CASE WHEN o.commission_snapshot_required=1 THEN
+        CASE WHEN o.commission_snapshot_required=1 AND o.commission_payer_tahawy_rule_version IS NULL THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER) END AS remaining_total_commission_minor,
+      CASE WHEN o.commission_snapshot_required=1 AND o.commission_payer_tahawy_rule_version IS NULL THEN
         CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
           THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER)
           ELSE CAST((CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER)+1)/2 AS INTEGER) END
       END AS remaining_buyer_commission_minor,
-        CASE WHEN o.commission_snapshot_required=1 THEN
+        CASE WHEN o.commission_snapshot_required=1 AND o.commission_payer_tahawy_rule_version IS NULL THEN
           o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))
           + CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
             THEN CAST(((o.unit_price_minor*((CASE WHEN o.status='cancelled' THEN 0 ELSE o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) END))*250+5000)/10000) AS INTEGER)
@@ -135,9 +203,45 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         o.status,
         o.created_at,
         o.commission_snapshot_required,
-        o.buyer_commission_minor,
-        o.buyer_payable_total_minor,
-        o.commission_policy_version
+        CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor END AS buyer_commission_minor,
+
+        CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_payable_total_minor END AS buyer_payable_total_minor,
+
+        o.commission_policy_version,
+
+        o.commission_payer_tahawy_rule_version,
+
+        o.currency_minor_unit_precision,
+
+        CASE WHEN o.commission_payer_tahawy_rule_version IS NOT NULL THEN
+
+          CASE WHEN o.status='cancelled' THEN '0'
+
+            WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+
+              THEN (SELECT a.remaining_payer_commission_total_tahawy FROM order_quantity_adjustments a WHERE a.order_id=o.id AND a.payer_rule_version=o.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
+
+            ELSE o.commission_total_tahawy END END AS remaining_total_commission_tahawy,
+
+        CASE WHEN o.commission_payer_tahawy_rule_version IS NOT NULL THEN
+
+          CASE WHEN o.status='cancelled' THEN '0'
+
+            WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+
+              THEN (SELECT a.remaining_payer_buyer_commission_tahawy FROM order_quantity_adjustments a WHERE a.order_id=o.id AND a.payer_rule_version=o.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
+
+            ELSE o.buyer_commission_tahawy END END AS remaining_buyer_commission_tahawy,
+
+        CASE WHEN o.commission_payer_tahawy_rule_version IS NOT NULL THEN
+
+          CASE WHEN o.status='cancelled' THEN '0'
+
+            WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+
+              THEN (SELECT a.remaining_payer_seller_commission_tahawy FROM order_quantity_adjustments a WHERE a.order_id=o.id AND a.payer_rule_version=o.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
+
+            ELSE o.seller_commission_tahawy END END AS remaining_seller_commission_tahawy
       FROM orders o
       LEFT JOIN products p ON p.id = o.product_id
       WHERE o.id = ? AND o.customer_user_id = ?
@@ -160,28 +264,36 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
       LIMIT 20`,
     ).bind(order.id).all<CustomerOrderEvent>();
 
+    const projectedOrder = withExactPayerPayables(order);
     return {
       ok: true as const,
       order: {
-        id: order.id,
-        product_id: order.product_id,
-        product_title: order.product_title,
-        quantity: order.quantity,
-        cancelled_quantity: order.cancelled_quantity,
-        remaining_quantity: order.remaining_quantity,
-        remaining_total_minor: order.remaining_total_minor,
-        remaining_total_commission_minor: order.remaining_total_commission_minor,
-        remaining_buyer_commission_minor: order.remaining_buyer_commission_minor,
-        remaining_buyer_payable_total_minor: order.remaining_buyer_payable_total_minor,
-        unit_price_minor: order.unit_price_minor,
-        total_minor: order.total_minor,
-        currency: order.currency,
-        status: order.status,
-        created_at: order.created_at,
-        commission_snapshot_required: order.commission_snapshot_required,
-        buyer_commission_minor: order.buyer_commission_minor,
-        buyer_payable_total_minor: order.buyer_payable_total_minor,
-        commission_policy_version: order.commission_policy_version,
+        id: projectedOrder.id,
+        product_id: projectedOrder.product_id,
+        product_title: projectedOrder.product_title,
+        quantity: projectedOrder.quantity,
+        cancelled_quantity: projectedOrder.cancelled_quantity,
+        remaining_quantity: projectedOrder.remaining_quantity,
+        remaining_total_minor: projectedOrder.remaining_total_minor,
+        remaining_total_commission_minor: projectedOrder.remaining_total_commission_minor,
+        remaining_buyer_commission_minor: projectedOrder.remaining_buyer_commission_minor,
+        remaining_buyer_payable_total_minor: projectedOrder.remaining_buyer_payable_total_minor,
+        unit_price_minor: projectedOrder.unit_price_minor,
+        total_minor: projectedOrder.total_minor,
+        currency: projectedOrder.currency,
+        status: projectedOrder.status,
+        created_at: projectedOrder.created_at,
+        commission_snapshot_required: projectedOrder.commission_snapshot_required,
+        buyer_commission_minor: projectedOrder.buyer_commission_minor,
+        buyer_payable_total_minor: projectedOrder.buyer_payable_total_minor,
+        commission_policy_version: projectedOrder.commission_policy_version,
+        commission_payer_tahawy_rule_version: projectedOrder.commission_payer_tahawy_rule_version,
+        currency_minor_unit_precision: projectedOrder.currency_minor_unit_precision,
+        remaining_total_commission_tahawy: projectedOrder.remaining_total_commission_tahawy,
+        remaining_buyer_commission_tahawy: projectedOrder.remaining_buyer_commission_tahawy,
+        remaining_seller_commission_tahawy: projectedOrder.remaining_seller_commission_tahawy,
+        remaining_buyer_payable_total_tahawy: projectedOrder.remaining_buyer_payable_total_tahawy,
+        remaining_seller_net_tahawy: projectedOrder.remaining_seller_net_tahawy,
       },
       events: eventResult.results ?? [],
     };
