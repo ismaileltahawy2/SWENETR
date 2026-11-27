@@ -181,3 +181,5 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
     expect(ledgerReadModelSource).toContain("amount_tahawy");
     expect(ledgerReadModelSource).toContain("unit_domain");
   });
+
+});
