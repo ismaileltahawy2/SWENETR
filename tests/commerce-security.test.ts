@@ -182,6 +182,8 @@ test("product prices cannot round down to zero stored minor units", () => {
   // one-minor-unit guard and the value persisted to the database.
   expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
   expect(handler).toContain("if (priceMinor < 1)");
+  expect(handler).toContain("currencyDefinition.minor_unit_precision < 0");
+  expect(handler).toContain("currencyDefinition.minor_unit_precision > 4");
   expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
 });
 
@@ -543,7 +545,9 @@ test("merchant product and order reads are scoped to the authenticated merchant"
   expect(dashboard).toContain('if (!user || user.role !== "merchant")');
   // The product-list and aggregate queries qualify owner_id with their table names.
   // Assert both real SQL scopes instead of requiring an unqualified column string.
-  expect(dashboard).toContain("FROM products p LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency WHERE p.owner_id=? AND p.deleted_at IS NULL");
+  expect(dashboard).toContain("FROM products p LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency");
+  expect(dashboard).toContain("WHERE p.owner_id=? AND p.deleted_at IS NULL");
+  expect(dashboard).toContain("p.currency_minor_unit_precision,p.currency_definition_version_id");
   expect(dashboard).toContain("WHERE products.owner_id=?");
   expect(dashboard).toContain(".bind(user.id)");
   expect(dashboard).toContain("WHERE orders.merchant_id=?");
