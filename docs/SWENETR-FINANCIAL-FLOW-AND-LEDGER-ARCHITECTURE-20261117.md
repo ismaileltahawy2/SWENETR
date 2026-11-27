@@ -213,3 +213,23 @@ For a TAHAWY claim reversal, returned source-line legs plus still-active source 
 7. Only after policy and migration gates, plan populated disposable-D1 and authenticated Worker/RPC acceptance. Hosted D1 and production remain separate.
 
 **No financial balance, reserve, wallet, payout, collection, production database, migration or public release was changed or activated by this document.**
+
+
+
+
+# 0B. Canonical financial architecture reconciliation — 2026-11-27
+
+This reconciliation controls over all contradictory flow diagrams, transfer rules and owner-decision gates in this dated implementation map. The controlling references are [the canonical policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and [policy-to-architecture traceability](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md).
+
+- **Payer calculation:** 2.50% of gross sale value; 1.25% buyer + 1.25% seller. The merchant-listed gross price remains separate. Payer split and destination allocation are independent axes.
+- **Destination allocation:** 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical registration. Keep the same source commission conserved exactly across all destinations.
+- **Referral isolation:** vertical and horizontal pools are independent. No V2/V3 cross-mechanism transfer is permitted for new writes. Verified absence is routed to Budget Surplus only within the absent mechanism; unverified evidence remains held. V3 transfer tables/readers may remain for historical replay only and must not authorize new writes.
+- **Vertical path:** 20% total split 10% per transaction side; if one side is verified absent, reallocate only to the other eligible vertical side; if both are absent, the vertical amount goes to Budget Surplus. Root-to-leaf weights 1:2:4:8...; exclude transaction principals.
+- **Horizontal path:** merchant route participants only, equal among eligible prior merchants; final executing merchant excluded. Customer links/product suggestions are not eligible.
+- **Remainders:** preserve exact TAHAWY precision. Equal-share fractional remainders are distinct Budget Surplus entries only when the canonical rule authorizes them; never gift a whole minor unit from buyer or seller through rounding.
+- **TAHAWY:** 100,000,000 TAHAWY = one smallest live-currency unit; exact arithmetic tied to source currency and definition. No live↔SWENETR conversion, mining, or direct spendability.
+- **Cancellation/reversal:** both customer and merchant have partial-cancellation rights under distinct role guards. Record append-only deltas and compensating financial entries; preserve original order, price, quantity and commission snapshots. Atomic/idempotent coupling is mandatory.
+
+The V2/V3 broad-transfer examples, unresolved transfer-owner-question section and any legacy buyer-pays-full description below are retained solely to explain historical source behavior. They are not valid new-write instructions. Keep V3 replay compatibility, but ensure new writes are routed through current policy versions and V4-independent planners.
+
+**Implementation boundary:** this document remains a source-backed design/evidence map, not proof that V4 persistence, funded journal posting, Budget Surplus posting, promotion, payout, hosted D1 or production settlement is accepted. Do not activate any such operation based on this documentation update.
