@@ -1148,9 +1148,7 @@ function HomePage() {
                 ) : null}
                 </>
               ) : (
-                <p className="sw-form-foot">{selectedProduct.currency !== "EGP"
-                  ? t("تعذر إثبات دقة العملة المعتمدة لحساب العمولة.", "The approved currency precision could not be verified for commission calculation.")
-                  : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
+                <p className="sw-form-foot">{t("تعذر حساب توزيع العمولة الدقيق؛ لن يتم تقريب حصة أي طرف أو إنشاء لقطة غير مكتملة.", "The exact commission split could not be calculated; no payer share will be rounded or an incomplete snapshot created.")}</p>
               )}
               <button className="sw-button sw-button-gold sw-submit" disabled={busy || (commissionPreviewEnabled && !buyerFeePreview)}>
                 {busy
