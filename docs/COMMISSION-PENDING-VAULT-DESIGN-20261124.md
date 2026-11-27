@@ -48,7 +48,7 @@ The resulting amounts relative to gross sale value are respectively 1.25%, 0.25%
 
 ### Preservation and implementation boundary
 - This owner decision governs new policy versions only. Existing order, allocation, ancestry, reserve, and settlement snapshots remain immutable; do not rewrite or retrospectively redistribute historical rows without a separate explicit restatement instruction.
-- The payer split (new v5 buyer 1.25% / seller 1.25%) is independent of this destination allocation.
+- The exact payer split (new v3 TAHAWY buyer 1.25% / seller 1.25%) is independent of this destination allocation; legacy v5 integer-minor fields are compatibility projections only.
 - This approval resolves the destination percentages and beneficiary routing rules. It does not claim that code, migrations, UI, tests, or CI already comply. Keep payout/promotion disabled until the versioned implementation, migration compatibility, conservation, idempotency, and recovery tests pass.
 
 ## Required state machine
@@ -102,7 +102,7 @@ Promotion is idempotent across process restarts, concurrent workers, repeated ga
 ## Historical and compatibility behavior
 
 - v4 buyer-paid snapshots stay byte-for-byte immutable and retain their existing retry/fulfillment semantics.
-- v5 shared-payer snapshots apply to new ordinary-sale orders. The gate does not alter the 250bp total or 125bp/125bp payer policy.
+- v3 exact TAHAWY payer snapshots apply to new ordinary-sale orders. Legacy v5 integer-minor fields are compatibility projections only. The gate does not alter the 250bp total or 125bp/125bp payer policy.
 - The payer split is independent from destination allocation. New destination allocation is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. Existing V3 broad-mechanism transfers are historical and must not be used for new V4 plans.
 - No historical order is backfilled into the vault and no old commission is repriced by this work.
 
