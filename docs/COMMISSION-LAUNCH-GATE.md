@@ -6,7 +6,7 @@
 
 The gate controls commission-ledger posting/promotion only. It does not control whether commerce orders may be created or fulfilled, and it does not suppress the immutable commission snapshot on new orders.
 
-- Every new ordinary-sale order must save a complete v5 shared-payer snapshot regardless of gate state: 250bp total, buyer 125bp, seller 125bp, preserved merchant gross, buyer payable, seller net, currency and policy versions.
+- Every new ordinary-sale order must save the exact v3 TAHAWY payer snapshot (buyer 1.25% / seller 1.25%) regardless of gate state, alongside immutable currency/policy provenance. The legacy v5 integer-minor payer fields remain compatibility/display projections and must not override exact v3 payer entitlements.
 - With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement, normalized destination lines, and pending Budget Surplus entitlement lines are saved atomically in the pending vault/subledgers; pending surplus is not collected cash and no funded beneficiary/allocation posting is made in this branch.
 - With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the V4 destination-policy snapshot, evidence-bound writers and ledger integration are accepted.
 - The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
@@ -21,7 +21,7 @@ The gate controls commission-ledger posting/promotion only. It does not control 
 
 ## Purpose
 
-The approved 2.5% ordinary-sale commission rate and v5 shared-payer snapshot remain intact. This gate controls when fulfilled-order commission entitlements are posted/promoted into the normal commission ledgers. It does not block order creation, acceptance or fulfillment, and it does not determine whether a snapshot is calculated or retained. It does not authorize deployment, public release, collection, payout or settlement.
+The approved 2.50% ordinary-sale commission rate and exact v3 TAHAWY payer snapshot remain intact; legacy v5 integer-minor fields are compatibility projections only. This gate controls when fulfilled-order commission entitlements are posted/promoted into the normal commission ledgers. It does not block order creation, acceptance or fulfillment, and it does not determine whether a snapshot is calculated or retained. It does not authorize deployment, public release, collection, payout or settlement.
 
 ## Authoritative switch
 
@@ -31,7 +31,7 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 
 - The protected server-side switch remains default-off and is never accepted from browser input.
 - Storefront commission preview visibility is separate from this ledger gate and remains subject to the explicit launch/disclosure decision. A hidden preview must never be used to omit the required order snapshot.
-- New order placement calculates and persists the complete v5 shared-payer snapshot even while the gate is OFF. The snapshot is immutable and includes merchant gross, 250bp total commission, buyer 125bp, seller 125bp, buyer payable, seller net, currency, and policy versions.
+- New order placement calculates and persists the exact v3 TAHAWY payer snapshot even while the gate is OFF. The snapshot is immutable and includes merchant gross, 250bp total commission, equal 125bp payer amounts, currency precision/definition provenance and policy versions. The legacy v5 integer-minor projection cannot become the authoritative payer amount.
 - Order creation and merchant acceptance continue normally, subject to their ordinary validation and stock/idempotency guards.
 - Fulfillment also continues. The fulfillment batch must atomically save the complete commission entitlement and immutable fulfillment-time attribution evidence to the pending commission vault. It must not write normal commission allocation, beneficiary, reserve, surplus or settlement rows while the gate is OFF.
 - Until the approved V4 destination-policy version and complete destination plan are persisted and verified, preserve the commission amount and attribution evidence in policy_review; do not invent component amounts.
@@ -48,7 +48,7 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 
 ## Implementation checkpoint — 2026-11-24
 
-- New order placement now persists the complete v5 shared-payer snapshot regardless of gate state and validates currency as a three-letter transaction-currency code.
+- New order placement now persists the exact v3 TAHAWY payer snapshot regardless of gate state and validates the approved immutable currency-definition snapshot; v5 integer-minor payer values remain compatibility projections.
 - Migration 0279 adds the append-only commission_pending_vault, permits a matching vault row as the fulfillment anchor, removes the previous EGP-only snapshot restriction, and adds a separate stockout-route vault evidence path.
 - The fulfillment handler now stores the immutable snapshot/attribution envelope, transitions the order, writes route evidence when needed, and writes a terminal no-posting guard in one D1 batch. A fulfilled-order retry verifies payload and snapshot SHA-256 digests and route evidence before returning success.
 - Current v5 orders are deliberately held in policy_review even if the gate is ON. New orders now carry the immutable destination-policy version and pending-vault plan snapshot, but no V4 settlement writer, atomic Budget Surplus posting or promotion worker/API exists; reopening the gate alone cannot safely allocate or promote these entries.
