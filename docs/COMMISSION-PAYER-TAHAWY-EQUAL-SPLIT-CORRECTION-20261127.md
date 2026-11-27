@@ -200,3 +200,16 @@ Commits:
 - `7de9c459e091a47d9f6ecc0a2c400228a1e4a679` — unequal-width SQLite regression.
 
 The focused migration test and full Bun suite must execute against the resulting exact head before this correction is considered verified. No live migration was applied.
+
+
+## Pending-vault gross binding — 2026-11-27
+
+A further database-boundary audit found that migration 0298 verified the pending vault's effective buyer/seller equality and total conservation, but did not independently prove that the effective payer share equals 1.25% of the vault's remaining `gross_minor`. Application code derives the snapshot from the order/cancellation chain, but the SQL guard must enforce the same invariant.
+
+Migration 0298 now verifies the exact decimal-text equation `effective buyer TAHAWY = gross_minor × 1,250,000` before accepting a v3 pending-vault row. The SQLite fixture now includes `gross_minor` and tests both a valid gross/share pair and a mismatched gross.
+
+Commits:
+- `5c3b2112fb8a13a5f6db6975e7bdce0967aaa5b9` — pending-vault gross-to-payer formula guard.
+- `6f5c0bc06af56f1f45466431be4f19b3622d5fcd` — SQLite regression for the pending-vault gross binding.
+
+The exact-head focused SQLite test, typecheck, and full Bun suite remain pending. This is a source-level guard addition; no live migration has been applied.
