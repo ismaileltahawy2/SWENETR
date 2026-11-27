@@ -174,3 +174,20 @@ The following migration contents were directly inspected at the baseline branch.
 The current V2 channel resolver can move the combined referral source pool to the only available broad mechanism (vertical/tree or horizontal/transaction). The V3 design instead preserves the original source pools and records a source-attributed transfer in its own plan ledger. The 2026-11-05 owner clarification in `COMMISSION-ENTITLEMENT-CORE.md` says reallocation is only between subpaths inside the same mechanism and vertical/horizontal pools never transfer to one another.
 
 This is a direct policy/implementation conflict. Do not alter V2 behavior, V3 transfer behavior, or enable the V3 feature flag until the owner confirms whether broad vertical↔horizontal transfer is allowed. Preserve the original mechanism source identity in all historical and planned lines.
+
+
+
+
+## 0B. Canonical policy-to-context reconciliation — 2026-11-27
+
+This dated inventory is subordinate to [the canonical policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and [policy-to-architecture traceability](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md). The old P0 decision-conflict sections below are historical evidence only and are not active owner-decision gates. The controlling resolutions are:
+
+- New ordinary-sale commission: 2.50% of gross sale value; buyer 1.25% and seller 1.25%, separately disclosed and snapshotted.
+- Destination: project 50%, Association 10%, horizontal merchant-only 20%, vertical registration 20% (10% per transaction side). These percentages are separate from payer responsibility.
+- Horizontal and vertical are independent pools; no cross-pool transfer. Verified absence is resolved only inside its own mechanism; unverified evidence is held.
+- Vertical weights are root-to-leaf 1:2:4:8:...; reverse 4:2:1 is historical compatibility only.
+- Customers do not receive horizontal referral rewards for links or product suggestions. The customer-side vertical path is the purchasing customer's verified registration ancestry; the principal is excluded.
+- The 2026-11-27 policy also approves partial cancellation by both customer and merchant under distinct permissions. The older customer-read-only gate is superseded for target journeys; implementation must use append-only cancellation deltas and the canonical atomic/idempotent rules. Do not infer that source implementation is already complete.
+- TAHAWY is exact precision: 100,000,000 TAHAWY per smallest live-currency unit. It is not a spendable currency or parallel commission ledger; no live↔SWENETR conversion/mining is active.
+
+The table's domain ownership anchors remain a target architecture, branch-scoped to the stated GitHub source. They do not prove primary Trade parity, runtime activation, funded settlement or production acceptance.
