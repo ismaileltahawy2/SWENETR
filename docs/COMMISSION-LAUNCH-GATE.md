@@ -1,3 +1,5 @@
+> **ACTIVE FINANCIAL ACTIVATION GATE — CURRENT POLICY BOUNDARY (2026-11-27).** The gate may control posting/promotion only; it must not alter the canonical 2.50% shared-payer calculation, immutable destination allocation, independent V4 referral pools or order fulfillment semantics. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). A pending vault record is not a collection, settlement or payout.
+
 # Commission launch gate — default closed
 
 ## Current owner amendment — 2026-11-24
