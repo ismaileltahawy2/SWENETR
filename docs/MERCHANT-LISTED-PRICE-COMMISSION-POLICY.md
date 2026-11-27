@@ -1,3 +1,5 @@
+> **CURRENT IMPLEMENTATION CONTRACT; POLICY AUTHORITY DELEGATED (2026-11-27).** This document remains useful for merchant-listed gross-price and order-snapshot implementation details. Its policy statements are subordinate to [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md); historical buyer-pays-full-fee and earlier split sections are compatibility history only.
+
 # Merchant-Listed Price and Separate Commission Policy
 
 # Current owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
