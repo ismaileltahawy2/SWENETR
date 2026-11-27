@@ -14,7 +14,7 @@ import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-e
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, reviseCommissionPayerTahawyOrderLine, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
@@ -101,20 +101,21 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
         };
       }
+      let originalPayerTahawySnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
       if (order.commission_payer_tahawy_rule_version !== null) {
         try {
           if (order.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION) throw new Error("unsupported payer rule");
-          const expectedPayerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+          originalPayerTahawySnapshot = snapshotCommissionPayerTahawyOrderLine({
             lineId:order.idempotency_key,merchantId:user.id,unitPriceMinor:order.unit_price_minor,
             quantity:order.quantity,currency:order.currency,
             currencyMinorUnitPrecision:order.currency_minor_unit_precision!,
             currencyDefinitionVersionId:order.currency_definition_version_id!,
           });
-          const expectedPayerJson=JSON.stringify(expectedPayerSnapshot);
-          if (order.commission_total_tahawy!==expectedPayerSnapshot.commissionTahawy
-            || order.buyer_commission_tahawy!==expectedPayerSnapshot.buyerCommissionTahawy
-            || order.seller_commission_tahawy!==expectedPayerSnapshot.sellerCommissionTahawy
-            || order.budget_surplus_remainder_tahawy!==expectedPayerSnapshot.budgetSurplusRemainderTahawy
+          const expectedPayerJson=JSON.stringify(originalPayerTahawySnapshot);
+          if (order.commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
+            || order.buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
+            || order.seller_commission_tahawy!==originalPayerTahawySnapshot.sellerCommissionTahawy
+            || order.budget_surplus_remainder_tahawy!==originalPayerTahawySnapshot.budgetSurplusRemainderTahawy
             || order.commission_payer_tahawy_snapshot_json!==expectedPayerJson
             || order.commission_payer_tahawy_snapshot_sha256!==await digestHex(expectedPayerJson)) {
             throw new Error("payer snapshot mismatch");
@@ -125,10 +126,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       const originalOrderQuantity = order.quantity;
       const adjustmentResult = await db.prepare(
-        "SELECT id,sequence_number,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at FROM order_quantity_adjustments WHERE order_id=? ORDER BY sequence_number ASC",
+        "SELECT id,sequence_number,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at,payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,cancelled_payer_seller_commission_tahawy FROM order_quantity_adjustments WHERE order_id=? ORDER BY sequence_number ASC",
       ).bind(order.id).all<{
         id:string;sequence_number:number;accepted_quantity:number;remaining_quantity:number;actor_user_id:string;actor_role:"customer"|"merchant";
         original_snapshot_sha256:string;adjustment_snapshot_sha256:string;created_at:string;
+        payer_rule_version:string|null;original_payer_commission_total_tahawy:string|null;
+        original_payer_buyer_commission_tahawy:string|null;original_payer_seller_commission_tahawy:string|null;
+        previous_remaining_payer_commission_total_tahawy:string|null;previous_remaining_payer_buyer_commission_tahawy:string|null;
+        previous_remaining_payer_seller_commission_tahawy:string|null;remaining_payer_commission_total_tahawy:string|null;
+        remaining_payer_buyer_commission_tahawy:string|null;remaining_payer_seller_commission_tahawy:string|null;
+        adjustment_cancelled_payer_commission_total_tahawy:string|null;adjustment_cancelled_payer_buyer_commission_tahawy:string|null;
+        adjustment_cancelled_payer_seller_commission_tahawy:string|null;cancelled_payer_commission_total_tahawy:string|null;
+        cancelled_payer_buyer_commission_tahawy:string|null;cancelled_payer_seller_commission_tahawy:string|null;
       }>();
       const quantityAdjustments = adjustmentResult.results ?? [];
       const cancelledQuantity = quantityAdjustments.reduce((sum,row)=>sum+row.accepted_quantity,0);
@@ -138,8 +147,46 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return {ok:false as const,message:"سجل تعديلات الكمية غير متسق مع الكمية الأصلية؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
       }
       const remainingOrderQuantity = originalOrderQuantity-cancelledQuantity;
-      if (order.commission_payer_tahawy_rule_version !== null && cancelledQuantity > 0) {
-        return {ok:false as const,message:"الإلغاء الجزئي لهذا الإصدار من لقطة TAHAWY يحتاج إلى تسجيل فروق TAHAWY append-only قبل الإتمام؛ أوقفنا الإتمام مؤقتًا لحماية اللقطة الأصلية."};
+      let effectivePayerTahawySnapshot = originalPayerTahawySnapshot;
+      if (originalPayerTahawySnapshot) {
+        try {
+          let previousPayerSnapshot = originalPayerTahawySnapshot;
+          for (const adjustment of quantityAdjustments) {
+            const revisedPayer = reviseCommissionPayerTahawyOrderLine({
+              original:originalPayerTahawySnapshot,
+              remainingQuantity:adjustment.remaining_quantity,
+            });
+            const deltaTotal=BigInt(previousPayerSnapshot.commissionTahawy)-BigInt(revisedPayer.remaining.commissionTahawy);
+            const deltaBuyer=BigInt(previousPayerSnapshot.buyerCommissionTahawy)-BigInt(revisedPayer.remaining.buyerCommissionTahawy);
+            const deltaSeller=BigInt(previousPayerSnapshot.sellerCommissionTahawy)-BigInt(revisedPayer.remaining.sellerCommissionTahawy);
+            if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
+              || adjustment.original_payer_commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
+              || adjustment.original_payer_buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
+              || adjustment.original_payer_seller_commission_tahawy!==originalPayerTahawySnapshot.sellerCommissionTahawy
+              || adjustment.previous_remaining_payer_commission_total_tahawy!==previousPayerSnapshot.commissionTahawy
+              || adjustment.previous_remaining_payer_buyer_commission_tahawy!==previousPayerSnapshot.buyerCommissionTahawy
+              || adjustment.previous_remaining_payer_seller_commission_tahawy!==previousPayerSnapshot.sellerCommissionTahawy
+              || adjustment.remaining_payer_commission_total_tahawy!==revisedPayer.remaining.commissionTahawy
+              || adjustment.remaining_payer_buyer_commission_tahawy!==revisedPayer.remaining.buyerCommissionTahawy
+              || adjustment.remaining_payer_seller_commission_tahawy!==revisedPayer.remaining.sellerCommissionTahawy
+              || adjustment.adjustment_cancelled_payer_commission_total_tahawy!==deltaTotal.toString()
+              || adjustment.adjustment_cancelled_payer_buyer_commission_tahawy!==deltaBuyer.toString()
+              || adjustment.adjustment_cancelled_payer_seller_commission_tahawy!==deltaSeller.toString()
+              || adjustment.cancelled_payer_commission_total_tahawy!==revisedPayer.cancelledCommissionTahawy
+              || adjustment.cancelled_payer_buyer_commission_tahawy!==revisedPayer.cancelledBuyerCommissionTahawy
+              || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy
+              || deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n
+              || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
+              throw new Error("TAHAWY quantity-adjustment evidence does not match deterministic reconstruction");
+            }
+            previousPayerSnapshot=revisedPayer.remaining;
+          }
+          effectivePayerTahawySnapshot=previousPayerSnapshot;
+        } catch {
+          return {ok:false as const,message:"سجل فروق TAHAWY للإلغاء الجزئي غير مكتمل أو لا يطابق اللقطة الأصلية؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+        }
+      } else if (quantityAdjustments.some(row => row.payer_rule_version!==null)) {
+        return {ok:false as const,message:"سجل تعديل الكمية يحمل لقطة TAHAWY دون وجود لقطة أصلية مطابقة؛ أوقفنا الإتمام للمراجعة."};
       }
       const quantityAdjustmentEvidenceSha256 = await digestHex(JSON.stringify(quantityAdjustments));
       if (cancelledQuantity > 0) {
