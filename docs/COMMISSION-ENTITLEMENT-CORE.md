@@ -1,3 +1,5 @@
+> **HISTORICAL POLICY ARCHIVE — NOT CURRENT AUTHORITY (2026-11-27).** This cumulative document contains superseded and conflicting commission destination, referral and wallet drafts. Its implementation history is preserved for audit only. New policy and architecture must use [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not derive new writes or UI behavior from the historical sections below.
+
 # SWENETR Commission Policy — Owner Approved
 
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
