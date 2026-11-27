@@ -1,3 +1,5 @@
+> **DATED DOMAIN-OWNERSHIP INVENTORY — POLICY AUTHORITY MOVED (2026-11-27).** This inventory contains unresolved policy conflicts that have since been decided. Use [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) for current commission, referral independence and tree weighting. Preserve this matrix as technical ownership/history only; its old conflict gates are not current owner-decision gates.
+
 # SWENETR — Bounded Context Ownership Matrix
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
