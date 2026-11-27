@@ -94,7 +94,13 @@ WHEN NOT EXISTS (
         AND NEW.payer_seller_commission_tahawy IS NULL
         AND NEW.payer_budget_surplus_remainder_tahawy IS NULL
         AND NEW.payer_snapshot_json IS NULL
-        AND NEW.payer_snapshot_sha256 IS NULL)
+        AND NEW.payer_snapshot_sha256 IS NULL
+        AND NEW.effective_payer_commission_total_tahawy IS NULL
+        AND NEW.effective_payer_buyer_commission_tahawy IS NULL
+        AND NEW.effective_payer_seller_commission_tahawy IS NULL
+        AND NEW.effective_payer_budget_surplus_remainder_tahawy IS NULL
+        AND NEW.effective_payer_snapshot_json IS NULL
+        AND NEW.effective_payer_snapshot_sha256 IS NULL)
       OR
       (o.commission_payer_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'
         AND NEW.payer_commission_tahawy_rule_version IS o.commission_payer_tahawy_rule_version
@@ -106,6 +112,18 @@ WHEN NOT EXISTS (
         AND NEW.payer_snapshot_sha256 IS o.commission_payer_tahawy_snapshot_sha256
         AND NEW.payer_buyer_commission_tahawy IS NEW.payer_seller_commission_tahawy
         AND NEW.payer_budget_surplus_remainder_tahawy IS '0'
+        AND NEW.effective_payer_commission_total_tahawy IS NOT NULL
+        AND NEW.effective_payer_buyer_commission_tahawy IS NOT NULL
+        AND NEW.effective_payer_seller_commission_tahawy IS NEW.effective_payer_buyer_commission_tahawy
+        AND NEW.effective_payer_budget_surplus_remainder_tahawy IS '0'
+        AND NEW.effective_payer_snapshot_json IS NOT NULL
+        AND NEW.effective_payer_snapshot_sha256 IS NOT NULL
+        AND json_extract(NEW.payload_json,'$.snapshot.effectiveCommissionTotalTahawy') IS NEW.effective_payer_commission_total_tahawy
+        AND json_extract(NEW.payload_json,'$.snapshot.effectiveBuyerCommissionTahawy') IS NEW.effective_payer_buyer_commission_tahawy
+        AND json_extract(NEW.payload_json,'$.snapshot.effectiveSellerCommissionTahawy') IS NEW.effective_payer_seller_commission_tahawy
+        AND json_extract(NEW.payload_json,'$.snapshot.effectiveBudgetSurplusRemainderTahawy') IS NEW.effective_payer_budget_surplus_remainder_tahawy
+        AND json_extract(NEW.payload_json,'$.snapshot.effectiveCommissionPayerTahawySnapshotJson') IS NEW.effective_payer_snapshot_json
+        AND json_extract(NEW.payload_json,'$.snapshot.effectiveCommissionPayerTahawySnapshotSha256') IS NEW.effective_payer_snapshot_sha256
         AND json_extract(NEW.payload_json,'$.snapshot.commissionPayerTahawyRuleVersion') IS NEW.payer_commission_tahawy_rule_version
         AND json_extract(NEW.payload_json,'$.snapshot.commissionTotalTahawy') IS NEW.payer_commission_total_tahawy
         AND json_extract(NEW.payload_json,'$.snapshot.buyerCommissionTahawy') IS NEW.payer_buyer_commission_tahawy
@@ -118,3 +136,19 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'pending vault must preserve the exact immutable TAHAWY payer snapshot from its order');
 END;
+
+
+-- Effective remaining payer snapshot is separate from the immutable original order snapshot.
+-- It is derived from append-only quantity adjustments and anchored in the pending vault.
+ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_commission_total_tahawy TEXT
+  CHECK (effective_payer_commission_total_tahawy IS NULL OR (length(effective_payer_commission_total_tahawy)>0 AND effective_payer_commission_total_tahawy NOT GLOB '*[^0-9]*' AND (effective_payer_commission_total_tahawy='0' OR substr(effective_payer_commission_total_tahawy,1,1)<>'0')));
+ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_buyer_commission_tahawy TEXT
+  CHECK (effective_payer_buyer_commission_tahawy IS NULL OR (length(effective_payer_buyer_commission_tahawy)>0 AND effective_payer_buyer_commission_tahawy NOT GLOB '*[^0-9]*' AND (effective_payer_buyer_commission_tahawy='0' OR substr(effective_payer_buyer_commission_tahawy,1,1)<>'0')));
+ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_seller_commission_tahawy TEXT
+  CHECK (effective_payer_seller_commission_tahawy IS NULL OR (length(effective_payer_seller_commission_tahawy)>0 AND effective_payer_seller_commission_tahawy NOT GLOB '*[^0-9]*' AND (effective_payer_seller_commission_tahawy='0' OR substr(effective_payer_seller_commission_tahawy,1,1)<>'0')));
+ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_budget_surplus_remainder_tahawy TEXT
+  CHECK (effective_payer_budget_surplus_remainder_tahawy IS NULL OR (length(effective_payer_budget_surplus_remainder_tahawy)>0 AND effective_payer_budget_surplus_remainder_tahawy NOT GLOB '*[^0-9]*' AND (effective_payer_budget_surplus_remainder_tahawy='0' OR substr(effective_payer_budget_surplus_remainder_tahawy,1,1)<>'0')));
+ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_snapshot_json TEXT
+  CHECK (effective_payer_snapshot_json IS NULL OR json_valid(effective_payer_snapshot_json));
+ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_snapshot_sha256 TEXT
+  CHECK (effective_payer_snapshot_sha256 IS NULL OR (length(effective_payer_snapshot_sha256)=64 AND effective_payer_snapshot_sha256 NOT GLOB '*[^0-9a-f]*'));
