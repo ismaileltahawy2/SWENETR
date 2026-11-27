@@ -14,6 +14,7 @@ import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-e
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
@@ -60,13 +61,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      let order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+      let order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
         id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
         commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
         buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;commission_destination_policy_version:string|null;
+        idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;
+        buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;
+        commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id) {
@@ -97,6 +101,28 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
         };
       }
+      if (order.commission_payer_tahawy_rule_version !== null) {
+        try {
+          if (order.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION) throw new Error("unsupported payer rule");
+          const expectedPayerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+            lineId:order.idempotency_key,merchantId:user.id,unitPriceMinor:order.unit_price_minor,
+            quantity:order.quantity,currency:order.currency,
+            currencyMinorUnitPrecision:order.currency_minor_unit_precision!,
+            currencyDefinitionVersionId:order.currency_definition_version_id!,
+          });
+          const expectedPayerJson=JSON.stringify(expectedPayerSnapshot);
+          if (order.commission_total_tahawy!==expectedPayerSnapshot.commissionTahawy
+            || order.buyer_commission_tahawy!==expectedPayerSnapshot.buyerCommissionTahawy
+            || order.seller_commission_tahawy!==expectedPayerSnapshot.sellerCommissionTahawy
+            || order.budget_surplus_remainder_tahawy!==expectedPayerSnapshot.budgetSurplusRemainderTahawy
+            || order.commission_payer_tahawy_snapshot_json!==expectedPayerJson
+            || order.commission_payer_tahawy_snapshot_sha256!==await digestHex(expectedPayerJson)) {
+            throw new Error("payer snapshot mismatch");
+          }
+        } catch {
+          return {ok:false as const,message:"لقطة توزيع TAHAWY للطلب غير مكتملة أو تغيرت؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+        }
+      }
       const originalOrderQuantity = order.quantity;
       const adjustmentResult = await db.prepare(
         "SELECT id,sequence_number,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at FROM order_quantity_adjustments WHERE order_id=? ORDER BY sequence_number ASC",
@@ -112,6 +138,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return {ok:false as const,message:"سجل تعديلات الكمية غير متسق مع الكمية الأصلية؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
       }
       const remainingOrderQuantity = originalOrderQuantity-cancelledQuantity;
+      if (order.commission_payer_tahawy_rule_version !== null && cancelledQuantity > 0) {
+        return {ok:false as const,message:"الإلغاء الجزئي لهذا الإصدار من لقطة TAHAWY يحتاج إلى تسجيل فروق TAHAWY append-only قبل الإتمام؛ أوقفنا الإتمام مؤقتًا لحماية اللقطة الأصلية."};
+      }
       const quantityAdjustmentEvidenceSha256 = await digestHex(JSON.stringify(quantityAdjustments));
       if (cancelledQuantity > 0) {
         let revised;
@@ -806,6 +835,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
           commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
           commissionDestinationPolicyVersion:order.commission_destination_policy_version,
+           commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
+           commissionTotalTahawy:order.commission_total_tahawy,buyerCommissionTahawy:order.buyer_commission_tahawy,
+           sellerCommissionTahawy:order.seller_commission_tahawy,budgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
+           commissionPayerTahawySnapshotJson:order.commission_payer_tahawy_snapshot_json,
+           commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
           commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
           sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
           sellerNetMinor:order.seller_net_minor,
@@ -909,6 +943,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           tahawySplitRuleVersion:tahawyPlan?.splitRuleVersion ?? null,
           tahawyTreeWeightingRuleVersion:tahawyPlan?.treeWeightingRuleVersion ?? null,
           commissionDestinationPolicyVersion:destinationPlan?.policyVersion ?? null,
+           payerCommissionTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
+           payerCommissionTotalTahawy:order.commission_total_tahawy,
+           payerBuyerCommissionTahawy:order.buyer_commission_tahawy,
+           payerSellerCommissionTahawy:order.seller_commission_tahawy,
+           payerBudgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
+           payerSnapshotJson:order.commission_payer_tahawy_snapshot_json,
+           payerSnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
           snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
           destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
         };
