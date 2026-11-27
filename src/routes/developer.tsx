@@ -15,6 +15,7 @@ type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحمي�
 type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
 type V3SettlementResult = Awaited<ReturnType<typeof prepareOwnerReferralV3Settlement>>;
 type TahawyCompensationQueueResult = Awaited<ReturnType<typeof getOwnerTahawyAggregationCompensationQueue>>;
+type CurrencyDefinitionStatusState = Awaited<ReturnType<typeof getOwnerCurrencyDefinitionStatus>> | { ok: false; message: string };
 
 const ownerModules = [
   {
@@ -93,7 +94,7 @@ function DeveloperBudgetSurplusPage() {
   const [tahawyApprovalNeedsRefresh, setTahawyApprovalNeedsRefresh] = useState<Record<string,boolean>>({});
   const [tahawyApprovalBusy, setTahawyApprovalBusy] = useState<string | null>(null);
   const [tahawyApprovalFeedback, setTahawyApprovalFeedback] = useState<string | null>(null);
-  const [currencyDefinitionStatus, setCurrencyDefinitionStatus] = useState<Awaited<ReturnType<typeof getOwnerCurrencyDefinitionStatus>> | null>(null);
+  const [currencyDefinitionStatus, setCurrencyDefinitionStatus] = useState<CurrencyDefinitionStatusState | null>(null);
   const [currencyBulkReason, setCurrencyBulkReason] = useState("");
   const [currencyBulkConfirmation, setCurrencyBulkConfirmation] = useState("");
   const [currencyBulkBusy, setCurrencyBulkBusy] = useState(false);
