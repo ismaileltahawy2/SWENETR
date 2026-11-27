@@ -1272,7 +1272,7 @@ describe("persistent agent task runtime migration 0186", () => {
     const now = Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:recovery','task:test','workload:test','grant:test','decision:test',1,100,4102444800,'dispatch:recovery:idem')").run();
     const startedAt = now - 100;
-    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:expired','task:test','dispatch:recovery','workload:test',1,?,?,?)").run("f".repeat(64),startedAt,startedAt,now-1);
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:expired','task:test','dispatch:recovery','workload:test',1,?,?,?,?)").run("f".repeat(64),startedAt,startedAt,now-1);
     db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:recovery'").run();
     db.query("UPDATE agent_tasks SET status='claimed',current_dispatch_id='dispatch:recovery',current_lease_id='lease:expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(startedAt);
     db.query("UPDATE agent_tasks SET status='running',execution_started_at_epoch_seconds=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run(startedAt,startedAt);
