@@ -338,7 +338,7 @@ test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:
   expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([49, 49]);
   expect(plan.lines).toContainEqual({
     mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
-    amountMinor: 1, depthFromRoot: null,
+    dispositionReason: "fractional_remainder", amountMinor: 1, depthFromRoot: null,
   });
   expect(plan.lines.filter((line) => line.subpath === "vertical_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(51);
 });
@@ -361,13 +361,13 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
   });
   expect(plan.lines).toContainEqual({
     mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held",
-    amountMinor: 200, depthFromRoot: null,
+    dispositionReason: "evidence_unverified", amountMinor: 200, depthFromRoot: null,
   });
   expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
   expect(plan.totalAccountedMinor).toBe(300);
 });
 
-test("V3 verified absence sends only its own mechanism pool to Budget Surplus", () => {
+test("V3 verified absence transfers its mechanism pool to the sole remaining present mechanism", () => {
   const evidence = {
     ...validV3OrderEvidence(),
     verticalMerchant: v3Evidence("verified_absent", "v3-merchant", [], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
@@ -383,11 +383,11 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     verticalCustomerRecipients: [],
     horizontalMerchantRecipients: [{ id: "hm-only" }],
   });
-  expect(plan.lines).toContainEqual({
-    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
-    amountMinor: 71, depthFromRoot: null,
-  });
-  expect(plan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(29);
+  expect(plan.poolTransfers).toEqual([{
+    sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 71,
+  }]);
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor)).toEqual([100]);
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalAccountedMinor).toBe(100);
 });
 
