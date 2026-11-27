@@ -1,4 +1,4 @@
-> **DATED INVARIANT REGISTER — CURRENT POLICY RECONCILIATION (2026-11-27).** The old Section 4.4 referral-policy conflict gate and the old buyer-pays-full wording are superseded. New invariants must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This file remains useful for technical cross-domain constraints; conflicting dated policy text below is historical only.
+> **DATED INVARIANT REGISTER — CURRENT POLICY RECONCILIATION (2026-11-27).** The old Section 4.4 referral-policy conflict gate, old Section 4.5 weighting ambiguity, old 20%-total-referral proposal, and buyer-pays-full wording are superseded. New invariants must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The resolved current rules are 50% project / 10% Association / 20% independent horizontal merchant-only / 20% independent vertical; only the two vertical 10% sides may resolve a verified-absent side within the vertical pool; no horizontal↔vertical transfer; root-to-leaf weights 1:2:4:8:...; customers have no horizontal referral entitlement; both transaction parties are excluded; unverified evidence remains held; and customer/merchant partial cancellation is permitted under distinct role-specific rules. Historical conflict text below is provenance only and cannot block or redefine new writes.
 
 # SWENETR — Cross-Domain Invariants and State-Machine Catalogue
 **Date:** 2026-11-17  
@@ -14,7 +14,7 @@ This invariant catalogue is based on the GitHub development branch and owner pol
 
 
 
-When two layers disagree, enforce the following order until the owner resolves a policy conflict:
+When layers disagree on a new-write policy, enforce this order: (1) latest explicit owner decision and its effective scope; (2) the canonical current policy baseline; (3) immutable policy/version snapshots solely for historical replay; (4) source/schema guards and tests as implementation evidence, not policy authority; (5) dated audits and historical documents for provenance only. If the baseline is ambiguous, fail closed and hold affected financial decisions.
 
 1. Direct, latest owner decision and its explicit effective scope.
 2. Immutable policy/version snapshot already persisted on an order/allocation/settlement.
