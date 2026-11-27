@@ -378,7 +378,7 @@ test("migration 0281 rejects pending-surplus rows that do not exactly reconcile 
       vaultId: "reconcile-surplus-vault", orderId: "reconcile-surplus-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
-    for (const statement of statements) statement.run();
+    for (const statement of statements.slice(0, -1)) statement.run();
 
     const source = db.query("SELECT * FROM commission_pending_budget_surplus_entries ORDER BY id LIMIT 1")
       .get() as Record<string, unknown>;
@@ -409,7 +409,7 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
     const plan = makeSurplusPlan();
     const { planSha256, evidenceSha256 } = insertApprovedVault(db,"missing-surplus-mirror-order","missing-surplus-mirror-vault",plan);
     const captured: Array<{ sql: string; values: unknown[] }> = [];
-    buildPendingDestinationLedgerStatements({
+    const statements = buildPendingDestinationLedgerStatements({
       db: {
         prepare(sql: string) {
           return { bind(...values: unknown[]) { return { run: () => captured.push({ sql, values }) }; } };
@@ -417,7 +417,8 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
       },
       vaultId: "missing-surplus-mirror-vault", orderId: "missing-surplus-mirror-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
-    });
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
 
     for (const statement of captured.filter((item) =>
       item.sql.includes("INSERT INTO commission_pending_destination_lines"))) {
