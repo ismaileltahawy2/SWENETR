@@ -556,7 +556,10 @@ test("V3 minor and TAHAWY settlement plans conserve every three-path evidence-st
           ),
           horizontalMerchant: makePath(
             horizontalMerchantState, "matrix-order", "matrix-executor",
-            "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "matrix-horizontal-referrer", "hm-query",
+            horizontalMerchantState === "verified_absent"
+              ? "stockout_route_order_intents.accepted_order_preflight"
+              : "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+            "matrix-horizontal-referrer", "hm-query",
           ),
         };
         const verticalMerchant = verticalMerchantState === "verified_present"
