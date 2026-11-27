@@ -34,9 +34,12 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   }
 
   db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
-    VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10)
-  `).run(productId, sourceCurrency);
+    INSERT INTO products (
+      id, owner_id, title, price_minor, currency, stock,
+      currency_minor_unit_precision, currency_definition_version_id
+    )
+    VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10, 2, ?)
+  `).run(productId, sourceCurrency, "test-owner-approved-egp-818-2dp-v1");
 
   if (sourceCurrency === "EGP") {
     db.query(`
@@ -49,13 +52,15 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
         commission_payer_rule_version, commission_payer,
         commission_split_rule_version, commission_total_minor,
         buyer_commission_minor, seller_commission_minor,
-        buyer_payable_total_minor, seller_net_minor
+        buyer_payable_total_minor, seller_net_minor,
+        currency_minor_unit_precision, currency_definition_version_id
       ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
         1000000, 'accepted', 1,
         'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
         'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-        'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000)
+        'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000,
+        2, 'test-owner-approved-egp-818-2dp-v1')
     `).run(orderId, productId);
   } else {
     db.query(`
