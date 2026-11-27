@@ -30,8 +30,16 @@ const TASKS = Object.freeze({
   },
   "payer-tahawy-focused": {
     command: "bun",
-    args: ["test", "tests/commission-payer-tahawy.test.ts"],
-    timeout: 10 * 60_000,
+    args: [
+      "test",
+      "tests/commission-payer-tahawy.test.ts",
+      "tests/commission-payer-tahawy-integration.test.ts",
+      "tests/commission-payer-tahawy-sqlite.test.ts",
+      "tests/format-merchant-listed-price.test.ts",
+      "tests/customer-order-history-boundary.test.ts",
+      "tests/merchant-dashboard-attribution.test.ts",
+    ],
+    timeout: 15 * 60_000,
   },
   "lint": { command: "bun", args: ["run", "lint"], timeout: 20 * 60_000 },
 });
