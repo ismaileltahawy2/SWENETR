@@ -103,18 +103,19 @@ All financial screens must distinguish estimated, pending/held, funded, settled,
 
 The following are source-level routing notes, not a claim of full implementation:
 
-- The reviewed order creation path snapshots destination/referral policy identifiers in `src/lib/api/order.functions.ts`.
+- The reviewed order creation path snapshots destination/referral policy identifiers in `src/lib/api/order.functions.ts`. However, the active order/pending-vault/journal contract still persists integer-minor payer fields under the existing v5 rule; the exact TAHAWY 1.25%/1.25% payer snapshot is documented but not yet wired through order placement, migrations, pending-vault payload, journal projections, idempotency, cancellation and role read models. See `COMMISSION-PAYER-TAHAWY-EQUAL-SPLIT-CORRECTION-20261127.md`. This is a P0 implementation gap, not an accepted runtime behavior.
 - The destination V2 planner is `commission-destination-allocation-v2.ts`; the fulfillment path is `src/lib/api/order-fulfillment.functions.ts`; the independent referral planner is `referral-v4-settlement-plan.ts`.
 - The canonical baseline records V3 enrollment/replay readers as historical compatibility. V3 evidence loaders may be reused only as evidence adapters; they must not activate V3 transfer semantics for new allocations.
 - `referral-channel-allocation.ts` contains legacy V1/V3 transfer helpers. A complete exact-branch call-site proof that no unguarded new-write path can invoke them remains an open source-audit item. Do not claim they are unreachable solely from the current fulfillment handler's imports.
 - The V4 planner's pure-plan behavior is distinct from funded settlement. Complete persistence/promotion, funded Budget Surplus posting, exactly-once reconciliation and payout remain separate acceptance gates.
+- The current commission engine design and payer contract require exact TAHAWY precision for the buyer/seller split. Existing v5 integer-minor snapshots can yield a 13/12 split on a 25-minor-unit commission; that is not the approved equal 1.25%/1.25% result. The exact TAHAWY primitive exists as a separate helper, but its full order-to-journal integration and a forward-only schema version are not established by the current source checkpoint.
 - The policy baseline's source snapshot is PR #169 at `d2c9534158b256efd161d23aa84d41c05bc02a0c`. Corrective source work is separately tracked in PR #202 at `0f707a9ee2a77f81ca0b6e468627402a981b45e3`; do not imply that a docs-only branch has been tested as runtime source.
 - Termux Issue #200's 360 failures on `d2c9534` remain immutable historical evidence. PR #202 CircleCI success on `0f707a9` is a separate environment result; Termux Issue #203 is the exact-SHA device verification gate and must be recorded independently.
 
 ## 8. Dependency-ordered architecture synchronization
 
 1. **P0 — Policy authority parity:** ensure the policy registry, order snapshot builders, destination planner and all new-write guards select the same current immutable versions.
-2. **P0 — Financial conservation:** prove payer split and 50/10/20/20 destination envelope independently, then prove combined source-to-destination conservation with exact TAHAWY arithmetic.
+2. **P0 — Financial conservation:** integrate the exact 1.25%/1.25% TAHAWY payer snapshot end-to-end (order, migration guards, pending vault, journal, idempotency, cancellation and read models); then prove payer split and 50/10/20/20 destination envelope independently and prove combined source-to-destination conservation. Integer-minor 13/12 payer allocation is not acceptable for new orders.
 3. **P0 — Referral isolation:** prove vertical and horizontal evidence, verified-absence/held behavior, no cross-pool transfer and explicit historical replay isolation.
 4. **P0 — Journal completeness:** prove Association, project, referral and Budget Surplus pending/funded/settled journal behavior with idempotency and concurrency.
 5. **P0 — Currency/snapshot integrity:** approved registry definition and precision must flow from product to order, commission, pending plan and journal without implicit defaults or FX contamination.
@@ -129,7 +130,7 @@ The following are source-level routing notes, not a claim of full implementation
 - Every canonical policy clause maps to one owning context, one server-side command/query contract, one persisted evidence/snapshot requirement, one or more acceptance tests, and the affected UI/agent journeys.
 - No current document instructs a new write to use 1%, buyer-pays-full, 4:2:1, customer horizontal referral, or V2/V3 cross-mechanism transfer.
 - Every historical behavior is explicitly version-gated and replay-only.
-- Payer shares sum exactly to the commission source; destination shares sum exactly to the commission amount; all final dispositions conserve the source.
+- Payer shares sum exactly to the commission source in TAHAWY precision with no whole-minor-unit payer remainder; destination shares sum exactly to the commission amount; all final dispositions conserve the source.
 - Unverified evidence is held, verified absence is handled only within its own mechanism, and no whole payer minor-unit is gifted through rounding.
 - All order snapshots and original journal facts remain immutable under product edits, currency changes, cancellations and reversals.
 - Source presence, unit tests, CI, Termux, Worker/D1, funded settlement and production acceptance are reported as separate evidence levels.
