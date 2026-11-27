@@ -18,6 +18,7 @@ function database() {
     );
     CREATE TABLE commission_pending_vault (
       payer_commission_tahawy_rule_version TEXT,
+      gross_minor INTEGER NOT NULL,
       effective_payer_commission_total_tahawy TEXT,
       effective_payer_buyer_commission_tahawy TEXT,
       effective_payer_seller_commission_tahawy TEXT,
@@ -67,9 +68,10 @@ test("SQLite order trigger enforces exact 1.25% shares without numeric TAHAWY ca
 test("SQLite pending-vault trigger conserves the effective exact payer shares", () => {
   const db = database();
   try {
-    db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?)").run(rule, "2000000000", "1000000000", "1000000000", "0");
-    expect(() => db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?)").run(rule, "2000000001", "1000000000", "1000000000", "0")).toThrow();
-    expect(() => db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?)").run(rule, "2000000000", "1000000000", "999999999", "0")).toThrow();
+    db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?,?)").run(rule, 800, "2000000000", "1000000000", "1000000000", "0");
+    expect(() => db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?,?)").run(rule, 800, "2000000001", "1000000000", "1000000000", "0")).toThrow();
+    expect(() => db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?,?)").run(rule, 800, "2000000000", "1000000000", "999999999", "0")).toThrow();
+    expect(() => db.query("INSERT INTO commission_pending_vault VALUES(?,?,?,?,?,?)").run(rule, 801, "2000000000", "1000000000", "1000000000", "0")).toThrow();
   } finally {
     db.close();
   }
