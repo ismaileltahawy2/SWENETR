@@ -44,10 +44,10 @@ test("new orders snapshot the dual-vertical policy without creating V3 replay en
 test("V2 dual-vertical orders retain the V2 evidence path when V3 is not enabled", () => {
   const replay = fulfilledReplayBranch();
   const v2Read = replay.indexOf("loadReferralV2VerticalEvidenceSnapshot");
-  const v2Guard = replay.indexOf("&& !replayVerticalSnapshot", v2Read);
+  const noEnrollmentGate = replay.lastIndexOf("replayV3Enrollment.results.length === 0", v2Read);
+  const v2Guard = replay.indexOf("&& replayV3Enrollment.results.length === 0 && !replayVerticalSnapshot", v2Read);
   expect(v2Read).toBeGreaterThanOrEqual(0);
+  expect(noEnrollmentGate).toBeGreaterThanOrEqual(0);
+  expect(noEnrollmentGate).toBeLessThan(v2Read);
   expect(v2Guard).toBeGreaterThan(v2Read);
-  expect(replay.slice(v2Read, v2Guard)).toContain(
-    "replayV3EnrollmentIds.length === 0",
-  );
 });
