@@ -817,7 +817,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
          )
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
     ).bind(origin.canonical_product_id,actor.id,origin.id).all<{
-      id:string;title:string;price_minor:number;currency:string;stock:number;
+      id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
   });
