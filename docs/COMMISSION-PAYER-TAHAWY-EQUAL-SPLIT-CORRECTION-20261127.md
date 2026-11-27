@@ -92,3 +92,18 @@ The following integration code has now been added on the PR branch, pending exac
 - The focused tests now include source-contract checks for order creation, migration immutability, pending-vault matching and fulfillment replay. Exact-head Termux execution and a full typecheck/migration test remain pending.
 
 This is code integration in the repository branch, not production activation. No migration was applied to a live database; no collection, payout, settlement, reserve release or deployment occurred.
+## Implementation update 2 — append-only cancellation and effective vault amounts
+
+The initial temporary fulfillment block has been removed after wiring exact payer deltas through the append-only quantity-adjustment path:
+
+- Forward-only migration `0297_exact_tahawy_partial_cancellation.sql` adds original, previous-remaining, current-remaining, per-adjustment cancelled and cumulative cancelled TAHAWY payer fields to `order_quantity_adjustments`. Existing rows remain unchanged. The new insert guard ties each v3 adjustment to the immutable order snapshot and the previous adjustment's remaining snapshot.
+- `src/lib/api/order-partial-cancellation.functions.ts` reconstructs the immutable original TAHAWY payer snapshot, derives the previous and next remaining snapshots, calculates the exact buyer/seller cancellation delta in BigInt, checks conservation, hashes the expanded evidence and inserts all 16 payer fields in the same atomic batch as the existing inventory and order-event changes.
+- `src/lib/api/order-fulfillment.functions.ts` now reconstructs and verifies every append-only payer adjustment in sequence. It derives the effective remaining payer snapshot without changing the original order snapshot, includes original and effective snapshots in the vault payload, and validates both on fulfilled-order replay.
+- The pending vault now stores the original payer snapshot separately from the effective remaining payer snapshot. Its guard matches the original snapshot to the order, checks the effective snapshot against the remaining gross/currency envelope, and requires the effective payer total to equal the destination commission total.
+- The focused suite now contains source-contract checks for order placement/replay, migration immutability, pending-vault original/effective snapshots, partial-cancellation deltas and fulfillment replay.
+
+### Remaining blockers
+
+- Canonical payer journal source rows, customer/merchant read models, refunds/reversals and display/settlement projection boundaries still require the v3 exact TAHAWY contract. The integer-minor v5 fields remain legacy compatibility projections and must not become the authoritative payer entitlement.
+- The new migrations have not been applied to a live database. Exact-head focused tests, TypeScript typecheck, full Bun suite and populated SQLite/D1 migration acceptance are queued or pending; no success is claimed until their outputs are inspected.
+- The PR remains Draft/open/unmerged. No collection, payout, settlement, reserve release, migration against live D1 or deployment was performed.
