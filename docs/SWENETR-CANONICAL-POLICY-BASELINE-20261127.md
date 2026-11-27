@@ -143,7 +143,7 @@ This routing description is source inspection, not a claim that funded settlemen
 
 Reviewed source snapshot: `d2c9534158b256efd161d23aa84d41c05bc02a0c` on PR #169.
 
-- The pure V4 referral planner and regression tests model independent vertical/horizontal pools, within-vertical side resolution, Budget Surplus dispositions, unverified holds, principal exclusion and root-to-leaf 1:2:4 weighting.
+- The pure V4 referral planner and regression tests model independent vertical/horizontal pools, within-vertical side resolution, Budget Surplus dispositions, unverified holds, principal exclusion and root-to-leaf 1:2:4:8:... weighting.
 - The destination-allocation V2 pure planner models the 50/10/20/20 destinations.
 - Pending-vault and V4 persistence work is staged as unfunded evidence/planning. The V4 writer builds a deterministic statement batch; this does not establish completed funded settlement/promotion or payout.
 - TAHAWY destination persistence, all-destination posting/reconciliation, exactly-once promotion and owner-only funded Budget Surplus operations remain separate implementation/acceptance gates.
@@ -160,9 +160,11 @@ Any owner-approved policy change must update this baseline (or a newer successor
 
 The source references in Sections 13–14 above identify the original PR #169 policy baseline and must not be mistaken for the latest corrective source head. The following exact-head evidence supersedes earlier source-head/status references for the named branches only:
 
-- **PR #202 — full-suite corrective source:** branch `fix/termux-issue-200-full-suite-20261127`, exact head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. GitHub reports `ci/circleci: verify = success` on this exact SHA: https://app.circleci.com/workflow/50739665-b0ef-481b-a5a5-b535266f3815/job/3cc86cdb-94c4-46ab-a563-9727c0afb82d. This is hosted CI evidence only; it is not a Termux Issue #203 device-run result and does not establish production D1 acceptance.
+- **PR #202 — full-suite corrective source:** branch `fix/termux-issue-200-full-suite-20261127`, exact head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. GitHub reports `ci/circleci: verify = success` on this exact SHA: https://app.circleci.com/workflow/50739665-b0ef-481b-a5a5-b535266f3815/job/3cc86cdb-94c4-46ab-a563-9727c0afb82d. This is hosted CI evidence only; it is not a Termux device-run result and does not establish production D1 acceptance.
 - **PR #204 — storefront exact payer display:** branch `fix/tahawy-payer-ui-exact-display-20261127`, exact head `e14beeb98911c1ad6f4c9db848be0711d0024eb4`. GitHub reports `ci/circleci: verify = success` on this exact SHA: https://app.circleci.com/workflow/a7e61dce-1036-4b36-90af-1c22e581ed1e/job/d77cf13d-7c44-4830-bd06-db0557309813. This does not prove browser/Worker/D1 production acceptance.
-- **PR #201 — this documentation branch:** its preceding exact head `1d5aa0f0b40d0fcef980f95b05bd3342d5edee3a` passed CircleCI before this refresh. Any documentation commit made after that SHA requires its own exact-head CI result.
-- **Termux Issue #200:** preserve the original result (exit 1; 1,667 passed / 360 failed) on original source SHA `d2c9534158b256efd161d23aa84d41c05bc02a0c`. PR #202 CircleCI success must not overwrite or be described as a successful rerun of that device suite. Termux Issue #203 remains a separate exact-SHA device acceptance gate until its actual runner result is inspected.
+- **PR #201 — this documentation branch:** current head `c7dae9c700484299d213a4ded415844853c26a59` passed CircleCI `ci/circleci: verify` on that exact SHA: https://app.circleci.com/workflow/c8dadd80-108f-49cc-b256-415c08361233/job/b3fd8a62-34ab-452f-9840-dbd04b840a87. A later documentation commit requires a new exact-head check.
+- **Termux Issue #200:** preserve the original result (exit 1; 1,667 passed / 360 failed) on original source SHA `d2c9534158b256efd161d23aa84d41c05bc02a0c`. PR #202 CircleCI success must not overwrite or be described as a successful rerun of that device suite.
+- **Termux Issue #203:** completed on PR #202 SHA `0f707a9ee2a77f81ca0b6e468627402a981b45e3` with exit 1 (1,663 passed / 364 failed). This result is immutable for that SHA.
+- **Termux Issue #206:** open exact-SHA rerun targeting PR #202 head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. No device result is present yet; acceptance remains blocked until its runner reports exit 0 and complete output.
 
 The source changes remain on separate PRs. This documentation refresh does not merge them, apply migrations to shared/production D1, activate commission collection or settlement, release reserves, pay beneficiaries, deploy, or publish the platform.
