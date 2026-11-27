@@ -163,3 +163,11 @@ The payer snapshot now reaches the existing canonical commission journal and bot
 - Extended the in-memory SQLite test to execute migrations 0298 and 0299 together and exercise a two-adjustment sequence plus tampered delta, cumulative, and previous-balance cases. This remains a focused trigger test using a minimal schema, not a full replay of 0295–0299 against the complete application schema or a populated D1 database.
 - Added 0299 to the focused GitHub Actions path filters and migration contract test.
 - **Verification pending:** no claim is made that the updated SQLite test, TypeScript check, or full suite has passed. The migrations remain unapplied to any live database. PR #169 remains Draft/open/unmerged; no deployment or financial activation occurred.
+
+
+## Verification defect correction — migration 0279 parser failure
+
+- The Termux full-suite result for commit `2ec3beb969d7408658842b4c44b3e8e5801ea78f` exposed a SQLite parser failure while applying migration 0279: `near "BEGIN": syntax error`.
+- Inspection isolated a missing closing parenthesis in the `trg_orders_buyer_commission_snapshot_insert_guard` WHEN expression. Corrected the expression terminator in migration 0279 so fresh test databases can parse and install the trigger.
+- This is a syntax-only correction to the migration source; it does not alter commission policy, stored values, or existing rows. The migration has not been applied to a live database in this project.
+- The complete Bun suite must be rerun at the corrected exact head to establish whether this resolves the reported failure and reveal any subsequent blockers. No test pass is claimed yet.
