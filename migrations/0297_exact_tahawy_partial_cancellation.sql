@@ -52,6 +52,51 @@ WHEN (
       AND NEW.cancelled_payer_commission_total_tahawy IS NOT NULL
       AND NEW.cancelled_payer_buyer_commission_tahawy IS NOT NULL
       AND NEW.cancelled_payer_seller_commission_tahawy IS NOT NULL
+      AND length(NEW.original_payer_commission_total_tahawy)>0
+      AND NEW.original_payer_commission_total_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.original_payer_commission_total_tahawy='0' OR substr(NEW.original_payer_commission_total_tahawy,1,1)<>'0')
+      AND length(NEW.original_payer_buyer_commission_tahawy)>0
+      AND NEW.original_payer_buyer_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.original_payer_buyer_commission_tahawy='0' OR substr(NEW.original_payer_buyer_commission_tahawy,1,1)<>'0')
+      AND length(NEW.original_payer_seller_commission_tahawy)>0
+      AND NEW.original_payer_seller_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.original_payer_seller_commission_tahawy='0' OR substr(NEW.original_payer_seller_commission_tahawy,1,1)<>'0')
+      AND length(NEW.previous_remaining_payer_commission_total_tahawy)>0
+      AND NEW.previous_remaining_payer_commission_total_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.previous_remaining_payer_commission_total_tahawy='0' OR substr(NEW.previous_remaining_payer_commission_total_tahawy,1,1)<>'0')
+      AND length(NEW.previous_remaining_payer_buyer_commission_tahawy)>0
+      AND NEW.previous_remaining_payer_buyer_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.previous_remaining_payer_buyer_commission_tahawy='0' OR substr(NEW.previous_remaining_payer_buyer_commission_tahawy,1,1)<>'0')
+      AND length(NEW.previous_remaining_payer_seller_commission_tahawy)>0
+      AND NEW.previous_remaining_payer_seller_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.previous_remaining_payer_seller_commission_tahawy='0' OR substr(NEW.previous_remaining_payer_seller_commission_tahawy,1,1)<>'0')
+      AND length(NEW.remaining_payer_commission_total_tahawy)>0
+      AND NEW.remaining_payer_commission_total_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.remaining_payer_commission_total_tahawy='0' OR substr(NEW.remaining_payer_commission_total_tahawy,1,1)<>'0')
+      AND length(NEW.remaining_payer_buyer_commission_tahawy)>0
+      AND NEW.remaining_payer_buyer_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.remaining_payer_buyer_commission_tahawy='0' OR substr(NEW.remaining_payer_buyer_commission_tahawy,1,1)<>'0')
+      AND length(NEW.remaining_payer_seller_commission_tahawy)>0
+      AND NEW.remaining_payer_seller_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.remaining_payer_seller_commission_tahawy='0' OR substr(NEW.remaining_payer_seller_commission_tahawy,1,1)<>'0')
+      AND length(NEW.adjustment_cancelled_payer_commission_total_tahawy)>0
+      AND NEW.adjustment_cancelled_payer_commission_total_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.adjustment_cancelled_payer_commission_total_tahawy='0' OR substr(NEW.adjustment_cancelled_payer_commission_total_tahawy,1,1)<>'0')
+      AND length(NEW.adjustment_cancelled_payer_buyer_commission_tahawy)>0
+      AND NEW.adjustment_cancelled_payer_buyer_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.adjustment_cancelled_payer_buyer_commission_tahawy='0' OR substr(NEW.adjustment_cancelled_payer_buyer_commission_tahawy,1,1)<>'0')
+      AND length(NEW.adjustment_cancelled_payer_seller_commission_tahawy)>0
+      AND NEW.adjustment_cancelled_payer_seller_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.adjustment_cancelled_payer_seller_commission_tahawy='0' OR substr(NEW.adjustment_cancelled_payer_seller_commission_tahawy,1,1)<>'0')
+      AND length(NEW.cancelled_payer_commission_total_tahawy)>0
+      AND NEW.cancelled_payer_commission_total_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.cancelled_payer_commission_total_tahawy='0' OR substr(NEW.cancelled_payer_commission_total_tahawy,1,1)<>'0')
+      AND length(NEW.cancelled_payer_buyer_commission_tahawy)>0
+      AND NEW.cancelled_payer_buyer_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.cancelled_payer_buyer_commission_tahawy='0' OR substr(NEW.cancelled_payer_buyer_commission_tahawy,1,1)<>'0')
+      AND length(NEW.cancelled_payer_seller_commission_tahawy)>0
+      AND NEW.cancelled_payer_seller_commission_tahawy NOT GLOB '*[^0-9]*'
+      AND (NEW.cancelled_payer_seller_commission_tahawy='0' OR substr(NEW.cancelled_payer_seller_commission_tahawy,1,1)<>'0')
       AND (
         (NEW.sequence_number=1
           AND NEW.previous_remaining_payer_commission_total_tahawy IS o.commission_total_tahawy
@@ -84,7 +129,7 @@ OR (
     OR NEW.remaining_payer_seller_commission_tahawy IS NOT NULL
     OR NEW.adjustment_cancelled_payer_commission_total_tahawy IS NOT NULL
     OR NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NOT NULL
-    OR NEW.adjustment_cancelled_payer_commission_seller_tahawy IS NOT NULL
+    OR NEW.adjustment_cancelled_payer_seller_commission_tahawy IS NOT NULL
     OR NEW.cancelled_payer_commission_total_tahawy IS NOT NULL
     OR NEW.cancelled_payer_buyer_commission_tahawy IS NOT NULL
     OR NEW.cancelled_payer_seller_commission_tahawy IS NOT NULL
