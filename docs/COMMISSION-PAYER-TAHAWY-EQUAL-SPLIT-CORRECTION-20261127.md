@@ -51,3 +51,26 @@ Added:
 A dedicated GitHub Actions workflow now runs only this focused test file on changes to the primitive/test/dependency lock. This is a verification path, not a substitute for the full project suite.
 
 **Still not wired into production order placement or persistence:** `order.functions.ts`, `commission-engine.ts`, migrations 0278/0279, pending-vault payload and columns, canonical journal rows, fulfillment guards, idempotency replay, customer/merchant read models and cancellation APIs still use the existing integer-minor v5 payer fields. The new version is not active for orders until all those boundaries are changed together. No existing v4/v5 snapshot is rewritten.
+
+
+## Production-boundary audit — blockers confirmed from source
+
+The integration cannot safely be implemented by changing only the order snapshot helper or by adding TAHAWY columns:
+
+1. `src/lib/api/order.functions.ts` currently imports `snapshotCommissionOrderLine` from `commission-engine.ts` and persists the v5 integer-minor payer fields on new orders.
+2. `migrations/0278_shared_commission_payer_split.sql` requires payer rule `commission-payer-v2-shared-125bp`, calculates buyer share with ceiling and seller share with floor, and derives buyer payable/seller net from those integer minor-unit values.
+3. `migrations/0295_automatic_partial_order_cancellation.sql` repeats the same integer split logic in the append-only adjustment trigger and the pending-vault insert guard. It also requires adjustment conservation against the original integer payer fields.
+4. `migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql` stores integer buyer/seller shares and enforces equality with the order snapshot and JSON payload.
+5. `src/lib/commerce/commission-pending-vault-writer.ts` accepts integer payer amounts and builds the pending vault insert around the v5 schema. It does not currently persist the new equal TAHAWY payer snapshot.
+6. `src/lib/commerce/commission-pending-tahawy-ledger-writer.ts` records destination entitlements in TAHAWY, but that is a separate allocation stage; it does not prove the payer split is present in the order or pending-vault source snapshot.
+
+### Required migration/integration sequence
+
+- Introduce a new, explicit payer-rule version; do not reinterpret `commission-payer-v2-shared-125bp` or mutate v4/v5 snapshots.
+- Add canonical TEXT TAHAWY payer-share snapshot fields and their rule version to both `orders` and `commission_pending_vault`, with insert guards that recompute from immutable gross/currency snapshots and verify exact equality and conservation.
+- Extend the append-only quantity-adjustment record with original, remaining and cancelled buyer/seller TAHAWY values; update the 0295-derived guard in a new forward-only migration, preserving all old adjustment rows.
+- Extend the pending-vault payload schema/hash and writer, order placement/idempotency replay, fulfillment guard, cancellation API and customer/merchant read models as one versioned contract.
+- Explicitly separate display/settlement minor-unit projections from exact TAHAWY payer entitlements. Never use a rounded integer projection to overwrite the exact equal payer shares, and never route a whole minor-unit remainder to Budget Surplus.
+- Add migration-level tests for v4/v5 compatibility, v6 exact shares, vault source matching, partial-cancellation conservation, replay and tamper rejection before activating the new rule for any order.
+
+No production integration or migration was applied in this checkpoint. The correct next implementation is a coordinated new snapshot version and forward-only schema/guard migration, not a local replacement of the current integer split formula.
