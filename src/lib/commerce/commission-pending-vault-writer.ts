@@ -54,7 +54,7 @@ export function buildPendingCommissionVaultInsert(input: {
   input.payerBuyerCommissionTahawy,input.payerSellerCommissionTahawy,
   input.payerBudgetSurplusRemainderTahawy,input.payerSnapshotJson,input.payerSnapshotSha256,
  ];
- const hasPayerSnapshot = payerFields.some(value => value !== null);
+ const hasPayerSnapshot = payerFields.some(value => value !== null && value !== undefined);
  const effectivePayerFields = [
   input.effectivePayerCommissionTotalTahawy,input.effectivePayerBuyerCommissionTahawy,
   input.effectivePayerSellerCommissionTahawy,input.effectivePayerBudgetSurplusRemainderTahawy,
@@ -62,7 +62,7 @@ export function buildPendingCommissionVaultInsert(input: {
  ];
  if (hasPayerSnapshot) {
   if (input.payerCommissionTahawyRuleVersion !== "commission-payer-v3-equal-125bp-tahawy"
-    || !payerFields.every(value => value !== null)
+    || !payerFields.every(value => value !== null && value !== undefined)
     || !/^(0|[1-9][0-9]*)$/.test(input.payerCommissionTotalTahawy!)
     || !/^(0|[1-9][0-9]*)$/.test(input.payerBuyerCommissionTahawy!)
     || input.payerBuyerCommissionTahawy !== input.payerSellerCommissionTahawy
@@ -82,7 +82,7 @@ export function buildPendingCommissionVaultInsert(input: {
     || payerSnapshot.currency !== input.currency) {
    throw new TypeError("pending vault payer snapshot does not match its order envelope");
   }
-  if (!effectivePayerFields.every(value => value !== null)
+  if (!effectivePayerFields.every(value => value !== null && value !== undefined)
     || !/^(0|[1-9][0-9]*)$/.test(input.effectivePayerCommissionTotalTahawy!)
     || !/^(0|[1-9][0-9]*)$/.test(input.effectivePayerBuyerCommissionTahawy!)
     || input.effectivePayerBuyerCommissionTahawy !== input.effectivePayerSellerCommissionTahawy
