@@ -1670,3 +1670,11 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Explicitly superseded dated conflict gates for the 1.25%/1.25% payer split, 50/10/20/20 destinations, independent vertical/horizontal pools, root-to-leaf 1:2:4:8... weighting, merchant-only horizontal referral, TAHAWY precision and partial cancellation by both customer and merchant.
 - Preserved old policy descriptions as historical evidence; no historical order/ledger snapshots were rewritten. No source code, migrations, production data, payout, settlement, deployment or public release changed.
 - Verification: documentation edits only. Exact-head CircleCI and the active Termux Issue #203 remain separate verification gates; no test pass is claimed by this changelog entry.
+
+
+## 2026-11-27 — TAHAWY payer architecture evidence correction
+
+- Inspected PR #202 source at exact SHA `0f707a9ee2a77f81ca0b6e468627402a981b45e3`: exact v3 payer snapshots are wired through order creation/idempotent replay, migrations 0296/0297, pending-vault original/effective snapshots, fulfillment verification, append-only partial cancellation, canonical commission journal and customer/merchant read models.
+- Corrected the architecture traceability record: these payer integration paths are source-present on PR #202, not merely proposed. CircleCI verify is a separate success record; Termux Issue #203 remains pending and no production D1 migration is claimed.
+- Clarified TAHAWY as exact sub-minor-unit precision (100,000,000 per smallest live-currency unit), not a spendable currency or parallel commission ledger. FX remains presentation-only for indicative foreign-product price display.
+- No source changes, production migrations, financial activation, payout or deployment were performed in this documentation update.
