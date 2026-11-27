@@ -132,7 +132,7 @@ Risk tier is the maximum impact of the requested effect, not the agent's self-as
 
 ## 9. Financial and commerce isolation
 
-The agent platform may explain and reconcile SWENETR's approved commission policy (2.50% of gross sale value; new payer split buyer 1.25% / seller 1.25%; destination 50% project / 10% Association / 20% horizontal / 20% vertical) and route/Association rules, but it consumes authoritative calculations and persisted ledger facts. It must not calculate a competing payable amount or mutate ledger rows. Buyer-pays-commission remains a commercial rule, not an agent-selected option.
+The agent platform may explain and reconcile SWENETR's approved commission policy (2.50% of gross sale value; new payer split buyer 1.25% / seller 1.25%; destination 50% project / 10% Association / 20% horizontal / 20% vertical) and route/Association rules, but it consumes authoritative calculations and persisted ledger facts. It must not calculate a competing payable amount or mutate ledger rows. The shared buyer/seller payer split remains a commercial rule, not an agent-selected option.
 
 The vertical and horizontal mechanisms are independent 20% pools. Horizontal is merchant-only; if no eligible horizontal merchant exists, its share goes to Budget Surplus and never to vertical. Vertical remains a separate two-sided 20% pool. Unverified evidence is held. Merchant transaction routing, eligibility, three-sale thresholds, restock epochs and entitlement caps remain deterministic domain rules. Association exact-product eligibility and in-stock conditions remain database-enforced.
 
