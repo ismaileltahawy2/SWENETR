@@ -766,3 +766,8 @@ The policy baseline and its architecture traceability document are the active au
 10. **P2 — Release acceptance:** complete legal/accounting/security/accessibility, full E2E, Worker/D1 and explicit owner release gates. No public deployment or financial activation is implied.
 
 **Acceptance rule:** do not mark a policy synchronized merely because a banner or index link exists. Each policy clause must map to an owner context, command/query, snapshot/evidence contract, test and affected role journey; record exact tested/untested status.
+
+
+## P0 source checkpoint — exact TAHAWY payer integration (2026-11-27)
+
+PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` now contains the source integration for exact buyer/seller 1.25%/1.25% TAHAWY payer snapshots: immutable order and pending-vault snapshots (migration 0296), append-only exact partial-cancellation deltas (migration 0297), canonical commission journal capture, idempotency/replay validation, fulfillment checks and customer/merchant read models. This P0 item is **source-integrated, not yet fully accepted**. Keep reversal/refund and post-fulfillment correction work open; require the exact-SHA Termux result from Issue #203 and populated SQLite/D1 migration evidence before marking verification complete. Do not rerun the unchanged SHA or alter it while the runner owns the job.
