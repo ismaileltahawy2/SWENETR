@@ -1,6 +1,5 @@
--- Append-only evidence rows for referral-tree amounts that remain held
--- because authoritative ancestry evidence is incomplete or unverified.
--- These rows are evidence records, not a second reserve or payout ledger.
+-- Append-only evidence rows for referral-tree amounts held because authoritative
+-- ancestry evidence is incomplete. These records do not create a second reserve.
 CREATE TABLE commission_referral_held_components (
   id TEXT PRIMARY KEY,
   settlement_id TEXT NOT NULL REFERENCES commission_referral_settlements(id),
@@ -16,10 +15,15 @@ CREATE TABLE commission_referral_held_components (
   UNIQUE(settlement_id,component_key)
 );
 
-CREATE INDEX idx_commission_referral_held_components_allocation
-  ON commission_referral_held_components(allocation_id,settlement_id);
+CREATE INDEX idx_commission_referral_held_components_reserve
+  ON commission_referral_held_components(reserve_id,settlement_id);
 
-CREATE TRIGGER trg_commission_referral_held_components_insert_guard
+CREATE VIEW commission_referral_held_component_balances AS
+SELECT reserve_id,SUM(amount_minor) AS held_minor
+FROM commission_referral_held_components
+GROUP BY reserve_id;
+
+CREATE TRIGGER trg_commission_referral_held_component_insert_guard
 BEFORE INSERT ON commission_referral_held_components
 WHEN NOT EXISTS (
   SELECT 1
@@ -30,43 +34,58 @@ WHEN NOT EXISTS (
     AND s.status='preparing'
     AND s.allocation_id=NEW.allocation_id
     AND s.reserve_id=NEW.reserve_id
+    AND s.order_id=a.order_id
     AND s.currency=NEW.currency
-    AND a.id=NEW.allocation_id
     AND a.order_id=s.order_id
     AND a.currency=NEW.currency
     AND a.rule_version='commission-split-v2-50-20-20-10'
-    AND r.id=NEW.reserve_id
+    AND a.referral_tree_share_minor>=NEW.amount_minor
     AND r.allocation_id=NEW.allocation_id
     AND r.bucket_key='referral'
     AND r.reason='held_for_review'
     AND r.status='reserved'
     AND r.amount_minor=a.referral_share_minor
-    AND NEW.amount_minor<=a.referral_tree_share_minor
-    AND NEW.component_key='referral_tree'
-    AND NEW.reason='unverified_ancestry'
+    AND json_valid(s.attribution_snapshot)
+    AND json_extract(s.attribution_snapshot,'$.evidenceSha256')=NEW.evidence_sha256
+    AND NEW.idempotency_key='referral-held-component:'||NEW.allocation_id||':'||NEW.component_key||':'||NEW.evidence_sha256
 )
 BEGIN
-  SELECT RAISE(ABORT,'held referral component must bind an unverified vertical component to its exact preparing settlement and reserve');
+  SELECT RAISE(ABORT,'held referral component must bind unverified ancestry to its exact preparing settlement, reserve, and evidence digest');
 END;
 
-CREATE TRIGGER trg_commission_referral_held_components_no_update
+CREATE TRIGGER trg_commission_referral_reclassification_excludes_held_component
+BEFORE INSERT ON commission_reserve_reclassifications
+WHEN NEW.component_key='referral_tree'
+  AND EXISTS (
+    SELECT 1 FROM commission_referral_held_components h
+    WHERE h.settlement_id=NEW.settlement_id
+      AND h.allocation_id=NEW.allocation_id
+      AND h.reserve_id=NEW.reserve_id
+      AND h.component_key='referral_tree'
+  )
+  AND NEW.amount_minor + COALESCE((
+    SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+    WHERE rc.settlement_id=NEW.settlement_id
+      AND rc.component_key='referral_tree'
+  ),0) > (
+    SELECT a.referral_tree_share_minor-h.amount_minor
+    FROM commission_referral_held_components h
+    JOIN commission_allocations a ON a.id=h.allocation_id
+    WHERE h.settlement_id=NEW.settlement_id
+      AND h.component_key='referral_tree'
+  )
+BEGIN
+  SELECT RAISE(ABORT,'referral-tree reclassification cannot consume an amount already held for unverified ancestry');
+END;
+
+CREATE TRIGGER trg_commission_referral_held_components_immutable
 BEFORE UPDATE ON commission_referral_held_components
 BEGIN
-  SELECT RAISE(ABORT,'held referral component evidence is immutable');
+  SELECT RAISE(ABORT,'held referral component facts are immutable');
 END;
 
 CREATE TRIGGER trg_commission_referral_held_components_no_delete
 BEFORE DELETE ON commission_referral_held_components
 BEGIN
-  SELECT RAISE(ABORT,'held referral component evidence is append-only');
-END;
-
-CREATE TRIGGER trg_commission_referral_held_components_no_insert_after_commit
-BEFORE INSERT ON commission_referral_held_components
-WHEN EXISTS (
-  SELECT 1 FROM commission_referral_settlements s
-  WHERE s.id=NEW.settlement_id AND s.status='committed'
-)
-BEGIN
-  SELECT RAISE(ABORT,'committed referral settlement cannot accept additional held evidence');
+  SELECT RAISE(ABORT,'held referral component facts are append-only');
 END;
