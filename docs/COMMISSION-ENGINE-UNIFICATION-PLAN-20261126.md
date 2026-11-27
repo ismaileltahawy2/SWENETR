@@ -1,3 +1,5 @@
+> **ACTIVE IMPLEMENTATION PLAN — CURRENT POLICY BOUNDARY (2026-11-27).** All new engine paths must implement the canonical policy baseline and must not reuse old payer or cross-mechanism referral behavior for new orders. Historical versions remain available only for exact snapshot replay. See [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # Unified Commission Engine — Implementation Plan
 **Date:** 2026-11-26  
 **Parent design:** docs/COMMISSION-ENGINE-UNIFICATION-DESIGN-20261126.md  
