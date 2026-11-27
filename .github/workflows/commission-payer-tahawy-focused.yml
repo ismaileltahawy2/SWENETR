@@ -15,8 +15,10 @@ on:
       - "src/routes/dashboard.tsx"
       - "migrations/0296_exact_tahawy_payer_order_snapshots.sql"
       - "migrations/0297_exact_tahawy_partial_cancellation.sql"
+      - "migrations/0298_exact_tahawy_database_arithmetic_guards.sql"
       - "tests/commission-payer-tahawy.test.ts"
       - "tests/commission-payer-tahawy-integration.test.ts"
+      - "tests/commission-payer-tahawy-sqlite.test.ts"
       - "tests/format-merchant-listed-price.test.ts"
       - "tests/customer-order-history-boundary.test.ts"
       - "tests/merchant-dashboard-attribution.test.ts"
@@ -37,8 +39,10 @@ on:
       - "src/routes/dashboard.tsx"
       - "migrations/0296_exact_tahawy_payer_order_snapshots.sql"
       - "migrations/0297_exact_tahawy_partial_cancellation.sql"
+      - "migrations/0298_exact_tahawy_database_arithmetic_guards.sql"
       - "tests/commission-payer-tahawy.test.ts"
       - "tests/commission-payer-tahawy-integration.test.ts"
+      - "tests/commission-payer-tahawy-sqlite.test.ts"
       - "tests/format-merchant-listed-price.test.ts"
       - "tests/customer-order-history-boundary.test.ts"
       - "tests/merchant-dashboard-attribution.test.ts"
@@ -69,4 +73,4 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
       - name: Run exact TAHAWY payer snapshot regressions
-        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts
+        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/commission-payer-tahawy-sqlite.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts
