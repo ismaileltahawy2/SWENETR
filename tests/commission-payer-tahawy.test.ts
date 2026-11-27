@@ -160,9 +160,6 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
     expect(fulfillmentSource).toContain("payerSnapshotValid");
     expect(fulfillmentSource).toContain("adjustmentEvidenceValid && payerSnapshotValid && tahawySnapshotValid");
   });
-});
-
-
 
   test("partial cancellation appends exact payer deltas and fulfillment reconstructs the effective remaining snapshot", () => {
     expect(cancellationSource).toContain("reviseCommissionPayerTahawyOrderLine");
