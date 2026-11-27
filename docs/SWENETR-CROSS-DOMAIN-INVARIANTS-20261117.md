@@ -1,3 +1,5 @@
+> **DATED INVARIANT REGISTER — CURRENT POLICY RECONCILIATION (2026-11-27).** The old Section 4.4 referral-policy conflict gate and the old buyer-pays-full wording are superseded. New invariants must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This file remains useful for technical cross-domain constraints; conflicting dated policy text below is historical only.
+
 # SWENETR — Cross-Domain Invariants and State-Machine Catalogue
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
@@ -32,12 +34,12 @@ A code helper, migration comment or UI label cannot override an owner policy. A 
 
 ### 2.2 Commercial facts
 - Merchant-listed price, buyer commission, seller net, order gross and currency/precision are separate facts.
-- New ordinary-sale commission is calculated at 2.5% of eligible gross sale value. The buyer bears it separately; it is not silently added to the merchant-listed price.
+- New ordinary-sale commission is 2.50% of eligible gross sale value. New orders assign 1.25% to the buyer and 1.25% to the seller, separately from merchant-listed gross; neither party bears the other's share.
 - The order stores immutable price, currency, payer, rate, split, policy version, tree-weighting version and idempotency identity as applicable.
 - Product edits, price changes, FX display quotes or policy changes must not rewrite accepted historical orders.
 
 ### 2.3 Financial separation and conservation
-- The fixed component model is 50% project / 20% vertical registration referral / 20% horizontal transaction referral / 10% Merchant Association. The split is fixed absent direct owner authorization.
+- The current destination model is 50% project / 10% Merchant Association / 20% independent horizontal merchant referral / 20% independent two-sided vertical registration referral. The split is fixed absent direct owner authorization.
 - Component identity is preserved from allocation through reserve, reward, hold, surplus, reversal and reconciliation.
 - Project share, vertical referral, horizontal referral, Association, Budget Surplus, TAHAWY aggregation and any future SWENETR backing/fee records are separate ledgers.
 - Cash minor-unit reserves and TAHAWY precision holds are separate financial instruments. A TAHAWY hold is not a cash reserve, payout, FX event or wallet credit.
@@ -98,7 +100,7 @@ Same-state updates may occur for unrelated fields, but a terminal order status c
 ### 4.1 Commission calculation
 - Rate: 250 basis points (2.50%) of eligible gross sale value.
 - Arithmetic: integer minor units and deterministic rounding.
-- Allocation: fixed 50/20/20/10 component weights with exact conservation.
+- Allocation: 50% project / 10% Association / 20% horizontal / 20% vertical, with exact conservation and no cross-mechanism transfers.
 - Buyer fee is separately snapshotted; merchant-listed gross is not silently modified.
 - Allocation policy version and per-order facts are immutable.
 
