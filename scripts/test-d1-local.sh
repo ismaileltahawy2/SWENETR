@@ -1340,26 +1340,26 @@ for TABLE_COLUMN in \
   TABLE="${TABLE_COLUMN%%|*}"
   COLUMN="${TABLE_COLUMN##*|}"
   EXACT_PAYER_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='$COLUMN';")"
-  printf '%s\\n' "$EXACT_PAYER_COLUMN_CHECK"
+  printf '%s\n' "$EXACT_PAYER_COLUMN_CHECK"
   printf '%s' "$EXACT_PAYER_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: exact TAHAWY payer column $TABLE.$COLUMN is missing after migrations" >&2
     exit 1
   }
 done
 
-for TRIGGER in \\
-  trg_orders_require_exact_tahawy_payer_snapshot \\
-  trg_orders_exact_tahawy_payer_snapshot_immutable \\
-  trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot \\
-  trg_commission_ledger_capture_exact_tahawy_payers \\
-  trg_commission_ledger_capture_vault \\
-  trg_order_quantity_adjustment_exact_tahawy_payer_guard \\
-  trg_orders_exact_tahawy_payer_arithmetic \\
-  trg_commission_pending_vault_exact_tahawy_arithmetic \\
-  trg_order_quantity_adjustment_exact_tahawy_arithmetic \\
+for TRIGGER in \
+  trg_orders_require_exact_tahawy_payer_snapshot \
+  trg_orders_exact_tahawy_payer_snapshot_immutable \
+  trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot \
+  trg_commission_ledger_capture_exact_tahawy_payers \
+  trg_commission_ledger_capture_vault \
+  trg_order_quantity_adjustment_exact_tahawy_payer_guard \
+  trg_orders_exact_tahawy_payer_arithmetic \
+  trg_commission_pending_vault_exact_tahawy_arithmetic \
+  trg_order_quantity_adjustment_exact_tahawy_arithmetic \
   trg_order_quantity_adjustment_exact_tahawy_conservation; do
   EXACT_PAYER_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EXACT_PAYER_TRIGGER_CHECK"
+  printf '%s\n' "$EXACT_PAYER_TRIGGER_CHECK"
   printf '%s' "$EXACT_PAYER_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: exact TAHAWY payer trigger $TRIGGER is missing after migrations" >&2
     exit 1
@@ -1392,15 +1392,15 @@ for REQUIRED_SQL in \
   }
 done
 
-for SPEC in \\
-  'trg_orders_exact_tahawy_payer_arithmetic|1250000|commission_basis_minor|commission_total_tahawy' \\
-  'trg_commission_pending_vault_exact_tahawy_arithmetic|1250000|NEW.gross_minor|effective_payer_commission_total_tahawy' \\
-  'trg_order_quantity_adjustment_exact_tahawy_arithmetic|original_payer_commission_total_tahawy|remaining_payer_commission_total_tahawy|adjustment_cancelled_payer_commission_total_tahawy' \\
+for SPEC in \
+  'trg_orders_exact_tahawy_payer_arithmetic|1250000|commission_basis_minor|commission_total_tahawy' \
+  'trg_commission_pending_vault_exact_tahawy_arithmetic|1250000|NEW.gross_minor|effective_payer_commission_total_tahawy' \
+  'trg_order_quantity_adjustment_exact_tahawy_arithmetic|original_payer_commission_total_tahawy|remaining_payer_commission_total_tahawy|adjustment_cancelled_payer_commission_total_tahawy' \
   'trg_order_quantity_adjustment_exact_tahawy_conservation|NEW.previous_remaining_payer_buyer_commission_tahawy|NEW.cancelled_payer_buyer_commission_tahawy|ltrim(output'; do
   TRIGGER="${SPEC%%|*}"
   REMAINING="${SPEC#*|}"
   BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$BODY"
+  printf '%s\n' "$BODY"
   while [[ -n "$REMAINING" ]]; do
     REQUIRED_SQL="${REMAINING%%|*}"
     if [[ "$REMAINING" == *'|'* ]]; then
