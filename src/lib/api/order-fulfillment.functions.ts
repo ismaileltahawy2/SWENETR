@@ -19,7 +19,7 @@ import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, reviseCommissionPayerTahawyOrderL
 import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
 
-import type { RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
+import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
 
@@ -407,7 +407,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   hop.original_product_id,hop.original_merchant_id,hop.receiving_product_id,hop.receiving_merchant_id,
                   hop.canonical_product_id,hop.manufacturing_year,hop.route_status_snapshot,
                 ]);
-                const recomputedPathSha=await digestHex(pathJson);
+                const recomputedPathSha=await digestHex(pathJson as string);
                 routeValid=routeValid && recomputedPathSha===pathSha
                   && exactEvidence?.count===1 && exactIntent?.count===1
                   && exactSession?.count===1 && exactSession.path_snapshot_json===pathJson
@@ -489,7 +489,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
                 source_destination_commit_id:string;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;
                 vertical_pool_minor:number;horizontal_pool_minor:number;total_input_minor:number;total_accounted_minor:number;
-                evidence_json:string;evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
+                evidence_json:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
                 committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;committed_total_input_minor:number;
                 committed_vertical_pool_minor:number;committed_horizontal_pool_minor:number;surplus_line_count:number;surplus_total_minor:number;
                 actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
@@ -517,14 +517,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && payload.fulfillmentEvidence.channelAvailability
                 && payload.fulfillmentEvidence.referralV3RoutePreflight){
                 const fulfillment=payload.fulfillmentEvidence;
-                const availability=fulfillment.channelAvailability;
+                const verticalEvidence=fulfillment.verticalAncestryEvidence!;
+                const availability=fulfillment.channelAvailability!;
                 const rebuiltEvidence=await buildPendingReferralV4FulfillmentEvidence({
                   orderId:order.id,
                   merchantId:user.id,
                   customerId:order.customer_user_id,
-                  merchantPath:fulfillment.verticalAncestryEvidence.merchant as never,
+                  merchantPath:verticalEvidence.merchant as never,
                   customerPath:order.customer_user_id
-                    ? fulfillment.verticalAncestryEvidence.customer as never
+                    ? verticalEvidence.customer as never
                     : null,
                   routePreflight:fulfillment.referralV3RoutePreflight as never,
                   eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
@@ -838,7 +839,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
         }
         if (!merchantPath) return {ok:false as const,message:"تعذر تحميل دليل إحالة التاجر؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
-        let destinationPlan: ReturnType<typeof buildCommissionDestinationPlanV2> | null = null;
+        let destinationPlan: ReturnType<typeof planCommissionEntitlements> | null = null;
         let destinationPlanSha256: string | null = null;
         let destinationEvidenceSha256: string | null = null;
         let destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending" = "not_snapshotted";
@@ -1124,6 +1125,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         let v4CommitIndex=-1;
         if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
           try {
+            if (order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1) {
+              return {ok:false as const,message:"إصدار قاعدة شجرة الإحالة المحفوظ لا يطابق سياسة V4 المعتمدة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+            }
             const v4Persistence = await buildCommissionReferralV4PendingPlan(db as never,{
               vaultId,
               orderId:order.id,
@@ -1135,7 +1139,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               verticalPoolMinor:destinationPlan.verticalPoolMinor,
               horizontalPoolMinor:destinationPlan.horizontalPoolMinor,
               orderEvidence:referralV4Evidence.orderEvidence,
-              treeWeightingRuleVersion:order.referral_tree_rule_version,
+              treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
               verticalMerchantRecipients:referralV4Evidence.verticalMerchantRecipients,
               verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
               horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
