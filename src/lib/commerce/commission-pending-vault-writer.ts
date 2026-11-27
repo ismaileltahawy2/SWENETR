@@ -93,7 +93,8 @@ export function buildPendingCommissionVaultInsert(input: {
   let effectivePayerSnapshot: Record<string, unknown>;
   try { effectivePayerSnapshot = JSON.parse(input.effectivePayerSnapshotJson!) as Record<string, unknown>; }
   catch { throw new TypeError("pending vault effective TAHAWY payer snapshot JSON is invalid"); }
-  if (effectivePayerSnapshot.payerRuleVersion !== input.payerCommissionTahawyRuleVersion
+  if (input.commissionTahawy !== input.effectivePayerCommissionTotalTahawy
+    || effectivePayerSnapshot.payerRuleVersion !== input.payerCommissionTahawyRuleVersion
     || effectivePayerSnapshot.commissionTahawy !== input.effectivePayerCommissionTotalTahawy
     || effectivePayerSnapshot.buyerCommissionTahawy !== input.effectivePayerBuyerCommissionTahawy
     || effectivePayerSnapshot.sellerCommissionTahawy !== input.effectivePayerSellerCommissionTahawy
