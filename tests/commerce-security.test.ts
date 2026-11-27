@@ -95,6 +95,8 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("snapshotCommissionOrderLine({");
   expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== commissionBasis");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
+  expect(handler).toContain("payerTahawyOrderSnapshot.buyerCommissionTahawy");
+  expect(handler).toContain("payerTahawyOrderSnapshot.sellerCommissionTahawy");
   expect(handler).toContain("buyerCommissionPrice.buyerCommissionMinor");
   expect(handler).toContain("buyerCommissionPrice.sellerCommissionMinor");
   expect(handler).toContain("buyerCommissionPrice.buyerPayableTotalMinor");
@@ -178,7 +180,8 @@ test("product prices cannot round down to zero stored minor units", () => {
   const handler = api.slice(start, end);
   // Product creation uses the shared decimal-safe conversion for both the minimum
   // one-minor-unit guard and the value persisted to the database.
-  expect(handler).toContain("currencyDefinition.minor_unit_precision >= 0");
+  expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
+  expect(handler).toContain("if (priceMinor < 1)");
   expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
 });
 
