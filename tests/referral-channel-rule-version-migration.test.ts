@@ -218,7 +218,7 @@ function validV3OrderEvidence() {
     customerId: "v3-customer",
     verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"], "stockout_route_order_intents.accepted_order_preflight"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"], "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
 }
 
@@ -268,14 +268,14 @@ test("V3 evidence contract rejects cross-order and cross-principal evidence", ()
 test("V3 verified absence requires authoritative completeness, evidence IDs, and digest", () => {
   const noEvidenceId = validV3OrderEvidence();
   noEvidenceId.verticalCustomer = {
-    ...v3Evidence("verified_absent", "v3-customer"),
+    ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound"),
     evidenceIds: [],
   };
   expect(() => validateReferralV3OrderEvidence(noEvidenceId)).toThrow(/authoritative completeness/);
 
   const noDigest = validV3OrderEvidence();
   noDigest.verticalCustomer = {
-    ...v3Evidence("verified_absent", "v3-customer"),
+    ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound"),
     snapshotDigest: "",
   };
   expect(() => validateReferralV3OrderEvidence(noDigest)).toThrow(/authoritative completeness/);
@@ -372,7 +372,7 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     ...validV3OrderEvidence(),
     verticalMerchant: v3Evidence("verified_absent", "v3-merchant", [], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"], "stockout_route_order_intents.accepted_order_preflight"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"], "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
