@@ -1,3 +1,9 @@
+
+
+## 0. Current-policy clarification — verified absence versus unverified evidence
+
+The phrase “amount without an eligible beneficiary” in the dated checkpoints means **authoritatively verified absence under the relevant component's own evidence contract**, not missing, incomplete, ambiguous, stale or untrusted evidence. Verified absence may route only that component's amount to Budget Surplus under its approved rule. Unverified evidence remains held in `policy_review`; it must never be transferred to another component or classified as surplus. Equal-share indivisible remainders follow the canonical remainder rule and are recorded separately. The launch gate does not override these dispositions and cannot itself activate funded posting, promotion, payout, reserve release or deployment.
+
 > **ACTIVE FINANCIAL ACTIVATION GATE — CURRENT POLICY BOUNDARY (2026-11-27).** The gate may control posting/promotion only; it must not alter the canonical 2.50% shared-payer calculation, immutable destination allocation, independent V4 referral pools or order fulfillment semantics. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). A pending vault record is not a collection, settlement or payout.
 
 # Commission launch gate — default closed
