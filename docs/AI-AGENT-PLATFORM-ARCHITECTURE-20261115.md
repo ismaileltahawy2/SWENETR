@@ -1,3 +1,5 @@
+> **CURRENT AGENT POLICY BOUNDARY (2026-11-27).** Agents may explain and reconcile only the canonical commission/referral policy; they must consume authoritative domain calculations and cannot select policy versions or mutate financial records. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # SWENETR AI Agent Platform Architecture
 **Date:** 2026-11-15  
 **Status:** Additive architecture specification. Implementation status is separated from target design.
@@ -130,9 +132,9 @@ Risk tier is the maximum impact of the requested effect, not the agent's self-as
 
 ## 9. Financial and commerce isolation
 
-The agent platform may explain and reconcile SWENETR's approved commission policy (2.5% of gross sale value, split 50/20/20/10) and route/Association rules, but it consumes authoritative calculations and persisted ledger facts. It must not calculate a competing payable amount or mutate ledger rows. Buyer-pays-commission remains a commercial rule, not an agent-selected option.
+The agent platform may explain and reconcile SWENETR's approved commission policy (2.50% of gross sale value; new payer split buyer 1.25% / seller 1.25%; destination 50% project / 10% Association / 20% horizontal / 20% vertical) and route/Association rules, but it consumes authoritative calculations and persisted ledger facts. It must not calculate a competing payable amount or mutate ledger rows. Buyer-pays-commission remains a commercial rule, not an agent-selected option.
 
-The 20% referral pool follows approved vertical/horizontal mechanism rules; customer horizontal referrals are not introduced. Merchant transaction routing, eligibility, three-sale thresholds, restock epochs and entitlement caps remain deterministic domain rules. Association exact-product eligibility and in-stock conditions remain database-enforced.
+The vertical and horizontal mechanisms are independent 20% pools. Horizontal is merchant-only; if no eligible horizontal merchant exists, its share goes to Budget Surplus and never to vertical. Vertical remains a separate two-sided 20% pool. Unverified evidence is held. Merchant transaction routing, eligibility, three-sale thresholds, restock epochs and entitlement caps remain deterministic domain rules. Association exact-product eligibility and in-stock conditions remain database-enforced.
 
 FX is presentation-only for the approved indicative customer display path; it must not enter order, commission, reserve, wallet or settlement calculations. TAHAWY remains a separate cashless aggregation mechanism under existing restrictions. Budget Surplus, reserves, held entitlements and payout boundaries remain separate. Agents may detect discrepancies and prepare exception cases, but only authorized domain writers may post facts or compensation.
 
