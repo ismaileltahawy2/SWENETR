@@ -898,6 +898,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         } else if (order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION) {
           return {ok:false as const,message:"لقطة العمولة المشتركة الجديدة تتطلب إصدار توزيع V2 قبل تثبيت العمولة وTAHAWY؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
         }
+        const effectivePayerSnapshotJson=effectivePayerTahawySnapshot ? JSON.stringify(effectivePayerTahawySnapshot) : null;
+        const effectivePayerSnapshotSha256=effectivePayerSnapshotJson ? await digestHex(effectivePayerSnapshotJson) : null;
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
           canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
@@ -914,6 +916,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
            sellerCommissionTahawy:order.seller_commission_tahawy,budgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
            commissionPayerTahawySnapshotJson:order.commission_payer_tahawy_snapshot_json,
            commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
+          effectiveCommissionTotalTahawy:effectivePayerTahawySnapshot?.commissionTahawy ?? null,
+          effectiveBuyerCommissionTahawy:effectivePayerTahawySnapshot?.buyerCommissionTahawy ?? null,
+          effectiveSellerCommissionTahawy:effectivePayerTahawySnapshot?.sellerCommissionTahawy ?? null,
+          effectiveBudgetSurplusRemainderTahawy:effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy ?? null,
+          effectiveCommissionPayerTahawySnapshotJson:effectivePayerSnapshotJson,
+          effectiveCommissionPayerTahawySnapshotSha256:effectivePayerSnapshotSha256,
           commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
           sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
           sellerNetMinor:order.seller_net_minor,
@@ -1024,6 +1032,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
            payerBudgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
            payerSnapshotJson:order.commission_payer_tahawy_snapshot_json,
            payerSnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
+           effectivePayerCommissionTotalTahawy:effectivePayerTahawySnapshot?.commissionTahawy ?? null,
+           effectivePayerBuyerCommissionTahawy:effectivePayerTahawySnapshot?.buyerCommissionTahawy ?? null,
+           effectivePayerSellerCommissionTahawy:effectivePayerTahawySnapshot?.sellerCommissionTahawy ?? null,
+           effectivePayerBudgetSurplusRemainderTahawy:effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy ?? null,
+           effectivePayerSnapshotJson,effectivePayerSnapshotSha256,
           snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
           destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
         };
