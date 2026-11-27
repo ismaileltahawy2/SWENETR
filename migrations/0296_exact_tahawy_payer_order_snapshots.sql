@@ -131,6 +131,7 @@ WHEN NOT EXISTS (
         AND NEW.effective_payer_buyer_commission_tahawy IS NOT NULL
         AND NEW.effective_payer_seller_commission_tahawy IS NEW.effective_payer_buyer_commission_tahawy
         AND NEW.effective_payer_budget_surplus_remainder_tahawy IS '0'
+        AND NEW.effective_payer_commission_total_tahawy IS NEW.commission_tahawy
         AND NEW.effective_payer_snapshot_json IS NOT NULL
         AND NEW.effective_payer_snapshot_sha256 IS NOT NULL
         AND json_extract(NEW.payload_json,'$.snapshot.effectiveCommissionTotalTahawy') IS NEW.effective_payer_commission_total_tahawy
