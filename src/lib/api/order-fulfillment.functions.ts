@@ -289,6 +289,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                  && typeof heldVault.payer_snapshot_json==="string"
                  && await digestHex(heldVault.payer_snapshot_json)===heldVault.payer_snapshot_sha256
                  && heldVault.effective_payer_commission_total_tahawy===effectivePayerTahawySnapshot?.commissionTahawy
+                 && heldVault.effective_payer_commission_total_tahawy===heldVault.commission_tahawy
                  && heldVault.effective_payer_buyer_commission_tahawy===effectivePayerTahawySnapshot?.buyerCommissionTahawy
                  && heldVault.effective_payer_seller_commission_tahawy===effectivePayerTahawySnapshot?.sellerCommissionTahawy
                  && heldVault.effective_payer_budget_surplus_remainder_tahawy===effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy
