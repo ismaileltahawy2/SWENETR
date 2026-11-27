@@ -1161,7 +1161,7 @@ describe("persistent agent task runtime migration 0186", () => {
     };
     const rejected = await failAgentTask(makeD1Adapter(db), input, async () => false);
     expect(rejected.status).toBe("rejected");
-    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "claimed" });
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "running" });
     const failed = await failAgentTask(makeD1Adapter(db), input, async evidence =>
       evidence.evidenceId === "reconciliation:task:test" && evidence.evidenceSha256 === "a".repeat(64));
     expect(failed.status).toBe("failed");
