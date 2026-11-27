@@ -23,7 +23,7 @@ type TriggerRow = {
  *
  * This fixture is test-only and is never applied by production migrations.
  */
-function seedApprovedEgpCurrencyFixture(db: Database): void {
+export function seedApprovedEgpCurrencyFixture(db: Database): void {
   const definitionId = "test-owner-approved-egp-818-2dp-v1";
   const sourceRelease = "TEST-SIX-LIST-ONE-EGP-818";
   const sourceSha256 = "0000000000000000000000000000000000000000000000000000000000000000";
