@@ -79,8 +79,7 @@ export function buildPendingCommissionVaultInsert(input: {
     || payerSnapshot.sellerCommissionTahawy !== input.payerSellerCommissionTahawy
     || payerSnapshot.budgetSurplusRemainderTahawy !== input.payerBudgetSurplusRemainderTahawy
     || payerSnapshot.merchantId !== input.merchantId
-    || payerSnapshot.currency !== input.currency
-    || payerSnapshot.grossMinor !== input.grossMinor) {
+    || payerSnapshot.currency !== input.currency) {
    throw new TypeError("pending vault payer snapshot does not match its order envelope");
   }
   if (!effectivePayerFields.every(value => value !== null)
