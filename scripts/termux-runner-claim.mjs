@@ -65,3 +65,14 @@ export function assertExactTermuxTargetSha(requestedSha, fetchedSha) {
   }
   return true;
 }
+
+/** A durable owner-authored result is terminal and can safely close an open task. */
+export function hasOwnerTermuxRunnerResult(comments, ownerLogin) {
+  if (!Array.isArray(comments) || typeof ownerLogin !== "string" || ownerLogin.length === 0) {
+    return false;
+  }
+  return comments.some((comment) =>
+    comment.user?.login === ownerLogin &&
+    (comment.body ?? "").startsWith(RESULT_MARKER),
+  );
+}
