@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { formatMerchantListedPrice, formatTahawyCurrencyAmount } from "../src/lib/commerce/format-merchant-listed-price";
 
 test("formats the active EGP listed price in major units", () => {
-  expect(formatMerchantListedPrice(12_345, "EGP", "en-US")).toContain("123.45");
+  expect(formatMerchantListedPrice(12_345, "EGP", "en-US", 2)).toContain("123.45");
 });
 
 test("does not expose an unapproved foreign-currency minor-unit amount", () => {
