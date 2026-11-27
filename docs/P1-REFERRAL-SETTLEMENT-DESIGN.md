@@ -1,3 +1,11 @@
+
+
+## 0. Current-policy override and legacy-reader warning — 2026-11-27
+
+This file is a historical V2/V3 implementation and compatibility record. The following statements anywhere below are **not** instructions for new orders, new writers, or new settlement: combined 40% referral reserves as a policy model; `commission-split-v2-50-20-20-10` as current semantic authority; cross-mechanism transfer between vertical and horizontal; 4:2:1 new-order weighting; old three-path V3 enrollment/settlement acceptance; or claims that the full V3 three-path settlement is the current policy. Preserve those behaviors only when replaying records whose immutable snapshots explicitly select those versions.
+
+For all new orders, use the canonical 2.50% gross commission, buyer 1.25% / seller 1.25% payer split, and destinations 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical two-sided. Horizontal and vertical are independent; verified absence is resolved only inside its own mechanism, and unverified evidence is held. Vertical weighting is root-to-leaf 1:2:4:8:... with one verified ancestor per depth and executor/principal exclusions. Budget Surplus receives only policy-confirmed unearned components and genuine indivisible allocation remainders. The active V4 pending-plan contract and its implementation/acceptance status are described in the canonical baseline and architecture governance queue; this historical document does not establish V4 persistence, funded journal posting, promotion, payout, or runtime acceptance.
+
 > **HISTORICAL IMPLEMENTATION / V2–V3 COMPATIBILITY RECORD — NOT CURRENT POLICY AUTHORITY (2026-11-27).** The detailed V2/V3 design below is retained to explain existing schema, historical snapshots and replay compatibility. New referral policy and new-policy architecture are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and the independent V4 planner. V3 cross-mechanism transfer semantics must not be used for new allocations.
 
 # Current owner-policy amendment — 2026-11-24
