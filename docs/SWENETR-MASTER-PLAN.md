@@ -1517,3 +1517,16 @@ Owner clarification: a customer's partial-cancellation request is executed autom
 Implementation has started: append-only adjustment migration 0295, authenticated customer/merchant cancellation command, customer and merchant controls, remaining-quantity read models, and fulfillment/pending-vault recalculation from committed adjustments are present on the working branch. The original order and commission snapshots remain unchanged. The active pending commission vault and terminal guards now verify the remaining quantity and conserved payer amounts; replay verifies ordered adjustment evidence.
 
 This is not a completion or runtime-acceptance claim. Migration 0295 is not applied; source-contract and commission revision tests are authored but not executed; no local Bun run, populated D1 acceptance, or CI verification is claimed. Continue static integration review while the test pause remains active. No merge, deployment, financial posting, collection, payout, or settlement is authorized.
+
+
+
+
+## Canonical policy and architecture synchronization — 2026-11-27
+
+The current business rules are governed exclusively by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The architecture translation and role/UI/agent contracts are specified in [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md). Older dated proposal sections below remain historical; where they describe a different commission, payer, referral, TAHAWY, cancellation or wallet rule, they do not define current behavior.
+
+For all new ordinary-sale orders: commission is 2.50% of gross, split 1.25% buyer / 1.25% seller; destination split is 50% project / 10% Association / 20% merchant-only horizontal / 20% vertical registration. Horizontal and vertical pools are independent, and verified absence/held evidence follows the canonical rules. Vertical weights are root-to-leaf 1:2:4:8... . Customers do not earn horizontal referral commission for product links/suggestions. TAHAWY is exact precision (100,000,000 per smallest live-currency unit), not a spendable currency; live↔SWENETR conversion/mining remains inactive.
+
+Customer and merchant both have partial-cancellation rights under distinct permissions. Cancellation is append-only and cannot rewrite original order or commission snapshots; remaining quantity, stock, commission effect and audit evidence must update atomically/idempotently. This supersedes dated master-plan text that limited cancellation to merchants or described customer order views as read-only. Refund/payment execution remains separate and is not implied.
+
+The approved vision remains broad, but execution must follow the dependency queue in [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md). Product vision does not imply implementation, public release or financial activation.
