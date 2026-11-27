@@ -133,7 +133,7 @@ function runTask(job) {
 
     const spec = TASKS[job.task];
     const result = run(spec.command, spec.args, { cwd: worktree, timeout: spec.timeout });
-    output = [result.stdout, result.stderr].filter(Boolean).join("\n").slice(-55_000);
+    output = [result.stdout, result.stderr].filter(Boolean).join("\n");
     exitCode = result.status;
     if (result.signal) output += `\nTerminated by signal: ${result.signal}`;
   } catch (error) {
