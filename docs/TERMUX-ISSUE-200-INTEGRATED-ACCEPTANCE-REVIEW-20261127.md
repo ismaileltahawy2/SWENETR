@@ -45,9 +45,12 @@ The runner output is a tail, not a complete per-test diagnostic bundle: outside 
 ## Policy-sensitive review boundaries
 
 - New order creation on this source branch stores `REFERRAL_DISTRIBUTION_POLICY_V2`; the current fulfillment path builds and commits the pending V4 referral plan inside the atomic fulfillment batch.
-- `resolveReferralDistributionMinorShares` retains a V1 dispatch to legacy channel-transfer behavior. The current order-fulfillment code uses that legacy resolver in the historical replay verification branch, not as the new V4 pending-plan writer.
-- The V3 fulfillment settlement orchestrator explicitly requires a V3 enrollment carrying the historical `referral-channel-v3-sole-available-mechanism-transfer` policy version. It is compatibility code for records enrolled under that version; it must not be invoked to create new V4 settlements.
-- Preserve historical V1/V3 records and replay semantics. New writes must remain on the current independent vertical/horizontal policy; never cross-transfer a pool between mechanisms.
+- `src/lib/api/order.functions.ts` writes `REFERRAL_DISTRIBUTION_POLICY_V2` and `COMMISSION_DESTINATION_POLICY_V2` into each newly created order snapshot on this branch.
+- `src/lib/api/order-fulfillment.functions.ts` constructs `buildCommissionReferralV4PendingPlan` from the immutable destination plan and V4 fulfillment evidence, appends its statements to the same atomic D1 batch, and checks the V4 commit sentinel before returning success. Its legacy V1/V2 resolver is confined to the already-fulfilled replay-verification path.
+- `commission-fulfillment-plan.ts` still exposes a V1/V2 resolver dispatch, including V1 historical channel-transfer semantics. It is not imported by the current order-fulfillment handler; retain it only for explicitly versioned compatibility callers and do not route new writes through it.
+- `referral-settlement.functions.ts` exposes owner-only V3 preparation, but `guardLegacyReferralSettlementPolicy` rejects the canonical V5 commission policy and any order with a non-null destination-policy snapshot before the V3 writer can run. The V3 settlement orchestrator also requires an enrollment with the exact historical `referral-channel-v3-sole-available-mechanism-transfer` policy version.
+- `referral-v3-fulfillment-batch-plan.ts` remains explicitly opt-in and is not imported by the current order-fulfillment handler; V3 evidence readers used for replay/preflight do not by themselves activate V3 transfer settlement.
+- Preserve historical V1/V3 records and replay semantics. New writes must remain on the current independent vertical/horizontal V4 policy; never cross-transfer a pool between mechanisms.
 - Existing tests that assert historical 50/20/20/10 snapshots or V3 cross-mechanism transfer are valid only when explicitly scoped to those historical versioned records. Tests for new writes must assert the current canonical policy.
 
 ## Acceptance gate
