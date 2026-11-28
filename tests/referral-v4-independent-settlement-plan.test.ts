@@ -120,12 +120,14 @@ test("V4 TAHAWY keeps the vertical and horizontal pools independent and routes a
   expect(plan.totalAccountedTahawy).toBe("790");
 });
 
-test("V4 TAHAWY assigns an indivisible unit from an equal two-sided vertical split to the customer path", () => {
+test("V4 TAHAWY sends an indivisible unit from an equal two-sided vertical split to Budget Surplus", () => {
   const data = input();
   const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalPoolTahawy: 701n, horizontalPoolTahawy: 90n });
   expect(plan.lines.filter(line => line.subpath === "vertical_merchant").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(350n);
-  expect(plan.lines.filter(line => line.subpath === "vertical_customer").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(351n);
-  expect(plan.lines.filter(line => line.mechanism === "vertical" && line.disposition === "budget_surplus")).toHaveLength(0);
+  expect(plan.lines.filter(line => line.subpath === "vertical_customer").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(350n);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    mechanism: "vertical", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1",
+  }));
   expect(plan.totalAccountedTahawy).toBe("791");
 });
 
