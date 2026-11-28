@@ -290,8 +290,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // is a separate immutable snapshot and is never folded into these values.
   const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
-  // The gross basis remains the immutable merchant-listed commercial snapshot;
-  // only commission policy/rate/payer/split/amount snapshots are gated.
+  // Merchant gross remains in the immutable unit-price and total fields.
+  // The commission-only basis stays NULL until the protected launch gate is ON.
   const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;
   let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine> | null = null;
   let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
