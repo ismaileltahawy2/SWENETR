@@ -46,16 +46,17 @@ test("destination journal projection supplies the immutable vault digest require
       'commission-policy-v5','commission-destination-v2',? ,8000,'2026-11-28T00:00:00Z')`).run("a".repeat(64));
     db.exec(pendingSourceGuard);
 
-    const insertLine = (id: string) => db.query(`INSERT INTO commission_pending_destination_lines(
+    const insertLine = (id: string, orderId = "order-1") => db.query(`INSERT INTO commission_pending_destination_lines(
       id,vault_id,order_id,source_component,destination,recipient_id,disposition,reason,
       policy_version,currency,currency_minor_unit_precision,currency_definition_version_id,
       amount_minor,created_at
-    ) VALUES (?, 'vault-1','order-1','vertical','vertical_merchant','referrer','reward',
-      'eligible_beneficiary','commission-destination-v2','EGP',2,'egp-v1',100,'2026-11-28T00:00:01Z')`).run(id);
+    ) VALUES (?, 'vault-1',?,'vertical','vertical_merchant','referrer','reward',
+      'eligible_beneficiary','commission-destination-v2','EGP',2,'egp-v1',100,'2026-11-28T00:00:01Z')`).run(id,orderId);
 
     expect(() => insertLine("line-before-repair")).toThrow(/canonical commission journal rows must exactly project/);
     db.exec(repairMigration);
     insertLine("line-after-repair");
+    expect(() => insertLine("line-wrong-order","different-order")).toThrow(/source vault or digest is missing/);
 
     const entry = db.query(`SELECT source_table,source_id,order_id,line_id,entry_kind,account_code,
       component,recipient_id,disposition,reason,unit_domain,currency,amount_minor,amount_tahawy,
