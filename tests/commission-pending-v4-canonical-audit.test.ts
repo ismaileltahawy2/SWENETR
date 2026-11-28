@@ -270,6 +270,55 @@ test("audit independently conserves vertical and horizontal pools without cross-
   expect(result.reasons).toContain("currency_v4_independent_pool_conservation_mismatch");
 });
 
+test("audit detects orphan destination and TAHAWY memo rows after classifier corruption", () => {
+  const currencyOrphan = fixture();
+  currencyOrphan.journalEntries = [
+    ...currencyOrphan.journalEntries,
+    {
+      ...currencyOrphan.journalEntries[0],
+      id: "commission-entry:orphan",
+      source_id: "orphan-destination",
+      line_id: "orphan-destination",
+      account_code: "commission_pending",
+      component: "commission",
+    },
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(currencyOrphan).reasons)
+    .toContain("currency_minor:one_to_one_count_mismatch");
+
+  const tahawyOrphan = fixture();
+  tahawyOrphan.journalEntries = [
+    ...tahawyOrphan.journalEntries,
+    {
+      ...tahawyOrphan.journalEntries[1],
+      id: "commission-tahawy-entry:orphan",
+      source_id: "unknown-tahawy-source",
+      line_id: "orphan-tahawy-line",
+      account_code: "commission_pending",
+      component: "tahawy",
+    },
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(tahawyOrphan).reasons)
+    .toContain("tahawy_units:one_to_one_count_mismatch");
+});
+
+test("audit excludes positively identified project and association source rows", () => {
+  const withNonReferral = fixture();
+  withNonReferral.nonReferralCurrencySourceIds = ["project-destination"];
+  withNonReferral.journalEntries = [
+    ...withNonReferral.journalEntries,
+    {
+      ...withNonReferral.journalEntries[0],
+      id: "commission-entry:project-destination",
+      source_id: "project-destination",
+      line_id: "project-destination",
+      account_code: "swenetr_project",
+      component: "project",
+    },
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(withNonReferral).ok).toBe(true);
+});
+
 test("audit rejects journal rows with a non-canonical memo identity or idempotency key", () => {
   const invalid = fixture();
   invalid.journalEntries = [{ ...invalid.journalEntries[0], id: "wrong-journal-id" }, invalid.journalEntries[1]];
