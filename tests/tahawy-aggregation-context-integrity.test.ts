@@ -64,9 +64,9 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
         1000000, 'accepted', 1,
-        'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-        'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-        'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000,
+        'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
+        'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
+        'shared', 'commission-split-v2-50-20-20-10', 25000, 12500, 12500, 1012500, 987500,
         ?, ?)
     `).run(orderId, productId, currencyDefinition.minor_unit_precision, currencyDefinition.id);
   } else {
