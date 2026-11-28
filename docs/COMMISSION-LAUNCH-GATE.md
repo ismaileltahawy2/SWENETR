@@ -51,7 +51,7 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 ## ON behavior after explicit owner authorization
 
 - The protected server switch must be exactly true.
-- New gate-open fulfilled orders may use the normal atomic commission-ledger posting path only under a reconciled, versioned destination-allocation policy.
+- When ON, new orders may create the exact commission/payer snapshots and show the approved preview. Fulfillment still requires the complete immutable snapshot and all order guards; funded journal posting, reserve release, settlement and payout remain independently gated and cannot be inferred from this switch.
 - Pending vault rows are promoted in bounded batches using compare-and-set claims and deterministic idempotency keys. Reconstruct destination rows only from the immutable vault envelope; never recalculate using mutable product/referral/eligibility state.
 - Verify all destination totals and row identities before marking a vault entry promoted. Replays must reconcile existing rows, not duplicate them. Partial/conflicting outcomes move to a review state and fail closed.
 - Reopening the gate does not itself authorize collection, payout, reserve release, live settlement or deployment.
