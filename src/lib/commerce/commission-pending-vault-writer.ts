@@ -55,6 +55,10 @@ export function buildPendingCommissionVaultInsert(input: {
   input.payerBudgetSurplusRemainderTahawy,input.payerSnapshotJson,input.payerSnapshotSha256,
  ];
  const hasPayerSnapshot = payerFields.some(value => value !== null && value !== undefined);
+ const requiresPayerSnapshot = input.commissionPayerRuleVersion === "commission-payer-v2-shared-125bp";
+ if (requiresPayerSnapshot && !hasPayerSnapshot) {
+  throw new TypeError("current shared-payer vault requires its exact TAHAWY payer snapshot");
+ }
  const effectivePayerFields = [
   input.effectivePayerCommissionTotalTahawy,input.effectivePayerBuyerCommissionTahawy,
   input.effectivePayerSellerCommissionTahawy,input.effectivePayerBudgetSurplusRemainderTahawy,
@@ -104,7 +108,7 @@ export function buildPendingCommissionVaultInsert(input: {
     || effectivePayerSnapshot.grossMinor !== input.grossMinor) {
    throw new TypeError("pending vault effective payer snapshot does not match its remaining order envelope");
   }
- } else if (effectivePayerFields.some(value => value !== null)) {
+ } else if (effectivePayerFields.some(value => value !== null && value !== undefined)) {
   throw new TypeError("legacy pending vault cannot carry an unanchored effective TAHAWY payer snapshot");
  }
  return input.db.prepare(`INSERT INTO commission_pending_vault (
