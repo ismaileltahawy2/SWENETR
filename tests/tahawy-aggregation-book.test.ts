@@ -44,50 +44,100 @@ const TEST_CURRENCY_DEFINITIONS = {
 } as const;
 
 function currencySnapshot(currency: string) {
-  const snapshot = TEST_CURRENCY_DEFINITIONS[currency as keyof typeof TEST_CURRENCY_DEFINITIONS];
-  if (!snapshot) throw new Error(`Missing approved test currency fixture for ${currency}`);
-  return snapshot;
+  const snapshot = db.query(`
+    SELECT d.iso_numeric_code,d.minor_unit_precision,d.id
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+  `).get(currency) as { iso_numeric_code: string; minor_unit_precision: number; id: string } | null;
+  if (!snapshot) throw new Error(`Missing current approved test currency definition for ${currency}`);
+  return { numeric: snapshot.iso_numeric_code, precision: snapshot.minor_unit_precision, versionId: snapshot.id };
 }
 
 function seedApprovedCurrencyFixtures() {
   const sourceRelease = "SIX-LIST-ONE-TEST-FIXTURE-2026-11-27";
   const sourceSha256 = "0".repeat(64);
   const approvedAt = "2026-11-27T00:00:00Z";
-  const reason = "Synthetic test fixture for the explicitly approved ISO currency scope";
+  const reason = "Synthetic fixture for an explicitly approved ISO currency definition";
   for (const [code, definition] of Object.entries(TEST_CURRENCY_DEFINITIONS)) {
-    // EGP is already seeded by the shared test migration harness; keep one
-    // current registry pointer instead of inserting a second active EGP row.
-    if (code === "EGP") continue;
-    db.query(`
-      INSERT INTO currency_definition_versions (
-        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
-        source_release,source_evidence_reference,approval_status,effective_at,
-        approved_by,approved_at,approval_reason
-      ) VALUES (
-        ?,?,?,?,'SIX_ISO_4217_MAINTENANCE_AGENCY',
-        'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml',
-        ?,'Synthetic fixture only; not production source evidence','approved',?,
-        'test-owner',?,?
-      )
-    `).run(definition.versionId, code, definition.numeric, definition.precision,
-      sourceRelease, approvedAt, approvedAt, reason);
-    db.query(`
-      INSERT INTO currency_definition_registry_events (
-        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
-        source_release,source_sha256,actor_user_id,reason,created_at
-      ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
-    `).run(`test-currency-activation-${code}`, code, definition.versionId,
-      sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
-    db.query(`
-      INSERT INTO currency_definition_registry_current (
-        currency_code,definition_version_id,registry_status,source_release,source_sha256,
-        changed_by,change_reason,changed_at
-      ) VALUES (?,?,'active',?,?,?,?,?)
-    `).run(code, definition.versionId, sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+    const current = db.query(`
+      SELECT c.definition_version_id,c.registry_status,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      LEFT JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code=?
+    `).get(code) as { definition_version_id: string | null; registry_status: string; minor_unit_precision: number | null } | null;
+    if (current?.registry_status === "active" && current.minor_unit_precision === definition.precision
+      && current.definition_version_id) continue;
+
+    let approved = db.query(`
+      SELECT id FROM currency_definition_versions
+      WHERE currency_code=? AND approval_status='approved' AND minor_unit_precision=?
+      ORDER BY approved_at DESC,id LIMIT 1
+    `).get(code, definition.precision) as { id: string } | null;
+    if (!approved) {
+      db.query(`
+        INSERT OR IGNORE INTO currency_definition_versions (
+          id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+          source_release,source_evidence_reference,approval_status,effective_at,
+          approved_by,approved_at,approval_reason
+        ) VALUES (
+          ?,?,?,?,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+          'https://www.six-group.com/dam/download/financial-information/data-center/iso-currency/lists/list-one.xml',
+          ?,'Synthetic fixture only; not production source evidence','approved',?,
+          'test-owner',?,?
+        )
+      `).run(definition.versionId, code, definition.numeric, definition.precision,
+        sourceRelease, approvedAt, approvedAt, reason);
+      approved = db.query(`
+        SELECT id FROM currency_definition_versions
+        WHERE id=? AND currency_code=? AND approval_status='approved' AND minor_unit_precision=?
+      `).get(definition.versionId, code, definition.precision) as { id: string } | null;
+    }
+    if (!approved) throw new Error(`No approved test currency version exists for ${code}`);
+
+    if (!current) {
+      db.query(`
+        INSERT INTO currency_definition_registry_events (
+          id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+          source_release,source_sha256,actor_user_id,reason,created_at
+        ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+      `).run(`test-currency-activation-${code}`, code, approved.id,
+        sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+      db.query(`
+        INSERT INTO currency_definition_registry_current (
+          currency_code,definition_version_id,registry_status,source_release,source_sha256,
+          changed_by,change_reason,changed_at
+        ) VALUES (?,?,'active',?,?,?,?,?)
+      `).run(code, approved.id, sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+    } else if (current.registry_status === "withdrawn") {
+      db.query(`
+        INSERT INTO currency_definition_registry_events (
+          id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+          source_release,source_sha256,actor_user_id,reason,created_at
+        ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+      `).run(`test-currency-reactivation-${code}`, code, approved.id,
+        sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+      db.query(`
+        UPDATE currency_definition_registry_current SET definition_version_id=?,registry_status='active',
+          source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=? WHERE currency_code=?
+      `).run(approved.id, sourceRelease, sourceSha256, "test-owner", reason, approvedAt, code);
+    } else {
+      db.query(`
+        INSERT INTO currency_definition_registry_events (
+          id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+          source_release,source_sha256,actor_user_id,reason,created_at
+        ) VALUES (?,?, 'superseded',?,?,?,?,?,?,?)
+      `).run(`test-currency-superseded-${code}`, code, current.definition_version_id, approved.id,
+        sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+      db.query(`
+        UPDATE currency_definition_registry_current SET definition_version_id=?,registry_status='active',
+          source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=? WHERE currency_code=?
+      `).run(approved.id, sourceRelease, sourceSha256, "test-owner", reason, approvedAt, code);
+    }
     db.query(`
       UPDATE products SET currency_minor_unit_precision=?,currency_definition_version_id=?
       WHERE currency=?
-    `).run(definition.precision, definition.versionId, code);
+    `).run(definition.precision, approved.id, code);
   }
 }
 
