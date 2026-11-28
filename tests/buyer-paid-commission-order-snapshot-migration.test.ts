@@ -27,7 +27,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
@@ -38,42 +38,86 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run("buyer-fee-customer", "Buyer Fee Customer", "buyer-fee-customer@example.invalid", "hash", "salt", "customer");
-  db.query(
-    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)",
-  ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20);
+
+  const productColumns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{ name: string }>).map(row => row.name));
+  if (productColumns.has("currency_minor_unit_precision") && productColumns.has("currency_definition_version_id")) {
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as { id: string; minor_unit_precision: number } | null;
+    if (!currency) throw new Error("The full migration fixture requires a current approved EGP definition.");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,?,?)",
+    ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20, currency.minor_unit_precision, currency.id);
+  } else {
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)",
+    ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20);
+  }
   return db;
 }
 
 function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP") {
   const fields = Object.keys(snapshot);
   const values = fields.map((field) => snapshot[field]);
+  const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
+  const currencyFields: string[] = [];
+  const currencyValues: unknown[] = [];
+  if (orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
+    const definition = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+    `).get(currency) as { id: string; minor_unit_precision: number } | null;
+    const fallback = db.query(`
+      SELECT currency_minor_unit_precision,currency_definition_version_id
+      FROM products WHERE id='buyer-fee-product'
+    `).get() as { currency_minor_unit_precision: number; currency_definition_version_id: string } | null;
+    currencyFields.push("currency_minor_unit_precision","currency_definition_version_id");
+    currencyValues.push(definition?.minor_unit_precision ?? fallback?.currency_minor_unit_precision ?? 2,
+      definition?.id ?? fallback?.currency_definition_version_id ?? null);
+  }
   const columns = [
     "id", "product_id", "merchant_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
-    "commission_basis_minor", "currency", "status", ...fields,
+    "commission_basis_minor", "currency", "status", ...currencyFields, ...fields,
   ];
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
     "01000000000", "Test address, Cairo", 2, 4_000, 8_000, 8_000,
-    currency, "pending", ...values,
+    currency, "pending", ...currencyValues, ...values,
   );
 }
 
 function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
-  db.query(
-    `INSERT INTO commission_allocations
-      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-       commission_rate_rule_version,project_share_minor,referral_share_minor,
-       association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
-       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
-       rule_version,referral_channel_rule_version)
-     VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
-       '20000000000','10000000000','4000000000','4000000000','2000000000',
-       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
-       'referral-channel-v2-full-share-to-sole-verified-path')`,
-  ).run(id, orderId, "commission:" + orderId);
+  const available = new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>).map(row => row.name));
+  const columns = [
+    "id","order_id","idempotency_key","currency","gross_minor","commission_minor",
+    "commission_rate_rule_version","project_share_minor","referral_share_minor",
+    "association_pool_minor","referral_tree_share_minor","transaction_referral_share_minor",
+    "rule_version",
+  ];
+  const values: unknown[] = [
+    id,orderId,"commission:"+orderId,"EGP",8000,200,"commission-rate-v2-250bp",
+    100,80,20,40,40,"commission-split-v2-50-20-20-10",
+  ];
+  const tahawyColumns = [
+    "commission_tahawy","project_share_tahawy","referral_tree_share_tahawy",
+    "transaction_referral_share_tahawy","association_share_tahawy","tahawy_rule_version",
+  ];
+  if (tahawyColumns.every(column => available.has(column))) {
+    columns.push(...tahawyColumns);
+    values.push("20000000000","10000000000","4000000000","4000000000","2000000000","commission-tahawy-v1-50-20-20-10");
+  }
+  if (available.has("referral_channel_rule_version")) {
+    columns.push("referral_channel_rule_version");
+    values.push("referral-channel-v2-full-share-to-sole-verified-path");
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...values);
 }
 
 test("0153/0154 preserve populated legacy orders and block unverified legacy fulfillment", () => {
