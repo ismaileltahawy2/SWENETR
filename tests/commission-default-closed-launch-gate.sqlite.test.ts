@@ -205,6 +205,7 @@ test("gate reopening activates the same accepted snapshotless order exactly once
       .toEqual({id:"existing-off-order",status:"accepted",commission_snapshot_required:1,total_minor:100,commission_basis_minor:100});
     expect(() => db.exec("UPDATE orders SET commission_snapshot_required=0 WHERE id='existing-off-order'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_total_tahawy='250000001' WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_total_minor=4 WHERE id='existing-off-order'")).toThrow();
   } finally {
     db.close();
   }
