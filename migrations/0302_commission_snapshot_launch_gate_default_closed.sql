@@ -10,7 +10,8 @@ WHEN NEW.idempotency_key IS NOT NULL AND (
   (
     NEW.commission_snapshot_required IS 0
     AND (
-      NEW.referral_tree_rule_version IS NOT NULL
+      NEW.commission_basis_minor IS NOT NULL
+      OR NEW.referral_tree_rule_version IS NOT NULL
       OR NEW.referral_distribution_policy_version IS NOT NULL
       OR NEW.commission_destination_policy_version IS NOT NULL
       OR NEW.commission_policy_version IS NOT NULL
