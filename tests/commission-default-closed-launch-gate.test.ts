@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const storefront = readFileSync("src/routes/index.tsx", "utf8");
 const orderApi = readFileSync("src/lib/api/order.functions.ts", "utf8");
-const tahawyGateMigration = readFileSync("migrations/0302_commission_snapshot_launch_gate_default_closed.sql", "utf8");
+const tahawyGateMigration = readFileSync("migrations/0302_default_closed_commission_snapshot_gate.sql", "utf8");
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
 
 test("storefront preview is hidden unless the server launch status is explicitly enabled", () => {
@@ -31,6 +31,7 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 1");
   expect(commissionGateMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(commissionGateMigration).toContain("NEW.commission_snapshot_required IS 0");
+  expect(commissionGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
   expect(commissionGateMigration).toContain("NEW.commission_snapshot_required IS 1");
   expect(commissionGateMigration).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
 });
