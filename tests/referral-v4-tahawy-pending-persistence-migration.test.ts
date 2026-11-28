@@ -25,6 +25,7 @@ test("V4 TAHAWY source pools bind to exact immutable vault values and both V4 ev
   expect(migration).toContain("$.snapshot.tahawyComponents.referralTree");
   expect(migration).toContain("$.snapshot.tahawyComponents.transactionReferral");
   expect(migration).toContain("NEW.evidence_json=cp.evidence_json");
+  expect(migration).toContain("$.snapshotCanonicalMaterial')=NEW.evidence_json");
   expect(migration).toContain("NEW.evidence_sha256=cc.evidence_sha256");
   expect(migration).toContain("NEW.source_fulfillment_evidence_sha256=dc.evidence_sha256");
   expect(migration).toContain("JOIN commission_pending_tahawy_plan_commits tc");
