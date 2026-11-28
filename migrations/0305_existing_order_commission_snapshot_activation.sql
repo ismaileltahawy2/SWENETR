@@ -13,6 +13,12 @@ WHEN OLD.commission_snapshot_required=0
    OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
    OR NEW.total_minor IS NOT OLD.total_minor
    OR NEW.total_minor IS NOT NEW.unit_price_minor*NEW.quantity
+   OR typeof(NEW.unit_price_minor)<>'integer' OR NEW.unit_price_minor<=0 OR NEW.unit_price_minor>9007199254740991
+   OR typeof(NEW.quantity)<>'integer' OR NEW.quantity NOT BETWEEN 1 AND 100
+   OR typeof(NEW.total_minor)<>'integer' OR NEW.total_minor<=0 OR NEW.total_minor>9007199254740991
+   OR NEW.currency IS NULL OR length(NEW.currency)<>3 OR NEW.currency GLOB '*[^A-Z]*'
+   OR NEW.currency_minor_unit_precision IS NULL OR NEW.currency_minor_unit_precision NOT BETWEEN 0 AND 4
+   OR NEW.currency_definition_version_id IS NULL OR length(trim(NEW.currency_definition_version_id))=0
    OR NEW.quantity IS NOT OLD.quantity
    OR NEW.currency IS NOT OLD.currency
    OR NEW.currency_minor_unit_precision IS NOT OLD.currency_minor_unit_precision
