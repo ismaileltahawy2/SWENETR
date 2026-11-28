@@ -41,6 +41,7 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(orderApi).toContain("buyerCommissionPrice?.commissionPolicyVersion ?? null");
   expect(orderApi).toContain("payerTahawyOrderSnapshot?.payerRuleVersion ?? null");
   expect(orderApi).toContain("hasNoCommissionOrderSnapshot");
+  expect(orderApi).toContain("لا يمكن تنفيذه؛ أنشئ طلبًا جديدًا بعد فتح البوابة صراحةً");
   expect(tahawyGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
   expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 0");
   expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 1");
