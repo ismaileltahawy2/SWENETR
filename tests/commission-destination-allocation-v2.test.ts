@@ -183,3 +183,42 @@ test("rejects an unknown Association evidence state instead of treating it as ve
   input.associationState = "unreviewed" as never;
   expect(() => buildCommissionDestinationPlanV2(input)).toThrow("Association evidence state is invalid");
 });
+
+test("keeps the independent 20% horizontal and 20% vertical pools separate and excludes both transaction principals", () => {
+  const input = base();
+  const plan = buildCommissionDestinationPlanV2(input);
+  const referralRewards = plan.lines.filter(line =>
+    (line.sourceComponent === "horizontal" || line.sourceComponent === "vertical")
+      && line.disposition === "reward"
+  );
+  expect(referralRewards.filter(line => line.sourceComponent === "horizontal")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(200);
+  expect(referralRewards.filter(line => line.destination === "vertical_merchant")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
+  expect(referralRewards.filter(line => line.destination === "vertical_customer")
+    .reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
+  expect(referralRewards.every(line =>
+    line.recipientId !== input.sellerMerchantId && line.recipientId !== input.customerId
+  )).toBe(true);
+
+  const invalidPaths = [
+    (candidate: typeof input) => { candidate.horizontalMerchant = {
+      state: "verified_present", recipients: [{ id: input.sellerMerchantId }],
+    }; },
+    (candidate: typeof input) => { candidate.horizontalMerchant = {
+      state: "verified_present", recipients: [{ id: input.customerId }],
+    }; },
+    (candidate: typeof input) => { candidate.verticalMerchant = {
+      state: "verified_present", recipients: [{ id: input.customerId, depthFromRoot: 0 }],
+    }; },
+    (candidate: typeof input) => { candidate.verticalCustomer = {
+      state: "verified_present", recipients: [{ id: input.sellerMerchantId, depthFromRoot: 0 }],
+    }; },
+  ];
+  for (const configureInvalidPath of invalidPaths) {
+    const invalid = base();
+    configureInvalidPath(invalid);
+    expect(() => buildCommissionDestinationPlanV2(invalid))
+      .toThrow("transaction executors cannot receive referral rewards");
+  }
+});
