@@ -10,6 +10,8 @@ BEFORE INSERT ON orders
 WHEN NEW.idempotency_key IS NOT NULL AND (
   (
     NEW.commission_snapshot_required IS 0 AND (
+      NEW.commission_basis_minor IS NOT NULL
+      OR
       NEW.commission_policy_version IS NOT NULL
       OR NEW.commission_transaction_kind IS NOT NULL
       OR NEW.commission_rate_rule_version IS NOT NULL
