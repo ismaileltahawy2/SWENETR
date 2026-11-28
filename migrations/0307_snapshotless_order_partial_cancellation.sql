@@ -51,7 +51,23 @@ WHEN NOT EXISTS (
         AND NEW.original_gross_minor=o.total_minor
         AND NEW.original_commission_minor=0
         AND NEW.original_buyer_commission_minor=0
-        AND NEW.original_seller_commission_minor=0)
+        AND NEW.original_seller_commission_minor=0
+        AND NEW.payer_rule_version IS NULL
+        AND NEW.original_payer_commission_total_tahawy IS NULL
+        AND NEW.original_payer_buyer_commission_tahawy IS NULL
+        AND NEW.original_payer_seller_commission_tahawy IS NULL
+        AND NEW.previous_remaining_payer_commission_total_tahawy IS NULL
+        AND NEW.previous_remaining_payer_buyer_commission_tahawy IS NULL
+        AND NEW.previous_remaining_payer_seller_commission_tahawy IS NULL
+        AND NEW.remaining_payer_commission_total_tahawy IS NULL
+        AND NEW.remaining_payer_buyer_commission_tahawy IS NULL
+        AND NEW.remaining_payer_seller_commission_tahawy IS NULL
+        AND NEW.adjustment_cancelled_payer_commission_total_tahawy IS NULL
+        AND NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NULL
+        AND NEW.adjustment_cancelled_payer_seller_commission_tahawy IS NULL
+        AND NEW.cancelled_payer_commission_total_tahawy IS NULL
+        AND NEW.cancelled_payer_buyer_commission_tahawy IS NULL
+        AND NEW.cancelled_payer_seller_commission_tahawy IS NULL)
     )
     AND NEW.currency=o.currency
     AND NEW.currency_minor_unit_precision=o.currency_minor_unit_precision
