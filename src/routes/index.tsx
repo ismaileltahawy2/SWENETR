@@ -1146,7 +1146,7 @@ function HomePage() {
                 </>
               ) : (
                 <p className="sw-form-foot">{!commissionPreviewEnabled
-                  ? t("العمولة غير مفعّلة قبل الإطلاق؛ لن تظهر معاينة العمولة ولن تُحفظ لقطة عمولة لهذا الطلب.", "Commission is disabled before launch; no commission preview or commission snapshot will be created for this order.")
+                  ? t("العمولة غير مفعّلة قبل الإطلاق؛ لن تظهر معاينة أو لقطة عمولة الآن. سيظل الطلب الأصلي محفوظًا، وبعد فتح البوابة يُعاد تنشيطه دون إنشاء طلب جديد.", "Commission is disabled before launch; no preview or commission snapshot is created now. The original order remains saved and will be activated in place after the gate opens, without creating a replacement order.")
                   : t("تعذر حساب توزيع العمولة الدقيق؛ لن يتم تقريب حصة أي طرف أو إنشاء لقطة غير مكتملة.", "The exact commission split could not be calculated; no payer share will be rounded or an incomplete snapshot created.")}</p>
               )}
               <button className="sw-button sw-button-gold sw-submit" disabled={busy || (commissionPreviewEnabled && !buyerFeePreview)}>
