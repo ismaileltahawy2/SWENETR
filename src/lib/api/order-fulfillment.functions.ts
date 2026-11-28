@@ -1305,6 +1305,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
               horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
             },vaultInput);
+            if (v4Persistence.evidenceJson !== v4TahawyPersistence.evidenceJson
+              || v4Persistence.evidenceSha256 !== v4TahawyPersistence.evidenceSha256) {
+              throw new Error("V4 currency and TAHAWY plans do not share one canonical referral evidence snapshot");
+            }
             v4TahawyCommitIndex=statements.length+v4TahawyPersistence.statements.length-1;
             statements.push(...v4TahawyPersistence.statements);
           } catch {
