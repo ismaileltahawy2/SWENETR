@@ -331,7 +331,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     payerTahawySnapshotSha256 = await digestHex(payerTahawySnapshotJson);
   }
   if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1
-    || !Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor) {
+    || (commissionLaunchEnabled && (!Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor))) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
   if (data.journeyId && !routeIntent) {
