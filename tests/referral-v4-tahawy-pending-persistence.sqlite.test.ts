@@ -16,7 +16,7 @@ function makeDb(){
   const db=new Database(":memory:");
   db.exec(`
     PRAGMA foreign_keys=ON;
-    CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT NOT NULL,merchant_id TEXT NOT NULL,customer_user_id TEXT,currency TEXT NOT NULL,currency_minor_unit_precision INTEGER NOT NULL,currency_definition_version_id TEXT NOT NULL);
+    CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT NOT NULL,merchant_id TEXT NOT NULL,customer_user_id TEXT,currency TEXT NOT NULL,currency_minor_unit_precision INTEGER NOT NULL,currency_definition_version_id TEXT NOT NULL,commission_destination_policy_version TEXT);
     CREATE TABLE order_events(id TEXT PRIMARY KEY,order_id TEXT,event_type TEXT NOT NULL);
     CREATE TABLE currency_definition_versions(id TEXT PRIMARY KEY,currency_code TEXT NOT NULL,minor_unit_precision INTEGER NOT NULL,approval_status TEXT NOT NULL);
     CREATE TABLE commission_pending_vault(
@@ -52,7 +52,7 @@ function seed(db:Database,suffix:string,verticalAmount="100"){
   const destinationCommitId=vaultId+":destination-plan-commit";
   const currencyPlanId=vaultId+":referral-v4:currency_minor";
   const payload=JSON.stringify({snapshot:{tahawyComponents:{referralTree:verticalAmount,transactionReferral:"0"}}});
-  db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?, 'fulfilled','seller-1','customer-1','EGP',2,'egp-v1')").run(orderId);
+  db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id,currency,currency_minor_unit_precision,currency_definition_version_id,commission_destination_policy_version) VALUES (?, 'fulfilled','seller-1','customer-1','EGP',2,'egp-v1','commission-destination-v2-project50-association10-horizontal20-vertical20')").run(orderId);
   db.query("INSERT INTO currency_definition_versions(id,currency_code,minor_unit_precision,approval_status) VALUES ('egp-v1','EGP',2,'approved')").run();
   db.query(`INSERT INTO commission_pending_vault(
     id,order_id,currency,currency_minor_unit_precision,currency_definition_version_id,
@@ -122,6 +122,15 @@ function insertCommit(db:Database,ids:ReturnType<typeof seed>,value:ReturnType<t
     "commission-pending-referral-v4-tahawy-commit:"+value.planId,
   );
 }
+
+test("V2 order cannot emit commission-vault-held before V4 currency and TAHAWY projections commit",()=>{
+  const db=makeDb();
+  try{
+    db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id,currency,currency_minor_unit_precision,currency_definition_version_id,commission_destination_policy_version) VALUES ('order-before-v4','fulfilled','seller-1','customer-1','EGP',2,'egp-v1','commission-destination-v2-project50-association10-horizontal20-vertical20')").run();
+    expect(()=>db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-before-v4','order-before-v4','commission_vault_held')").run())
+      .toThrow(/V4 TAHAWY referral projection is committed/);
+  }finally{db.close();}
+});
 
 test("V4 TAHAWY populated SQLite plan commits only exact canonical pending entitlement projections",()=>{
   const db=makeDb();
