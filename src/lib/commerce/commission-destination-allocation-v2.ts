@@ -176,8 +176,11 @@ export function buildCommissionDestinationPlanV2(input: {
   } else if (input.associationState === "verified_absent") {
     if (associationIds.length > 0) throw new TypeError("verified-absent Association evidence cannot carry beneficiaries");
     pushSurplus(lines, "association", components.association, "verified_absent");
+  } else if (associationIds.length === 0) {
+    // Verified candidates may all be transaction principals; executors are never
+    // commission beneficiaries, so the unclaimable Association pool is surplus.
+    pushSurplus(lines, "association", components.association, "verified_absent");
   } else {
-    if (associationIds.length === 0) throw new TypeError("verified-present Association evidence requires eligible merchants");
     const each = Math.floor(components.association / associationIds.length);
     for (const recipientId of associationIds) if (each > 0) lines.push({
       sourceComponent: "association", destination: "association", recipientId, disposition: "reward",
