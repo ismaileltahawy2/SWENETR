@@ -264,10 +264,11 @@ export function resolveReferralSubpathTahawyShares(
     };
   }
   const merchantShareTahawy = mechanismPoolTahawy / 2n;
+  const customerShareTahawy = mechanismPoolTahawy / 2n;
   return {
     merchantShareTahawy,
-    customerShareTahawy: mechanismPoolTahawy - merchantShareTahawy,
-    surplusTahawy: 0n,
+    customerShareTahawy,
+    surplusTahawy: mechanismPoolTahawy - merchantShareTahawy - customerShareTahawy,
     heldTahawy: 0n,
   };
 }
