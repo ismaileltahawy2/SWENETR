@@ -36,6 +36,9 @@ test("V4 TAHAWY lines are unique projections of canonical pending TAHAWY lines",
   expect(migration).toContain("t.amount_tahawy=NEW.amount_tahawy");
   expect(migration).toContain("t.depth_from_root IS NEW.depth_from_root");
   expect(migration).toContain("V4 TAHAWY line must uniquely project an exact canonical pending TAHAWY entitlement");
+  expect(migration).toContain("FROM commission_pending_tahawy_lines t");
+  expect(migration).toContain("NOT EXISTS (\n   SELECT 1 FROM commission_pending_tahawy_lines t");
+  expect(migration).toContain("l.amount_tahawy=t.amount_tahawy");
   expect(migration).toContain("trg_pending_referral_v4_tahawy_surplus_insert_guard");
 });
 
