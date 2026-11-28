@@ -86,7 +86,6 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   }
   const closedGate = snapshot.commission_snapshot_required === 0;
   const currentSharedSnapshot = snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
-  const legacyV4Snapshot = snapshot.commission_payer_rule_version === "commission-payer-v1-buyer-full-fee";
   const idempotencyFields: string[] = [];
   const idempotencyValues: unknown[] = [];
   if (orderColumns.has("idempotency_key") && (closedGate || currentSharedSnapshot)) {
