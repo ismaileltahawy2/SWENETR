@@ -10,6 +10,10 @@ const migrationNames = readdirSync(migrationDirectory)
   .sort();
 let db: Database;
 
+const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
+const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
+const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+
 describe("migration inventory", () => {
   test("uses unique migration filenames and preserves known historical duplicate prefixes", () => {
     expect(new Set(migrationNames).size).toBe(migrationNames.length);
@@ -202,25 +206,27 @@ function seedReferralEntitlement(
       commission_payer_rule_version, commission_payer,
       commission_split_rule_version, commission_total_minor,
       buyer_commission_minor, seller_commission_minor,
-      buyer_payable_total_minor, seller_net_minor
+      buyer_payable_total_minor, seller_net_minor,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
       '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?, ?,
       1000000, 'accepted', 1,
       'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
       'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
-      'shared', 'commission-split-v2-50-20-20-10', 25000, 12500, 12500, 1012500, 987500)
-  `).run(orderId, productId, sourceCurrency, currency.precision, currency.versionId);
+      'shared', 'commission-split-v2-50-20-20-10', 25000, 12500, 12500, 1012500, 987500, ?, ?, ?)
+  `).run(orderId, productId, sourceCurrency, currency.precision, currency.versionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
 
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       commission_rate_rule_version, project_share_minor, referral_share_minor,
       association_pool_minor, referral_tree_share_minor,
-      transaction_referral_share_minor, rule_version, referral_channel_rule_version
+      transaction_referral_share_minor, rule_version, referral_channel_rule_version,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
     ) VALUES (?, ?, ?, ?, 1000000, 25000, 'commission-rate-v2-250bp',
       12500, 10000, 2500, 5000, 5000,
       'commission-split-v2-50-20-20-10',
-      'referral-channel-v2-full-share-to-sole-verified-path')
+      'referral-channel-v2-full-share-to-sole-verified-path', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
   `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
 
   if (orderStatus === "fulfilled") {
@@ -252,7 +258,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       currency_definition_version_id, stock, canonical_product_id
     ) VALUES ('association-sold-product', 'aggregation-merchant', 'Association Sale',
       1000000, 'EGP', ?, ?, 10, 'association-canonical')
-  `).run(currency.precision, currency.versionId);
+  `).run(currency.precision, currency.versionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
   db.query(`
     INSERT INTO products (
       id, owner_id, title, price_minor, currency, currency_minor_unit_precision,
@@ -271,14 +277,15 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       commission_rate_basis_points, commission_payer_rule_version,
       commission_payer, commission_split_rule_version,
       commission_total_minor, buyer_commission_minor, seller_commission_minor,
-      buyer_payable_total_minor, seller_net_minor
+      buyer_payable_total_minor, seller_net_minor,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
     ) VALUES ('association-source-order', 'association-sold-product',
       'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
       1, 1000000, 1000000, 'EGP', ?, ?, 1000000, 'accepted', 'association-canonical',
       1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
       'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
       'shared', 'commission-split-v2-50-20-20-10',
-      25000, 12500, 12500, 1012500, 987500)
+      25000, 12500, 12500, 1012500, 987500, ?, ?, ?)
   `).run(currency.precision, currency.versionId);
   db.query(`
     INSERT INTO commission_allocations (
@@ -288,11 +295,12 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       transaction_referral_share_minor, referral_channel_rule_version,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
-      tahawy_rule_version, rule_version
+      tahawy_rule_version, rule_version,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
     ) VALUES ('association-source-allocation', 'association-source-order',
       'association-source-allocation-key', 'EGP', 1000000, 25000,
       'commission-rate-v2-250bp', 12500, 10000, 2500, 5000, 5000,
-      'referral-channel-v2-full-share-to-sole-verified-path',
+      'referral-channel-v2-full-share-to-sole-verified-path', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20',
       '25000', '12500', '5000', '5000', '2500',
       'tahawy-v1', 'commission-split-v2-50-20-20-10')
   `).run();
@@ -314,24 +322,26 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         commission_rate_basis_points, commission_payer_rule_version,
         commission_payer, commission_split_rule_version,
         commission_total_minor, buyer_commission_minor, seller_commission_minor,
-        buyer_payable_total_minor, seller_net_minor
+        buyer_payable_total_minor, seller_net_minor,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
       ) VALUES (?, 'association-match-product', ?, 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP', ?, ?,
         1000000, 'accepted', 'association-canonical',
         1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
         'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
         'shared', 'commission-split-v2-50-20-20-10',
-        25000, 12500, 12500, 1012500, 987500)
-    `).run(saleOrderId, beneficiaryUserId, currency.precision, currency.versionId);
+        25000, 12500, 12500, 1012500, 987500, ?, ?, ?)
+    `).run(saleOrderId, beneficiaryUserId, currency.precision, currency.versionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
         commission_rate_rule_version, project_share_minor, referral_share_minor,
         association_pool_minor, referral_tree_share_minor,
-        transaction_referral_share_minor, referral_channel_rule_version, rule_version
+        transaction_referral_share_minor, referral_channel_rule_version, rule_version,
+        referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
       ) VALUES (?, ?, ?, 'EGP', 1000000, 25000, 'commission-rate-v2-250bp',
         12500, 10000, 2500, 5000, 5000,
-        'referral-channel-v2-full-share-to-sole-verified-path',
+        'referral-channel-v2-full-share-to-sole-verified-path', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20',
         'commission-split-v2-50-20-20-10')
     `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
