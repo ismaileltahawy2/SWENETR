@@ -1,10 +1,22 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { isCommissionLaunchEnabled } from "../src/lib/commerce/commission-launch-gate";
 
 const storefront = readFileSync("src/routes/index.tsx", "utf8");
 const orderApi = readFileSync("src/lib/api/order.functions.ts", "utf8");
 const tahawyGateMigration = readFileSync("migrations/0302_default_closed_commission_snapshot_gate.sql", "utf8");
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
+
+test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
+  expect(isCommissionLaunchEnabled(undefined)).toBe(false);
+  expect(isCommissionLaunchEnabled(null)).toBe(false);
+  expect(isCommissionLaunchEnabled("")).toBe(false);
+  expect(isCommissionLaunchEnabled("TRUE")).toBe(false);
+  expect(isCommissionLaunchEnabled(" true")).toBe(false);
+  expect(isCommissionLaunchEnabled("true ")).toBe(false);
+  expect(isCommissionLaunchEnabled("false")).toBe(false);
+  expect(isCommissionLaunchEnabled("true")).toBe(true);
+});
 
 test("storefront preview is hidden unless the server launch status is explicitly enabled", () => {
   expect(storefront).toContain("!commissionPreviewEnabled || !selectedProduct");
