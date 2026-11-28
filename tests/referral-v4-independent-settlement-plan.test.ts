@@ -174,3 +174,22 @@ test("V4 TAHAWY planners omit zero-value weighted and equal-share reward rows", 
     mechanism: "horizontal", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1",
   })]);
 });
+
+
+test("V4 redistributes a missing customer vertical side only to the merchant vertical side in minor units and TAHAWY", () => {
+  const data = input();
+  data.orderEvidence.verticalCustomer = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["complete-no-customer-ancestry"], beneficiaryIds: [], snapshotDigest: digest("e"), authoritativeComplete: true };
+
+  const minor = buildReferralV4SettlementPlan({ ...data, verticalCustomerRecipients: [] });
+  expect(minor.lines.filter(line => line.subpath === "vertical_merchant").map(line => line.amountMinor)).toEqual([233, 467]);
+  expect(minor.lines.some(line => line.subpath === "vertical_customer")).toBe(false);
+  expect(minor.totalAccountedMinor).toBe(790);
+
+  const tahawy = buildReferralV4SettlementPlanTahawy({ ...data, verticalCustomerRecipients: [],
+    verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(tahawy.lines.filter(line => line.subpath === "vertical_merchant").map(line => line.amountTahawy)).toEqual(["233", "467"]);
+  expect(tahawy.lines.some(line => line.subpath === "vertical_customer")).toBe(false);
+  expect(tahawy.totalAccountedTahawy).toBe("790");
+});
