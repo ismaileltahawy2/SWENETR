@@ -1,4 +1,4 @@
-> **Superseding owner amendment — 2026-11-28:** This design remains applicable only to orders that were created with a complete v5 + exact TAHAWY snapshot while the protected commission launch gate was ON. The gate is default-OFF. OFF orders may be created and accepted as ordinary commercial orders, but must have `commission_snapshot_required=0`, NULL `commission_basis_minor`, and no commission or TAHAWY payer snapshots; they cannot be fulfilled and cannot create pending-vault entries. Turning the gate ON later does not upgrade those orders. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) for the controlling contract. Gate ON still does not authorize collection, payout, settlement, reserve release, or pending-vault promotion.
+> **Owner amendment — 2026-11-28 (controlling):** The commission gate is default-OFF. OFF orders may be created and accepted with immutable commercial price/currency snapshots but no commission snapshots; they cannot be fulfilled while OFF. After the protected gate opens, the next authorized fulfillment attempt activates the same accepted order in place by attaching the complete v5 and exact TAHAWY snapshots from the original stored gross, quantity, currency precision and currency-definition version. The order ID, idempotency key, merchant price, quantity, currency, stock reservation and attribution remain unchanged; no replacement order is created. Activation is one-way, compare-and-set, append-audited and idempotent. The subsequent fulfillment writes the pending vault according to this design. Gate opening alone does not authorize collection, payout, settlement, reserve release or pending-vault promotion.
 
 # Pending Commission Vault — Design Contract (2026-11-24)
 
@@ -6,10 +6,11 @@
 
 The commission launch gate is a ledger-posting control, not a commerce availability control.
 
-- Order creation, merchant acceptance, and fulfillment continue while the gate is closed.
-- Every new ordinary-sale order receives the complete immutable v5 snapshot at placement: gross basis, 250bp total commission, buyer and seller shares, buyer payable, seller net, currency, and all policy versions.
-- If fulfillment occurs while the gate is closed, the full commission entitlement and immutable fulfillment-time attribution evidence are persisted in a dedicated vault in the same atomic database batch as the fulfilled transition. New orders snapshot the owner-approved destination-policy version at placement; migration 0280 adds a conserved destination plan/hash and evidence digest to new vault rows; migration 0281 writes every normalized destination line and the pending Budget Surplus entitlement subset, then commits a completeness marker in that same atomic batch. Existing pre-0280 vault rows remain not_snapshotted in `policy_review`; do not infer or rewrite their historical plan.
-- Reopening the gate permits controlled promotion of pending vault entries into the normal allocation and beneficiary ledgers, exactly once.
+- Order creation and merchant acceptance continue while the gate is closed; fulfillment does not.
+- New OFF orders retain the immutable commercial gross, quantity, currency precision and currency-definition version, while all commission-specific snapshot fields remain NULL and `commission_snapshot_required=0`.
+- Once the gate is ON, the authorized fulfillment path activates the same accepted order in place. It computes the v5 and exact TAHAWY snapshots solely from the stored commercial snapshot, validates gross conservation, and atomically records the one-way snapshot update plus `commission_snapshot_activated` event. A compare-and-set conflict or partial prior snapshot fails closed; no second order is created.
+- The same fulfillment request then continues through the existing atomic vault flow. The vault stores the immutable commission entitlement and fulfillment-time evidence with the fulfilled transition. Existing pre-0280 vault rows remain `not_snapshotted` in `policy_review`; do not infer or rewrite their historical plan.
+- Pending vault promotion remains a separate, exactly-once operation requiring its own approved policy and evidence; opening the gate does not promote or pay anything.
 - The vault and its pending destination/Budget Surplus subledgers are accounting holds only. Pending Budget Surplus is an unfunded entitlement classification, not collected cash or a spendable balance. They do not collect money, pay beneficiaries, release reserves, or settle a balance.
 - Existing v4 historical buyer-paid snapshots remain immutable.
 
@@ -53,7 +54,7 @@ The resulting amounts relative to gross sale value are respectively 1.25%, 0.25%
 
 ## Required state machine
 
-`accepted -> fulfilled + vault_pending -> promoted`
+`pending/accepted (gate OFF, snapshotless) -> accepted + in-place snapshot activation (gate ON) -> fulfilled + vault_pending -> promoted`
 
 For a gate-open fulfillment, the existing direct atomic posting path may remain, provided it has the same exact snapshot validation and conservation guarantees.
 
@@ -79,13 +80,16 @@ One unique vault record per order, protected by a unique `order_id` and determin
 
 The envelope is a typed business snapshot, not serialized SQL statements. It must be sufficient to reproduce the exact destination rows without re-reading mutable product, merchant, referral-tree, stock, identity, or eligibility state.
 
-## Atomic fulfillment while the gate is closed
+## Gate-closed order retention and in-place activation
 
-1. Read the protected server-side gate configuration. Never trust the client boolean as authority.
-2. Validate the complete v4/v5 immutable commission snapshot. For new v5 orders, `commission_snapshot_required` must always be 1 regardless of gate state.
-3. Capture immutable fulfillment-time attribution/eligibility facts. Build and canonicalize a destination allocation plan only if an owner-approved, unambiguous destination policy version exists; otherwise mark the vault entry policy_review and preserve the full commission amount without inventing a split.
-4. In one D1 batch: insert the unique pending vault row, transition accepted -> fulfilled under a predicate requiring that vault row, write the fulfilled event/evidence, and write a terminal conservation guard. Do not insert normal commission allocation, component accrual, beneficiary reward, reserve, or budget-surplus destination rows in this branch.
-5. A replay must verify the same vault digest and fulfillment evidence; it must not create another vault row or recalculate the original plan.
+1. The protected server-side switch is authoritative; never trust a browser-supplied gate value.
+2. While OFF, order placement stores the merchant's original gross, quantity, currency, precision and approved currency-definition version. Commission basis, v5 policy/payer fields, TAHAWY payer snapshot and commission snapshot-required flag remain NULL/0.
+3. Merchant acceptance may proceed while OFF. Fulfillment must stop before inventory/accounting finalization and must not create a pending-vault row.
+4. After ON, the merchant's next fulfillment attempt targets the same accepted order ID and idempotency key. Re-read the protected switch and original order row, require every commission snapshot field to be NULL, and derive the v5 + exact TAHAWY snapshots only from the immutable stored commercial fields.
+5. In one atomic compare-and-set batch, transition `commission_snapshot_required` from 0 to 1, persist every validated commission/payer/referral-policy field, and append `commission_snapshot_activated`. Preserve the original order ID, product, merchant, customer, gross, unit price, quantity, currency, currency precision/definition, referral attribution and stock reservation.
+6. If another request wins the compare-and-set, do not overwrite it. Re-read and validate the already activated snapshot or return a retry/review response. Never calculate a second snapshot over a partial or conflicting state.
+7. Continue the same request through the normal atomic vault fulfillment flow. Vault insertion, fulfilled transition, fulfillment evidence, destination-plan projections and terminal guards retain their existing atomic/idempotent guarantees.
+8. The activation transition does not collect commission or create funded beneficiary, reserve, settlement, payout or Budget Surplus cash entries. Those remain subject to separate authorization.
 
 ## Promotion after reopening
 
@@ -113,11 +117,13 @@ The payer split (buyer 1.25% / seller 1.25%) is independent of destination alloc
 
 ## Required verification matrix
 
-- Gate closed: create order, accept order, fulfill order, and confirm the order reaches fulfilled.
-- Gate closed: complete v5 snapshot is stored and gross remains unchanged.
-- Gate closed: one vault row exists; no destination allocation/component/reward/reserve/surplus rows exist.
-- Gate closed: fulfillment and client retries reconcile to the same vault row/digest.
-- Gate open: ordinary direct allocation path remains unchanged and does not create a vault row.
+- Gate closed: create and accept the order; retain original gross/currency snapshots, leave all commission snapshots NULL/0, and do not fulfill or create a vault row.
+- Gate closed: repeated placement/acceptance attempts resolve to the same order ID and idempotency key without duplicate stock reservation.
+- Gate open: fulfillment of the previously accepted OFF order activates that same order in place; no replacement order is created and all commercial fields remain unchanged.
+- Activation: reject partial snapshot state, tampered commercial fields, unapproved currency-definition version, wrong gate value, and concurrent compare-and-set conflicts; append exactly one activation audit event.
+- Activation replay: validate the existing complete snapshot and continue/reconcile the same order without duplicating the activation event or commission snapshot.
+- Gate open: a new order created after opening receives complete v5 + exact TAHAWY snapshots at placement.
+- After activation: one vault row is written atomically with fulfillment; no funded collection, payout or settlement occurs.
 - Reopen with a reconciled destination policy: pending entry promotes exactly once and destination sums equal the commission snapshot.
 - Reopen before V4 enrollment/settlement and atomic Budget Surplus writer integration is accepted: entry stays in policy_review; no financial postings are created.
 - Concurrent promotion and repeated promotion: no duplicate destination rows.
