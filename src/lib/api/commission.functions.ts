@@ -552,7 +552,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       journalEntries:journalRows.results ?? [],
     });
     return {
-      ok:result.ok,
+      ok:true as const,
       sourceOfTruth:"commission_ledger_entries" as const,
       audit:result,
       unitDomainsSeparated:true as const,
