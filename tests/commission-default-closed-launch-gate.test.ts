@@ -4,6 +4,7 @@ import { isCommissionLaunchEnabled } from "../src/lib/commerce/commission-launch
 
 const storefront = readFileSync("src/routes/index.tsx", "utf8");
 const orderApi = readFileSync("src/lib/api/order.functions.ts", "utf8");
+const fulfillmentApi = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const tahawyGateMigration = readFileSync("migrations/0302_default_closed_commission_snapshot_gate.sql", "utf8");
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
 
@@ -30,6 +31,8 @@ test("new order API uses protected server setting and rejects stale page state a
   expect(orderApi).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
   expect(orderApi.indexOf("if (prior)")).toBeLessThan(orderApi.indexOf("data.commissionLaunchEnabled !== commissionLaunchEnabled"));
   expect(orderApi).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(fulfillmentApi).toContain("if (order.commission_snapshot_required !== 1)");
+  expect(fulfillmentApi.indexOf("if (order.commission_snapshot_required !== 1)")).toBeLessThan(fulfillmentApi.indexOf("const mustHoldCommission = true"));
 });
 
 test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fields", () => {
