@@ -106,13 +106,12 @@ export function resolveReferralChannelTahawyShares(
 
 
 /**
- * V3 owner policy: vertical registration referral and horizontal transaction
- * referral are the two broad mechanisms. Each receives 10% when both are
- * available. If one is authoritatively absent, its 10% moves to the other
- * mechanism, including when that remaining mechanism is unverified (the
- * combined amount is then held, never paid). If both are absent, each
- * mechanism's original pool remains separately attributable to Budget
- * Surplus. Unverified is never treated as absent.
+ * Historical V3 compatibility policy only. Its sole-available-mechanism
+ * transfer behavior is superseded for new allocations by the independent V2
+ * distribution policy and V4 settlement policy. New orders keep vertical
+ * and horizontal pools separate and send an absent pool to its own Budget
+ * Surplus line; this legacy resolver remains only for persisted V3 records.
+ * Unverified evidence is never treated as absent.
  */
 export function resolveReferralMechanismPoolsV3Minor(
   verticalPoolMinor: number,
