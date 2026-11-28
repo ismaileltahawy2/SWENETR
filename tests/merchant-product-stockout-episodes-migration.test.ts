@@ -296,11 +296,48 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
     expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot");
     expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot_sha256");
 
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-horizontal-snapshot", 1);
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as {id:string;minor_unit_precision:number};
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+        currency_minor_unit_precision,currency_definition_version_id,status,
+        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+        commission_payer,commission_split_rule_version,commission_total_minor,
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
+      ) VALUES ('order-horizontal-snapshot','product-horizontal-snapshot','merchant-a','Customer',
+        '0000000000','Address',1,10000,10000,10000,'EGP',?,?,'accepted',1,
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+        'commission-split-v2-50-20-20-10',250,125,125,10125,9875,
+        'registration-tree-v1-child-double-parent',
+        'referral-distribution-v2-dual-vertical-independent-channels',
+        'commission-destination-v2-project50-association10-horizontal20-vertical20')
+    `).run(currency.minor_unit_precision,currency.id);
+
     expect(() => db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,horizontal_referral_rule_version)
-       VALUES ('missing-snapshot','missing-order','missing-snapshot-key','EGP',100,10,5,4,1,
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,
+         referral_distribution_policy_version,commission_destination_policy_version,
+         horizontal_referral_rule_version)
+       VALUES ('missing-snapshot','order-horizontal-snapshot','missing-snapshot-key','EGP',
+         10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
+         'commission-split-v2-50-20-20-10','referral-channel-v2-full-share-to-sole-verified-path',
+         'registration-tree-v1-child-double-parent',
+         'referral-distribution-v2-dual-vertical-independent-channels',
+         'commission-destination-v2-project50-association10-horizontal20-vertical20',
          'horizontal-referral-eligibility-v1')`,
     ).run()).toThrow(/new commission allocation requires a versioned horizontal eligibility snapshot/);
 
