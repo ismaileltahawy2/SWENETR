@@ -157,7 +157,7 @@ const v4OrderEvidence=(orderId:string):ReferralV3OrderEvidence=>({
 
 function sqliteWriterDb(db:Database):PendingReferralV4WriterDb{
   return {prepare(sql:string){return {bind(...values:unknown[]){return {
-    bind(){return this;},run(){return db.query(sql).run(...values);},
+    bind(){return this;},run(){return db.query(sql).run(...(values as never[]));},
   } as never;}};}};
 }
 
