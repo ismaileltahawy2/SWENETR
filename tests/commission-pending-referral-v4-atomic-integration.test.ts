@@ -101,6 +101,11 @@ test("vertical minor-unit reward mapping carries the recipient index with each w
 });
 
 
+test("V4 currency and TAHAWY persistence require one identical canonical referral evidence snapshot", () => {
+  expect(fulfillment).toContain("v4Persistence.evidenceJson !== v4TahawyPersistence.evidenceJson");
+  expect(fulfillment).toContain("v4Persistence.evidenceSha256 !== v4TahawyPersistence.evidenceSha256");
+});
+
 test("fulfilled-order replay requires V4 TAHAWY plan, commit, canonical lines and exact BigInt conservation", () => {
   expect(fulfillment).toContain("commission_pending_referral_v4_tahawy_plans");
   expect(fulfillment).toContain("commission_pending_referral_v4_tahawy_plan_commits");
