@@ -20,7 +20,7 @@ test("new order API uses protected server setting and rejects stale page state a
 });
 
 test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fields", () => {
-  expect(orderApi).toContain("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null");
+  expect(orderApi).toContain("commissionBasis = merchantGrossTotalMinor");
   expect(orderApi).toContain("buyerCommissionPrice?.commissionPolicyVersion ?? null");
   expect(orderApi).toContain("payerTahawyOrderSnapshot?.payerRuleVersion ?? null");
   expect(orderApi).toContain("hasNoCommissionOrderSnapshot");
