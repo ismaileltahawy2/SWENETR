@@ -33,7 +33,8 @@ The binding must remain unset/false until the owner explicitly authorizes openin
 5. Persist **no commission-specific basis or snapshot**: `commission_basis_minor` remains NULL, as do commission policy/rate/payer/split/amount fields, destination-policy snapshots, TAHAWY payer fields, and commission preview values.
 6. Do not infer a commission amount from the commercial total, and do not create a pending-vault entitlement.
 7. Block fulfillment of snapshotless orders at both the API and database boundaries while OFF.
-8. When the gate later opens, the next authorized fulfillment attempt activates the same accepted order in place from its original commercial snapshot. Do not create a replacement order, re-reserve stock, or change its idempotency key.
+8. Preserve full and partial cancellation rights while OFF. A partial cancellation is an append-only commercial adjustment with zero commission deltas because no commission snapshot exists yet; it does not rewrite the original order snapshot.
+9. When the gate later opens, the next authorized fulfillment attempt activates the same accepted order in place from its original commercial snapshot. It derives commission only for the remaining quantity after validating the pre-gate adjustment chain. Do not create a replacement order, re-reserve stock, or change its idempotency key.
 
 The commercial `unit_price_minor` and `total_minor` remain intact. `commission_basis_minor` is a commission-only field and must remain NULL while OFF.
 
