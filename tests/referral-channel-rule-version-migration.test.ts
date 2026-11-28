@@ -241,14 +241,14 @@ test("V3 settlement evidence rejects accepted-order preflight snapshots as fulfi
     ...preflight.verticalMerchant,
     source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
   };
-  expect(() => validateReferralV3OrderEvidence(preflight)).toThrow(/approved fulfilled-order source/);
+  expect(() => validateReferralV3OrderEvidence(preflight)).toThrow(/approved order-bound source/);
 
   const routePreflight = validV3OrderEvidence();
   routePreflight.horizontalMerchant = {
     ...routePreflight.horizontalMerchant,
     source: "stockout_route_order_intents.accepted_order_preflight",
   };
-  expect(() => validateReferralV3OrderEvidence(routePreflight)).toThrow(/approved fulfilled-order source/);
+  expect(() => validateReferralV3OrderEvidence(routePreflight)).toThrow(/approved order-bound source/);
 });
 
 test("V3 evidence contract rejects customer horizontal referrals and unknown attribution paths", () => {
@@ -265,7 +265,7 @@ test("V3 evidence contract rejects cross-order and cross-principal evidence", ()
   expect(() => validateReferralV3OrderEvidence(wrongOrder)).toThrow(/not bound/);
 
   const wrongPrincipal = validV3OrderEvidence();
-  wrongPrincipal.verticalCustomer = v3Evidence("verified_present", "different-customer");
+  wrongPrincipal.verticalCustomer = v3Evidence("verified_present", "different-customer", ["different-customer-referrer"], "referral_tree_edges.role_bound.customer.fulfilled_order");
   expect(() => validateReferralV3OrderEvidence(wrongPrincipal)).toThrow(/not bound/);
 });
 
@@ -1177,7 +1177,7 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
   const presentWithoutRecipient = {
     ...validV3OrderEvidence(),
     verticalMerchant: {
-      ...v3Evidence("verified_present", "v3-merchant"),
+      ...v3Evidence("verified_present", "v3-merchant", ["v3-merchant-referrer"], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
       beneficiaryIds: [],
     },
   };
@@ -1186,7 +1186,7 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
   const absentWithRecipient = {
     ...validV3OrderEvidence(),
     verticalCustomer: {
-      ...v3Evidence("verified_absent", "v3-customer"),
+      ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
       beneficiaryIds: ["invented-customer-referrer"],
     },
   };
@@ -1270,7 +1270,7 @@ test("V3 fulfillment preflight composes all three paths without producing settle
       verticalMerchant: result.verticalMerchant.evidence,
       verticalCustomer: result.verticalCustomer!.evidence,
       horizontalMerchant: result.horizontalMerchant.evidence,
-    })).toThrow(/approved fulfilled-order source/);
+    })).toThrow(/approved order-bound source/);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
