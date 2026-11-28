@@ -136,15 +136,15 @@ function lineShapeIsValid(line: PendingReferralV4AuditLine): boolean {
 }
 
 function isReferralJournalCandidate(entry: PendingReferralV4JournalEntry): boolean {
-  return entry.entry_kind === "entitlement" && (
-    entry.component === "vertical" || entry.component === "horizontal"
+  // A malformed referral row with the wrong entry kind is still a candidate.
+  // Keep it visible so the canonical entitlement check fails closed.
+  return entry.component === "vertical" || entry.component === "horizontal"
     || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
     || entry.account_code === "horizontal_merchant"
     || (entry.account_code === "budget_surplus" && (
       entry.source_table === "commission_pending_destination_lines"
       || entry.source_table === "commission_pending_vault"
-    ))
-  );
+    ));
 }
 
 function lineMatchesSource(

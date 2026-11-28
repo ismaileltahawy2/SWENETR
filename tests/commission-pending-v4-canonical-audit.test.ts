@@ -147,6 +147,17 @@ test("audit rejects orphan referral journal rows and wrong source-table or unit-
   expect(auditPendingReferralV4CanonicalProjection(wrongDomain).reasons).toContain("currency_minor:one_to_one_count_mismatch");
 });
 
+test("audit includes malformed referral rows with a non-entitlement entry kind", () => {
+  const invalid = fixture();
+  invalid.journalEntries = [
+    { ...invalid.journalEntries[0], entry_kind: "fee" },
+    invalid.journalEntries[1],
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
+});
+
 test("audit rejects a vertical mechanism paired with a horizontal subpath", () => {
   const invalid = fixture();
   invalid.currencyV4Lines = [{ ...invalid.currencyV4Lines[0], subpath: "horizontal_merchant" }];
