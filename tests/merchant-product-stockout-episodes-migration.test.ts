@@ -25,7 +25,10 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       }
     }
   }
-  seedApprovedEgpCurrencyFixture(db);
+  const productColumns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{name:string}>).map(row => row.name));
+  if (productColumns.has("currency_minor_unit_precision") && productColumns.has("currency_definition_version_id")) {
+    seedApprovedEgpCurrencyFixture(db);
+  }
   return db;
 }
 
@@ -41,6 +44,22 @@ function insertMerchantAndIdentity(db: Database) {
 }
 
 function insertProduct(db: Database, id: string, stock: number, merchantId = "merchant-a") {
+  const columns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{name:string}>).map(row => row.name));
+  if (columns.has("currency_minor_unit_precision") && columns.has("currency_definition_version_id")) {
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as {id:string;minor_unit_precision:number}|null;
+    if (!currency) throw new Error("Stockout migration fixture requires the current approved EGP definition");
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES (?,?,'Product',100,?,'active','canonical-a','EGP',?,?)
+    `).run(id, merchantId, stock, currency.minor_unit_precision, currency.id);
+    return;
+  }
   db.query(
     `INSERT INTO products
       (id,owner_id,title,price_minor,stock,status,canonical_product_id)
@@ -201,9 +220,16 @@ test("migration backfills a current verified stockout without fabricating histor
         `INSERT INTO orders
           (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
            quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
-           canonical_product_id,idempotency_key,status)
+           canonical_product_id,idempotency_key,status,commission_snapshot_required,
+           commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+           commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+           commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+           seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
          VALUES (?, 'product-a','merchant-a','Customer','01000000000','Address',
-           1,100,100,100,'EGP','canonical-a',?,'accepted')`,
+           1,100,100,100,'EGP','canonical-a',?,'accepted',1,
+           'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+           'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+           'commission-split-v2-50-20-20-10',3,3,0,103,100)`,
       ).run(orderId, `order-key-${index}`);
       db.query(
         `INSERT INTO commission_allocations
