@@ -170,6 +170,19 @@ test("audit retains journal rows mapped to canonical sources when both referral 
   expect(result.reasons).toContain("tahawy_units:journal_provenance_or_disposition_mismatch:v4-tahawy-1");
 });
 
+test("audit detects a source-table mismatch even when journal classifiers are also corrupted", () => {
+  const invalid = fixture();
+  invalid.journalEntries = [
+    { ...invalid.journalEntries[0], source_table: "commission_pending_vault",
+      account_code: "commission_pending", component: "commission" },
+    invalid.journalEntries[1],
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:journal_entry_missing_or_ambiguous:v4-cash-1");
+  expect(result.reasons).toContain("currency_minor:unmatched_journal_entries");
+});
+
 test("audit rejects a vertical mechanism paired with a horizontal subpath", () => {
   const invalid = fixture();
   invalid.currencyV4Lines = [{ ...invalid.currencyV4Lines[0], subpath: "horizontal_merchant" }];

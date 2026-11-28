@@ -149,13 +149,14 @@ function isReferralJournalCandidate(
 ): boolean {
   // Canonical source identity is an independent signal. A damaged journal row
   // must remain visible even if both its component and account code were changed.
-  const mapsToCurrencySource = entry.source_table === "commission_pending_destination_lines"
-    && currencySourceIds.has(entry.source_id);
-  const mapsToTahawySource = entry.source_table === "commission_pending_vault"
-    && tahawySourceIds.has(entry.source_id);
+  // Match source identity independently of source_table. The expected table
+  // is checked later; requiring it here would hide a row with a valid source ID
+  // but a corrupted source-table mapping.
+  const mapsToKnownSource = currencySourceIds.has(entry.source_id)
+    || tahawySourceIds.has(entry.source_id);
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
-  return mapsToCurrencySource || mapsToTahawySource
+  return mapsToKnownSource
     || entry.component === "vertical" || entry.component === "horizontal"
     || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
     || entry.account_code === "horizontal_merchant"
