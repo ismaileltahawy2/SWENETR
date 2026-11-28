@@ -2,7 +2,9 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
@@ -102,6 +104,59 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
   return db;
+}
+
+function insertSharedPayerOrderFixture(db: Database, input: {
+  id: string; productId: string; merchantId: string; customerName: string; customerPhone: string;
+  deliveryAddress: string; quantity: number; unitPriceMinor: number; totalMinor: number;
+  canonicalProductId: string; idempotencyKey: string; status: string;
+}) {
+  const currency = db.query(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+  `).get() as { id: string; minor_unit_precision: number } | null;
+  if (!currency) throw new Error("Stockout order fixture requires the active approved EGP definition.");
+  const commissionTotalMinor = Math.floor((input.totalMinor * 250 + 5000) / 10000);
+  const buyerCommissionMinor = Math.ceil(commissionTotalMinor / 2);
+  const sellerCommissionMinor = Math.floor(commissionTotalMinor / 2);
+  const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+    lineId: input.idempotencyKey, merchantId: input.merchantId,
+    unitPriceMinor: input.unitPriceMinor, quantity: input.quantity, currency: "EGP",
+    currencyMinorUnitPrecision: currency.minor_unit_precision,
+    currencyDefinitionVersionId: currency.id,
+  });
+  const payerSnapshotJson = JSON.stringify(payerSnapshot);
+  const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+  db.query(`
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+      currency_minor_unit_precision,currency_definition_version_id,status,
+      commission_status,canonical_product_id,idempotency_key,customer_user_id,
+      commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,commission_total_minor,
+      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+      commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+      seller_commission_tahawy,budget_surplus_remainder_tahawy,
+      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,NULL,1,
+      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',?,?,?,?,?,
+      'commission-payer-v3-equal-125bp-tahawy',?,?,?,?,?,?)
+  `).run(
+    input.id,input.productId,input.merchantId,input.customerName,input.customerPhone,
+    input.deliveryAddress,input.quantity,input.unitPriceMinor,input.totalMinor,input.totalMinor,
+    currency.minor_unit_precision,currency.id,input.status,input.canonicalProductId,input.idempotencyKey,
+    commissionTotalMinor,buyerCommissionMinor,sellerCommissionMinor,
+    input.totalMinor+buyerCommissionMinor,input.totalMinor-sellerCommissionMinor,
+    payerSnapshot.commissionTahawy,payerSnapshot.buyerCommissionTahawy,
+    payerSnapshot.sellerCommissionTahawy,payerSnapshot.budgetSurplusRemainderTahawy,
+    payerSnapshotJson,payerSnapshotSha256,
+  );
 }
 
 function insertRoute(
