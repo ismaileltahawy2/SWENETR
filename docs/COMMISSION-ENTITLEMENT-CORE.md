@@ -6,7 +6,9 @@ The historical sections below preserve earlier policy drafts and implementation 
 
 > **HISTORICAL POLICY ARCHIVE — NOT CURRENT AUTHORITY (2026-11-27).** This cumulative document contains superseded and conflicting commission destination, referral and wallet drafts. Its implementation history is preserved for audit only. New policy and architecture must use [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not derive new writes or UI behavior from the historical sections below.
 
-# SWENETR Commission Policy — Owner Approved
+> **CURRENT GATE OVERRIDE — 2026-11-28.** The historical sections below include an obsolete gate-closed fulfillment and unconditional-snapshot model. They do not override [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md): while OFF, ordinary order placement and merchant acceptance may proceed, but no commission/payer/TAHAWY snapshot or pending-vault fulfillment row is created, and fulfillment is blocked. Gate ON governs new snapshot creation under the current payer rule; it does not authorize funded posting, reserve release, settlement, payout or deployment. Use the canonical policy baseline for all new behavior.
+
+# Historical SWENETR Commission Policy and Implementation Record
 
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
 
