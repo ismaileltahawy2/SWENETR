@@ -86,9 +86,9 @@ CREATE TABLE commission_pending_referral_v4_tahawy_plan_commits (
  plan_sha256 TEXT NOT NULL CHECK(length(plan_sha256)=64 AND plan_sha256 NOT GLOB '*[^0-9a-f]*'),
  evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64 AND evidence_sha256 NOT GLOB '*[^0-9a-f]*'),
  line_count INTEGER NOT NULL CHECK(typeof(line_count)='integer' AND line_count>=0),
- total_input_tahawy TEXT NOT NULL,
- vertical_pool_tahawy TEXT NOT NULL,
- horizontal_pool_tahawy TEXT NOT NULL,
+ total_input_tahawy TEXT NOT NULL CHECK(length(total_input_tahawy)>0 AND total_input_tahawy NOT GLOB '*[^0-9]*' AND (total_input_tahawy='0' OR substr(total_input_tahawy,1,1) BETWEEN '1' AND '9')),
+ vertical_pool_tahawy TEXT NOT NULL CHECK(length(vertical_pool_tahawy)>0 AND vertical_pool_tahawy NOT GLOB '*[^0-9]*' AND (vertical_pool_tahawy='0' OR substr(vertical_pool_tahawy,1,1) BETWEEN '1' AND '9')),
+ horizontal_pool_tahawy TEXT NOT NULL CHECK(length(horizontal_pool_tahawy)>0 AND horizontal_pool_tahawy NOT GLOB '*[^0-9]*' AND (horizontal_pool_tahawy='0' OR substr(horizontal_pool_tahawy,1,1) BETWEEN '1' AND '9')),
  surplus_line_count INTEGER NOT NULL CHECK(typeof(surplus_line_count)='integer' AND surplus_line_count>=0),
  idempotency_key TEXT NOT NULL UNIQUE,
  committed_at TEXT NOT NULL DEFAULT(datetime('now')),
@@ -126,6 +126,10 @@ WHEN NOT EXISTS (
   AND NEW.evidence_sha256=cc.evidence_sha256
   AND NEW.tree_weighting_rule_version=tc.tree_weighting_rule_version
   AND NEW.tree_weighting_rule_version='registration-tree-v1-child-double-parent'
+  AND json_extract(NEW.plan_json,'$.policyVersion')=NEW.policy_version
+  AND json_extract(NEW.plan_json,'$.evidenceRuleVersion')=NEW.evidence_rule_version
+  AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=NEW.tree_weighting_rule_version
+  AND json_extract(NEW.plan_json,'$.orderId')=NEW.order_id
   AND json_valid(NEW.plan_json)
   AND json_extract(NEW.plan_json,'$.totalInputTahawy')=NEW.total_input_tahawy
   AND json_extract(NEW.plan_json,'$.totalAccountedTahawy')=NEW.total_accounted_tahawy
@@ -149,6 +153,8 @@ WHEN EXISTS (SELECT 1 FROM commission_pending_referral_v4_tahawy_plan_commits c 
      OR (NEW.disposition='held' AND t.destination=CASE NEW.mechanism WHEN 'vertical' THEN 'vertical_merchant' ELSE 'horizontal_merchant' END AND NEW.subpath IS NULL))
   WHERE p.id=NEW.plan_id AND p.vault_id=NEW.vault_id AND p.order_id=NEW.order_id
    AND p.unit_domain='tahawy_units'
+   AND (NEW.disposition<>'reward' OR EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id
+     AND NEW.recipient_id<>o.merchant_id AND (o.customer_user_id IS NULL OR NEW.recipient_id<>o.customer_user_id)))
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].mechanism')=NEW.mechanism
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].subpath') IS NEW.subpath
    AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].recipientId') IS NEW.recipient_id
