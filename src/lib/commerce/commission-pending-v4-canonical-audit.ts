@@ -83,6 +83,7 @@ export type PendingReferralV4CanonicalAuditInput = {
     currencyMinorUnitPrecision: number;
     currencyDefinitionVersionId: string;
     grossMinor: string;
+    destinationEvidenceSha256: string;
   };
   currencyPlan: PendingReferralV4PlanCommitEvidence;
   tahawyPlan: PendingReferralV4PlanCommitEvidence;
@@ -149,9 +150,8 @@ function lineMatchesSource(
     && source.depth_from_root === v4.depth_from_root;
 }
 
-function accountForDestination(destination: string, held: boolean): string {
-  if (held && destination === "vertical_merchant") return "commission_pending";
-  if (held && destination === "horizontal_merchant") return "commission_pending";
+function accountForDestination(destination: string, domain: "currency_minor" | "tahawy_units", held: boolean): string {
+  if (domain === "tahawy_units" && held) return "commission_pending";
   if (destination === "vertical_merchant") return "vertical_merchant";
   if (destination === "vertical_customer") return "vertical_customer";
   if (destination === "horizontal_merchant") return "horizontal_merchant";
@@ -170,7 +170,7 @@ function validatePlan(
   if (!SHA256.test(plan.evidenceSha256) || plan.evidenceSha256 !== plan.committedEvidenceSha256) reasons.push(label + ":evidence_hash_mismatch");
   if (!SHA256.test(plan.sourceFulfillmentEvidenceSha256)
     || plan.sourceFulfillmentEvidenceSha256 !== plan.destinationEvidenceSha256
-    || plan.sourceFulfillmentEvidenceSha256 !== source.payloadSha256) {
+    || plan.sourceFulfillmentEvidenceSha256 !== source.destinationEvidenceSha256) {
     reasons.push(label + ":fulfillment_provenance_mismatch");
   }
   if (!Number.isSafeInteger(plan.lineCount) || plan.lineCount < 0
@@ -241,8 +241,9 @@ function auditDomain(
     }
     usedJournal.add(journal.id);
     const held = v4.disposition === "held";
-    const expectedAccount = accountForDestination(destination, held);
-    const expectedComponent = destination === "budget_surplus" ? "budget_surplus" : v4.mechanism;
+    const expectedAccount = accountForDestination(destination, domain, held);
+    const expectedComponent = domain === "currency_minor" && destination === "budget_surplus"
+      ? "budget_surplus" : v4.mechanism;
     const commonValid = journal.order_id === input.source.orderId
       && journal.entry_kind === "entitlement"
       && journal.account_code === expectedAccount
@@ -251,7 +252,7 @@ function auditDomain(
       && journal.disposition === v4.disposition
       && journal.reason === v4.disposition_reason
       && journal.direction === "memo"
-      && journal.commission_policy_version === input.source.commissionPolicyVersion
+      && journal.commission_policy_version === (domain === "currency_minor" ? null : input.source.commissionPolicyVersion)
       && journal.destination_policy_version === input.source.destinationPolicyVersion
       && journal.source_sha256 === input.source.payloadSha256;
     if (!commonValid) reasons.push(label + ":journal_provenance_or_disposition_mismatch:" + v4.id);
@@ -306,15 +307,20 @@ export function auditPendingReferralV4CanonicalProjection(
   }
   validatePlan("currency_v4", input.currencyPlan, source, input.currencyV4Lines.length, reasons);
   validatePlan("tahawy_v4", input.tahawyPlan, source, input.tahawyV4Lines.length, reasons);
+  const currencySourceIds = new Set(input.currencyDestinationLines.map(row => row.id));
+  const tahawySourceIds = new Set(input.tahawySourceLines.map(row => row.id));
+  const currencyJournal = input.journalEntries.filter(row => row.unit_domain === "currency_minor"
+    && row.source_table === "commission_pending_destination_lines" && currencySourceIds.has(row.source_id));
+  const tahawyJournal = input.journalEntries.filter(row => row.unit_domain === "tahawy_units"
+    && row.source_table === "commission_pending_vault"
+    && [...tahawySourceIds].some(id => row.source_id === source.vaultId + ":tahawy:line:" + id));
   const currencyJournalCount = auditDomain(
     "currency_minor", "currency_minor", input.currencyV4Lines,
-    input.currencyDestinationLines, input.journalEntries.filter(row => row.unit_domain === "currency_minor"),
-    input, reasons,
+    input.currencyDestinationLines, currencyJournal, input, reasons,
   );
   const tahawyJournalCount = auditDomain(
     "tahawy_units", "tahawy_units", input.tahawyV4Lines,
-    input.tahawySourceLines, input.journalEntries.filter(row => row.unit_domain === "tahawy_units"),
-    input, reasons,
+    input.tahawySourceLines, tahawyJournal, input, reasons,
   );
   return {
     ok: reasons.length === 0,
