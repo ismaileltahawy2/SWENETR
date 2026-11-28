@@ -140,7 +140,10 @@ WHEN NOT EXISTS (
   AND json_extract(NEW.plan_json,'$.horizontalPoolTahawy') IS NULL
   AND json_array_length(NEW.plan_json,'$.lines')=NEW.line_count
   AND NEW.total_input_tahawy=NEW.total_accounted_tahawy
-);
+)
+BEGIN
+ SELECT RAISE(ABORT,'V4 TAHAWY plan must bind to its canonical pending vault and TAHAWY plan commits');
+END;
 
 CREATE TRIGGER trg_pending_referral_v4_tahawy_line_insert_guard
 BEFORE INSERT ON commission_pending_referral_v4_tahawy_lines
