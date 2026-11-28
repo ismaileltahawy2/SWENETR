@@ -59,6 +59,8 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(commissionGateMigration).toContain("NEW.commission_snapshot_required IS 1");
   expect(commissionGateMigration).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
   expect(activationMigration).toContain("trg_orders_validate_commission_snapshot_activation");
+  expect(activationMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_exact_tahawy_payer_snapshot_immutable");
+  expect(activationMigration).toContain("AND NOT (OLD.commission_snapshot_required=0 AND NEW.commission_snapshot_required=1)");
   expect(activationMigration).toContain("OLD.commission_snapshot_required=0");
   expect(activationMigration).toContain("NEW.commission_snapshot_required=1");
   expect(activationMigration).toContain("NEW.total_minor IS NOT OLD.total_minor");
