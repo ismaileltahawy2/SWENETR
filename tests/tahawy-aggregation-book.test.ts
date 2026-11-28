@@ -104,7 +104,7 @@ function seedApprovedCurrencyFixtures() {
       `).run(`test-currency-activation-${code}`, code, approved.id,
         sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
       db.query(`
-        INSERT INTO currency_definition_registry_current (
+        INSERT OR IGNORE INTO currency_definition_registry_current (
           currency_code,definition_version_id,registry_status,source_release,source_sha256,
           changed_by,change_reason,changed_at
         ) VALUES (?,?,'active',?,?,?,?,?)
