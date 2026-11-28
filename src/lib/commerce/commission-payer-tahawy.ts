@@ -92,9 +92,10 @@ export type CommissionPayerTahawyQuantityRevision = {
 };
 
 /**
- * Build an immutable, serializable TAHAWY payer snapshot for one order line.
- * The existing integer-minor snapshot remains untouched; callers must persist
- * this versioned object in dedicated columns before using it as an order gate.
+ * Build the immutable, serializable exact-TAHAWY payer snapshot for one order line.
+ * The current order-activation path persists this snapshot in dedicated order
+ * columns, where migration 0305 guards the one-way activation and later immutability.
+ * The integer-minor buyer/seller projection is a separate deterministic view.
  */
 export function snapshotCommissionPayerTahawyOrderLine(input: {
   lineId: string;

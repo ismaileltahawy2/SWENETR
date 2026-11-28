@@ -55,6 +55,12 @@ export type ReferralV3OrderEvidence = {
   horizontalMerchant: ReferralV3Evidence;
 };
 
+/**
+ * The V3 ruleVersion below is the immutable evidence-schema/provenance marker
+ * retained for compatibility. It does not authorize V3 cross-mechanism pool
+ * transfers. New V4 settlement planners consume this evidence snapshot while
+ * allocating vertical and horizontal pools independently.
+ */
 export type ReferralV3VerifiedSnapshot = {
   ruleVersion: "referral-channel-v3-sole-available-mechanism-transfer";
   orderId: string;
@@ -67,6 +73,8 @@ export type ReferralV3VerifiedSnapshot = {
  * Horizontal referral is merchant-only: customer link sharing/product suggestions
  * are not a referral path and must never create an entitlement.
  * Absence is accepted only with an authoritative-complete source proof.
+ * V4 callers use this validator only for evidence provenance; the V4 planner
+ * is responsible for independent vertical/horizontal pool allocation.
  */
 export function validateReferralV3OrderEvidence(
   input: ReferralV3OrderEvidence,
