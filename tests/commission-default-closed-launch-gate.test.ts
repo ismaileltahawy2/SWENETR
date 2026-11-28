@@ -41,6 +41,11 @@ test("new order API uses protected server setting and rejects stale page state a
   expect(fulfillmentApi).toContain("WHERE id=? AND merchant_id=? AND status='accepted' AND commission_snapshot_required=0");
   expect(fulfillmentApi).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_snapshot_activated'");
   expect(fulfillmentApi).toContain("دون إنشاء طلب بديل");
+  expect(fulfillmentApi).toContain("const remainingOrderQuantity = originalOrderQuantity-cancelledQuantity");
+  expect(fulfillmentApi).toContain("remainingQuantity:remainingOrderQuantity");
+  expect(fulfillmentApi).toContain("effectivePayerTahawySnapshot=previousPayerSnapshot");
+  expect(fulfillmentApi).toContain("quantityAdjustmentsSha256:quantityAdjustmentEvidenceSha256");
+  expect(fulfillmentApi).toContain("quantity:remainingOrderQuantity");
   expect(fulfillmentApi).not.toContain("يجب إنشاء طلب جديد بعد اعتماد لقطة العمولة");
   expect(fulfillmentApi).toContain("commission_snapshot_activated");
   expect(fulfillmentApi).toContain("UPDATE orders SET commission_basis_minor=?,commission_snapshot_required=1");
