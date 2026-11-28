@@ -1,5 +1,19 @@
 # SWENETR Commission Policy — Owner Approved
 
+## Owner clarification — independent 40% referral allocation (2026-11-28)
+
+The owner reconfirms that the total referral allocation is **40% of the total commission amount**, split into two fully independent components:
+
+- **20% horizontal transaction referral:** payable only to verified eligible prior/referring merchants on the transaction route. If no eligible horizontal referrer exists, the entire horizontal 20% goes to Budget Surplus. It is never transferred to the vertical component.
+- **20% vertical registration referral:** allocated across the seller-side and buyer-side vertical ancestry paths. When both sides have eligible verified paths, each receives 10% of the total commission. When only one side has an eligible verified path, that side receives the full 20%. When neither side has an eligible path, the full vertical 20% goes to Budget Surplus. It is never transferred to the horizontal component.
+- When both referral types exist, each component is allocated independently to its own verified beneficiaries. If one component has no eligible beneficiary, only that component goes to Budget Surplus; the other component remains unaffected.
+- The seller and buyer who actually execute the transaction are principals, not referral beneficiaries. Neither may receive any horizontal or vertical referral reward. Their benefit is limited to their roles as seller and buyer in completing the transaction.
+- An unverified path is not treated as confirmed absence: retain the affected allocation in its protected held/review state until authoritative evidence resolves it.
+- The referral allocation therefore totals 40% of commission, not 40% of gross sale value. With the 2.5% gross-sale commission, the horizontal and vertical components each equal 0.5% of gross sale value when fully allocated; each vertical side's initial 10% share equals 0.25% of gross sale value.
+
+This clarification confirms the independent horizontal/vertical design and supersedes any wording that combines the two into one reallocatable referral pool. It does not alter the separate 50% project and 10% Association components, the 2.5% gross-sale commission rate, or the immutable historical-snapshot rule.
+
+
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
 
 For every equal-share allocation of an integer minor-unit pool, divide by the count of distinct, verified eligible beneficiaries using floor division. Every eligible beneficiary receives the same whole-minor-unit amount. No remainder unit may be assigned to a selected beneficiary, the first/sorted beneficiary, an executor, or any arbitrary priority recipient.
