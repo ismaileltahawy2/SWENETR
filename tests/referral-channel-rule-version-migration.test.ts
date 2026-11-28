@@ -12,6 +12,9 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/r
 import { loadReferralV3FulfillmentPreflight, type ReferralV3FulfillmentPreflightDb } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../src/lib/commerce/horizontal-referral-eligibility";
+
+const HORIZONTAL_RULE = HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION;
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -968,14 +971,19 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     canonicalProductId: "db-canonical", manufacturingYear: "2025",
     routeStatus: "restock_notified" as const,
   };
-  const db = {
-    prepare() {
+  const makeDb = (mainRow = row) => ({
+    prepare(sql: string) {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() {
+          if (sql.includes("FROM commission_allocations")) return { results: [allocationRow as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { results: [eligibilityRow as T] };
+          return { results: [mainRow as T] };
+        },
       };
     },
-  } as ReferralV3HorizontalMerchantDb;
+  }) as ReferralV3HorizontalMerchantDb;
+  const db = makeDb();
   const result = await loadReferralV3HorizontalMerchantEvidence(
     db, "db-order", "db-allocation", "db-executor",
   );
@@ -985,40 +993,19 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   expect(result.evidence.evidenceIds).toContain("db-fulfilled-event");
   expect(result.journeyId).toBe("db-journey");
 
-  const wrongRoleDb = {
-    prepare() {
-      return {
-        bind() { return this; },
-        async all<T>() { return { results: [{ ...row, originalMerchantRole: "customer" } as T] }; },
-      };
-    },
-  } as ReferralV3HorizontalMerchantDb;
+  const wrongRoleDb = makeDb({ ...row, originalMerchantRole: "customer" });
   const wrongRole = await loadReferralV3HorizontalMerchantEvidence(
     wrongRoleDb, "db-order", "db-allocation", "db-executor",
   );
   expect(wrongRole.evidence.state).toBe("unverified");
 
-  const tamperedSnapshotDb = {
-    prepare() {
-      return {
-        bind() { return this; },
-        async all<T>() { return { results: [{ ...row, sessionPathSnapshotJson: "{}" } as T] }; },
-      };
-    },
-  } as ReferralV3HorizontalMerchantDb;
+  const tamperedSnapshotDb = makeDb({ ...row, sessionPathSnapshotJson: "{}" });
   const tamperedSnapshot = await loadReferralV3HorizontalMerchantEvidence(
     tamperedSnapshotDb, "db-order", "db-allocation", "db-executor",
   );
   expect(tamperedSnapshot.evidence.state).toBe("unverified");
 
-  const mismatchedIntentDb = {
-    prepare() {
-      return {
-        bind() { return this; },
-        async all<T>() { return { results: [{ ...row, intentTerminalHopId: "different-hop" } as T] }; },
-      };
-    },
-  } as ReferralV3HorizontalMerchantDb;
+  const mismatchedIntentDb = makeDb({ ...row, intentTerminalHopId: "different-hop" });
   const mismatchedIntent = await loadReferralV3HorizontalMerchantEvidence(
     mismatchedIntentDb, "db-order", "db-allocation", "db-executor",
   );
