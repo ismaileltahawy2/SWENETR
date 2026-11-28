@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
@@ -67,8 +68,9 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
   const currencyFields: string[] = [];
   const currencyValues: unknown[] = [];
+  let currencyDefinition: { id: string; minor_unit_precision: number } | null = null;
   if (orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
-    const definition = db.query(`
+    currencyDefinition = db.query(`
       SELECT d.id,d.minor_unit_precision
       FROM currency_definition_registry_current c
       JOIN currency_definition_versions d ON d.id=c.definition_version_id
@@ -78,23 +80,52 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
       SELECT currency_minor_unit_precision,currency_definition_version_id
       FROM products WHERE id='buyer-fee-product'
     `).get() as { currency_minor_unit_precision: number; currency_definition_version_id: string } | null;
+    currencyDefinition ??= fallback ? { id: fallback.currency_definition_version_id, minor_unit_precision: fallback.currency_minor_unit_precision } : null;
     currencyFields.push("currency_minor_unit_precision","currency_definition_version_id");
-    currencyValues.push(definition?.minor_unit_precision ?? fallback?.currency_minor_unit_precision ?? 2,
-      definition?.id ?? fallback?.currency_definition_version_id ?? null);
+    currencyValues.push(currencyDefinition?.minor_unit_precision ?? 2,currencyDefinition?.id ?? null);
+  }
+  const closedGate = snapshot.commission_snapshot_required === 0;
+  const currentSharedSnapshot = snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
+  const legacyV4Snapshot = snapshot.commission_payer_rule_version === "commission-payer-v1-buyer-full-fee";
+  const idempotencyFields: string[] = [];
+  const idempotencyValues: unknown[] = [];
+  if (orderColumns.has("idempotency_key") && (closedGate || currentSharedSnapshot)) {
+    idempotencyFields.push("idempotency_key");
+    idempotencyValues.push(id);
+  }
+  const tahawyFields: string[] = [];
+  const tahawyValues: unknown[] = [];
+  if (currentSharedSnapshot && currencyDefinition
+    && ["commission_payer_tahawy_rule_version","commission_total_tahawy","buyer_commission_tahawy",
+      "seller_commission_tahawy","budget_surplus_remainder_tahawy","commission_payer_tahawy_snapshot_json",
+      "commission_payer_tahawy_snapshot_sha256"].every(column => orderColumns.has(column))) {
+    const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+      lineId:id,merchantId:"buyer-fee-merchant",unitPriceMinor:4_000,quantity:2,currency,
+      currencyMinorUnitPrecision:currencyDefinition.minor_unit_precision,
+      currencyDefinitionVersionId:currencyDefinition.id,
+    });
+    const payerSnapshotJson = JSON.stringify(payerSnapshot);
+    const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+    tahawyFields.push("commission_payer_tahawy_rule_version","commission_total_tahawy",
+      "buyer_commission_tahawy","seller_commission_tahawy","budget_surplus_remainder_tahawy",
+      "commission_payer_tahawy_snapshot_json","commission_payer_tahawy_snapshot_sha256");
+    tahawyValues.push(payerSnapshot.payerRuleVersion,payerSnapshot.commissionTahawy,
+      payerSnapshot.buyerCommissionTahawy,payerSnapshot.sellerCommissionTahawy,
+      payerSnapshot.budgetSurplusRemainderTahawy,payerSnapshotJson,payerSnapshotSha256);
   }
   const columns = [
     "id", "product_id", "merchant_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
     "commission_basis_minor", "currency", "status", ...currencyFields, ...fields,
+    ...idempotencyFields, ...tahawyFields,
   ];
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, 8_000,
-    currency, "pending", ...currencyValues, ...values,
+    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? null : 8_000,
+    currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
   );
 }
-
 function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
   const available = new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>).map(row => row.name));
   const columns = [
