@@ -16,6 +16,27 @@ function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
 }
 
+function currentEgpCurrencySnapshot() {
+  const row = db.query(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+  `).get() as { id: string; minor_unit_precision: number } | null;
+  if (!row) throw new Error("Association test requires the current approved EGP currency definition");
+  return row;
+}
+
+function insertEgpProduct(id: string, ownerId: string, title: string, priceMinor: number, stock: number, canonicalProductId: string) {
+  const currency = currentEgpCurrencySnapshot();
+  db.query(`
+    INSERT INTO products (
+      id,owner_id,title,price_minor,currency,stock,canonical_product_id,
+      currency_minor_unit_precision,currency_definition_version_id
+    ) VALUES (?,?,?,?,'EGP',?,?,?,?)
+  `).run(id, ownerId, title, priceMinor, stock, canonicalProductId, currency.minor_unit_precision, currency.id);
+}
+
 function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000", associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
   const associationShare = BigInt(associationShareTahawy);
   const commissionTahawy = (associationShare * 10n).toString();
@@ -32,14 +53,8 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
     ) VALUES ('canonical-product', 'Test', 'Model', 'new', 'test-model-new', 'verified', '2026-10-26T00:00:00Z')
   `).run();
 
-  db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('sold-product', 'seller', 'Test Product', 10000, 'EGP', 10, 'canonical-product')
-  `).run();
-  db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('association-product', 'association-merchant', 'Same Test Product', 10000, 'EGP', 10, 'canonical-product')
-  `).run();
+  insertEgpProduct("sold-product", "seller", "Test Product", 10000, 10, "canonical-product");
+  insertEgpProduct("association-product", "association-merchant", "Same Test Product", 10000, 10, "canonical-product");
 
   db.query(`
     INSERT INTO orders (
@@ -435,10 +450,7 @@ describe("TAHAWY Association pool context guard", () => {
   test("rejects aggregate rewards that exceed the pool using exact decimal arithmetic", () => {
     insertAssociationReward("600", "association-reward-first");
     insertUser("merchant-two-association", "merchant");
-    db.query(`
-      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-product-2', 'merchant-two-association', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
-    `).run();
+    insertEgpProduct("association-product-2", "merchant-two-association", "Another matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("merchant-two-association", "association-product-2", "merchant-two-product-2");
 
     expect(() => insertAssociationReward(
@@ -457,10 +469,7 @@ describe("TAHAWY Association pool context guard", () => {
   test("accepts aggregate rewards exactly equal to the pool", () => {
     insertAssociationReward("600", "association-reward-first");
     insertUser("merchant-two-association", "merchant");
-    db.query(`
-      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-product-2', 'merchant-two-association', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
-    `).run();
+    insertEgpProduct("association-product-2", "merchant-two-association", "Another matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("merchant-two-association", "association-product-2", "merchant-two-product-2");
 
     insertAssociationReward(
@@ -488,10 +497,7 @@ describe("TAHAWY Association pool context guard", () => {
 
     insertAssociationReward("6000000000000000000", "association-large-first");
     insertUser("merchant-two-association", "merchant");
-    db.query(`
-      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-product-large-2', 'merchant-two-association', 'Large-pool matching product', 10000, 'EGP', 10, 'canonical-product')
-    `).run();
+    insertEgpProduct("association-product-large-2", "merchant-two-association", "Large-pool matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("merchant-two-association", "association-product-large-2", "merchant-two-product-large-2");
 
     expect(() => insertAssociationReward(
@@ -578,15 +584,9 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
     insertAssociationReward("333", "association-floor-first");
     insertUser("association-merchant-two", "merchant");
     insertUser("association-merchant-three", "merchant");
-    db.query(`
-      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-floor-product-2', 'association-merchant-two', 'Second matching product', 10000, 'EGP', 10, 'canonical-product')
-    `).run();
+    insertEgpProduct("association-floor-product-2", "association-merchant-two", "Second matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("association-merchant-two", "association-floor-product-2", "association-floor-product-2");
-    db.query(`
-      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-floor-product-3', 'association-merchant-three', 'Third matching product', 10000, 'EGP', 10, 'canonical-product')
-    `).run();
+    insertEgpProduct("association-floor-product-3", "association-merchant-three", "Third matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("association-merchant-three", "association-floor-product-3", "association-floor-product-3");
     insertAssociationReward("333", "association-floor-second", "held", "association-merchant-two", "association-floor-product-2");
     insertAssociationReward("333", "association-floor-third", "held", "association-merchant-three", "association-floor-product-3");
