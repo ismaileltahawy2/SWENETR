@@ -804,3 +804,15 @@ This overlay is the active execution checkpoint and supersedes stale current-sta
 5. **Financial boundary:** commission preview/snapshot gate, pending-entitlement promotion, funded posting, reserve release, settlement, reversal and payout are separate controls. This queue authorizes implementation/tests only; no gate activation, production write, collection, payout, deployment or public release.
 
 PR #201 remains closed unmerged. PR #216 remains Draft/open and mergeable; do not merge it without explicit owner authorization.
+
+
+## 2026-11-29 — Current P0 correction: V4 canonical journal reconciliation, not duplicate promotion
+
+This addendum supersedes the 2026-11-28 execution overlay's instruction to implement a new V4 pending-to-canonical journal promotion writer for Issue #217. Source inspection established that the canonical append-only journal already receives memo entries from the canonical pending currency destination and TAHAWY lines; V4 records are evidence projections. A second set of journal rows would duplicate economic entries.
+
+**Current Issue #217 result:** PR #218 implements a read-only owner-gated reconciliation proof across both unit domains. It checks one-to-one source/V4/journal mappings, source and payload digests, exact memo IDs and idempotency keys, disposition/account mappings, immutable plan/commit hashes/counts/pool totals, and independent vertical/horizontal conservation. The final held-line runtime defect was corrected before the latest exact-head run.
+
+- PR #218 head `dfd19b6da22730a7a3ec72660122c6486687b6fb`: CircleCI `ci/circleci: verify` SUCCESS (exact-head run): https://app.circleci.com/workflow/3495929a-4236-4eec-b9d1-1e5fa9645946/job/50d5eef1-9a6e-4e20-89be-c97f9980558a.
+- PR #218 remains Draft/open/unmerged. No journal insert, funded posting, reserve mutation/release, settlement, payout or deployment occurred.
+- Termux Issue #215 remains without runner output. Populated/hosted D1 acceptance and any later funded settlement/promotion workflow remain independent gates.
+- PR #216 is the documentation reconciliation branch and remains Draft/open; its current changes must receive exact-head CI after this addendum. No PR merge is authorized.

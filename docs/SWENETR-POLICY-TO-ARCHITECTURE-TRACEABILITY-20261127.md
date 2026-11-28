@@ -186,3 +186,12 @@ The policy mapping and acceptance requirements above remain current. The older P
 - The earlier CircleCI failure on child source SHA `d3df939...` remains historical for that run; the later green run is on the same integrated source tree and does not explain the earlier failure.
 - Termux Issue #215 remains open against `d3df939...` with no runner comment/result. No Termux exit 0 is claimed.
 - PR #216 remains Draft/open/mergeable; PR #201 remains closed unmerged. No merge or production/financial activation is authorized.
+
+
+## 14. Issue #217 implementation correction and exact-head checkpoint — 2026-11-29
+
+The earlier Section 12 describes Issue #217 as a pending-to-canonical promotion writer. That framing is superseded by the source-level finding recorded in Issue #217: migrations 0286/0290 already capture canonical pending destination and TAHAWY source lines as memo entries in the single append-only `commission_ledger_entries` journal. V4 rows are projections of those source rows. Writing a second set of journal entitlements would duplicate economic entries.
+
+The implemented Issue #217 scope is therefore a **read-only, owner-gated reconciliation audit**, not a promotion/posting command. PR #218 exact head `dfd19b6da22730a7a3ec72660122c6486687b6fb` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/3495929a-4236-4eec-b9d1-1e5fa9645946/job/50d5eef1-9a6e-4e20-89be-c97f9980558a. It checks one-to-one V4 currency and TAHAWY projection chains, exact memo identity/idempotency, source/evidence/plan/commit binding, held mappings, committed pool totals, and independent vertical/horizontal conservation. Migration 0309 is a forward-only trigger repair to supply the immutable source digest; it does not rewrite historical journal rows.
+
+PR #218 remains Draft/open/unmerged. Termux Issue #215 remains pending with no runner output. Populated/hosted D1 acceptance, any future funded posting/promotion, reserve release, settlement/reversal and payout are separate gates. No financial activation, production migration, deployment or public release is authorized.

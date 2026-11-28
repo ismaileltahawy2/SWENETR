@@ -1766,3 +1766,11 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Audited the current integrated V4 pending path after PR #213. The legacy `materializeOwnerReferralEntitlements` endpoint explicitly returns `commission_vault_promotion_not_implemented` when a pending-vault row exists; the current owner Budget Surplus view does not promote/post pending projections.
 - Opened P0 Issue #217 for a separate owner-gated, versioned, atomic and idempotent promotion path across currency-minor and exact TAHAWY domains, with canonical journal projection, Budget Surplus provenance, reserve accounting, replay/readback and failure-injection coverage.
 - This is downstream of PR #213's completed V4 pending persistence and does not authorize gate activation, production D1 writes, commission collection, reserve release, settlement, payout, deployment or public release.
+
+
+## 2026-11-29 — Issue #217 scope correction and exact-head verification
+
+- Corrected Issue #217 from an assumed pending-to-canonical promotion writer to a read-only reconciliation audit. Migrations 0286/0290 already capture canonical pending source lines as memo entries in the single append-only commission journal; V4 rows are projections, so a second journal posting would duplicate economic entries.
+- PR #218 adds the owner-only currency-minor and TAHAWY one-to-one reconciliation, exact journal identity/idempotency checks, source/evidence/plan/commit verification, independent vertical/horizontal pool conservation, held-line mapping checks, and forward-only migration 0309 for the missing source digest on new destination memo rows.
+- Final review corrected a held-line mapping temporal-dead-zone defect. Exact PR #218 head `dfd19b6da22730a7a3ec72660122c6486687b6fb` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/3495929a-4236-4eec-b9d1-1e5fa9645946/job/50d5eef1-9a6e-4e20-89be-c97f9980558a.
+- PR #218 remains Draft/open/unmerged. Termux Issue #215 has no runner result. No journal posting, reserve release, settlement, payout, production migration, deployment or public release occurred.

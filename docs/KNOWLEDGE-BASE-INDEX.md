@@ -134,3 +134,13 @@ The owner-designated original Higgsfield project is **SWENETR trad**; **SWENETR 
 - **Policy:** commission is 2.50% gross, buyer 1.25% + seller 1.25%; destinations 50/10/20/20; vertical customer + merchant registration ancestry and horizontal merchant-only transaction route are separate pools; gate remains OFF unless explicitly authorized.
 - **Still open:** populated/hosted D1 acceptance; full exact-head Termux acceptance; V4 pending-to-canonical promotion (P0 Issue #217); funded Budget Surplus posting; exactly-once settlement/reversal; and payout controls. The earlier `d3df939...` CircleCI failure remains historical; the later exact-head hosted CI run is green.
 - No production migration, financial activation, collection, reserve release, settlement, payout, deployment or public release has occurred or is authorized.
+
+
+## 11. Current engineering checkpoint — 2026-11-29
+
+- **V4 canonical journal reconciliation:** Issue #217 is now implemented as a read-only, owner-gated one-to-one audit, not a second posting/promotion writer. PR #218 branch `feat/issue-217-v4-pending-promotion-20261128`, exact head `dfd19b6da22730a7a3ec72660122c6486687b6fb`, has CircleCI `ci/circleci: verify` SUCCESS: https://app.circleci.com/workflow/3495929a-4236-4eec-b9d1-1e5fa9645946/job/50d5eef1-9a6e-4e20-89be-c97f9980558a.
+- The audit compares currency-minor V4 lines -> canonical destination lines -> existing journal memos and TAHAWY V4 lines -> canonical pending TAHAWY lines -> existing journal memos. It checks exact journal identities/idempotency, source provenance, held dispositions, plan/commit pool totals and separate vertical/horizontal conservation. It creates no journal entries and changes no financial state.
+- PR #218 remains Draft/open/unmerged. A final review defect in held-line mapping was fixed in `dfd19b6...`; exact-head CircleCI is green after that correction.
+- **Termux:** Issue #215 remains open against `d3df93915559d00d66a6c3234142fbe4cba6d1cd` with no runner result/comment. Do not claim device exit code 0. Earlier Termux failures remain bound to their own exact SHAs.
+- **Other acceptance gates:** populated/hosted D1 migration/replay and any future funded posting, reserve release, settlement, reversal and payout remain separate, unaccepted work. PR #216 remains Draft/open; no merge, production migration, gate activation, collection, settlement, payout, deployment or public release is authorized.
+- The earlier 2026-11-28 text describing Issue #217 as a missing pending-to-canonical promotion writer is superseded. The canonical journal already contains memo projections; the safe P0 capability is reconciliation proof, not duplicate economic journal rows.

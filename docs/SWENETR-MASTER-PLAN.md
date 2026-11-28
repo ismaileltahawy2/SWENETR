@@ -1554,3 +1554,12 @@ Remaining P0 work is acceptance, not a claim of feature completion: diagnose the
 - Opened P0 Issue #217 to implement the separate, versioned and owner-gated V4 pending-to-canonical promotion path, with exact dual-domain conservation, atomic D1 commit, Budget Surplus provenance, idempotent replay and failure-injection coverage.
 - Keep the commission snapshot gate OFF. Implementation of the promotion command must not activate it, release reserves, collect fees, move live currency or authorize payout. Production D1 migration, settlement activation, deployment and public release remain unauthorized.
 - Current verification: PR #216 latest docs head `10c281120da5ce8f87cabb1d49071ca1d891e227` has CircleCI verify success; Termux Issue #215 remains pending with no runner output. See the Knowledge Base index and traceability checkpoint for exact evidence.
+
+
+## 2026-11-29 — Current execution status correction: Issue #217
+
+Supersedes the 2026-11-28 paragraphs above that describe Issue #217 as a missing pending-to-canonical promotion writer. The canonical journal already captures the canonical pending currency-minor destination and TAHAWY source lines as memo entries; V4 lines are evidence projections, not a second economic allocation. Issue #217 was corrected to require a read-only, owner-gated one-to-one reconciliation audit. PR #218 implements that audit and the forward-only 0309 source-digest trigger repair; it does not insert duplicate journal rows or promote/fund entitlements.
+
+PR #218 exact head `dfd19b6da22730a7a3ec72660122c6486687b6fb` passed CircleCI `ci/circleci: verify` on that exact SHA: https://app.circleci.com/workflow/3495929a-4236-4eec-b9d1-1e5fa9645946/job/50d5eef1-9a6e-4e20-89be-c97f9980558a. The review also fixed a held-line destination mapping runtime defect before this green run. PR #218 remains Draft/open/unmerged.
+
+Termux Issue #215 still has no runner result; no device exit code 0 is claimed. Populated/hosted D1 acceptance and future funded posting, reserve release, settlement/reversal and payout remain separate gates. No production migration, financial activation, deployment or public release occurred.
