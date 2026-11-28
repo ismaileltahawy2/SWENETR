@@ -1,0 +1,35 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const storefront = readFileSync("src/routes/index.tsx", "utf8");
+const orderApi = readFileSync("src/lib/api/order.functions.ts", "utf8");
+const migration = readFileSync("migrations/0302_default_closed_commission_snapshot_gate.sql", "utf8");
+
+test("storefront preview is hidden unless the server launch status is explicitly enabled", () => {
+  expect(storefront).toContain("!commissionPreviewEnabled || !selectedProduct");
+  expect(storefront).toContain("commissionPreviewEnabled && buyerFeePreview");
+  expect(storefront).toContain("commissionLaunchEnabled: commissionPreviewEnabled");
+  expect(storefront).toContain("formatTahawyAmount");
+});
+
+test("new order API uses protected server setting and rejects stale page state after idempotent replay", () => {
+  expect(orderApi).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(orderApi).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+  expect(orderApi.indexOf("if (prior)")).toBeLessThan(orderApi.indexOf("data.commissionLaunchEnabled !== commissionLaunchEnabled"));
+  expect(orderApi).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+});
+
+test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fields", () => {
+  expect(orderApi).toContain("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null");
+  expect(orderApi).toContain("buyerCommissionPrice?.commissionPolicyVersion ?? null");
+  expect(orderApi).toContain("payerTahawyOrderSnapshot?.payerRuleVersion ?? null");
+  expect(orderApi).toContain("hasNoCommissionOrderSnapshot");
+  expect(migration).toContain("NEW.commission_snapshot_required IS 0");
+  expect(migration).toContain("NEW.commission_snapshot_required IS 1");
+});
+
+test("exact TAHAWY API response does not expose rounded integer-minor projections", () => {
+  expect(orderApi).toContain("buyerCommissionMinor: null");
+  expect(orderApi).toContain("buyerPayableTotalTahawy");
+  expect(orderApi).toContain("currencyMinorUnitPrecision: row.currency_minor_unit_precision");
+});
