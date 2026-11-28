@@ -85,6 +85,7 @@ test("binds exactly one SQL value for every Association statement placeholder", 
   }
   expect(prepared.some((statement) => statement.sql.includes("'priorFulfilledSales'"))).toBe(true);
   expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("length(trim(c.verified_at))>0"))).toBe(true);
+  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("'buyerExcluded',json('true')"))).toBe(true);
 });
 
 test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
