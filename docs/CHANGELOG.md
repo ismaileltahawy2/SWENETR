@@ -1751,3 +1751,11 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - PR #201 was closed unmerged. Its documentation changes were transplanted to PR #216 on the current source branch; exact docs head `e7c3e90d964173f60654d47d1232a45e056e9ad5` passed CircleCI.
 - The source child head `d3df93915559d00d66a6c3234142fbe4cba6d1cd` currently has CircleCI FAILURE; the root cause is unknown from accessible logs. Termux Issue #215 targets this exact SHA and has no result. Do not treat either the merge-commit CI pass or PR #216 docs CI pass as a pass on the child SHA or as Termux acceptance.
 - Funded canonical-journal promotion, authoritative funded Budget Surplus posting, exactly-once settlement/reversal, payout controls, populated/hosted D1 acceptance and production rollout remain separate gates. No production migration, collection, payout, settlement, deployment or public release occurred.
+
+
+## 2026-11-28 — PR #216 exact-head verification refresh
+
+- PR #216 remains Draft/open and carries the 47 documentation-path reconciliation changes from PR #201 onto the integrated source branch; PR #201 remains closed unmerged.
+- Latest PR #216 head: `473154f40cf7f726ef2380616557a21420015285`. CircleCI `ci/circleci: verify` passed on this exact SHA: https://app.circleci.com/workflow/733310c3-5310-4274-b99a-d36844a88f99/job/06e09952-2b2e-4394-ae7b-0118540c7a0a.
+- The PR changes documentation paths only; the configured verification job runs the full `bun run test` suite unconditionally, plus UI/adaptation, lint, typecheck, local D1 migration/rollback/backup-restore, Worker/security/currency runtime and production-build checks. This is a later green hosted-CI result on the same integrated source tree as `d3df939...`; it does not explain or erase the earlier failed run.
+- Termux Issue #215 remains open against `d3df939...` with no runner result. No Termux exit 0, hosted production D1 acceptance, funded settlement, payout, deployment or public release is claimed.
