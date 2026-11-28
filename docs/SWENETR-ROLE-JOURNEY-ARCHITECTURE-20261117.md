@@ -77,8 +77,8 @@ Therefore:
 1. Browse products and merchants using public-safe projections.
 2. Select product and quantity; see the merchant-listed price and currency.
 3. If a display-currency quote is available and explicitly selected, show it as indicative only; otherwise retain the original merchant price.
-4. Disclose the buyer's 1.25% commission share separately from the merchant-listed price; the seller bears a separate 1.25% share under the current new-order snapshot.
-5. Submit an explicit order request; server validates product ownership, current stock, price, idempotency and commission snapshot.
+4. While the protected commission launch gate is OFF (default), show no commission preview or payer amount; preserve the merchant-listed price and ordinary order request. Only after explicit owner-authorized protected enablement may the UI disclose the buyer's exact 1.25% TAHAWY share separately from the listed price, with the seller bearing a separate exact 1.25% share.
+5. Submit an explicit order request; server validates product ownership, current stock, price, idempotency and the protected launch state. When OFF, preserve commercial/currency snapshots but persist no commission/payer/rate/split/amount or TAHAWY snapshot fields; the order remains unfulfillable under the existing gate.
 6. Receive an order reference and clear next state; no claim of payment/settlement unless a separately approved payment path exists.
 7. If a stockout route is offered, preserve customer consent, route participant identities, next hop and bounded reroute evidence.
 8. View only the customer's own order/account/notification data; handle cancellation, return, dispute and refund states when those workflows are implemented.
@@ -88,7 +88,7 @@ Therefore:
 **Order identity nuance:** `placeOrder` permits guest/public order submission. When a server-derived session belongs to a customer, the order may be linked to that customer; a session is not mandatory for checkout. The GitHub `/account` route currently handles account identity and display-currency preference only; it does not provide order history/detail. The primary Trade checkout also supports guest orders and has no `/account` route at all.
 
 
-**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is already source-observed in the GitHub order modal for EGP: it previews merchant subtotal, the buyer's 1.25% commission share and buyer payable total before the explicit unpaid-order request. This remains subject to runtime/UI acceptance tests.
+**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is conditional on the protected default-closed launch gate. While OFF, the GitHub order modal must not preview the commission or payer shares; when explicitly ON, it may show the exact buyer 1.25% TAHAWY share and buyer payable total before the explicit unpaid-order request. Any current source showing the preview while OFF is a policy defect, not accepted behavior.
 
 ### 3.2 Merchant
 
@@ -96,7 +96,7 @@ Therefore:
 1. Register/sign in and establish a verified merchant identity and store.
 2. Create one canonical product/listing with exact product/specification identity, merchant-listed price and initial stock.
 3. Manage available/reserved stock and restock events.
-4. Receive an order; inspect immutable order, price and commission snapshots.
+4. Receive an order; inspect immutable commercial/currency snapshots. Commission/payer snapshots are present only when the protected commission launch gate was explicitly ON at order creation; a snapshotless pre-launch order cannot be fulfilled.
 5. Accept/reject only permitted transitions; fulfill and create one confirmed sale fact.
 6. On stockout, inspect eligible next merchants and route the transaction with a persisted ordered journey and required notifications/consent.
 7. Review transaction-referral participation and earned/held entitlement using exact order and route evidence.
@@ -267,8 +267,9 @@ Confirmed: `account.tsx` reads account identity and display-currency preference,
 ### 7.6 Commission disclosure and currency activation boundary
 
 Observed positive control:
-- The GitHub public order modal computes a preview from the selected merchant-listed EGP price and quantity.
-- Before submission, it displays merchant subtotal, the buyer's 1.25% share of the 2.50% SWENETR commission, and buyer payable total.
+- The GitHub public order modal may compute and display the exact preview only when the protected commission launch gate is ON.
+- While the gate is OFF/missing/invalid, the preview is hidden and no commission/payer/TAHAWY snapshot is persisted; ordinary order creation and commercial/currency snapshots remain available.
+- When explicitly ON, it displays merchant subtotal, the buyer's exact 1.25% TAHAWY share of the 2.50% SWENETR commission, and buyer payable total.
 - The submit action is explicitly labeled as an unpaid order request; the UI states that no online payment is collected.
 - The server independently recomputes the amount from the persisted product price and quantity, verifies the commission basis, and rejects non-EGP order placement before stock reservation.
 
@@ -277,7 +278,7 @@ Important limitation:
 - The user-approved long-term direction that commission is calculated/paid in the transaction currency is therefore not yet implemented for non-EGP currencies. Do not treat FX display support as foreign-currency checkout or commission support.
 - Before enabling additional currencies, define each currency's minor-unit precision, rounding policy, maximum safe amount, snapshot schema, commission allocation conservation, display/settlement semantics and migration/replay behavior. Add currency-specific property and D1 tests before activation.
 
-Status: EGP buyer-fee disclosure is SOURCE-OBSERVED / NOT RUNTIME-ACCEPTED; non-EGP order/commission support is BLOCKED / NOT IMPLEMENTED in the inspected path.
+Status: commission preview/snapshot behavior is gated by Issue #79 and must remain OFF by default. PR #202 and PR #204 currently have exact-source gate conflicts tracked by Issue #207; do not treat their CI success as acceptance. Non-EGP order/commission support is BLOCKED / NOT IMPLEMENTED in the inspected path.
 
 
 ### 7.7 Restock command test boundary
@@ -433,3 +434,15 @@ This addendum overrides conflicting dated role-journey text below. The policy au
 - **Status disclosure:** all roles distinguish estimated, pending/held, funded, settled, reversed and unavailable; no UI action bypasses server authorization.
 
 This is a target-journey amendment, not a claim that every listed screen or command is implemented or accepted in the primary Trade source.
+
+
+## 7.9 Protected commission launch-gate journey — 2026-11-28
+
+- **Visitor/customer, gate OFF:** product discovery, listed price/currency display and ordinary order submission remain available. No commission preview, buyer/seller payer split, commission rate, commission total, TAHAWY amount or commission snapshot is shown or persisted. The order response must not imply that commission has been charged or reserved.
+- **Visitor/customer, gate ON:** only the protected server setting can enable the preview. Show the exact buyer 1.25% TAHAWY share separately from the merchant-listed price and the exact buyer payable total. The seller's separate 1.25% responsibility must not be added to the buyer's amount.
+- **Stale page:** the server compares the client-observed gate state with the protected setting for new submissions and rejects a mismatch; resolve an already-committed idempotent retry first so a lost response cannot duplicate the order.
+- **Merchant:** snapshotless pre-launch orders retain their commercial/currency facts but have no commission/payer snapshots and cannot be fulfilled. Do not expose a fulfillment action that bypasses the existing server/database guard.
+- **Owner/reviewer:** show gate state as OFF unless the protected configuration is explicitly and validly true. Viewing a preview, editing documentation or completing CI does not enable it.
+- **Acceptance:** UI, server/API, migration insert guard, idempotency replay and fulfillment guard must agree. The current source conflict is tracked in Issue #207; a forward-only migration must replace the unconditional 0296 insert requirement without editing 0296 or weakening fulfillment protection.
+
+This section translates Issue #79 and the canonical policy baseline into role journeys. It does not authorize gate enablement, collection, settlement, payout, production migration or deployment.
