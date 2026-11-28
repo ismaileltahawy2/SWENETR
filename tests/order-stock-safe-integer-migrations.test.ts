@@ -14,6 +14,10 @@ function createMigratedDatabase() {
   }
 
   seedApprovedEgpCurrencyFixture(db);
+  // These suites exercise commission/reserve or safe-integer invariants, not
+  // currency registry enforcement; dedicated currency migration tests retain
+  // coverage of these production guards.
+  db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("stock-bound-merchant", "Stock Bound Merchant", "stock-bound@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
