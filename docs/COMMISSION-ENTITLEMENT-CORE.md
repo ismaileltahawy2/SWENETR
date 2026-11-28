@@ -1,6 +1,19 @@
-> **Current gate amendment — 2026-11-28:** All commission entitlement calculations and snapshots are conditional on the protected default-closed launch gate. While OFF, ordinary commercial order creation/acceptance continues, but commission preview, commission basis, commission snapshots, and TAHAWY payer snapshots are absent; `commission_snapshot_required=0`; fulfillment of those orders is blocked. While ON, new orders receive the exact current v5 shared-payer snapshot and TAHAWY split before fulfillment can create a pending-vault entitlement. Gate ON is not authorization to collect, pay out, settle, release reserves, or promote pending-vault entries. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+> **PR #210 proposed gate amendment — owner approval pending (2026-11-28):** This PR proposes a default-closed gate that suppresses commission snapshots while OFF and blocks fulfillment of those orders. It conflicts with the previously approved gate contract, under which the gate controls commission-ledger posting/promotion only while ordinary orders continue through fulfillment with immutable commission snapshots and pending-vault treatment. No owner approval for this reversal has been recorded. Treat the proposal as unapproved; do not merge or deploy it pending explicit owner decision. Gate ON is not authorization to collect, pay out, settle, release reserves, or promote pending-vault entries. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
 
 # SWENETR Commission Policy — Owner Approved
+
+## Owner clarification — independent 40% referral allocation (2026-11-28)
+
+The total referral allocation is **40% of the total commission amount**, split into two independent components:
+
+- **20% horizontal transaction referral:** payable only to verified eligible prior/referring merchants on the transaction route. If no eligible horizontal referrer exists, the entire horizontal 20% goes to Budget Surplus. It is never transferred to the vertical component.
+- **20% vertical registration referral:** allocated across the seller-side and buyer-side vertical ancestry paths. When both sides have eligible verified paths, each receives 10% of the total commission. When only one side has an eligible verified path, that side receives the full 20%. When neither side has an eligible path, the full vertical 20% goes to Budget Surplus. It is never transferred to the horizontal component.
+- When both referral types exist, each component is allocated independently to its own verified beneficiaries. If one component has no eligible beneficiary, only that component goes to Budget Surplus; the other component remains unaffected.
+- The seller and buyer who actually execute the transaction are principals, not commission beneficiaries. Neither may receive any horizontal, vertical, or Association commission reward, even if either account otherwise qualifies as a merchant or Association member.
+- An unverified path is not treated as confirmed absence: retain the affected allocation in its protected held/review state until authoritative evidence resolves it.
+- The referral allocation therefore totals 40% of commission, not 40% of gross sale value. With the 2.5% gross-sale commission, the horizontal and vertical components each equal 0.5% of gross sale value when fully allocated; each vertical side's initial 10% share equals 0.25% of gross sale value.
+
+This clarification confirms the independent horizontal/vertical design and supersedes any wording that combines the two into one reallocatable referral pool. It does not alter the separate 50% project and 10% Association components, the 2.5% gross-sale commission rate, or the immutable historical-snapshot rule.
 
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
 
