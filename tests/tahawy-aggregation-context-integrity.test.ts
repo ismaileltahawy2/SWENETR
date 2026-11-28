@@ -188,10 +188,16 @@ describe("TAHAWY aggregation source precision integrity", () => {
   test("rejects claiming another account's existing referral entitlement", () => {
     insertUser("other-user");
     insertClaim("owned-source-claim");
+    const sourceOwnedByPrecisionUser = claim({
+      id: "unclaimed-other-source",
+      account_user_id: "other-user",
+      source_entitlement_id: "source-entitlement-owned-by-precision-user",
+    });
+    seedReferralEntitlement(sourceOwnedByPrecisionUser);
 
     expect(() => insertClaim("wrong-owner-source-claim", {
       account_user_id: "other-user",
-      source_entitlement_id: "source-entitlement-precision",
+      source_entitlement_id: "source-entitlement-owned-by-precision-user",
       idempotency_key: "aggregate:wrong-owner-source-claim",
     })).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
 
