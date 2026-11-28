@@ -1732,3 +1732,10 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - PR #202 current head advanced to `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`, with CircleCI verify success on that exact SHA.
 - Opened Termux Issue #206 to run the full Bun suite on that exact PR #202 head. No Termux pass is claimed until the exact-SHA device result is exit 0.
 
+
+
+## 2026-11-28 — canonical policy / architecture synchronization follow-up
+
+- Added the Issue #79 default-closed commission launch gate to the canonical policy baseline and policy-to-architecture traceability. OFF means ordinary order creation remains available but commission preview and commission/payer/TAHAWY snapshots are absent; snapshotless orders remain blocked from fulfillment.
+- Recorded that PR #202 @ `78676ad` itself violates the gate through unconditional `commissionSnapshotRequired=1` and migration 0296's mandatory exact-payer snapshot trigger. Added this source finding to Issue #207; historical migration 0296 remains immutable and the correction must be forward-only.
+- Refreshed the Knowledge Base index with PR #201 exact head `9833a4c`, Issue #206's runner-format rejection (exit 2, no test execution), and the corrected exact-SHA Termux retry Issue #208. No result is assumed for #208 until the runner reports it.
