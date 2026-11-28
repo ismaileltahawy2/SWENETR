@@ -17,7 +17,7 @@ type OrderSnapshot = {
   id:string;product_id:string;merchant_id:string;customer_user_id:string|null;status:"pending"|"accepted"|"fulfilled"|"cancelled";
   quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number|null;currency:string;
   currency_minor_unit_precision:number;currency_definition_version_id:string;
-  commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
+  commission_snapshot_required:number;referral_tree_rule_version:string|null;referral_distribution_policy_version:string|null;commission_destination_policy_version:string|null;commission_policy_version:string|null;commission_transaction_kind:string|null;
   commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
   commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
   buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;
@@ -60,14 +60,15 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     }
 
     const order=await db.prepare(
-      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
+      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
     ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
     if(!order) return {ok:false as const,message:"الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها."};
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
     }
     const commissionSnapshotFieldsAreNull = order.commission_basis_minor === null
-      && order.commission_policy_version === null && order.commission_transaction_kind === null
+      && order.referral_tree_rule_version === null && order.referral_distribution_policy_version === null
+      && order.commission_destination_policy_version === null && order.commission_policy_version === null && order.commission_transaction_kind === null
       && order.commission_rate_rule_version === null && order.commission_rate_basis_points === null
       && order.commission_payer_rule_version === null && order.commission_payer === null
       && order.commission_split_rule_version === null && order.commission_total_minor === null
