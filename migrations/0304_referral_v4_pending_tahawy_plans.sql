@@ -125,6 +125,8 @@ WHEN NOT EXISTS (
   AND NEW.evidence_json=cp.evidence_json AND NEW.evidence_sha256=cp.evidence_sha256
   AND NEW.evidence_sha256=cc.evidence_sha256
   AND NEW.tree_weighting_rule_version=tc.tree_weighting_rule_version
+  AND NEW.vertical_pool_tahawy=tc.vertical_total_tahawy
+  AND NEW.horizontal_pool_tahawy=tc.horizontal_total_tahawy
   AND NEW.tree_weighting_rule_version='registration-tree-v1-child-double-parent'
   AND json_extract(NEW.plan_json,'$.policyVersion')=NEW.policy_version
   AND json_extract(NEW.plan_json,'$.evidenceRuleVersion')=NEW.evidence_rule_version
@@ -204,6 +206,8 @@ WHEN NOT EXISTS (
   AND NEW.vertical_pool_tahawy=p.vertical_pool_tahawy
   AND NEW.horizontal_pool_tahawy=p.horizontal_pool_tahawy
   AND NEW.total_input_tahawy=p.total_input_tahawy
+  AND NEW.vertical_pool_tahawy=tc.vertical_total_tahawy
+  AND NEW.horizontal_pool_tahawy=tc.horizontal_total_tahawy
   AND NEW.evidence_sha256=cc.evidence_sha256
   AND NEW.evidence_sha256=p.evidence_sha256
   AND NEW.line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id)
