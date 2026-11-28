@@ -474,7 +474,7 @@ export async function buildCommissionReferralV4PendingPlan(
 export async function buildCommissionReferralV4PendingTahawyPlan(
   db: PendingReferralV4WriterDb,
   input: PendingReferralV4TahawyPersistenceInput,
-  vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db">,
+  vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db"> & { destinationEvidenceSha256: string },
 ): Promise<PendingReferralV4TahawyPersistencePlan> {
   if (input.vaultId !== vault.id || input.orderId !== vault.orderId
     || input.sourceCurrency !== vault.currency
