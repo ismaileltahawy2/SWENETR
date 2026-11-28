@@ -1,3 +1,10 @@
+## 2026-11-28 — Termux runner rejection and clean retry recorded
+
+- Issue #206 was closed after the runner rejected its task body before test execution (exit code 2); it is not a Bun test result and does not change the historical #203 failure.
+- A clean retry for the exact same PR #202 ref/SHA `fix/termux-issue-200-full-suite-20261127` @ `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` is queued in Issue #208 using only the documented JSON job object.
+- Updated PR #202 and the policy-to-architecture traceability map so the rejected runner attempt cannot be mistaken for a passing or failing test execution.
+- Documentation-only. No source, test, migration, financial or production state changed.
+
 ## 2026-11-28 — V4 TAHAWY persistence gap corrected in documentation
 
 - Source audit confirmed migration 0285 and the integrated `commission-pending-referral-v4-writer.ts` support only the `currency_minor` unit domain. The pure TAHAWY V4 planner exists, but no TAHAWY plan/line/surplus persistence writer or same-batch fulfillment integration is present.
