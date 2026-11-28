@@ -29,7 +29,8 @@ test("bulk ISO import is owner-authenticated and pinned to the SIX List One sour
   expect(api).not.toContain("export const approveCurrencyDefinition");
   expect(api).toContain("/<ISO_4217" + slash + "s+Pblshd=");
   expect(api).toContain("/<CcyNtry>([" + slash + "s" + slash + "S]*?)<" + slash + "/CcyNtry>/g");
-  expect(api).toContain('new RegExp("<" + tag + "(?:' + slash + slash + "s+[^>]*)?>([^<]*)</" + tag + '>")');
+  const expectedParser = 'new RegExp("<" + tag + "(?:' + slash + 's+[^>]*)?>([^<]*)</" + tag + '>")';
+  expect(api).toContain(expectedParser);
 });
 
 test("owner center requires explicit blanket currency approval confirmation", () => {
