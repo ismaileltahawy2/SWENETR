@@ -28,7 +28,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\\d+_.*\\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
