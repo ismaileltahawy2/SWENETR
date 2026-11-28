@@ -68,7 +68,6 @@ function orderPayerResponseFields(row: OrderPayerResponseSource) {
 
 function hasNoCommissionOrderSnapshot(row: {
   commission_snapshot_required: number;
-  commission_basis_minor: number | null;
   commission_policy_version: string | null;
   commission_transaction_kind: string | null;
   commission_rate_rule_version: string | null;
@@ -90,7 +89,6 @@ function hasNoCommissionOrderSnapshot(row: {
   commission_payer_tahawy_snapshot_sha256: string | null;
 }): boolean {
   return row.commission_snapshot_required === 0
-    && row.commission_basis_minor === null
     && row.commission_policy_version === null
     && row.commission_transaction_kind === null
     && row.commission_rate_rule_version === null
@@ -284,7 +282,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // is a separate immutable snapshot and is never folded into these values.
   const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
-  const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;
+  // The gross basis remains the immutable merchant-listed commercial snapshot;
+  // only commission policy/rate/payer/split/amount snapshots are gated.
+  const commissionBasis = merchantGrossTotalMinor;
   let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine> | null = null;
   let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
   let payerTahawySnapshotJson: string | null = null;
@@ -323,7 +323,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     payerTahawySnapshotSha256 = await digestHex(payerTahawySnapshotJson);
   }
   if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1
-    || (commissionLaunchEnabled && (!Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor))) {
+    || !Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
   if (data.journeyId && !routeIntent) {
