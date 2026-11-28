@@ -1,3 +1,5 @@
+> **Superseding owner amendment — 2026-11-28:** This design remains applicable only to orders that were created with a complete v5 + exact TAHAWY snapshot while the protected commission launch gate was ON. The gate is default-OFF. OFF orders may be created and accepted as ordinary commercial orders, but must have `commission_snapshot_required=0`, NULL `commission_basis_minor`, and no commission or TAHAWY payer snapshots; they cannot be fulfilled and cannot create pending-vault entries. Turning the gate ON later does not upgrade those orders. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) for the controlling contract. Gate ON still does not authorize collection, payout, settlement, reserve release, or pending-vault promotion.
+
 # Pending Commission Vault — Design Contract (2026-11-24)
 
 ## Owner-approved behavior
