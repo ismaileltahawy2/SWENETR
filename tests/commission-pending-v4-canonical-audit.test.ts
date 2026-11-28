@@ -165,6 +165,26 @@ test("audit rejects a vertical mechanism paired with a horizontal subpath", () =
     .toContain("currency_minor:mechanism_subpath_or_disposition_mismatch:v4-cash-1");
 });
 
+test("audit enforces canonical depth and disposition-reason shapes", () => {
+  const wrongDepth = fixture();
+  wrongDepth.currencyV4Lines = [{ ...wrongDepth.currencyV4Lines[0], depth_from_root: null }];
+  expect(auditPendingReferralV4CanonicalProjection(wrongDepth).reasons)
+    .toContain("currency_minor:mechanism_subpath_or_disposition_mismatch:v4-cash-1");
+
+  const wrongReason = fixture();
+  wrongReason.tahawyV4Lines = [{ ...wrongReason.tahawyV4Lines[0], disposition_reason: "verified_absent" }];
+  expect(auditPendingReferralV4CanonicalProjection(wrongReason).reasons)
+    .toContain("tahawy_units:mechanism_subpath_or_disposition_mismatch:v4-tahawy-1");
+
+  const heldWithDepth = fixture();
+  heldWithDepth.tahawyV4Lines = [{
+    ...heldWithDepth.tahawyV4Lines[0], disposition: "held",
+    disposition_reason: "evidence_unverified", subpath: null, recipient_id: null, depth_from_root: 0,
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(heldWithDepth).reasons)
+    .toContain("tahawy_units:mechanism_subpath_or_disposition_mismatch:v4-tahawy-1");
+});
+
 test("audit rejects held and budget-surplus entries with the wrong canonical account mapping", () => {
   const held = fixture();
   held.tahawyV4Lines = [{ ...held.tahawyV4Lines[0], disposition: "held", disposition_reason: "evidence_unverified", subpath: null, recipient_id: null, amount_tahawy: "9000000000" }];

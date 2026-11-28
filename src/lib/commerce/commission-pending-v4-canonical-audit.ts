@@ -126,13 +126,20 @@ function lineDestination(line: PendingReferralV4AuditLine): string | null {
 
 function lineShapeIsValid(line: PendingReferralV4AuditLine): boolean {
   if (line.disposition === "reward") {
-    if (line.recipient_id === null) return false;
+    if (line.recipient_id === null || line.disposition_reason !== "eligible_beneficiary") return false;
     return line.mechanism === "vertical"
-      ? line.subpath === "vertical_merchant" || line.subpath === "vertical_customer"
-      : line.mechanism === "horizontal" && line.subpath === "horizontal_merchant";
+      ? (line.subpath === "vertical_merchant" || line.subpath === "vertical_customer")
+        && line.depth_from_root !== null
+      : line.mechanism === "horizontal" && line.subpath === "horizontal_merchant"
+        && line.depth_from_root === null;
   }
-  return line.recipient_id === null && line.subpath === null
-    && (line.disposition === "held" || line.disposition === "budget_surplus");
+  if (line.recipient_id !== null || line.subpath !== null || line.depth_from_root !== null) return false;
+  if (line.disposition === "held") return line.disposition_reason === "evidence_unverified";
+  if (line.disposition === "budget_surplus") {
+    return line.disposition_reason === "verified_absent"
+      || line.disposition_reason === "fractional_remainder";
+  }
+  return false;
 }
 
 function isReferralJournalCandidate(entry: PendingReferralV4JournalEntry): boolean {
