@@ -34,6 +34,8 @@ test("gate-closed snapshotless orders retain partial-cancellation rights with ze
   expect(snapshotlessMigration).toContain("NEW.original_commission_minor=0");
   expect(snapshotlessMigration).toContain("NEW.remaining_commission_minor=0");
   expect(snapshotlessMigration).toContain("NEW.cancelled_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.payer_rule_version IS NULL");
+  expect(snapshotlessMigration).toContain("NEW.original_payer_commission_total_tahawy IS NULL");
   expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreNull");
   expect(api).toContain("if (snapshotlessOrder)");
   expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
