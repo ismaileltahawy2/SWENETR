@@ -1,3 +1,5 @@
+> **Execution amendment — 2026-11-28:** Before any test execution, resolve source, migration, policy, and fixture contradictions in one coherent correction pass. Do not run tests or CI until that review is complete. The commission gate is default-OFF: ordinary commercial order creation/acceptance continues, but commission preview/basis/snapshots remain absent and snapshotless orders cannot be fulfilled. Gate ON applies only to new orders and requires complete v5 + exact TAHAWY snapshots. A passing result must be evidenced at the exact final head with exit code 0; no skipped suite or bypass counts as success. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
 # Unified Commission Engine — Implementation Plan
 **Date:** 2026-11-26  
 **Parent design:** docs/COMMISSION-ENGINE-UNIFICATION-DESIGN-20261126.md  
