@@ -718,6 +718,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .filter(line=>line.mechanism===mechanism)
               .reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
             const total=expectedLines.reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
+            const canonicalTahawy=(value:unknown)=>typeof value==="string" && /^(0|[1-9][0-9]*)$/.test(value);
             const surplusRows=v4TahawySurplus.results ?? [];
             const expectedSurplus=expectedLines.filter(line=>line.disposition==="budget_surplus")
               .map(line=>({mechanism:line.mechanism,amount_tahawy:line.amountTahawy,reason:line.dispositionReason}))
@@ -733,6 +734,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && row.source_currency===order.currency
               && row.source_currency_minor_unit_precision===order.currency_minor_unit_precision
               && row.source_currency_definition_version_id===order.currency_definition_version_id
+              && canonicalTahawy(row.vertical_pool_tahawy) && canonicalTahawy(row.horizontal_pool_tahawy)
+              && canonicalTahawy(row.total_input_tahawy) && canonicalTahawy(row.total_accounted_tahawy)
+              && expectedLines.every(line=>canonicalTahawy(line.amountTahawy))
               && row.vertical_pool_tahawy===heldVault.referral_tree_share_tahawy
               && row.horizontal_pool_tahawy===heldVault.transaction_referral_share_tahawy
               && row.vertical_pool_tahawy===payload.snapshot?.tahawyComponents?.referralTree
@@ -760,10 +764,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && plan.policyVersion==="referral-settlement-v4-independent-vertical-horizontal-pools"
               && plan.evidenceRuleVersion==="referral-channel-v3-sole-available-mechanism-transfer"
               && plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1
+              && plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
               && plan.orderId===order.id && plan.snapshotCanonicalMaterial===row.evidence_json
               && Array.isArray(plan.poolTransfers) && plan.poolTransfers.length===0
               && JSON.stringify(canonicalRows)===JSON.stringify(expectedRows)
               && row.actual_surplus_line_count===row.surplus_line_count
+              && row.surplus_line_count===expectedSurplus.length
               && row.actual_surplus_count===row.surplus_line_count
               && JSON.stringify(actualSurplus)===JSON.stringify(expectedSurplus);
           } catch { v4TahawyCommitValid=false; }
