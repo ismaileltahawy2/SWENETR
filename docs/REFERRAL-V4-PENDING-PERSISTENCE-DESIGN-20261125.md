@@ -196,3 +196,5 @@ The migration and source changes are authored on `fix/issue-209-v4-tahawy-unit-d
 
 
 The V4 TAHAWY commit guard now requires a complete one-to-one projection of every canonical vertical and horizontal line in `commission_pending_tahawy_lines`; no eligible, held, or Budget Surplus line may be omitted or projected twice. The V4 TAHAWY vertical two-path odd unit follows the canonical TAHAWY planner's rule (merchant receives floor(pool/2), customer receives the remainder); this intentionally differs from the rounded currency-minor V2 allocation, whose indivisible minor unit remains Budget Surplus. Cross-domain parity is therefore beneficiary/evidence/policy parity plus independent unit-domain conservation, not equality after multiplying rounded cash amounts.
+
+The database terminal hold-event guard also requires the V4 TAHAWY projection commit whenever a V4 currency referral plan exists. This prevents a vault from entering its held terminal state if either V4 unit-domain commit is absent, even if an application-level result check is accidentally bypassed.
