@@ -210,6 +210,21 @@ WHEN NOT EXISTS (
   AND NEW.surplus_line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus')
   AND NEW.surplus_line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_budget_surplus_entries b WHERE b.plan_id=p.id)
   AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_tahawy_lines t
+   WHERE t.vault_id=p.vault_id AND t.order_id=p.order_id AND t.component IN ('vertical','horizontal')
+    AND NOT EXISTS (
+     SELECT 1 FROM commission_pending_referral_v4_tahawy_lines l
+     WHERE l.plan_id=p.id AND l.mechanism=t.component
+      AND l.recipient_id IS t.recipient_id AND l.disposition=t.disposition
+      AND l.disposition_reason=t.reason AND l.amount_tahawy=t.amount_tahawy
+      AND l.depth_from_root IS t.depth_from_root
+      AND ((t.disposition='reward' AND l.subpath=t.destination)
+       OR (t.disposition='budget_surplus' AND l.subpath IS NULL AND t.destination='budget_surplus')
+       OR (t.disposition='held' AND l.subpath IS NULL
+        AND t.destination=CASE t.component WHEN 'vertical' THEN 'vertical_merchant' ELSE 'horizontal_merchant' END))
+    )
+  )
+  AND NOT EXISTS (
    SELECT 1 FROM json_each(p.plan_json,'$.lines') j
    WHERE NOT EXISTS (
     SELECT 1 FROM commission_pending_referral_v4_tahawy_lines l
