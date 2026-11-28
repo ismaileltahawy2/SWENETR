@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
@@ -179,6 +179,7 @@ beforeEach(() => {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
+  seedApprovedEgpCurrencyFixture(db);
   insertUser("precision-context-user");
 });
 
