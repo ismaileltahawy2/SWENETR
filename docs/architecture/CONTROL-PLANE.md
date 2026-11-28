@@ -72,6 +72,18 @@ Downstream layers must not redefine authoritative facts or bypass upstream invar
 - Verified absence, unverified evidence and eligible participation are distinct. Unverified evidence is held, not treated as confirmed absence.
 - The executing merchant is excluded from horizontal referral reward. Route participants and roles must be persisted explicitly.
 
+### Vertical referral allocation
+- The vertical referral pool is 20% of the total commission and is independent of the horizontal pool.
+- Customer and merchant registration/referral paths are distinct sides. When both are verified present, allocate 10% to each side. If one side is verified absent, the verified-present side may receive the full 20%. If both are verified absent, route the full vertical pool to vertical Budget Surplus. If either side is unverified, hold the full vertical pool pending evidence; do not infer absence.
+- Within an eligible vertical tree, distribution proceeds root-to-leaf with weights 1:2:4:8...; a nearer eligible ancestor to the executing account receives a higher share. The executing principal is excluded. The exact eligible chain and immutable attribution evidence must be stored with the order policy snapshot.
+
+### Horizontal merchant transaction referral
+- The horizontal referral pool is 20% of total commission and applies only to merchant-to-merchant transaction routing. It is not a registration-code reward and customer suggestions do not qualify.
+- A referring merchant must have at least three prior completed sales of the exact product before becoming eligible. The referred merchant must meet the same threshold to earn when later acting as a referring participant.
+- A merchant may earn at most three horizontal entitlements for a product until restock restores eligibility. The executing merchant is excluded from referral rewards.
+- Preserve the sequential route and participant roles. The original merchant cannot cancel or rewrite the route. Allow at most three reroutes; each reroute produces a restock notification. After the third reroute, remove the item from the merchant board and notify the relevant merchant.
+- If no eligible horizontal claimant exists, the horizontal pool follows its own Budget Surplus rule; it never transfers to the vertical pool. Unverified evidence is held rather than treated as confirmed ineligibility.
+
 ### Commission launch gate
 - Gate OFF: ordinary order placement and merchant acceptance may proceed, but no commission/payer/TAHAWY snapshot is created and fulfillment is blocked.
 - Gate ON: the accepted order is activated in place under the applicable versioned policy. Do not create a replacement order.
