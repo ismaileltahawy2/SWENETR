@@ -314,6 +314,28 @@ export function auditPendingReferralV4CanonicalProjection(
   if (input.currencyPlan.evidenceSha256 !== input.tahawyPlan.evidenceSha256) {
     reasons.push("v4_evidence_snapshots_differ_between_unit_domains");
   }
+  const sumPools = (lines: readonly PendingReferralV4AuditLine[]) => {
+    let vertical = 0n;
+    let horizontal = 0n;
+    for (const line of lines) {
+      const amount = line.amount_minor ?? line.amount_tahawy;
+      if (typeof amount !== "string" || !CANONICAL_POSITIVE.test(amount)) continue;
+      if (line.mechanism === "vertical") vertical += BigInt(amount);
+      else if (line.mechanism === "horizontal") horizontal += BigInt(amount);
+      else reasons.push("v4_line_has_unknown_mechanism");
+    }
+    return { vertical: vertical.toString(), horizontal: horizontal.toString() };
+  };
+  const currencySums = sumPools(input.currencyV4Lines);
+  const tahawySums = sumPools(input.tahawyV4Lines);
+  if (currencySums.vertical !== input.currencyPlan.verticalPool
+    || currencySums.horizontal !== input.currencyPlan.horizontalPool) {
+    reasons.push("currency_v4_independent_pool_conservation_mismatch");
+  }
+  if (tahawySums.vertical !== input.tahawyPlan.verticalPool
+    || tahawySums.horizontal !== input.tahawyPlan.horizontalPool) {
+    reasons.push("tahawy_v4_independent_pool_conservation_mismatch");
+  }
   const currencySourceIds = new Set(input.currencyDestinationLines.map(row => row.id));
   const tahawySourceIds = new Set(input.tahawySourceLines.map(row => row.id));
   const currencyJournal = input.journalEntries.filter(row => row.unit_domain === "currency_minor"
