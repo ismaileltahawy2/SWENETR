@@ -1545,3 +1545,12 @@ PR #213 is merged at `2f249625f9f23fef60143716ea4b9be3fcd91db4`; CircleCI verify
 The current source branch child head is `d3df93915559d00d66a6c3234142fbe4cba6d1cd`. CircleCI currently reports FAILURE on that exact SHA; its root cause is not established. Termux Issue #215 targets that SHA and has no runner result. PR #216 carries the 47-path documentation reconciliation on top of the source branch and has CircleCI SUCCESS on exact head `e7c3e90d964173f60654d47d1232a45e056e9ad5`; this does not replace either the child-head failure or the pending Termux result.
 
 Remaining P0 work is acceptance, not a claim of feature completion: diagnose the exact child-head CI failure, obtain the full Termux result, verify populated/hosted D1 migrations and replay, then complete funded canonical-journal promotion, authoritative funded Budget Surplus posting, exactly-once settlement/reversal and payout controls. Keep the commission gate OFF. No production migration, collection, settlement, payout, deployment or public release is authorized.
+
+
+## 2026-11-28 — Current V4 financial execution checkpoint
+
+- PR #213 is merged at `2f249625f9f23fef60143716ea4b9be3fcd91db4`; its current V4 source persists both currency-minor and exact TAHAWY pending referral projections atomically with fulfillment. These are pending entitlement projections, not funded journal promotion or payout.
+- Direct source audit found `materializeOwnerReferralEntitlements` in `src/lib/api/referral-settlement.functions.ts` returns `commission_vault_promotion_not_implemented` whenever a pending-vault row exists. The owner Budget Surplus read model separately reports pending projections and explicitly does not promote/post funds.
+- Opened P0 Issue #217 to implement the separate, versioned and owner-gated V4 pending-to-canonical promotion path, with exact dual-domain conservation, atomic D1 commit, Budget Surplus provenance, idempotent replay and failure-injection coverage.
+- Keep the commission snapshot gate OFF. Implementation of the promotion command must not activate it, release reserves, collect fees, move live currency or authorize payout. Production D1 migration, settlement activation, deployment and public release remain unauthorized.
+- Current verification: PR #216 latest docs head `10c281120da5ce8f87cabb1d49071ca1d891e227` has CircleCI verify success; Termux Issue #215 remains pending with no runner output. See the Knowledge Base index and traceability checkpoint for exact evidence.

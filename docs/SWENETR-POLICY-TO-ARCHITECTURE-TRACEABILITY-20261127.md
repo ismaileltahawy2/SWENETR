@@ -169,3 +169,20 @@ The policy mapping and acceptance requirements above remain current. The older P
 - Termux Issue #215 still targets `d3df939...` and has no runner output. The historical failures on Issues #200 and #203 remain tied to their exact older SHAs.
 - Remaining acceptance gates: obtain the pending Termux full-suite result; prove populated/hosted D1 migration and replay behavior; and separately implement/verify funded canonical-journal promotion, authoritative funded Budget Surplus posting, exactly-once settlement/reversal, and payout controls. None is implied by pending-entitlement persistence.
 - PR #201 was closed unmerged; PR #216 is the active documentation reconciliation branch. No PR merge, production migration, gate activation, financial posting, collection, reserve release, settlement, payout, deployment or public release is authorized by this traceability update.
+
+
+## 12. V4 pending-to-canonical promotion — new P0 implementation gate (2026-11-28)
+
+- **Issue #217** tracks the missing current-policy promotion command. This is downstream of PR #213's completed V4 pending currency-minor and exact TAHAWY projections; it does not reopen Issue #209's source-persistence scope.
+- Direct source finding: `materializeOwnerReferralEntitlements` in `src/lib/api/referral-settlement.functions.ts` returns `commission_vault_promotion_not_implemented` when a `commission_pending_vault` row exists. The legacy V2/V3 settlement endpoint therefore cannot promote the current V4 pending-vault path.
+- Migration 0308 describes V4 TAHAWY referral rows as unfunded evidence projections. `budget-surplus.functions.ts` keeps pending projections separate from collected/funded Budget Surplus and states that the owner read model does not promote or post funds.
+- Required architecture: a separate versioned, owner-gated promotion command; complete source binding to immutable order/destination/V4 currency-minor/V4 TAHAWY commits; one-to-one canonical journal projection; atomic D1 batch with append-only commit marker; exact affected-row counts; compare-and-set transitions; idempotent retry/concurrency; authoritative readback; and failure-injection/replay coverage in both unit domains.
+- Held/unverified evidence remains held. Verified absence is resolved only within its own component. Vertical and horizontal pools remain independent. TAHAWY uses canonical decimal text/BigInt; never SQLite REAL or JavaScript Number for TAHAWY totals.
+- The commission preview/snapshot gate, pending-to-funded promotion gate, reserve release, settlement/reversal and payout are separate. No production migration, collection, live-currency movement, reserve release, payout or deployment is authorized by this issue.
+
+## 13. Current verification checkpoint — 2026-11-28
+
+- PR #216 latest exact head `10c281120da5ce8f87cabb1d49071ca1d891e227` passed `ci/circleci: verify`: https://app.circleci.com/workflow/737be847-2bda-40c9-aa51-c2519fe31490/job/7621041e-0620-49dd-bcb1-98ad9e525cb3. Its PR delta is documentation-only and its configured verification runs the full Bun suite unconditionally plus UI/adaptation, lint, typecheck, local D1 migration/rollback/backup-restore, Worker/security/currency runtime and build checks.
+- The earlier CircleCI failure on child source SHA `d3df939...` remains historical for that run; the later green run is on the same integrated source tree and does not explain the earlier failure.
+- Termux Issue #215 remains open against `d3df939...` with no runner comment/result. No Termux exit 0 is claimed.
+- PR #216 remains Draft/open/mergeable; PR #201 remains closed unmerged. No merge or production/financial activation is authorized.

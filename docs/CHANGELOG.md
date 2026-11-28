@@ -1759,3 +1759,10 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Latest PR #216 head: `473154f40cf7f726ef2380616557a21420015285`. CircleCI `ci/circleci: verify` passed on this exact SHA: https://app.circleci.com/workflow/733310c3-5310-4274-b99a-d36844a88f99/job/06e09952-2b2e-4394-ae7b-0118540c7a0a.
 - The PR changes documentation paths only; the configured verification job runs the full `bun run test` suite unconditionally, plus UI/adaptation, lint, typecheck, local D1 migration/rollback/backup-restore, Worker/security/currency runtime and production-build checks. This is a later green hosted-CI result on the same integrated source tree as `d3df939...`; it does not explain or erase the earlier failed run.
 - Termux Issue #215 remains open against `d3df939...` with no runner result. No Termux exit 0, hosted production D1 acceptance, funded settlement, payout, deployment or public release is claimed.
+
+
+## 2026-11-28 — V4 pending-to-canonical promotion gap identified
+
+- Audited the current integrated V4 pending path after PR #213. The legacy `materializeOwnerReferralEntitlements` endpoint explicitly returns `commission_vault_promotion_not_implemented` when a pending-vault row exists; the current owner Budget Surplus view does not promote/post pending projections.
+- Opened P0 Issue #217 for a separate owner-gated, versioned, atomic and idempotent promotion path across currency-minor and exact TAHAWY domains, with canonical journal projection, Budget Surplus provenance, reserve accounting, replay/readback and failure-injection coverage.
+- This is downstream of PR #213's completed V4 pending persistence and does not authorize gate activation, production D1 writes, commission collection, reserve release, settlement, payout, deployment or public release.
