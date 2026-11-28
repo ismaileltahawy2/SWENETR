@@ -142,9 +142,9 @@ test("new destination policy rejects the historical reverse 4:2:1 weighting rule
     .toThrow("new destination policy requires the approved root-to-leaf 1:2:4 weighting version");
 });
 
-test("excludes the selling merchant from Association rewards while preserving distinct eligible merchants", () => {
+test("excludes both transaction principals from Association rewards while preserving other eligible merchants", () => {
   const input = base();
-  input.associationMerchantIds = ["merchant-executor", "association-eligible"];
+  input.associationMerchantIds = ["merchant-executor", "customer-executor", "association-eligible"];
   const plan = buildCommissionDestinationPlanV2(input);
   expect(plan.lines.filter(line => line.destination === "association" && line.disposition === "reward")
     .map(line => line.recipientId)).toEqual(["association-eligible"]);
