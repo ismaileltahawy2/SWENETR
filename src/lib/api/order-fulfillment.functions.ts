@@ -75,7 +75,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-            // Reactivate this exact order after the protected gate opens; never create a replacement order.
+      const activatedFromSnapshotless = order.commission_snapshot_required === 0;
+      // Reactivate this exact order after the protected gate opens; never create a replacement order.
       if (order.commission_snapshot_required === 0) {
         if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
           return { ok: false as const, message: "الطلب محفوظ كما هو، وسيُعاد تنشيط الطلب نفسه بعد فتح بوابة العمولة دون إنشاء طلب جديد." };
@@ -200,7 +201,25 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             const deltaTotal=BigInt(previousPayerSnapshot.commissionTahawy)-BigInt(revisedPayer.remaining.commissionTahawy);
             const deltaBuyer=BigInt(previousPayerSnapshot.buyerCommissionTahawy)-BigInt(revisedPayer.remaining.buyerCommissionTahawy);
             const deltaSeller=BigInt(previousPayerSnapshot.sellerCommissionTahawy)-BigInt(revisedPayer.remaining.sellerCommissionTahawy);
-            if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
+            const hasPersistedTahawyAdjustment = [
+              adjustment.payer_rule_version,adjustment.original_payer_commission_total_tahawy,
+              adjustment.original_payer_buyer_commission_tahawy,adjustment.original_payer_seller_commission_tahawy,
+              adjustment.previous_remaining_payer_commission_total_tahawy,adjustment.previous_remaining_payer_buyer_commission_tahawy,
+              adjustment.previous_remaining_payer_seller_commission_tahawy,adjustment.remaining_payer_commission_total_tahawy,
+              adjustment.remaining_payer_buyer_commission_tahawy,adjustment.remaining_payer_seller_commission_tahawy,
+              adjustment.adjustment_cancelled_payer_commission_total_tahawy,adjustment.adjustment_cancelled_payer_buyer_commission_tahawy,
+              adjustment.adjustment_cancelled_payer_seller_commission_tahawy,adjustment.cancelled_payer_commission_total_tahawy,
+              adjustment.cancelled_payer_buyer_commission_tahawy,adjustment.cancelled_payer_seller_commission_tahawy,
+            ].some(value=>value!==null);
+            if (deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n
+              || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
+              throw new Error("TAHAWY quantity-adjustment deltas do not conserve the derived snapshot");
+            }
+            if (activatedFromSnapshotless) {
+              // These append-only adjustments were committed before any commission
+              // snapshot existed, so their TAHAWY commission columns must stay NULL.
+              if (hasPersistedTahawyAdjustment) throw new Error("snapshotless adjustment unexpectedly contains TAHAWY commission evidence");
+            } else if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
               || adjustment.original_payer_commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
               || adjustment.original_payer_buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
               || adjustment.original_payer_seller_commission_tahawy!==originalPayerTahawySnapshot.sellerCommissionTahawy
@@ -211,13 +230,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               || adjustment.remaining_payer_buyer_commission_tahawy!==revisedPayer.remaining.buyerCommissionTahawy
               || adjustment.remaining_payer_seller_commission_tahawy!==revisedPayer.remaining.sellerCommissionTahawy
               || adjustment.adjustment_cancelled_payer_commission_total_tahawy!==deltaTotal.toString()
-              || adjustment.adjustment_cancelled_payer_buyer_commission_tahawy!==deltaBuyer.toString()
-              || adjustment.adjustment_cancelled_payer_seller_commission_tahawy!==deltaSeller.toString()
+              || adjustment.adjustment_cancelled_payer_commission_buyer_tahawy!==deltaBuyer.toString()
+              || adjustment.adjustment_cancelled_payer_commission_seller_tahawy!==deltaSeller.toString()
               || adjustment.cancelled_payer_commission_total_tahawy!==revisedPayer.cancelledCommissionTahawy
               || adjustment.cancelled_payer_buyer_commission_tahawy!==revisedPayer.cancelledBuyerCommissionTahawy
-              || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy
-              || deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n
-              || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
+              || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy) {
               throw new Error("TAHAWY quantity-adjustment evidence does not match deterministic reconstruction");
             }
             previousPayerSnapshot=revisedPayer.remaining;
