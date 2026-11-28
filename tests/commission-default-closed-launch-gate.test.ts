@@ -5,7 +5,7 @@ import { isCommissionLaunchEnabled } from "../src/lib/commerce/commission-launch
 const storefront = readFileSync("src/routes/index.tsx", "utf8");
 const orderApi = readFileSync("src/lib/api/order.functions.ts", "utf8");
 const fulfillmentApi = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
-const tahawyGateMigration = readFileSync("migrations/0302_default_closed_commission_snapshot_gate.sql", "utf8");
+const tahawyGateMigration = readFileSync("migrations/0302_commission_snapshot_launch_gate_default_closed.sql", "utf8");
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
 
 test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
