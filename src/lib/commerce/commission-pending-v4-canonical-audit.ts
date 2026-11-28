@@ -117,10 +117,6 @@ const REFERRAL_DESTINATIONS = new Set([
   "vertical_merchant", "vertical_customer", "horizontal_merchant",
 ]);
 
-function sameNullable(left: unknown, right: unknown): boolean {
-  return left === right;
-}
-
 function lineDestination(line: PendingReferralV4AuditLine): string | null {
   if (line.disposition === "reward") return line.subpath;
   if (line.disposition === "budget_surplus") return "budget_surplus";
@@ -202,11 +198,19 @@ function auditDomain(
       continue;
     }
     const amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
-    if (typeof amount !== "string" || !(domain === "currency_minor" ? CANONICAL_POSITIVE : CANONICAL_POSITIVE).test(amount)) {
+    if (typeof amount !== "string" || !CANONICAL_POSITIVE.test(amount)) {
       reasons.push(label + ":non_canonical_amount");
       continue;
     }
     const matches = sourceLines.filter(row => lineMatchesSource(v4, row, domain));
+    if (domain === "currency_minor" && matches.length === 1) {
+      const candidate = matches[0];
+      if (candidate.currency !== input.source.currency
+        || candidate.currency_minor_unit_precision !== input.source.currencyMinorUnitPrecision
+        || candidate.currency_definition_version_id !== input.source.currencyDefinitionVersionId) {
+        reasons.push(label + ":source_currency_snapshot_mismatch:" + v4.id);
+      }
+    }
     if (matches.length !== 1) {
       reasons.push(label + ":source_line_missing_or_ambiguous:" + v4.id);
       continue;
@@ -307,6 +311,9 @@ export function auditPendingReferralV4CanonicalProjection(
   }
   validatePlan("currency_v4", input.currencyPlan, source, input.currencyV4Lines.length, reasons);
   validatePlan("tahawy_v4", input.tahawyPlan, source, input.tahawyV4Lines.length, reasons);
+  if (input.currencyPlan.evidenceSha256 !== input.tahawyPlan.evidenceSha256) {
+    reasons.push("v4_evidence_snapshots_differ_between_unit_domains");
+  }
   const currencySourceIds = new Set(input.currencyDestinationLines.map(row => row.id));
   const tahawySourceIds = new Set(input.tahawySourceLines.map(row => row.id));
   const currencyJournal = input.journalEntries.filter(row => row.unit_domain === "currency_minor"
