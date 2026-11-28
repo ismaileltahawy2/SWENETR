@@ -858,7 +858,7 @@ test("V3 horizontal merchant database reader proves route absence only from a co
     originalProductId: null, originalMerchantId: null, originalMerchantRole: null, receivingProductId: null,
     receivingMerchantId: null, receivingMerchantRole: null, canonicalProductId: null, manufacturingYear: null, routeStatus: null,
   };
-  let sqlSeen = "";
+  const sqlSeen: string[] = [];
   const eligibilitySnapshot = JSON.stringify({
     policyVersion: HORIZONTAL_RULE,
     canonicalProductId: "db-canonical",
@@ -868,7 +868,7 @@ test("V3 horizontal merchant database reader proves route absence only from a co
   const eligibilitySnapshotSha256 = await sha256ForTest(eligibilitySnapshot);
   const db = {
     prepare(sql: string) {
-      sqlSeen = sql;
+      sqlSeen.push(sql);
       return {
         bind() { return this; },
         async all<T>() {
@@ -889,8 +889,8 @@ test("V3 horizontal merchant database reader proves route absence only from a co
   expect(result.evidence.state).toBe("verified_absent");
   expect(result.evidence.authoritativeComplete).toBe(true);
   expect(result.evidence.beneficiaryIds).toEqual([]);
-  expect(sqlSeen).toContain("stockout_route_chain_hops");
-  expect(sqlSeen).toContain("stockout_route_fulfilled_evidence");
+  expect(sqlSeen.join("\n")).toContain("stockout_route_chain_hops");
+  expect(sqlSeen.join("\n")).toContain("stockout_route_fulfilled_evidence");
 });
 
 test("V3 horizontal merchant database reader fails closed on partial or mismatched journey evidence", async () => {
