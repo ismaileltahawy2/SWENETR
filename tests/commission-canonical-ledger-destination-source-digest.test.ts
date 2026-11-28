@@ -58,11 +58,12 @@ test("destination journal projection supplies the immutable vault digest require
     insertLine("line-after-repair");
     expect(() => insertLine("line-wrong-order","different-order")).toThrow(/source vault or digest is missing/);
 
-    const entry = db.query(`SELECT source_table,source_id,order_id,line_id,entry_kind,account_code,
+    const entry = db.query(`SELECT id,source_table,source_id,order_id,line_id,entry_kind,account_code,
       component,recipient_id,disposition,reason,unit_domain,currency,amount_minor,amount_tahawy,
-      direction,commission_policy_version,destination_policy_version,source_sha256
+      direction,commission_policy_version,destination_policy_version,source_sha256,idempotency_key
       FROM commission_ledger_entries WHERE source_id='line-after-repair'`).get() as Record<string,unknown>;
     expect(entry).toEqual({
+      id:"commission-entry:line-after-repair",
       source_table:"commission_pending_destination_lines",source_id:"line-after-repair",
       order_id:"order-1",line_id:"line-after-repair",entry_kind:"entitlement",
       account_code:"vertical_merchant",component:"vertical",recipient_id:"referrer",
@@ -70,6 +71,7 @@ test("destination journal projection supplies the immutable vault digest require
       currency:"EGP",amount_minor:100,amount_tahawy:null,direction:"memo",
       commission_policy_version:null,destination_policy_version:"commission-destination-v2",
       source_sha256:"a".repeat(64),
+      idempotency_key:"commission-ledger:entitlement:line-after-repair",
     });
     expect(() => db.query("UPDATE commission_ledger_entries SET disposition='posted' WHERE source_id='line-after-repair'").run())
       .toThrow(/append-only/);
