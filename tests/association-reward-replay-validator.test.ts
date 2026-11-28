@@ -7,6 +7,7 @@ const base = {
   associationPoolMinor: 25,
   canonicalProductId: "canonical-product-x",
   sellerMerchantId: "seller-merchant",
+  customerId: "customer-merchant",
   currency: "EGP",
   ruleVersion: "commission-split-v2-50-20-20-10",
   associationTahawy: 11n,
@@ -243,6 +244,38 @@ test("accepts a full fractional remainder when the TAHAWY share has no minor-uni
     }],
     minorRewardRows: [],
   })).toBe(true);
+});
+
+test("rejects a minor-only fractional replay that names the buyer as an Association beneficiary", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "11",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [{ merchant_id: base.customerId, matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
+test("rejects a TAHAWY Association reward row naming the buyer even when its snapshot is otherwise valid", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: base.customerId,
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: "EGP",
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: validSnapshot(),
+    }],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
 });
 
 test("rejects a minor-only fractional replay that names the seller as a beneficiary", () => {

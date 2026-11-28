@@ -50,6 +50,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
   associationPoolMinor: number;
   canonicalProductId: string | null;
   sellerMerchantId: string;
+  customerId: string;
   currency: string;
   ruleVersion: string;
   associationTahawy: bigint;
@@ -99,6 +100,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && input.canonicalProductId !== null
     && minorRewardRows.every((row) =>
       row.merchant_id !== input.sellerMerchantId
+      && row.merchant_id !== input.customerId
       && typeof row.matched_product_id === "string"
       && row.matched_product_id.trim().length > 0
     );
@@ -111,6 +113,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
       const snapshot = JSON.parse(row.eligibility_snapshot) as Record<string, unknown>;
       const identityBound = input.canonicalProductId !== null
         && row.merchant_id !== input.sellerMerchantId
+        && row.merchant_id !== input.customerId
         && snapshot.canonicalProductId === input.canonicalProductId
         && snapshot.matchedProductId === row.matched_product_id
         && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
