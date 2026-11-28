@@ -1,3 +1,10 @@
+## 2026-11-28 — V4 TAHAWY persistence gap corrected in documentation
+
+- Source audit confirmed migration 0285 and the integrated `commission-pending-referral-v4-writer.ts` support only the `currency_minor` unit domain. The pure TAHAWY V4 planner exists, but no TAHAWY plan/line/surplus persistence writer or same-batch fulfillment integration is present.
+- Corrected the Knowledge Base index and policy-to-architecture traceability map; opened Issue #209 for exact TAHAWY source-pool binding, decimal-text persistence, atomic commit/replay and regression coverage.
+- Existing currency-minor V4 pending persistence remains source-integrated; funded canonical-journal promotion, funded Budget Surplus, exactly-once settlement/reversal, payout and hosted D1 acceptance remain separate open gates.
+- Documentation-only change. No source runtime, migration application, order, ledger, reserve, payout, deployment or public release changed.
+
 ## 2026-11-27 — Verified V4 policy-architecture reconciliation checkpoint
 
 - CircleCI `ci/circleci: verify` passed on exact documentation head `a20b724fad34802fcc9ca1987a77fd92f67fce10` (job `4c95f2b9-f1ab-4896-bc6c-c3e36d91e38e`).
