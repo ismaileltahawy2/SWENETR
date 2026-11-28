@@ -925,6 +925,7 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   const canonicalSnapshot = buildStockoutRouteJourneySnapshot("db-policy-v1", hops);
   const digest = await sha256ForTest(canonicalSnapshot);
   const eligibilityDecision = {
+    policyVersion: HORIZONTAL_RULE,
     merchantId: "db-origin",
     hopIndex: 1,
     routeHopId: "db-hop",
