@@ -1,5 +1,9 @@
 # SWENETR — Living Master Project Plan
 
+> **Current policy authority (2026-11-27):** All current financial, commission, referral, TAHAWY, currency, Budget Surplus and cancellation policies are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Older 1%, 50/40/10, 4:2:1, buyer-pays-full-fee and cross-mechanism referral statements below are dated historical records only; they are not current requirements or architecture instructions. See [POLICY-ARCHIVE-REGISTER-20261127.md](./archive/POLICY-ARCHIVE-REGISTER-20261127.md). Preserve historical snapshots; do not use them for new writes.
+
+> **2026-11-28 COMMISSION GATE OVERRIDE.** This master plan's dated 2026-11-24 statements that the gate-closed order may be fulfilled, that all new orders always carry a commission snapshot, and that the pending-vault design is the active gate lifecycle are superseded. Current contract: [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md). OFF allows ordinary order creation/acceptance without commission/payer/TAHAWY snapshots and blocks fulfillment; ON may create current versioned snapshots for new orders. Opening the gate does not authorize funded posting, reserve release, settlement, payout or deployment. Historical implementation notes below remain unchanged as provenance only.
+
 **Document purpose:** Preserve the full approved vision while separating shipped and verified work from planned features and unvalidated proposals. This document is cumulative: adding a feature does not delete or silently replace an earlier idea.
 
 **Historical release reference (not current acceptance):** A commerce MVP was previously described as deployed under `swenetr-trade`; that historical description is not evidence that the current GitHub repository is deployable or that the site is publicly usable.
@@ -783,7 +787,7 @@ This sequence is subordinate only to an active P0 security/migration/Worker-D1 r
 
 ## Owner decision update — 2026-11-05: commission rate supersession
 
-The former 1% gross-sale commission rate is superseded by the owner-approved 2.5% gross-sale rate. This is a policy/configuration replacement only: no qualifying sales or completed transactions have occurred, no commission has been collected, and no historical financial allocation requires restatement. Do not create synthetic historical transactions, correction entries, reserves, receivables, price adjustments, or charges. Preserve all pre-existing architecture, workflow decisions, and historical source records; update only rate-dependent policy/configuration and acceptance expectations. The 2.5% rate is to be used when SWENETR is explicitly launched and qualifying transactions begin. The merchant-listed price remains separate; do not add or collect any commission or price difference before launch. The existing 50/20/20/10 component-split implementation and versioned snapshots are preserved unchanged by this rate-only update; no allocation architecture is redesigned or reallocated here. The separate referral-pool conflict recorded in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` remains open and its fail-closed gate is not bypassed by this change. Earlier 1% entries in this master plan and historical migrations remain dated historical implementation records only; they are not current policy or instructions for new transactions.
+The former 1% gross-sale commission rate is superseded by the owner-approved 2.5% gross-sale rate. This is a policy/configuration replacement only: no qualifying sales or completed transactions have occurred, no commission has been collected, and no historical financial allocation requires restatement. Do not create synthetic historical transactions, correction entries, reserves, receivables, price adjustments, or charges. Preserve all pre-existing architecture, workflow decisions, and historical source records; update only rate-dependent policy/configuration and acceptance expectations. The 2.5% rate is to be used when SWENETR is explicitly launched and qualifying transactions begin. The merchant-listed price remains separate; do not add or collect any commission or price difference before launch. The existing 50/20/20/10 component-split implementation and versioned snapshots are preserved unchanged by this rate-only update; no allocation architecture is redesigned or reallocated here. The referral-pool policy is resolved by the 2026-11-27 owner clarification and is recorded in `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`: vertical and horizontal pools are independent; an absent horizontal entitlement goes to Budget Surplus and never to vertical. V2/V3 transfer behavior remains historical compatibility only. Earlier 1% entries in this master plan and historical migrations remain dated historical implementation records only; they are not current policy or instructions for new transactions.
 
 
 ## 2026-11-05 — Fulfillment atomicity and exact replay reconciliation
@@ -1481,14 +1485,13 @@ CircleCI `ci/circleci: verify` passed on exact current PR #169 head `5dd486ed073
 PR #169 remains open, Draft, unmerged, and mergeable. No local Bun run is claimed. No merge, production migration/deployment, collection, payout, settlement, reserve release, or commission launch-gate change is authorized.
 
 
-### Commission launch-gate behavior — owner clarification (2026-11-24)
+### HISTORICAL / SUPERSEDED — Commission launch-gate proposal (2026-11-24)
 
-The commission launch gate controls whether completed-order commission entitlements are promoted into the normal allocation/distribution books; it must not stop commerce. New orders always preserve the immutable v5 commission snapshot. If the gate is closed when an order is fulfilled, its complete commission entitlement is stored in a dedicated pending commission vault in the same atomic transaction as fulfillment. On reopening, a controlled idempotent promotion process adds the held entitlement to the normal commission ledgers exactly once. The vault is an accounting hold only and does not authorize collection, payout, settlement, or release of funds. Historical v4 buyer-paid snapshots remain immutable and are not rewritten.
+The 2026-11-24 proposal below described unconditional snapshots and gate-closed fulfillment into a pending vault. It is not the current lifecycle and must not be used for new implementation or acceptance.
 
-Implementation remains outstanding. Required controls include server-authoritative gate reads, atomic vault persistence, exact amount/currency/snapshot binding, append-only evidence, idempotent promotion and replay reconciliation, and tests for gate-off fulfillment, retries, concurrent promotion, partial failure, reopen/close cycles, and v4 compatibility. No production migration, live financial effect, gate activation, merge, or deployment is authorized.
+**Current contract (2026-11-28):** [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) controls. While OFF, ordinary order placement and merchant acceptance remain available without commission, payer, split, amount or TAHAWY snapshots; snapshotless orders cannot be fulfilled and no pending-vault fulfillment row is created. When explicitly ON, new orders may receive the current versioned commission snapshot. Gate activation does not itself authorize funded posting, reserve release, settlement, payout or deployment. Historical v4 buyer-paid snapshots remain immutable.
 
-
-Detailed implementation contract: [Pending Commission Vault design (2026-11-24)](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md). This is the authoritative lifecycle specification for gate-closed fulfillment and gate-reopen promotion; implementation remains outstanding.
+The following 2026-11-24 design text is retained for provenance only; its gate-closed fulfillment tests and pending-vault flow are superseded.
 
 
 
@@ -1515,3 +1518,21 @@ Owner clarification: a customer's partial-cancellation request is executed autom
 Implementation has started: append-only adjustment migration 0295, authenticated customer/merchant cancellation command, customer and merchant controls, remaining-quantity read models, and fulfillment/pending-vault recalculation from committed adjustments are present on the working branch. The original order and commission snapshots remain unchanged. The active pending commission vault and terminal guards now verify the remaining quantity and conserved payer amounts; replay verifies ordered adjustment evidence.
 
 This is not a completion or runtime-acceptance claim. Migration 0295 is not applied; source-contract and commission revision tests are authored but not executed; no local Bun run, populated D1 acceptance, or CI verification is claimed. Continue static integration review while the test pause remains active. No merge, deployment, financial posting, collection, payout, or settlement is authorized.
+
+
+
+
+## Canonical policy and architecture synchronization — 2026-11-27
+
+The current business rules are governed exclusively by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The architecture translation and role/UI/agent contracts are specified in [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md). Older dated proposal sections below remain historical; where they describe a different commission, payer, referral, TAHAWY, cancellation or wallet rule, they do not define current behavior.
+
+For all new ordinary-sale orders: commission is 2.50% of gross, split 1.25% buyer / 1.25% seller; destination split is 50% project / 10% Association / 20% merchant-only horizontal / 20% vertical registration. Horizontal and vertical pools are independent, and verified absence/held evidence follows the canonical rules. Vertical weights are root-to-leaf 1:2:4:8... . Customers do not earn horizontal referral commission for product links/suggestions. TAHAWY is exact precision (100,000,000 per smallest live-currency unit), not a spendable currency; live↔SWENETR conversion/mining remains inactive.
+
+Customer and merchant both have partial-cancellation rights under distinct permissions. Cancellation is append-only and cannot rewrite original order or commission snapshots; remaining quantity, stock, commission effect and audit evidence must update atomically/idempotently. This supersedes dated master-plan text that limited cancellation to merchants or described customer order views as read-only. Refund/payment execution remains separate and is not implied.
+
+The approved vision remains broad, but execution must follow the dependency queue in [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md). Product vision does not imply implementation, public release or financial activation.
+
+
+## 2026-11-27 implementation status correction — exact payer precision
+
+The exact TAHAWY payer policy is no longer merely a proposed helper: PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` contains the v3 exact payer snapshot across order placement/replay, migrations 0296/0297, pending vault, fulfillment, append-only partial cancellation, canonical commission journal and customer/merchant read models. This remains source-integrated only until the exact-SHA Termux suite (Issue #203) and populated SQLite/D1 migration verification pass. Reversal/refund and post-fulfillment correction remain separate open implementation contracts. The documentation branch PR #201 is based on PR #169 and does not itself contain PR #202 source changes.

@@ -1,3 +1,5 @@
+> **HISTORICAL EXECUTION PLAN — NOT THE ACTIVE QUEUE OR POLICY AUTHORITY (2026-11-27).** Retained for technical chronology only. Use [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) for the active dependency queue and [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) for current policy.
+
 > **Historical plan notice — 2026-11-24:** This cumulative file is retained as dated implementation history and source evidence. It is **not** the active task queue. Current dependency ordering is governed only by [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md); current owner policy is indexed by [KNOWLEDGE-BASE-INDEX.md](./KNOWLEDGE-BASE-INDEX.md). Older statements here about buyer-pays-full-2.5%, referral weighting V2 (4:2:1) as the new rule, or an unresolved 50/20/20/10 versus 20% referral-pool arithmetic conflict are historical snapshots and must not be used as current implementation instructions. Preserve the dated entries below; do not restart work from this document.
 
 ---

@@ -1,3 +1,5 @@
+> **DATED HORIZONTAL INTEGRATION AUDIT — POLICY AUTHORITY MOVED (2026-11-27).** This document records implementation gaps at its audit date. The current 20% horizontal merchant-only pool, independence from vertical, Budget Surplus fallback on verified absence, and evidence-hold behavior are defined in [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # P1 Horizontal referral current integration audit
 
 **Date:** 2026-11-07  

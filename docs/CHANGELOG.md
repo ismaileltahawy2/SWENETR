@@ -1,3 +1,51 @@
+> **2026-11-28 — Commission launch-gate documentation correction (current authority).** `COMMISSION-LAUNCH-GATE.md` and migrations 0302–0303 define the current default-closed contract: OFF permits ordinary order creation/merchant acceptance but persists no commission/payer/split/amount/TAHAWY snapshot, and snapshotless orders cannot be fulfilled or written to the pending vault. Explicit ON permits the current versioned snapshot path for new orders; it does not enable funded posting, reserve release, settlement or payout. Older 2026-11-24 changelog entries below describing unconditional snapshots or gate-closed fulfillment are preserved as historical implementation notes and are superseded for current behavior. Historical snapshots and failure evidence are not rewritten.
+
+## 2026-11-28 — Termux runner rejection and clean retry recorded
+
+- Issue #206 was closed after the runner rejected its task body before test execution (exit code 2); it is not a Bun test result and does not change the historical #203 failure.
+- A clean retry for the exact same PR #202 ref/SHA `fix/termux-issue-200-full-suite-20261127` @ `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` is queued in Issue #208 using only the documented JSON job object.
+- Updated PR #202 and the policy-to-architecture traceability map so the rejected runner attempt cannot be mistaken for a passing or failing test execution.
+- Documentation-only. No source, test, migration, financial or production state changed.
+
+## 2026-11-28 — V4 TAHAWY persistence gap corrected in documentation
+
+- Source audit confirmed migration 0285 and the integrated `commission-pending-referral-v4-writer.ts` support only the `currency_minor` unit domain. The pure TAHAWY V4 planner exists, but no TAHAWY plan/line/surplus persistence writer or same-batch fulfillment integration is present.
+- Corrected the Knowledge Base index and policy-to-architecture traceability map; opened Issue #209 for exact TAHAWY source-pool binding, decimal-text persistence, atomic commit/replay and regression coverage.
+- Existing currency-minor V4 pending persistence remains source-integrated; funded canonical-journal promotion, funded Budget Surplus, exactly-once settlement/reversal, payout and hosted D1 acceptance remain separate open gates.
+- Documentation-only change. No source runtime, migration application, order, ledger, reserve, payout, deployment or public release changed.
+
+## 2026-11-27 — Verified V4 policy-architecture reconciliation checkpoint
+
+- CircleCI `ci/circleci: verify` passed on exact documentation head `a20b724fad34802fcc9ca1987a77fd92f67fce10` (job `4c95f2b9-f1ab-4896-bc6c-c3e36d91e38e`).
+- The Knowledge Base index now records that exact verified checkpoint and preserves the distinction between documentation CI, source CI, Termux device execution and production acceptance.
+- This record describes the preceding verified checkpoint; the resulting documentation commit requires its own exact-head check. No source runtime, migration, order, ledger, reserve, payout, deployment or public release changed.
+
+## 2026-11-27 — V4 pending-referral persistence evidence reconciliation
+
+- Updated the policy-to-architecture trace and Knowledge Base to distinguish the already-wired V4 pending-plan persistence from the still-unimplemented funded settlement lifecycle.
+- Source inspection on PR #202 @ `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` confirms `commission-pending-referral-v4-writer.ts` calls the V4 planner and appends plan/evidence/line/pending-surplus/commit statements to the same atomic fulfillment batch. Historical V3 readers remain in the fulfilled-order replay branch; they are not the new-write referral allocator.
+- Canonical funded-journal promotion, authoritative funded Budget Surplus posting, exactly-once promotion/reversal/reconciliation, payout and hosted D1 acceptance remain open. No source runtime or financial behavior changed in this documentation update.
+
+## 2026-11-27 — Exact-head verification and Knowledge Base alignment
+
+- Verified CircleCI `ci/circleci: verify` success on PR #201 documentation head `307bbcf60efb8fdf877ca25ad05aafaec13cd877` (job `c66fe29d-5aff-4b1d-98fc-99394c93167f`).
+- Updated the Knowledge Base index to point to that exact verified documentation checkpoint; this evidence remains documentation-only and does not establish Termux, source-runtime or production acceptance.
+- Subsequent documentation commits require a fresh exact-head check. No source runtime, migration, order, ledger, reserve, payout, deployment or public release changed.
+
+## 2026-11-27 — Knowledge Base exact-head checkpoint correction
+
+- Replaced the stale PR #201 documentation checkpoint in the Knowledge Base index with the verified `badbe19e9145064e2b2cd13f95c2c91c36350ea6` checkpoint and its exact CircleCI verification reference.
+- Explicitly retained the boundary that documentation CI does not establish source/runtime, Termux, hosted D1 or production acceptance; any subsequent commit requires its own exact-head verification.
+- Documentation-only index/evidence correction. No source runtime, migration, order, ledger, reserve, payout, deployment or public release changed.
+
+## 2026-11-27 — Canonical policy-to-architecture conflict closure
+
+- Refreshed the canonical baseline and traceability map with exact PR #201/#202/#204 source heads and separate Termux #200/#203/#206 evidence; Issue #203's 1,663/364 failure remains bound to SHA `0f707a9`, while Issue #206 targets only SHA `78676ad`.
+- Corrected the Knowledge Base index's stale source checkpoint and weighting description; it now points to root-to-leaf 1:2:4:8:... and the latest exact-head verification snapshot.
+- Clarified the cross-domain invariant hierarchy so the canonical baseline overrides dated referral-conflict gates; marked old customer-cancellation gate text historical and recorded the approved automatic partial-cancellation constraints.
+- Reconciled bounded-context and financial architecture notices with independent horizontal/vertical pools, vertical-only side resolution, verified-absence-only Budget Surplus routing and held unverified evidence.
+- Documentation-only changes. No source runtime, migration, order, ledger, reserve, payout, deployment or public release was changed. CI status must be recorded against the final documentation SHA.
+
 ## 2026-11-26 — Canonical commission journal and owner reconciliation
 
 - Added migration 0286 with one append-only commission journal for pending-vault holds, immutable buyer/seller payer-share memo entries, and V2 destination entitlements. Cash and TAHAWY remain separate unit domains; the journal does not authorize collection, payout or settlement.
@@ -1661,3 +1709,35 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Corrected V4 vertical reward mapping to retain each share's original recipient index while omitting zero-value shares. Filtering before mapping had shifted indices and could attribute a small positive share to the wrong ancestor.
 - Applied the same positive-share filtering to the deferred TAHAWY vertical planner and prevented zero-value horizontal TAHAWY reward rows when the pool is smaller than the recipient count; the indivisible remainder remains a separate Budget Surplus line.
 - Added low-pool regression cases for root-to-leaf 1:2 weighting and TAHAWY zero-row behavior. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-27 — Canonical policy synchronization across architecture
+
+- Added `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md` as the normative mapping from current policy to bounded contexts, server commands/queries, immutable evidence, transaction choreography, role journeys, agent boundaries and acceptance criteria.
+- Reconciled the bounded-context ownership matrix, cross-domain invariants, financial-flow/ledger architecture, role-journey architecture, architecture priority queue and master plan with the 2026-11-27 canonical policy baseline.
+- Explicitly superseded dated conflict gates for the 1.25%/1.25% payer split, 50/10/20/20 destinations, independent vertical/horizontal pools, root-to-leaf 1:2:4:8... weighting, merchant-only horizontal referral, TAHAWY precision and partial cancellation by both customer and merchant.
+- Preserved old policy descriptions as historical evidence; no historical order/ledger snapshots were rewritten. No source code, migrations, production data, payout, settlement, deployment or public release changed.
+- Verification: documentation edits only. Exact-head CircleCI and the active Termux Issue #203 remain separate verification gates; no test pass is claimed by this changelog entry.
+
+
+## 2026-11-27 — TAHAWY payer architecture evidence correction
+
+- Inspected PR #202 source at exact SHA `0f707a9ee2a77f81ca0b6e468627402a981b45e3`: exact v3 payer snapshots are wired through order creation/idempotent replay, migrations 0296/0297, pending-vault original/effective snapshots, fulfillment verification, append-only partial cancellation, canonical commission journal and customer/merchant read models.
+- Corrected the architecture traceability record: these payer integration paths are source-present on PR #202, not merely proposed. CircleCI verify is a separate success record; Termux Issue #203 remains pending and no production D1 migration is claimed.
+- Clarified TAHAWY as exact sub-minor-unit precision (100,000,000 per smallest live-currency unit), not a spendable currency or parallel commission ledger. FX remains presentation-only for indicative foreign-product price display.
+- No source changes, production migrations, financial activation, payout or deployment were performed in this documentation update.
+
+
+## 2026-11-27 — Termux Issue #203 exact-head failure and #206 rerun
+
+- Recorded Termux Issue #203's exact result on `0f707a9ee2a77f81ca0b6e468627402a981b45e3`: exit 1, 1,663 passed / 364 failed. This is distinct from Issue #200's earlier 1,667 passed / 360 failed on `d2c9534158b256efd161d23aa84d41c05bc02a0c`.
+- PR #202 current head advanced to `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`, with CircleCI verify success on that exact SHA.
+- Opened Termux Issue #206 to run the full Bun suite on that exact PR #202 head. No Termux pass is claimed until the exact-SHA device result is exit 0.
+
+
+
+## 2026-11-28 — canonical policy / architecture synchronization follow-up
+
+- Added the Issue #79 default-closed commission launch gate to the canonical policy baseline and policy-to-architecture traceability. OFF means ordinary order creation remains available but commission preview and commission/payer/TAHAWY snapshots are absent; snapshotless orders remain blocked from fulfillment.
+- Recorded that PR #202 @ `78676ad` itself violates the gate through unconditional `commissionSnapshotRequired=1` and migration 0296's mandatory exact-payer snapshot trigger. Added this source finding to Issue #207; historical migration 0296 remains immutable and the correction must be forward-only.
+- Refreshed the Knowledge Base index with PR #201 exact head `9833a4c`, Issue #206's runner-format rejection (exit 2, no test execution), and the corrected exact-SHA Termux retry Issue #208. No result is assumed for #208 until the runner reports it.

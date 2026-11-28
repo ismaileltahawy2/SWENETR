@@ -1,6 +1,4 @@
-> **Owner confirmation and integration status — 2026-11-28:** The owner explicitly selected the shared-payer option: 1.25% of gross sale value is borne by the buyer and 1.25% by the seller (2.50% total). The exact equal payer amounts are represented in TAHAWY using integer arithmetic (1 currency minor unit = 100,000,000 TAHAWY; each payer receives gross minor units × 1,250,000 TAHAWY). The current PR #213 branch wires this snapshot through same-order gate activation, migration 0305 database guards, fulfillment persistence, and immutable order snapshot fields. The integer currency-minor projection deterministically assigns an indivisible minor-unit rounding remainder to the buyer (ceil/floor); this does not alter the exact equal TAHAWY payer split. The historical checkpoints below that describe this primitive as unintegrated or say the order/migration/vault boundaries still require migration are superseded by the current branch integration. Existing historical v4 buyer-paid-full-2.50% snapshots remain immutable. Final source review and exact-head verification remain pending; do not claim full acceptance or enable collection, payout, settlement, reserve release, production migration, deployment, or public release.
-
-> **Current launch-gate amendment — 2026-11-28:** The equal 1.25% buyer / 1.25% seller TAHAWY payer split remains the current rule when the protected commission launch gate is ON. It is not written or previewed while the gate is OFF: ordinary order creation retains only commercial/currency snapshots, `commission_basis_minor` and all commission/TAHAWY snapshot fields stay NULL, and snapshotless orders cannot be fulfilled. The controlling gate contract is [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+> **ACTIVE PAYER IMPLEMENTATION CONTRACT (2026-11-27).** This document governs the exact TAHAWY arithmetic and immutable buyer/seller payer snapshot implementation. The complete current business-policy context, including destination allocation and independent V4 referral mechanisms, is defined by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not use superseded payer v2 or historical buyer-pays-full-fee specifications for new orders.
 
 # Equal commission payer split in TAHAWY — 2026-11-27
 
@@ -13,12 +11,12 @@ The ordinary-sale commission remains 2.5% of merchant gross. Payer responsibilit
 - Buyer and seller TAHAWY shares are equal.
 - The two shares conserve the exact 2.5% commission in TAHAWY.
 - Do not round the 2.5% commission to an integer minor unit before splitting it.
-- Exact payer responsibility is equal in TAHAWY. Where integer currency-minor payer fields are projected, the canonical v5 rule uses deterministic ceil/floor apportionment (buyer receives ceil, seller receives floor) so the two stored minor-unit shares conserve `commissionMinor`. This rounded minor-unit projection is not the exact payer split; the equal TAHAWY snapshot remains the precision record.
+- Do not assign an indivisible whole piastre/cent to either payer or to Budget Surplus.
 - Only a genuinely unallocatable fractional TAHAWY remainder may be represented as Budget Surplus dust.
 
-## Integer-minor projection versus exact payer split
+## Demonstrating the defect in the existing v5 implementation
 
-For gross = 1,000 currency minor units, 2.5% is 25 minor units. The canonical integer-minor projection assigns 13 minor units to the buyer and 12 to the seller because a 25-unit amount cannot be divided into equal whole-minor shares. This is the deterministic payable/net projection, not the exact economic payer split. The exact equal 1.25% / 1.25% responsibility is preserved separately in TAHAWY:
+For gross = 1,000 currency minor units, 2.5% is 25 minor units. The existing v5 implementation assigns 13 minor units to the buyer and 12 to the seller. That is not an equal 1.25% / 1.25% split.
 
 The exact TAHAWY calculation is:
 
@@ -31,7 +29,7 @@ The exact TAHAWY calculation is:
 
 Added a pure precision primitive in `src/lib/commerce/commission-payer-tahawy.ts` and focused tests in `tests/commission-payer-tahawy.test.ts`.
 
-**Not integrated yet:** the existing order snapshot, migrations 0278/0279, pending-vault schema and payload, canonical payer journal projection, customer/merchant order read models, idempotency replay, and partial-cancellation snapshots still use integer minor-unit payer fields. They must be migrated together under a new immutable payer-rule version. Historical v4 snapshots remain unchanged.
+**Historical initial checkpoint — superseded by the implementation updates below:** at the time of this first note, order/pending-vault/journal/read-model/cancellation integration was not complete. Subsequent updates in this document record the PR #202 integration under immutable payer rule v3 and forward-only migrations 0296/0297. Historical v4/v5 snapshots remain unchanged.
 
 ## Acceptance gates
 
@@ -54,10 +52,10 @@ Added:
 
 A dedicated GitHub Actions workflow now runs only this focused test file on changes to the primitive/test/dependency lock. This is a verification path, not a substitute for the full project suite.
 
-**Still not wired into production order placement or persistence:** `order.functions.ts`, `commission-engine.ts`, migrations 0278/0279, pending-vault payload and columns, canonical journal rows, fulfillment guards, idempotency replay, customer/merchant read models and cancellation APIs still use the existing integer-minor v5 payer fields. The new version is not active for orders until all those boundaries are changed together. No existing v4/v5 snapshot is rewritten.
+**Historical integration checkpoint — superseded by the later implementation updates in this document:** the exact payer snapshot was not yet wired at that checkpoint. PR #202 later added the order, pending-vault, journal, fulfillment, idempotency, cancellation and customer/merchant read-model integrations under v3. Existing integer-minor v5 fields remain compatibility/display projections; they are not the authoritative exact payer entitlement for v3 orders. No existing v4/v5 snapshot is rewritten.
 
 
-## Production-boundary audit — blockers confirmed from source
+## Historical production-boundary audit — initial blockers; superseded by implementation updates below
 
 The integration cannot safely be implemented by changing only the order snapshot helper or by adding TAHAWY columns:
 

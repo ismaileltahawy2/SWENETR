@@ -1,3 +1,5 @@
+> **ACTIVE ELIGIBILITY CONTRACT — SUBORDINATE TO CANONICAL POLICY (2026-11-27).** This document remains the detailed merchant eligibility and stockout-episode rule reference. The current independent 20% horizontal pool, no-customer-beneficiary rule, no-cross-transfer rule and Budget Surplus disposition are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # Horizontal merchant transaction-referral eligibility — owner decision
 
 **Decision date:** 2026-11-07  
