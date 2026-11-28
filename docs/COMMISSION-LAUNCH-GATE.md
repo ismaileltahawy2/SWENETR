@@ -76,12 +76,12 @@ The following earlier statements are no longer controlling and must not be reint
 - “Fulfillment continues while the gate is closed.”
 - “A gate-closed fulfillment writes an entitlement to the pending vault.”
 
-Those statements describe the previously approved gate-independent design. PR #210 proposes reversing that contract; the reversal remains unapproved pending explicit owner decision.
+Those statements describe the earlier gate-independent design and are superseded by the owner-approved default-OFF lifecycle above: commercial order creation/acceptance remains available, fulfillment is blocked while OFF, and the same accepted order is activated in place after ON.
 
 ## Verification status
 
-The proposal is being reviewed on `fix/commission-default-closed-policy-20261128`. Its OFF/ON guards, storefront preview condition, snapshotless fulfillment rejection, and regression fixtures are not owner-approved and remain blocked from merge or deployment.
+The implementation is committed on `fix/commission-default-closed-policy-20261128` and remains Draft/open for review. The source now performs one-way in-place activation of the same accepted order after the protected gate opens, and the migration guards preserve the commercial snapshot. The latest source-contract assertions cover the activation path and reject replacement-order instructions.
 
-**No tests have been run on this correction branch yet.** The prior full-suite failures are being addressed at source and fixture level before any test execution, as directed. Do not describe the branch as passing, verified, or ready to merge until the exact-head test run finishes with exit code 0 and the full required checks are evidenced.
+**Verification remains incomplete.** No full Termux/Bun suite has been run on this correction pass. CircleCI results must be checked against the exact current head and do not replace the requested full-suite terminal result. Do not describe this branch as fully verified or ready to merge until source review is complete and the required exact-head suite finishes with exit code 0.
 
 No merge, production migration, collection, payout, settlement, pending-vault promotion, deployment, or public release is authorized by this document.
