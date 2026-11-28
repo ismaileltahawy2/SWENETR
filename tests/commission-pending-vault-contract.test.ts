@@ -14,12 +14,14 @@ const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
 
-test("new order placement persists a v5 snapshot regardless of the commission posting gate", () => {
-  expect(placement).toContain("const commissionSnapshotRequired = 1");
+test("new order placement keeps commission snapshots closed until the protected launch gate is explicitly enabled", () => {
+  expect(placement).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(placement).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+  expect(placement).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(placement).toContain("if (commissionLaunchEnabled)");
   expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).not.toContain("const commissionSnapshotRequired = 1");
   expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
-  expect(placement).not.toContain("isCommissionLaunchEnabled");
-  expect(placement).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
 });
 
 test("all commission fulfillment stores canonical pending-vault evidence in one batch", () => {
