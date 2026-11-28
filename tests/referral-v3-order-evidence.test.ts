@@ -69,6 +69,7 @@ test("V3 verified presence retains unique beneficiaries in each approved path", 
   input.horizontalMerchant = {
     ...input.horizontalMerchant,
     state: "verified_present",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
     evidenceIds: ["journey-1", "hop-1"],
     beneficiaryIds: ["prior-merchant"],
   };
