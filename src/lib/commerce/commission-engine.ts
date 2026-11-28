@@ -487,8 +487,8 @@ export async function buildCommissionReferralV4PendingTahawyPlan(
     throw new TypeError("V4 TAHAWY referral pools do not match the immutable pending-vault source snapshot");
   }
   const persistence = await buildPendingReferralV4TahawyPersistencePlan(db,input);
-  if (persistence.evidenceSha256 !== vault.destinationEvidenceSha256) {
-    throw new TypeError("V4 TAHAWY evidence digest does not match the immutable pending-vault destination evidence");
+  if (input.sourceFulfillmentEvidenceSha256 !== vault.destinationEvidenceSha256) {
+    throw new TypeError("V4 TAHAWY source fulfillment digest does not match the immutable pending-vault destination evidence");
   }
   return persistence;
 }
