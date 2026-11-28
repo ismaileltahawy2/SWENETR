@@ -115,4 +115,5 @@ test("fulfilled-order replay requires V4 TAHAWY plan, commit, canonical lines an
   expect(fulfillment).toContain("Array.isArray(plan.lines)");
   expect(fulfillment).toContain("row.vertical_pool_tahawy===heldVault.referral_tree_share_tahawy");
   expect(fulfillment).toContain("row.horizontal_pool_tahawy===heldVault.transaction_referral_share_tahawy");
+  expect(fulfillment).toContain("line_id:heldVault.id+\":referral-v4:tahawy_units:line:\"+index");
 });
