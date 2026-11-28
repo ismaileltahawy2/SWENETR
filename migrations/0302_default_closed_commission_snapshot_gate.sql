@@ -7,6 +7,8 @@ CREATE TRIGGER trg_orders_require_exact_tahawy_payer_snapshot
 BEFORE INSERT ON orders
 WHEN NEW.idempotency_key IS NOT NULL AND (
   (NEW.commission_snapshot_required IS 0 AND (
+    NEW.commission_basis_minor IS NOT NULL
+    OR
     NEW.commission_payer_tahawy_rule_version IS NOT NULL
     OR NEW.commission_total_tahawy IS NOT NULL
     OR NEW.buyer_commission_tahawy IS NOT NULL
