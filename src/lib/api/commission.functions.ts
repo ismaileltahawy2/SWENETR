@@ -558,9 +558,10 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       nonReferralCurrencySourceIds:(nonReferralCurrencyRows.results ?? []).map(row => row.id),
       tahawyV4Lines:tahawyV4Rows.results ?? [],
       tahawySourceLines:tahawySourceRows.results ?? [],
-      nonReferralTahawyJournalSourceIds:(nonReferralTahawyRows.results ?? []).map(row =>
+      nonReferralTahawyJournalSourceIds:(nonReferralTahawyRows.results ?? []).flatMap(row => [
         vault.id + ":tahawy:line:" + row.id,
-      ),
+        row.id,
+      ]),
       journalEntries:journalRows.results ?? [],
     });
     return {

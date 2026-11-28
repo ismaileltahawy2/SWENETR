@@ -167,7 +167,8 @@ function isReferralJournalCandidate(
   if (entry.source_table === "commission_pending_destination_lines"
     && nonReferralCurrencySourceIds.has(entry.source_id)) return false;
   if (entry.source_table === "commission_pending_vault"
-    && nonReferralTahawyJournalSourceIds.has(entry.source_id)) return false;
+    && (nonReferralTahawyJournalSourceIds.has(entry.source_id)
+      || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? ""))) return false;
   // Destination rows not positively identified as non-referral remain candidates,
   // including orphan rows whose referral classifier fields have been corrupted.
   const destinationTableCandidate = entry.source_table === "commission_pending_destination_lines";
