@@ -29,6 +29,7 @@ export type PendingReferralV4SourceLine = {
   currency_minor_unit_precision?: number;
   currency_definition_version_id?: string;
   depth_from_root: number | null;
+  idempotency_key: string;
 };
 
 export type PendingReferralV4JournalEntry = {
@@ -57,6 +58,7 @@ export type PendingReferralV4JournalEntry = {
   source_currency_minor_unit_precision: number | null;
   source_currency_definition_version_id: string | null;
   source_amount_minor: string | null;
+  idempotency_key: string;
 };
 
 export type PendingReferralV4PlanCommitEvidence = {
@@ -92,6 +94,8 @@ export type PendingReferralV4CanonicalAuditInput = {
   tahawyV4Lines: readonly PendingReferralV4AuditLine[];
   tahawySourceLines: readonly PendingReferralV4SourceLine[];
   journalEntries: readonly PendingReferralV4JournalEntry[];
+  nonReferralCurrencySourceIds: readonly string[];
+  nonReferralTahawyJournalSourceIds: readonly string[];
 };
 
 export type PendingReferralV4CanonicalAuditResult = {
@@ -146,6 +150,8 @@ function isReferralJournalCandidate(
   entry: PendingReferralV4JournalEntry,
   currencySourceIds: ReadonlySet<string>,
   tahawySourceIds: ReadonlySet<string>,
+  nonReferralCurrencySourceIds: ReadonlySet<string>,
+  nonReferralTahawyJournalSourceIds: ReadonlySet<string>,
 ): boolean {
   // Canonical source identity is an independent signal. A damaged journal row
   // must remain visible even if both its component and account code were changed.
@@ -156,7 +162,17 @@ function isReferralJournalCandidate(
     || tahawySourceIds.has(entry.source_id);
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
-  return mapsToKnownSource
+  if (entry.source_table === "commission_pending_destination_lines"
+    && nonReferralCurrencySourceIds.has(entry.source_id)) return false;
+  if (entry.source_table === "commission_pending_vault"
+    && nonReferralTahawyJournalSourceIds.has(entry.source_id)) return false;
+  // Destination rows not positively identified as non-referral remain candidates,
+  // including orphan rows whose referral classifier fields have been corrupted.
+  const destinationTableCandidate = entry.source_table === "commission_pending_destination_lines";
+  // Canonical TAHAWY entitlement rows carry line_id; hold and payer memos do not.
+  const tahawyLineCandidate = entry.source_table === "commission_pending_vault"
+    && entry.unit_domain === "tahawy_units" && entry.line_id !== null;
+  return mapsToKnownSource || destinationTableCandidate || tahawyLineCandidate
     || entry.component === "vertical" || entry.component === "horizontal"
     || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
     || entry.account_code === "horizontal_merchant"
@@ -175,10 +191,13 @@ function lineMatchesSource(
   const sourceReason = source.reason ?? source.disposition_reason;
   const sourceAmount = domain === "currency_minor" ? source.amount_minor : source.amount_tahawy;
   const v4Amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
+  const destinationMatches = v4.disposition === "held" && domain === "currency_minor"
+    ? source.destination === "vertical_merchant" || source.destination === "horizontal_merchant"
+    : source.destination === lineDestination(v4);
   return source.vault_id === v4.vault_id
     && source.order_id === v4.order_id
     && sourceComponent === v4.mechanism
-    && source.destination === lineDestination(v4)
+    && destinationMatches
     && source.recipient_id === v4.recipient_id
     && source.disposition === v4.disposition
     && sourceReason === v4.disposition_reason
@@ -280,6 +299,15 @@ function auditDomain(
       continue;
     }
     const journal = journalMatches[0];
+    const expectedJournalId = domain === "currency_minor"
+      ? "commission-entry:" + sourceLine.id
+      : "commission-tahawy-entry:" + sourceLine.id;
+    const expectedIdempotencyKey = domain === "currency_minor"
+      ? "commission-ledger:entitlement:" + sourceLine.id
+      : sourceLine.idempotency_key;
+    if (journal.id !== expectedJournalId || journal.idempotency_key !== expectedIdempotencyKey) {
+      reasons.push(label + ":journal_identity_or_idempotency_mismatch:" + v4.id);
+    }
     if (usedJournal.has(journal.id)) {
       reasons.push(label + ":journal_entry_reused:" + journal.id);
       continue;
@@ -385,8 +413,11 @@ export function auditPendingReferralV4CanonicalProjection(
   const tahawySourceIds = new Set(input.tahawySourceLines.map(line =>
     input.source.vaultId + ":tahawy:line:" + line.id,
   ));
+  const nonReferralCurrencySourceIds = new Set(input.nonReferralCurrencySourceIds);
+  const nonReferralTahawyJournalSourceIds = new Set(input.nonReferralTahawyJournalSourceIds);
   const referralJournalCandidates = input.journalEntries.filter(entry =>
-    isReferralJournalCandidate(entry, currencySourceIds, tahawySourceIds),
+    isReferralJournalCandidate(entry, currencySourceIds, tahawySourceIds,
+      nonReferralCurrencySourceIds, nonReferralTahawyJournalSourceIds),
   );
   const currencyJournal = referralJournalCandidates.filter(row => row.unit_domain === "currency_minor");
   const tahawyJournal = referralJournalCandidates.filter(row => row.unit_domain === "tahawy_units");

@@ -56,6 +56,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
       destination_policy_version: "commission-destination-v2", source_sha256: hash("a"),
       source_currency: null, source_currency_minor_unit_precision: null,
       source_currency_definition_version_id: null, source_amount_minor: null,
+      idempotency_key: "commission-ledger:entitlement:dest-cash-1",
     },
     {
       id: "journal-tahawy-1", source_table: "commission_pending_vault",
@@ -68,6 +69,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
       destination_policy_version: "commission-destination-v2", source_sha256: hash("a"),
       source_currency: "EGP", source_currency_minor_unit_precision: 2,
       source_currency_definition_version_id: "egp-v1", source_amount_minor: "8000",
+      idempotency_key: "canonical-tahawy-source-idempotency",
     },
   ];
   const plan = (count: number, vertical: string, horizontal: string): PendingReferralV4CanonicalAuditInput["currencyPlan"] => ({
@@ -80,7 +82,13 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
     source,
     currencyPlan: plan(1, "100", "0"),
     tahawyPlan: plan(1, "0", "9000000000"),
-    currencyV4Lines, currencyDestinationLines, tahawyV4Lines, tahawySourceLines, journalEntries,
+    currencyV4Lines,
+    currencyDestinationLines: currencyDestinationLines.map(row => ({ ...row, idempotency_key: "source-destination-idempotency" })),
+    nonReferralCurrencySourceIds: [],
+    tahawyV4Lines,
+    tahawySourceLines: tahawySourceLines.map(row => ({ ...row, idempotency_key: "canonical-tahawy-source-idempotency" })),
+    nonReferralTahawyJournalSourceIds: [],
+    journalEntries,
   };
 }
 
@@ -260,4 +268,21 @@ test("audit independently conserves vertical and horizontal pools without cross-
   wrongPool.currencyPlan = { ...wrongPool.currencyPlan, verticalPool: "99", horizontalPool: "1" };
   const result = auditPendingReferralV4CanonicalProjection(wrongPool);
   expect(result.reasons).toContain("currency_v4_independent_pool_conservation_mismatch");
+});
+
+test("audit rejects journal rows with a non-canonical memo identity or idempotency key", () => {
+  const invalid = fixture();
+  invalid.journalEntries = [{ ...invalid.journalEntries[0], id: "wrong-journal-id" }, invalid.journalEntries[1]];
+  expect(auditPendingReferralV4CanonicalProjection(invalid).reasons)
+    .toContain("currency_minor:journal_identity_or_idempotency_mismatch:v4-cash-1");
+});
+
+test("currency held lines follow the canonical destination row permitted by SQL", () => {
+  const held = fixture();
+  held.currencyV4Lines = [{ ...held.currencyV4Lines[0], subpath: null, recipient_id: null, disposition: "held", disposition_reason: "evidence_unverified" }];
+  held.currencyDestinationLines = [{ ...held.currencyDestinationLines[0], destination: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified" }];
+  held.journalEntries = [{ ...held.journalEntries[0], account_code: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified" }, held.journalEntries[1]];
+  const result = auditPendingReferralV4CanonicalProjection(held);
+  expect(result.reasons).not.toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
+  expect(result.reasons).not.toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
 });
