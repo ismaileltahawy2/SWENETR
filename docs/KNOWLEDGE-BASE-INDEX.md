@@ -123,3 +123,14 @@ Use [CHANGELOG.md](./CHANGELOG.md) for concise, dated architecture/product decis
 ## 9. External source identity
 
 The owner-designated original Higgsfield project is **SWENETR trad**; **SWENETR network** is the backup. The current GitHub repository still requires exact-revision source-parity comparison against SWENETR trad. Do not reverse the original/backup designation or include unpublished variants without a documented missing-approved-asset reason. This source identity is separate from Git branch names.
+
+
+## 10. Current engineering checkpoint — 2026-11-28
+
+- **Merged source baseline:** PR #213 merged at `2f249625f9f23fef60143716ea4b9be3fcd91db4`; CircleCI verify passed on that exact merge commit. It includes the default-closed launch gate, same-order activation, V4 currency-minor + exact TAHAWY pending referral persistence and the related append-only guards.
+- **Source branch head:** `fix/termux-issue-200-full-suite-20261127` currently points to `d3df93915559d00d66a6c3234142fbe4cba6d1cd`, a child of the PR #213 merge commit. CircleCI currently reports FAILURE on this exact child SHA; root cause is not confirmed from accessible logs.
+- **Documentation reconciliation:** PR #201 was closed unmerged. PR #216 transplants its 47 documentation-path changes onto the current source branch; exact head `e7c3e90d964173f60654d47d1232a45e056e9ad5` has CircleCI verify SUCCESS. This does not erase the failure on `d3df939...`.
+- **Termux:** Issue #215 remains open for exact SHA `d3df939...`, with no runner result/comment. Do not claim exit code 0. Historical Issues #200 and #203 remain failures on their original SHAs.
+- **Policy:** commission is 2.50% gross, buyer 1.25% + seller 1.25%; destinations 50/10/20/20; vertical customer + merchant registration ancestry and horizontal merchant-only transaction route are separate pools; gate remains OFF unless explicitly authorized.
+- **Still open:** populated/hosted D1 acceptance; funded canonical-journal promotion and Budget Surplus posting; exactly-once settlement/reversal; payout controls; full exact-head Termux acceptance; and resolution of the child-head CI failure.
+- No production migration, financial activation, collection, reserve release, settlement, payout, deployment or public release has occurred or is authorized.
