@@ -123,6 +123,14 @@ test("snapshotless partial cancellation rejects partial commission state and non
     expect(() => insertAdjustment(db,{id:"bad-delta",orderId:"nonzero-off",sequence:1,remaining:2,
       originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:1,remainingBuyer:1,remainingSeller:0,
       adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('bad-gross','p1','m1','c1','accepted',3,100,301,0,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"bad-gross-adjustment",orderId:"bad-gross",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
   } finally {
     db.close();
   }
