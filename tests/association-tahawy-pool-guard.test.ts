@@ -70,9 +70,9 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
     ) VALUES (
       'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
       'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', ?,1,
-      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-      'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
-      'commission-split-v2-50-20-20-10',250,250,0,10250,10000
+      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
+      'commission-split-v2-50-20-20-10',250,125,125,10125,9875
     )
   `).run(egpCurrency.minor_unit_precision, egpCurrency.id, orderCanonicalProductId);
 
@@ -118,9 +118,9 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
           buyer_payable_total_minor,seller_net_minor
         ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
           'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', 'canonical-product',1,
-          'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-          'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
-          'commission-split-v2-50-20-20-10',250,250,0,10250,10000)
+          'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+          'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
+          'commission-split-v2-50-20-20-10',250,125,125,10125,9875)
       `).run(saleOrderId, `Customer ${index}`, egpCurrency.minor_unit_precision, egpCurrency.id);
       db.query(`
         INSERT INTO commission_allocations (
@@ -153,9 +153,9 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
         buyer_payable_total_minor,seller_net_minor
       ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000, 10000,
         'EGP', ?, ?, 'accepted', 'canonical-product',1,
-        'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
-        'commission-split-v2-50-20-20-10',250,250,0,10250,10000)
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','buyer',
+        'commission-split-v2-50-20-20-10',250,125,125,10125,9875)
     `).run(orderId, productId, merchantId, `Customer ${index}`, egpCurrency.minor_unit_precision, egpCurrency.id);
     db.query(`
       INSERT INTO commission_allocations (
