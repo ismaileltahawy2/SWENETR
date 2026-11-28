@@ -7,6 +7,7 @@ const orderApi = readFileSync("src/lib/api/order.functions.ts", "utf8");
 const fulfillmentApi = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const tahawyGateMigration = readFileSync("migrations/0302_commission_snapshot_launch_gate_default_closed.sql", "utf8");
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
+const activationMigration = readFileSync("migrations/0305_existing_order_commission_snapshot_activation.sql", "utf8");
 
 test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
   expect(isCommissionLaunchEnabled(undefined)).toBe(false);
@@ -33,6 +34,9 @@ test("new order API uses protected server setting and rejects stale page state a
   expect(orderApi.indexOf("if (prior)")).toBeLessThan(orderApi.indexOf("data.commissionLaunchEnabled !== commissionLaunchEnabled"));
   expect(orderApi).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
   expect(fulfillmentApi).toContain("if (order.commission_snapshot_required !== 1)");
+  expect(fulfillmentApi).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(fulfillmentApi).toContain("commission_snapshot_activated");
+  expect(fulfillmentApi).toContain("UPDATE orders SET commission_basis_minor=?,commission_snapshot_required=1");
   expect(fulfillmentApi.indexOf("if (order.commission_snapshot_required !== 1)")).toBeLessThan(fulfillmentApi.indexOf("const mustHoldCommission = true"));
 });
 
@@ -42,7 +46,7 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(orderApi).toContain("buyerCommissionPrice?.commissionPolicyVersion ?? null");
   expect(orderApi).toContain("payerTahawyOrderSnapshot?.payerRuleVersion ?? null");
   expect(orderApi).toContain("hasNoCommissionOrderSnapshot");
-  expect(orderApi).toContain("لا يمكن تنفيذه؛ أنشئ طلبًا جديدًا بعد فتح البوابة صراحةً");
+  expect(orderApi).toContain("دون إنشاء طلب جديد أو حجز المخزون مرة أخرى.");
   expect(tahawyGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
   expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 0");
   expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 1");
@@ -51,6 +55,11 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(commissionGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
   expect(commissionGateMigration).toContain("NEW.commission_snapshot_required IS 1");
   expect(commissionGateMigration).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
+  expect(activationMigration).toContain("trg_orders_validate_commission_snapshot_activation");
+  expect(activationMigration).toContain("OLD.commission_snapshot_required=0");
+  expect(activationMigration).toContain("NEW.commission_snapshot_required=1");
+  expect(activationMigration).toContain("NEW.total_minor IS NOT OLD.total_minor");
+  expect(activationMigration).toContain("commission snapshot activation is a one-way transition");
 });
 
 test("exact TAHAWY API response does not expose rounded integer-minor projections", () => {
