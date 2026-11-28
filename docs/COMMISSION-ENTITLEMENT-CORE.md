@@ -1,3 +1,5 @@
+> **Current gate amendment — 2026-11-28:** All commission entitlement calculations and snapshots are conditional on the protected default-closed launch gate. While OFF, ordinary commercial order creation/acceptance continues, but commission preview, commission basis, commission snapshots, and TAHAWY payer snapshots are absent; `commission_snapshot_required=0`; fulfillment of those orders is blocked. While ON, new orders receive the exact current v5 shared-payer snapshot and TAHAWY split before fulfillment can create a pending-vault entitlement. Gate ON is not authorization to collect, pay out, settle, release reserves, or promote pending-vault entries. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
 # SWENETR Commission Policy — Owner Approved
 
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
