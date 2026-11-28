@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
 const stockoutMigration = readFileSync(
@@ -25,6 +25,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       }
     }
   }
+  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
