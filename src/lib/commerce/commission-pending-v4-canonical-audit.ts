@@ -142,10 +142,21 @@ function lineShapeIsValid(line: PendingReferralV4AuditLine): boolean {
   return false;
 }
 
-function isReferralJournalCandidate(entry: PendingReferralV4JournalEntry): boolean {
+function isReferralJournalCandidate(
+  entry: PendingReferralV4JournalEntry,
+  currencySourceIds: ReadonlySet<string>,
+  tahawySourceIds: ReadonlySet<string>,
+): boolean {
+  // Canonical source identity is an independent signal. A damaged journal row
+  // must remain visible even if both its component and account code were changed.
+  const mapsToCurrencySource = entry.source_table === "commission_pending_destination_lines"
+    && currencySourceIds.has(entry.source_id);
+  const mapsToTahawySource = entry.source_table === "commission_pending_vault"
+    && tahawySourceIds.has(entry.source_id);
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
-  return entry.component === "vertical" || entry.component === "horizontal"
+  return mapsToCurrencySource || mapsToTahawySource
+    || entry.component === "vertical" || entry.component === "horizontal"
     || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
     || entry.account_code === "horizontal_merchant"
     || (entry.account_code === "budget_surplus" && (
@@ -369,7 +380,13 @@ export function auditPendingReferralV4CanonicalProjection(
   // known source IDs here would hide orphan rows and wrong source-table mappings.
   // Only explicit referral entitlement rows (including referral Budget Surplus)
   // are candidates; commission hold and payer memo rows remain outside this audit.
-  const referralJournalCandidates = input.journalEntries.filter(isReferralJournalCandidate);
+  const currencySourceIds = new Set(input.currencyDestinationLines.map(line => line.id));
+  const tahawySourceIds = new Set(input.tahawySourceLines.map(line =>
+    input.source.vaultId + ":tahawy:line:" + line.id,
+  ));
+  const referralJournalCandidates = input.journalEntries.filter(entry =>
+    isReferralJournalCandidate(entry, currencySourceIds, tahawySourceIds),
+  );
   const currencyJournal = referralJournalCandidates.filter(row => row.unit_domain === "currency_minor");
   const tahawyJournal = referralJournalCandidates.filter(row => row.unit_domain === "tahawy_units");
   const currencyJournalCount = auditDomain(

@@ -158,6 +158,18 @@ test("audit includes malformed referral rows with a non-entitlement entry kind",
   expect(result.reasons).toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
 });
 
+test("audit retains journal rows mapped to canonical sources when both referral classifiers are corrupted", () => {
+  const invalid = fixture();
+  invalid.journalEntries = [
+    { ...invalid.journalEntries[0], account_code: "commission_pending", component: "commission" },
+    { ...invalid.journalEntries[1], account_code: "commission_pending", component: "commission" },
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
+  expect(result.reasons).toContain("tahawy_units:journal_provenance_or_disposition_mismatch:v4-tahawy-1");
+});
+
 test("audit rejects a vertical mechanism paired with a horizontal subpath", () => {
   const invalid = fixture();
   invalid.currencyV4Lines = [{ ...invalid.currencyV4Lines[0], subpath: "horizontal_merchant" }];
