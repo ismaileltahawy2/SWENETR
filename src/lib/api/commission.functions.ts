@@ -416,7 +416,8 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
     }
     const vault = vaultRows.results[0];
     const [destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
-      currencyDestinationRows,tahawyV4Rows,tahawySourceRows,journalRows] = await Promise.all([
+      currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
+      nonReferralTahawyRows,journalRows] = await Promise.all([
       db.prepare(`SELECT evidence_sha256 FROM commission_pending_destination_plan_commits
         WHERE vault_id=? AND order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{evidence_sha256:string}>(),
       db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
@@ -456,15 +457,18 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
         }>(),
       db.prepare(`SELECT id,vault_id,order_id,source_component,destination,recipient_id,
           disposition,reason,CAST(amount_minor AS TEXT) AS amount_minor,currency,
-          currency_minor_unit_precision,currency_definition_version_id,depth_from_root
+          currency_minor_unit_precision,currency_definition_version_id,depth_from_root,idempotency_key
         FROM commission_pending_destination_lines
         WHERE vault_id=? AND order_id=? AND source_component IN ('vertical','horizontal')
         ORDER BY id`).bind(vault.id,vault.order_id).all<{
           id:string;vault_id:string;order_id:string;source_component:"vertical"|"horizontal";
           destination:string;recipient_id:string|null;disposition:string;reason:string;
           amount_minor:string;currency:string;currency_minor_unit_precision:number;
-          currency_definition_version_id:string;depth_from_root:number|null;
+          currency_definition_version_id:string;depth_from_root:number|null;idempotency_key:string;
         }>(),
+      db.prepare(`SELECT id FROM commission_pending_destination_lines
+        WHERE vault_id=? AND order_id=? AND source_component NOT IN ('vertical','horizontal')`)
+        .bind(vault.id,vault.order_id).all<{id:string}>(),
       db.prepare(`SELECT id,vault_id,order_id,mechanism,subpath,recipient_id,disposition,
           disposition_reason,amount_tahawy,depth_from_root
         FROM commission_pending_referral_v4_tahawy_lines
@@ -477,21 +481,24 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           amount_tahawy:string;depth_from_root:number|null;
         }>(),
       db.prepare(`SELECT id,vault_id,order_id,component,destination,recipient_id,disposition,
-          reason,amount_tahawy,depth_from_root
+          reason,amount_tahawy,depth_from_root,idempotency_key
         FROM commission_pending_tahawy_lines
         WHERE vault_id=? AND order_id=? AND component IN ('vertical','horizontal')
         ORDER BY line_index`).bind(vault.id,vault.order_id).all<{
           id:string;vault_id:string;order_id:string;component:"vertical"|"horizontal";
           destination:string;recipient_id:string|null;disposition:string;reason:string;
-          amount_tahawy:string;depth_from_root:number|null;
+          amount_tahawy:string;depth_from_root:number|null;idempotency_key:string;
         }>(),
+      db.prepare(`SELECT id FROM commission_pending_tahawy_lines
+        WHERE vault_id=? AND order_id=? AND component NOT IN ('vertical','horizontal')`)
+        .bind(vault.id,vault.order_id).all<{id:string}>(),
       db.prepare(`SELECT id,source_table,source_id,order_id,line_id,entry_kind,account_code,
           component,recipient_id,disposition,reason,unit_domain,currency,
           currency_minor_unit_precision,currency_definition_version_id,
           CAST(amount_minor AS TEXT) AS amount_minor,amount_tahawy,direction,
           commission_policy_version,destination_policy_version,source_sha256,source_currency,
           source_currency_minor_unit_precision,source_currency_definition_version_id,
-          CAST(source_amount_minor AS TEXT) AS source_amount_minor
+          CAST(source_amount_minor AS TEXT) AS source_amount_minor,idempotency_key
         FROM commission_ledger_entries WHERE order_id=? ORDER BY id`).bind(vault.order_id).all<{
           id:string;source_table:string;source_id:string;order_id:string|null;line_id:string|null;
           entry_kind:string;account_code:string;component:string;recipient_id:string|null;
@@ -501,6 +508,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           commission_policy_version:string|null;destination_policy_version:string|null;source_sha256:string|null;
           source_currency:string|null;source_currency_minor_unit_precision:number|null;
           source_currency_definition_version_id:string|null;source_amount_minor:string|null;
+          idempotency_key:string;
         }>(),
     ]);
     const destinationCommits = destinationCommitRows.results ?? [];
@@ -547,8 +555,12 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       },
       currencyV4Lines:currencyV4Rows.results ?? [],
       currencyDestinationLines:currencyDestinationRows.results ?? [],
+      nonReferralCurrencySourceIds:(nonReferralCurrencyRows.results ?? []).map(row => row.id),
       tahawyV4Lines:tahawyV4Rows.results ?? [],
       tahawySourceLines:tahawySourceRows.results ?? [],
+      nonReferralTahawyJournalSourceIds:(nonReferralTahawyRows.results ?? []).map(row =>
+        vault.id + ":tahawy:line:" + row.id,
+      ),
       journalEntries:journalRows.results ?? [],
     });
     return {
