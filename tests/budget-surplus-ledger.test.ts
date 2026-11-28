@@ -17,8 +17,20 @@ function migratedDatabase() {
     .run("surplus-merchant", "Surplus Merchant", "surplus-merchant@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
     .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+  const surplusCurrency = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='surplus-product'").get() as { currency_minor_unit_precision: number; currency_definition_version_id: string };
+  db.query(`INSERT INTO orders (
+    id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+    unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,
+    currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,
+    commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+    commission_payer_rule_version,commission_payer,commission_split_rule_version,
+    commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,'accepted',1,
+    'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,
+    'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',2500,2500,0,102500,100000)`)
+    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000",
+      "Test fixture address", 1, 100_000, 100_000, 100_000,
+      surplusCurrency.currency_minor_unit_precision, surplusCurrency.currency_definition_version_id);
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, "commission-split-v2-50-20-20-10", 500, 500, "referral-channel-v2-full-share-to-sole-verified-path");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
