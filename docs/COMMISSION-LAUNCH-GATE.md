@@ -1,8 +1,10 @@
-# Commission launch gate — proposed default-closed policy (owner approval pending)
+# Commission launch gate — default closed with in-place order activation
 
-> **Approval status:** This is the proposal implemented by PR #210, not an owner-approved policy. It reverses the previously approved contract in which the gate controls commission-ledger posting/promotion only, while order creation, acceptance, and fulfillment continue with immutable commission snapshots and pending-vault treatment. Do not merge or deploy this reversal until the owner explicitly approves it.
+> **Owner-approved amendment — 2026-11-28:** The default-closed proposal is approved with one required lifecycle correction: orders created while the gate is OFF remain the original orders and are activated in place after the protected gate opens. The system must never ask the customer to create a replacement order.
 
-**Controlling owner amendment — 2026-11-28.** This amendment supersedes the 2026-11-24 gate-independent snapshot/fulfillment behavior recorded in earlier sections and design drafts. The 2026-11-24 text is historical only wherever it conflicts with this document.
+The gate controls commission preview, creation of commission snapshots, and fulfillment eligibility. OFF permits ordinary order creation and merchant acceptance using immutable commercial price/currency snapshots, but leaves commission-specific fields NULL and blocks fulfillment. Once ON, the next authorized fulfillment attempt activates the same accepted order by attaching the complete v5 and exact TAHAWY snapshots from its stored gross, quantity, currency precision, and currency-definition version; it then continues the original fulfillment flow. Activation is compare-and-set, append-audited, and idempotent. It must not change order ID, idempotency key, merchant gross, quantity, currency, currency precision, currency-definition version, stock reservation, customer, or referral attribution.
+
+The gate opening does not itself authorize collection, payout, settlement, reserve release, pending-vault promotion, deployment, or public release. Pending-vault and financial operations remain subject to their separate approval and evidence requirements.
 
 ## Purpose and scope
 
@@ -48,19 +50,21 @@ Opening the gate does **not** authorize buyer collection, beneficiary payout, se
 
 ## Fulfillment and replay invariants
 
-- Snapshotless OFF orders cannot transition to fulfilled; the API rejects them before building a ledger batch and the database fulfillment trigger independently rejects them.
-- A later gate opening does not create snapshots for existing OFF orders.
-- A new order created while ON must carry both the complete v5 snapshot and exact TAHAWY payer snapshot.
-- Idempotent replay returns the original persisted commercial/commission state. It never recalculates a fee or upgrades a snapshotless order.
-- Fulfilled-order replay is read-only and validates the persisted vault/ledger evidence; it never rebuilds or duplicates the entitlement.
-- No order snapshot, currency definition, payer snapshot, or fulfillment evidence is rewritten in place.
+- Snapshotless OFF orders cannot transition to fulfilled while the gate remains OFF.
+- When ON, the authorized fulfillment path may activate an accepted snapshotless order in place, using only its immutable stored commercial snapshot. It appends `commission_snapshot_activated` in the same atomic batch as the one-way snapshot transition.
+- Activation requires a fully snapshotless prior commission state, exact v5 and TAHAWY snapshot validation, a compare-and-set predicate, and preservation of all commercial order fields. Partial or conflicting states fail closed for review.
+- A new order created while ON must carry both the complete v5 snapshot and exact TAHAWY payer snapshot at placement.
+- Idempotent replay never creates a replacement order, changes the original idempotency key, or recalculates an already activated snapshot.
+- Fulfilled-order replay is read-only and validates persisted vault/ledger evidence; it never rebuilds or duplicates the entitlement.
+- Existing activated snapshots and currency definitions are immutable except for separately governed append-only quantity-adjustment revisions.
 
 ## Forward-only database corrections
 
 - Migration 0302 replaces the historical exact-TAHAWY payer insert guard from migration 0296. OFF idempotent orders must have a NULL commission basis and no TAHAWY payer snapshot; ON orders must carry the exact complete TAHAWY snapshot.
 - Migration 0303 replaces the historical v5 idempotent-order insert guard from migration 0279. OFF idempotent orders must be fully snapshotless for commission purposes; ON orders must carry the complete exact v5 shared-payer snapshot.
-- Migrations 0296 and 0279 remain unchanged. Existing fulfillment guards remain in force and continue blocking snapshotless orders.
-- The source API and storefront use the protected server setting. The order-fulfillment API explicitly blocks `commission_snapshot_required !== 1` before constructing the pending-vault batch.
+- Migrations 0296 and 0279 remain unchanged. Migrations 0302 and 0303 continue validating snapshotless OFF inserts and complete ON inserts.
+- Migration 0305 validates the one-way 0-to-1 activation transition, preserving the original commercial order fields and requiring a complete exact v5/TAHAWY snapshot.
+- The source API and storefront use the protected server setting. The fulfillment handler rejects activation while OFF and performs in-place activation before constructing the pending-vault fulfillment batch when ON.
 
 ## Superseded 2026-11-24 behavior
 
