@@ -2477,16 +2477,18 @@ describe("agent task reconciliation evidence migration 0208", () => {
     db.query(`INSERT INTO agent_verifier_registry
       (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
        verification_mode,status,created_at_epoch_seconds,updated_at_epoch_seconds)
-      VALUES ('verifier:test','1.0.0','provider:test',?,'provider-readback',
+      VALUES ('verifier:test','1.0.0','provider:test',?,'independent-verifier-domain',
        'authoritative_read_only','draft',?,?)`).run("9".repeat(64),now,now);
     db.query("UPDATE agent_verifier_registry SET status='active',updated_at_epoch_seconds=? WHERE verifier_id='verifier:test' AND verifier_version='1.0.0'").run(now);
     db.query(`INSERT INTO agent_verifier_capability_grants
       (verifier_grant_id,verifier_id,verifier_version,source_system,tenant_id,resource_type,
        resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
        issued_by_user_id,created_at_epoch_seconds,idempotency_key)
-      VALUES ('verifier-grant:reconciliation','verifier:test','1.0.0','provider:test','tenant:test',
-       'record','record:1','read','record.annotation.prepare','active',?,?, 'user:owner',?,
-       'verifier-grant:reconciliation:idem')`).run(now-1,now+120,now-1);
+      SELECT 'verifier-grant:reconciliation','verifier:test','1.0.0','provider:test',task.tenant_id,
+       effect.resource_type,effect.resource_id,effect.operation,effect.effect_type,'active',?,?, 'user:owner',?,
+       'verifier-grant:reconciliation:idem'
+      FROM agent_effect_intents effect JOIN agent_tasks task ON task.task_id=effect.task_id
+      WHERE effect.effect_id=?`).run(now-1,now+120,now-1,pending.effectId);
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
