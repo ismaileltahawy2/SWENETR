@@ -165,7 +165,8 @@ function isReferralJournalCandidate(
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
   if (entry.source_table === "commission_pending_destination_lines"
-    && nonReferralCurrencySourceIds.has(entry.source_id)) return false;
+    && (nonReferralCurrencySourceIds.has(entry.source_id)
+      || nonReferralCurrencySourceIds.has(entry.line_id ?? ""))) return false;
   if (entry.source_table === "commission_pending_vault"
     && (nonReferralTahawyJournalSourceIds.has(entry.source_id)
       || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? ""))) return false;
