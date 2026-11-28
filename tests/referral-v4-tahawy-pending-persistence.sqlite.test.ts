@@ -56,8 +56,8 @@ function seed(db:Database,suffix:string,verticalAmount="100"){
   db.query(`INSERT INTO commission_pending_vault(
     id,order_id,currency,currency_minor_unit_precision,currency_definition_version_id,
     referral_tree_share_tahawy,transaction_referral_share_tahawy,destination_policy_version,payload_json
-  ) VALUES (?,?, 'EGP',2,'egp-v1','100','0',
-    'commission-destination-v2-project50-association10-horizontal20-vertical20',?)`).run(vaultId,orderId,payload);
+  ) VALUES (?,?, 'EGP',2,'egp-v1',?,'0',
+    'commission-destination-v2-project50-association10-horizontal20-vertical20',?)`).run(vaultId,orderId,verticalAmount,payload);
   db.query("INSERT INTO commission_pending_destination_plan_commits(id,vault_id,order_id,evidence_sha256) VALUES (?,?,?,?)")
     .run(destinationCommitId,vaultId,orderId,sourceSha);
   db.query("INSERT INTO commission_pending_tahawy_plan_commits(vault_id,order_id,tree_weighting_rule_version) VALUES (?,?,?)")
