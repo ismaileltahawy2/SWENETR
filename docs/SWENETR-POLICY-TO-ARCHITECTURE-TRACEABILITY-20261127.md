@@ -17,6 +17,11 @@
 8. UI and agents are projections/orchestrators of authoritative domain results. They cannot calculate competing amounts, infer eligibility, move balances or convert held evidence into absence.
 9. Historical V1/V2/V3 behavior is selected only by explicit historical record/version routing. New writes must fail closed if the current policy version cannot be resolved or validated.
 
+## 2A. Protected launch-gate invariant
+
+
+10. Protected commission launch gate: the commission preview and commission/payer snapshot path are conditional on the exact protected server setting. Missing/invalid/unavailable means OFF. While OFF, keep ordinary order creation and commercial/currency snapshots working, hide the preview, set `commission_snapshot_required=0`, and persist no commission policy/rate/payer/split/amount or TAHAWY snapshot fields. When explicitly ON, use the canonical 2.50% / 1.25% / 1.25% exact TAHAWY policy. Reject stale-page new submissions when client-observed state differs from protected server state, but reconcile committed idempotent retries first. Snapshotless pre-launch orders remain blocked from fulfillment by the existing guard.
+
 ## 2. Policy-to-domain ownership matrix
 
 | Canonical policy capability | Owning bounded context | Required command/query boundary | Required invariant |
@@ -39,9 +44,9 @@
 A new ordinary-sale order must follow this dependency sequence:
 
 1. Catalog/Inventory validates the canonical product, current merchant gross price and stock state.
-2. Order Management resolves the authenticated buyer/merchant principals and creates a versioned immutable order snapshot. Currency must reference an approved active registry definition; display metadata alone is insufficient.
-3. Commission Policy calculates 2.50% of gross and the equal 1.25% buyer / 1.25% seller payer responsibilities using exact TAHAWY arithmetic.
-4. Commission Allocation constructs the independent destination envelope: project 50%, Association 10%, horizontal 20%, vertical 20%. This is a destination split of the commission, not a second fee.
+2. Order Management resolves the authenticated buyer/merchant principals and creates a versioned immutable commercial/currency order snapshot. Currency must reference an approved active registry definition; display metadata alone is insufficient.
+3. The protected commission launch gate is evaluated server-side. If OFF/missing/invalid, skip commission preview and commission/payer/rate/split/amount snapshots while preserving ordinary order placement; the order remains blocked from fulfillment by the existing guard. If ON, calculate 2.50% of gross and equal 1.25% buyer / 1.25% seller responsibilities using exact TAHAWY arithmetic.
+4. Only when the gate is ON, Commission Allocation constructs the independent destination envelope: project 50%, Association 10%, horizontal 20%, vertical 20%. This is a destination split of the commission, not a second fee.
 5. Association, horizontal-route and vertical-ancestry contexts provide versioned, order-bound evidence. Each mechanism resolves only its own eligibility and absence.
 6. A verified-absent component is routed to Budget Surplus only under that component's rule. Unverified evidence remains held. Horizontal never transfers to vertical; vertical may resolve only between its two transaction-side paths.
 7. Pending destination and referral evidence are persisted atomically with the order/fulfillment gate as unfunded entitlements. A pending entitlement is not collected cash, a funded balance or a payout.
@@ -147,3 +152,7 @@ The source references in Section 7 and the dependency queue in Section 8 above i
 - **Termux Issue #200:** preserve the original result (exit 1; 1,667 passed / 360 failed) on original source SHA `d2c9534158b256efd161d23aa84d41c05bc02a0c`. PR #202 CircleCI success must not overwrite or be described as a successful rerun of that device suite. Termux Issue #203 remains a separate exact-SHA device acceptance gate until its actual runner result is inspected.
 
 The source changes remain on separate PRs. This documentation refresh does not merge them, apply migrations to shared/production D1, activate commission collection or settlement, release reserves, pay beneficiaries, deploy, or publish the platform.
+
+## 10. Launch-gate source acceptance blocker — 2026-11-28
+
+Issue #79 is an active policy constraint, not a UI-only preference. Source inspection of PR #202 exact head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` shows unconditional `commissionSnapshotRequired = 1` and migration 0296 requires exact TAHAWY payer snapshots on every new idempotent insert. That is incompatible with the default-closed pre-launch contract. PR #204 has the corresponding UI/API/database issue tracked in #207. Require one coherent correction covering the server protected binding, stale-page comparison, idempotent replay ordering, forward-only insert-guard migration, preview suppression, and focused tests. Keep the launch gate OFF and preserve the fulfillment guard. CircleCI success and source presence are not acceptance for this invariant.
