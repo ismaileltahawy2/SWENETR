@@ -421,7 +421,8 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       db.prepare(`SELECT evidence_sha256 FROM commission_pending_destination_plan_commits
         WHERE vault_id=? AND order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{evidence_sha256:string}>(),
       db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
-          p.line_count,p.vertical_pool_minor,p.horizontal_pool_minor,
+          p.line_count,CAST(p.vertical_pool_minor AS TEXT) AS vertical_pool_minor,
+          CAST(p.horizontal_pool_minor AS TEXT) AS horizontal_pool_minor,
           c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
           c.line_count AS committed_line_count
         FROM commission_pending_referral_v4_plans p
@@ -429,7 +430,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           AND c.vault_id=p.vault_id AND c.order_id=p.order_id
         WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{
           plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
-          line_count:number;vertical_pool_minor:number;horizontal_pool_minor:number;
+          line_count:number;vertical_pool_minor:string;horizontal_pool_minor:string;
           committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
         }>(),
       db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,

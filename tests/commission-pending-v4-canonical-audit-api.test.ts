@@ -16,6 +16,8 @@ test("V4 canonical reconciliation is owner-only and reads both immutable unit do
   expect(endpoint).toContain("nonReferralCurrencySourceIds");
   expect(endpoint).toContain("nonReferralTahawyJournalSourceIds");
   expect(endpoint).toContain("idempotency_key");
+  expect(endpoint).toContain("CAST(p.vertical_pool_minor AS TEXT)");
+  expect(endpoint).toContain("CAST(p.horizontal_pool_minor AS TEXT)");
   expect(endpoint).toContain("FROM commission_ledger_entries");
   expect(endpoint).toContain("auditPendingReferralV4CanonicalProjection");
 });
