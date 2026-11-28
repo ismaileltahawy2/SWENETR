@@ -1,3 +1,5 @@
+> **Current owner amendment — 2026-11-28:** The canonical engine must implement the default-closed commission launch gate. OFF permits ordinary commercial order creation/acceptance and immutable commercial/currency snapshots only; it hides commission preview, leaves `commission_basis_minor` and all commission/v5/TAHAWY snapshots NULL with `commission_snapshot_required=0`, and blocks fulfillment of snapshotless orders. ON requires the complete immutable v5 shared-payer and exact TAHAWY payer snapshots before fulfillment can proceed to the pending vault. Opening the gate does not authorize collection, settlement, payout, vault promotion, deployment, or public release. This supersedes any gate-independent snapshot/fulfillment statement in this design. Controlling contract: [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
 # SWENETR Unified Commission Engine — Canonical Design
 **Date:** 2026-11-26  
 **Status:** Owner-directed implementation baseline; implementation and runtime acceptance are not yet complete.
