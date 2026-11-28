@@ -10,6 +10,10 @@ const migrationNames = readdirSync(migrationDirectory)
   .sort();
 let db: Database;
 
+const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
+const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
+const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+
 function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
@@ -66,15 +70,16 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
       commission_payer_rule_version,commission_payer,commission_split_rule_version,
       commission_total_minor,buyer_commission_minor,seller_commission_minor,
-      buyer_payable_total_minor,seller_net_minor
+      buyer_payable_total_minor,seller_net_minor,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
     ) VALUES (
       'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
       'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', ?,1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',250,125,125,10125,9875
+      'commission-split-v2-50-20-20-10',250,125,125,10125,9875,?,?,?
     )
-  `).run(egpCurrency.minor_unit_precision, egpCurrency.id, orderCanonicalProductId);
+  `).run(egpCurrency.minor_unit_precision, egpCurrency.id, orderCanonicalProductId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -83,13 +88,14 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       referral_tree_share_minor, transaction_referral_share_minor,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
-      tahawy_rule_version, rule_version, referral_channel_rule_version
+      tahawy_rule_version, rule_version, referral_channel_rule_version,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
     ) VALUES (
       'association-allocation', 'association-order', 'association-allocation-key',
       'EGP', 10000, 250, 'commission-rate-v2-250bp', 125, 100, 25, 50, 50,
       ?, ?, ?, ?, ?,
       'tahawy-v1', 'commission-split-v2-50-20-20-10',
-      'referral-channel-v2-full-share-to-sole-verified-path'
+      'referral-channel-v2-full-share-to-sole-verified-path',?,?,?
     )
   `).run(
     commissionTahawy,
@@ -97,6 +103,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
     referralTreeShareTahawy,
     transactionReferralShareTahawy,
     associationShareTahawy,
+    TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY,
   );
 
   if (fulfillOrder) db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
@@ -115,23 +122,24 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
           commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
           commission_payer_rule_version,commission_payer,commission_split_rule_version,
           commission_total_minor,buyer_commission_minor,seller_commission_minor,
-          buyer_payable_total_minor,seller_net_minor
+          buyer_payable_total_minor,seller_net_minor,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
         ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
           'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', 'canonical-product',1,
           'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
           'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-          'commission-split-v2-50-20-20-10',250,125,125,10125,9875)
-      `).run(saleOrderId, `Customer ${index}`, egpCurrency.minor_unit_precision, egpCurrency.id);
+          'commission-split-v2-50-20-20-10',250,125,125,10125,9875,?,?,?)
+      `).run(saleOrderId, `Customer ${index}`, egpCurrency.minor_unit_precision, egpCurrency.id, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
       db.query(`
         INSERT INTO commission_allocations (
           id, order_id, idempotency_key, currency, gross_minor, commission_minor,
           commission_rate_rule_version,project_share_minor,referral_share_minor,
           association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-          rule_version,referral_channel_rule_version
+          rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
         ) VALUES (?, ?, ?, 'EGP', 10000, 250,'commission-rate-v2-250bp',
           125,100,25,50,50,'commission-split-v2-50-20-20-10',
-          'referral-channel-v2-full-share-to-sole-verified-path')
-      `).run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`);
+          'referral-channel-v2-full-share-to-sole-verified-path',?,?,?)
+      `).run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
       db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
     }
   }
@@ -150,23 +158,24 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
         commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
         commission_payer_rule_version,commission_payer,commission_split_rule_version,
         commission_total_minor,buyer_commission_minor,seller_commission_minor,
-        buyer_payable_total_minor,seller_net_minor
+        buyer_payable_total_minor,seller_net_minor,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
       ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000, 10000,
         'EGP', ?, ?, 'accepted', 'canonical-product',1,
         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-        'commission-split-v2-50-20-20-10',250,125,125,10125,9875)
-    `).run(orderId, productId, merchantId, `Customer ${index}`, egpCurrency.minor_unit_precision, egpCurrency.id);
+        'commission-split-v2-50-20-20-10',250,125,125,10125,9875,?,?,?)
+    `).run(orderId, productId, merchantId, `Customer ${index}`, egpCurrency.minor_unit_precision, egpCurrency.id, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
         commission_rate_rule_version,project_share_minor,referral_share_minor,
         association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-        rule_version,referral_channel_rule_version
+        rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
       ) VALUES (?, ?, ?, 'EGP', 10000, 250,'commission-rate-v2-250bp',
         125,100,25,50,50,'commission-split-v2-50-20-20-10',
-        'referral-channel-v2-full-share-to-sole-verified-path')
-    `).run(`allocation-${orderId}`, orderId, `commission:${orderId}`);
+        'referral-channel-v2-full-share-to-sole-verified-path',?,?,?)
+    `).run(`allocation-${orderId}`, orderId, `commission:${orderId}`, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(orderId);
   }
 }
