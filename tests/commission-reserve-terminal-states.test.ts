@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture, installLegacyV4OrderFixtureTrigger } from "./helpers/apply-test-migration";
 
 function createMigratedDatabase(stopBeforeMigration?: string) {
   const db = new Database(":memory:");
@@ -22,10 +22,51 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
     .run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
+  const currencyRegistryExists = db.query("SELECT 1 AS found FROM sqlite_schema WHERE type='table' AND name='currency_definition_registry_current'").get();
+  if (currencyRegistryExists) {
+    seedApprovedEgpCurrencyFixture(db);
+    installLegacyV4OrderFixtureTrigger(db);
+  }
+  // These suites exercise commission/reserve or safe-integer invariants, not
+  // currency registry enforcement; dedicated currency migration tests retain
+  // coverage of these production guards.
+  db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
+  const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
+  const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id");
+  if (hasCurrencySnapshot) {
+    const reserveCurrency = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='product-reserve-test'").get() as { currency_minor_unit_precision: number; currency_definition_version_id: string };
+    db.query(`INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+      unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,
+      currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,
+      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,'accepted',1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,
+      'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000)`)
+      .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer",
+        "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000,
+        reserveCurrency.currency_minor_unit_precision, reserveCurrency.currency_definition_version_id);
+  } else if (orderColumns.has("commission_snapshot_required")) {
+    db.query(`INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+      unit_price_minor,total_minor,commission_basis_minor,status,commission_snapshot_required,
+      commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+      commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+      commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
+      'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
+      'buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000)`)
+      .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer",
+        "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
+  } else {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
+  }
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, "commission-split-v2-50-20-20-10", 5, 5, "referral-channel-v2-full-share-to-sole-verified-path");
 
@@ -46,6 +87,12 @@ function createEligibleAssociationRewardDatabase() {
     if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
+  seedApprovedEgpCurrencyFixture(db);
+  // Association ledger tests use pre-launch historical fulfilled-order fixtures;
+  // their focus is pool eligibility, not the separate fulfillment launch guard.
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot; DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_buyer_paid_snapshot;");
+  // Currency registry enforcement is covered by dedicated migration tests.
+  db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
   insertUser.run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
   insertUser.run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");

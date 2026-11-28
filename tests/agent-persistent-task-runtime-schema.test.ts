@@ -2378,7 +2378,9 @@ describe("agent task reconciliation evidence migration 0208", () => {
     insertSnapshot(now,{classification:"outcome_unknown"});
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
       .toEqual({status:"blocked"});
-    expect(()=>insertSnapshot(now,{version:2,classification:"partial_effects"})).toThrow();
+    insertSnapshot(now,{version:2,classification:"partial_effects"});
+    expect(db.query("SELECT status,current_evidence_version FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked",current_evidence_version:2});
   });
 
   test("invalidates ready review when an existing effect intent changes", async () => {
@@ -2491,27 +2493,29 @@ describe("agent task reconciliation evidence migration 0208", () => {
     db.query(`INSERT INTO agent_verifier_registry
       (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
        verification_mode,status,created_at_epoch_seconds,updated_at_epoch_seconds)
-      VALUES ('verifier:test','1.0.0','provider:test',?,'provider-readback',
+      VALUES ('verifier:test','1.0.0','provider:test',?,'independent-verifier-domain',
        'authoritative_read_only','draft',?,?)`).run("9".repeat(64),now,now);
     db.query("UPDATE agent_verifier_registry SET status='active',updated_at_epoch_seconds=? WHERE verifier_id='verifier:test' AND verifier_version='1.0.0'").run(now);
     db.query(`INSERT INTO agent_verifier_capability_grants
       (verifier_grant_id,verifier_id,verifier_version,source_system,tenant_id,resource_type,
        resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
        issued_by_user_id,created_at_epoch_seconds,idempotency_key)
-      VALUES ('verifier-grant:reconciliation','verifier:test','1.0.0','provider:test','tenant:test',
-       'record','record:1','read','record.annotation.prepare','active',?,?, 'user:owner',?,
-       'verifier-grant:reconciliation:idem')`).run(now-1,now+120,now-1);
+      SELECT 'verifier-grant:reconciliation','verifier:test','1.0.0','provider:test',task.tenant_id,
+       effect.resource_type,effect.resource_id,effect.operation,effect.effect_type,'active',?,?, 'user:owner',?,
+       'verifier-grant:reconciliation:idem'
+      FROM agent_effect_intents effect JOIN agent_tasks task ON task.task_id=effect.task_id
+      WHERE effect.effect_id=?`).run(now-1,now+120,now-1,pending.effectId);
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
        created_at_epoch_seconds,idempotency_key,verifier_grant_id)
       SELECT 'verification:reconciliation',attempt.attempt_id,effect.effect_id,effect.effect_sha256,
        effect.payload_sha256,'inconclusive','verifier:test','1.0.0','provider:test',NULL,
-       attempt.started_at_epoch_seconds,?, ?, 'verification:reconciliation:idem','verifier-grant:reconciliation'
+       ?, ?, ?, 'verification:reconciliation:idem','verifier-grant:reconciliation'
       FROM agent_effect_execution_attempts attempt
       JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
       WHERE attempt.attempt_id=?`)
-      .run("c".repeat(64),now,execution.attemptId);
+      .run(now,"c".repeat(64),now,execution.attemptId);
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:verifier-review'").get())
       .toEqual({status:"blocked"});
     expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())

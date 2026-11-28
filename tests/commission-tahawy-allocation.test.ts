@@ -98,6 +98,7 @@ test("association and horizontal equal shares preserve indivisible TAHAWY remain
   ]);
 });
 
+
 test("excludes buyer and seller from Association TAHAWY rewards while retaining other eligible merchants", () => {
   const plan = planCommissionTahawyEntitlements({
     grossMinor: 20,

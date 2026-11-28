@@ -69,6 +69,7 @@ test("V3 verified presence retains unique beneficiaries in each approved path", 
   input.horizontalMerchant = {
     ...input.horizontalMerchant,
     state: "verified_present",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
     evidenceIds: ["journey-1", "hop-1"],
     beneficiaryIds: ["prior-merchant"],
   };
@@ -85,7 +86,7 @@ test("accepted-order preflight sources cannot be relabeled as fulfilled settleme
     source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
   };
 
-  expect(() => validateReferralV3OrderEvidence(input)).toThrow(/approved fulfilled-order source/);
+  expect(() => validateReferralV3OrderEvidence(input)).toThrow(/approved order-bound source/);
 });
 
 test("unverified evidence remains unverified and cannot claim a digest or authoritative completeness", () => {

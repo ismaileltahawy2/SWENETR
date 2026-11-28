@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { bindings } from "../bindings.server";
+import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -13,6 +15,108 @@ import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionPayerTahawyOrde
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 const uuid = () => crypto.randomUUID();
+
+
+type OrderPayerResponseSource = {
+  total_minor: number;
+  currency_minor_unit_precision: number;
+  buyer_commission_minor: number | null;
+  seller_commission_minor: number | null;
+  buyer_payable_total_minor: number | null;
+  commission_payer_tahawy_rule_version: string | null;
+  commission_total_tahawy: string | null;
+  buyer_commission_tahawy: string | null;
+  seller_commission_tahawy: string | null;
+};
+
+function orderPayerResponseFields(row: OrderPayerResponseSource) {
+  if (row.commission_payer_tahawy_rule_version === COMMISSION_PAYER_TAHAWY_RULE_VERSION
+    && row.commission_total_tahawy !== null
+    && row.buyer_commission_tahawy !== null
+    && row.seller_commission_tahawy !== null) {
+    const grossTahawy = BigInt(row.total_minor) * 100_000_000n;
+    const buyerShare = BigInt(row.buyer_commission_tahawy);
+    const sellerShare = BigInt(row.seller_commission_tahawy);
+    if (buyerShare !== sellerShare || buyerShare + sellerShare !== BigInt(row.commission_total_tahawy)
+      || sellerShare > grossTahawy) throw new Error("exact TAHAWY payer response failed conservation");
+    return {
+      currencyMinorUnitPrecision: row.currency_minor_unit_precision,
+      buyerCommissionMinor: null,
+      sellerCommissionMinor: null,
+      buyerPayableTotalMinor: null,
+      commissionPayerTahawyRuleVersion: row.commission_payer_tahawy_rule_version,
+      commissionTotalTahawy: row.commission_total_tahawy,
+      buyerCommissionTahawy: row.buyer_commission_tahawy,
+      sellerCommissionTahawy: row.seller_commission_tahawy,
+      buyerPayableTotalTahawy: (grossTahawy + buyerShare).toString(),
+      sellerNetTahawy: (grossTahawy - sellerShare).toString(),
+    };
+  }
+  return {
+    currencyMinorUnitPrecision: row.currency_minor_unit_precision,
+    buyerCommissionMinor: row.buyer_commission_minor,
+    sellerCommissionMinor: row.seller_commission_minor,
+    buyerPayableTotalMinor: row.buyer_payable_total_minor,
+    commissionPayerTahawyRuleVersion: null,
+    commissionTotalTahawy: null,
+    buyerCommissionTahawy: null,
+    sellerCommissionTahawy: null,
+    buyerPayableTotalTahawy: null,
+    sellerNetTahawy: null,
+  };
+}
+
+function hasNoCommissionOrderSnapshot(row: {
+  commission_snapshot_required: number;
+  commission_basis_minor: number | null;
+  referral_tree_rule_version: string | null;
+  referral_distribution_policy_version: string | null;
+  commission_destination_policy_version: string | null;
+  commission_policy_version: string | null;
+  commission_transaction_kind: string | null;
+  commission_rate_rule_version: string | null;
+  commission_rate_basis_points: number | null;
+  commission_payer_rule_version: string | null;
+  commission_payer: string | null;
+  commission_split_rule_version: string | null;
+  commission_total_minor: number | null;
+  buyer_commission_minor: number | null;
+  seller_commission_minor: number | null;
+  buyer_payable_total_minor: number | null;
+  seller_net_minor: number | null;
+  commission_payer_tahawy_rule_version: string | null;
+  commission_total_tahawy: string | null;
+  buyer_commission_tahawy: string | null;
+  seller_commission_tahawy: string | null;
+  budget_surplus_remainder_tahawy: string | null;
+  commission_payer_tahawy_snapshot_json: string | null;
+  commission_payer_tahawy_snapshot_sha256: string | null;
+}): boolean {
+  return row.commission_snapshot_required === 0
+    && row.commission_basis_minor === null
+    && row.referral_tree_rule_version === null
+    && row.referral_distribution_policy_version === null
+    && row.commission_destination_policy_version === null
+    && row.commission_policy_version === null
+    && row.commission_transaction_kind === null
+    && row.commission_rate_rule_version === null
+    && row.commission_rate_basis_points === null
+    && row.commission_payer_rule_version === null
+    && row.commission_payer === null
+    && row.commission_split_rule_version === null
+    && row.commission_total_minor === null
+    && row.buyer_commission_minor === null
+    && row.seller_commission_minor === null
+    && row.buyer_payable_total_minor === null
+    && row.seller_net_minor === null
+    && row.commission_payer_tahawy_rule_version === null
+    && row.commission_total_tahawy === null
+    && row.buyer_commission_tahawy === null
+    && row.seller_commission_tahawy === null
+    && row.budget_surplus_remainder_tahawy === null
+    && row.commission_payer_tahawy_snapshot_json === null
+    && row.commission_payer_tahawy_snapshot_sha256 === null;
+}
 
 type PersistedCommissionPayerTahawySnapshot = {
   idempotency_key: string;
@@ -60,17 +164,14 @@ async function hasValidCommissionPayerTahawyOrderSnapshot(
   }
 }
 
-export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), commissionLaunchEnabled: z.boolean().optional(), stockoutRouteId: z.string().trim().min(1).max(120).optional(), journeyId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), commissionLaunchEnabled: z.boolean(), stockoutRouteId: z.string().trim().min(1).max(120).optional(), journeyId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
   const db = requireDb();
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
-  // New orders always retain their immutable v5 commission snapshot. The
-  // server-side launch gate controls ledger posting, not commerce availability.
-  const commissionSnapshotRequired = 1;
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.unit_price_minor,o.total_minor,o.commission_basis_minor,o.commission_snapshot_required,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.idempotency_key,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256,o.referral_code,o.customer_user_id,COALESCE((SELECT s.starting_route_id FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id),(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS journey_id,(SELECT s.idempotency_key FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id) AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number;commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string|null;idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;journey_id:string|null;journey_session_key:string|null;has_created_event:number}>();
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.unit_price_minor,o.total_minor,o.commission_basis_minor,o.commission_snapshot_required,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.referral_tree_rule_version,o.referral_distribution_policy_version,o.commission_destination_policy_version,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.idempotency_key,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256,o.referral_code,o.customer_user_id,COALESCE((SELECT s.starting_route_id FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id),(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS journey_id,(SELECT s.idempotency_key FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id) AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number|null;commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:string|null;referral_distribution_policy_version:string|null;commission_destination_policy_version:string|null;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string|null;idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;journey_id:string|null;journey_session_key:string|null;has_created_event:number}>();
   if (prior) {
     const sameRequest = matchesOrderPlacementRequest(prior, {
       productId: data.productId,
@@ -88,7 +189,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب أو رحلة ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
     }
     if (!prior.merchant_id || prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
-    if (prior.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({
+    if (prior.commission_snapshot_required === 1 && (prior.commission_basis_minor === null || !hasValidBuyerPaidCommissionOrderSnapshot({
       unitPriceMinor: prior.unit_price_minor,
       quantity: prior.quantity,
       currency: prior.currency,
@@ -107,13 +208,19 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       sellerCommissionMinor: prior.seller_commission_minor,
       buyerPayableTotalMinor: prior.buyer_payable_total_minor,
       sellerNetMinor: prior.seller_net_minor,
-    })) return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة حساب العمولة أو إنشاء طلب جديد." };
-    if (prior.commission_payer_tahawy_rule_version !== null
-      && !(await hasValidCommissionPayerTahawyOrderSnapshot(prior))) {
-      return { ok: false as const, message: "تعذر إثبات لقطة توزيع TAHAWY الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة الحساب أو إنشاء طلب جديد." };
+    }) || !(await hasValidCommissionPayerTahawyOrderSnapshot(prior)))) return { ok: false as const, message: "تعذر إثبات لقطتي العمولة وTAHAWY الأصليتين للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة الحساب أو إنشاء طلب جديد." };
+    if (prior.commission_snapshot_required === 0 && !hasNoCommissionOrderSnapshot(prior)) {
+      return { ok: false as const, message: "لقطة الطلب السابق تخالف حالة الإطلاق المغلقة؛ أوقفنا إعادة التأكيد للمراجعة." };
     }
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, sellerCommissionMinor: prior.seller_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, ...orderPayerResponseFields(prior), commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: prior.commission_snapshot_required === 0 ? "تم تأكيد الطلب الأصلي؛ سيُعاد تنشيطه من بياناته المحفوظة عند تنفيذ التاجر له بعد فتح البوابة، دون إنشاء طلب جديد أو حجز المخزون مرة أخرى." : "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
+  // Idempotent replays above preserve their original snapshot and are resolved
+  // before this stale-page check. New orders must match the protected server gate.
+  const commissionLaunchEnabled = isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
+  if (data.commissionLaunchEnabled !== commissionLaunchEnabled) {
+    return { ok: false as const, message: "تغيرت حالة بوابة العمولة منذ فتح الصفحة؛ حدّث الصفحة قبل تسجيل طلب جديد." };
+  }
+  const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0;
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
   // New order attempts still fail closed when the request IP cannot be established.
   const ip = requestIp();
@@ -179,47 +286,48 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // is a separate immutable snapshot and is never folded into these values.
   const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
-  const commissionBasis = merchantGrossTotalMinor;
-  let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine>;
-  try {
-    buyerCommissionPrice = snapshotCommissionOrderLine({
-      lineId: data.idempotencyKey,
-      merchantId: product.owner_id,
-      listedUnitMinor: merchantGrossUnitMinor,
-      merchantDiscountUnitMinor: 0,
-      quantity: data.quantity,
-      currency: {
+  // Merchant gross remains in the immutable unit-price and total fields.
+  // The commission-only basis stays NULL until the protected launch gate is ON.
+  const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;
+  let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine> | null = null;
+  let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
+  let payerTahawySnapshotJson: string | null = null;
+  let payerTahawySnapshotSha256: string | null = null;
+  if (commissionLaunchEnabled) {
+    try {
+      buyerCommissionPrice = snapshotCommissionOrderLine({
+        lineId: data.idempotencyKey,
+        merchantId: product.owner_id,
+        listedUnitMinor: merchantGrossUnitMinor,
+        merchantDiscountUnitMinor: 0,
+        quantity: data.quantity,
+        currency: {
+          currency: product.currency,
+          minorUnitPrecision: product.currency_minor_unit_precision!,
+          definitionVersionId: product.currency_definition_version_id!,
+        },
+      });
+      payerTahawyOrderSnapshot = snapshotCommissionPayerTahawyOrderLine({
+        lineId: data.idempotencyKey,
+        merchantId: product.owner_id,
+        unitPriceMinor: merchantGrossUnitMinor,
+        quantity: data.quantity,
         currency: product.currency,
-        minorUnitPrecision: product.currency_minor_unit_precision!,
-        definitionVersionId: product.currency_definition_version_id!,
-      },
-    });
-  } catch {
-    return { ok: false as const, message: "تعذر إنشاء لقطة العمولة الموحدة بصورة آمنة. تواصل مع التاجر." };
+        currencyMinorUnitPrecision: product.currency_minor_unit_precision!,
+        currencyDefinitionVersionId: product.currency_definition_version_id!,
+      });
+    } catch {
+      return { ok: false as const, message: "تعذر إنشاء لقطة العمولة الدقيقة؛ لم يتم حجز المخزون أو إنشاء الطلب." };
+    }
+    if (payerTahawyOrderSnapshot.grossMinor !== merchantGrossTotalMinor
+      || buyerCommissionPrice.grossSaleMinor !== merchantGrossTotalMinor) {
+      return { ok: false as const, message: "لقطة العمولة لا تطابق إجمالي سعر التاجر؛ أوقفنا إنشاء الطلب." };
+    }
+    payerTahawySnapshotJson = JSON.stringify(payerTahawyOrderSnapshot);
+    payerTahawySnapshotSha256 = await digestHex(payerTahawySnapshotJson);
   }
-  let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
-  try {
-    payerTahawyOrderSnapshot = snapshotCommissionPayerTahawyOrderLine({
-      lineId: data.idempotencyKey,
-      merchantId: product.owner_id,
-      unitPriceMinor: merchantGrossUnitMinor,
-      quantity: data.quantity,
-      currency: product.currency,
-      currencyMinorUnitPrecision: product.currency_minor_unit_precision!,
-      currencyDefinitionVersionId: product.currency_definition_version_id!,
-    });
-  } catch {
-    return { ok: false as const, message: "تعذر إنشاء لقطة توزيع العمولة الدقيقة بوحدات TAHAWY؛ لم يتم حجز المخزون أو إنشاء الطلب." };
-  }
-  if (payerTahawyOrderSnapshot.grossMinor !== commissionBasis) {
-    return { ok: false as const, message: "لقطة TAHAWY لا تطابق إجمالي سعر التاجر؛ أوقفنا إنشاء الطلب." };
-  }
-  const payerTahawySnapshotJson = JSON.stringify(payerTahawyOrderSnapshot);
-  const payerTahawySnapshotSha256 = await digestHex(payerTahawySnapshotJson);
-  if (buyerCommissionPrice.grossSaleMinor !== commissionBasis) {
-    return { ok: false as const, message: "تعذر مطابقة أساس العمولة مع إجمالي سعر التاجر." };
-  }
-  if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor) {
+  if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1
+    || (commissionLaunchEnabled && (!Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor))) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
   if (data.journeyId && !routeIntent) {
@@ -295,7 +403,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     const statements = [
       db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis,product.currency,product.currency_minor_unit_precision,product.currency_definition_version_id,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,commissionSnapshotRequired,buyerCommissionPrice.commissionPolicyVersion ?? null,buyerCommissionPrice.commissionTransactionKind ?? null,buyerCommissionPrice.commissionRateRuleVersion ?? null,buyerCommissionPrice.commissionRateBasisPoints ?? null,buyerCommissionPrice.payerRuleVersion ?? null,"shared",buyerCommissionPrice.commissionSplitRuleVersion ?? null,buyerCommissionPrice.commissionMinor ?? null,buyerCommissionPrice.buyerCommissionMinor ?? null,buyerCommissionPrice.sellerCommissionMinor ?? null,buyerCommissionPrice.buyerPayableTotalMinor ?? null,buyerCommissionPrice.sellerNetMinor ?? null,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2,COMMISSION_DESTINATION_POLICY_V2,payerTahawyOrderSnapshot.payerRuleVersion,payerTahawyOrderSnapshot.commissionTahawy,payerTahawyOrderSnapshot.buyerCommissionTahawy,payerTahawyOrderSnapshot.sellerCommissionTahawy,payerTahawyOrderSnapshot.budgetSurplusRemainderTahawy,payerTahawySnapshotJson,payerTahawySnapshotSha256),
+      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis,product.currency,product.currency_minor_unit_precision,product.currency_definition_version_id,data.referralCode || null,(commissionLaunchEnabled && data.referralCode) ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,commissionSnapshotRequired,buyerCommissionPrice?.commissionPolicyVersion ?? null,buyerCommissionPrice?.commissionTransactionKind ?? null,buyerCommissionPrice?.commissionRateRuleVersion ?? null,buyerCommissionPrice?.commissionRateBasisPoints ?? null,buyerCommissionPrice?.payerRuleVersion ?? null,(buyerCommissionPrice ? "shared" : null),buyerCommissionPrice?.commissionSplitRuleVersion ?? null,buyerCommissionPrice?.commissionMinor ?? null,buyerCommissionPrice?.buyerCommissionMinor ?? null,buyerCommissionPrice?.sellerCommissionMinor ?? null,buyerCommissionPrice?.buyerPayableTotalMinor ?? null,buyerCommissionPrice?.sellerNetMinor ?? null,(commissionLaunchEnabled ? REGISTRATION_TREE_RULE_V1 : null),(commissionLaunchEnabled ? REFERRAL_DISTRIBUTION_POLICY_V2 : null),(commissionLaunchEnabled ? COMMISSION_DESTINATION_POLICY_V2 : null),payerTahawyOrderSnapshot?.payerRuleVersion ?? null,payerTahawyOrderSnapshot?.commissionTahawy ?? null,payerTahawyOrderSnapshot?.buyerCommissionTahawy ?? null,payerTahawyOrderSnapshot?.sellerCommissionTahawy ?? null,payerTahawyOrderSnapshot?.budgetSurplusRemainderTahawy ?? null,payerTahawySnapshotJson,payerTahawySnapshotSha256),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     ];
     if (routeIntent && journeySessionId && journeyHopId && journeySnapshotHash && journeyIdempotencyKey && journeySnapshotJson) {
@@ -323,7 +431,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     // Conditional statements may affect zero rows without aborting D1 batch.
     // The NOT NULL sentinel verifies the order, route intent, session, hop and audit facts.
     statements.push(
-      db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND o.commission_snapshot_required=? AND (?=0 OR o.buyer_payable_total_minor IS NOT NULL) AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_hops h ON h.id=i.terminal_hop_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id AND s.status='order_pending' AND s.order_id=o.id AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND h.journey_id=s.id AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='resolved') AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='order_pending'))))")
+      db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND o.commission_snapshot_required=? AND (?=0 OR (o.buyer_payable_total_minor IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL)) AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_hops h ON h.id=i.terminal_hop_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id AND s.status='order_pending' AND s.order_id=o.id AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND h.journey_id=s.id AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='resolved') AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='order_pending'))))")
         .bind(uuid(),creationEventId,orderId,product.owner_id,commissionSnapshotRequired,commissionSnapshotRequired,routeIntent?.id ?? null,routeIntent?.id ?? null),
     );
     await db.batch(statements);
@@ -332,25 +440,51 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // Do not infer success from an order row alone after a batch error. Confirm this
   // request's exact creation event and merchant-owned order before reporting success.
-  let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null; idempotency_key:string; merchant_id:string; unit_price_minor:number; quantity:number; currency:string; currency_minor_unit_precision:number; currency_definition_version_id:string; commission_payer_tahawy_rule_version:string|null; commission_total_tahawy:string|null; buyer_commission_tahawy:string|null; seller_commission_tahawy:string|null; budget_surplus_remainder_tahawy:string|null; commission_payer_tahawy_snapshot_json:string|null; commission_payer_tahawy_snapshot_sha256:string|null } | null;
+  let created: { id: string; total_minor:number; commission_snapshot_required:number; commission_basis_minor:number|null; referral_tree_rule_version:string|null; referral_distribution_policy_version:string|null; commission_destination_policy_version:string|null; commission_policy_version:string|null; commission_transaction_kind:string|null; commission_rate_rule_version:string|null; commission_rate_basis_points:number|null; commission_payer_rule_version:string|null; commission_payer:string|null; commission_split_rule_version:string|null; commission_total_minor:number|null; buyer_commission_minor:number|null; seller_commission_minor:number|null; buyer_payable_total_minor:number|null; seller_net_minor:number|null; idempotency_key:string; merchant_id:string; unit_price_minor:number; quantity:number; currency:string; currency_minor_unit_precision:number; currency_definition_version_id:string|null; commission_payer_tahawy_rule_version:string|null; commission_total_tahawy:string|null; buyer_commission_tahawy:string|null; seller_commission_tahawy:string|null; budget_surplus_remainder_tahawy:string|null; commission_payer_tahawy_snapshot_json:string|null; commission_payer_tahawy_snapshot_sha256:string|null } | null;
   try {
-    created = await db.prepare("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key,o.merchant_id,o.unit_price_minor,o.quantity,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;commission_policy_version:string|null;idempotency_key:string;merchant_id:string;unit_price_minor:number;quantity:number;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null}>();
+    created = await db.prepare("SELECT o.id,o.total_minor,o.commission_snapshot_required,o.commission_basis_minor,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.referral_tree_rule_version,o.referral_distribution_policy_version,o.commission_destination_policy_version,o.idempotency_key,o.merchant_id,o.unit_price_minor,o.quantity,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string;total_minor:number;commission_snapshot_required:number;commission_basis_minor:number|null;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:string|null;referral_distribution_policy_version:string|null;commission_destination_policy_version:string|null;idempotency_key:string;merchant_id:string;unit_price_minor:number;quantity:number;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string|null;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null}>();
   } catch {
     // If reconciliation itself is unavailable, the commit outcome is unknown.
     // Do not encourage an immediate retry that could create a duplicate order.
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (created) {
-    if (!(await hasValidCommissionPayerTahawyOrderSnapshot(created))) {
-      return { ok: false as const, message: "تم العثور على سجل الطلب لكن تعذر إثبات لقطة TAHAWY الدقيقة؛ أوقفنا تأكيد النجاح للمراجعة." };
+    if (commissionLaunchEnabled) {
+      if (created.commission_snapshot_required !== 1
+        || created.commission_basis_minor === null
+        || !hasValidBuyerPaidCommissionOrderSnapshot({
+          unitPriceMinor: created.unit_price_minor,
+          quantity: created.quantity,
+          currency: created.currency,
+          totalMinor: created.total_minor,
+          commissionBasisMinor: created.commission_basis_minor,
+          commissionSnapshotRequired: created.commission_snapshot_required,
+          commissionPolicyVersion: created.commission_policy_version,
+          commissionTransactionKind: created.commission_transaction_kind,
+          commissionRateRuleVersion: created.commission_rate_rule_version,
+          commissionRateBasisPoints: created.commission_rate_basis_points,
+          commissionPayerRuleVersion: created.commission_payer_rule_version,
+          commissionPayer: created.commission_payer,
+          commissionSplitRuleVersion: created.commission_split_rule_version,
+          commissionTotalMinor: created.commission_total_minor,
+          buyerCommissionMinor: created.buyer_commission_minor,
+          sellerCommissionMinor: created.seller_commission_minor,
+          buyerPayableTotalMinor: created.buyer_payable_total_minor,
+          sellerNetMinor: created.seller_net_minor,
+        })
+        || !(await hasValidCommissionPayerTahawyOrderSnapshot(created))) {
+        return { ok: false as const, message: "تم العثور على سجل الطلب لكن تعذر إثبات لقطتي العمولة وTAHAWY الدقيقتين؛ أوقفنا تأكيد النجاح للمراجعة." };
+      }
+    } else if (!hasNoCommissionOrderSnapshot(created)) {
+      return { ok: false as const, message: "تم العثور على الطلب لكن سجل العمولة ليس خاليًا كما تقتضي بوابة الإطلاق المغلقة؛ أوقفنا تأكيد النجاح للمراجعة." };
     }
-    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, buyerCommissionMinor: created.buyer_commission_minor, sellerCommissionMinor: created.seller_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: "تم تسجيل الطلب. حُفظت لقطتا حصة المشتري والبائع بصورة منفصلة؛ لا يعني ذلك تحصيل العمولة أو صرفها، ولن تمنع حالة بوابة العمولة إنشاء الطلب." };
+    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, ...orderPayerResponseFields(created), commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب وحفظ لقطة العمولة الدقيقة؛ لم يتم تحصيل أي مبلغ إلكتروني." : "تم تسجيل الطلب الأصلي دون معاينة أو لقطة عمولة. سيظل محفوظًا، وبعد فتح البوابة سيُعاد تنشيطه من بياناته نفسها عند تنفيذ التاجر له، دون إنشاء طلب بديل." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; commission_basis_minor: number; commission_snapshot_required: number; commission_policy_version: string | null; commission_transaction_kind: string | null; commission_rate_rule_version: string | null; commission_rate_basis_points: number | null; commission_payer_rule_version: string | null; commission_payer: string | null; commission_split_rule_version: string | null; commission_total_minor: number | null; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; seller_net_minor: number | null; currency: string; currency_minor_unit_precision:number; currency_definition_version_id:string|null; idempotency_key:string; commission_payer_tahawy_rule_version:string|null; commission_total_tahawy:string|null; buyer_commission_tahawy:string|null; seller_commission_tahawy:string|null; budget_surplus_remainder_tahawy:string|null; commission_payer_tahawy_snapshot_json:string|null; commission_payer_tahawy_snapshot_sha256:string|null; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; stockout_journey_id: string | null; has_created_event: number } | null;
+  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; commission_basis_minor: number | null; commission_snapshot_required: number; commission_policy_version: string | null; commission_transaction_kind: string | null; commission_rate_rule_version: string | null; commission_rate_basis_points: number | null; commission_payer_rule_version: string | null; commission_payer: string | null; commission_split_rule_version: string | null; commission_total_minor: number | null; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; seller_net_minor: number | null; currency: string; currency_minor_unit_precision:number; currency_definition_version_id:string|null; idempotency_key:string; commission_payer_tahawy_rule_version:string|null; commission_total_tahawy:string|null; buyer_commission_tahawy:string|null; seller_commission_tahawy:string|null; budget_surplus_remainder_tahawy:string|null; commission_payer_tahawy_snapshot_json:string|null; commission_payer_tahawy_snapshot_sha256:string|null; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; stockout_journey_id: string | null; has_created_event: number } | null;
   try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.unit_price_minor,o.total_minor,o.commission_basis_minor,o.commission_snapshot_required,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.idempotency_key,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number;commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string|null;idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;has_created_event:number}>();
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.unit_price_minor,o.total_minor,o.commission_basis_minor,o.commission_snapshot_required,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.referral_tree_rule_version,o.referral_distribution_policy_version,o.commission_destination_policy_version,o.currency,o.currency_minor_unit_precision,o.currency_definition_version_id,o.idempotency_key,o.commission_payer_tahawy_rule_version,o.commission_total_tahawy,o.buyer_commission_tahawy,o.seller_commission_tahawy,o.budget_surplus_remainder_tahawy,o.commission_payer_tahawy_snapshot_json,o.commission_payer_tahawy_snapshot_sha256,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number|null;commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:string|null;referral_distribution_policy_version:string|null;commission_destination_policy_version:string|null;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string|null;idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
@@ -367,7 +501,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutJourneyId: data.journeyId ?? null,
     });
     if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
-      if (concurrent.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({
+      if (concurrent.commission_snapshot_required === 1 && (concurrent.commission_basis_minor === null || !hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor: concurrent.unit_price_minor,
         quantity: concurrent.quantity,
         currency: concurrent.currency,
@@ -386,14 +520,17 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
         sellerCommissionMinor: concurrent.seller_commission_minor,
         buyerPayableTotalMinor: concurrent.buyer_payable_total_minor,
         sellerNetMinor: concurrent.seller_net_minor,
-      })) {
+      }) || !(await hasValidCommissionPayerTahawyOrderSnapshot(concurrent)))) {
         return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب المتزامن؛ أوقفنا إعادة التأكيد دون إعادة إنشاء الطلب." };
       }
       if (concurrent.commission_payer_tahawy_rule_version !== null
         && !(await hasValidCommissionPayerTahawyOrderSnapshot(concurrent))) {
         return { ok: false as const, message: "تعذر إثبات لقطة TAHAWY الدقيقة للطلب المتزامن؛ أوقفنا إعادة التأكيد دون إنشاء طلب آخر." };
       }
-      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, sellerCommissionMinor: concurrent.seller_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.buyer_commission_minor !== null ? "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب السابق المسجل قبل تفعيل العمولة؛ لا توجد له لقطة عمولة ولم يُخصم المخزون مرة أخرى." };
+      if (concurrent.commission_snapshot_required === 0 && !hasNoCommissionOrderSnapshot(concurrent)) {
+        return { ok: false as const, message: "لقطة الطلب المتزامن تخالف حالة الإطلاق المغلقة؛ أوقفنا إعادة التأكيد للمراجعة." };
+      }
+      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, ...orderPayerResponseFields(concurrent), commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.commission_snapshot_required === 0 ? "تم تأكيد الطلب المسجل سابقًا؛ لا يمكن تنفيذه لأنه سُجّل والبوابة مغلقة. لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }

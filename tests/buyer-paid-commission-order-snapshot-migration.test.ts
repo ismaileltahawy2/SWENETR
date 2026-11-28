@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
@@ -38,42 +39,117 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run("buyer-fee-customer", "Buyer Fee Customer", "buyer-fee-customer@example.invalid", "hash", "salt", "customer");
-  db.query(
-    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)",
-  ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20);
+
+  const registryExists = db.query("SELECT 1 AS found FROM sqlite_schema WHERE type='table' AND name='currency_definition_registry_current'").get();
+  if (registryExists) seedApprovedEgpCurrencyFixture(db);
+  const productColumns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{ name: string }>).map(row => row.name));
+  if (productColumns.has("currency_minor_unit_precision") && productColumns.has("currency_definition_version_id")) {
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as { id: string; minor_unit_precision: number } | null;
+    if (!currency) throw new Error("The full migration fixture requires a current approved EGP definition.");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,?,?)",
+    ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20, currency.minor_unit_precision, currency.id);
+  } else {
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)",
+    ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20);
+  }
   return db;
 }
 
-function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP") {
+function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
   const fields = Object.keys(snapshot);
   const values = fields.map((field) => snapshot[field]);
+  const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
+  const currencyFields: string[] = [];
+  const currencyValues: unknown[] = [];
+  let currencyDefinition: { id: string; minor_unit_precision: number } | null = null;
+  if (orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
+    currencyDefinition = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+    `).get(currency) as { id: string; minor_unit_precision: number } | null;
+    const fallback = db.query(`
+      SELECT currency_minor_unit_precision,currency_definition_version_id
+      FROM products WHERE id='buyer-fee-product'
+    `).get() as { currency_minor_unit_precision: number; currency_definition_version_id: string } | null;
+    currencyDefinition ??= fallback ? { id: fallback.currency_definition_version_id, minor_unit_precision: fallback.currency_minor_unit_precision } : null;
+    currencyFields.push("currency_minor_unit_precision","currency_definition_version_id");
+    currencyValues.push(currencyDefinition?.minor_unit_precision ?? 2,currencyDefinition?.id ?? null);
+  }
+  const closedGate = snapshot.commission_snapshot_required === 0;
+  const currentSharedSnapshot = snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
+  const idempotencyFields: string[] = [];
+  const idempotencyValues: unknown[] = [];
+  if (orderColumns.has("idempotency_key") && (closedGate || currentSharedSnapshot)) {
+    idempotencyFields.push("idempotency_key");
+    idempotencyValues.push(id);
+  }
+  const tahawyFields: string[] = [];
+  const tahawyValues: unknown[] = [];
+  if (includeTahawySnapshot && currentSharedSnapshot && currencyDefinition
+    && ["commission_payer_tahawy_rule_version","commission_total_tahawy","buyer_commission_tahawy",
+      "seller_commission_tahawy","budget_surplus_remainder_tahawy","commission_payer_tahawy_snapshot_json",
+      "commission_payer_tahawy_snapshot_sha256"].every(column => orderColumns.has(column))) {
+    const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+      lineId:id,merchantId:"buyer-fee-merchant",unitPriceMinor:4_000,quantity:2,currency,
+      currencyMinorUnitPrecision:currencyDefinition.minor_unit_precision,
+      currencyDefinitionVersionId:currencyDefinition.id,
+    });
+    const payerSnapshotJson = JSON.stringify(payerSnapshot);
+    const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+    tahawyFields.push("commission_payer_tahawy_rule_version","commission_total_tahawy",
+      "buyer_commission_tahawy","seller_commission_tahawy","budget_surplus_remainder_tahawy",
+      "commission_payer_tahawy_snapshot_json","commission_payer_tahawy_snapshot_sha256");
+    tahawyValues.push(payerSnapshot.payerRuleVersion,payerSnapshot.commissionTahawy,
+      payerSnapshot.buyerCommissionTahawy,payerSnapshot.sellerCommissionTahawy,
+      payerSnapshot.budgetSurplusRemainderTahawy,payerSnapshotJson,payerSnapshotSha256);
+  }
   const columns = [
     "id", "product_id", "merchant_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
-    "commission_basis_minor", "currency", "status", ...fields,
+    "commission_basis_minor", "currency", "status", ...currencyFields, ...fields,
+    ...idempotencyFields, ...tahawyFields,
   ];
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, 8_000,
-    currency, "pending", ...values,
+    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? null : 8_000,
+    currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
   );
 }
-
 function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
-  db.query(
-    `INSERT INTO commission_allocations
-      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-       commission_rate_rule_version,project_share_minor,referral_share_minor,
-       association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
-       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
-       rule_version,referral_channel_rule_version)
-     VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
-       '20000000000','10000000000','4000000000','4000000000','2000000000',
-       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
-       'referral-channel-v2-full-share-to-sole-verified-path')`,
-  ).run(id, orderId, "commission:" + orderId);
+  const available = new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>).map(row => row.name));
+  const columns = [
+    "id","order_id","idempotency_key","currency","gross_minor","commission_minor",
+    "commission_rate_rule_version","project_share_minor","referral_share_minor",
+    "association_pool_minor","referral_tree_share_minor","transaction_referral_share_minor",
+    "rule_version",
+  ];
+  const values: unknown[] = [
+    id,orderId,"commission:"+orderId,"EGP",8000,200,"commission-rate-v2-250bp",
+    100,80,20,40,40,"commission-split-v2-50-20-20-10",
+  ];
+  const tahawyColumns = [
+    "commission_tahawy","project_share_tahawy","referral_tree_share_tahawy",
+    "transaction_referral_share_tahawy","association_share_tahawy","tahawy_rule_version",
+  ];
+  if (tahawyColumns.every(column => available.has(column))) {
+    columns.push(...tahawyColumns);
+    values.push("20000000000","10000000000","4000000000","4000000000","2000000000","commission-tahawy-v1-50-20-20-10");
+  }
+  if (available.has("referral_channel_rule_version")) {
+    columns.push("referral_channel_rule_version");
+    values.push("referral-channel-v2-full-share-to-sole-verified-path");
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...values);
 }
 
 test("0153/0154 preserve populated legacy orders and block unverified legacy fulfillment", () => {
@@ -309,18 +385,37 @@ test("shared commission payer snapshot fields are immutable after order creation
   }
 });
 
+test("idempotent orders reject a missing TAHAWY payer snapshot while the launch gate is ON", () => {
+  const db = createDatabase();
+  try {
+    expect(() => insertOrder(db, "missing-tahawy-payer-snapshot", SNAPSHOT, "EGP", false))
+      .toThrow(/complete exact TAHAWY payer snapshot/);
+  } finally {
+    db.close();
+  }
+});
+
 test("pre-launch order rows keep every commission snapshot field NULL", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "prelaunch-order-without-commission", { commission_snapshot_required: 0 });
     expect(db.query(
-      `SELECT commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
-        seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+      `SELECT commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,
+        referral_distribution_policy_version,commission_destination_policy_version,
+        commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+        commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+        commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+        seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+        seller_commission_tahawy,budget_surplus_remainder_tahawy,
+        commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
        FROM orders WHERE id='prelaunch-order-without-commission'`,
     ).get()).toEqual({
       commission_snapshot_required: 0,
+      commission_basis_minor: null,
+      referral_tree_rule_version: null,
+      referral_distribution_policy_version: null,
+      commission_destination_policy_version: null,
       commission_policy_version: null,
       commission_transaction_kind: null,
       commission_rate_rule_version: null,
@@ -333,6 +428,13 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
       seller_commission_minor: null,
       buyer_payable_total_minor: null,
       seller_net_minor: null,
+      commission_payer_tahawy_rule_version: null,
+      commission_total_tahawy: null,
+      buyer_commission_tahawy: null,
+      seller_commission_tahawy: null,
+      budget_surplus_remainder_tahawy: null,
+      commission_payer_tahawy_snapshot_json: null,
+      commission_payer_tahawy_snapshot_sha256: null,
     });
     db.query("UPDATE orders SET status='accepted' WHERE id='prelaunch-order-without-commission'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='prelaunch-order-without-commission'").run())

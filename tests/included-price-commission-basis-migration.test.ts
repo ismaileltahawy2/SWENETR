@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
@@ -14,6 +14,7 @@ function makeDb() {
     const migration = readFileSync(join(dir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
+  seedApprovedEgpCurrencyFixture(db);
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("seller-a", "Seller A", "seller-a@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")

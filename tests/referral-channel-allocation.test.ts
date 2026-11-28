@@ -205,7 +205,7 @@ describe("V3 merchant/customer subpath redistribution within one mechanism", () 
 
   test("applies the same isolated redistribution to TAHAWY without losing odd units", () => {
     expect(resolveReferralSubpathTahawyShares(11n, "verified_present", "verified_present")).toEqual({
-      merchantShareTahawy: 5n, customerShareTahawy: 6n, surplusTahawy: 0n, heldTahawy: 0n,
+      merchantShareTahawy: 5n, customerShareTahawy: 5n, surplusTahawy: 1n, heldTahawy: 0n,
     });
   });
 

@@ -196,13 +196,19 @@ export function planCommissionTahawyEntitlements(input: {
   );
   if (vertical.heldTahawy > 0n) {
     lines.push(line("vertical","vertical_merchant",null,"held","evidence_unverified",vertical.heldTahawy));
-  } else if (vertical.surplusTahawy > 0n) {
-    lines.push(line("vertical","budget_surplus",null,"budget_surplus","verified_absent",vertical.surplusTahawy));
+  } else if (evidence.verticalMerchant.state === "verified_absent"
+    && evidence.verticalCustomer.state === "verified_absent") {
+    if (vertical.surplusTahawy > 0n) {
+      lines.push(line("vertical","budget_surplus",null,"budget_surplus","verified_absent",vertical.surplusTahawy));
+    }
   } else {
     lines.push(
       ...weightedVerticalLines("vertical","vertical_merchant",evidence.verticalMerchant.recipients,vertical.merchantShareTahawy,evidence.treeWeightingRuleVersion),
       ...weightedVerticalLines("vertical","vertical_customer",evidence.verticalCustomer.recipients,vertical.customerShareTahawy,evidence.treeWeightingRuleVersion),
     );
+    if (vertical.surplusTahawy > 0n) {
+      lines.push(line("vertical","budget_surplus",null,"budget_surplus","fractional_remainder",vertical.surplusTahawy));
+    }
   }
 
   if (evidence.horizontalMerchant.state === "unverified") {

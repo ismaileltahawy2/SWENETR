@@ -1,3 +1,7 @@
+> **Current policy and verification note — 2026-11-28:** The canonical commission engine follows [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md). The gate is default-OFF; OFF orders retain commercial/currency snapshots only and fulfillment is blocked. After ON, the same accepted OFF order is activated in place from its immutable commercial snapshot with complete v5 shared-payer and exact TAHAWY snapshots; no replacement order is created. The owner-confirmed new payer rule is 1.25% buyer / 1.25% seller, with exact TAHAWY precision and deterministic buyer-ceil / seller-floor integer-minor projection; historical v4 buyer-paid snapshots remain immutable. Destination allocation is 50/10/20/20: 20% vertical and 20% horizontal are independent, with no cross-transfer; verified-unclaimable shares go to Budget Surplus and unverified evidence is held. The prior CI success on head `d3d37cc08e7a5a27f4e05d68d06f78d262f1881b` is historical only. Do not reuse it as current verification; inspect the combined status of the exact PR #213 head after the latest source/documentation commit. No separate local Termux run is recorded.
+
+
+
 # Commission Engine — Full Prior-Work Inventory
 **Date:** 2026-11-26  
 **Initial inventory reference:** PR #169 branch at commit 43cdfa666b48dd138e024ef73c2dc408810bbd5b. See the current-head addendum below.  

@@ -22,9 +22,12 @@ import {
 } from "./commission-pending-destination-ledger-writer";
 import {
   buildPendingReferralV4CurrencyPersistencePlan,
+  buildPendingReferralV4TahawyPersistencePlan,
   type PendingReferralV4WriterDb,
   type PendingReferralV4CurrencyPersistenceInput,
   type PendingReferralV4CurrencyPersistencePlan,
+  type PendingReferralV4TahawyPersistenceInput,
+  type PendingReferralV4TahawyPersistencePlan,
 } from "./commission-pending-referral-v4-writer";
 
 export { COMMISSION_DESTINATION_POLICY_V2 };
@@ -467,6 +470,29 @@ export async function buildCommissionReferralV4PendingPlan(
   if (!persistedPlan.lines
     || JSON.stringify(canonicalize(persistedPlan.lines)) !== JSON.stringify(canonicalize(expectedReferralLines))) {
     throw new Error("V4 referral evidence rows diverge from the canonical V2 destination entitlements");
+  }
+  return persistence;
+}
+
+/** V4 TAHAWY projection bound to the exact immutable vault source pools. */
+export async function buildCommissionReferralV4PendingTahawyPlan(
+  db: PendingReferralV4WriterDb,
+  input: PendingReferralV4TahawyPersistenceInput,
+  vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db"> & { destinationEvidenceSha256: string },
+): Promise<PendingReferralV4TahawyPersistencePlan> {
+  if (input.vaultId !== vault.id || input.orderId !== vault.orderId
+    || input.sourceCurrency !== vault.currency
+    || input.sourceCurrencyMinorUnitPrecision !== vault.currencyMinorUnitPrecision
+    || input.sourceCurrencyDefinitionVersionId !== vault.currencyDefinitionVersionId
+    || input.verticalPoolTahawy.toString() !== vault.referralTreeShareTahawy
+    || input.horizontalPoolTahawy.toString() !== vault.transactionReferralShareTahawy
+    || input.treeWeightingRuleVersion !== vault.tahawyTreeWeightingRuleVersion
+    || vault.commissionDestinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2) {
+    throw new TypeError("V4 TAHAWY referral pools do not match the immutable pending-vault source snapshot");
+  }
+  const persistence = await buildPendingReferralV4TahawyPersistencePlan(db,input);
+  if (input.sourceFulfillmentEvidenceSha256 !== vault.destinationEvidenceSha256) {
+    throw new TypeError("V4 TAHAWY source fulfillment digest does not match the immutable pending-vault destination evidence");
   }
   return persistence;
 }

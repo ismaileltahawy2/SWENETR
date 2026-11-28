@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
@@ -12,6 +12,9 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/r
 import { loadReferralV3FulfillmentPreflight, type ReferralV3FulfillmentPreflightDb } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../src/lib/commerce/horizontal-referral-eligibility";
+
+const HORIZONTAL_RULE = HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION;
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -60,6 +63,7 @@ function createDatabaseAfterChannelMigrations() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     applyTestMigration(db, file, sql);
   }
+  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
@@ -237,14 +241,14 @@ test("V3 settlement evidence rejects accepted-order preflight snapshots as fulfi
     ...preflight.verticalMerchant,
     source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
   };
-  expect(() => validateReferralV3OrderEvidence(preflight)).toThrow(/approved fulfilled-order source/);
+  expect(() => validateReferralV3OrderEvidence(preflight)).toThrow(/approved order-bound source/);
 
   const routePreflight = validV3OrderEvidence();
   routePreflight.horizontalMerchant = {
     ...routePreflight.horizontalMerchant,
     source: "stockout_route_order_intents.accepted_order_preflight",
   };
-  expect(() => validateReferralV3OrderEvidence(routePreflight)).toThrow(/approved fulfilled-order source/);
+  expect(() => validateReferralV3OrderEvidence(routePreflight)).toThrow(/approved order-bound source/);
 });
 
 test("V3 evidence contract rejects customer horizontal referrals and unknown attribution paths", () => {
@@ -261,7 +265,7 @@ test("V3 evidence contract rejects cross-order and cross-principal evidence", ()
   expect(() => validateReferralV3OrderEvidence(wrongOrder)).toThrow(/not bound/);
 
   const wrongPrincipal = validV3OrderEvidence();
-  wrongPrincipal.verticalCustomer = v3Evidence("verified_present", "different-customer");
+  wrongPrincipal.verticalCustomer = v3Evidence("verified_present", "different-customer", ["different-customer-referrer"], "referral_tree_edges.role_bound.customer.fulfilled_order");
   expect(() => validateReferralV3OrderEvidence(wrongPrincipal)).toThrow(/not bound/);
 });
 
@@ -854,13 +858,28 @@ test("V3 horizontal merchant database reader proves route absence only from a co
     originalProductId: null, originalMerchantId: null, originalMerchantRole: null, receivingProductId: null,
     receivingMerchantId: null, receivingMerchantRole: null, canonicalProductId: null, manufacturingYear: null, routeStatus: null,
   };
-  let sqlSeen = "";
+  const sqlSeen: string[] = [];
+  const eligibilitySnapshot = JSON.stringify({
+    policyVersion: HORIZONTAL_RULE,
+    canonicalProductId: "db-canonical",
+    executingMerchantId: "db-executor",
+    decisions: [],
+  });
+  const eligibilitySnapshotSha256 = await sha256ForTest(eligibilitySnapshot);
   const db = {
     prepare(sql: string) {
-      sqlSeen = sql;
+      sqlSeen.push(sql);
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() {
+          if (sql.includes("FROM commission_allocations")) return { results: [{
+            horizontal_referral_rule_version: HORIZONTAL_RULE,
+            horizontal_referral_eligibility_snapshot: eligibilitySnapshot,
+            horizontal_referral_eligibility_snapshot_sha256: eligibilitySnapshotSha256,
+          } as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { results: [] as T[] };
+          return { results: [row as T] };
+        },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -870,8 +889,8 @@ test("V3 horizontal merchant database reader proves route absence only from a co
   expect(result.evidence.state).toBe("verified_absent");
   expect(result.evidence.authoritativeComplete).toBe(true);
   expect(result.evidence.beneficiaryIds).toEqual([]);
-  expect(sqlSeen).toContain("stockout_route_chain_hops");
-  expect(sqlSeen).toContain("stockout_route_fulfilled_evidence");
+  expect(sqlSeen.join("\n")).toContain("stockout_route_chain_hops");
+  expect(sqlSeen.join("\n")).toContain("stockout_route_fulfilled_evidence");
 });
 
 test("V3 horizontal merchant database reader fails closed on partial or mismatched journey evidence", async () => {
@@ -906,6 +925,7 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   const canonicalSnapshot = buildStockoutRouteJourneySnapshot("db-policy-v1", hops);
   const digest = await sha256ForTest(canonicalSnapshot);
   const eligibilityDecision = {
+    policyVersion: HORIZONTAL_RULE,
     merchantId: "db-origin",
     hopIndex: 1,
     routeHopId: "db-hop",
@@ -967,14 +987,19 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     canonicalProductId: "db-canonical", manufacturingYear: "2025",
     routeStatus: "restock_notified" as const,
   };
-  const db = {
-    prepare() {
+  const makeDb = (mainRow = row) => ({
+    prepare(sql: string) {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() {
+          if (sql.includes("FROM commission_allocations")) return { results: [allocationRow as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { results: [eligibilityRow as T] };
+          return { results: [mainRow as T] };
+        },
       };
     },
-  } as ReferralV3HorizontalMerchantDb;
+  }) as ReferralV3HorizontalMerchantDb;
+  const db = makeDb();
   const result = await loadReferralV3HorizontalMerchantEvidence(
     db, "db-order", "db-allocation", "db-executor",
   );
@@ -984,40 +1009,19 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   expect(result.evidence.evidenceIds).toContain("db-fulfilled-event");
   expect(result.journeyId).toBe("db-journey");
 
-  const wrongRoleDb = {
-    prepare() {
-      return {
-        bind() { return this; },
-        async all<T>() { return { results: [{ ...row, originalMerchantRole: "customer" } as T] }; },
-      };
-    },
-  } as ReferralV3HorizontalMerchantDb;
+  const wrongRoleDb = makeDb({ ...row, originalMerchantRole: "customer" });
   const wrongRole = await loadReferralV3HorizontalMerchantEvidence(
     wrongRoleDb, "db-order", "db-allocation", "db-executor",
   );
   expect(wrongRole.evidence.state).toBe("unverified");
 
-  const tamperedSnapshotDb = {
-    prepare() {
-      return {
-        bind() { return this; },
-        async all<T>() { return { results: [{ ...row, sessionPathSnapshotJson: "{}" } as T] }; },
-      };
-    },
-  } as ReferralV3HorizontalMerchantDb;
+  const tamperedSnapshotDb = makeDb({ ...row, sessionPathSnapshotJson: "{}" });
   const tamperedSnapshot = await loadReferralV3HorizontalMerchantEvidence(
     tamperedSnapshotDb, "db-order", "db-allocation", "db-executor",
   );
   expect(tamperedSnapshot.evidence.state).toBe("unverified");
 
-  const mismatchedIntentDb = {
-    prepare() {
-      return {
-        bind() { return this; },
-        async all<T>() { return { results: [{ ...row, intentTerminalHopId: "different-hop" } as T] }; },
-      };
-    },
-  } as ReferralV3HorizontalMerchantDb;
+  const mismatchedIntentDb = makeDb({ ...row, intentTerminalHopId: "different-hop" });
   const mismatchedIntent = await loadReferralV3HorizontalMerchantEvidence(
     mismatchedIntentDb, "db-order", "db-allocation", "db-executor",
   );
@@ -1041,6 +1045,15 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
   }];
   const snapshot = buildStockoutRouteJourneySnapshot("route-policy-v1", hops.map(({ hopId, ...hop }) => hop));
   const digest = await sha256ForTest(snapshot);
+  const eligibilitySnapshotSha256 = "f".repeat(64);
+  const eligibilityEvidenceIds = ["eligibility-evidence-1"];
+  const eligibleRecipientIds = ["merchant-origin"];
+  const combinedDigest = await sha256ForTest(JSON.stringify({
+    routeSnapshotSha256: digest,
+    eligibilitySnapshotSha256,
+    eligibilityEvidenceIds,
+    eligibleRecipientIds,
+  }));
   const result = await buildReferralV3HorizontalMerchantEvidence({
     state: "verified_present",
     orderId: "route-order",
@@ -1065,13 +1078,16 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
     fulfilledEvidenceSnapshotSha256: digest,
     fulfilledEventCount: 1,
     fulfilledEventId: "fulfilled-event-1",
+    eligibilitySnapshotSha256,
+    eligibilityEvidenceIds,
+    eligibleRecipientIds,
     hops,
   });
   expect(result.evidence.state).toBe("verified_present");
   expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-origin"]);
   expect(result.evidence.beneficiaryIds).toEqual(["merchant-origin"]);
   expect(result.recipientIdsInJourneyOrder).not.toContain("merchant-executor");
-  expect(result.evidence.snapshotDigest).toBe(digest);
+  expect(result.evidence.snapshotDigest).toBe(combinedDigest);
 });
 
 test("V3 horizontal merchant verified absence requires zero route intents and zero journeys", async () => {
@@ -1173,7 +1189,7 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
   const presentWithoutRecipient = {
     ...validV3OrderEvidence(),
     verticalMerchant: {
-      ...v3Evidence("verified_present", "v3-merchant"),
+      ...v3Evidence("verified_present", "v3-merchant", ["v3-merchant-referrer"], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
       beneficiaryIds: [],
     },
   };
@@ -1182,7 +1198,7 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
   const absentWithRecipient = {
     ...validV3OrderEvidence(),
     verticalCustomer: {
-      ...v3Evidence("verified_absent", "v3-customer"),
+      ...v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
       beneficiaryIds: ["invented-customer-referrer"],
     },
   };
@@ -1266,7 +1282,7 @@ test("V3 fulfillment preflight composes all three paths without producing settle
       verticalMerchant: result.verticalMerchant.evidence,
       verticalCustomer: result.verticalCustomer!.evidence,
       horizontalMerchant: result.horizontalMerchant.evidence,
-    })).toThrow(/approved fulfilled-order source/);
+    })).toThrow(/approved order-bound source/);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
