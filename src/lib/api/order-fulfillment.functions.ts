@@ -773,6 +773,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             associationPoolMinor: expected.associationPoolMinor,
             canonicalProductId: order.canonical_product_id ?? null,
             sellerMerchantId: user.id,
+            customerId: order.customer_user_id ?? "guest-order:" + order.id,
             currency: order.currency,
             ruleVersion: expected.ruleVersion,
             associationTahawy: expectedTahawy.associationTahawy,
