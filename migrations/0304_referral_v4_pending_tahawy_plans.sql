@@ -265,3 +265,20 @@ BEGIN SELECT RAISE(ABORT,'V4 TAHAWY pending commits are immutable'); END;
 CREATE TRIGGER trg_pending_referral_v4_tahawy_commit_no_delete
 BEFORE DELETE ON commission_pending_referral_v4_tahawy_plan_commits
 BEGIN SELECT RAISE(ABORT,'V4 TAHAWY pending commits are append-only'); END;
+
+
+CREATE TRIGGER trg_order_events_require_v4_tahawy_referral_commit
+BEFORE INSERT ON order_events
+WHEN NEW.event_type='commission_vault_held'
+ AND EXISTS (
+  SELECT 1 FROM commission_pending_referral_v4_plans p
+  WHERE p.order_id=NEW.order_id
+ )
+ AND NOT EXISTS (
+  SELECT 1 FROM commission_pending_referral_v4_tahawy_plans p
+  JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
+  WHERE p.order_id=NEW.order_id AND c.order_id=NEW.order_id AND c.vault_id=p.vault_id
+ )
+BEGIN
+ SELECT RAISE(ABORT,'commission vault cannot be held before the V4 TAHAWY referral projection is committed');
+END;
