@@ -212,7 +212,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     if (prior.commission_snapshot_required === 0 && !hasNoCommissionOrderSnapshot(prior)) {
       return { ok: false as const, message: "لقطة الطلب السابق تخالف حالة الإطلاق المغلقة؛ أوقفنا إعادة التأكيد للمراجعة." };
     }
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, ...orderPayerResponseFields(prior), commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: prior.commission_snapshot_required === 0 ? "تم تأكيد الطلب المسجل سابقًا؛ لا يمكن تنفيذه لأنه سُجّل والبوابة مغلقة. لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, ...orderPayerResponseFields(prior), commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: prior.commission_snapshot_required === 0 ? "تم تأكيد الطلب الأصلي؛ سيُعاد تنشيطه من بياناته المحفوظة عند تنفيذ التاجر له بعد فتح البوابة، دون إنشاء طلب جديد أو حجز المخزون مرة أخرى." : "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Idempotent replays above preserve their original snapshot and are resolved
   // before this stale-page check. New orders must match the protected server gate.
