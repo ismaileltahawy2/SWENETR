@@ -1,6 +1,9 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { buildPendingReferralV4CurrencyPersistencePlan, buildPendingReferralV4TahawyPersistencePlan, type PendingReferralV4WriterDb } from "../src/lib/commerce/commission-pending-referral-v4-writer";
+import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
 const migration=readFileSync(new URL("../migrations/0304_referral_v4_pending_tahawy_plans.sql",import.meta.url),"utf8");
 const policy="referral-settlement-v4-independent-vertical-horizontal-pools";
@@ -37,17 +40,37 @@ function makeDb(){
       amount_tahawy TEXT NOT NULL,depth_from_root INTEGER
     );
     CREATE TABLE commission_pending_referral_v4_plans(
-      id TEXT PRIMARY KEY,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,evidence_json TEXT NOT NULL,evidence_sha256 TEXT NOT NULL
+      id TEXT PRIMARY KEY,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,source_destination_commit_id TEXT,
+      policy_version TEXT,evidence_rule_version TEXT,tree_weighting_rule_version TEXT,unit_domain TEXT,
+      currency TEXT,currency_minor_unit_precision INTEGER,currency_definition_version_id TEXT,
+      vertical_pool_minor INTEGER,horizontal_pool_minor INTEGER,total_input_minor INTEGER,total_accounted_minor INTEGER,
+      evidence_json TEXT NOT NULL,evidence_sha256 TEXT NOT NULL,source_fulfillment_evidence_sha256 TEXT,
+      plan_json TEXT,plan_sha256 TEXT,line_count INTEGER,idempotency_key TEXT UNIQUE
+    );
+    CREATE TABLE commission_pending_referral_v4_lines(
+      id TEXT PRIMARY KEY,plan_id TEXT NOT NULL,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,line_index INTEGER NOT NULL,
+      mechanism TEXT NOT NULL,subpath TEXT,recipient_id TEXT,disposition TEXT NOT NULL,disposition_reason TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,depth_from_root INTEGER,currency TEXT NOT NULL,currency_minor_unit_precision INTEGER NOT NULL,
+      currency_definition_version_id TEXT NOT NULL,idempotency_key TEXT NOT NULL UNIQUE,UNIQUE(plan_id,line_index)
+    );
+    CREATE TABLE commission_pending_referral_v4_budget_surplus_entries(
+      id TEXT PRIMARY KEY,plan_id TEXT NOT NULL,line_id TEXT NOT NULL UNIQUE,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,
+      mechanism TEXT NOT NULL,currency TEXT NOT NULL,currency_minor_unit_precision INTEGER NOT NULL,
+      currency_definition_version_id TEXT NOT NULL,amount_minor INTEGER NOT NULL,reason TEXT NOT NULL,status TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE
     );
     CREATE TABLE commission_pending_referral_v4_plan_commits(
-      plan_id TEXT NOT NULL,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,evidence_sha256 TEXT NOT NULL
+      id TEXT PRIMARY KEY,plan_id TEXT NOT NULL UNIQUE,vault_id TEXT NOT NULL UNIQUE,order_id TEXT NOT NULL UNIQUE,
+      plan_sha256 TEXT,evidence_sha256 TEXT NOT NULL,line_count INTEGER,total_input_minor INTEGER,
+      vertical_pool_minor INTEGER,horizontal_pool_minor INTEGER,surplus_line_count INTEGER,surplus_total_minor INTEGER,
+      idempotency_key TEXT NOT NULL UNIQUE
     );
   `);
   db.exec(migration);
   return db;
 }
 
-function seed(db:Database,suffix:string,verticalAmount="100"){
+function seed(db:Database,suffix:string,verticalAmount="100",includeCurrencyPlan=true){
   const vaultId="vault-"+suffix,orderId="order-"+suffix;
   const destinationCommitId=vaultId+":destination-plan-commit";
   const currencyPlanId=vaultId+":referral-v4:currency_minor";
@@ -63,10 +86,12 @@ function seed(db:Database,suffix:string,verticalAmount="100"){
     .run(destinationCommitId,vaultId,orderId,sourceSha);
   db.query("INSERT INTO commission_pending_tahawy_plan_commits(vault_id,order_id,tree_weighting_rule_version,vertical_total_tahawy,horizontal_total_tahawy) VALUES (?,?,?,?,?)")
     .run(vaultId,orderId,treeRule,verticalAmount,"0");
-  db.query("INSERT INTO commission_pending_referral_v4_plans(id,vault_id,order_id,evidence_json,evidence_sha256) VALUES (?,?,?,?,?)")
-    .run(currencyPlanId,vaultId,orderId,evidenceJson,evidenceSha);
-  db.query("INSERT INTO commission_pending_referral_v4_plan_commits(plan_id,vault_id,order_id,evidence_sha256) VALUES (?,?,?,?)")
-    .run(currencyPlanId,vaultId,orderId,evidenceSha);
+  if(includeCurrencyPlan){
+    db.query("INSERT INTO commission_pending_referral_v4_plans(id,vault_id,order_id,evidence_json,evidence_sha256) VALUES (?,?,?,?,?)")
+      .run(currencyPlanId,vaultId,orderId,evidenceJson,evidenceSha);
+    db.query("INSERT INTO commission_pending_referral_v4_plan_commits(plan_id,vault_id,order_id,evidence_sha256) VALUES (?,?,?,?)")
+      .run(currencyPlanId,vaultId,orderId,evidenceSha);
+  }
   db.query(`INSERT INTO commission_pending_tahawy_lines(
     id,vault_id,order_id,component,destination,recipient_id,disposition,reason,amount_tahawy,depth_from_root
   ) VALUES (?,?,?,'vertical','vertical_merchant','referrer-1','reward','eligible_beneficiary',?,0)`)
@@ -121,6 +146,45 @@ function insertCommit(db:Database,ids:ReturnType<typeof seed>,value:ReturnType<t
     1,value.plan.totalInputTahawy,value.line.amountTahawy,"0",0,
     "commission-pending-referral-v4-tahawy-commit:"+value.planId,
   );
+}
+
+const v4OrderEvidence=(orderId:string):ReferralV3OrderEvidence=>({
+  orderId,merchantId:"seller-1",customerId:"customer-1",
+  verticalMerchant:{state:"verified_present",orderId,subjectId:"seller-1",source:"referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",evidenceIds:["merchant-edge"],beneficiaryIds:["referrer-1"],snapshotDigest:"a".repeat(64),authoritativeComplete:true},
+  verticalCustomer:{state:"verified_absent",orderId,subjectId:"customer-1",source:"referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
+  horizontalMerchant:{state:"verified_absent",orderId,subjectId:"seller-1",source:"stockout_route_order_intents.accepted_order_preflight",evidenceIds:["route-absence"],beneficiaryIds:[],snapshotDigest:"c".repeat(64),authoritativeComplete:true},
+});
+
+function sqliteWriterDb(db:Database):PendingReferralV4WriterDb{
+  return {prepare(sql:string){return {bind(...values:unknown[]){return {
+    bind(){return this;},run(){return db.query(sql).run(...values);},
+  } as never;}};}};
+}
+
+function runWriterStatements(statements:readonly unknown[]){
+  for(const statement of statements as readonly {run():unknown}[]) statement.run();
+}
+
+async function buildBothV4Plans(db:Database,ids:ReturnType<typeof seed>){
+  const common={
+    vaultId:ids.vaultId,orderId:ids.orderId,sourceDestinationCommitId:ids.destinationCommitId,
+    sourceFulfillmentEvidenceSha256:sourceSha,currency:"EGP",currencyMinorUnitPrecision:2,
+    currencyDefinitionVersionId:"egp-v1",orderEvidence:v4OrderEvidence(ids.orderId),
+    treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients:[{id:"referrer-1",depthFromRoot:0}],
+    verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
+  };
+  const currency=await buildPendingReferralV4CurrencyPersistencePlan(sqliteWriterDb(db),{
+    ...common,verticalPoolMinor:100,horizontalPoolMinor:0,
+  });
+  const tahawy=await buildPendingReferralV4TahawyPersistencePlan(sqliteWriterDb(db),{
+    vaultId:ids.vaultId,orderId:ids.orderId,sourceDestinationCommitId:ids.destinationCommitId,
+    sourceFulfillmentEvidenceSha256:sourceSha,sourceCurrency:"EGP",sourceCurrencyMinorUnitPrecision:2,
+    sourceCurrencyDefinitionVersionId:"egp-v1",verticalPoolTahawy:100n,horizontalPoolTahawy:0n,
+    orderEvidence:common.orderEvidence,treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients:common.verticalMerchantRecipients,verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
+  });
+  return {currency,tahawy};
 }
 
 test("V2 order cannot emit commission-vault-held before V4 currency and TAHAWY projections commit",()=>{
@@ -179,6 +243,45 @@ test("V4 TAHAWY plan rejects source pools that disagree with the committed canon
     expect(()=>insertPlan(db,ids,"100")).toThrow(/V4 TAHAWY plan must bind to its canonical pending vault and TAHAWY plan commits/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plans WHERE vault_id=?").get(ids.vaultId))
       .toEqual({count:0});
+  }finally{db.close();}
+});
+
+test("V4 currency and TAHAWY plans roll back together when the terminal TAHAWY commit is missing",async()=>{
+  const db=makeDb();
+  try{
+    const ids=seed(db,"both-domains-rollback","100",false);
+    const {currency,tahawy}=await buildBothV4Plans(db,ids);
+    expect(currency.evidenceJson).toBe(tahawy.evidenceJson);
+    expect(currency.evidenceSha256).toBe(tahawy.evidenceSha256);
+    const tx=db.transaction(()=>{
+      runWriterStatements(currency.statements);
+      runWriterStatements(tahawy.statements.slice(0,-1));
+      db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-without-tahawy-commit',?,'commission_vault_held')").run(ids.orderId);
+    });
+    expect(()=>tx()).toThrow(/V4 TAHAWY referral projection is committed/);
+    for(const table of ["commission_pending_referral_v4_plans","commission_pending_referral_v4_lines","commission_pending_referral_v4_plan_commits","commission_pending_referral_v4_tahawy_plans","commission_pending_referral_v4_tahawy_lines","commission_pending_referral_v4_tahawy_plan_commits"]){
+      expect(db.query(`SELECT COUNT(*) AS count FROM ${table} WHERE vault_id=?`).get(ids.vaultId)).toEqual({count:0});
+    }
+  }finally{db.close();}
+});
+
+test("V4 currency and TAHAWY plans commit atomically and reject duplicate replay in each unit domain",async()=>{
+  const db=makeDb();
+  try{
+    const ids=seed(db,"both-domains-idempotent","100",false);
+    const {currency,tahawy}=await buildBothV4Plans(db,ids);
+    const tx=db.transaction(()=>{
+      runWriterStatements(currency.statements);
+      runWriterStatements(tahawy.statements);
+      db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-after-both-commits',?,'commission_vault_held')").run(ids.orderId);
+    });
+    tx();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_plans WHERE vault_id=?").get(ids.vaultId)).toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plans WHERE vault_id=?").get(ids.vaultId)).toEqual({count:1});
+    expect(()=>db.transaction(()=>runWriterStatements(currency.statements))()).toThrow();
+    expect(()=>db.transaction(()=>runWriterStatements(tahawy.statements))()).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_plan_commits WHERE vault_id=?").get(ids.vaultId)).toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plan_commits WHERE vault_id=?").get(ids.vaultId)).toEqual({count:1});
   }finally{db.close();}
 });
 
