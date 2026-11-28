@@ -1,0 +1,334 @@
+export type PendingReferralV4AuditLine = {
+  id: string;
+  vault_id: string;
+  order_id: string;
+  mechanism: "vertical" | "horizontal";
+  subpath: "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | null;
+  recipient_id: string | null;
+  disposition: "reward" | "budget_surplus" | "held";
+  disposition_reason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
+  amount_minor?: string | null;
+  amount_tahawy?: string | null;
+  depth_from_root: number | null;
+};
+
+export type PendingReferralV4SourceLine = {
+  id: string;
+  vault_id: string;
+  order_id: string;
+  source_component?: "vertical" | "horizontal";
+  component?: "vertical" | "horizontal";
+  destination: string;
+  recipient_id: string | null;
+  disposition: string;
+  reason?: string;
+  disposition_reason?: string;
+  amount_minor?: string | null;
+  amount_tahawy?: string | null;
+  currency?: string;
+  currency_minor_unit_precision?: number;
+  currency_definition_version_id?: string;
+  depth_from_root: number | null;
+};
+
+export type PendingReferralV4JournalEntry = {
+  id: string;
+  source_table: string;
+  source_id: string;
+  order_id: string | null;
+  line_id: string | null;
+  entry_kind: string;
+  account_code: string;
+  component: string;
+  recipient_id: string | null;
+  disposition: string;
+  reason: string | null;
+  unit_domain: "currency_minor" | "tahawy_units";
+  currency: string | null;
+  currency_minor_unit_precision: number | null;
+  currency_definition_version_id: string | null;
+  amount_minor: string | null;
+  amount_tahawy: string | null;
+  direction: string;
+  commission_policy_version: string | null;
+  destination_policy_version: string | null;
+  source_sha256: string | null;
+  source_currency: string | null;
+  source_currency_minor_unit_precision: number | null;
+  source_currency_definition_version_id: string | null;
+  source_amount_minor: string | null;
+};
+
+export type PendingReferralV4PlanCommitEvidence = {
+  planSha256: string;
+  committedPlanSha256: string;
+  evidenceSha256: string;
+  committedEvidenceSha256: string;
+  sourceFulfillmentEvidenceSha256: string;
+  destinationEvidenceSha256: string;
+  lineCount: number;
+  committedLineCount: number;
+  verticalPool: string;
+  horizontalPool: string;
+};
+
+export type PendingReferralV4CanonicalAuditInput = {
+  source: {
+    vaultId: string;
+    orderId: string;
+    payloadSha256: string;
+    commissionPolicyVersion: string;
+    destinationPolicyVersion: string;
+    currency: string;
+    currencyMinorUnitPrecision: number;
+    currencyDefinitionVersionId: string;
+    grossMinor: string;
+  };
+  currencyPlan: PendingReferralV4PlanCommitEvidence;
+  tahawyPlan: PendingReferralV4PlanCommitEvidence;
+  currencyV4Lines: readonly PendingReferralV4AuditLine[];
+  currencyDestinationLines: readonly PendingReferralV4SourceLine[];
+  tahawyV4Lines: readonly PendingReferralV4AuditLine[];
+  tahawySourceLines: readonly PendingReferralV4SourceLine[];
+  journalEntries: readonly PendingReferralV4JournalEntry[];
+};
+
+export type PendingReferralV4CanonicalAuditResult = {
+  ok: boolean;
+  reasons: string[];
+  counts: {
+    currencyV4Lines: number;
+    currencyDestinationLines: number;
+    currencyJournalEntries: number;
+    tahawyV4Lines: number;
+    tahawySourceLines: number;
+    tahawyJournalEntries: number;
+  };
+  unitDomainsSeparated: true;
+  readOnly: true;
+  settlementOrPayoutPerformed: false;
+};
+
+const SHA256 = /^[0-9a-f]{64}$/;
+const CANONICAL_UNSIGNED = /^(0|[1-9][0-9]*)$/;
+const CANONICAL_POSITIVE = /^[1-9][0-9]*$/;
+const REFERRAL_DESTINATIONS = new Set([
+  "vertical_merchant", "vertical_customer", "horizontal_merchant",
+]);
+
+function sameNullable(left: unknown, right: unknown): boolean {
+  return left === right;
+}
+
+function lineDestination(line: PendingReferralV4AuditLine): string | null {
+  if (line.disposition === "reward") return line.subpath;
+  if (line.disposition === "budget_surplus") return "budget_surplus";
+  if (line.disposition === "held") {
+    return line.mechanism === "vertical" ? "vertical_merchant" : "horizontal_merchant";
+  }
+  return null;
+}
+
+function lineMatchesSource(
+  v4: PendingReferralV4AuditLine,
+  source: PendingReferralV4SourceLine,
+  domain: "currency_minor" | "tahawy_units",
+): boolean {
+  const sourceComponent = source.source_component ?? source.component;
+  const sourceReason = source.reason ?? source.disposition_reason;
+  const sourceAmount = domain === "currency_minor" ? source.amount_minor : source.amount_tahawy;
+  const v4Amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
+  return source.vault_id === v4.vault_id
+    && source.order_id === v4.order_id
+    && sourceComponent === v4.mechanism
+    && source.destination === lineDestination(v4)
+    && source.recipient_id === v4.recipient_id
+    && source.disposition === v4.disposition
+    && sourceReason === v4.disposition_reason
+    && sourceAmount === v4Amount
+    && source.depth_from_root === v4.depth_from_root;
+}
+
+function accountForDestination(destination: string, held: boolean): string {
+  if (held && destination === "vertical_merchant") return "commission_pending";
+  if (held && destination === "horizontal_merchant") return "commission_pending";
+  if (destination === "vertical_merchant") return "vertical_merchant";
+  if (destination === "vertical_customer") return "vertical_customer";
+  if (destination === "horizontal_merchant") return "horizontal_merchant";
+  if (destination === "budget_surplus") return "budget_surplus";
+  throw new TypeError("unsupported referral destination");
+}
+
+function validatePlan(
+  label: string,
+  plan: PendingReferralV4PlanCommitEvidence,
+  source: PendingReferralV4CanonicalAuditInput["source"],
+  lineCount: number,
+  reasons: string[],
+): void {
+  if (!SHA256.test(plan.planSha256) || plan.planSha256 !== plan.committedPlanSha256) reasons.push(label + ":plan_hash_mismatch");
+  if (!SHA256.test(plan.evidenceSha256) || plan.evidenceSha256 !== plan.committedEvidenceSha256) reasons.push(label + ":evidence_hash_mismatch");
+  if (!SHA256.test(plan.sourceFulfillmentEvidenceSha256)
+    || plan.sourceFulfillmentEvidenceSha256 !== plan.destinationEvidenceSha256
+    || plan.sourceFulfillmentEvidenceSha256 !== source.payloadSha256) {
+    reasons.push(label + ":fulfillment_provenance_mismatch");
+  }
+  if (!Number.isSafeInteger(plan.lineCount) || plan.lineCount < 0
+    || plan.lineCount !== plan.committedLineCount || plan.lineCount !== lineCount) {
+    reasons.push(label + ":line_count_mismatch");
+  }
+  if (!CANONICAL_UNSIGNED.test(plan.verticalPool) || !CANONICAL_UNSIGNED.test(plan.horizontalPool)) {
+    reasons.push(label + ":pool_amount_not_canonical");
+  }
+}
+
+function auditDomain(
+  label: string,
+  domain: "currency_minor" | "tahawy_units",
+  v4Lines: readonly PendingReferralV4AuditLine[],
+  sourceLines: readonly PendingReferralV4SourceLine[],
+  journalEntries: readonly PendingReferralV4JournalEntry[],
+  input: PendingReferralV4CanonicalAuditInput,
+  reasons: string[],
+): number {
+  if (v4Lines.length !== sourceLines.length || sourceLines.length !== journalEntries.length) {
+    reasons.push(label + ":one_to_one_count_mismatch");
+  }
+  const usedSource = new Set<string>();
+  const usedJournal = new Set<string>();
+  for (const v4 of v4Lines) {
+    if (v4.vault_id !== input.source.vaultId || v4.order_id !== input.source.orderId) {
+      reasons.push(label + ":v4_cross_order_or_vault");
+      continue;
+    }
+    const amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
+    if (typeof amount !== "string" || !(domain === "currency_minor" ? CANONICAL_POSITIVE : CANONICAL_POSITIVE).test(amount)) {
+      reasons.push(label + ":non_canonical_amount");
+      continue;
+    }
+    const matches = sourceLines.filter(row => lineMatchesSource(v4, row, domain));
+    if (matches.length !== 1) {
+      reasons.push(label + ":source_line_missing_or_ambiguous:" + v4.id);
+      continue;
+    }
+    const sourceLine = matches[0];
+    if (usedSource.has(sourceLine.id)) {
+      reasons.push(label + ":source_line_reused:" + sourceLine.id);
+      continue;
+    }
+    usedSource.add(sourceLine.id);
+    const destination = lineDestination(v4);
+    if (!destination || !REFERRAL_DESTINATIONS.has(destination) && destination !== "budget_surplus") {
+      reasons.push(label + ":invalid_destination:" + v4.id);
+      continue;
+    }
+    const journalMatches = journalEntries.filter(entry => {
+      if (domain === "currency_minor") {
+        return entry.source_table === "commission_pending_destination_lines"
+          && entry.source_id === sourceLine.id;
+      }
+      return entry.source_table === "commission_pending_vault"
+        && entry.source_id === input.source.vaultId + ":tahawy:line:" + sourceLine.id;
+    });
+    if (journalMatches.length !== 1) {
+      reasons.push(label + ":journal_entry_missing_or_ambiguous:" + v4.id);
+      continue;
+    }
+    const journal = journalMatches[0];
+    if (usedJournal.has(journal.id)) {
+      reasons.push(label + ":journal_entry_reused:" + journal.id);
+      continue;
+    }
+    usedJournal.add(journal.id);
+    const held = v4.disposition === "held";
+    const expectedAccount = accountForDestination(destination, held);
+    const expectedComponent = destination === "budget_surplus" ? "budget_surplus" : v4.mechanism;
+    const commonValid = journal.order_id === input.source.orderId
+      && journal.entry_kind === "entitlement"
+      && journal.account_code === expectedAccount
+      && journal.component === expectedComponent
+      && journal.recipient_id === v4.recipient_id
+      && journal.disposition === v4.disposition
+      && journal.reason === v4.disposition_reason
+      && journal.direction === "memo"
+      && journal.commission_policy_version === input.source.commissionPolicyVersion
+      && journal.destination_policy_version === input.source.destinationPolicyVersion
+      && journal.source_sha256 === input.source.payloadSha256;
+    if (!commonValid) reasons.push(label + ":journal_provenance_or_disposition_mismatch:" + v4.id);
+    if (domain === "currency_minor") {
+      if (journal.line_id !== sourceLine.id || journal.unit_domain !== "currency_minor"
+        || journal.currency !== input.source.currency
+        || journal.currency_minor_unit_precision !== input.source.currencyMinorUnitPrecision
+        || journal.currency_definition_version_id !== input.source.currencyDefinitionVersionId
+        || journal.amount_minor !== amount || journal.amount_tahawy !== null
+        || journal.source_currency !== null || journal.source_currency_minor_unit_precision !== null
+        || journal.source_currency_definition_version_id !== null || journal.source_amount_minor !== null) {
+        reasons.push(label + ":currency_journal_unit_or_snapshot_mismatch:" + v4.id);
+      }
+    } else {
+      if (journal.line_id !== sourceLine.id || journal.unit_domain !== "tahawy_units"
+        || journal.currency !== null || journal.currency_minor_unit_precision !== null
+        || journal.currency_definition_version_id !== null || journal.amount_minor !== null
+        || journal.amount_tahawy !== amount
+        || journal.source_currency !== input.source.currency
+        || journal.source_currency_minor_unit_precision !== input.source.currencyMinorUnitPrecision
+        || journal.source_currency_definition_version_id !== input.source.currencyDefinitionVersionId
+        || journal.source_amount_minor !== input.source.grossMinor) {
+        reasons.push(label + ":tahawy_journal_unit_or_snapshot_mismatch:" + v4.id);
+      }
+    }
+  }
+  if (usedSource.size !== sourceLines.length) reasons.push(label + ":unprojected_source_lines");
+  if (usedJournal.size !== journalEntries.length) reasons.push(label + ":unmatched_journal_entries");
+  return usedJournal.size;
+}
+
+/**
+ * Read-only proof that V4 referral projections map one-to-one to their immutable
+ * canonical pending sources and the existing memo entries in the single journal.
+ * This function deliberately creates no journal rows and performs no settlement.
+ */
+export function auditPendingReferralV4CanonicalProjection(
+  input: PendingReferralV4CanonicalAuditInput,
+): PendingReferralV4CanonicalAuditResult {
+  const reasons: string[] = [];
+  const source = input.source;
+  if (![source.vaultId, source.orderId, source.commissionPolicyVersion,
+    source.destinationPolicyVersion, source.currency, source.currencyDefinitionVersionId].every(
+      value => typeof value === "string" && value.length > 0 && value.trim() === value,
+    )
+    || !SHA256.test(source.payloadSha256)
+    || !/^[A-Z]{3}$/.test(source.currency)
+    || !Number.isInteger(source.currencyMinorUnitPrecision)
+    || source.currencyMinorUnitPrecision < 0 || source.currencyMinorUnitPrecision > 4
+    || !CANONICAL_UNSIGNED.test(source.grossMinor)) {
+    reasons.push("source_snapshot_invalid");
+  }
+  validatePlan("currency_v4", input.currencyPlan, source, input.currencyV4Lines.length, reasons);
+  validatePlan("tahawy_v4", input.tahawyPlan, source, input.tahawyV4Lines.length, reasons);
+  const currencyJournalCount = auditDomain(
+    "currency_minor", "currency_minor", input.currencyV4Lines,
+    input.currencyDestinationLines, input.journalEntries.filter(row => row.unit_domain === "currency_minor"),
+    input, reasons,
+  );
+  const tahawyJournalCount = auditDomain(
+    "tahawy_units", "tahawy_units", input.tahawyV4Lines,
+    input.tahawySourceLines, input.journalEntries.filter(row => row.unit_domain === "tahawy_units"),
+    input, reasons,
+  );
+  return {
+    ok: reasons.length === 0,
+    reasons: [...new Set(reasons)],
+    counts: {
+      currencyV4Lines: input.currencyV4Lines.length,
+      currencyDestinationLines: input.currencyDestinationLines.length,
+      currencyJournalEntries: currencyJournalCount,
+      tahawyV4Lines: input.tahawyV4Lines.length,
+      tahawySourceLines: input.tahawySourceLines.length,
+      tahawyJournalEntries: tahawyJournalCount,
+    },
+    unitDomainsSeparated: true,
+    readOnly: true,
+    settlementOrPayoutPerformed: false,
+  };
+}
