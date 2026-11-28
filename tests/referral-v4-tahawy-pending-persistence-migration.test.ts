@@ -45,6 +45,8 @@ test("V4 TAHAWY lines are unique projections of canonical pending TAHAWY lines",
 test("V4 TAHAWY plan and commit are append-only and require complete row materialization",()=>{
   expect(migration).toContain("trg_pending_referral_v4_tahawy_plan_insert_guard");
   expect(migration).toContain("trg_pending_referral_v4_tahawy_commit_guard");
+  expect(migration).toContain("trg_order_events_require_v4_tahawy_referral_commit");
+  expect(migration).toContain("V4 TAHAWY referral projection is committed");
   expect(migration).toContain("NEW.line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines");
   expect(migration).toContain("NEW.surplus_line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_budget_surplus_entries");
   for(const name of [
