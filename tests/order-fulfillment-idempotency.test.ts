@@ -13,16 +13,31 @@ function createMigratedDatabase() {
     if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
-  seedApprovedEgpCurrencyFixture(db);
-  // These tests isolate order lifecycle idempotency; currency registry guards
-  // are exercised by the dedicated currency migration suites.
+  const currencyDefinitionId = seedApprovedEgpCurrencyFixture(db);
+  // Lifecycle tests seed a valid immutable currency and shared-payer snapshot;
+  // dedicated currency migration suites independently exercise registry guards.
   db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("merchant-1", "Test Merchant", "merchant@example.invalid", "test-hash", "test-salt", "merchant");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
-    .run("product-1", "merchant-1", "Fixture Product", 1000, 2);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("order-1", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'EGP',2,?)")
+    .run("product-1", "merchant-1", "Fixture Product", 1000, 2, currencyDefinitionId);
+  db.query(`
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+      currency_minor_unit_precision,currency_definition_version_id,status,
+      commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,commission_total_minor,
+      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (
+      'order-1','product-1','merchant-1','Test Customer','0000000000','Disposable test fixture',
+      1,1000,1000,1000,'EGP',2,?,'accepted',1,
+      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+    )
+  `).run(currencyDefinitionId);
   return db;
 }
 
