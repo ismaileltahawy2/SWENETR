@@ -1,4 +1,4 @@
-> **Current-head policy addendum — 2026-11-28:** The canonical commission engine is governed by the default-closed launch gate in [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md). Any inventory entry or earlier document that describes gate-independent commission snapshots or fulfillment while OFF is superseded. OFF retains commercial/currency snapshots only and blocks fulfillment; ON requires complete v5 and exact TAHAWY payer snapshots. Test execution remains paused until source and fixture conflicts are corrected.
+> **Current-head policy addendum — 2026-11-28:** The canonical commission engine follows [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md). OFF retains commercial/currency snapshots only and blocks fulfillment. After ON, the same accepted OFF order is activated in place from its immutable commercial snapshot with complete v5 and exact TAHAWY payer snapshots; no replacement order is created. Activation is compare-and-set, one-way and append-audited. Test execution remains paused until the source and fixture review is complete.
 
 # Commission Engine — Full Prior-Work Inventory
 **Date:** 2026-11-26  
