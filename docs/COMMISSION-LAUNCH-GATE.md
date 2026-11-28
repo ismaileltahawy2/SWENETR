@@ -1,4 +1,6 @@
-# Commission launch gate — default closed
+# Commission launch gate — proposed default-closed policy (owner approval pending)
+
+> **Approval status:** This is the proposal implemented by PR #210, not an owner-approved policy. It reverses the previously approved contract in which the gate controls commission-ledger posting/promotion only, while order creation, acceptance, and fulfillment continue with immutable commission snapshots and pending-vault treatment. Do not merge or deploy this reversal until the owner explicitly approves it.
 
 **Controlling owner amendment — 2026-11-28.** This amendment supersedes the 2026-11-24 gate-independent snapshot/fulfillment behavior recorded in earlier sections and design drafts. The 2026-11-24 text is historical only wherever it conflicts with this document.
 
@@ -68,11 +70,11 @@ The following earlier statements are no longer controlling and must not be reint
 - “Fulfillment continues while the gate is closed.”
 - “A gate-closed fulfillment writes an entitlement to the pending vault.”
 
-Those statements describe the prior design, not the current owner-approved behavior.
+Those statements describe the previously approved gate-independent design. PR #210 proposes reversing that contract; the reversal remains unapproved pending explicit owner decision.
 
 ## Verification status
 
-The correction is being consolidated on `fix/commission-default-closed-policy-20261128`. Source and migration corrections have been committed, including the OFF/ON guards, storefront preview condition, snapshotless fulfillment rejection, and focused regression fixtures.
+The proposal is being reviewed on `fix/commission-default-closed-policy-20261128`. Its OFF/ON guards, storefront preview condition, snapshotless fulfillment rejection, and regression fixtures are not owner-approved and remain blocked from merge or deployment.
 
 **No tests have been run on this correction branch yet.** The prior full-suite failures are being addressed at source and fixture level before any test execution, as directed. Do not describe the branch as passing, verified, or ready to merge until the exact-head test run finishes with exit code 0 and the full required checks are evidenced.
 
