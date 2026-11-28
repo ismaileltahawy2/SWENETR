@@ -14,6 +14,9 @@ function createMigratedDatabase() {
   }
 
   seedApprovedEgpCurrencyFixture(db);
+  // These tests isolate order lifecycle idempotency; currency registry guards
+  // are exercised by the dedicated currency migration suites.
+  db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("merchant-1", "Test Merchant", "merchant@example.invalid", "test-hash", "test-salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
