@@ -176,7 +176,8 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
     BEGIN
       INSERT INTO orders (
         id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,canonical_product_id,
+        referral_code,customer_user_id,commission_status,
         currency_minor_unit_precision,currency_definition_version_id,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
@@ -185,7 +186,8 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
       )
       SELECT NEW.id,NEW.product_id,NEW.merchant_id,NEW.customer_name,NEW.customer_phone,
         NEW.delivery_address,NEW.quantity,NEW.unit_price_minor,NEW.total_minor,NEW.total_minor,
-        NEW.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,NEW.status,
+        NEW.currency,NEW.canonical_product_id,NEW.referral_code,NEW.customer_user_id,NEW.commission_status,
+        p.currency_minor_unit_precision,p.currency_definition_version_id,NEW.status,
         1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
         'commission-split-v2-50-20-20-10',
