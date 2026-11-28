@@ -115,6 +115,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (!activationResults[0]?.meta?.changes || !activationResults[1]?.meta?.changes) return { ok:false as const,message:"تعارضت محاولة تنشيط الطلب مع تحديث متزامن؛ أعد محاولة تنفيذ الطلب الأصلي دون إنشاء طلب بديل." };
         Object.assign(order,{commission_basis_minor:order.total_minor,commission_snapshot_required:1,commission_policy_version:activatedPrice.commissionPolicyVersion,commission_transaction_kind:activatedPrice.commissionTransactionKind,commission_rate_rule_version:activatedPrice.commissionRateRuleVersion,commission_rate_basis_points:activatedPrice.commissionRateBasisPoints,commission_payer_rule_version:activatedPrice.payerRuleVersion,commission_payer:"shared",commission_split_rule_version:activatedPrice.commissionSplitRuleVersion,commission_total_minor:activatedPrice.commissionMinor,buyer_commission_minor:activatedPrice.buyerCommissionMinor,seller_commission_minor:activatedPrice.sellerCommissionMinor,buyer_payable_total_minor:activatedPrice.buyerPayableTotalMinor,seller_net_minor:activatedPrice.sellerNetMinor,referral_tree_rule_version:REGISTRATION_TREE_RULE_V1,referral_distribution_policy_version:REFERRAL_DISTRIBUTION_POLICY_V2,commission_destination_policy_version:COMMISSION_DESTINATION_POLICY_V2,commission_payer_tahawy_rule_version:activatedTahawy.payerRuleVersion,commission_total_tahawy:activatedTahawy.commissionTahawy,buyer_commission_tahawy:activatedTahawy.buyerCommissionTahawy,seller_commission_tahawy:activatedTahawy.sellerCommissionTahawy,budget_surplus_remainder_tahawy:activatedTahawy.budgetSurplusRemainderTahawy,commission_payer_tahawy_snapshot_json:tahawyJson,commission_payer_tahawy_snapshot_sha256:tahawySha});
       }
+      const activationEvent = await db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE order_id=? AND event_type='commission_snapshot_activated'")
+        .bind(order.id).first<{count:number}>();
+      const snapshotlessActivationExists = activationEvent?.count === 1;
+      if ((activationEvent?.count ?? 0) > 1) {
+        return {ok:false as const,message:"يوجد أكثر من حدث لتنشيط لقطة العمولة للطلب نفسه؛ أوقفنا إعادة التأكيد للمراجعة."};
+      }
       if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id) {
         return { ok: false as const, message: "الطلب لا يحتوي على لقطة دقة عملة موثقة؛ تم إبقاؤه للمراجعة دون إعادة تفسير الطلب القديم أو إنشاء قيود مالية." };
       }
@@ -215,10 +221,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
               throw new Error("TAHAWY quantity-adjustment deltas do not conserve the derived snapshot");
             }
-            if (activatedFromSnapshotless) {
-              // These append-only adjustments were committed before any commission
-              // snapshot existed, so their TAHAWY commission columns must stay NULL.
-              if (hasPersistedTahawyAdjustment) throw new Error("snapshotless adjustment unexpectedly contains TAHAWY commission evidence");
+            if (!hasPersistedTahawyAdjustment) {
+              // Pre-activation snapshotless adjustments remain immutable and keep
+              // NULL TAHAWY fields even after this order is activated in place.
+              if (!snapshotlessActivationExists) throw new Error("TAHAWY adjustment evidence is missing without a snapshotless activation event");
             } else if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
               || adjustment.original_payer_commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
               || adjustment.original_payer_buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
