@@ -45,7 +45,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, owner_id, title, price_minor, currency, stock,
       currency_minor_unit_precision, currency_definition_version_id
     )
-    VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10, 2, ?)
+    VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10, ?, ?)
   `).run(productId, sourceCurrency, currencyDefinition.minor_unit_precision, currencyDefinition.id);
 
   if (sourceCurrency === "EGP") {
