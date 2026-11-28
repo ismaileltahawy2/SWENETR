@@ -1297,6 +1297,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db,
             vault:vaultInput,
             plan:tahawyPlan,
+            sellerMerchantId:user.id,
+            customerId:order.customer_user_id ?? "guest-order:"+order.id,
             planSha256:tahawyPlanSha256,
             evidenceSha256:destinationEvidenceSha256,
           }));
