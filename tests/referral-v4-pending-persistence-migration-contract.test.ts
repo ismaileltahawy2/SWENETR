@@ -70,8 +70,9 @@ test("pure V4 planner preserves the canonical evidence and separate unit-domain 
   expect(evidence).toContain("snapshotCanonicalMaterial: JSON.stringify(digestMaterial)");
 });
 
-test("design records that TAHAWY persistence waits for an immutable vault source snapshot", () => {
-  expect(design).toContain("TAHAWY");
+test("design records the exact TAHAWY V4 source pools and canonical pending projection", () => {
+  expect(design).toContain("exact TAHAWY unit-domain integration");
+  expect(design).toContain("referral_tree_share_tahawy");
+  expect(design).toContain("one-to-one projection");
   expect(design).toContain("unfunded");
-  expect(design).toContain("source snapshot");
 });
