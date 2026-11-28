@@ -16,6 +16,15 @@ This correction supersedes earlier exact-head status statements below wherever t
 - Issue #170 has zero runner comments/results. No Termux execution is claimed.
 - No production migration, D1 write, collection, payout, reserve release, deployment, or public launch is authorized or claimed.
 
+
+
+## P0 policy gate — commission launch remains default-closed (2026-11-28)
+
+- Issue #79 remains the controlling owner-approved contract: missing/invalid/unavailable protected configuration means OFF; hide the buyer-facing commission preview; keep ordinary order creation and commercial/currency snapshots available; persist `commission_snapshot_required=0` and no commission policy/rate/payer/split/amount or TAHAWY snapshot fields. Only explicit protected owner configuration may enable the 2.50% / 1.25%-per-side exact TAHAWY path.
+- New submissions must compare the client-observed launch state with the protected server state; already-committed idempotent retries are resolved before that comparison. Snapshotless pre-launch orders remain blocked from fulfillment; do not weaken the existing fulfillment guard.
+- Exact-source finding: PR #202 @ `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` still sets `commissionSnapshotRequired = 1` unconditionally and migration 0296 requires exact TAHAWY snapshots on every new idempotent insert. PR #204 @ `e14beeb98911c1ad6f4c9db848be0711d0024eb4` also violates the gate in storefront/API/database behavior and is tracked by Issue #207. Both source tracks remain blocked until one coherent forward-only correction and focused exact-head verification are complete.
+- Do not edit historical migration 0296. Add a forward-only replacement insert guard that permits only fully snapshotless OFF orders or complete exact ON snapshots; preserve all existing fulfillment and immutability guards. Keep the gate OFF. No collection, settlement, payout, production migration, deployment or public release is authorized.
+
 ## Current execution reset — 2026-11-24
 
 This is the controlling execution order. It supersedes older undated or conflicting "next task" lists for sequencing only; it does not erase accepted requirements or authorize merge/deployment/financial activation.
