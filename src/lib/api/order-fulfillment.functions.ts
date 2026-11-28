@@ -844,7 +844,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       if (order.commission_snapshot_required !== 1) {
-        return { ok: false as const, message: "لا يمكن إتمام طلب سُجّل أثناء إغلاق بوابة العمولة؛ يجب إنشاء طلب جديد بعد اعتماد لقطة العمولة وفتح البوابة صراحةً." };
+        return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
       }
       // All new commission writes go through the pending vault and canonical journal.
       // Legacy allocation writers remain unreachable compatibility code for historical review only.
