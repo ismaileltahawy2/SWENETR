@@ -2,9 +2,11 @@
 
 # Merchant-Listed Price and Separate Commission Policy
 
-# Current owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
+> **2026-11-28 GATE CORRECTION — CURRENT AUTHORITY.** The payer and destination rules in this document remain subordinate to the canonical policy baseline. The 2026-11-24 gate-closed fulfillment/unconditional-snapshot statements below are superseded: OFF permits ordinary order creation and merchant acceptance without commission/payer/TAHAWY snapshots, and blocks fulfillment; ON may create the current versioned snapshot for new orders. Use [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) for the lifecycle contract. Pending-vault promotion and funded posting remain separately gated.
 
-This amendment supersedes the dated buyer-pays-full-2.50% section below and any statement that the closed launch gate leaves new orders without a commission snapshot.
+# Historical owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
+
+The following amendment supersedes the dated buyer-pays-full-2.50% section for payer allocation only. Its gate-closed fulfillment and unconditional-snapshot statements are historical and not current behavior.
 
 - Total ordinary-sale commission remains 2.50% of merchant gross sale value.
 - Payer split for new orders: exact v3 TAHAWY snapshot, buyer 1.25% and seller 1.25%. Legacy v5 integer-minor payer fields are compatibility/display projections only; neither party bears the other's share.
