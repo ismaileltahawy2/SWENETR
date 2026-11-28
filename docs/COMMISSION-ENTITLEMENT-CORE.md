@@ -1,5 +1,8 @@
 > **Owner-approved gate amendment — 2026-11-28:** The commission gate is default-OFF. Ordinary orders may be created and accepted with immutable commercial snapshots only, but cannot be fulfilled while OFF. After the protected gate opens, the same accepted order is activated in place from its stored commercial snapshot with complete v5 and exact TAHAWY payer snapshots; no replacement order is created. Activation is one-way, compare-and-set and append-audited. Gate ON is not authorization to collect, pay out, settle, release reserves, or promote pending-vault entries. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
 
+> **Current owner clarification — 2026-11-28:** The earlier V3 implementation note below that assigned an indivisible TAHAWY unit to the customer side is historical and superseded. For every equal-share allocation, including the vertical split between merchant-side and customer-side trees, each side receives the floor share and the complete indivisible remainder is recorded separately in Budget Surplus with reason `fractional_remainder`. This rule applies identically to currency-minor and TAHAWY unit domains. Historical persisted snapshots remain immutable; new policy writes must use the corrected arithmetic.
+
+
 # SWENETR Commission Policy — Owner Approved
 
 ## Owner clarification — independent 40% referral allocation (2026-11-28)
