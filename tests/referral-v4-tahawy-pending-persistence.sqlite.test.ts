@@ -128,7 +128,10 @@ test("V4 TAHAWY populated SQLite plan commits only exact canonical pending entit
     const ids=seed(db,"valid");
     const value=insertPlan(db,ids);
     insertLine(db,ids,value);
+    expect(()=>db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-too-early',?,'commission_vault_held')").run(ids.orderId))
+      .toThrow(/V4 TAHAWY referral projection is committed/);
     insertCommit(db,ids,value);
+    db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-after-v4-commit',?,'commission_vault_held')").run(ids.orderId);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plan_commits WHERE vault_id=?").get(ids.vaultId))
       .toEqual({count:1});
     expect(()=>db.query("UPDATE commission_pending_referral_v4_tahawy_lines SET amount_tahawy='101' WHERE vault_id=?").run(ids.vaultId))
