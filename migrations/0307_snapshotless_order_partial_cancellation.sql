@@ -16,6 +16,7 @@ WHEN NOT EXISTS (
     AND o.status IN ('pending','accepted')
     AND NEW.sequence_number=COALESCE((SELECT MAX(a.sequence_number)+1 FROM order_quantity_adjustments a WHERE a.order_id=o.id),1)
     AND NEW.original_quantity=o.quantity
+    AND o.total_minor=o.unit_price_minor*o.quantity
     AND (
       (o.commission_snapshot_required=1
         AND NEW.original_gross_minor=o.commission_basis_minor
