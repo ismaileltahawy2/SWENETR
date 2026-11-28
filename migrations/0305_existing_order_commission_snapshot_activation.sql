@@ -21,6 +21,29 @@ WHEN OLD.commission_snapshot_required=0
    OR NEW.idempotency_key IS NOT OLD.idempotency_key
    OR OLD.status<>'accepted'
    OR NEW.status IS NOT OLD.status
+   OR OLD.commission_basis_minor IS NOT NULL
+   OR OLD.referral_tree_rule_version IS NOT NULL
+   OR OLD.referral_distribution_policy_version IS NOT NULL
+   OR OLD.commission_destination_policy_version IS NOT NULL
+   OR OLD.commission_policy_version IS NOT NULL
+   OR OLD.commission_transaction_kind IS NOT NULL
+   OR OLD.commission_rate_rule_version IS NOT NULL
+   OR OLD.commission_rate_basis_points IS NOT NULL
+   OR OLD.commission_payer_rule_version IS NOT NULL
+   OR OLD.commission_payer IS NOT NULL
+   OR OLD.commission_split_rule_version IS NOT NULL
+   OR OLD.commission_total_minor IS NOT NULL
+   OR OLD.buyer_commission_minor IS NOT NULL
+   OR OLD.seller_commission_minor IS NOT NULL
+   OR OLD.buyer_payable_total_minor IS NOT NULL
+   OR OLD.seller_net_minor IS NOT NULL
+   OR OLD.commission_payer_tahawy_rule_version IS NOT NULL
+   OR OLD.commission_total_tahawy IS NOT NULL
+   OR OLD.buyer_commission_tahawy IS NOT NULL
+   OR OLD.seller_commission_tahawy IS NOT NULL
+   OR OLD.budget_surplus_remainder_tahawy IS NOT NULL
+   OR OLD.commission_payer_tahawy_snapshot_json IS NOT NULL
+   OR OLD.commission_payer_tahawy_snapshot_sha256 IS NOT NULL
    OR NEW.commission_basis_minor IS NOT NEW.total_minor
    OR NEW.commission_policy_version IS NOT 'commission-policy-v5-ordinary-250bp-shared-payers'
    OR NEW.commission_transaction_kind IS NOT 'ordinary_sale'
