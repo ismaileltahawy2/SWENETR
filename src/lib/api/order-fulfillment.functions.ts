@@ -230,8 +230,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               || adjustment.remaining_payer_buyer_commission_tahawy!==revisedPayer.remaining.buyerCommissionTahawy
               || adjustment.remaining_payer_seller_commission_tahawy!==revisedPayer.remaining.sellerCommissionTahawy
               || adjustment.adjustment_cancelled_payer_commission_total_tahawy!==deltaTotal.toString()
-              || adjustment.adjustment_cancelled_payer_commission_buyer_tahawy!==deltaBuyer.toString()
-              || adjustment.adjustment_cancelled_payer_commission_seller_tahawy!==deltaSeller.toString()
+              || adjustment.adjustment_cancelled_payer_buyer_commission_tahawy!==deltaBuyer.toString()
+              || adjustment.adjustment_cancelled_payer_seller_commission_tahawy!==deltaSeller.toString()
               || adjustment.cancelled_payer_commission_total_tahawy!==revisedPayer.cancelledCommissionTahawy
               || adjustment.cancelled_payer_buyer_commission_tahawy!==revisedPayer.cancelledBuyerCommissionTahawy
               || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy) {
