@@ -25,6 +25,8 @@ test("storefront preview is hidden unless the server launch status is explicitly
   expect(storefront).toContain("commissionPreviewEnabled && buyerFeePreview");
   expect(storefront).toContain("commissionLaunchEnabled: commissionPreviewEnabled");
   expect(storefront).toContain("formatTahawyAmount");
+  expect(storefront).toContain("سيظل الطلب الأصلي محفوظًا، وبعد فتح البوابة يُعاد تنشيطه دون إنشاء طلب جديد.");
+  expect(storefront).toContain("The original order remains saved and will be activated in place after the gate opens");
 });
 
 test("new order API uses protected server setting and rejects stale page state after idempotent replay", () => {
