@@ -1485,14 +1485,13 @@ CircleCI `ci/circleci: verify` passed on exact current PR #169 head `5dd486ed073
 PR #169 remains open, Draft, unmerged, and mergeable. No local Bun run is claimed. No merge, production migration/deployment, collection, payout, settlement, reserve release, or commission launch-gate change is authorized.
 
 
-### Commission launch-gate behavior — owner clarification (2026-11-24)
+### HISTORICAL / SUPERSEDED — Commission launch-gate proposal (2026-11-24)
 
-The commission launch gate controls whether completed-order commission entitlements are promoted into the normal allocation/distribution books; it must not stop commerce. New orders always preserve the immutable v5 commission snapshot. If the gate is closed when an order is fulfilled, its complete commission entitlement is stored in a dedicated pending commission vault in the same atomic transaction as fulfillment. On reopening, a controlled idempotent promotion process adds the held entitlement to the normal commission ledgers exactly once. The vault is an accounting hold only and does not authorize collection, payout, settlement, or release of funds. Historical v4 buyer-paid snapshots remain immutable and are not rewritten.
+The 2026-11-24 proposal below described unconditional snapshots and gate-closed fulfillment into a pending vault. It is not the current lifecycle and must not be used for new implementation or acceptance.
 
-Implementation remains outstanding. Required controls include server-authoritative gate reads, atomic vault persistence, exact amount/currency/snapshot binding, append-only evidence, idempotent promotion and replay reconciliation, and tests for gate-off fulfillment, retries, concurrent promotion, partial failure, reopen/close cycles, and v4 compatibility. No production migration, live financial effect, gate activation, merge, or deployment is authorized.
+**Current contract (2026-11-28):** [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) controls. While OFF, ordinary order placement and merchant acceptance remain available without commission, payer, split, amount or TAHAWY snapshots; snapshotless orders cannot be fulfilled and no pending-vault fulfillment row is created. When explicitly ON, new orders may receive the current versioned commission snapshot. Gate activation does not itself authorize funded posting, reserve release, settlement, payout or deployment. Historical v4 buyer-paid snapshots remain immutable.
 
-
-Detailed implementation contract: [Pending Commission Vault design (2026-11-24)](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md). This is the authoritative lifecycle specification for gate-closed fulfillment and gate-reopen promotion; implementation remains outstanding.
+The following 2026-11-24 design text is retained for provenance only; its gate-closed fulfillment tests and pending-vault flow are superseded.
 
 
 
