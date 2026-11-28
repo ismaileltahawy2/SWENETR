@@ -1,0 +1,35 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const api = readFileSync(new URL("../src/lib/api/commission.functions.ts", import.meta.url), "utf8");
+const endpoint = api.slice(api.indexOf("export const getOwnerPendingReferralV4CanonicalAudit"));
+
+test("V4 canonical reconciliation is owner-only and reads both immutable unit domains", () => {
+  expect(endpoint).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(endpoint).toContain("FROM commission_pending_referral_v4_plans");
+  expect(endpoint).toContain("FROM commission_pending_referral_v4_lines");
+  expect(endpoint).toContain("FROM commission_pending_destination_lines");
+  expect(endpoint).toContain("FROM commission_pending_referral_v4_tahawy_plans");
+  expect(endpoint).toContain("FROM commission_pending_referral_v4_tahawy_lines");
+  expect(endpoint).toContain("FROM commission_pending_tahawy_lines");
+  expect(endpoint).toContain("FROM commission_ledger_entries");
+  expect(endpoint).toContain("auditPendingReferralV4CanonicalProjection");
+});
+
+test("V4 canonical reconciliation is read-only and cannot post, release, settle, or pay", () => {
+  expect(endpoint).toContain("ledgerRowsInserted:false as const");
+  expect(endpoint).toContain("reservesChanged:false as const");
+  expect(endpoint).toContain("settlementOrPayoutPerformed:false as const");
+  expect(endpoint).not.toContain("INSERT INTO");
+  expect(endpoint).not.toContain("UPDATE ");
+  expect(endpoint).not.toContain("DELETE FROM");
+  expect(endpoint).toContain("sourceOfTruth:\"commission_ledger_entries\" as const");
+});
+
+test("V4 reconciliation fails closed on missing or ambiguous source commits and plans", () => {
+  expect(endpoint).toContain("vaultRows.results.length !== 1");
+  expect(endpoint).toContain("destinationCommits.length !== 1");
+  expect(endpoint).toContain("currencyPlans.length !== 1");
+  expect(endpoint).toContain("tahawyPlans.length !== 1");
+  expect(endpoint).toContain("v4_plan_or_source_commit_missing_or_ambiguous");
+});
