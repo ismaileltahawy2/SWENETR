@@ -32,8 +32,8 @@ The binding must remain unset/false until the owner explicitly authorizes openin
 4. Set `commission_snapshot_required=0`.
 5. Persist **no commission-specific basis or snapshot**: `commission_basis_minor` remains NULL, as do commission policy/rate/payer/split/amount fields, destination-policy snapshots, TAHAWY payer fields, and commission preview values.
 6. Do not infer a commission amount from the commercial total, and do not create a pending-vault entitlement.
-7. Block fulfillment of snapshotless orders at both the API and database boundaries. An order created while OFF remains snapshotless and unfulfillable even if the gate is later switched ON. The customer must create a new order after the gate is explicitly enabled.
-8. Do not backfill, upgrade, or mutate an OFF order during idempotent replay or when the gate changes.
+7. Block fulfillment of snapshotless orders at both the API and database boundaries while OFF.
+8. When the gate later opens, the next authorized fulfillment attempt activates the same accepted order in place from its original commercial snapshot. Do not create a replacement order, re-reserve stock, or change its idempotency key.
 
 The commercial `unit_price_minor` and `total_minor` remain intact. `commission_basis_minor` is a commission-only field and must remain NULL while OFF.
 
