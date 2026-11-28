@@ -98,6 +98,21 @@ test("association and horizontal equal shares preserve indivisible TAHAWY remain
   ]);
 });
 
+
+test("vertical equal-share indivisible TAHAWY remainder goes to Budget Surplus", () => {
+  const plan = planCommissionTahawyEntitlements({
+    grossMinor: 1,
+    evidence: {
+      ...evidence(),
+      verticalMerchant: { state: "verified_present", recipients: [{ id: "merchant-referrer", depthFromRoot: 0 }] },
+      verticalCustomer: { state: "verified_present", recipients: [{ id: "customer-referrer", depthFromRoot: 0 }] },
+    },
+  });
+  const vertical = plan.lines.filter(line => line.component === "vertical");
+  expect(vertical.filter(line => line.disposition === "reward").map(line => line.amountTahawy)).toEqual(["250000", "250000"]);
+  expect(vertical.find(line => line.disposition === "budget_surplus")?.amountTahawy).toBe("1");
+});
+
 test("rejects unverified identities and seller self-referral in TAHAWY entitlements", () => {
   expect(() => planCommissionTahawyEntitlements({
     grossMinor:20,
