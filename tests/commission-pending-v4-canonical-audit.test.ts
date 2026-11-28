@@ -1,0 +1,164 @@
+import { expect, test } from "bun:test";
+import {
+  auditPendingReferralV4CanonicalProjection,
+  type PendingReferralV4CanonicalAuditInput,
+} from "../src/lib/commerce/commission-pending-v4-canonical-audit";
+
+const hash = (c: string) => c.repeat(64);
+
+function fixture(): PendingReferralV4CanonicalAuditInput {
+  const source = {
+    vaultId: "vault-1",
+    orderId: "order-1",
+    payloadSha256: hash("a"),
+    commissionPolicyVersion: "commission-policy-v5",
+    destinationPolicyVersion: "commission-destination-v2",
+    currency: "EGP",
+    currencyMinorUnitPrecision: 2,
+    currencyDefinitionVersionId: "egp-v1",
+    grossMinor: "8000",
+  };
+  const currencyV4Lines = [{
+    id: "v4-cash-1", vault_id: source.vaultId, order_id: source.orderId,
+    mechanism: "vertical" as const, subpath: "vertical_customer" as const,
+    recipient_id: "customer-referrer", disposition: "reward" as const,
+    disposition_reason: "eligible_beneficiary" as const, amount_minor: "100", depth_from_root: 1,
+  }];
+  const currencyDestinationLines = [{
+    id: "dest-cash-1", vault_id: source.vaultId, order_id: source.orderId,
+    source_component: "vertical" as const, destination: "vertical_customer",
+    recipient_id: "customer-referrer", disposition: "reward", reason: "eligible_beneficiary",
+    amount_minor: "100", currency: "EGP", currency_minor_unit_precision: 2,
+    currency_definition_version_id: "egp-v1", depth_from_root: 1,
+  }];
+  const tahawyV4Lines = [{
+    id: "v4-tahawy-1", vault_id: source.vaultId, order_id: source.orderId,
+    mechanism: "horizontal" as const, subpath: "horizontal_merchant" as const,
+    recipient_id: "route-referrer", disposition: "reward" as const,
+    disposition_reason: "eligible_beneficiary" as const, amount_tahawy: "9000000000", depth_from_root: null,
+  }];
+  const tahawySourceLines = [{
+    id: "tahawy-source-1", vault_id: source.vaultId, order_id: source.orderId,
+    component: "horizontal" as const, destination: "horizontal_merchant",
+    recipient_id: "route-referrer", disposition: "reward", reason: "eligible_beneficiary",
+    amount_tahawy: "9000000000", depth_from_root: null,
+  }];
+  const journalEntries = [
+    {
+      id: "journal-cash-1", source_table: "commission_pending_destination_lines",
+      source_id: "dest-cash-1", order_id: "order-1", line_id: "dest-cash-1",
+      entry_kind: "entitlement", account_code: "vertical_customer", component: "vertical",
+      recipient_id: "customer-referrer", disposition: "reward", reason: "eligible_beneficiary",
+      unit_domain: "currency_minor" as const, currency: "EGP", currency_minor_unit_precision: 2,
+      currency_definition_version_id: "egp-v1", amount_minor: "100", amount_tahawy: null,
+      direction: "memo", commission_policy_version: "commission-policy-v5",
+      destination_policy_version: "commission-destination-v2", source_sha256: hash("a"),
+      source_currency: null, source_currency_minor_unit_precision: null,
+      source_currency_definition_version_id: null, source_amount_minor: null,
+    },
+    {
+      id: "journal-tahawy-1", source_table: "commission_pending_vault",
+      source_id: "vault-1:tahawy:line:tahawy-source-1", order_id: "order-1", line_id: "tahawy-source-1",
+      entry_kind: "entitlement", account_code: "horizontal_merchant", component: "horizontal",
+      recipient_id: "route-referrer", disposition: "reward", reason: "eligible_beneficiary",
+      unit_domain: "tahawy_units" as const, currency: null, currency_minor_unit_precision: null,
+      currency_definition_version_id: null, amount_minor: null, amount_tahawy: "9000000000",
+      direction: "memo", commission_policy_version: "commission-policy-v5",
+      destination_policy_version: "commission-destination-v2", source_sha256: hash("a"),
+      source_currency: "EGP", source_currency_minor_unit_precision: 2,
+      source_currency_definition_version_id: "egp-v1", source_amount_minor: "8000",
+    },
+  ];
+  const plan = (count: number, pool: string): PendingReferralV4CanonicalAuditInput["currencyPlan"] => ({
+    planSha256: hash("b"), committedPlanSha256: hash("b"),
+    evidenceSha256: hash("c"), committedEvidenceSha256: hash("c"),
+    sourceFulfillmentEvidenceSha256: hash("a"), destinationEvidenceSha256: hash("a"),
+    lineCount: count, committedLineCount: count, verticalPool: pool, horizontalPool: pool,
+  });
+  return {
+    source,
+    currencyPlan: plan(1, "100"),
+    tahawyPlan: plan(1, "9000000000"),
+    currencyV4Lines, currencyDestinationLines, tahawyV4Lines, tahawySourceLines, journalEntries,
+  };
+}
+
+test("V4 currency-minor and TAHAWY projections reconcile one-to-one with canonical memo entries", () => {
+  const result = auditPendingReferralV4CanonicalProjection(fixture());
+  expect(result.ok).toBe(true);
+  expect(result.reasons).toEqual([]);
+  expect(result.counts).toEqual({
+    currencyV4Lines: 1, currencyDestinationLines: 1, currencyJournalEntries: 1,
+    tahawyV4Lines: 1, tahawySourceLines: 1, tahawyJournalEntries: 1,
+  });
+  expect(result.unitDomainsSeparated).toBe(true);
+  expect(result.readOnly).toBe(true);
+  expect(result.settlementOrPayoutPerformed).toBe(false);
+});
+
+test("audit rejects missing, duplicate, extra, cross-order, and mismatched canonical sources", () => {
+  const missing = fixture();
+  missing.currencyDestinationLines = [];
+  expect(auditPendingReferralV4CanonicalProjection(missing).ok).toBe(false);
+
+  const duplicate = fixture();
+  duplicate.currencyDestinationLines = [...duplicate.currencyDestinationLines, { ...duplicate.currencyDestinationLines[0], id: "dest-duplicate" }];
+  expect(auditPendingReferralV4CanonicalProjection(duplicate).reasons).toContain("currency_minor:one_to_one_count_mismatch");
+
+  const crossOrder = fixture();
+  crossOrder.tahawyV4Lines = [{ ...crossOrder.tahawyV4Lines[0], order_id: "other-order" }];
+  expect(auditPendingReferralV4CanonicalProjection(crossOrder).reasons).toContain("tahawy_units:v4_cross_order_or_vault");
+
+  const badSource = fixture();
+  badSource.currencyDestinationLines = [{ ...badSource.currencyDestinationLines[0], amount_minor: "101" }];
+  expect(auditPendingReferralV4CanonicalProjection(badSource).reasons).toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
+
+  const extraJournal = fixture();
+  extraJournal.journalEntries = [...extraJournal.journalEntries, { ...extraJournal.journalEntries[0], id: "journal-extra", source_id: "other-source" }];
+  expect(auditPendingReferralV4CanonicalProjection(extraJournal).reasons).toContain("currency_minor:one_to_one_count_mismatch");
+});
+
+test("audit rejects held and budget-surplus entries with the wrong canonical account mapping", () => {
+  const held = fixture();
+  held.tahawyV4Lines = [{ ...held.tahawyV4Lines[0], disposition: "held", disposition_reason: "evidence_unverified", subpath: null, recipient_id: null, amount_tahawy: "9000000000" }];
+  held.tahawySourceLines = [{ ...held.tahawySourceLines[0], destination: "horizontal_merchant", disposition: "held", reason: "evidence_unverified", recipient_id: null }];
+  held.journalEntries = [{ ...held.journalEntries[0] }, {
+    ...held.journalEntries[1], account_code: "horizontal_merchant", disposition: "held",
+    reason: "evidence_unverified", recipient_id: null,
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(held).reasons).toContain("tahawy_units:journal_provenance_or_disposition_mismatch:v4-tahawy-1");
+
+  const surplus = fixture();
+  surplus.currencyV4Lines = [{ ...surplus.currencyV4Lines[0], subpath: null, recipient_id: null, disposition: "budget_surplus", disposition_reason: "verified_absent" }];
+  surplus.currencyDestinationLines = [{ ...surplus.currencyDestinationLines[0], destination: "budget_surplus", recipient_id: null, disposition: "budget_surplus", reason: "verified_absent" }];
+  surplus.journalEntries = [{
+    ...surplus.journalEntries[0], account_code: "vertical_customer", component: "vertical",
+    disposition: "budget_surplus", reason: "verified_absent", recipient_id: null,
+  }, surplus.journalEntries[1]];
+  expect(auditPendingReferralV4CanonicalProjection(surplus).reasons).toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
+});
+
+test("audit validates immutable plan hashes, evidence hashes, source digest, and exact line counts", () => {
+  const invalid = fixture();
+  invalid.tahawyPlan = { ...invalid.tahawyPlan, committedPlanSha256: hash("d"), committedLineCount: 2 };
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("tahawy_v4:plan_hash_mismatch");
+  expect(result.reasons).toContain("tahawy_v4:line_count_mismatch");
+});
+
+test("TAHAWY values remain canonical decimal text and are never converted through Number", () => {
+  const huge = fixture();
+  const amount = "900719925474099312345678901234567890";
+  huge.tahawyV4Lines = [{ ...huge.tahawyV4Lines[0], amount_tahawy: amount }];
+  huge.tahawySourceLines = [{ ...huge.tahawySourceLines[0], amount_tahawy: amount }];
+  huge.journalEntries = [
+    huge.journalEntries[0],
+    { ...huge.journalEntries[1], amount_tahawy: amount },
+  ];
+  huge.tahawyPlan = { ...huge.tahawyPlan, verticalPool: amount, horizontalPool: "0" };
+  expect(auditPendingReferralV4CanonicalProjection(huge).ok).toBe(true);
+  const malformed = fixture();
+  malformed.tahawyV4Lines = [{ ...malformed.tahawyV4Lines[0], amount_tahawy: "09" }];
+  expect(auditPendingReferralV4CanonicalProjection(malformed).reasons).toContain("tahawy_units:non_canonical_amount");
+});
