@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
 import { digestHex } from "../server/request-security.server";
+import { bindings } from "../bindings.server";
+import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
@@ -73,6 +75,31 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+            // Reactivate this exact order after the protected gate opens; never create a replacement order.
+      if (order.commission_snapshot_required === 0) {
+        if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
+          return { ok: false as const, message: "الطلب محفوظ كما هو، وسيُعاد تنشيط الطلب نفسه بعد فتح بوابة العمولة دون إنشاء طلب جديد." };
+        }
+        if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id || !order.merchant_id || !Number.isSafeInteger(order.total_minor) || order.total_minor <= 0) {
+          return { ok: false as const, message: "تعذر إثبات لقطة السعر والعملة الأصلية؛ أوقفنا تنشيط الطلب للمراجعة." };
+        }
+        let activatedPrice: ReturnType<typeof snapshotCommissionOrderLine>;
+        let activatedTahawy: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
+        try {
+          activatedPrice = snapshotCommissionOrderLine({ lineId:order.idempotency_key,merchantId:order.merchant_id,listedUnitMinor:order.unit_price_minor,merchantDiscountUnitMinor:0,quantity:order.quantity,currency:{currency:order.currency,minorUnitPrecision:order.currency_minor_unit_precision,definitionVersionId:order.currency_definition_version_id} });
+          activatedTahawy = snapshotCommissionPayerTahawyOrderLine({ lineId:order.idempotency_key,merchantId:order.merchant_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id });
+        } catch { return { ok:false as const,message:"تعذر إنشاء لقطة العمولة من بيانات الطلب الأصلية؛ لم يتغير الطلب." }; }
+        if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
+        const tahawyJson=JSON.stringify(activatedTahawy);
+        const tahawySha=await digestHex(tahawyJson);
+        const eventId=uuid();
+        const activationResults=await db.batch([
+          db.prepare("UPDATE orders SET commission_basis_minor=?,commission_snapshot_required=1,commission_policy_version=?,commission_transaction_kind=?,commission_rate_rule_version=?,commission_rate_basis_points=?,commission_payer_rule_version=?,commission_payer='shared',commission_split_rule_version=?,commission_total_minor=?,buyer_commission_minor=?,seller_commission_minor=?,buyer_payable_total_minor=?,seller_net_minor=?,referral_tree_rule_version=?,referral_distribution_policy_version=?,commission_destination_policy_version=?,commission_payer_tahawy_rule_version=?,commission_total_tahawy=?,buyer_commission_tahawy=?,seller_commission_tahawy=?,budget_surplus_remainder_tahawy=?,commission_payer_tahawy_snapshot_json=?,commission_payer_tahawy_snapshot_sha256=? WHERE id=? AND merchant_id=? AND status='accepted' AND commission_snapshot_required=0 AND commission_basis_minor IS NULL AND commission_policy_version IS NULL AND commission_total_minor IS NULL AND commission_payer_tahawy_snapshot_json IS NULL AND commission_payer_tahawy_snapshot_sha256 IS NULL").bind(order.total_minor,activatedPrice.commissionPolicyVersion,activatedPrice.commissionTransactionKind,activatedPrice.commissionRateRuleVersion,activatedPrice.commissionRateBasisPoints,activatedPrice.payerRuleVersion,activatedPrice.commissionSplitRuleVersion,activatedPrice.commissionMinor,activatedPrice.buyerCommissionMinor,activatedPrice.sellerCommissionMinor,activatedPrice.buyerPayableTotalMinor,activatedPrice.sellerNetMinor,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2,COMMISSION_DESTINATION_POLICY_V2,activatedTahawy.payerRuleVersion,activatedTahawy.commissionTahawy,activatedTahawy.buyerCommissionTahawy,activatedTahawy.sellerCommissionTahawy,activatedTahawy.budgetSurplusRemainderTahawy,tahawyJson,tahawySha,order.id,user.id),
+          db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'commission_snapshot_activated','Activated the original order after the protected commission gate opened; commercial snapshots were preserved' WHERE changes()=1").bind(eventId,order.id),
+        ]);
+        if (!activationResults[0]?.meta?.changes || !activationResults[1]?.meta?.changes) return { ok:false as const,message:"تعارضت محاولة تنشيط الطلب مع تحديث متزامن؛ أعد محاولة تنفيذ الطلب الأصلي دون إنشاء طلب بديل." };
+        Object.assign(order,{commission_basis_minor:order.total_minor,commission_snapshot_required:1,commission_policy_version:activatedPrice.commissionPolicyVersion,commission_transaction_kind:activatedPrice.commissionTransactionKind,commission_rate_rule_version:activatedPrice.commissionRateRuleVersion,commission_rate_basis_points:activatedPrice.commissionRateBasisPoints,commission_payer_rule_version:activatedPrice.payerRuleVersion,commission_payer:"shared",commission_split_rule_version:activatedPrice.commissionSplitRuleVersion,commission_total_minor:activatedPrice.commissionMinor,buyer_commission_minor:activatedPrice.buyerCommissionMinor,seller_commission_minor:activatedPrice.sellerCommissionMinor,buyer_payable_total_minor:activatedPrice.buyerPayableTotalMinor,seller_net_minor:activatedPrice.sellerNetMinor,referral_tree_rule_version:REGISTRATION_TREE_RULE_V1,referral_distribution_policy_version:REFERRAL_DISTRIBUTION_POLICY_V2,commission_destination_policy_version:COMMISSION_DESTINATION_POLICY_V2,commission_payer_tahawy_rule_version:activatedTahawy.payerRuleVersion,commission_total_tahawy:activatedTahawy.commissionTahawy,buyer_commission_tahawy:activatedTahawy.buyerCommissionTahawy,seller_commission_tahawy:activatedTahawy.sellerCommissionTahawy,budget_surplus_remainder_tahawy:activatedTahawy.budgetSurplusRemainderTahawy,commission_payer_tahawy_snapshot_json:tahawyJson,commission_payer_tahawy_snapshot_sha256:tahawySha});
+      }
       if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id) {
         return { ok: false as const, message: "الطلب لا يحتوي على لقطة دقة عملة موثقة؛ تم إبقاؤه للمراجعة دون إعادة تفسير الطلب القديم أو إنشاء قيود مالية." };
       }
