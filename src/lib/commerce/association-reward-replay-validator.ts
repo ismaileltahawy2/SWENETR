@@ -117,6 +117,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && snapshot.canonicalProductId === input.canonicalProductId
         && snapshot.matchedProductId === row.matched_product_id
         && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
+        && (!("buyerExcluded" in snapshot) || snapshot.buyerExcluded === true)
         && typeof snapshot.eligibilityCheckedAtWrite === "string"
         && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
       if (!identityBound) return false;

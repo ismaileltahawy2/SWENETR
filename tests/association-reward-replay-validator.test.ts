@@ -25,6 +25,7 @@ const validSnapshot = (matchedProductId = "product-x") => JSON.stringify({
   priorFulfilledSales: 3,
   ruleVersion: "association-tahawy-v2-floor-remainder",
   sellerExcluded: true,
+  buyerExcluded: true,
   eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
 });
 
@@ -257,6 +258,26 @@ test("rejects a minor-only fractional replay that names the buyer as an Associat
       idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
     }],
     minorRewardRows: [{ merchant_id: base.customerId, matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
+test("rejects an Association eligibility snapshot that explicitly denies buyer exclusion", () => {
+  const invalidSnapshot = JSON.parse(validSnapshot()) as Record<string, unknown>;
+  invalidSnapshot.buyerExcluded = false;
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: "merchant-a",
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: "EGP",
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: JSON.stringify(invalidSnapshot),
+    }],
+    surplusRows: [],
+    minorRewardRows: [],
   })).toBe(false);
 });
 
