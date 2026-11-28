@@ -1741,3 +1741,13 @@ CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the Ci
 - Added the Issue #79 default-closed commission launch gate to the canonical policy baseline and policy-to-architecture traceability. OFF means ordinary order creation remains available but commission preview and commission/payer/TAHAWY snapshots are absent; snapshotless orders remain blocked from fulfillment.
 - Recorded that PR #202 @ `78676ad` itself violates the gate through unconditional `commissionSnapshotRequired=1` and migration 0296's mandatory exact-payer snapshot trigger. Added this source finding to Issue #207; historical migration 0296 remains immutable and the correction must be forward-only.
 - Refreshed the Knowledge Base index with PR #201 exact head `9833a4c`, Issue #206's runner-format rejection (exit 2, no test execution), and the corrected exact-SHA Termux retry Issue #208. No result is assumed for #208 until the runner reports it.
+
+
+## 2026-11-28 — PR #213 integrated commission gate and V4 referral persistence
+
+- Merged PR #213 at exact commit `2f249625f9f23fef60143716ea4b9be3fcd91db4`. CircleCI `ci/circleci: verify` passed on that exact merge SHA.
+- Integrated the default-OFF commission preview/snapshot gate, forward-only migrations 0302/0303, same-order in-place activation and snapshotless partial-cancellation handling (0305/0307), and V4 exact TAHAWY pending referral plan/line/commit plus Budget Surplus projection guards (0308).
+- Preserved independent vertical customer/merchant registration referral and horizontal merchant-only transaction referral pools; no cross-pool transfer. Buyer/seller transaction principals are excluded from referral and Association rewards.
+- PR #201 was closed unmerged. Its documentation changes were transplanted to PR #216 on the current source branch; exact docs head `e7c3e90d964173f60654d47d1232a45e056e9ad5` passed CircleCI.
+- The source child head `d3df93915559d00d66a6c3234142fbe4cba6d1cd` currently has CircleCI FAILURE; the root cause is unknown from accessible logs. Termux Issue #215 targets this exact SHA and has no result. Do not treat either the merge-commit CI pass or PR #216 docs CI pass as a pass on the child SHA or as Termux acceptance.
+- Funded canonical-journal promotion, authoritative funded Budget Surplus posting, exactly-once settlement/reversal, payout controls, populated/hosted D1 acceptance and production rollout remain separate gates. No production migration, collection, payout, settlement, deployment or public release occurred.
