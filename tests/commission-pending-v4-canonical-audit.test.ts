@@ -17,6 +17,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
     currencyMinorUnitPrecision: 2,
     currencyDefinitionVersionId: "egp-v1",
     grossMinor: "8000",
+    destinationEvidenceSha256: hash("a"),
   };
   const currencyV4Lines = [{
     id: "v4-cash-1", vault_id: source.vaultId, order_id: source.orderId,
@@ -51,7 +52,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
       recipient_id: "customer-referrer", disposition: "reward", reason: "eligible_beneficiary",
       unit_domain: "currency_minor" as const, currency: "EGP", currency_minor_unit_precision: 2,
       currency_definition_version_id: "egp-v1", amount_minor: "100", amount_tahawy: null,
-      direction: "memo", commission_policy_version: "commission-policy-v5",
+      direction: "memo", commission_policy_version: null,
       destination_policy_version: "commission-destination-v2", source_sha256: hash("a"),
       source_currency: null, source_currency_minor_unit_precision: null,
       source_currency_definition_version_id: null, source_amount_minor: null,
@@ -114,7 +115,7 @@ test("audit rejects missing, duplicate, extra, cross-order, and mismatched canon
   expect(auditPendingReferralV4CanonicalProjection(badSource).reasons).toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
 
   const extraJournal = fixture();
-  extraJournal.journalEntries = [...extraJournal.journalEntries, { ...extraJournal.journalEntries[0], id: "journal-extra", source_id: "other-source" }];
+  extraJournal.journalEntries = [...extraJournal.journalEntries, { ...extraJournal.journalEntries[0], id: "journal-extra" }];
   expect(auditPendingReferralV4CanonicalProjection(extraJournal).reasons).toContain("currency_minor:one_to_one_count_mismatch");
 });
 
