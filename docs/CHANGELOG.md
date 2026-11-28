@@ -1,3 +1,5 @@
+> **2026-11-28 — Commission launch-gate documentation correction (current authority).** `COMMISSION-LAUNCH-GATE.md` and migrations 0302–0303 define the current default-closed contract: OFF permits ordinary order creation/merchant acceptance but persists no commission/payer/split/amount/TAHAWY snapshot, and snapshotless orders cannot be fulfilled or written to the pending vault. Explicit ON permits the current versioned snapshot path for new orders; it does not enable funded posting, reserve release, settlement or payout. Older 2026-11-24 changelog entries below describing unconditional snapshots or gate-closed fulfillment are preserved as historical implementation notes and are superseded for current behavior. Historical snapshots and failure evidence are not rewritten.
+
 ## 2026-11-28 — Termux runner rejection and clean retry recorded
 
 - Issue #206 was closed after the runner rejected its task body before test execution (exit code 2); it is not a Bun test result and does not change the historical #203 failure.
