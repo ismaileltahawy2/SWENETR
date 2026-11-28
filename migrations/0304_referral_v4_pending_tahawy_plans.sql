@@ -275,9 +275,10 @@ WHEN NEW.event_type='commission_vault_held'
   WHERE p.order_id=NEW.order_id
  )
  AND NOT EXISTS (
-  SELECT 1 FROM commission_pending_referral_v4_tahawy_plans p
-  JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
-  WHERE p.order_id=NEW.order_id AND c.order_id=NEW.order_id AND c.vault_id=p.vault_id
+  SELECT 1 FROM commission_pending_referral_v4_plans cp
+  JOIN commission_pending_referral_v4_tahawy_plans p ON p.vault_id=cp.vault_id AND p.order_id=cp.order_id
+  JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id AND c.vault_id=p.vault_id
+  WHERE cp.order_id=NEW.order_id AND p.order_id=NEW.order_id AND c.order_id=NEW.order_id
  )
 BEGIN
  SELECT RAISE(ABORT,'commission vault cannot be held before the V4 TAHAWY referral projection is committed');
