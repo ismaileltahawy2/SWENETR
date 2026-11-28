@@ -13,12 +13,12 @@ The ordinary-sale commission remains 2.5% of merchant gross. Payer responsibilit
 - Buyer and seller TAHAWY shares are equal.
 - The two shares conserve the exact 2.5% commission in TAHAWY.
 - Do not round the 2.5% commission to an integer minor unit before splitting it.
-- Do not assign an indivisible whole piastre/cent to either payer or to Budget Surplus.
+- Exact payer responsibility is equal in TAHAWY. Where integer currency-minor payer fields are projected, the canonical v5 rule uses deterministic ceil/floor apportionment (buyer receives ceil, seller receives floor) so the two stored minor-unit shares conserve `commissionMinor`. This rounded minor-unit projection is not the exact payer split; the equal TAHAWY snapshot remains the precision record.
 - Only a genuinely unallocatable fractional TAHAWY remainder may be represented as Budget Surplus dust.
 
-## Demonstrating the defect in the existing v5 implementation
+## Integer-minor projection versus exact payer split
 
-For gross = 1,000 currency minor units, 2.5% is 25 minor units. The existing v5 implementation assigns 13 minor units to the buyer and 12 to the seller. That is not an equal 1.25% / 1.25% split.
+For gross = 1,000 currency minor units, 2.5% is 25 minor units. The canonical integer-minor projection assigns 13 minor units to the buyer and 12 to the seller because a 25-unit amount cannot be divided into equal whole-minor shares. This is the deterministic payable/net projection, not the exact economic payer split. The exact equal 1.25% / 1.25% responsibility is preserved separately in TAHAWY:
 
 The exact TAHAWY calculation is:
 
