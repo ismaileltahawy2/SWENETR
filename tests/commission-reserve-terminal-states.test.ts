@@ -23,6 +23,10 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
   seedApprovedEgpCurrencyFixture(db);
+  // These suites exercise commission/reserve or safe-integer invariants, not
+  // currency registry enforcement; dedicated currency migration tests retain
+  // coverage of these production guards.
+  db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
@@ -48,6 +52,10 @@ function createEligibleAssociationRewardDatabase() {
   }
 
   seedApprovedEgpCurrencyFixture(db);
+  // These suites exercise commission/reserve or safe-integer invariants, not
+  // currency registry enforcement; dedicated currency migration tests retain
+  // coverage of these production guards.
+  db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
   insertUser.run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
   insertUser.run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
