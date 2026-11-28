@@ -1,3 +1,5 @@
+> **Current gate clarification — 2026-11-28:** Currency-definition snapshots are commercial integrity data and remain mandatory for ordinary product/order creation whether the commission gate is OFF or ON. OFF orders still retain the merchant unit-price, quantity, gross total, currency, precision, and immutable currency-definition version. What remains NULL while OFF is the commission-only basis and every commission/v5/TAHAWY payer snapshot; those are created only for new orders after explicit gate authorization. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
 # Commission Currency Precision Snapshot — 2026-11-25
 
 ## Status
