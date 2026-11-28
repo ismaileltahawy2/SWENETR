@@ -171,7 +171,7 @@ The policy mapping and acceptance requirements above remain current. The older P
 - PR #201 was closed unmerged; PR #216 is the active documentation reconciliation branch. No PR merge, production migration, gate activation, financial posting, collection, reserve release, settlement, payout, deployment or public release is authorized by this traceability update.
 
 
-## 12. V4 pending-to-canonical promotion — new P0 implementation gate (2026-11-28)
+## 12. HISTORICAL / SUPERSEDED — V4 pending-to-canonical promotion proposal (2026-11-28)
 
 - **Issue #217** tracks the missing current-policy promotion command. This is downstream of PR #213's completed V4 pending currency-minor and exact TAHAWY projections; it does not reopen Issue #209's source-persistence scope.
 - Direct source finding: `materializeOwnerReferralEntitlements` in `src/lib/api/referral-settlement.functions.ts` returns `commission_vault_promotion_not_implemented` when a `commission_pending_vault` row exists. The legacy V2/V3 settlement endpoint therefore cannot promote the current V4 pending-vault path.
@@ -192,6 +192,6 @@ The policy mapping and acceptance requirements above remain current. The older P
 
 The earlier Section 12 describes Issue #217 as a pending-to-canonical promotion writer. That framing is superseded by the source-level finding recorded in Issue #217: migrations 0286/0290 already capture canonical pending destination and TAHAWY source lines as memo entries in the single append-only `commission_ledger_entries` journal. V4 rows are projections of those source rows. Writing a second set of journal entitlements would duplicate economic entries.
 
-The implemented Issue #217 scope is therefore a **read-only, owner-gated reconciliation audit**, not a promotion/posting command. PR #218 exact head `dfd19b6da22730a7a3ec72660122c6486687b6fb` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/3495929a-4236-4eec-b9d1-1e5fa9645946/job/50d5eef1-9a6e-4e20-89be-c97f9980558a. It checks one-to-one V4 currency and TAHAWY projection chains, exact memo identity/idempotency, source/evidence/plan/commit binding, held mappings, committed pool totals, and independent vertical/horizontal conservation. Migration 0309 is a forward-only trigger repair to supply the immutable source digest; it does not rewrite historical journal rows.
+The implemented Issue #217 scope is a **read-only, owner-gated reconciliation audit**, not a promotion/posting command. PR #218 previously passed CircleCI on `dfd19b6...`; the current head `c8de83423a4f359eba8f579f46161e43a5b6947e` adds non-referral source-identity exclusions under damaged table/classifier fields and focused regressions. Its exact-head CircleCI run is pending: https://app.circleci.com/workflow/3af04fd4-8ee7-46a4-b219-7b1399ea9200/job/3a715816-c563-4a39-9105-8d1171243dda. Migration 0309 is a forward-only trigger repair to supply the immutable source digest; it does not rewrite historical journal rows.
 
 PR #218 remains Draft/open/unmerged. Termux Issue #215 remains pending with no runner output. Populated/hosted D1 acceptance, any future funded posting/promotion, reserve release, settlement/reversal and payout are separate gates. No financial activation, production migration, deployment or public release is authorized.
