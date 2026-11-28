@@ -71,8 +71,8 @@ test("pure V4 planner preserves the canonical evidence and separate unit-domain 
 });
 
 test("design records the exact TAHAWY V4 source pools and canonical pending projection", () => {
-  expect(design).toContain("V4 TAHAWY unit-domain integration");
-  expect(design).toContain("vertical_pool_tahawy");
+  expect(design).toContain("exact TAHAWY unit-domain integration");
+  expect(design).toContain("referral_tree_share_tahawy");
   expect(design).toContain("one-to-one projection");
   expect(design).toContain("unfunded");
 });
