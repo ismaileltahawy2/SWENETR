@@ -23,6 +23,13 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   const allocationId = `precision-allocation-${sourceId}`;
   const productId = `precision-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+  const currencyDefinition = db.query(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+  `).get(sourceCurrency) as { id: string; minor_unit_precision: number } | null;
+  if (!currencyDefinition) throw new Error(`Missing current approved test currency definition for ${sourceCurrency}`);
   const childUserId = row.account_user_id === "other-user" ? "precision-context-user" : "other-user";
 
   // Seed every referenced principal before product/order/reward rows to respect FKs.
@@ -39,7 +46,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       currency_minor_unit_precision, currency_definition_version_id
     )
     VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10, 2, ?)
-  `).run(productId, sourceCurrency, "test-owner-approved-egp-818-2dp-v1");
+  `).run(productId, sourceCurrency, currencyDefinition.minor_unit_precision, currencyDefinition.id);
 
   if (sourceCurrency === "EGP") {
     db.query(`
@@ -60,8 +67,8 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
         'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
         'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
         'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000,
-        2, 'test-owner-approved-egp-818-2dp-v1')
-    `).run(orderId, productId);
+        ?, ?)
+    `).run(orderId, productId, currencyDefinition.minor_unit_precision, currencyDefinition.id);
   } else {
     db.query(`
       INSERT INTO orders (
