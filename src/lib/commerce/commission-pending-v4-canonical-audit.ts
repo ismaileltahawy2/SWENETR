@@ -412,9 +412,10 @@ export function auditPendingReferralV4CanonicalProjection(
   // Only explicit referral entitlement rows (including referral Budget Surplus)
   // are candidates; commission hold and payer memo rows remain outside this audit.
   const currencySourceIds = new Set(input.currencyDestinationLines.map(line => line.id));
-  const tahawySourceIds = new Set(input.tahawySourceLines.map(line =>
+  const tahawySourceIds = new Set(input.tahawySourceLines.flatMap(line => [
     input.source.vaultId + ":tahawy:line:" + line.id,
-  ));
+    line.id,
+  ]));
   const nonReferralCurrencySourceIds = new Set(input.nonReferralCurrencySourceIds);
   const nonReferralTahawyJournalSourceIds = new Set(input.nonReferralTahawyJournalSourceIds);
   const referralJournalCandidates = input.journalEntries.filter(entry =>
