@@ -328,10 +328,11 @@ test("audit rejects journal rows with a non-canonical memo identity or idempoten
 
 test("currency held lines follow the canonical destination row permitted by SQL", () => {
   const held = fixture();
-  held.currencyV4Lines = [{ ...held.currencyV4Lines[0], subpath: null, recipient_id: null, disposition: "held", disposition_reason: "evidence_unverified" }];
+  held.currencyV4Lines = [{ ...held.currencyV4Lines[0], subpath: null, recipient_id: null, disposition: "held", disposition_reason: "evidence_unverified", depth_from_root: null }];
   held.currencyDestinationLines = [{ ...held.currencyDestinationLines[0], destination: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified" }];
   held.journalEntries = [{ ...held.journalEntries[0], account_code: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified" }, held.journalEntries[1]];
   const result = auditPendingReferralV4CanonicalProjection(held);
   expect(result.reasons).not.toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
   expect(result.reasons).not.toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
+  expect(result.ok).toBe(true);
 });
