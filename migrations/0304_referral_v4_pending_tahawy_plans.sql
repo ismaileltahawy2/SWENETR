@@ -130,6 +130,7 @@ WHEN NOT EXISTS (
   AND json_extract(NEW.plan_json,'$.evidenceRuleVersion')=NEW.evidence_rule_version
   AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=NEW.tree_weighting_rule_version
   AND json_extract(NEW.plan_json,'$.orderId')=NEW.order_id
+  AND json_extract(NEW.plan_json,'$.snapshotCanonicalMaterial')=NEW.evidence_json
   AND json_valid(NEW.plan_json)
   AND json_extract(NEW.plan_json,'$.totalInputTahawy')=NEW.total_input_tahawy
   AND json_extract(NEW.plan_json,'$.totalAccountedTahawy')=NEW.total_accounted_tahawy
