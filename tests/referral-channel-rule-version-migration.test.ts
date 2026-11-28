@@ -859,12 +859,27 @@ test("V3 horizontal merchant database reader proves route absence only from a co
     receivingMerchantId: null, receivingMerchantRole: null, canonicalProductId: null, manufacturingYear: null, routeStatus: null,
   };
   let sqlSeen = "";
+  const eligibilitySnapshot = JSON.stringify({
+    policyVersion: HORIZONTAL_RULE,
+    canonicalProductId: "db-canonical",
+    executingMerchantId: "db-executor",
+    decisions: [],
+  });
+  const eligibilitySnapshotSha256 = await sha256ForTest(eligibilitySnapshot);
   const db = {
     prepare(sql: string) {
       sqlSeen = sql;
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() {
+          if (sql.includes("FROM commission_allocations")) return { results: [{
+            horizontal_referral_rule_version: HORIZONTAL_RULE,
+            horizontal_referral_eligibility_snapshot: eligibilitySnapshot,
+            horizontal_referral_eligibility_snapshot_sha256: eligibilitySnapshotSha256,
+          } as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { results: [] as T[] };
+          return { results: [row as T] };
+        },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
