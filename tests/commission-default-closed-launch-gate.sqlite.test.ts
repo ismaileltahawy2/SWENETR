@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snapshot_launch_gate_default_closed.sql", import.meta.url), "utf8");
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
+const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = "0".repeat(64);
 
@@ -12,6 +13,11 @@ function database() {
   db.exec(`
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
+      product_id TEXT,
+      customer_user_id TEXT,
+      canonical_product_id TEXT,
+      referral_code TEXT,
+      status TEXT,
       idempotency_key TEXT,
       commission_snapshot_required INTEGER,
       commission_basis_minor INTEGER,
@@ -48,6 +54,7 @@ function database() {
   `);
   db.exec(tahawyMigration);
   db.exec(v5Migration);
+  db.exec(activationMigration);
   return db;
 }
 
@@ -142,6 +149,65 @@ test("explicitly enabled orders retain complete v5 and exact TAHAWY snapshots", 
         '${exactTahawySnapshot().replace(/grossMinor":100/, 'grossMinor":101')}','${hash}'
       )
     `)).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("gate reopening activates the same accepted snapshotless order exactly once", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_user_id,canonical_product_id,referral_code,status,
+        idempotency_key,commission_snapshot_required,total_minor,unit_price_minor,quantity,
+        currency,currency_minor_unit_precision,currency_definition_version_id
+      ) VALUES (
+        'existing-off-order','product-1','merchant-1','customer-1','canonical-1',NULL,'accepted',
+        'order-key-on',0,100,100,1,'EGP',2,'egp-v1'
+      )
+    `).run();
+
+    const snapshot = exactTahawySnapshot();
+    db.query(`
+      UPDATE orders SET
+        commission_basis_minor=100,commission_snapshot_required=1,
+        commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers',
+        commission_transaction_kind='ordinary_sale',commission_rate_rule_version='commission-rate-v2-250bp',
+        commission_rate_basis_points=250,commission_payer_rule_version='commission-payer-v2-shared-125bp',
+        commission_payer='shared',commission_split_rule_version='commission-split-v2-50-20-20-10',
+        commission_total_minor=3,buyer_commission_minor=2,seller_commission_minor=1,
+        buyer_payable_total_minor=102,seller_net_minor=99,
+        referral_tree_rule_version='registration-tree-v1-child-double-parent',
+        referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels',
+        commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20',
+        commission_payer_tahawy_rule_version=?,commission_total_tahawy='250000000',
+        buyer_commission_tahawy='125000000',seller_commission_tahawy='125000000',
+        budget_surplus_remainder_tahawy='0',commission_payer_tahawy_snapshot_json=?,
+        commission_payer_tahawy_snapshot_sha256=?
+      WHERE id='existing-off-order' AND status='accepted' AND commission_snapshot_required=0
+    `).run(rule,snapshot,hash);
+
+    expect(db.query("SELECT id,status,commission_snapshot_required,total_minor,commission_basis_minor FROM orders WHERE id='existing-off-order'").get())
+      .toEqual({id:"existing-off-order",status:"accepted",commission_snapshot_required:1,total_minor:100,commission_basis_minor:100});
+    expect(() => db.exec("UPDATE orders SET commission_snapshot_required=0 WHERE id='existing-off-order'")).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("activation rejects a changed original gross and an incomplete snapshot", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key,commission_snapshot_required,
+        total_minor,unit_price_minor,quantity,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES ('tampered-order','product-1','merchant-1','accepted','tampered-key',0,100,100,1,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => db.exec("UPDATE orders SET commission_snapshot_required=1,total_minor=101 WHERE id='tampered-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_snapshot_required=1,commission_basis_minor=100 WHERE id='tampered-order'")).toThrow();
+    expect(db.query("SELECT commission_snapshot_required,total_minor FROM orders WHERE id='tampered-order'").get())
+      .toEqual({commission_snapshot_required:0,total_minor:100});
   } finally {
     db.close();
   }
