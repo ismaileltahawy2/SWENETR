@@ -1,3 +1,5 @@
+> **Controlling owner amendment — 2026-11-28:** This notice supersedes the 2026-11-24 gate-closed fulfillment wording below. The protected commission launch gate is default-OFF. Ordinary commercial order creation and merchant acceptance continue, with immutable merchant unit price, quantity, gross total, currency, precision, and definition version. While OFF, hide the commission preview, set `commission_snapshot_required=0`, keep `commission_basis_minor` and every commission/payer/TAHAWY snapshot field NULL, and block fulfillment of those snapshotless orders. Turning the gate ON later does not upgrade them; a new order is required. Only new orders created while the exact protected Worker value is `SWENETR_COMMISSION_LAUNCH_ENABLED=true` receive the v5 1.25% buyer / 1.25% seller snapshot and exact TAHAWY payer snapshot. Gate ON does not authorize collection, payout, settlement, pending-vault promotion, deployment, or public release. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
 # Merchant-Listed Price and Separate Commission Policy
 
 # Current owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
