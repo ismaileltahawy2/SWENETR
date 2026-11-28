@@ -150,6 +150,14 @@ test("excludes both transaction principals from Association rewards while preser
     .map(line => line.recipientId)).toEqual(["association-eligible"]);
 });
 
+test("rejects verified-present Association evidence with no source candidates", () => {
+  const input = base();
+  input.associationMerchantIds = [];
+  input.associationState = "verified_present";
+  expect(() => buildCommissionDestinationPlanV2(input))
+    .toThrow("verified-present Association evidence requires candidates");
+});
+
 test("routes Association pool to Budget Surplus when verified candidates are only transaction principals", () => {
   const input = base();
   input.associationMerchantIds = ["merchant-executor", "customer-executor"];
