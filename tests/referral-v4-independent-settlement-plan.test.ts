@@ -82,6 +82,34 @@ test("V4 holds an unverified mechanism without blocking the independently verifi
   expect(plan.totalAccountedMinor).toBe(790);
 });
 
+test("V4 customer vertical path receives full pool when merchant path is authoritatively absent", () => {
+  const data = input();
+  data.orderEvidence.verticalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["complete-no-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: digest("d"), authoritativeComplete: true };
+  const minor = buildReferralV4SettlementPlan({ ...data, verticalMerchantRecipients: [] });
+  expect(minor.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountMinor)).toEqual([233, 467]);
+  expect(minor.lines.some(line => line.subpath === "vertical_merchant")).toBe(false);
+  expect(minor.lines.some(line => line.mechanism === "vertical" && line.disposition === "budget_surplus")).toBe(false);
+  const tahawy = buildReferralV4SettlementPlanTahawy({ ...data, verticalMerchantRecipients: [], verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(tahawy.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountTahawy)).toEqual(["233", "467"]);
+  expect(tahawy.lines.some(line => line.subpath === "vertical_merchant")).toBe(false);
+  expect(tahawy.lines.some(line => line.mechanism === "vertical" && line.disposition === "budget_surplus")).toBe(false);
+});
+
+test("V4 holds the entire vertical pool when customer-side evidence is unverified", () => {
+  const data = input();
+  data.orderEvidence.verticalCustomer = { state: "unverified", orderId: "order-v4",
+    subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.accepted_preflight",
+    evidenceIds: ["incomplete-customer-ancestry"], beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false };
+  const minor = buildReferralV4SettlementPlan({ ...data, verticalCustomerRecipients: [] });
+  expect(minor.lines).toContainEqual(expect.objectContaining({ mechanism: "vertical", disposition: "held", dispositionReason: "evidence_unverified", amountMinor: 700 }));
+  expect(minor.lines.some(line => line.subpath?.startsWith("vertical_"))).toBe(false);
+  const tahawy = buildReferralV4SettlementPlanTahawy({ ...data, verticalCustomerRecipients: [], verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(tahawy.lines).toContainEqual(expect.objectContaining({ mechanism: "vertical", disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: "700" }));
+  expect(tahawy.lines.some(line => line.subpath?.startsWith("vertical_"))).toBe(false);
+});
+
 test("V4 excludes both transaction principals and rejects legacy 4:2:1 weighting", () => {
   const data = input();
   expect(() => buildReferralV4SettlementPlan({ ...data, treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never }))
