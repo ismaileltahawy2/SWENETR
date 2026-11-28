@@ -173,12 +173,17 @@ function planVerticalMinor(
   if (merchant.state === "verified_absent" && customer.state === "verified_present") {
     return rewardLinesMinor("vertical_customer", customerRecipients, BigInt(pool), treeWeightingRuleVersion);
   }
-  const merchantShare = Math.floor(pool / 2);
-  const customerShare = pool - merchantShare;
-  return [
-    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(merchantShare), treeWeightingRuleVersion),
-    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(customerShare), treeWeightingRuleVersion),
+  const each = Math.floor(pool / 2);
+  const lines = [
+    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(each), treeWeightingRuleVersion),
+    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(each), treeWeightingRuleVersion),
   ];
+  const remainder = pool - each * 2;
+  if (remainder > 0) lines.push({
+    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
+    dispositionReason: "fractional_remainder", amountMinor: remainder, depthFromRoot: null,
+  });
+  return lines;
 }
 
 function planHorizontalMerchantMinor(
