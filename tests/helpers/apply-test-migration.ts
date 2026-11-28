@@ -23,55 +23,27 @@ type TriggerRow = {
  *
  * This fixture is test-only and is never applied by production migrations.
  */
-export function seedApprovedEgpCurrencyFixture(db: Database): void {
-  const definitionId = "test-owner-approved-egp-818-2dp-v1";
+export function seedApprovedEgpCurrencyFixture(db: Database): string {
   const sourceRelease = "TEST-SIX-LIST-ONE-EGP-818";
-  const sourceSha256 = "0000000000000000000000000000000000000000000000000000000000000000";
+  const sourceSha256 = "0".repeat(64);
   const actor = "test-owner";
   const reason = "Test fixture for explicit owner approval of EGP ISO 4217 818 at two decimal places";
   const timestamp = "2026-11-27T00:00:00.000Z";
 
-  db.transaction(() => {
-    db.query(`
-      INSERT OR IGNORE INTO currency_definition_versions (
-        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
-        source_uri,source_release,source_evidence_reference,approval_status,
-        effective_at,approved_by,approved_at,approval_reason
-      ) VALUES (
-        ?, 'EGP', '818', 2, 'SIX_ISO_4217_MAINTENANCE_AGENCY',
-        'https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html',
-        ?, 'test-only owner approval fixture; ISO 4217 EGP 818 precision 2',
-        'approved', ?, ?, ?, ?
-      )
-    `).run(definitionId, sourceRelease, timestamp, actor, timestamp, reason);
+  const current = db.query(`
+    SELECT c.definition_version_id,c.registry_status,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    LEFT JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code='EGP'
+  `).get() as { definition_version_id: string | null; registry_status: string; minor_unit_precision: number | null } | null;
 
+  if (current?.registry_status === "active" && current.minor_unit_precision === 2 && current.definition_version_id) {
+    const definitionId = current.definition_version_id;
     db.query(`
-      INSERT OR IGNORE INTO currency_definition_registry_events (
-        id,currency_code,event_type,previous_definition_version_id,
-        new_definition_version_id,source_release,source_sha256,
-        actor_user_id,reason,created_at
-      ) VALUES (
-        'test-owner-approved-egp-activation-v1','EGP','activated',NULL,?,?,?,
-        ?,?,?
-      )
-    `).run(definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
-
-    db.query(`
-      INSERT OR IGNORE INTO currency_definition_registry_current (
-        currency_code,definition_version_id,registry_status,source_release,
-        source_sha256,changed_by,change_reason,changed_at
-      ) VALUES ('EGP',?,'active',?,?,?,?,?)
-    `).run(definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
-
-    db.query(`
-      UPDATE products
-      SET currency_minor_unit_precision=2,currency_definition_version_id=?
+      UPDATE products SET currency_minor_unit_precision=2,currency_definition_version_id=?
       WHERE currency='EGP'
     `).run(definitionId);
-
-    // Legacy SQLite fixtures insert EGP products without the new immutable
-    // registry columns. In this test-only harness, model the already-approved
-    // owner fixture at the insert boundary without weakening production SQL.
+    const escapedId = definitionId.replaceAll("'", "''");
     db.exec(`
       CREATE TRIGGER IF NOT EXISTS test_products_seed_approved_egp_currency
       BEFORE INSERT ON products
@@ -83,12 +55,102 @@ export function seedApprovedEgpCurrencyFixture(db: Database): void {
         ) VALUES (
           NEW.id,NEW.owner_id,NEW.title,NEW.description,NEW.category,NEW.price_minor,
           NEW.currency,NEW.stock,NEW.status,NEW.created_at,NEW.canonical_product_id,NEW.deleted_at,2,
-          'test-owner-approved-egp-818-2dp-v1'
+          '${escapedId}'
         );
         SELECT RAISE(IGNORE);
       END;
     `);
-  })();
+    return definitionId;
+  }
+
+  let definition = db.query(`
+    SELECT id,minor_unit_precision FROM currency_definition_versions
+    WHERE currency_code='EGP' AND approval_status='approved' AND minor_unit_precision=2
+    ORDER BY approved_at DESC,id LIMIT 1
+  `).get() as { id: string; minor_unit_precision: number } | null;
+  if (!definition) {
+    const proposedId = "test-owner-approved-egp-818-2dp-v1";
+    db.query(`
+      INSERT OR IGNORE INTO currency_definition_versions (
+        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+        source_uri,source_release,source_evidence_reference,approval_status,
+        effective_at,approved_by,approved_at,approval_reason
+      ) VALUES (
+        ?, 'EGP', '818', 2, 'SIX_ISO_4217_MAINTENANCE_AGENCY',
+        'https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html',
+        ?, 'test-only owner approval fixture; ISO 4217 EGP 818 precision 2',
+        'approved', ?, ?, ?, ?
+      )
+    `).run(proposedId, sourceRelease, timestamp, actor, timestamp, reason);
+    definition = db.query(`
+      SELECT id,minor_unit_precision FROM currency_definition_versions
+      WHERE id=? AND currency_code='EGP' AND approval_status='approved' AND minor_unit_precision=2
+    `).get(proposedId) as { id: string; minor_unit_precision: number } | null;
+  }
+  if (!definition) throw new Error("No approved two-decimal EGP currency definition is available to the test harness.");
+
+  const definitionId = definition.id;
+  if (!current) {
+    db.query(`
+      INSERT OR IGNORE INTO currency_definition_registry_events (
+        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+        source_release,source_sha256,actor_user_id,reason,created_at
+      ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+    `).run("test-owner-egp-activation-" + definitionId, "EGP", definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
+    db.query(`
+      INSERT INTO currency_definition_registry_current (
+        currency_code,definition_version_id,registry_status,source_release,source_sha256,
+        changed_by,change_reason,changed_at
+      ) VALUES ('EGP',?,'active',?,?,?,?,?)
+    `).run(definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
+  } else if (current.registry_status === "withdrawn") {
+    db.query(`
+      INSERT OR IGNORE INTO currency_definition_registry_events (
+        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+        source_release,source_sha256,actor_user_id,reason,created_at
+      ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+    `).run("test-owner-egp-reactivation-" + definitionId, "EGP", definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
+    db.query(`
+      UPDATE currency_definition_registry_current SET definition_version_id=?,registry_status='active',
+        source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=? WHERE currency_code='EGP'
+    `).run(definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
+  } else if (current.registry_status === "active" && current.definition_version_id !== definitionId) {
+    db.query(`
+      INSERT OR IGNORE INTO currency_definition_registry_events (
+        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+        source_release,source_sha256,actor_user_id,reason,created_at
+      ) VALUES (?,?, 'superseded',?,?,?,?,?,?,?)
+    `).run("test-owner-egp-superseded-" + definitionId, "EGP", current.definition_version_id, definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
+    db.query(`
+      UPDATE currency_definition_registry_current SET definition_version_id=?,registry_status='active',
+        source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=? WHERE currency_code='EGP'
+    `).run(definitionId, sourceRelease, sourceSha256, actor, reason, timestamp);
+  } else {
+    throw new Error("EGP test currency registry is in an unsupported lifecycle state.");
+  }
+
+  db.query(`
+    UPDATE products SET currency_minor_unit_precision=2,currency_definition_version_id=?
+    WHERE currency='EGP'
+  `).run(definitionId);
+  const escapedId = definitionId.replaceAll("'", "''");
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS test_products_seed_approved_egp_currency
+    BEFORE INSERT ON products
+    WHEN NEW.currency='EGP' AND NEW.currency_definition_version_id IS NULL
+    BEGIN
+      INSERT INTO products (
+        id,owner_id,title,description,category,price_minor,currency,stock,status,
+        created_at,canonical_product_id,deleted_at,currency_minor_unit_precision,currency_definition_version_id
+      ) VALUES (
+        NEW.id,NEW.owner_id,NEW.title,NEW.description,NEW.category,NEW.price_minor,
+        NEW.currency,NEW.stock,NEW.status,NEW.created_at,NEW.canonical_product_id,NEW.deleted_at,2,
+        '${escapedId}'
+      );
+      SELECT RAISE(IGNORE);
+    END;
+  `);
+  return definitionId;
 }
 
 export function applyTestMigration(db: Database, filename: string, sql: string): void {
