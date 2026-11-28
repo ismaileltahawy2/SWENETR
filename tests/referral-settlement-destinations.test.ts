@@ -411,6 +411,33 @@ test("rejects buyer or seller principals from legacy vertical and horizontal des
     plan: verticalPlan,
   })).toThrow(/transaction principal/);
 
+  const sellerVerticalPlan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 10,
+    referralTreeShareMinor: 10,
+    transactionReferralShareMinor: 0,
+    verifiedRootToLeafUserIds: ["merchant-executor"],
+    verifiedEligibleMerchantIds: [],
+  });
+  expect(() => buildReferralSettlementDestinations({
+    orderId: "order-seller-principal-vertical",
+    allocationId: "allocation-seller-principal-vertical",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "customer-other",
+    executingMerchantId: "merchant-executor",
+    evidenceSha256: digest,
+    journeySessionId: null,
+    journeySnapshotSha256: null,
+    ancestry: {
+      ok: true,
+      rootToLeafUserIds: ["merchant-executor"],
+      edgeIdsRootToLeaf: ["edge-seller-principal"],
+      ruleVersions: ["referral-tree-v1-parent-half-child"],
+    },
+    fulfilledJourneyHops: [],
+    plan: sellerVerticalPlan,
+  })).toThrow(/transaction principal/);
+
   const horizontalPlan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 10,
     referralTreeShareMinor: 0,
