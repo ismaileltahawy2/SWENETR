@@ -279,8 +279,9 @@ CREATE TRIGGER trg_order_events_require_v4_tahawy_referral_commit
 BEFORE INSERT ON order_events
 WHEN NEW.event_type='commission_vault_held'
  AND EXISTS (
-  SELECT 1 FROM commission_pending_referral_v4_plans p
-  WHERE p.order_id=NEW.order_id
+  SELECT 1 FROM orders o
+  WHERE o.id=NEW.order_id
+   AND o.commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
  )
  AND NOT EXISTS (
   SELECT 1 FROM commission_pending_referral_v4_plans cp
