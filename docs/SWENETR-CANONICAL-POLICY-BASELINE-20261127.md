@@ -28,6 +28,15 @@ Policy versions are immutable. A new policy requires a new version identifier an
 - Historical buyer-pays-full-2.50% snapshots remain historical and immutable. They are not the payer rule for new orders.
 - Auction commission replaces ordinary-sale commission; it is not added on top of it.
 
+
+## 2A. Protected commission launch gate — default closed
+
+- Commission preview and commission/payer snapshot creation are disabled by default. A missing, invalid, unavailable or non-exact protected server setting is OFF; only the exact owner-authorized protected Worker value `SWENETR_COMMISSION_LAUNCH_ENABLED=true` opens the gate.
+- While OFF, ordinary order placement and its commercial/currency snapshots remain available, but the buyer-facing commission preview is hidden and no commission policy/rate/payer/split/amount snapshot is persisted. Set `commission_snapshot_required=0`; all commission and TAHAWY payer snapshot fields remain NULL.
+- The server/API is authoritative. The client-observed launch state is only a stale-page signal and must match the protected server state for a new submission. Resolve an already-committed idempotent retry before comparing that state.
+- When ON by explicit owner-authorized protected configuration, use the current 2.50% gross commission and exact 1.25% buyer / 1.25% seller TAHAWY payer snapshots. Do not restore the superseded 1.00% rate or integer-minor 13/12 payer approximation.
+- Snapshotless pre-launch orders remain blocked from fulfillment by the existing fulfillment guard. Do not weaken that guard or add a bypass. Implementation must ship with the gate OFF; documentation or code changes do not authorize enabling it, collection, settlement, payout or deployment.
+
 ## 3. Destination allocation of the total commission
 
 The following percentages are percentages of the **total 2.50% commission amount**, not percentages of gross sale value:
@@ -106,7 +115,7 @@ Vertical and horizontal are independent mechanisms and independent source pools.
 
 ## 11. Orders, snapshots, cancellation and reversals
 
-- Order gross, unit price, quantity, currency, currency precision/version, commission basis, payer split and policy versions are immutable snapshots. Later product-price, currency or policy changes apply only to new orders.
+- Order gross, unit price, quantity, currency, currency precision/version and applicable policy versions are immutable snapshots. Commission basis, payer split and commission/TAHAWY fields are snapshotted only when the protected commission launch gate is explicitly ON; while OFF, preserve ordinary commercial/currency snapshots and persist no commission snapshot. Later product-price, currency or policy changes apply only to new orders.
 - Partial cancellation is available to both merchant and customer under distinct role permissions and limits. Record each cancellation as a separate append-only event/delta; never rewrite the original order, price, quantity, commission or payer snapshots.
 - Update remaining quantity, inventory, commission effect and cancellation evidence atomically and idempotently. Cumulative cancellation cannot exceed the original quantity/amount; repeated or concurrent requests cannot apply the same delta twice.
 - Refunds, returns and reversals use append-only compensating evidence/ledger entries. Never delete or rewrite the original financial fact.
@@ -168,3 +177,11 @@ The source references in Sections 13–14 above identify the original PR #169 po
 - **Termux Issue #206:** open exact-SHA rerun targeting PR #202 head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. No device result is present yet; acceptance remains blocked until its runner reports exit 0 and complete output.
 
 The source changes remain on separate PRs. This documentation refresh does not merge them, apply migrations to shared/production D1, activate commission collection or settlement, release reserves, pay beneficiaries, deploy, or publish the platform.
+
+## 17. Protected commission launch-gate reconciliation — 2026-11-28
+
+Issue #79 remains the controlling owner-approved launch-timing decision. It requires the commission preview and all commission/payer snapshots to remain absent while the protected server gate is missing, invalid or OFF, while ordinary order placement and commercial/currency snapshots remain available. Snapshotless pre-launch orders remain unfulfillable under the existing guard.
+
+A source check of PR #202 exact head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` found `commissionSnapshotRequired = 1` in `src/lib/api/order.functions.ts`; migration `0296_exact_tahawy_payer_order_snapshots.sql` also requires a complete exact payer snapshot for every new idempotent insert. Therefore PR #202's exact TAHAWY integration is not yet compliant with Issue #79's default-closed gate, notwithstanding its CircleCI success. PR #204 repeats/extends this conflict in the storefront/API and is explicitly blocked by Issue #207. The code and migration conflict must be corrected on a forward-only basis; do not edit historical migrations or infer that CI success establishes policy compliance.
+
+No gate enablement, production migration, collection, funded settlement, payout, deployment or public release is authorized.
