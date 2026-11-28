@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commission.functions.ts", import.meta.url), "utf8");
 const endpoint = api.slice(api.indexOf("export const getOwnerPendingReferralV4CanonicalAudit"));
+const dashboard = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
 
 test("V4 canonical reconciliation is owner-only and reads both immutable unit domains", () => {
   expect(endpoint).toContain("canReadBudgetSurplus(actor.id, ownerId)");
@@ -32,4 +33,13 @@ test("V4 reconciliation fails closed on missing or ambiguous source commits and 
   expect(endpoint).toContain("currencyPlans.length !== 1");
   expect(endpoint).toContain("tahawyPlans.length !== 1");
   expect(endpoint).toContain("v4_plan_or_source_commit_missing_or_ambiguous");
+});
+
+test("owner dashboard exposes the read-only V4 reconciliation result and both unit-domain counts", () => {
+  expect(dashboard).toContain("getOwnerPendingReferralV4CanonicalAudit");
+  expect(dashboard).toContain("v4AuditOrderId");
+  expect(dashboard).toContain("currencyV4Lines");
+  expect(dashboard).toContain("tahawyV4Lines");
+  expect(dashboard).toContain("فحص مطابقة V4");
+  expect(dashboard).toContain("لا ينشئ قيودًا ولا يغيّر الاحتياطيات أو حالة الأموال");
 });
