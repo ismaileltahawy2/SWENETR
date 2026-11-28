@@ -153,6 +153,51 @@ export function seedApprovedEgpCurrencyFixture(db: Database): string {
   return definitionId;
 }
 
+/**
+ * These ledger lifecycle suites model pre-launch historical V4 orders. The
+ * fixture trigger upgrades only their test rows to a complete immutable V4
+ * snapshot so fulfillment guards remain exercised; production code never uses it.
+ */
+export function installLegacyV4OrderFixtureTrigger(db: Database): void {
+  const columns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
+  const required = [
+    "commission_snapshot_required","commission_basis_minor","currency_minor_unit_precision",
+    "currency_definition_version_id","commission_policy_version","commission_transaction_kind",
+    "commission_rate_rule_version","commission_rate_basis_points","commission_payer_rule_version",
+    "commission_payer","commission_split_rule_version","commission_total_minor",
+    "buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+  ];
+  if (!required.every(column => columns.has(column))) return;
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS test_legacy_v4_order_snapshot_fixture
+    BEFORE INSERT ON orders
+    WHEN NEW.idempotency_key IS NULL AND NEW.commission_snapshot_required=0
+      AND NEW.merchant_id IS NOT NULL
+    BEGIN
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+        currency_minor_unit_precision,currency_definition_version_id,status,
+        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+        commission_payer,commission_split_rule_version,commission_total_minor,
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+      )
+      SELECT NEW.id,NEW.product_id,NEW.merchant_id,NEW.customer_name,NEW.customer_phone,
+        NEW.delivery_address,NEW.quantity,NEW.unit_price_minor,NEW.total_minor,NEW.total_minor,
+        NEW.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,NEW.status,
+        1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+        'commission-split-v2-50-20-20-10',
+        CAST((NEW.total_minor*250+5000)/10000 AS INTEGER),
+        CAST((NEW.total_minor*250+5000)/10000 AS INTEGER),0,
+        NEW.total_minor+CAST((NEW.total_minor*250+5000)/10000 AS INTEGER),NEW.total_minor
+      FROM products p WHERE p.id=NEW.product_id AND p.owner_id=NEW.merchant_id;
+      SELECT RAISE(IGNORE);
+    END;
+  `);
+}
+
 export function applyTestMigration(db: Database, filename: string, sql: string): void {
   if (!sql.replace(/--.*$/gm, "").trim()) return;
 
