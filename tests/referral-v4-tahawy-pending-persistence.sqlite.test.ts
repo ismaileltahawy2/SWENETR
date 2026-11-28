@@ -5,7 +5,7 @@ import { buildPendingReferralV4CurrencyPersistencePlan, buildPendingReferralV4Ta
 import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
-const migration=readFileSync(new URL("../migrations/0306_referral_v4_pending_tahawy_plans.sql",import.meta.url),"utf8");
+const migration=readFileSync(new URL("../migrations/0308_referral_v4_pending_tahawy_plans.sql",import.meta.url),"utf8");
 const policy="referral-settlement-v4-independent-vertical-horizontal-pools";
 const evidenceRule="referral-channel-v3-sole-available-mechanism-transfer";
 const treeRule="registration-tree-v1-child-double-parent";
