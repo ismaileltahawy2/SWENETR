@@ -62,7 +62,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   return db;
 }
 
-function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP") {
+function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
   const fields = Object.keys(snapshot);
   const values = fields.map((field) => snapshot[field]);
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
@@ -94,7 +94,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   }
   const tahawyFields: string[] = [];
   const tahawyValues: unknown[] = [];
-  if (currentSharedSnapshot && currencyDefinition
+  if (includeTahawySnapshot && currentSharedSnapshot && currencyDefinition
     && ["commission_payer_tahawy_rule_version","commission_total_tahawy","buyer_commission_tahawy",
       "seller_commission_tahawy","budget_surplus_remainder_tahawy","commission_payer_tahawy_snapshot_json",
       "commission_payer_tahawy_snapshot_sha256"].every(column => orderColumns.has(column))) {
@@ -385,18 +385,37 @@ test("shared commission payer snapshot fields are immutable after order creation
   }
 });
 
+test("idempotent orders reject a missing TAHAWY payer snapshot while the launch gate is ON", () => {
+  const db = createDatabase();
+  try {
+    expect(() => insertOrder(db, "missing-tahawy-payer-snapshot", SNAPSHOT, "EGP", false))
+      .toThrow(/complete exact TAHAWY payer snapshot/);
+  } finally {
+    db.close();
+  }
+});
+
 test("pre-launch order rows keep every commission snapshot field NULL", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "prelaunch-order-without-commission", { commission_snapshot_required: 0 });
     expect(db.query(
-      `SELECT commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
-        seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+      `SELECT commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,
+        referral_distribution_policy_version,commission_destination_policy_version,
+        commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+        commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+        commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+        seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+        seller_commission_tahawy,budget_surplus_remainder_tahawy,
+        commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
        FROM orders WHERE id='prelaunch-order-without-commission'`,
     ).get()).toEqual({
       commission_snapshot_required: 0,
+      commission_basis_minor: null,
+      referral_tree_rule_version: null,
+      referral_distribution_policy_version: null,
+      commission_destination_policy_version: null,
       commission_policy_version: null,
       commission_transaction_kind: null,
       commission_rate_rule_version: null,
@@ -409,6 +428,13 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
       seller_commission_minor: null,
       buyer_payable_total_minor: null,
       seller_net_minor: null,
+      commission_payer_tahawy_rule_version: null,
+      commission_total_tahawy: null,
+      buyer_commission_tahawy: null,
+      seller_commission_tahawy: null,
+      budget_surplus_remainder_tahawy: null,
+      commission_payer_tahawy_snapshot_json: null,
+      commission_payer_tahawy_snapshot_sha256: null,
     });
     db.query("UPDATE orders SET status='accepted' WHERE id='prelaunch-order-without-commission'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='prelaunch-order-without-commission'").run())
