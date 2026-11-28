@@ -30,7 +30,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -1125,7 +1125,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           horizontalEligibilityCount=horizontalEligibilityStatements.length;
           statements.push(...horizontalEligibilityStatements);
         }
-        let v4CommitIndex=-1;
+        let v4CommitIndex=-1,v4TahawyCommitIndex=-1;
         if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
           try {
             if (order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1) {
@@ -1149,6 +1149,25 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             },destinationPlan);
             v4CommitIndex=statements.length+v4Persistence.statements.length-1;
             statements.push(...v4Persistence.statements);
+            if (!tahawyPlan) throw new Error("V4 TAHAWY source pools are missing from the immutable vault snapshot");
+            const v4TahawyPersistence = await buildCommissionReferralV4PendingTahawyPlan(db as never,{
+              vaultId,
+              orderId:order.id,
+              sourceDestinationCommitId:vaultId+":destination-plan-commit",
+              sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+              sourceCurrency:order.currency,
+              sourceCurrencyMinorUnitPrecision:order.currency_minor_unit_precision!,
+              sourceCurrencyDefinitionVersionId:order.currency_definition_version_id!,
+              verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy),
+              horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy),
+              orderEvidence:referralV4Evidence.orderEvidence,
+              treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+              verticalMerchantRecipients:referralV4Evidence.verticalMerchantRecipients,
+              verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
+              horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
+            },vaultInput);
+            v4TahawyCommitIndex=statements.length+v4TahawyPersistence.statements.length-1;
+            statements.push(...v4TahawyPersistence.statements);
           } catch {
             return {ok:false as const,message:"تعذر إنشاء خطة إحالات V4 المتطابقة مع لقطة العمولة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
           }
@@ -1162,6 +1181,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
           || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
           || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
+          || (v4TahawyCommitIndex>=0 && !results[v4TahawyCommitIndex]?.meta?.changes)
           || !results[guardIndex]?.meta?.changes)
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
         return {ok:true as const,message:destinationPlan ? "تم إتمام الطلب. حُفظت لقطة العمولة النقدية وTAHAWY وخطوط الاستحقاق وفائض الميزانية في دفتر العمولة الموحد ذريًا؛ دون تحصيل نقدي أو صرف أو تسوية." : "تم إتمام الطلب مع حجز العمولة في دفتر المراجعة؛ لم تُنشأ توزيعات مستفيدين أو مدفوعات لغياب لقطة سياسة التوزيع المعتمدة."};
