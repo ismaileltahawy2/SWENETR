@@ -150,6 +150,19 @@ test("excludes both transaction principals from Association rewards while preser
     .map(line => line.recipientId)).toEqual(["association-eligible"]);
 });
 
+test("routes Association pool to Budget Surplus when verified candidates are only transaction principals", () => {
+  const input = base();
+  input.associationMerchantIds = ["merchant-executor", "customer-executor"];
+  const plan = buildCommissionDestinationPlanV2(input);
+  expect(plan.lines.filter(line => line.destination === "association" && line.disposition === "reward"))
+    .toEqual([]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    sourceComponent: "association", destination: "budget_surplus", disposition: "budget_surplus",
+    reason: "verified_absent", amountMinor: 100,
+  }));
+  expect(plan.totalAccountedMinor).toBe(input.commissionMinor);
+});
+
 test("holds the Association component when canonical identity or eligibility evidence is unverified", () => {
   const input = base();
   input.associationMerchantIds = [];
