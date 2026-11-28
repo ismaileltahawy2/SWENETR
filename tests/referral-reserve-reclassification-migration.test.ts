@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
 
 function createDatabase() {
@@ -16,6 +16,7 @@ function createDatabase() {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
   }
+  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
@@ -176,7 +177,7 @@ test("referral settlement cannot commit before both referral components are full
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',2,'egp-owner-approved-v1')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 40_000, 10);
     const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
@@ -804,7 +805,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("writer-merchant", "Writer Merchant", "writer-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',2,'egp-owner-approved-v1')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("writer-product", "writer-merchant", "Writer Fixture", 40_000, 10);
     const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
@@ -903,7 +904,7 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("held-merchant", "Held Merchant", "held-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',2,'egp-owner-approved-v1')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("held-product", "held-merchant", "Held Fixture", 40_000, 10);
     const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
