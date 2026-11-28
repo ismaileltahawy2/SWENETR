@@ -46,11 +46,11 @@ function makeDb(){
   return db;
 }
 
-function seed(db:Database,suffix:string){
+function seed(db:Database,suffix:string,verticalAmount="100"){
   const vaultId="vault-"+suffix,orderId="order-"+suffix;
   const destinationCommitId=vaultId+":destination-plan-commit";
   const currencyPlanId=vaultId+":referral-v4:currency_minor";
-  const payload=JSON.stringify({snapshot:{tahawyComponents:{referralTree:"100",transactionReferral:"0"}}});
+  const payload=JSON.stringify({snapshot:{tahawyComponents:{referralTree:verticalAmount,transactionReferral:"0"}}});
   db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES (?, 'fulfilled','seller-1','customer-1')").run(orderId);
   db.query("INSERT INTO currency_definition_versions(id,currency_code,minor_unit_precision,approval_status) VALUES ('egp-v1','EGP',2,'approved')").run();
   db.query(`INSERT INTO commission_pending_vault(
@@ -68,8 +68,8 @@ function seed(db:Database,suffix:string){
     .run(currencyPlanId,vaultId,orderId,evidenceSha);
   db.query(`INSERT INTO commission_pending_tahawy_lines(
     id,vault_id,order_id,component,destination,recipient_id,disposition,reason,amount_tahawy,depth_from_root
-  ) VALUES (?,?,?,'vertical','vertical_merchant','referrer-1','reward','eligible_beneficiary','100',0)`)
-    .run(vaultId+":canonical-tahawy-line",vaultId,orderId);
+  ) VALUES (?,?,?,'vertical','vertical_merchant','referrer-1','reward','eligible_beneficiary',?,0)`)
+    .run(vaultId+":canonical-tahawy-line",vaultId,orderId,verticalAmount);
   return {vaultId,orderId,destinationCommitId};
 }
 
@@ -93,7 +93,7 @@ function insertPlan(db:Database,ids:ReturnType<typeof seed>,amount="100"){
     source_fulfillment_evidence_sha256,plan_json,plan_sha256,line_count,idempotency_key
   ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     value.planId,ids.vaultId,ids.orderId,ids.destinationCommitId,policy,evidenceRule,treeRule,"tahawy_units",
-    "EGP",2,"egp-v1","100","0",amount,amount,evidenceJson,evidenceSha,sourceSha,
+    "EGP",2,"egp-v1",amount,"0",amount,amount,evidenceJson,evidenceSha,sourceSha,
     value.planJson,"c".repeat(64),1,"commission-pending-referral-v4:"+ids.vaultId+":tahawy_units",
   );
   return value;
@@ -117,7 +117,7 @@ function insertCommit(db:Database,ids:ReturnType<typeof seed>,value:ReturnType<t
     vertical_pool_tahawy,horizontal_pool_tahawy,surplus_line_count,idempotency_key
   ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     value.planId+":commit",value.planId,ids.vaultId,ids.orderId,"c".repeat(64),evidenceSha,
-    1,value.plan.totalInputTahawy,"100","0",0,
+    1,value.plan.totalInputTahawy,value.line.amountTahawy,"0",0,
     "commission-pending-referral-v4-tahawy-commit:"+value.planId,
   );
 }
@@ -125,8 +125,9 @@ function insertCommit(db:Database,ids:ReturnType<typeof seed>,value:ReturnType<t
 test("V4 TAHAWY populated SQLite plan commits only exact canonical pending entitlement projections",()=>{
   const db=makeDb();
   try{
-    const ids=seed(db,"valid");
-    const value=insertPlan(db,ids);
+    const huge="900719925474099312345678901234567890";
+    const ids=seed(db,"valid",huge);
+    const value=insertPlan(db,ids,huge);
     insertLine(db,ids,value);
     expect(()=>db.query("INSERT INTO order_events(id,order_id,event_type) VALUES ('held-too-early',?,'commission_vault_held')").run(ids.orderId))
       .toThrow(/V4 TAHAWY referral projection is committed/);
