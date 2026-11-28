@@ -291,7 +291,7 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
     // An accepted order's commercial snapshot is immutable. Represent the newer
     // persisted sale as a separate valid order while this allocation attempt retains
     // the stale 1000-minor-unit pre-read.
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')")
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-stale-price", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 900, 900, "accepted");
     expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='order-stale-price'").get())
       .toEqual({ commission_basis_minor: 900 });
@@ -450,7 +450,7 @@ test("missing cancellation audit event aborts the whole cancellation transaction
 test("missing acceptance audit event rolls back the order status transition", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')")
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-acceptance-guard", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
     db.exec("CREATE TRIGGER suppress_acceptance_event BEFORE INSERT ON order_events WHEN NEW.event_type='accepted' BEGIN SELECT RAISE(IGNORE); END");
 
