@@ -446,8 +446,29 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   if (created) {
     if (commissionLaunchEnabled) {
-      if (created.commission_snapshot_required !== 1 || !(await hasValidCommissionPayerTahawyOrderSnapshot(created))) {
-        return { ok: false as const, message: "تم العثور على سجل الطلب لكن تعذر إثبات لقطة العمولة الدقيقة؛ أوقفنا تأكيد النجاح للمراجعة." };
+      if (created.commission_snapshot_required !== 1
+        || !hasValidBuyerPaidCommissionOrderSnapshot({
+          unitPriceMinor: created.unit_price_minor,
+          quantity: created.quantity,
+          currency: created.currency,
+          totalMinor: created.total_minor,
+          commissionBasisMinor: created.commission_basis_minor,
+          commissionSnapshotRequired: created.commission_snapshot_required,
+          commissionPolicyVersion: created.commission_policy_version,
+          commissionTransactionKind: created.commission_transaction_kind,
+          commissionRateRuleVersion: created.commission_rate_rule_version,
+          commissionRateBasisPoints: created.commission_rate_basis_points,
+          commissionPayerRuleVersion: created.commission_payer_rule_version,
+          commissionPayer: created.commission_payer,
+          commissionSplitRuleVersion: created.commission_split_rule_version,
+          commissionTotalMinor: created.commission_total_minor,
+          buyerCommissionMinor: created.buyer_commission_minor,
+          sellerCommissionMinor: created.seller_commission_minor,
+          buyerPayableTotalMinor: created.buyer_payable_total_minor,
+          sellerNetMinor: created.seller_net_minor,
+        })
+        || !(await hasValidCommissionPayerTahawyOrderSnapshot(created))) {
+        return { ok: false as const, message: "تم العثور على سجل الطلب لكن تعذر إثبات لقطتي العمولة وTAHAWY الدقيقتين؛ أوقفنا تأكيد النجاح للمراجعة." };
       }
     } else if (!hasNoCommissionOrderSnapshot(created)) {
       return { ok: false as const, message: "تم العثور على الطلب لكن سجل العمولة ليس خاليًا كما تقتضي بوابة الإطلاق المغلقة؛ أوقفنا تأكيد النجاح للمراجعة." };
