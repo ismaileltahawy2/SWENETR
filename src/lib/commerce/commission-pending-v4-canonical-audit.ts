@@ -72,6 +72,8 @@ export type PendingReferralV4PlanCommitEvidence = {
   committedLineCount: number;
   verticalPool: string;
   horizontalPool: string;
+  committedVerticalPool: string;
+  committedHorizontalPool: string;
 };
 
 export type PendingReferralV4CanonicalAuditInput = {
@@ -236,8 +238,14 @@ function validatePlan(
     || plan.lineCount !== plan.committedLineCount || plan.lineCount !== lineCount) {
     reasons.push(label + ":line_count_mismatch");
   }
-  if (!CANONICAL_UNSIGNED.test(plan.verticalPool) || !CANONICAL_UNSIGNED.test(plan.horizontalPool)) {
+  if (!CANONICAL_UNSIGNED.test(plan.verticalPool) || !CANONICAL_UNSIGNED.test(plan.horizontalPool)
+    || !CANONICAL_UNSIGNED.test(plan.committedVerticalPool)
+    || !CANONICAL_UNSIGNED.test(plan.committedHorizontalPool)) {
     reasons.push(label + ":pool_amount_not_canonical");
+  }
+  if (plan.verticalPool !== plan.committedVerticalPool
+    || plan.horizontalPool !== plan.committedHorizontalPool) {
+    reasons.push(label + ":committed_pool_mismatch");
   }
 }
 

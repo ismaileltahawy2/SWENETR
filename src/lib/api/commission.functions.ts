@@ -424,7 +424,9 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           p.line_count,CAST(p.vertical_pool_minor AS TEXT) AS vertical_pool_minor,
           CAST(p.horizontal_pool_minor AS TEXT) AS horizontal_pool_minor,
           c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
-          c.line_count AS committed_line_count
+          c.line_count AS committed_line_count,
+          CAST(c.vertical_pool_minor AS TEXT) AS committed_vertical_pool,
+          CAST(c.horizontal_pool_minor AS TEXT) AS committed_horizontal_pool
         FROM commission_pending_referral_v4_plans p
         LEFT JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
           AND c.vault_id=p.vault_id AND c.order_id=p.order_id
@@ -432,11 +434,14 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
           line_count:number;vertical_pool_minor:string;horizontal_pool_minor:string;
           committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
+          committed_vertical_pool:string|null;committed_horizontal_pool:string|null;
         }>(),
       db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
           p.line_count,p.vertical_pool_tahawy,p.horizontal_pool_tahawy,
           c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
-          c.line_count AS committed_line_count
+          c.line_count AS committed_line_count,
+          c.vertical_pool_tahawy AS committed_vertical_pool,
+          c.horizontal_pool_tahawy AS committed_horizontal_pool
         FROM commission_pending_referral_v4_tahawy_plans p
         LEFT JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
           AND c.vault_id=p.vault_id AND c.order_id=p.order_id
@@ -444,6 +449,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
           line_count:number;vertical_pool_tahawy:string;horizontal_pool_tahawy:string;
           committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
+          committed_vertical_pool:string|null;committed_horizontal_pool:string|null;
         }>(),
       db.prepare(`SELECT id,vault_id,order_id,mechanism,subpath,recipient_id,disposition,
           disposition_reason,CAST(amount_minor AS TEXT) AS amount_minor,depth_from_root
@@ -544,7 +550,9 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
         sourceFulfillmentEvidenceSha256:currencyPlan.source_fulfillment_evidence_sha256,
         destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
         lineCount:currencyPlan.line_count,committedLineCount:currencyPlan.committed_line_count ?? -1,
-        verticalPool:String(currencyPlan.vertical_pool_minor),horizontalPool:String(currencyPlan.horizontal_pool_minor),
+        verticalPool:currencyPlan.vertical_pool_minor,horizontalPool:currencyPlan.horizontal_pool_minor,
+        committedVerticalPool:currencyPlan.committed_vertical_pool ?? "",
+        committedHorizontalPool:currencyPlan.committed_horizontal_pool ?? "",
       },
       tahawyPlan:{
         planSha256:tahawyPlan.plan_sha256,committedPlanSha256:tahawyPlan.committed_plan_sha256 ?? "",
@@ -553,6 +561,8 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
         destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
         lineCount:tahawyPlan.line_count,committedLineCount:tahawyPlan.committed_line_count ?? -1,
         verticalPool:tahawyPlan.vertical_pool_tahawy,horizontalPool:tahawyPlan.horizontal_pool_tahawy,
+        committedVerticalPool:tahawyPlan.committed_vertical_pool ?? "",
+        committedHorizontalPool:tahawyPlan.committed_horizontal_pool ?? "",
       },
       currencyV4Lines:currencyV4Rows.results ?? [],
       currencyDestinationLines:currencyDestinationRows.results ?? [],

@@ -77,6 +77,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
     evidenceSha256: hash("c"), committedEvidenceSha256: hash("c"),
     sourceFulfillmentEvidenceSha256: hash("a"), destinationEvidenceSha256: hash("a"),
     lineCount: count, committedLineCount: count, verticalPool: vertical, horizontalPool: horizontal,
+    committedVerticalPool: vertical, committedHorizontalPool: horizontal,
   });
   return {
     source,
@@ -245,6 +246,11 @@ test("audit validates immutable plan hashes, evidence hashes, source digest, and
   expect(result.ok).toBe(false);
   expect(result.reasons).toContain("tahawy_v4:plan_hash_mismatch");
   expect(result.reasons).toContain("tahawy_v4:line_count_mismatch");
+
+  const poolMismatch = fixture();
+  poolMismatch.currencyPlan = { ...poolMismatch.currencyPlan, committedVerticalPool: "99" };
+  expect(auditPendingReferralV4CanonicalProjection(poolMismatch).reasons)
+    .toContain("currency_v4:committed_pool_mismatch");
 });
 
 test("TAHAWY values remain canonical decimal text and are never converted through Number", () => {
