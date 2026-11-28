@@ -281,7 +281,7 @@ function auditDomain(
       continue;
     }
     usedSource.add(sourceLine.id);
-    const destination = lineDestination(v4);
+    const destination = held ? sourceLine.destination : lineDestination(v4);
     if (!destination || !REFERRAL_DESTINATIONS.has(destination) && destination !== "budget_surplus") {
       reasons.push(label + ":invalid_destination:" + v4.id);
       continue;
