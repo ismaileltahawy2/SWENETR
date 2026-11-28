@@ -720,11 +720,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             const total=expectedLines.reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
             const canonicalTahawy=(value:unknown)=>typeof value==="string" && /^(0|[1-9][0-9]*)$/.test(value);
             const surplusRows=v4TahawySurplus.results ?? [];
-            const expectedSurplus=expectedLines.filter(line=>line.disposition==="budget_surplus")
-              .map(line=>({mechanism:line.mechanism,amount_tahawy:line.amountTahawy,reason:line.dispositionReason}))
+            const expectedSurplus=expectedLines.map((line,index)=>({line,index}))
+              .filter(item=>item.line.disposition==="budget_surplus")
+              .map(({line,index})=>({
+                line_id:heldVault.id+":referral-v4:tahawy_units:line:"+index,
+                mechanism:line.mechanism,amount_tahawy:line.amountTahawy,reason:line.dispositionReason,
+              }))
               .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-            const actualSurplus=surplusRows.map(line=>({mechanism:line.mechanism,amount_tahawy:line.amount_tahawy,reason:line.reason}))
-              .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            const actualSurplus=surplusRows.map(line=>({
+              line_id:line.line_id,mechanism:line.mechanism,amount_tahawy:line.amount_tahawy,reason:line.reason,
+            })).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
             const verified=plan?.snapshotCanonicalMaterial && currencyRow
               ? validateReferralV3OrderEvidence(payload.fulfillmentEvidence?.referralV4OrderEvidence as never)
               : null;
