@@ -166,10 +166,13 @@ function isReferralJournalCandidate(
     || tahawySourceIds.has(entry.line_id ?? "");
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
-  if (entry.source_table === "commission_pending_destination_lines"
+  // Exclude known non-referral source identities even when source_table and
+  // referral classifier fields are corrupted. Unit-domain scoping prevents
+  // accidental cross-domain identity collisions.
+  if (entry.unit_domain === "currency_minor"
     && (nonReferralCurrencySourceIds.has(entry.source_id)
       || nonReferralCurrencySourceIds.has(entry.line_id ?? ""))) return false;
-  if (entry.source_table === "commission_pending_vault"
+  if (entry.unit_domain === "tahawy_units"
     && (nonReferralTahawyJournalSourceIds.has(entry.source_id)
       || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? ""))) return false;
   // Destination rows not positively identified as non-referral remain candidates,

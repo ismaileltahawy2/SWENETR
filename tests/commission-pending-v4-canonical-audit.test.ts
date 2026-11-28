@@ -308,21 +308,40 @@ test("audit detects orphan destination and TAHAWY memo rows after classifier cor
     .toContain("tahawy_units:one_to_one_count_mismatch");
 });
 
-test("audit excludes positively identified project and association source rows", () => {
-  const withNonReferral = fixture();
-  withNonReferral.nonReferralCurrencySourceIds = ["project-destination"];
-  withNonReferral.journalEntries = [
-    ...withNonReferral.journalEntries,
+test("audit excludes known non-referral source identities even after table and classifier corruption", () => {
+  const currency = fixture();
+  currency.nonReferralCurrencySourceIds = ["project-destination"];
+  currency.journalEntries = [
+    ...currency.journalEntries,
     {
-      ...withNonReferral.journalEntries[0],
+      ...currency.journalEntries[0],
       id: "commission-entry:project-destination",
-      source_id: "project-destination",
+      source_table: "commission_pending_vault",
+      source_id: "damaged-source-id",
       line_id: "project-destination",
-      account_code: "swenetr_project",
-      component: "project",
+      account_code: "vertical_merchant",
+      component: "vertical",
     },
   ];
-  expect(auditPendingReferralV4CanonicalProjection(withNonReferral).ok).toBe(true);
+  expect(auditPendingReferralV4CanonicalProjection(currency).ok).toBe(true);
+
+  const tahawy = fixture();
+  tahawy.nonReferralTahawyJournalSourceIds = [
+    "vault-1:tahawy:line:association-line", "association-line",
+  ];
+  tahawy.journalEntries = [
+    ...tahawy.journalEntries,
+    {
+      ...tahawy.journalEntries[1],
+      id: "commission-tahawy-entry:association-line",
+      source_table: "commission_pending_destination_lines",
+      source_id: "damaged-tahawy-source-id",
+      line_id: "association-line",
+      account_code: "horizontal_merchant",
+      component: "horizontal",
+    },
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(tahawy).ok).toBe(true);
 });
 
 test("audit rejects journal rows with a non-canonical memo identity or idempotency key", () => {
