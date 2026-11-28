@@ -300,9 +300,9 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     ) VALUES ('association-source-allocation', 'association-source-order',
       'association-source-allocation-key', 'EGP', 1000000, 25000,
       'commission-rate-v2-250bp', 12500, 10000, 2500, 5000, 5000,
-      'referral-channel-v2-full-share-to-sole-verified-path', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20',
+      'referral-channel-v2-full-share-to-sole-verified-path',
       '25000', '12500', '5000', '5000', '2500',
-      'tahawy-v1', 'commission-split-v2-50-20-20-10')
+      'tahawy-v1', 'commission-split-v2-50-20-20-10', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
   `).run();
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
 
@@ -341,8 +341,8 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
       ) VALUES (?, ?, ?, 'EGP', 1000000, 25000, 'commission-rate-v2-250bp',
         12500, 10000, 2500, 5000, 5000,
-        'referral-channel-v2-full-share-to-sole-verified-path', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20',
-        'commission-split-v2-50-20-20-10')
+        'referral-channel-v2-full-share-to-sole-verified-path',
+        'commission-split-v2-50-20-20-10', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
     `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
   }
