@@ -159,7 +159,9 @@ function isReferralJournalCandidate(
   // is checked later; requiring it here would hide a row with a valid source ID
   // but a corrupted source-table mapping.
   const mapsToKnownSource = currencySourceIds.has(entry.source_id)
-    || tahawySourceIds.has(entry.source_id);
+    || currencySourceIds.has(entry.line_id ?? "")
+    || tahawySourceIds.has(entry.source_id)
+    || tahawySourceIds.has(entry.line_id ?? "");
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
   if (entry.source_table === "commission_pending_destination_lines"
