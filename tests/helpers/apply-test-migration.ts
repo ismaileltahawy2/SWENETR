@@ -25,6 +25,7 @@ type TriggerRow = {
  */
 export function seedApprovedEgpCurrencyFixture(db: Database): string {
   const sourceRelease = "TEST-SIX-LIST-ONE-EGP-818";
+  const canonicalDefinitionId = "egp-owner-approved-v1";
   const sourceSha256 = "0".repeat(64);
   const actor = "test-owner";
   const reason = "Test fixture for explicit owner approval of EGP ISO 4217 818 at two decimal places";
@@ -37,7 +38,7 @@ export function seedApprovedEgpCurrencyFixture(db: Database): string {
     WHERE c.currency_code='EGP'
   `).get() as { definition_version_id: string | null; registry_status: string; minor_unit_precision: number | null } | null;
 
-  if (current?.registry_status === "active" && current.minor_unit_precision === 2 && current.definition_version_id) {
+  if (current?.registry_status === "active" && current.minor_unit_precision === 2 && current.definition_version_id === canonicalDefinitionId) {
     const definitionId = current.definition_version_id;
     db.query(`
       UPDATE products SET currency_minor_unit_precision=2,currency_definition_version_id=?
@@ -65,11 +66,10 @@ export function seedApprovedEgpCurrencyFixture(db: Database): string {
 
   let definition = db.query(`
     SELECT id,minor_unit_precision FROM currency_definition_versions
-    WHERE currency_code='EGP' AND approval_status='approved' AND minor_unit_precision=2
-    ORDER BY approved_at DESC,id LIMIT 1
-  `).get() as { id: string; minor_unit_precision: number } | null;
+    WHERE id=? AND currency_code='EGP' AND approval_status='approved' AND minor_unit_precision=2
+  `).get(canonicalDefinitionId) as { id: string; minor_unit_precision: number } | null;
   if (!definition) {
-    const proposedId = "test-owner-approved-egp-818-2dp-v1";
+    const proposedId = canonicalDefinitionId;
     db.query(`
       INSERT OR IGNORE INTO currency_definition_versions (
         id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
