@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
@@ -60,6 +60,7 @@ function createDatabaseAfterChannelMigrations() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     applyTestMigration(db, file, sql);
   }
+  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
