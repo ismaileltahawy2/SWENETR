@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
+const snapshotlessMigration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const fullCancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
@@ -23,6 +24,19 @@ test("partial cancellation schema is append-only, actor-bound, idempotent and pr
   expect(migration).toContain("s.status='order_pending'");
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_update");
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_delete");
+});
+
+test("gate-closed snapshotless orders retain partial-cancellation rights with zero commission deltas", () => {
+  expect(snapshotlessMigration).toContain("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard");
+  expect(snapshotlessMigration).toContain("o.commission_snapshot_required=0");
+  expect(snapshotlessMigration).toContain("o.commission_basis_minor IS NULL");
+  expect(snapshotlessMigration).toContain("NEW.original_gross_minor=o.total_minor");
+  expect(snapshotlessMigration).toContain("NEW.original_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.remaining_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.cancelled_commission_minor=0");
+  expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreNull");
+  expect(api).toContain("if (snapshotlessOrder)");
+  expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
 });
 
 test("partial cancellation records exact incremental and cumulative commission deltas", () => {
