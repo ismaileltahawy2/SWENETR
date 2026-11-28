@@ -31,6 +31,7 @@ function buildPlan(input: {
     allocationId: "allocation-association-plan",
     orderId: "order-association-plan",
     sellerMerchantId: "seller-association-plan",
+    customerId: "customer-association-plan",
     canonicalProductId: "canonical-product",
     currency: "EGP",
     ruleVersion: "commission-split-v2-50-20-20-10",
@@ -46,6 +47,28 @@ function buildPlan(input: {
   });
   return { plan, prepared };
 }
+
+test("excludes both order principals from legacy Association reward statements and equal-share counts", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 30,
+    associationPoolTahawy: 300n,
+    eligibleMerchantIds: ["seller-association-plan", "customer-association-plan", "merchant-a"],
+    rewards: [
+      { merchantId: "seller-association-plan", amountMinor: 10 },
+      { merchantId: "customer-association-plan", amountMinor: 10 },
+      { merchantId: "merchant-a", amountMinor: 10 },
+    ],
+  });
+  expect(prepared.filter(statement =>
+    statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")
+  )).toHaveLength(2);
+  expect(plan.expectedRewardCount).toBe(1);
+  expect(plan.expectedTahawyRewardCount).toBe(1);
+  expect(plan.associationBaseTahawy).toBe(300n);
+  for (const statement of prepared) {
+    expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
+  }
+});
 
 test("binds exactly one SQL value for every Association statement placeholder", () => {
   const { prepared } = buildPlan({
