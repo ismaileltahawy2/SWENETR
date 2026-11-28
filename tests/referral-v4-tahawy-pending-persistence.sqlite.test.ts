@@ -28,7 +28,8 @@ function makeDb(){
       id TEXT PRIMARY KEY,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,evidence_sha256 TEXT NOT NULL
     );
     CREATE TABLE commission_pending_tahawy_plan_commits(
-      vault_id TEXT NOT NULL,order_id TEXT NOT NULL,tree_weighting_rule_version TEXT NOT NULL
+      vault_id TEXT NOT NULL,order_id TEXT NOT NULL,tree_weighting_rule_version TEXT NOT NULL,
+      vertical_total_tahawy TEXT NOT NULL,horizontal_total_tahawy TEXT NOT NULL
     );
     CREATE TABLE commission_pending_tahawy_lines(
       id TEXT PRIMARY KEY,vault_id TEXT NOT NULL,order_id TEXT NOT NULL,component TEXT NOT NULL,
@@ -60,8 +61,8 @@ function seed(db:Database,suffix:string,verticalAmount="100"){
     'commission-destination-v2-project50-association10-horizontal20-vertical20',?)`).run(vaultId,orderId,verticalAmount,payload);
   db.query("INSERT INTO commission_pending_destination_plan_commits(id,vault_id,order_id,evidence_sha256) VALUES (?,?,?,?)")
     .run(destinationCommitId,vaultId,orderId,sourceSha);
-  db.query("INSERT INTO commission_pending_tahawy_plan_commits(vault_id,order_id,tree_weighting_rule_version) VALUES (?,?,?)")
-    .run(vaultId,orderId,treeRule);
+  db.query("INSERT INTO commission_pending_tahawy_plan_commits(vault_id,order_id,tree_weighting_rule_version,vertical_total_tahawy,horizontal_total_tahawy) VALUES (?,?,?,?,?)")
+    .run(vaultId,orderId,treeRule,verticalAmount,"0");
   db.query("INSERT INTO commission_pending_referral_v4_plans(id,vault_id,order_id,evidence_json,evidence_sha256) VALUES (?,?,?,?,?)")
     .run(currencyPlanId,vaultId,orderId,evidenceJson,evidenceSha);
   db.query("INSERT INTO commission_pending_referral_v4_plan_commits(plan_id,vault_id,order_id,evidence_sha256) VALUES (?,?,?,?)")
@@ -156,6 +157,18 @@ test("V4 TAHAWY SQLite batch rolls back plan and line when a canonical projectio
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plans WHERE vault_id=?").get(ids.vaultId))
       .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_lines WHERE vault_id=?").get(ids.vaultId))
+      .toEqual({count:0});
+  }finally{db.close();}
+});
+
+
+test("V4 TAHAWY plan rejects source pools that disagree with the committed canonical TAHAWY plan",()=>{
+  const db=makeDb();
+  try{
+    const ids=seed(db,"source-pool-mismatch","100");
+    db.query("UPDATE commission_pending_tahawy_plan_commits SET vertical_total_tahawy='99' WHERE vault_id=?").run(ids.vaultId);
+    expect(()=>insertPlan(db,ids,"100")).toThrow(/V4 TAHAWY plan must bind to its canonical pending vault and TAHAWY plan commits/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plans WHERE vault_id=?").get(ids.vaultId))
       .toEqual({count:0});
   }finally{db.close();}
 });
