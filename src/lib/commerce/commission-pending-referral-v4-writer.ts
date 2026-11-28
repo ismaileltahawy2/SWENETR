@@ -239,11 +239,29 @@ export async function buildPendingReferralV4TahawyPersistencePlan(
     horizontalPoolTahawy: input.horizontalPoolTahawy,
   });
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
+  let accountedTotal=0n,verticalTotal=0n,horizontalTotal=0n;
+  const uniqueLines=new Set<string>();
+  for(const line of plan.lines){
+    if(typeof line.amountTahawy!=="string" || !/^[1-9][0-9]*$/.test(line.amountTahawy)){
+      throw new TypeError("V4 TAHAWY lines require positive canonical unsigned decimal TEXT amounts");
+    }
+    const amount=BigInt(line.amountTahawy);
+    const key=[line.mechanism,line.subpath ?? "∅",line.recipientId ?? "∅",line.disposition,line.dispositionReason,line.depthFromRoot ?? "∅"].join("|");
+    if(uniqueLines.has(key)) throw new TypeError("V4 TAHAWY plan contains duplicate entitlement lines");
+    uniqueLines.add(key);
+    accountedTotal+=amount;
+    if(line.mechanism==="vertical") verticalTotal+=amount;
+    else if(line.mechanism==="horizontal") horizontalTotal+=amount;
+    else throw new TypeError("V4 TAHAWY line has an unsupported referral mechanism");
+  }
   if (plan.policyVersion !== REFERRAL_SETTLEMENT_POLICY_V4
     || plan.evidenceRuleVersion !== verifiedSnapshot.ruleVersion
     || plan.snapshotCanonicalMaterial !== evidenceJson
     || plan.totalInputTahawy !== totalInput.toString()
-    || plan.totalAccountedTahawy !== plan.totalInputTahawy) {
+    || plan.totalAccountedTahawy !== plan.totalInputTahawy
+    || accountedTotal!==totalInput
+    || verticalTotal!==input.verticalPoolTahawy
+    || horizontalTotal!==input.horizontalPoolTahawy) {
     throw new Error("V4 pending TAHAWY plan failed evidence binding or exact pool conservation");
   }
 
