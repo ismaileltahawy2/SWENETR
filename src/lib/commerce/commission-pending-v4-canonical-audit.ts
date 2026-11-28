@@ -293,6 +293,7 @@ function auditDomain(
       continue;
     }
     usedSource.add(sourceLine.id);
+    const held = v4.disposition === "held";
     const destination = held ? sourceLine.destination : lineDestination(v4);
     if (!destination || !REFERRAL_DESTINATIONS.has(destination) && destination !== "budget_surplus") {
       reasons.push(label + ":invalid_destination:" + v4.id);
@@ -325,7 +326,6 @@ function auditDomain(
       continue;
     }
     usedJournal.add(journal.id);
-    const held = v4.disposition === "held";
     const expectedAccount = accountForDestination(destination, domain, held);
     const expectedComponent = domain === "currency_minor" && destination === "budget_surplus"
       ? "budget_surplus" : v4.mechanism;
