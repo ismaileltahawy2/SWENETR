@@ -120,10 +120,31 @@ const REFERRAL_DESTINATIONS = new Set([
 function lineDestination(line: PendingReferralV4AuditLine): string | null {
   if (line.disposition === "reward") return line.subpath;
   if (line.disposition === "budget_surplus") return "budget_surplus";
-  if (line.disposition === "held") {
-    return line.mechanism === "vertical" ? "vertical_merchant" : "horizontal_merchant";
-  }
+  if (line.disposition === "held") return line.mechanism === "vertical" ? "vertical_merchant" : "horizontal_merchant";
   return null;
+}
+
+function lineShapeIsValid(line: PendingReferralV4AuditLine): boolean {
+  if (line.disposition === "reward") {
+    if (line.recipient_id === null) return false;
+    return line.mechanism === "vertical"
+      ? line.subpath === "vertical_merchant" || line.subpath === "vertical_customer"
+      : line.mechanism === "horizontal" && line.subpath === "horizontal_merchant";
+  }
+  return line.recipient_id === null && line.subpath === null
+    && (line.disposition === "held" || line.disposition === "budget_surplus");
+}
+
+function isReferralJournalCandidate(entry: PendingReferralV4JournalEntry): boolean {
+  return entry.entry_kind === "entitlement" && (
+    entry.component === "vertical" || entry.component === "horizontal"
+    || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
+    || entry.account_code === "horizontal_merchant"
+    || (entry.account_code === "budget_surplus" && (
+      entry.source_table === "commission_pending_destination_lines"
+      || entry.source_table === "commission_pending_vault"
+    ))
+  );
 }
 
 function lineMatchesSource(
@@ -193,6 +214,7 @@ function auditDomain(
   const usedSource = new Set<string>();
   const usedJournal = new Set<string>();
   for (const v4 of v4Lines) {
+    if (!lineShapeIsValid(v4)) reasons.push(label + ":mechanism_subpath_or_disposition_mismatch:" + v4.id);
     if (v4.vault_id !== input.source.vaultId || v4.order_id !== input.source.orderId) {
       reasons.push(label + ":v4_cross_order_or_vault");
       continue;
@@ -336,13 +358,13 @@ export function auditPendingReferralV4CanonicalProjection(
     || tahawySums.horizontal !== input.tahawyPlan.horizontalPool) {
     reasons.push("tahawy_v4_independent_pool_conservation_mismatch");
   }
-  const currencySourceIds = new Set(input.currencyDestinationLines.map(row => row.id));
-  const tahawySourceIds = new Set(input.tahawySourceLines.map(row => row.id));
-  const currencyJournal = input.journalEntries.filter(row => row.unit_domain === "currency_minor"
-    && row.source_table === "commission_pending_destination_lines" && currencySourceIds.has(row.source_id));
-  const tahawyJournal = input.journalEntries.filter(row => row.unit_domain === "tahawy_units"
-    && row.source_table === "commission_pending_vault"
-    && [...tahawySourceIds].some(id => row.source_id === source.vaultId + ":tahawy:line:" + id));
+  // Classify the complete order journal before matching source IDs. Filtering by
+  // known source IDs here would hide orphan rows and wrong source-table mappings.
+  // Only explicit referral entitlement rows (including referral Budget Surplus)
+  // are candidates; commission hold and payer memo rows remain outside this audit.
+  const referralJournalCandidates = input.journalEntries.filter(isReferralJournalCandidate);
+  const currencyJournal = referralJournalCandidates.filter(row => row.unit_domain === "currency_minor");
+  const tahawyJournal = referralJournalCandidates.filter(row => row.unit_domain === "tahawy_units");
   const currencyJournalCount = auditDomain(
     "currency_minor", "currency_minor", input.currencyV4Lines,
     input.currencyDestinationLines, currencyJournal, input, reasons,

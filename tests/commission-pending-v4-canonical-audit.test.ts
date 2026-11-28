@@ -119,6 +119,41 @@ test("audit rejects missing, duplicate, extra, cross-order, and mismatched canon
   expect(auditPendingReferralV4CanonicalProjection(extraJournal).reasons).toContain("currency_minor:one_to_one_count_mismatch");
 });
 
+test("audit rejects orphan referral journal rows and wrong source-table or unit-domain mappings", () => {
+  const orphan = fixture();
+  orphan.journalEntries = [...orphan.journalEntries, {
+    ...orphan.journalEntries[0], id: "journal-orphan", source_id: "unknown-destination-line",
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(orphan).reasons).toContain("currency_minor:one_to_one_count_mismatch");
+
+  const wrongTable = fixture();
+  wrongTable.journalEntries = [
+    { ...wrongTable.journalEntries[0], source_table: "commission_pending_vault", source_id: "unexpected-source" },
+    wrongTable.journalEntries[1],
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(wrongTable).ok).toBe(false);
+  expect(auditPendingReferralV4CanonicalProjection(wrongTable).reasons).toContain("currency_minor:journal_entry_missing_or_ambiguous:v4-cash-1");
+
+  const wrongDomain = fixture();
+  wrongDomain.journalEntries = [
+    { ...wrongDomain.journalEntries[0], unit_domain: "tahawy_units", currency: null,
+      currency_minor_unit_precision: null, currency_definition_version_id: null,
+      amount_minor: null, amount_tahawy: "100", source_currency: "EGP",
+      source_currency_minor_unit_precision: 2, source_currency_definition_version_id: "egp-v1",
+      source_amount_minor: "8000" },
+    wrongDomain.journalEntries[1],
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(wrongDomain).ok).toBe(false);
+  expect(auditPendingReferralV4CanonicalProjection(wrongDomain).reasons).toContain("currency_minor:one_to_one_count_mismatch");
+});
+
+test("audit rejects a vertical mechanism paired with a horizontal subpath", () => {
+  const invalid = fixture();
+  invalid.currencyV4Lines = [{ ...invalid.currencyV4Lines[0], subpath: "horizontal_merchant" }];
+  expect(auditPendingReferralV4CanonicalProjection(invalid).reasons)
+    .toContain("currency_minor:mechanism_subpath_or_disposition_mismatch:v4-cash-1");
+});
+
 test("audit rejects held and budget-surplus entries with the wrong canonical account mapping", () => {
   const held = fixture();
   held.tahawyV4Lines = [{ ...held.tahawyV4Lines[0], disposition: "held", disposition_reason: "evidence_unverified", subpath: null, recipient_id: null, amount_tahawy: "9000000000" }];
