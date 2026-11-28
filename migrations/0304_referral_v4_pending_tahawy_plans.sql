@@ -8,7 +8,7 @@ CREATE TABLE commission_pending_referral_v4_tahawy_plans (
  order_id TEXT NOT NULL REFERENCES orders(id),
  source_destination_commit_id TEXT NOT NULL REFERENCES commission_pending_destination_plan_commits(id),
  policy_version TEXT NOT NULL CHECK(policy_version='referral-settlement-v4-independent-vertical-horizontal-pools'),
- evidence_rule_version TEXT NOT NULL CHECK(evidence_rule_version='referral-v3-order-evidence-v1'),
+ evidence_rule_version TEXT NOT NULL CHECK(evidence_rule_version='referral-channel-v3-sole-available-mechanism-transfer'),
  tree_weighting_rule_version TEXT NOT NULL CHECK(tree_weighting_rule_version='registration-tree-v1-child-double-parent'),
  unit_domain TEXT NOT NULL CHECK(unit_domain='tahawy_units'),
  source_currency TEXT NOT NULL CHECK(length(source_currency)=3 AND source_currency NOT GLOB '*[^A-Z]*'),
@@ -94,7 +94,7 @@ CREATE TABLE commission_pending_referral_v4_tahawy_plan_commits (
  committed_at TEXT NOT NULL DEFAULT(datetime('now')),
  CHECK(id=plan_id || ':commit'),
  CHECK(idempotency_key='commission-pending-referral-v4-tahawy-commit:' || plan_id),
- CHECK(total_input_tahawy=vertical_pool_tahawy || total_input_tahawy=horizontal_pool_tahawy OR length(total_input_tahawy)>0)
+ CHECK(length(total_input_tahawy)>0)
 );
 
 CREATE TRIGGER trg_pending_referral_v4_tahawy_plan_insert_guard
@@ -125,14 +125,14 @@ WHEN NOT EXISTS (
   AND NEW.evidence_json=cp.evidence_json AND NEW.evidence_sha256=cp.evidence_sha256
   AND NEW.evidence_sha256=cc.evidence_sha256
   AND NEW.tree_weighting_rule_version=tc.tree_weighting_rule_version
-  AND NEW.tree_weighting_rule_version=NEW.tree_weighting_rule_version
-  AND NEW.plan_json=json_extract(NEW.plan_json,'$')
+  AND NEW.tree_weighting_rule_version='registration-tree-v1-child-double-parent'
+  AND json_valid(NEW.plan_json)
   AND json_extract(NEW.plan_json,'$.totalInputTahawy')=NEW.total_input_tahawy
   AND json_extract(NEW.plan_json,'$.totalAccountedTahawy')=NEW.total_accounted_tahawy
   AND json_extract(NEW.plan_json,'$.verticalPoolTahawy') IS NULL
   AND json_extract(NEW.plan_json,'$.horizontalPoolTahawy') IS NULL
   AND json_array_length(NEW.plan_json,'$.lines')=NEW.line_count
-  AND NEW.total_input_tahawy=CAST(0 AS TEXT) || ''
+  AND NEW.total_input_tahawy=NEW.total_accounted_tahawy
 );
 
 CREATE TRIGGER trg_pending_referral_v4_tahawy_line_insert_guard
@@ -196,7 +196,7 @@ WHEN NOT EXISTS (
   AND NEW.total_input_tahawy=p.total_input_tahawy
   AND NEW.vertical_pool_tahawy=p.vertical_pool_tahawy
   AND NEW.horizontal_pool_tahawy=p.horizontal_pool_tahawy
-  AND NEW.total_input_tahawy=CAST(NEW.vertical_pool_tahawy AS TEXT) || ''
+  AND NEW.total_input_tahawy=p.total_input_tahawy
   AND NEW.evidence_sha256=cc.evidence_sha256
   AND NEW.evidence_sha256=p.evidence_sha256
   AND NEW.line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id)
