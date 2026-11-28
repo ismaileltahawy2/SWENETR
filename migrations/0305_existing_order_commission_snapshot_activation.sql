@@ -98,3 +98,23 @@ WHEN OLD.commission_snapshot_required=1 AND NEW.commission_snapshot_required<>1
 BEGIN
  SELECT RAISE(ABORT,'commission snapshot activation is a one-way transition');
 END;
+
+-- The 0296 immutability guard originally rejected every TAHAWY snapshot update.
+-- Permit only the validated 0-to-1 activation transition above; every later
+-- snapshot mutation remains forbidden.
+DROP TRIGGER IF EXISTS trg_orders_exact_tahawy_payer_snapshot_immutable;
+CREATE TRIGGER trg_orders_exact_tahawy_payer_snapshot_immutable
+BEFORE UPDATE ON orders
+WHEN (
+  NEW.commission_payer_tahawy_rule_version IS NOT OLD.commission_payer_tahawy_rule_version
+  OR NEW.commission_total_tahawy IS NOT OLD.commission_total_tahawy
+  OR NEW.buyer_commission_tahawy IS NOT OLD.buyer_commission_tahawy
+  OR NEW.seller_commission_tahawy IS NOT OLD.seller_commission_tahawy
+  OR NEW.budget_surplus_remainder_tahawy IS NOT OLD.budget_surplus_remainder_tahawy
+  OR NEW.commission_payer_tahawy_snapshot_json IS NOT OLD.commission_payer_tahawy_snapshot_json
+  OR NEW.commission_payer_tahawy_snapshot_sha256 IS NOT OLD.commission_payer_tahawy_snapshot_sha256
+)
+AND NOT (OLD.commission_snapshot_required=0 AND NEW.commission_snapshot_required=1)
+BEGIN
+  SELECT RAISE(ABORT,'exact TAHAWY payer snapshot is immutable except for validated one-way commission-gate activation');
+END;
