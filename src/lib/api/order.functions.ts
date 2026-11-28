@@ -68,6 +68,7 @@ function orderPayerResponseFields(row: OrderPayerResponseSource) {
 
 function hasNoCommissionOrderSnapshot(row: {
   commission_snapshot_required: number;
+  commission_basis_minor: number | null;
   referral_tree_rule_version: string | null;
   referral_distribution_policy_version: string | null;
   commission_destination_policy_version: string | null;
@@ -92,6 +93,7 @@ function hasNoCommissionOrderSnapshot(row: {
   commission_payer_tahawy_snapshot_sha256: string | null;
 }): boolean {
   return row.commission_snapshot_required === 0
+    && row.commission_basis_minor === null
     && row.referral_tree_rule_version === null
     && row.referral_distribution_policy_version === null
     && row.commission_destination_policy_version === null
@@ -187,7 +189,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب أو رحلة ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
     }
     if (!prior.merchant_id || prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
-    if (prior.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({
+    if (prior.commission_snapshot_required === 1 && (prior.commission_basis_minor === null || !hasValidBuyerPaidCommissionOrderSnapshot({
       unitPriceMinor: prior.unit_price_minor,
       quantity: prior.quantity,
       currency: prior.currency,
@@ -206,7 +208,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       sellerCommissionMinor: prior.seller_commission_minor,
       buyerPayableTotalMinor: prior.buyer_payable_total_minor,
       sellerNetMinor: prior.seller_net_minor,
-    })) return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة حساب العمولة أو إنشاء طلب جديد." };
+    }) || !(await hasValidCommissionPayerTahawyOrderSnapshot(prior)))) return { ok: false as const, message: "تعذر إثبات لقطتي العمولة وTAHAWY الأصليتين للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة الحساب أو إنشاء طلب جديد." };
     if (prior.commission_payer_tahawy_rule_version !== null
       && !(await hasValidCommissionPayerTahawyOrderSnapshot(prior))) {
       return { ok: false as const, message: "تعذر إثبات لقطة توزيع TAHAWY الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة الحساب أو إنشاء طلب جديد." };
@@ -290,7 +292,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
   // The gross basis remains the immutable merchant-listed commercial snapshot;
   // only commission policy/rate/payer/split/amount snapshots are gated.
-  const commissionBasis = merchantGrossTotalMinor;
+  const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;
   let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine> | null = null;
   let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
   let payerTahawySnapshotJson: string | null = null;
@@ -453,6 +455,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (created) {
     if (commissionLaunchEnabled) {
       if (created.commission_snapshot_required !== 1
+        || created.commission_basis_minor === null
         || !hasValidBuyerPaidCommissionOrderSnapshot({
           unitPriceMinor: created.unit_price_minor,
           quantity: created.quantity,
@@ -502,7 +505,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutJourneyId: data.journeyId ?? null,
     });
     if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
-      if (concurrent.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({
+      if (concurrent.commission_snapshot_required === 1 && (concurrent.commission_basis_minor === null || !hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor: concurrent.unit_price_minor,
         quantity: concurrent.quantity,
         currency: concurrent.currency,
@@ -521,7 +524,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
         sellerCommissionMinor: concurrent.seller_commission_minor,
         buyerPayableTotalMinor: concurrent.buyer_payable_total_minor,
         sellerNetMinor: concurrent.seller_net_minor,
-      })) {
+      }) || !(await hasValidCommissionPayerTahawyOrderSnapshot(concurrent)))) {
         return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب المتزامن؛ أوقفنا إعادة التأكيد دون إعادة إنشاء الطلب." };
       }
       if (concurrent.commission_payer_tahawy_rule_version !== null
