@@ -62,3 +62,12 @@ Task #200 is accepted only after:
 4. Exact-head CI and the required Worker/D1 migration/replay checks are independently green; skipped or disabled checks are not success.
 
 No code, migration, ledger, payout, reserve release, production D1 activation, deployment or merge is authorized by this review record.
+
+
+## 2026-11-28 follow-up — corrected runner request and launch-gate conflict
+
+- Termux Issue #206 was claimed by the authorized runner but rejected before test execution: exit code 2, diagnostic `RUNNER REJECTED JOB: Issue body must contain only the documented JSON job object.`. This is a runner request-format rejection, not a Bun test result and not a source-code failure.
+- A corrected retry was created as Issue #208 with only the documented JSON job object, targeting the exact PR #202 SHA `78676ad8df7c482c28b3b10356ffc28fcb71c8d8`. At this documentation update, no claim or test result is available. Do not report a pass until the runner returns exit 0 for this exact SHA.
+- The original Issue #200 failure (1,667 passed / 360 failed on `d2c9534`) and Issue #203 failure (1,663 passed / 364 failed on `0f707a9`) remain separate immutable results. Issue #206 is not a test-suite failure because the runner rejected its malformed request before execution.
+- A separate policy blocker was confirmed: PR #202 exact head `78676ad` unconditionally sets `commissionSnapshotRequired=1`, and migration 0296 requires an exact TAHAWY payer snapshot for every new idempotent insert. This violates Issue #79's default-closed commission launch gate. The finding was added to Issue #207. The correction must be forward-only; do not edit migration 0296 or weaken the snapshotless-order fulfillment guard.
+- PR #202's CircleCI success remains hosted CI evidence only. No Termux success, populated/hosted D1 acceptance, funded settlement, production migration, payout, deployment or merge is claimed.
