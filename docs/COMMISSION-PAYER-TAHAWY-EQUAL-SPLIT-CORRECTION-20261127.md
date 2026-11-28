@@ -1,3 +1,5 @@
+> **Current launch-gate amendment — 2026-11-28:** The equal 1.25% buyer / 1.25% seller TAHAWY payer split remains the current rule when the protected commission launch gate is ON. It is not written or previewed while the gate is OFF: ordinary order creation retains only commercial/currency snapshots, `commission_basis_minor` and all commission/TAHAWY snapshot fields stay NULL, and snapshotless orders cannot be fulfilled. The controlling gate contract is [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
 # Equal commission payer split in TAHAWY — 2026-11-27
 
 ## Approved rule
