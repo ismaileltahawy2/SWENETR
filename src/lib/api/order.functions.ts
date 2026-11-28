@@ -212,7 +212,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     if (prior.commission_snapshot_required === 0 && !hasNoCommissionOrderSnapshot(prior)) {
       return { ok: false as const, message: "لقطة الطلب السابق تخالف حالة الإطلاق المغلقة؛ أوقفنا إعادة التأكيد للمراجعة." };
     }
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, ...orderPayerResponseFields(prior), commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, ...orderPayerResponseFields(prior), commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: prior.commission_snapshot_required === 0 ? "تم تأكيد الطلب المسجل سابقًا؛ لا يمكن تنفيذه لأنه سُجّل والبوابة مغلقة. لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Idempotent replays above preserve their original snapshot and are resolved
   // before this stale-page check. New orders must match the protected server gate.
@@ -478,7 +478,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     } else if (!hasNoCommissionOrderSnapshot(created)) {
       return { ok: false as const, message: "تم العثور على الطلب لكن سجل العمولة ليس خاليًا كما تقتضي بوابة الإطلاق المغلقة؛ أوقفنا تأكيد النجاح للمراجعة." };
     }
-    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, ...orderPayerResponseFields(created), commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب وحفظ لقطة العمولة الدقيقة؛ لم يتم تحصيل أي مبلغ إلكتروني." : "تم تسجيل الطلب دون معاينة أو لقطة عمولة؛ سيظل غير قابل للتنفيذ حتى استيفاء شروط لقطة العمولة المعتمدة." };
+    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, ...orderPayerResponseFields(created), commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب وحفظ لقطة العمولة الدقيقة؛ لم يتم تحصيل أي مبلغ إلكتروني." : "تم تسجيل الطلب دون معاينة أو لقطة عمولة، ولذلك لا يمكن تنفيذه؛ أنشئ طلبًا جديدًا بعد فتح البوابة صراحةً." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
@@ -530,7 +530,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       if (concurrent.commission_snapshot_required === 0 && !hasNoCommissionOrderSnapshot(concurrent)) {
         return { ok: false as const, message: "لقطة الطلب المتزامن تخالف حالة الإطلاق المغلقة؛ أوقفنا إعادة التأكيد للمراجعة." };
       }
-      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, ...orderPayerResponseFields(concurrent), commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, ...orderPayerResponseFields(concurrent), commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: concurrent.commission_snapshot_required === 0 ? "تم تأكيد الطلب المسجل سابقًا؛ لا يمكن تنفيذه لأنه سُجّل والبوابة مغلقة. لم يُخصم المخزون مرة أخرى." : "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
