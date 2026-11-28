@@ -55,6 +55,18 @@ function database() {
   `);
   db.exec(tahawyMigration);
   db.exec(v5Migration);
+  db.exec(`
+    CREATE TRIGGER trg_orders_exact_tahawy_payer_snapshot_immutable
+    BEFORE UPDATE ON orders
+    WHEN NEW.commission_payer_tahawy_rule_version IS NOT OLD.commission_payer_tahawy_rule_version
+      OR NEW.commission_total_tahawy IS NOT OLD.commission_total_tahawy
+      OR NEW.buyer_commission_tahawy IS NOT OLD.buyer_commission_tahawy
+      OR NEW.seller_commission_tahawy IS NOT OLD.seller_commission_tahawy
+      OR NEW.budget_surplus_remainder_tahawy IS NOT OLD.budget_surplus_remainder_tahawy
+      OR NEW.commission_payer_tahawy_snapshot_json IS NOT OLD.commission_payer_tahawy_snapshot_json
+      OR NEW.commission_payer_tahawy_snapshot_sha256 IS NOT OLD.commission_payer_tahawy_snapshot_sha256
+    BEGIN SELECT RAISE(ABORT,'exact TAHAWY payer order snapshot is immutable'); END;
+  `);
   db.exec(activationMigration);
   return db;
 }
@@ -192,6 +204,7 @@ test("gate reopening activates the same accepted snapshotless order exactly once
     expect(db.query("SELECT id,status,commission_snapshot_required,total_minor,commission_basis_minor FROM orders WHERE id='existing-off-order'").get())
       .toEqual({id:"existing-off-order",status:"accepted",commission_snapshot_required:1,total_minor:100,commission_basis_minor:100});
     expect(() => db.exec("UPDATE orders SET commission_snapshot_required=0 WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_total_tahawy='250000001' WHERE id='existing-off-order'")).toThrow();
   } finally {
     db.close();
   }
