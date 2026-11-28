@@ -12,6 +12,7 @@ WHEN OLD.commission_snapshot_required=0
    OR NEW.customer_user_id IS NOT OLD.customer_user_id
    OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
    OR NEW.total_minor IS NOT OLD.total_minor
+   OR NEW.total_minor IS NOT NEW.unit_price_minor*NEW.quantity
    OR NEW.quantity IS NOT OLD.quantity
    OR NEW.currency IS NOT OLD.currency
    OR NEW.currency_minor_unit_precision IS NOT OLD.currency_minor_unit_precision
