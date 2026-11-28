@@ -2167,6 +2167,22 @@ describe("agent task reconciliation evidence migration 0208", () => {
     ).get(result.caseId)).toMatchObject({
       reason_code:"no_effect_proven",from_status:"open",to_status:"ready_for_review",evidence_version:1,
     });
+    const eventNow=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_task_events
+      (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,
+       evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('event:reconciliation-invalidated','task:test','needs_human_review','needs_human_review',
+       'task_event_added_after_reconciliation','system','system:task-event',?,'{}',
+       'event:reconciliation-invalidated:idem',?)`).run("f".repeat(64),eventNow);
+    expect(db.query(
+      "SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?",
+    ).get(result.caseId)).toEqual({status:"blocked"});
+    expect(db.query(
+      "SELECT from_status,to_status,event_type,reason_code,evidence_version,evidence_sha256 FROM agent_task_reconciliation_case_events WHERE case_id=? ORDER BY created_at_epoch_seconds DESC,event_id DESC LIMIT 1",
+    ).get(result.caseId)).toMatchObject({
+      from_status:"ready_for_review",to_status:"blocked",event_type:"blocked",
+      reason_code:"agent_task_events_changed",evidence_version:1,evidence_sha256:result.snapshotSha256,
+    });
   });
 
   test("persists integrity_error as a blocked snapshot without review readiness", async () => {
