@@ -330,7 +330,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
               && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
           } catch { payloadValid=false; }
-          const [guard,routeEvidence,destinationCommit,tahawyCommit,horizontalEligibilityRows]=await Promise.all([
+          const [guard,routeEvidence,destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus,horizontalEligibilityRows]=await Promise.all([
             db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
               .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
             db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
@@ -343,6 +343,45 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 plan_sha256:string;evidence_sha256:string;line_count:number;total_input_tahawy:string;total_accounted_tahawy:string;
                 project_total_tahawy:string;association_total_tahawy:string;vertical_total_tahawy:string;horizontal_total_tahawy:string;
                 actual_line_count:number;actual_ledger_count:number;
+              }>(),
+            db.prepare(`SELECT p.source_destination_commit_id,p.source_currency,p.source_currency_minor_unit_precision,
+              p.source_currency_definition_version_id,p.vertical_pool_tahawy,p.horizontal_pool_tahawy,
+              p.total_input_tahawy,p.total_accounted_tahawy,p.evidence_json,p.evidence_sha256,
+              p.source_fulfillment_evidence_sha256,p.plan_json,p.plan_sha256,p.line_count,
+              c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+              c.line_count AS committed_line_count,c.total_input_tahawy AS committed_total_input_tahawy,
+              c.vertical_pool_tahawy AS committed_vertical_pool_tahawy,
+              c.horizontal_pool_tahawy AS committed_horizontal_pool_tahawy,
+              c.surplus_line_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id) AS actual_line_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count
+              FROM commission_pending_referral_v4_tahawy_plans p
+              JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
+              JOIN commission_pending_referral_v4_plans cp ON cp.vault_id=p.vault_id AND cp.order_id=p.order_id
+              JOIN commission_pending_referral_v4_plan_commits cc ON cc.plan_id=cp.id
+              JOIN commission_pending_destination_plan_commits dc ON dc.vault_id=p.vault_id AND dc.order_id=p.order_id
+              WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
+                source_destination_commit_id:string;source_currency:string;source_currency_minor_unit_precision:number;
+                source_currency_definition_version_id:string;vertical_pool_tahawy:string;horizontal_pool_tahawy:string;
+                total_input_tahawy:string;total_accounted_tahawy:string;evidence_json:string;evidence_sha256:string;
+                source_fulfillment_evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
+                committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;
+                committed_total_input_tahawy:string;committed_vertical_pool_tahawy:string;committed_horizontal_pool_tahawy:string;
+                surplus_line_count:number;actual_line_count:number;actual_surplus_line_count:number;actual_surplus_count:number;
+              }>(),
+            db.prepare(`SELECT line_index,mechanism,subpath,recipient_id,disposition,disposition_reason,
+              amount_tahawy,depth_from_root FROM commission_pending_referral_v4_tahawy_lines
+              WHERE vault_id=? AND order_id=? ORDER BY line_index ASC`)
+              .bind(heldVault.id,order.id).all<{
+                line_index:number;mechanism:string;subpath:string|null;recipient_id:string|null;
+                disposition:string;disposition_reason:string;amount_tahawy:string;depth_from_root:number|null;
+              }>(),
+            db.prepare(`SELECT mechanism,amount_tahawy,reason,line_id
+              FROM commission_pending_referral_v4_tahawy_budget_surplus_entries
+              WHERE vault_id=? AND order_id=? ORDER BY line_id ASC`)
+              .bind(heldVault.id,order.id).all<{
+                mechanism:string;amount_tahawy:string;reason:string;line_id:string;
               }>(),
             db.prepare("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE vault_id=? AND order_id=?")
               .bind(heldVault.id,order.id).first<{count:number}>(),
@@ -642,6 +681,92 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && payload.tahawyPolicy?.status==="not_snapshotted";
             }
           } catch { tahawyCommitValid=false; }
+          let v4TahawyCommitValid=false;
+          try {
+            const rows=v4TahawyCommit.results ?? [];
+            const row=rows.length===1?rows[0]:null;
+            const payload=JSON.parse(heldVault.payload_json) as {
+              snapshot?:{tahawyComponents?:{referralTree?:string;transactionReferral?:string}};
+              destinationPolicy?:{evidenceSha256?:string};
+              fulfillmentEvidence?:{referralV4OrderEvidence?:unknown};
+            };
+            const currencyRows=await db.prepare("SELECT evidence_json,evidence_sha256,source_fulfillment_evidence_sha256 FROM commission_pending_referral_v4_plans WHERE vault_id=? AND order_id=? LIMIT 2")
+              .bind(heldVault.id,order.id).all<{evidence_json:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string}>();
+            const currencyRow=currencyRows.results?.length===1?currencyRows.results[0]:null;
+            const plan=row?JSON.parse(row.plan_json) as {
+              policyVersion?:string;evidenceRuleVersion?:string;treeWeightingRuleVersion?:string;
+              orderId?:string;snapshotCanonicalMaterial?:string;poolTransfers?:unknown[];
+              totalInputTahawy?:string;totalAccountedTahawy?:string;
+              lines?:Array<{mechanism:string;subpath:string|null;recipientId:string|null;disposition:string;
+                dispositionReason:string;amountTahawy:string;depthFromRoot:number|null}>;
+            }:null;
+            const lines=v4TahawyLines.results ?? [];
+            const expectedLines=plan?.lines ?? [];
+            const canonicalRows=lines.map(line=>({
+              line_index:line.line_index,mechanism:line.mechanism,subpath:line.subpath,
+              recipient_id:line.recipient_id,disposition:line.disposition,
+              disposition_reason:line.disposition_reason,amount_tahawy:line.amount_tahawy,
+              depth_from_root:line.depth_from_root,
+            }));
+            const expectedRows=expectedLines.map((line,index)=>({
+              line_index:index,mechanism:line.mechanism,subpath:line.subpath,
+              recipient_id:line.recipientId,disposition:line.disposition,
+              disposition_reason:line.dispositionReason,amount_tahawy:line.amountTahawy,
+              depth_from_root:line.depthFromRoot,
+            }));
+            const sumByMechanism=(mechanism:string)=>expectedLines
+              .filter(line=>line.mechanism===mechanism)
+              .reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
+            const total=expectedLines.reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
+            const surplusRows=v4TahawySurplus.results ?? [];
+            const expectedSurplus=expectedLines.filter(line=>line.disposition==="budget_surplus")
+              .map(line=>({mechanism:line.mechanism,amount_tahawy:line.amountTahawy,reason:line.dispositionReason}))
+              .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            const actualSurplus=surplusRows.map(line=>({mechanism:line.mechanism,amount_tahawy:line.amount_tahawy,reason:line.reason}))
+              .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            const verified=plan?.snapshotCanonicalMaterial && currencyRow
+              ? validateReferralV3OrderEvidence(payload.fulfillmentEvidence?.referralV4OrderEvidence as never)
+              : null;
+            const recomputedEvidenceSha=verified?await digestReferralV3OrderEvidenceSnapshot(verified):null;
+            v4TahawyCommitValid=!!row && !!plan && !!currencyRow
+              && row.source_destination_commit_id===heldVault.id+":destination-plan-commit"
+              && row.source_currency===order.currency
+              && row.source_currency_minor_unit_precision===order.currency_minor_unit_precision
+              && row.source_currency_definition_version_id===order.currency_definition_version_id
+              && row.vertical_pool_tahawy===heldVault.referral_tree_share_tahawy
+              && row.horizontal_pool_tahawy===heldVault.transaction_referral_share_tahawy
+              && row.vertical_pool_tahawy===payload.snapshot?.tahawyComponents?.referralTree
+              && row.horizontal_pool_tahawy===payload.snapshot?.tahawyComponents?.transactionReferral
+              && row.source_fulfillment_evidence_sha256===destinationCommit.results?.[0]?.evidence_sha256
+              && row.evidence_json===currencyRow.evidence_json
+              && row.evidence_sha256===currencyRow.evidence_sha256
+              && row.evidence_sha256===recomputedEvidenceSha
+              && row.plan_sha256===row.committed_plan_sha256
+              && await digestHex(row.plan_json)===row.plan_sha256
+              && row.plan_sha256===row.committed_plan_sha256
+              && row.evidence_sha256===row.committed_evidence_sha256
+              && row.line_count===row.committed_line_count
+              && row.line_count===row.actual_line_count
+              && row.line_count===expectedLines.length
+              && row.total_input_tahawy===row.total_accounted_tahawy
+              && row.total_input_tahawy===row.committed_total_input_tahawy
+              && row.vertical_pool_tahawy===row.committed_vertical_pool_tahawy
+              && row.horizontal_pool_tahawy===row.committed_horizontal_pool_tahawy
+              && row.total_input_tahawy===plan.totalInputTahawy
+              && row.total_accounted_tahawy===plan.totalAccountedTahawy
+              && total===row.total_input_tahawy
+              && sumByMechanism("vertical")===row.vertical_pool_tahawy
+              && sumByMechanism("horizontal")===row.horizontal_pool_tahawy
+              && plan.policyVersion==="referral-settlement-v4-independent-vertical-horizontal-pools"
+              && plan.evidenceRuleVersion==="referral-channel-v3-sole-available-mechanism-transfer"
+              && plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1
+              && plan.orderId===order.id && plan.snapshotCanonicalMaterial===row.evidence_json
+              && Array.isArray(plan.poolTransfers) && plan.poolTransfers.length===0
+              && JSON.stringify(canonicalRows)===JSON.stringify(expectedRows)
+              && row.actual_surplus_line_count===row.surplus_line_count
+              && row.actual_surplus_count===row.surplus_line_count
+              && JSON.stringify(actualSurplus)===JSON.stringify(expectedSurplus);
+          } catch { v4TahawyCommitValid=false; }
           let horizontalEligibilityValid=false;
           try {
             const envelope=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
@@ -651,7 +776,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             horizontalEligibilityValid=Array.isArray(expected)
               && expected.length===horizontalEligibilityRows?.count;
           } catch { horizontalEligibilityValid=false; }
-          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
+          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
