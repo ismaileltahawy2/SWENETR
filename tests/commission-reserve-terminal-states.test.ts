@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 function createMigratedDatabase(stopBeforeMigration?: string) {
   const db = new Database(":memory:");
@@ -22,6 +22,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
     .run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
+  seedApprovedEgpCurrencyFixture(db);
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
