@@ -22,13 +22,5 @@ BEGIN
     json_object('source','agent_task_events','task_id',NEW.task_id),
     'invalidate:'||lower(hex(randomblob(16))),CAST(strftime('%s','now') AS INTEGER)
   FROM agent_task_reconciliation_cases
-  WHERE task_id=NEW.task_id AND status='blocked'
-    AND current_evidence_version>0 AND current_evidence_sha256 IS NOT NULL
-    AND EXISTS (
-      SELECT 1 FROM agent_task_reconciliation_case_events prior
-      WHERE prior.case_id=agent_task_reconciliation_cases.case_id
-        AND prior.to_status='ready_for_review'
-        AND prior.evidence_version=current_evidence_version
-        AND prior.evidence_sha256=current_evidence_sha256
-    );
+  WHERE task_id=NEW.task_id AND status='blocked';
 END;
