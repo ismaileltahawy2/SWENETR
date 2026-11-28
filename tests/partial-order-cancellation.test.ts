@@ -63,6 +63,9 @@ test("customer and merchant identity are derived from the authenticated server s
 
 test("fulfillment derives the remaining quantity and commission from immutable adjustments", () => {
   expect(fulfillment).toContain("ORDER BY sequence_number ASC");
+  expect(fulfillment).toContain("const activatedFromSnapshotless = order.commission_snapshot_required === 0");
+  expect(fulfillment).toContain("if (activatedFromSnapshotless)");
+  expect(fulfillment).toContain("snapshotless adjustment unexpectedly contains TAHAWY commission evidence");
   expect(fulfillment).toContain("reviseBuyerPaidCommissionOrderSnapshot");
   expect(fulfillment).toContain("quantityAdjustmentEvidenceSha256");
   expect(fulfillment).toContain("originalQuantity:originalOrderQuantity");
