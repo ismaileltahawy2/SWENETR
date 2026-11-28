@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture, installLegacyV4OrderFixtureTrigger } from "./helpers/apply-test-migration";
 
 function createMigratedDatabase(stopBeforeMigration?: string) {
   const db = new Database(":memory:");
@@ -23,6 +23,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
   seedApprovedEgpCurrencyFixture(db);
+  installLegacyV4OrderFixtureTrigger(db);
   // These suites exercise commission/reserve or safe-integer invariants, not
   // currency registry enforcement; dedicated currency migration tests retain
   // coverage of these production guards.
