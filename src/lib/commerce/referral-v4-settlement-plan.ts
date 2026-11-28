@@ -173,17 +173,12 @@ function planVerticalMinor(
   if (merchant.state === "verified_absent" && customer.state === "verified_present") {
     return rewardLinesMinor("vertical_customer", customerRecipients, BigInt(pool), treeWeightingRuleVersion);
   }
-  const each = Math.floor(pool / 2);
-  const lines = [
-    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(each), treeWeightingRuleVersion),
-    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(each), treeWeightingRuleVersion),
+  const merchantShare = Math.floor(pool / 2);
+  const customerShare = pool - merchantShare;
+  return [
+    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(merchantShare), treeWeightingRuleVersion),
+    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(customerShare), treeWeightingRuleVersion),
   ];
-  const remainder = pool - each * 2;
-  if (remainder > 0) lines.push({
-    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
-    dispositionReason: "fractional_remainder", amountMinor: remainder, depthFromRoot: null,
-  });
-  return lines;
 }
 
 function planHorizontalMerchantMinor(
@@ -248,17 +243,12 @@ function planVerticalTahawy(
     return rewardLinesTahawy("vertical_merchant", merchantRecipients, pool);
   if (merchant.state === "verified_absent" && customer.state === "verified_present")
     return rewardLinesTahawy("vertical_customer", customerRecipients, pool);
-  const each = pool / 2n;
-  const lines = [
-    ...rewardLinesTahawy("vertical_merchant", merchantRecipients, each),
-    ...rewardLinesTahawy("vertical_customer", customerRecipients, each),
+  const merchantShare = pool / 2n;
+  const customerShare = pool - merchantShare;
+  return [
+    ...rewardLinesTahawy("vertical_merchant", merchantRecipients, merchantShare),
+    ...rewardLinesTahawy("vertical_customer", customerRecipients, customerShare),
   ];
-  const remainder = pool - each * 2n;
-  if (remainder > 0n) lines.push({
-    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
-    dispositionReason: "fractional_remainder", amountTahawy: remainder.toString(), depthFromRoot: null,
-  });
-  return lines;
 }
 
 function planHorizontalTahawy(
