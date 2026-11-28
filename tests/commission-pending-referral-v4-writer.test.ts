@@ -168,3 +168,29 @@ test("V4 TAHAWY writer rejects non-BigInt pools and evidence mismatch before SQL
   await expect(buildPendingReferralV4TahawyPersistencePlan(db,{...base,sourceCurrencyMinorUnitPrecision:5})).rejects.toThrow();
   expect(captured).toHaveLength(0);
 });
+
+
+test("V4 TAHAWY writer preserves amounts beyond Number.MAX_SAFE_INTEGER without coercion",async()=>{
+  const {db,captured}=mockDb();
+  const vertical=BigInt("900719925474099312345678901234567890");
+  const horizontal=BigInt("123456789012345678901234567890");
+  const result=await buildPendingReferralV4TahawyPersistencePlan(db,{
+    vaultId:"vault-pending-v4-large",orderId:"order-pending-v4",
+    sourceDestinationCommitId:"vault-pending-v4-large:destination-plan-commit",
+    sourceFulfillmentEvidenceSha256:digest("d"),
+    sourceCurrency:"EGP",sourceCurrencyMinorUnitPrecision:2,
+    sourceCurrencyDefinitionVersionId:"iso4217-egp-818-minor2-v1",
+    verticalPoolTahawy:vertical,horizontalPoolTahawy:horizontal,
+    orderEvidence:evidence(),treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients:[{id:"merchant-root",depthFromRoot:0},{id:"merchant-near",depthFromRoot:1}],
+    verticalCustomerRecipients:[{id:"customer-root",depthFromRoot:0},{id:"customer-near",depthFromRoot:1}],
+    horizontalMerchantRecipients:[{id:"route-merchant-a"},{id:"route-merchant-b"}],
+  });
+  const plan=JSON.parse(result.planJson) as {lines:Array<{amountTahawy:string}>};
+  expect(result.verticalPoolTahawy).toBe(vertical.toString());
+  expect(result.horizontalPoolTahawy).toBe(horizontal.toString());
+  expect(result.totalInputTahawy).toBe((vertical+horizontal).toString());
+  expect(plan.lines.reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n)).toBe(vertical+horizontal);
+  expect(captured.some(statement=>statement.values.includes(vertical.toString()))).toBe(true);
+  expect(captured.some(statement=>statement.values.includes(horizontal.toString()))).toBe(true);
+});
