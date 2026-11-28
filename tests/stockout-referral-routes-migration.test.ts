@@ -442,12 +442,12 @@ test("a caller-supplied sales count cannot replace three real fulfilled canonica
     db.query(`
       INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-      VALUES ('origin-no-sales', 'merchant-a', 'No Sales Origin', 100, 0, 'active', 'canonical-no-sales','EGP',2,'egp-owner-approved-v1')
+      VALUES ('origin-no-sales', 'merchant-a', 'No Sales Origin', 100, 0, 'active', 'canonical-no-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
     db.query(`
       INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-      VALUES ('receiver-no-sales', 'merchant-b', 'No Sales Receiver', 100, 4, 'active', 'canonical-no-sales','EGP',2,'egp-owner-approved-v1')
+      VALUES ('receiver-no-sales', 'merchant-b', 'No Sales Receiver', 100, 4, 'active', 'canonical-no-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     expect(() => insertRoute(db, {
@@ -487,7 +487,7 @@ test("stockout route recipients must be merchant-owned, not supplier-owned", () 
     db.query(
       `INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "supplier-owned-matching-product",
       "supplier-route-recipient",
@@ -525,7 +525,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
       `INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key,
          verification_status, verified_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "canonical-unverified",
       "Fixture",
@@ -539,7 +539,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
     db.query(
       `INSERT INTO products
         (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "origin-unverified",
       "merchant-a",
@@ -553,7 +553,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
     db.query(
       `INSERT INTO products
         (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, 'egp-owner-approved-v1')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "receiver-unverified",
       "merchant-b",
@@ -1863,12 +1863,12 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
     db.query(`
       INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-      VALUES ('origin-different-sales', 'merchant-a', 'Different Origin', 100, 0, 'active', 'canonical-different-sales','EGP',2,'egp-owner-approved-v1')
+      VALUES ('origin-different-sales', 'merchant-a', 'Different Origin', 100, 0, 'active', 'canonical-different-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
     db.query(`
       INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-      VALUES ('receiver-different-sales', 'merchant-b', 'Different Receiver', 100, 4, 'active', 'canonical-different-sales','EGP',2,'egp-owner-approved-v1')
+      VALUES ('receiver-different-sales', 'merchant-b', 'Different Receiver', 100, 4, 'active', 'canonical-different-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     // The fixture already has three fulfilled orders, but all belong to canonical-1.
@@ -1897,7 +1897,7 @@ test("fulfilled sales by another merchant cannot qualify the origin merchant's s
     db.query(`
       INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-      VALUES ('origin-other-merchant', 'merchant-c', 'Other Merchant Origin', 100, 0, 'active', 'canonical-1','EGP',2,'egp-owner-approved-v1')
+      VALUES ('origin-other-merchant', 'merchant-c', 'Other Merchant Origin', 100, 0, 'active', 'canonical-1','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     expect(() =>
@@ -1927,7 +1927,7 @@ test("canonical fulfilled sales across the origin merchant's matching listings q
     db.query(`
       INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-      VALUES ('origin-same-canonical-alt', 'merchant-a', 'Origin Alt Listing', 100, 0, 'active', 'canonical-1','EGP',2,'egp-owner-approved-v1')
+      VALUES ('origin-same-canonical-alt', 'merchant-a', 'Origin Alt Listing', 100, 0, 'active', 'canonical-1','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     // The three fulfilled orders are attached to origin-product, a different
