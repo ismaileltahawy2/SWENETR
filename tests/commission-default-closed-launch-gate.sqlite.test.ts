@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snapshot_launch_gate_default_closed.sql", import.meta.url), "utf8");
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
-const hash = "0".repeat(64);
+const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
 
 function database() {
   const db = new Database(":memory:");
