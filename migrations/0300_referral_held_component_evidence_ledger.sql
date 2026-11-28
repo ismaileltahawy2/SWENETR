@@ -40,6 +40,14 @@ WHEN NOT EXISTS (
     AND a.currency=NEW.currency
     AND a.rule_version='commission-split-v2-50-20-20-10'
     AND a.referral_tree_share_minor>=NEW.amount_minor
+    -- Reclassification may precede the held-evidence insert in the same settlement.
+    -- Count it here too, so changing statement order cannot double-consume the pool.
+    AND NEW.amount_minor + COALESCE((
+      SELECT SUM(rc.amount_minor)
+      FROM commission_reserve_reclassifications rc
+      WHERE rc.settlement_id=s.id
+        AND rc.component_key='referral_tree'
+    ),0) <= a.referral_tree_share_minor
     AND r.allocation_id=NEW.allocation_id
     AND r.bucket_key='referral'
     AND r.reason='held_for_review'
@@ -50,7 +58,7 @@ WHEN NOT EXISTS (
     AND NEW.idempotency_key='referral-held-component:'||NEW.allocation_id||':'||NEW.component_key||':'||NEW.evidence_sha256
 )
 BEGIN
-  SELECT RAISE(ABORT,'held referral component must bind unverified ancestry to its exact preparing settlement, reserve, and evidence digest');
+  SELECT RAISE(ABORT,'held referral component must bind unverified ancestry to its exact preparing settlement, reserve, evidence digest, and remaining unconsumed pool');
 END;
 
 CREATE TRIGGER trg_commission_referral_reclassification_excludes_held_component
