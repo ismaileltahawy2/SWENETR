@@ -7,6 +7,12 @@ DROP TRIGGER IF EXISTS trg_commission_ledger_capture_destination;
 CREATE TRIGGER trg_commission_ledger_capture_destination
 AFTER INSERT ON commission_pending_destination_lines
 BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM commission_pending_vault v
+    WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+      AND v.payload_sha256 IS NOT NULL
+  ) THEN RAISE(ABORT,'destination journal source vault or digest is missing') END;
+
   INSERT INTO commission_ledger_entries (
     id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,
     recipient_id,disposition,reason,unit_domain,currency,currency_minor_unit_precision,
