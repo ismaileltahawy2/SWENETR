@@ -1,18 +1,22 @@
 
 
+
+> **CONTROLLING CURRENT RULE — DEFAULT-CLOSED PRE-LAUNCH SNAPSHOT GATE (2026-11-28).** This document's 2026-11-24 amendment below that says the gate controls posting only and requires snapshots regardless of gate state is superseded and is not current policy authority. Issue #79 and [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) control: missing/invalid/unavailable protected setting means OFF; hide the commission preview; preserve ordinary order creation and commercial/currency snapshots; set `commission_snapshot_required=0`; persist no commission policy/rate/payer/split/amount or TAHAWY snapshot fields. Only explicit protected owner configuration may enable the exact 2.50% / 1.25%-per-side TAHAWY snapshot path. Snapshotless pre-launch orders remain blocked from fulfillment by the existing guard. Separate pending-vault promotion, funded journal posting, reserve release and payout gates remain independent and are not activated by opening the preview/snapshot gate.
+
+
 ## 0. Current-policy clarification — verified absence versus unverified evidence
 
 The phrase “amount without an eligible beneficiary” in the dated checkpoints means **authoritatively verified absence under the relevant component's own evidence contract**, not missing, incomplete, ambiguous, stale or untrusted evidence. Verified absence may route only that component's amount to Budget Surplus under its approved rule. Unverified evidence remains held in `policy_review`; it must never be transferred to another component or classified as surplus. Equal-share indivisible remainders follow the canonical remainder rule and are recorded separately. The launch gate does not override these dispositions and cannot itself activate funded posting, promotion, payout, reserve release or deployment.
 
-> **ACTIVE FINANCIAL ACTIVATION GATE — CURRENT POLICY BOUNDARY (2026-11-27).** The gate may control posting/promotion only; it must not alter the canonical 2.50% shared-payer calculation, immutable destination allocation, independent V4 referral pools or order fulfillment semantics. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). A pending vault record is not a collection, settlement or payout.
+> **ACTIVE PRE-LAUNCH SNAPSHOT GATE — CURRENT POLICY BOUNDARY (2026-11-28).** The commission launch gate controls preview and commission snapshot creation. It is default-closed. Pending-vault promotion, funded journal posting, reserve release and payout remain separate downstream gates. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). A pending vault record is not a collection, settlement or payout.
 
 # Commission launch gate — default closed
 
 ## Current owner amendment — 2026-11-24
 
-The gate controls commission-ledger posting/promotion only. It does not control whether commerce orders may be created or fulfilled, and it does not suppress the immutable commission snapshot on new orders.
+**HISTORICAL / SUPERSEDED:** this 2026-11-24 statement is not current policy. The commission launch gate controls preview and commission/payer snapshot creation as specified in Issue #79. OFF does not block ordinary order creation, but it suppresses commission snapshots and leaves the resulting pre-launch order blocked from fulfillment by the existing guard.
 
-- Every new ordinary-sale order must save the exact v3 TAHAWY payer snapshot (buyer 1.25% / seller 1.25%) regardless of gate state, alongside immutable currency/policy provenance. The legacy v5 integer-minor payer fields remain compatibility/display projections and must not override exact v3 payer entitlements.
+- **HISTORICAL / SUPERSEDED:** the 2026-11-24 unconditional-snapshot requirement is not current policy. While the gate is OFF, no commission/payer/TAHAWY snapshot is persisted. When explicitly ON, the exact v3 TAHAWY payer snapshot (buyer 1.25% / seller 1.25%) is required; legacy v5 integer-minor fields are not authoritative.
 - With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement, normalized destination lines, and pending Budget Surplus entitlement lines are saved atomically in the pending vault/subledgers; pending surplus is not collected cash and no funded beneficiary/allocation posting is made in this branch.
 - With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the V4 destination-policy snapshot, evidence-bound writers and ledger integration are accepted.
 - The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
@@ -22,12 +26,12 @@ The gate controls commission-ledger posting/promotion only. It does not control 
 - Detailed vault contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
 
-**Historical implementation status (2026-11-21; superseded):** the prior default-off/snapshotless behavior passed configured CI on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`; that evidence validates only the old gate semantics. It is not evidence for the 2026-11-24 owner amendment or the pending-vault implementation. Current implementation and verification status are recorded below and in the pending-vault design.
+**Historical implementation evidence (2026-11-21):** the earlier default-off/snapshotless behavior passed configured CI on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`. Issue #79 reaffirms this default-closed snapshot behavior as the controlling pre-launch policy. The 2026-11-24 unconditional-snapshot amendment below is superseded; its CI/source evidence does not override the current policy.
 **Decision date:** 2026-11-21.
 
 ## Purpose
 
-The approved 2.50% ordinary-sale commission rate and exact v3 TAHAWY payer snapshot remain intact; legacy v5 integer-minor fields are compatibility projections only. This gate controls when fulfilled-order commission entitlements are posted/promoted into the normal commission ledgers. It does not block order creation, acceptance or fulfillment, and it does not determine whether a snapshot is calculated or retained. It does not authorize deployment, public release, collection, payout or settlement.
+The approved 2.50% ordinary-sale commission rate and exact v3 TAHAWY payer snapshot apply only when the protected preview/snapshot gate is explicitly ON; legacy v5 integer-minor fields are compatibility projections only. When OFF, ordinary order creation and acceptance remain available without commission snapshots, while fulfillment remains blocked by the existing snapshot guard. Independent funded posting/promotion, reserve release and payout controls remain separate. This gate does not authorize deployment, public release, collection, payout or settlement.
 
 ## Authoritative switch
 
@@ -36,10 +40,10 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 ## OFF behavior
 
 - The protected server-side switch remains default-off and is never accepted from browser input.
-- Storefront commission preview visibility is separate from this ledger gate and remains subject to the explicit launch/disclosure decision. A hidden preview must never be used to omit the required order snapshot.
-- New order placement calculates and persists the exact v3 TAHAWY payer snapshot even while the gate is OFF. The snapshot is immutable and includes merchant gross, 250bp total commission, equal 125bp payer amounts, currency precision/definition provenance and policy versions. The legacy v5 integer-minor projection cannot become the authoritative payer amount.
+- Storefront commission preview visibility follows the same protected default-closed gate as commission snapshot creation. While OFF, hide the preview and omit all commission/payer/TAHAWY snapshots; ordinary commercial/currency snapshots remain.
+- New order placement does not calculate or persist commission/payer/TAHAWY snapshot fields while the gate is OFF. It sets `commission_snapshot_required=0` and preserves ordinary commercial/currency snapshots. The legacy v5 integer-minor projection is not populated as a substitute.
 - Order creation and merchant acceptance continue normally, subject to their ordinary validation and stock/idempotency guards.
-- Fulfillment also continues. The fulfillment batch must atomically save the complete commission entitlement and immutable fulfillment-time attribution evidence to the pending commission vault. It must not write normal commission allocation, beneficiary, reserve, surplus or settlement rows while the gate is OFF.
+- Snapshotless pre-launch orders cannot be fulfilled. Preserve the existing server and database fulfillment guard; do not create a pending-vault row or bypass that guard for a snapshotless order. Already snapshot-backed historical/authorized orders follow their explicit versioned lifecycle and separate downstream posting gates.
 - Until the approved V4 destination-policy version and complete destination plan are persisted and verified, preserve the commission amount and attribution evidence in policy_review; do not invent component amounts.
 - A fulfillment retry verifies the exact existing vault row, order snapshot digest and fulfillment evidence. It must not recalculate or duplicate the held entitlement.
 - No commission is collected, no beneficiary is paid, and no reserve is released by writing the vault record.
@@ -54,7 +58,7 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 
 ## Implementation checkpoint — 2026-11-24
 
-- New order placement now persists the exact v3 TAHAWY payer snapshot regardless of gate state and validates the approved immutable currency-definition snapshot; v5 integer-minor payer values remain compatibility projections.
+- **HISTORICAL / SUPERSEDED 2026-11-24 source checkpoint:** this implementation statement required unconditional exact TAHAWY snapshots. It conflicts with Issue #79's default-closed snapshot gate and must not be used as current acceptance evidence. When OFF, new orders must remain snapshotless; when ON, the exact TAHAWY snapshot applies.
 - Migration 0279 adds the append-only commission_pending_vault, permits a matching vault row as the fulfillment anchor, removes the previous EGP-only snapshot restriction, and adds a separate stockout-route vault evidence path.
 - The fulfillment handler now stores the immutable snapshot/attribution envelope, transitions the order, writes route evidence when needed, and writes a terminal no-posting guard in one D1 batch. A fulfilled-order retry verifies payload and snapshot SHA-256 digests and route evidence before returning success.
 - Current v5 orders are deliberately held in policy_review even if the gate is ON. New orders now carry the immutable destination-policy version and pending-vault plan snapshot, but no V4 settlement writer, atomic Budget Surplus posting or promotion worker/API exists; reopening the gate alone cannot safely allocate or promote these entries.
@@ -127,3 +131,11 @@ A further bounded inspection covered `commission.functions.ts`, `referral-settle
 
 - PR #97 documentation-only heads `f9d325631c9f8876fd93d59654ff83184135a3bf` and `6a712872e763d767d03e3cd82b7c4ef1ee8a0773` both reported CircleCI verify failure; exact logs were inaccessible, so the cause is unknown.
 - The source/test checkpoint `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3` remains the last confirmed green source/test tree before the later targeted full-suite fixture corrections. The docs-only failures do not prove those source/test changes failed.
+
+
+## 2026-11-28 — forward-only source correction required
+
+- PR #202 exact head `78676ad8df7c482c28b3b10356ffc28fcb71c8d8` was inspected: `src/lib/api/order.functions.ts` sets `commissionSnapshotRequired = 1` unconditionally, and migration 0296 requires a complete exact TAHAWY snapshot on every new idempotent insert. This violates Issue #79 while the gate is OFF.
+- PR #204 exact head `e14beeb98911c1ad6f4c9db848be0711d0024eb4` also bypasses the protected preview gate in the storefront and repeats unconditional API/database snapshot behavior. Issue #207 tracks this conflict; the PR #202 finding was added to that issue on 2026-11-28.
+- Required correction: use the protected server binding and exact-match fail-closed helper; preserve ordinary order placement and immutable commercial/currency snapshots while OFF; persist `commission_snapshot_required=0` and all commission/payer/TAHAWY snapshot fields NULL; reject stale-page new submissions after resolving committed idempotent retries; add a forward-only migration replacing the 0296 insert guard so it accepts only fully snapshotless OFF rows or complete exact ON snapshots. Do not edit migration 0296 and do not weaken the fulfillment guard.
+- Keep the gate OFF. No collection, settlement, payout, production D1 migration, deployment or public release is authorized.
