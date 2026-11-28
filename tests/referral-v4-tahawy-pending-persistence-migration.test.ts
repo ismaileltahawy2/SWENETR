@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const migration=readFileSync(new URL("../migrations/0304_referral_v4_pending_tahawy_plans.sql",import.meta.url),"utf8");
+const migration=readFileSync(new URL("../migrations/0306_referral_v4_pending_tahawy_plans.sql",import.meta.url),"utf8");
 const writer=readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-writer.ts",import.meta.url),"utf8");
 const fulfillment=readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts",import.meta.url),"utf8");
 
