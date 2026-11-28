@@ -248,17 +248,12 @@ function planVerticalTahawy(
     return rewardLinesTahawy("vertical_merchant", merchantRecipients, pool);
   if (merchant.state === "verified_absent" && customer.state === "verified_present")
     return rewardLinesTahawy("vertical_customer", customerRecipients, pool);
-  const each = pool / 2n;
-  const lines = [
-    ...rewardLinesTahawy("vertical_merchant", merchantRecipients, each),
-    ...rewardLinesTahawy("vertical_customer", customerRecipients, each),
+  const merchantShare = pool / 2n;
+  const customerShare = pool - merchantShare;
+  return [
+    ...rewardLinesTahawy("vertical_merchant", merchantRecipients, merchantShare),
+    ...rewardLinesTahawy("vertical_customer", customerRecipients, customerShare),
   ];
-  const remainder = pool - each * 2n;
-  if (remainder > 0n) lines.push({
-    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
-    dispositionReason: "fractional_remainder", amountTahawy: remainder.toString(), depthFromRoot: null,
-  });
-  return lines;
 }
 
 function planHorizontalTahawy(
