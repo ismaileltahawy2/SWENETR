@@ -17,6 +17,7 @@ function makeDb(){
   db.exec(`
     PRAGMA foreign_keys=ON;
     CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT NOT NULL,merchant_id TEXT NOT NULL,customer_user_id TEXT);
+    CREATE TABLE order_events(id TEXT PRIMARY KEY,order_id TEXT,event_type TEXT NOT NULL);
     CREATE TABLE currency_definition_versions(id TEXT PRIMARY KEY,currency_code TEXT NOT NULL,minor_unit_precision INTEGER NOT NULL,approval_status TEXT NOT NULL);
     CREATE TABLE commission_pending_vault(
       id TEXT PRIMARY KEY,order_id TEXT NOT NULL,currency TEXT NOT NULL,currency_minor_unit_precision INTEGER NOT NULL,
