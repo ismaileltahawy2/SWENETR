@@ -1,3 +1,5 @@
+> **Current-head policy addendum — 2026-11-28:** The canonical commission engine is governed by the default-closed launch gate in [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md). Any inventory entry or earlier document that describes gate-independent commission snapshots or fulfillment while OFF is superseded. OFF retains commercial/currency snapshots only and blocks fulfillment; ON requires complete v5 and exact TAHAWY payer snapshots. Test execution remains paused until source and fixture conflicts are corrected.
+
 # Commission Engine — Full Prior-Work Inventory
 **Date:** 2026-11-26  
 **Initial inventory reference:** PR #169 branch at commit 43cdfa666b48dd138e024ef73c2dc408810bbd5b. See the current-head addendum below.  
