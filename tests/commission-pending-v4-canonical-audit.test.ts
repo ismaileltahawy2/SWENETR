@@ -70,16 +70,16 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
       source_currency_definition_version_id: "egp-v1", source_amount_minor: "8000",
     },
   ];
-  const plan = (count: number, pool: string): PendingReferralV4CanonicalAuditInput["currencyPlan"] => ({
+  const plan = (count: number, vertical: string, horizontal: string): PendingReferralV4CanonicalAuditInput["currencyPlan"] => ({
     planSha256: hash("b"), committedPlanSha256: hash("b"),
     evidenceSha256: hash("c"), committedEvidenceSha256: hash("c"),
     sourceFulfillmentEvidenceSha256: hash("a"), destinationEvidenceSha256: hash("a"),
-    lineCount: count, committedLineCount: count, verticalPool: pool, horizontalPool: pool,
+    lineCount: count, committedLineCount: count, verticalPool: vertical, horizontalPool: horizontal,
   });
   return {
     source,
-    currencyPlan: plan(1, "100"),
-    tahawyPlan: plan(1, "9000000000"),
+    currencyPlan: plan(1, "100", "0"),
+    tahawyPlan: plan(1, "0", "9000000000"),
     currencyV4Lines, currencyDestinationLines, tahawyV4Lines, tahawySourceLines, journalEntries,
   };
 }
@@ -157,9 +157,16 @@ test("TAHAWY values remain canonical decimal text and are never converted throug
     huge.journalEntries[0],
     { ...huge.journalEntries[1], amount_tahawy: amount },
   ];
-  huge.tahawyPlan = { ...huge.tahawyPlan, verticalPool: amount, horizontalPool: "0" };
+  huge.tahawyPlan = { ...huge.tahawyPlan, verticalPool: "0", horizontalPool: amount };
   expect(auditPendingReferralV4CanonicalProjection(huge).ok).toBe(true);
   const malformed = fixture();
   malformed.tahawyV4Lines = [{ ...malformed.tahawyV4Lines[0], amount_tahawy: "09" }];
   expect(auditPendingReferralV4CanonicalProjection(malformed).reasons).toContain("tahawy_units:non_canonical_amount");
+});
+
+test("audit independently conserves vertical and horizontal pools without cross-transfer", () => {
+  const wrongPool = fixture();
+  wrongPool.currencyPlan = { ...wrongPool.currencyPlan, verticalPool: "99", horizontalPool: "1" };
+  const result = auditPendingReferralV4CanonicalProjection(wrongPool);
+  expect(result.reasons).toContain("currency_v4_independent_pool_conservation_mismatch");
 });
