@@ -12,16 +12,16 @@ The phrase “amount without an eligible beneficiary” in the dated checkpoints
 
 # Commission launch gate — default closed
 
-## Current owner amendment — 2026-11-24
+## Superseded owner amendment — 2026-11-24 (historical record)
 
 **HISTORICAL / SUPERSEDED:** this 2026-11-24 statement is not current policy. The commission launch gate controls preview and commission/payer snapshot creation as specified in Issue #79. OFF does not block ordinary order creation, but it suppresses commission snapshots and leaves the resulting pre-launch order blocked from fulfillment by the existing guard.
 
 - **HISTORICAL / SUPERSEDED:** the 2026-11-24 unconditional-snapshot requirement is not current policy. While the gate is OFF, no commission/payer/TAHAWY snapshot is persisted. When explicitly ON, the exact v3 TAHAWY payer snapshot (buyer 1.25% / seller 1.25%) is required; legacy v5 integer-minor fields are not authoritative.
-- With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement, normalized destination lines, and pending Budget Surplus entitlement lines are saved atomically in the pending vault/subledgers; pending surplus is not collected cash and no funded beneficiary/allocation posting is made in this branch.
-- With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the V4 destination-policy snapshot, evidence-bound writers and ledger integration are accepted.
+- **HISTORICAL / SUPERSEDED:** this paragraph described fulfillment and pending-vault writes while the gate was OFF. Under Issue #79, a new snapshotless pre-launch order cannot be fulfilled and must not create a commission pending-vault row.
+- **HISTORICAL IMPLEMENTATION NOTE:** opening the preview/snapshot gate does not itself authorize funded journal posting or promotion. Those operations require separate owner-approved policy, evidence-bound writers, exactly-once promotion and independent acceptance gates; no direct posting follows merely from setting the switch to true.
 - The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
 - Historical v4 buyer-paid-full-fee snapshots remain immutable.
-- The owner-approved new destination schedule is 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical (10% per transaction side). The vertical pool redistributes only between the two vertical trees; horizontal remains independent. Any amount without an eligible beneficiary moves to Budget Surplus. Migration 0280 and gate-closed fulfillment now capture the approved destination version and evidence-bound plan in the pending vault. V4 enrollment/settlement and atomic Budget Surplus writer integration remains incomplete; keep promotion fail-closed.
+- The owner-approved new destination schedule remains 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical (10% per transaction side). The vertical pool resolves only within the two vertical trees; horizontal remains independent. Any verified-unearned amount goes to Budget Surplus; unverified evidence remains held. The 2026-11-24 statement about migration 0280 and gate-closed fulfillment is historical source context, not current behavior for new snapshotless OFF orders. V4 funded settlement and atomic Budget Surplus writer integration remain incomplete.
 - Snapshot existence does not itself authorize buyer-facing fee display, collection, payout or public launch.
 - Detailed vault contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
@@ -44,8 +44,8 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 - New order placement does not calculate or persist commission/payer/TAHAWY snapshot fields while the gate is OFF. It sets `commission_snapshot_required=0` and preserves ordinary commercial/currency snapshots. The legacy v5 integer-minor projection is not populated as a substitute.
 - Order creation and merchant acceptance continue normally, subject to their ordinary validation and stock/idempotency guards.
 - Snapshotless pre-launch orders cannot be fulfilled. Preserve the existing server and database fulfillment guard; do not create a pending-vault row or bypass that guard for a snapshotless order. Already snapshot-backed historical/authorized orders follow their explicit versioned lifecycle and separate downstream posting gates.
-- Until the approved V4 destination-policy version and complete destination plan are persisted and verified, preserve the commission amount and attribution evidence in policy_review; do not invent component amounts.
-- A fulfillment retry verifies the exact existing vault row, order snapshot digest and fulfillment evidence. It must not recalculate or duplicate the held entitlement.
+- For an already snapshot-backed order created under an explicitly enabled or historical version, preserve any unresolved destination evidence in `policy_review`; do not invent component amounts. This does not apply to a new snapshotless order created while OFF.
+- A retry for an already fulfilled snapshot-backed order verifies its exact existing vault row, order snapshot digest and fulfillment evidence. It must not recalculate or duplicate the held entitlement; this is not a path to fulfill a snapshotless pre-launch order.
 - No commission is collected, no beneficiary is paid, and no reserve is released by writing the vault record.
 
 ## ON behavior after explicit owner authorization
@@ -56,12 +56,12 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 - Verify all destination totals and row identities before marking a vault entry promoted. Replays must reconcile existing rows, not duplicate them. Partial/conflicting outcomes move to a review state and fail closed.
 - Reopening the gate does not itself authorize collection, payout, reserve release, live settlement or deployment.
 
-## Implementation checkpoint — 2026-11-24
+## Historical implementation checkpoint — 2026-11-24 (source evidence only)
 
 - **HISTORICAL / SUPERSEDED 2026-11-24 source checkpoint:** this implementation statement required unconditional exact TAHAWY snapshots. It conflicts with Issue #79's default-closed snapshot gate and must not be used as current acceptance evidence. When OFF, new orders must remain snapshotless; when ON, the exact TAHAWY snapshot applies.
 - Migration 0279 adds the append-only commission_pending_vault, permits a matching vault row as the fulfillment anchor, removes the previous EGP-only snapshot restriction, and adds a separate stockout-route vault evidence path.
-- The fulfillment handler now stores the immutable snapshot/attribution envelope, transitions the order, writes route evidence when needed, and writes a terminal no-posting guard in one D1 batch. A fulfilled-order retry verifies payload and snapshot SHA-256 digests and route evidence before returning success.
-- Current v5 orders are deliberately held in policy_review even if the gate is ON. New orders now carry the immutable destination-policy version and pending-vault plan snapshot, but no V4 settlement writer, atomic Budget Surplus posting or promotion worker/API exists; reopening the gate alone cannot safely allocate or promote these entries.
+- **Historical source observation:** the then-reviewed fulfillment handler stored the immutable snapshot/attribution envelope, transitioned the order, wrote route evidence when needed, and wrote a terminal no-posting guard in one D1 batch. This does not override the current Issue #79 requirement that new OFF orders remain snapshotless and unfulfillable.
+- **Historical source observation:** current v5 orders in that checkpoint were held in `policy_review`; no V4 settlement writer, atomic Budget Surplus posting or promotion worker/API was complete. Reassess exact current source before treating this as present implementation status.
 - Source implementation and focused regression assertions are committed on PR #169. Latest exact PR head `1ea644d725afa1b4905e7b4555e3ceee14035465` passed CircleCI verify: https://app.circleci.com/workflow/fe8cf07d-af3c-42c0-b374-0ecb4b9329ca/job/cbd67341-96ca-4169-a3e6-e65685090ae7. Its source/test tree is unchanged from `d82ad5f...`, which had one earlier failed run. That earlier failure is unresolved; raw logs require authentication. The branch contains typecheck, lint, automated tests, local D1 migration smoke/rollback/backup-restore checks, Worker build/security checks, and production bundle build in its configured pipeline. The later exact-head run passed these configured steps; the earlier failed run on the same source/test tree remains unexplained. Merchant ancestry evidence is also preserved for guest orders. This does not establish populated remote/production D1 acceptance. Base PR #97 remains failed. No local Termux run or separate manual D1 replay is claimed.
 - No production migration, gate activation, collection, payout, settlement, merge or deployment occurred.
 
@@ -139,3 +139,8 @@ A further bounded inspection covered `commission.functions.ts`, `referral-settle
 - PR #204 exact head `e14beeb98911c1ad6f4c9db848be0711d0024eb4` also bypasses the protected preview gate in the storefront and repeats unconditional API/database snapshot behavior. Issue #207 tracks this conflict; the PR #202 finding was added to that issue on 2026-11-28.
 - Required correction: use the protected server binding and exact-match fail-closed helper; preserve ordinary order placement and immutable commercial/currency snapshots while OFF; persist `commission_snapshot_required=0` and all commission/payer/TAHAWY snapshot fields NULL; reject stale-page new submissions after resolving committed idempotent retries; add a forward-only migration replacing the 0296 insert guard so it accepts only fully snapshotless OFF rows or complete exact ON snapshots. Do not edit migration 0296 and do not weaken the fulfillment guard.
 - Keep the gate OFF. No collection, settlement, payout, production D1 migration, deployment or public release is authorized.
+
+
+## Historical-vs-current reading rule — 2026-11-28
+
+Sections explicitly labeled historical/superseded preserve the 2026-11-24 implementation proposal and source evidence. They do not authorize fulfillment of snapshotless orders, unconditional commission snapshots while OFF, or commission preview while OFF. The current OFF/ON contract is the controlling rule at the top of this document and in Issue #79. For new orders, the server must enforce that contract and the database must independently enforce it through a forward-only replacement insert guard.
