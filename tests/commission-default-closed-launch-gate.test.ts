@@ -29,6 +29,7 @@ test("storefront preview is hidden unless the server launch status is explicitly
 test("new order API uses protected server setting and rejects stale page state after idempotent replay", () => {
   expect(orderApi).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
   expect(orderApi).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+  expect(orderApi.indexOf("const prior =")).toBeLessThan(orderApi.indexOf("const commissionLaunchEnabled ="));
   expect(orderApi.indexOf("if (prior)")).toBeLessThan(orderApi.indexOf("data.commissionLaunchEnabled !== commissionLaunchEnabled"));
   expect(orderApi).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
   expect(fulfillmentApi).toContain("if (order.commission_snapshot_required !== 1)");
