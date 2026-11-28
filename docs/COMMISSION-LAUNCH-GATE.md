@@ -65,6 +65,7 @@ Opening the gate does **not** authorize buyer collection, beneficiary payout, se
 - Migration 0303 replaces the historical v5 idempotent-order insert guard from migration 0279. OFF idempotent orders must be fully snapshotless for commission purposes; ON orders must carry the complete exact v5 shared-payer snapshot.
 - Migrations 0296 and 0279 remain unchanged. Migrations 0302 and 0303 continue validating snapshotless OFF inserts and complete ON inserts.
 - Migration 0305 validates the one-way 0-to-1 activation transition, preserving the original commercial order fields and requiring a complete exact v5/TAHAWY snapshot.
+- Migration 0307 preserves append-only partial-cancellation eligibility for OFF snapshotless orders with zero commission deltas; after activation, fulfillment derives the effective commission for the remaining quantity without rewriting those adjustments.
 - The source API and storefront use the protected server setting. The fulfillment handler rejects activation while OFF and performs in-place activation before constructing the pending-vault fulfillment batch when ON.
 
 ## Superseded 2026-11-24 behavior
