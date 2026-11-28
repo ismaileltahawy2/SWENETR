@@ -119,6 +119,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0219_agent_effect_no_approval_audit_atomicity.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0220_agent_effect_no_approval_authorization_shape_guard.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0221_agent_effect_no_approval_authority_binding.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0301_agent_task_event_reconciliation_invalidation.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -2165,6 +2166,22 @@ describe("agent task reconciliation evidence migration 0208", () => {
       "SELECT reason_code,from_status,to_status,evidence_version FROM agent_task_reconciliation_case_events WHERE case_id=? AND to_status='ready_for_review'",
     ).get(result.caseId)).toMatchObject({
       reason_code:"no_effect_proven",from_status:"open",to_status:"ready_for_review",evidence_version:1,
+    });
+    const eventNow=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_task_events
+      (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,
+       evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('event:reconciliation-invalidated','task:test','needs_human_review','needs_human_review',
+       'task_event_added_after_reconciliation','system','system:task-event',?,'{}',
+       'event:reconciliation-invalidated:idem',?)`).run("f".repeat(64),eventNow);
+    expect(db.query(
+      "SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?",
+    ).get(result.caseId)).toEqual({status:"blocked"});
+    expect(db.query(
+      "SELECT from_status,to_status,event_type,reason_code,evidence_version,evidence_sha256 FROM agent_task_reconciliation_case_events WHERE case_id=? ORDER BY created_at_epoch_seconds DESC,event_id DESC LIMIT 1",
+    ).get(result.caseId)).toMatchObject({
+      from_status:"ready_for_review",to_status:"blocked",event_type:"blocked",
+      reason_code:"agent_task_events_changed",evidence_version:1,evidence_sha256:result.snapshotSha256,
     });
   });
 
