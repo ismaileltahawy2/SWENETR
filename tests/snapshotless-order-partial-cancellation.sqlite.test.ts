@@ -47,7 +47,15 @@ function database() {
       remaining_commission_minor INTEGER NOT NULL, remaining_buyer_commission_minor INTEGER NOT NULL,
       remaining_seller_commission_minor INTEGER NOT NULL, cancelled_commission_minor INTEGER NOT NULL,
       cancelled_buyer_commission_minor INTEGER NOT NULL, cancelled_seller_commission_minor INTEGER NOT NULL,
-      actor_role TEXT NOT NULL, actor_user_id TEXT NOT NULL
+      actor_role TEXT NOT NULL, actor_user_id TEXT NOT NULL,
+      payer_rule_version TEXT,original_payer_commission_total_tahawy TEXT,
+      original_payer_buyer_commission_tahawy TEXT,original_payer_seller_commission_tahawy TEXT,
+      previous_remaining_payer_commission_total_tahawy TEXT,previous_remaining_payer_buyer_commission_tahawy TEXT,
+      previous_remaining_payer_seller_commission_tahawy TEXT,remaining_payer_commission_total_tahawy TEXT,
+      remaining_payer_buyer_commission_tahawy TEXT,remaining_payer_seller_commission_tahawy TEXT,
+      adjustment_cancelled_payer_commission_total_tahawy TEXT,adjustment_cancelled_payer_buyer_commission_tahawy TEXT,
+      adjustment_cancelled_payer_seller_commission_tahawy TEXT,cancelled_payer_commission_total_tahawy TEXT,
+      cancelled_payer_buyer_commission_tahawy TEXT,cancelled_payer_seller_commission_tahawy TEXT
     );
   `);
   db.exec(migration);
@@ -61,7 +69,7 @@ function insertAdjustment(db: Database, values: {
   originalBuyer: number; originalSeller: number; remainingCommission: number;
   remainingBuyer: number; remainingSeller: number; adjustmentCommission: number;
   adjustmentBuyer: number; adjustmentSeller: number; cancelledCommission: number;
-  cancelledBuyer: number; cancelledSeller: number;
+  cancelledBuyer: number; cancelledSeller: number; payerRuleVersion?: string | null;
 }) {
   db.query(`
     INSERT INTO order_quantity_adjustments (
@@ -72,13 +80,13 @@ function insertAdjustment(db: Database, values: {
       adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,
       adjustment_cancelled_seller_commission_minor,remaining_commission_minor,remaining_buyer_commission_minor,
       remaining_seller_commission_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,
-      cancelled_seller_commission_minor,actor_role,actor_user_id
-    ) VALUES (?,?, 'p1','m1','c1',?,3,300,?,?,?,'EGP',2,'egp-v1',1,1,?, ?,100,?, ?,?,?, ?,?,?, ?,?,?, 'customer','c1')
+      cancelled_seller_commission_minor,actor_role,actor_user_id,payer_rule_version
+    ) VALUES (?,?, 'p1','m1','c1',?,3,300,?,?,?,'EGP',2,'egp-v1',1,1,?, ?,100,?, ?,?,?, ?,?,?, ?,?,?, 'customer','c1',?)
   `).run(
     values.id,values.orderId,values.sequence,values.originalCommission,values.originalBuyer,values.originalSeller,
     values.remaining,values.remaining*100,values.sequence*100,values.adjustmentCommission,values.adjustmentBuyer,
     values.adjustmentSeller,values.remainingCommission,values.remainingBuyer,values.remainingSeller,
-    values.cancelledCommission,values.cancelledBuyer,values.cancelledSeller,
+    values.cancelledCommission,values.cancelledBuyer,values.cancelledSeller,values.payerRuleVersion ?? null,
   );
 }
 
@@ -131,6 +139,15 @@ test("snapshotless partial cancellation rejects partial commission state and non
     expect(() => insertAdjustment(db,{id:"bad-gross-adjustment",orderId:"bad-gross",sequence:1,remaining:2,
       originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
       adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('off-with-tahawy','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"off-tahawy-adjustment",orderId:"off-with-tahawy",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy"})).toThrow();
   } finally {
     db.close();
   }
