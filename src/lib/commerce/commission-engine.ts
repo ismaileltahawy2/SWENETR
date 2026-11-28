@@ -364,6 +364,8 @@ export function buildCommissionPendingTahawyStatements(input: {
   db: PendingTahawyLedgerDb;
   vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db">;
   plan: TahawyCommissionPlan;
+  sellerMerchantId: string;
+  customerId: string;
   planSha256: string;
   evidenceSha256: string;
 }): unknown[] {
@@ -384,6 +386,8 @@ export function buildCommissionPendingTahawyStatements(input: {
     db: input.db,
     vaultId: vault.id,
     orderId: vault.orderId,
+    sellerMerchantId: input.sellerMerchantId,
+    customerId: input.customerId,
     plan,
     planSha256: input.planSha256,
     evidenceSha256: input.evidenceSha256,
