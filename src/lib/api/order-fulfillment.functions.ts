@@ -1267,6 +1267,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
            effectivePayerBudgetSurplusRemainderTahawy:effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy ?? null,
            effectivePayerSnapshotJson,effectivePayerSnapshotSha256,
           snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
+          destinationEvidenceSha256:destinationEvidenceSha256!,
           destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
         };
         statements.push(buildCommissionPendingVaultAnchorStatement({db,...vaultInput}));
