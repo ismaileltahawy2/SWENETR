@@ -52,9 +52,10 @@ function createEligibleAssociationRewardDatabase() {
   }
 
   seedApprovedEgpCurrencyFixture(db);
-  // These suites exercise commission/reserve or safe-integer invariants, not
-  // currency registry enforcement; dedicated currency migration tests retain
-  // coverage of these production guards.
+  // Association ledger tests use pre-launch historical fulfilled-order fixtures;
+  // their focus is pool eligibility, not the separate fulfillment launch guard.
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot; DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_buyer_paid_snapshot;");
+  // Currency registry enforcement is covered by dedicated migration tests.
   db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
   insertUser.run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
