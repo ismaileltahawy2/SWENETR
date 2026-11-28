@@ -46,7 +46,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
   }];
   const journalEntries = [
     {
-      id: "journal-cash-1", source_table: "commission_pending_destination_lines",
+      id: "commission-entry:dest-cash-1", source_table: "commission_pending_destination_lines",
       source_id: "dest-cash-1", order_id: "order-1", line_id: "dest-cash-1",
       entry_kind: "entitlement", account_code: "vertical_customer", component: "vertical",
       recipient_id: "customer-referrer", disposition: "reward", reason: "eligible_beneficiary",
@@ -59,7 +59,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
       idempotency_key: "commission-ledger:entitlement:dest-cash-1",
     },
     {
-      id: "journal-tahawy-1", source_table: "commission_pending_vault",
+      id: "commission-tahawy-entry:tahawy-source-1", source_table: "commission_pending_vault",
       source_id: "vault-1:tahawy:line:tahawy-source-1", order_id: "order-1", line_id: "tahawy-source-1",
       entry_kind: "entitlement", account_code: "horizontal_merchant", component: "horizontal",
       recipient_id: "route-referrer", disposition: "reward", reason: "eligible_beneficiary",
