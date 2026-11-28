@@ -772,6 +772,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && row.surplus_line_count===expectedSurplus.length
               && row.actual_surplus_count===row.surplus_line_count
               && JSON.stringify(actualSurplus)===JSON.stringify(expectedSurplus);
+            if(order.commission_destination_policy_version===null){
+              const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plans WHERE vault_id=?")
+                .bind(heldVault.id).first<{count:number}>();
+              v4TahawyCommitValid=(count?.count ?? 0)===0 && rows.length===0
+                && (v4TahawyLines.results?.length ?? 0)===0
+                && (v4TahawySurplus.results?.length ?? 0)===0;
+            }
           } catch { v4TahawyCommitValid=false; }
           let horizontalEligibilityValid=false;
           try {
