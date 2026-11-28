@@ -118,3 +118,27 @@ AND NOT (OLD.commission_snapshot_required=0 AND NEW.commission_snapshot_required
 BEGIN
   SELECT RAISE(ABORT,'exact TAHAWY payer snapshot is immutable except for validated one-way commission-gate activation');
 END;
+
+CREATE TRIGGER trg_orders_v5_commission_snapshot_immutable_after_activation
+BEFORE UPDATE ON orders
+WHEN OLD.commission_snapshot_required=1 AND (
+  NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+  OR NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
+  OR NEW.referral_distribution_policy_version IS NOT OLD.referral_distribution_policy_version
+  OR NEW.commission_destination_policy_version IS NOT OLD.commission_destination_policy_version
+  OR NEW.commission_policy_version IS NOT OLD.commission_policy_version
+  OR NEW.commission_transaction_kind IS NOT OLD.commission_transaction_kind
+  OR NEW.commission_rate_rule_version IS NOT OLD.commission_rate_rule_version
+  OR NEW.commission_rate_basis_points IS NOT OLD.commission_rate_basis_points
+  OR NEW.commission_payer_rule_version IS NOT OLD.commission_payer_rule_version
+  OR NEW.commission_payer IS NOT OLD.commission_payer
+  OR NEW.commission_split_rule_version IS NOT OLD.commission_split_rule_version
+  OR NEW.commission_total_minor IS NOT OLD.commission_total_minor
+  OR NEW.buyer_commission_minor IS NOT OLD.buyer_commission_minor
+  OR NEW.seller_commission_minor IS NOT OLD.seller_commission_minor
+  OR NEW.buyer_payable_total_minor IS NOT OLD.buyer_payable_total_minor
+  OR NEW.seller_net_minor IS NOT OLD.seller_net_minor
+)
+BEGIN
+  SELECT RAISE(ABORT,'activated v5 commission snapshot is immutable');
+END;
