@@ -1,7 +1,7 @@
--- Reconcile the exact TAHAWY payer insert guard with owner-approved Issue #79.
--- 0296 remains immutable historical migration evidence. This forward-only migration
--- permits a completely snapshotless pre-launch order while the protected launch
--- gate is OFF, and preserves the full exact snapshot contract when it is ON.
+-- Forward-only correction for Issue #79. Migration 0296 remains immutable.
+-- A closed launch gate permits ordinary commercial order creation, but the
+-- order must carry no commission basis/policy/payer/TAHAWY snapshot. When ON,
+-- retain the exact TAHAWY payer snapshot contract from 0296.
 DROP TRIGGER IF EXISTS trg_orders_require_exact_tahawy_payer_snapshot;
 
 CREATE TRIGGER trg_orders_require_exact_tahawy_payer_snapshot
@@ -40,6 +40,10 @@ WHEN NEW.idempotency_key IS NOT NULL AND (
     NEW.commission_snapshot_required IS NOT 0
     AND (
       NEW.commission_snapshot_required IS NOT 1
+      OR NEW.commission_basis_minor IS NULL
+      OR typeof(NEW.commission_basis_minor)<>'integer'
+      OR NEW.commission_basis_minor<=0
+      OR NEW.commission_basis_minor IS NOT NEW.total_minor
       OR NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-v3-equal-125bp-tahawy'
       OR NEW.commission_total_tahawy IS NULL
       OR NEW.buyer_commission_tahawy IS NULL
@@ -67,5 +71,5 @@ WHEN NEW.idempotency_key IS NOT NULL AND (
   )
 )
 BEGIN
-  SELECT RAISE(ABORT,'new idempotent orders require either no commission snapshot while launch is OFF or a complete exact TAHAWY payer snapshot while ON');
+  SELECT RAISE(ABORT,'new idempotent orders must be fully snapshotless while commission launch is OFF or carry a complete exact TAHAWY payer snapshot while ON');
 END;
