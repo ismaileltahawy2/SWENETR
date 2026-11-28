@@ -761,6 +761,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && total===row.total_input_tahawy
               && sumByMechanism("vertical")===row.vertical_pool_tahawy
               && sumByMechanism("horizontal")===row.horizontal_pool_tahawy
+              && Array.isArray(plan.lines)
               && plan.policyVersion==="referral-settlement-v4-independent-vertical-horizontal-pools"
               && plan.evidenceRuleVersion==="referral-channel-v3-sole-available-mechanism-transfer"
               && plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1
