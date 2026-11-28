@@ -61,7 +61,7 @@ export function buildAssociationRewardStatementPlan(input: {
       matchedProductId, reward.amountMinor, input.currency, reward.merchantId,
       matchedProductId, input.canonicalProductId, input.sellerMerchantId, input.customerId,
       input.allocationId, reward.merchantId, matchedProductId,
-      input.canonicalProductId, input.sellerMerchantId,
+      input.canonicalProductId, input.sellerMerchantId, input.customerId,
     ));
   }
 
