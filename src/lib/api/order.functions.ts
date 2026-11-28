@@ -478,7 +478,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     } else if (!hasNoCommissionOrderSnapshot(created)) {
       return { ok: false as const, message: "تم العثور على الطلب لكن سجل العمولة ليس خاليًا كما تقتضي بوابة الإطلاق المغلقة؛ أوقفنا تأكيد النجاح للمراجعة." };
     }
-    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, ...orderPayerResponseFields(created), commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب وحفظ لقطة العمولة الدقيقة؛ لم يتم تحصيل أي مبلغ إلكتروني." : "تم تسجيل الطلب دون معاينة أو لقطة عمولة، ولذلك لا يمكن تنفيذه؛ أنشئ طلبًا جديدًا بعد فتح البوابة صراحةً." };
+    return { ok: true as const, orderId, totalMinor: merchantGrossTotalMinor, ...orderPayerResponseFields(created), commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: commissionLaunchEnabled ? "تم تسجيل الطلب وحفظ لقطة العمولة الدقيقة؛ لم يتم تحصيل أي مبلغ إلكتروني." : "تم تسجيل الطلب الأصلي دون معاينة أو لقطة عمولة. سيظل محفوظًا، وبعد فتح البوابة سيُعاد تنشيطه من بياناته نفسها عند تنفيذ التاجر له، دون إنشاء طلب بديل." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
