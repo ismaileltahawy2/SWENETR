@@ -1045,6 +1045,15 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
   }];
   const snapshot = buildStockoutRouteJourneySnapshot("route-policy-v1", hops.map(({ hopId, ...hop }) => hop));
   const digest = await sha256ForTest(snapshot);
+  const eligibilitySnapshotSha256 = "f".repeat(64);
+  const eligibilityEvidenceIds = ["eligibility-evidence-1"];
+  const eligibleRecipientIds = ["merchant-origin"];
+  const combinedDigest = await sha256ForTest(JSON.stringify({
+    routeSnapshotSha256: digest,
+    eligibilitySnapshotSha256,
+    eligibilityEvidenceIds,
+    eligibleRecipientIds,
+  }));
   const result = await buildReferralV3HorizontalMerchantEvidence({
     state: "verified_present",
     orderId: "route-order",
@@ -1069,13 +1078,16 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
     fulfilledEvidenceSnapshotSha256: digest,
     fulfilledEventCount: 1,
     fulfilledEventId: "fulfilled-event-1",
+    eligibilitySnapshotSha256,
+    eligibilityEvidenceIds,
+    eligibleRecipientIds,
     hops,
   });
   expect(result.evidence.state).toBe("verified_present");
   expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-origin"]);
   expect(result.evidence.beneficiaryIds).toEqual(["merchant-origin"]);
   expect(result.recipientIdsInJourneyOrder).not.toContain("merchant-executor");
-  expect(result.evidence.snapshotDigest).toBe(digest);
+  expect(result.evidence.snapshotDigest).toBe(combinedDigest);
 });
 
 test("V3 horizontal merchant verified absence requires zero route intents and zero journeys", async () => {
