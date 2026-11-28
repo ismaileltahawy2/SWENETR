@@ -1536,3 +1536,12 @@ The approved vision remains broad, but execution must follow the dependency queu
 ## 2026-11-27 implementation status correction — exact payer precision
 
 The exact TAHAWY payer policy is no longer merely a proposed helper: PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` contains the v3 exact payer snapshot across order placement/replay, migrations 0296/0297, pending vault, fulfillment, append-only partial cancellation, canonical commission journal and customer/merchant read models. This remains source-integrated only until the exact-SHA Termux suite (Issue #203) and populated SQLite/D1 migration verification pass. Reversal/refund and post-fulfillment correction remain separate open implementation contracts. The documentation branch PR #201 is based on PR #169 and does not itself contain PR #202 source changes.
+
+
+## 2026-11-28 — Integrated commission/referral source checkpoint
+
+PR #213 is merged at `2f249625f9f23fef60143716ea4b9be3fcd91db4`; CircleCI verify passed on that exact merge commit. The merged source includes the default-closed commission preview/snapshot gate, same-order in-place activation, snapshotless partial-cancellation handling, and V4 currency-minor plus exact TAHAWY pending referral persistence with append-only guards. Vertical customer/merchant registration paths and horizontal merchant-only transaction referrals remain independent; there is no cross-pool transfer.
+
+The current source branch child head is `d3df93915559d00d66a6c3234142fbe4cba6d1cd`. CircleCI currently reports FAILURE on that exact SHA; its root cause is not established. Termux Issue #215 targets that SHA and has no runner result. PR #216 carries the 47-path documentation reconciliation on top of the source branch and has CircleCI SUCCESS on exact head `e7c3e90d964173f60654d47d1232a45e056e9ad5`; this does not replace either the child-head failure or the pending Termux result.
+
+Remaining P0 work is acceptance, not a claim of feature completion: diagnose the exact child-head CI failure, obtain the full Termux result, verify populated/hosted D1 migrations and replay, then complete funded canonical-journal promotion, authoritative funded Budget Surplus posting, exactly-once settlement/reversal and payout controls. Keep the commission gate OFF. No production migration, collection, settlement, payout, deployment or public release is authorized.
