@@ -1057,22 +1057,12 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-         commission_payer,commission_split_rule_version,commission_total_minor,
-         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
-       VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-evidence-key',NULL,1,
-         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-evidence",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-evidence-key",status:"pending",
+    });
 
     db.query(
       `INSERT INTO stockout_route_order_intents
@@ -1114,22 +1104,12 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
       ).get(),
     ).toEqual({ count: 0 });
 
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-         commission_payer,commission_split_rule_version,commission_total_minor,
-         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
-       VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
-         'Other delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-route-evidence-other-key',NULL,1,
-         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-evidence-other",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Other Customer",customerPhone:"0123456788",deliveryAddress:"Other delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-evidence-other-key",status:"accepted",
+    });
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -1536,21 +1516,12 @@ test("referral reserve reclassification schema stays held until destinations rec
   const db = createDatabase();
 
   try {
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
-       VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reserve-reclass-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-reserve-reclass",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-reserve-reclass-key",status:"accepted",
+    });
 
     db.query(
       `INSERT INTO commission_allocations
@@ -1636,21 +1607,12 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
   const db = createDatabase();
 
   try {
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
-       VALUES ('order-reclass-contract','receiver-product','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reclass-contract-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-reclass-contract",productId:"receiver-product",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-reclass-contract-key",status:"accepted",
+    });
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -1715,21 +1677,12 @@ test("full referral reserve can be atomically reclassified to exact held reward 
   const db = createDatabase();
 
   try {
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
-       VALUES ('order-reserve-reclass-success','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reserve-reclass-success-key',NULL,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-         'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-reserve-reclass-success",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-reserve-reclass-success-key",status:"accepted",
+    });
 
     db.query(
       `INSERT INTO commission_allocations
@@ -2454,25 +2407,12 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
     db.query("UPDATE products SET stock=0 WHERE owner_id='merchant-b' AND canonical_product_id='canonical-1'").run();
 
     for (const [index, id] of ["merchant-b-sale-1", "merchant-b-sale-2", "merchant-b-sale-3"].entries()) {
-      db.query(
-        `INSERT INTO orders
-          (id, product_id, merchant_id, customer_name, customer_phone,
-           delivery_address, quantity, unit_price_minor, total_minor,
-           commission_basis_minor, currency, canonical_product_id,
-           idempotency_key, status, commission_snapshot_required,
-           commission_policy_version,commission_transaction_kind,
-           commission_rate_rule_version,commission_rate_basis_points,
-           commission_payer_rule_version,commission_payer,
-           commission_split_rule_version,commission_total_minor,
-           buyer_commission_minor,seller_commission_minor,
-           buyer_payable_total_minor,seller_net_minor)
-         VALUES (?, 'receiver-product', 'merchant-b', 'Test Customer',
-           '01000000000', 'Test Address', 1, 10000, 10000, 10000,
-           'EGP', 'canonical-1', ?, 'accepted', 1,
-           'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-           'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-           'buyer','commission-split-v2-50-20-20-10',250,250,0,10250,10000)`,
-      ).run(id, `merchant-b-sale-key-${index + 1}`);
+      insertSharedPayerOrderFixture(db, {
+        id,productId:"receiver-product",merchantId:"merchant-b",customerName:"Test Customer",
+        customerPhone:"01000000000",deliveryAddress:"Test Address",quantity:1,
+        unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+        idempotencyKey:`merchant-b-sale-key-${index + 1}`,status:"accepted",
+      });
       db.query(
         `INSERT INTO commission_allocations
           (id, order_id, idempotency_key, currency, gross_minor, commission_minor,
