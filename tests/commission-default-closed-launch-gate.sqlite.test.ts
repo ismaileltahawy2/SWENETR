@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snapshot_launch_gate_default_closed.sql", import.meta.url), "utf8");
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
+const activationGuardsMigration = readFileSync(new URL("../migrations/0310_existing_order_commission_snapshot_activation_guards.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
 
@@ -29,8 +30,8 @@ function database() {
       currency_minor_unit_precision INTEGER,
       currency_definition_version_id TEXT,
       merchant_id TEXT,
-      referral_tree_rule_version TEXT,
-      referral_distribution_policy_version TEXT,
+      referral_tree_rule_version TEXT NOT NULL DEFAULT 'registration-tree-v1-child-double-parent',
+      referral_distribution_policy_version TEXT NOT NULL DEFAULT 'referral-distribution-v1-customer-tree-channel-fallback',
       commission_destination_policy_version TEXT,
       commission_policy_version TEXT,
       commission_transaction_kind TEXT,
@@ -53,9 +54,35 @@ function database() {
       commission_payer_tahawy_snapshot_sha256 TEXT
     );
   `);
+  db.exec("CREATE TABLE commission_allocations (order_id TEXT PRIMARY KEY)");
   db.exec(tahawyMigration);
   db.exec(v5Migration);
   db.exec(`
+    CREATE TRIGGER trg_order_commercial_snapshot_immutable
+    BEFORE UPDATE OF commission_basis_minor ON orders
+    WHEN NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+    BEGIN SELECT RAISE(ABORT,'order commercial snapshot is immutable'); END;
+    CREATE TRIGGER trg_orders_merchant_gross_snapshot_immutable
+    BEFORE UPDATE OF commission_basis_minor ON orders
+    WHEN NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+    BEGIN SELECT RAISE(ABORT,'merchant gross snapshot is immutable'); END;
+    CREATE TRIGGER trg_orders_buyer_commission_snapshot_immutable
+    BEFORE UPDATE OF commission_snapshot_required,commission_policy_version ON orders
+    WHEN NEW.commission_snapshot_required IS NOT OLD.commission_snapshot_required
+      OR NEW.commission_policy_version IS NOT OLD.commission_policy_version
+    BEGIN SELECT RAISE(ABORT,'commission payer snapshot is immutable'); END;
+    CREATE TRIGGER trg_orders_referral_distribution_policy_immutable
+    BEFORE UPDATE OF referral_distribution_policy_version ON orders
+    WHEN NEW.referral_distribution_policy_version IS NOT OLD.referral_distribution_policy_version
+    BEGIN SELECT RAISE(ABORT,'referral distribution policy is immutable'); END;
+    CREATE TRIGGER trg_orders_destination_policy_version_immutable
+    BEFORE UPDATE OF commission_destination_policy_version ON orders
+    WHEN NEW.commission_destination_policy_version IS NOT OLD.commission_destination_policy_version
+    BEGIN SELECT RAISE(ABORT,'destination policy is immutable'); END;
+    CREATE TRIGGER trg_orders_registration_tree_rule_version_immutable
+    BEFORE UPDATE OF referral_tree_rule_version ON orders
+    WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
+    BEGIN SELECT RAISE(ABORT,'tree weighting policy is immutable'); END;
     CREATE TRIGGER trg_orders_exact_tahawy_payer_snapshot_immutable
     BEFORE UPDATE ON orders
     WHEN NEW.commission_payer_tahawy_rule_version IS NOT OLD.commission_payer_tahawy_rule_version
@@ -68,6 +95,7 @@ function database() {
     BEGIN SELECT RAISE(ABORT,'exact TAHAWY payer order snapshot is immutable'); END;
   `);
   db.exec(activationMigration);
+  db.exec(activationGuardsMigration);
   return db;
 }
 
@@ -116,8 +144,9 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
       VALUES ('invalid','order-key-invalid',2)
     `)).toThrow();
 
-    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor,currency FROM orders WHERE id='off-1'").get())
-      .toEqual({commission_snapshot_required:0,commission_basis_minor:null,total_minor:100,currency:"EGP"});
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor,currency,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id='off-1'").get())
+      .toEqual({commission_snapshot_required:0,commission_basis_minor:null,total_minor:100,currency:"EGP",referral_tree_rule_version:"registration-tree-v1-child-double-parent",referral_distribution_policy_version:"referral-distribution-v1-customer-tree-channel-fallback"});
+    expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' WHERE id='off-1'")).toThrow();
   } finally {
     db.close();
   }
