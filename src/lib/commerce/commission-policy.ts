@@ -1,4 +1,4 @@
-export const COMMISSION_RATE_NUMERATOR = 250 as const;
+export const COMMISSION_RATE_NUMERATOR = 100 as const;
 export const COMMISSION_RATE_DENOMINATOR = 10_000 as const;
 
 export const COMMISSION_SPLIT_BASIS_POINTS = {
@@ -8,7 +8,7 @@ export const COMMISSION_SPLIT_BASIS_POINTS = {
   merchantAssociation: 1_000,
 } as const;
 
-export const COMMISSION_POLICY_VERSION = "commission-v2.5-fixed-50-20-20-10" as const;
+export const COMMISSION_POLICY_VERSION = "commission-v1-fixed-50-20-20-10" as const;
 
 export type CommissionComponentKey = keyof typeof COMMISSION_SPLIT_BASIS_POINTS;
 
@@ -20,7 +20,7 @@ export type CommissionAllocation = {
 };
 
 /**
- * Calculates the fixed 2.5% gross-sale commission and partitions it into the
+ * Calculates the fixed 1% gross-sale commission and partitions it into the
  * immutable 50/20/20/10 components. All arithmetic is integer/BigInt based;
  * half-up rounding is applied once to the total commission, then largest
  * remainder allocation guarantees that component amounts sum exactly.
