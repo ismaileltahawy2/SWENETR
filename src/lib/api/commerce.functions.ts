@@ -3,6 +3,7 @@ import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/serve
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, COMMISSION_POLICY_VERSION } from "../commerce/commission-policy";
+import { matchesOrderPlacementRequest, type StoredOrderPlacementIdentity } from "../commerce/order-placement-idempotency";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -113,21 +114,109 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   const rows = await requireDb().prepare("SELECT users.id, users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{id:string;full_name:string;product_count:number}>();
   return { merchants: rows.results ?? [] };
 });
-export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({
+  productId: z.string().min(1),
+  customerName: z.string().trim().min(2).max(90),
+  phone: z.string().trim().min(7).max(30),
+  address: z.string().trim().min(5).max(400),
+  quantity: z.number().int().min(1).max(100),
+  referralCode: z.string().trim().max(80).optional().default(""),
+  idempotencyKey: z.string().uuid().optional(),
+})).handler(async ({ data }) => {
   const db = requireDb();
-  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
+  const requestIdentity = {
+    productId: data.productId,
+    customerName: data.customerName,
+    phone: data.phone,
+    address: data.address,
+    quantity: data.quantity,
+    referralCode: data.referralCode || null,
+  };
+  const idempotencyKey = data.idempotencyKey ?? uuid();
+
+  type ExistingOrder = StoredOrderPlacementIdentity & {
+    id: string;
+    total_minor: number;
+    currency: string;
+  };
+  const loadExistingOrder = () => db.prepare(`SELECT id,product_id,customer_name,customer_phone,
+      delivery_address,quantity,referral_code,total_minor,currency
+      FROM orders WHERE idempotency_key=?`)
+    .bind(idempotencyKey)
+    .first<ExistingOrder>();
+  const replayExistingOrder = (existing: ExistingOrder) => {
+    if (!matchesOrderPlacementRequest(existing, requestIdentity)) {
+      return { ok: false as const, message: "مفتاح الطلب مستخدم بالفعل لبيانات طلب مختلفة." };
+    }
+    return {
+      ok: true as const,
+      repeated: true as const,
+      orderId: existing.id,
+      totalMinor: existing.total_minor,
+      currency: existing.currency,
+      message: "تم استرجاع تأكيد الطلب السابق دون إنشاء طلب أو خصم مخزون إضافي.",
+    };
+  };
+
+  // Look up a replay before reading current product state; a committed order
+  // remains replayable even if the product has since sold out or changed price.
+  const existingBeforeWrite = await loadExistingOrder();
+  if (existingBeforeWrite) return replayExistingOrder(existingBeforeWrite);
+
+  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?")
+    .bind(data.productId)
+    .first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
+
   const orderId = uuid();
   const total = product.price_minor * data.quantity;
-  await db.batch([
-    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable"),
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
-  ]);
-  const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
-  if (!created) return { ok: false as const, message: "تعذر تأكيد الطلب بسبب تحديث المخزون. حاول مرة أخرى." };
-  return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+  if (!Number.isSafeInteger(total) || total < 0) {
+    return { ok: false as const, message: "قيمة الطلب تتجاوز الحد الآمن للحسابات المالية." };
+  }
+
+  try {
+    await db.batch([
+      db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+        .bind(data.quantity,product.id,data.quantity),
+      db.prepare(`INSERT INTO orders
+        (id,idempotency_key,product_id,merchant_id,customer_name,customer_phone,
+         delivery_address,quantity,unit_price_minor,total_minor,currency,status,
+         referral_code,commission_status)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1`).bind(
+          orderId,idempotencyKey,product.id,product.owner_id,data.customerName,data.phone,
+          data.address,data.quantity,product.price_minor,total,product.currency,
+          data.referralCode || null,data.referralCode ? "pending" : "not_applicable",
+        ),
+      db.prepare(`INSERT INTO order_events (id,order_id,event_type,note)
+        SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR'
+        WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND idempotency_key=?)`)
+        .bind(uuid(),orderId,orderId,idempotencyKey),
+    ]);
+  } catch (error) {
+    // A concurrent request may have committed the same unique key first. Read
+    // back that exact order rather than retrying the stock decrement blindly.
+    const racedOrder = await loadExistingOrder();
+    if (racedOrder) return replayExistingOrder(racedOrder);
+    throw error;
+  }
+
+  const created = await db.prepare("SELECT id FROM orders WHERE id=? AND idempotency_key=?")
+    .bind(orderId,idempotencyKey)
+    .first<{id:string}>();
+  if (!created) {
+    const racedOrder = await loadExistingOrder();
+    if (racedOrder) return replayExistingOrder(racedOrder);
+    return { ok: false as const, message: "تعذر تأكيد الطلب بسبب تحديث المخزون. حاول مرة أخرى." };
+  }
+  return {
+    ok: true as const,
+    repeated: false as const,
+    orderId,
+    totalMinor: total,
+    currency: product.currency,
+    message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة.",
+  };
 });
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
