@@ -14,7 +14,9 @@ const optionalHiggsfieldIconFallback = {
     if (!source.startsWith('@higgsfield-ai/icons/')) return null
 
     const installed = await this.resolve(source, importer, { skipSelf: true })
-    if (installed) return installed
+    // Vite may return the original bare specifier when no resolver owns it.
+    // Treat only a rewritten/absolute resolved id as a real installed module.
+    if (installed && installed.id !== source && !installed.external) return installed
 
     const exportName = source.slice('@higgsfield-ai/icons/'.length)
     if (!/^Icon[A-Za-z0-9]+$/.test(exportName)) return null
