@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchesOrderPlacementRequest } from "../src/lib/commerce/order-placement-idempotency";
+import { fingerprintOrderPlacementRequest, matchesOrderPlacementRequest } from "../src/lib/commerce/order-placement-idempotency";
 
 const stored = {
   product_id: "product-1",
@@ -26,4 +26,14 @@ test("rejects reusing an idempotency key with changed order details", () => {
   expect(matchesOrderPlacementRequest(stored, { ...request, quantity: 3 })).toBe(false);
   expect(matchesOrderPlacementRequest(stored, { ...request, phone: "01000000001" })).toBe(false);
   expect(matchesOrderPlacementRequest(stored, { ...request, referralCode: null })).toBe(false);
+});
+
+
+test("checkout fingerprints are stable and change when any request identity field changes", async () => {
+  const first = await fingerprintOrderPlacementRequest(request);
+  const repeated = await fingerprintOrderPlacementRequest(request);
+  const changed = await fingerprintOrderPlacementRequest({ ...request, quantity: 3 });
+  expect(first).toMatch(/^[0-9a-f]{64}$/);
+  expect(repeated).toBe(first);
+  expect(changed).not.toBe(first);
 });
