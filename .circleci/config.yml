@@ -33,6 +33,15 @@ jobs:
           command: |
             mkdir -p test-results
             bun run test --reporter=junit --reporter-outfile=./test-results/junit.xml
+      - run:
+          name: Run FNF package tests
+          command: bun run --cwd packages/fnf test
+      - run:
+          name: Run FNF React package tests
+          command: bun run --cwd packages/fnf-react test
+      - run:
+          name: Run Quanta package tests
+          command: bun run --cwd packages/quanta test
       - store_test_results:
           path: test-results
       - run:
