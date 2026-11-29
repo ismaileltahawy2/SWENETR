@@ -301,8 +301,9 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;") ||
-    !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
+    !orderHandler.includes("let created: { id: string; total_minor:number; commission_snapshot_required:number;") ||
+    !orderHandler.includes("SELECT o.id,o.total_minor,o.commission_snapshot_required") ||
+    !orderHandler.includes("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
     !orderHandler.includes("prior.has_created_event !== 1") ||
@@ -313,10 +314,11 @@ if (!orderHandler.includes("try {") ||
     !orderHandler.includes("o.referral_code,o.customer_user_id") ||
     !orderHandler.includes("matchesOrderPlacementRequest(concurrent") ||
     !orderHandler.includes("matchesOrderPlacementRequest(prior") ||
-    !orderHandler.includes("if (concurrent.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({") ||
-    !orderHandler.includes("sellerNetMinor: concurrent.seller_net_minor") ||
-    !orderHandler.includes("commissionPayerRuleVersion: concurrent.commission_payer_rule_version")) {
-  failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
+    !orderHandler.includes("if (concurrent.commission_snapshot_required === 1 && (concurrent.commission_basis_minor === null") ||
+    !orderHandler.includes("hasValidCommissionPayerTahawyOrderSnapshot(concurrent)") ||
+    !orderIdentityHelper.includes("stored.customer_user_id === request.customerUserId") ||
+    !orderIdentityHelper.includes("stored.stockout_route_id === request.stockoutRouteId")) {
+  failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent retries to the same customer and route identity, and avoid duplicating stock reservations");
 }
 
 const buyerCommissionPricing = read("src/lib/commerce/buyer-paid-commission-pricing.ts");
@@ -383,7 +385,7 @@ const merchantGrossSnapshotTests = read("tests/order-merchant-gross-snapshot.tes
 const merchantListedPricing = read("src/lib/commerce/merchant-listed-price.ts");
 if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
-    !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
+    !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
     !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
@@ -394,17 +396,17 @@ if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUn
     !merchantGrossSnapshotMigration.includes("NEW.commission_basis_minor IS NOT OLD.commission_basis_minor") ||
     !merchantGrossSnapshotTests.includes("stores merchant gross and shared 250bp commission as separate order-time facts") ||
     !merchantGrossSnapshotTests.includes("rejects mutation of every merchant gross and currency snapshot field")) {
-  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the shared-payer 250bp fee separate, and enforce gross immutability through the database lifecycle");
+  failures.push("Order placement must preserve merchant gross in all gate states and enforce gross immutability while keeping the commission snapshot separate");
 }
 
 const customerOrderSnapshots = read("src/lib/api/customer-orders.functions.ts");
 if (!customerOrderSnapshots.includes("CAST(o.total_minor AS TEXT) AS total_minor") ||
     !customerOrderSnapshots.includes("o.buyer_commission_minor") ||
     !customerOrderSnapshots.includes("o.buyer_payable_total_minor") ||
-    !customerOrderSnapshots.includes("buyer_commission_minor: order.buyer_commission_minor") ||
-    !customerOrderSnapshots.includes("buyer_payable_total_minor: order.buyer_payable_total_minor") ||
+    !customerOrderSnapshots.includes("o.commission_policy_version") ||
+    !customerOrderSnapshots.includes("return { ok: true as const, orders: (result.results ?? []).map(withExactPayerPayables) }") ||
     !merchantDashboardHandler.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text")) {
-  failures.push("Customer and merchant order retrieval must return the stored merchant gross and buyer-paid commission snapshot without recalculating either value");
+  failures.push("Customer and merchant order retrieval must return saved gross and payer snapshots, deriving only the explicitly versioned remaining-quantity values");
 }
 if (!merchantGrossSnapshotMigration.includes("trg_orders_no_replace_order_identity") ||
     !merchantGrossSnapshotTests.includes("rejects INSERT OR REPLACE collisions on order identity and idempotency key")) {
