@@ -214,8 +214,9 @@ function lineMatchesSource(
   const sourceReason = source.reason ?? source.disposition_reason;
   const sourceAmount = domain === "currency_minor" ? source.amount_minor : source.amount_tahawy;
   const v4Amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
+  const expectedHeldDestination = v4.mechanism === "vertical" ? "vertical_merchant" : "horizontal_merchant";
   const destinationMatches = v4.disposition === "held" && domain === "currency_minor"
-    ? source.destination === "vertical_merchant" || source.destination === "horizontal_merchant"
+    ? source.destination === expectedHeldDestination
     : source.destination === lineDestination(v4);
   return source.vault_id === v4.vault_id
     && source.order_id === v4.order_id
