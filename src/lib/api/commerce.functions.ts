@@ -121,7 +121,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   address: z.string().trim().min(5).max(400),
   quantity: z.number().int().min(1).max(100),
   referralCode: z.string().trim().max(80).optional().default(""),
-  idempotencyKey: z.string().uuid().optional(),
+  idempotencyKey: z.string().uuid(),
 })).handler(async ({ data }) => {
   const db = requireDb();
   const requestIdentity = {
@@ -132,7 +132,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     quantity: data.quantity,
     referralCode: data.referralCode || null,
   };
-  const idempotencyKey = data.idempotencyKey ?? uuid();
+  const idempotencyKey = data.idempotencyKey;
 
   type ExistingOrder = StoredOrderPlacementIdentity & {
     id: string;
