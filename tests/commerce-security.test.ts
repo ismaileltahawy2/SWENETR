@@ -20,7 +20,7 @@ test("order placement enforces request idempotency and safe monetary arithmetic"
   expect(api).toContain("FROM orders WHERE idempotency_key=?");
 });
 
-test("fulfillment reserves the fixed 2.5 percent commission only once", () => {
+test("fulfillment reserves the fixed 1 percent commission only once", () => {
   expect(api).toContain("calculateCommissionAllocation(fulfillmentOrder.total_minor)");
   expect(api).toContain("commission-v1-fixed-50-20-20-10");
   expect(api).toContain("WHERE changes()=1");
