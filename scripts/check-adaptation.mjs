@@ -195,9 +195,8 @@ if (home.includes("calculateIncludedPrice") ||
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
 const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
 const pendingDestinationLedgerMigration = read("migrations/0281_pending_destination_and_budget_surplus_ledgers.sql");
-const pendingDestinationLedgerWriter = read("src/lib/commerce/commission-pending-destination-ledger-writer.ts");
 const destinationPlanner = read("src/lib/commerce/commission-destination-allocation-v2.ts");
-const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
+const commissionEngine = read("src/lib/commerce/commission-engine.ts");
 const fulfillmentStart = commerceApi.indexOf("export const updateOrderStatus");
 const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1);
 const fulfillmentHandler = fulfillmentStart >= 0
@@ -205,36 +204,45 @@ const fulfillmentHandler = fulfillmentStart >= 0
   : "";
 const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
-const pendingVaultBranchStart = fulfillmentHandler.indexOf("const mustHoldCommission");
-const pendingVaultBranchEnd = fulfillmentHandler.indexOf("const allocationId = uuid()", pendingVaultBranchStart);
+const pendingVaultBranchStart = fulfillmentHandler.indexOf("const mustHoldCommission = true");
+const pendingVaultBranchEnd = fulfillmentHandler.indexOf("const accepted = await acceptMerchantOrderAtomically", pendingVaultBranchStart);
 const pendingVaultBranch = fulfillmentHandler.slice(pendingVaultBranchStart, pendingVaultBranchEnd);
-if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
-    orderHandler.includes("isCommissionLaunchEnabled") ||
+if (!orderHandler.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0") ||
+    !orderHandler.includes("data.commissionLaunchEnabled !== commissionLaunchEnabled") ||
+    !fulfillmentHandler.includes("order.commission_snapshot_required !== 1") ||
     pendingVaultBranchStart < 0 || pendingVaultBranchEnd <= pendingVaultBranchStart ||
-    !pendingVaultBranch.includes("buildPendingCommissionVaultInsert") ||
+    !pendingVaultBranch.includes("buildCommissionPendingVaultAnchorStatement") ||
     !pendingVaultBranch.includes("buildOrderVaultFulfillmentTransition") ||
     !pendingVaultBranch.includes("buildVaultFulfillmentGuard") ||
-    !pendingVaultBranch.includes("buildCommissionDestinationPlanV2") ||
-    !pendingVaultBranch.includes("buildPendingDestinationLedgerStatements") ||
+    !pendingVaultBranch.includes("planCommissionEntitlements") ||
+    !pendingVaultBranch.includes("planCommissionTahawyEntitlements") ||
+    !pendingVaultBranch.includes("buildCommissionPendingDestinationStatements") ||
+    !pendingVaultBranch.includes("buildCommissionPendingTahawyStatements") ||
+    !pendingVaultBranch.includes("buildCommissionReferralV4PendingPlan") ||
+    !pendingVaultBranch.includes("buildCommissionReferralV4PendingTahawyPlan") ||
     !pendingVaultBranch.includes("snapshot_approved_pending") ||
     !orderHandler.includes("COMMISSION_DESTINATION_POLICY_V2") ||
     !destinationPolicyMigration.includes("trg_orders_new_shared_snapshot_requires_destination_v2") ||
     !destinationPolicyMigration.includes("trg_commission_pending_vault_destination_snapshot_guard") ||
+    !destinationPolicyMigration.includes("$.destinationPolicy.plan.lines") ||
     !pendingDestinationLedgerMigration.includes("trg_commission_pending_destination_plan_commit_guard") ||
     !pendingDestinationLedgerMigration.includes("commission_pending_budget_surplus_entries") ||
     !pendingDestinationLedgerMigration.includes("trg_order_events_require_destination_commit") ||
-    !pendingDestinationLedgerWriter.includes("buildPendingDestinationLedgerStatements") ||
-    !pendingDestinationLedgerWriter.includes("commission-pending-budget-surplus") ||
-    !destinationPolicyMigration.includes("destinationPolicy.plan.lines") ||
     !destinationPlanner.includes("commission-destination-v2-project50-association10-horizontal20-vertical20") ||
+    !commissionEngine.includes("export function planCommissionEntitlements") ||
+    !commissionEngine.includes("export function buildCommissionPendingVaultAnchorStatement") ||
+    !commissionEngine.includes("export function buildCommissionPendingDestinationStatements") ||
+    !commissionEngine.includes("export function buildCommissionPendingTahawyStatements") ||
+    !commissionEngine.includes("buildCommissionReferralV4PendingPlan") ||
+    !commissionEngine.includes("buildCommissionReferralV4PendingTahawyPlan") ||
     !pendingVaultBranch.includes("await db.batch(statements as never)") ||
     pendingVaultBranch.includes("buildCommissionAllocationInsertPlan") ||
     !pendingVaultMigration.includes("CREATE TABLE commission_pending_vault") ||
     !pendingVaultMigration.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
-    !pendingVaultWriter.includes("status='accepted'") ||
+    !vaultTransitionWriter.includes("status='accepted'") ||
     !vaultTransitionWriter.includes("commission_pending_vault") ||
     !vaultFulfillmentGuard.includes("NOT EXISTS (SELECT 1 FROM commission_allocations")) {
-  failures.push("New orders must retain a v5 snapshot and closed-gate fulfillment must atomically persist the verified pending-vault anchor, normalized destination lines, and unfunded pending Budget Surplus entitlements without posting funded ledgers");
+  failures.push("A closed-gate order must remain snapshotless; after same-order activation, fulfillment must atomically persist the immutable pending-vault anchor, V4 currency/TAHAWY projections and unfunded Budget Surplus lines without posting funded ledgers");
 }
 
 const merchantDashboardStart = commerceApi.indexOf("export const getMerchantDashboard");
