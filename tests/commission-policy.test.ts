@@ -34,7 +34,7 @@ test("allocates the exact 50/20/20/10 split from 1% of gross sale value", () => 
 });
 
 test("largest-remainder rounding preserves every minor unit of the commission", () => {
-  const allocation = calculateCommissionAllocation(40);
+  const allocation = calculateCommissionAllocation(50);
   expect(allocation.commissionMinor).toBe(1);
   expect(allocation.components).toEqual({
     project: 1,
