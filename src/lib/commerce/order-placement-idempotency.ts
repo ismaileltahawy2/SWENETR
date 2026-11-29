@@ -1,0 +1,34 @@
+export type OrderPlacementRequestIdentity = {
+  productId: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  quantity: number;
+  referralCode: string | null;
+};
+
+export type StoredOrderPlacementIdentity = {
+  product_id: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_address: string;
+  quantity: number;
+  referral_code: string | null;
+};
+
+/**
+ * A client idempotency key may only replay the exact original request payload.
+ * Mutable product facts such as current price and stock are intentionally not
+ * compared: the committed order retains its original snapshot.
+ */
+export function matchesOrderPlacementRequest(
+  stored: StoredOrderPlacementIdentity,
+  request: OrderPlacementRequestIdentity,
+): boolean {
+  return stored.product_id === request.productId
+    && stored.customer_name === request.customerName
+    && stored.customer_phone === request.phone
+    && stored.delivery_address === request.address
+    && stored.quantity === request.quantity
+    && stored.referral_code === request.referralCode;
+}
