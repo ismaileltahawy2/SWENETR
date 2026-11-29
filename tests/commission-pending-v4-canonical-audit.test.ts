@@ -282,6 +282,45 @@ test("audit independently conserves vertical and horizontal pools without cross-
   expect(result.reasons).toContain("currency_v4_independent_pool_conservation_mismatch");
 });
 
+test("audit retains misclassified vault line and forbidden V4 projection journal rows", () => {
+  const vaultLine = fixture();
+  vaultLine.journalEntries = [
+    ...vaultLine.journalEntries,
+    {
+      ...vaultLine.journalEntries[0],
+      id: "journal-vault-line-orphan",
+      source_table: "commission_pending_vault",
+      source_id: "unknown-vault-source",
+      line_id: "unknown-vault-line",
+      entry_kind: "fee",
+      account_code: "commission_pending",
+      component: "commission",
+      unit_domain: "currency_minor",
+    },
+  ];
+  const vaultResult = auditPendingReferralV4CanonicalProjection(vaultLine);
+  expect(vaultResult.ok).toBe(false);
+  expect(vaultResult.reasons).toContain("currency_minor:one_to_one_count_mismatch");
+
+  const projection = fixture();
+  projection.journalEntries = [
+    ...projection.journalEntries,
+    {
+      ...projection.journalEntries[0],
+      id: "journal-v4-projection-orphan",
+      source_table: "commission_pending_referral_v4_lines",
+      source_id: "unknown-v4-source",
+      line_id: "unknown-v4-line",
+      entry_kind: "fee",
+      account_code: "commission_pending",
+      component: "commission",
+    },
+  ];
+  const projectionResult = auditPendingReferralV4CanonicalProjection(projection);
+  expect(projectionResult.ok).toBe(false);
+  expect(projectionResult.reasons).toContain("currency_minor:one_to_one_count_mismatch");
+});
+
 test("audit detects orphan destination and TAHAWY memo rows after classifier corruption", () => {
   const currencyOrphan = fixture();
   currencyOrphan.journalEntries = [
