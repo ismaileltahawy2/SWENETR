@@ -20,7 +20,12 @@ test("V4 canonical reconciliation is owner-only and reads both immutable unit do
   expect(endpoint).toContain("CAST(p.horizontal_pool_minor AS TEXT)");
   expect(endpoint).toContain("committed_vertical_pool");
   expect(endpoint).toContain("committed_horizontal_pool");
-  expect(endpoint).toContain("FROM commission_ledger_entries");
+  expect(endpoint).toContain("FROM commission_ledger_entries AS entry");
+  expect(endpoint).toContain("WHERE entry.order_id=?");
+  expect(endpoint).toContain("SELECT id AS source_id,id AS line_id");
+  expect(endpoint).toContain("SELECT vault_id || ':tahawy:line:' || id AS source_id,id AS line_id");
+  expect(endpoint).toContain("entry.source_id=source_identity.source_id");
+  expect(endpoint).toContain("entry.line_id=source_identity.line_id");
   expect(endpoint).toContain("auditPendingReferralV4CanonicalProjection");
 });
 
