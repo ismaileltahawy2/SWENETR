@@ -17,7 +17,7 @@ test("order placement enforces request idempotency and safe monetary arithmetic"
   expect(api).toContain("idempotencyKey: z.string().uuid()");
   expect(api).toContain("WHERE idempotency_key=?");
   expect(api).toContain("Number.isSafeInteger(total)");
-  expect(api).toContain("SELECT idempotency_key");
+  expect(api).toContain("FROM orders WHERE idempotency_key=?");
 });
 
 test("fulfillment reserves the fixed 2.5 percent commission only once", () => {
