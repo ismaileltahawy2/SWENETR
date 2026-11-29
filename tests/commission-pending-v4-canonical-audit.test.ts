@@ -344,6 +344,26 @@ test("audit excludes known non-referral source identities even after table and c
   expect(auditPendingReferralV4CanonicalProjection(tahawy).ok).toBe(true);
 });
 
+test("audit rejects canonical journal rows whose order identity drifted from the source order", () => {
+  const currency = fixture();
+  currency.journalEntries = [
+    { ...currency.journalEntries[0], order_id: "different-order" },
+    currency.journalEntries[1],
+  ];
+  const currencyResult = auditPendingReferralV4CanonicalProjection(currency);
+  expect(currencyResult.ok).toBe(false);
+  expect(currencyResult.reasons).toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
+
+  const tahawy = fixture();
+  tahawy.journalEntries = [
+    tahawy.journalEntries[0],
+    { ...tahawy.journalEntries[1], order_id: "different-order" },
+  ];
+  const tahawyResult = auditPendingReferralV4CanonicalProjection(tahawy);
+  expect(tahawyResult.ok).toBe(false);
+  expect(tahawyResult.reasons).toContain("tahawy_units:journal_provenance_or_disposition_mismatch:v4-tahawy-1");
+});
+
 test("audit rejects journal rows with a non-canonical memo identity or idempotency key", () => {
   const invalid = fixture();
   invalid.journalEntries = [{ ...invalid.journalEntries[0], id: "wrong-journal-id" }, invalid.journalEntries[1]];
