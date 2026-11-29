@@ -19,8 +19,7 @@
     "check:ui": "node scripts/check-ui.mjs",
     "check:adapted": "bun scripts/check-adaptation.mjs",
     "test": "bun test tests/*.test.ts",
-    "check:migrations": "node scripts/check-migrations.mjs",
-    "test:pending-integration": "bun test tests/*.pending.ts"
+    "check:migrations": "node scripts/check-migrations.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
