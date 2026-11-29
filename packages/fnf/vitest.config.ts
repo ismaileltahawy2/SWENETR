@@ -1,9 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from "vitest/config";
+import { packageVitestConfig } from "../../scripts/vitest-package-config";
 
-export default defineConfig({
-  test: {
-    globals: true,
-    environment: 'node',
-    include: ['src/**/*.test.ts'],
-  },
-})
+export default defineConfig(packageVitestConfig());
