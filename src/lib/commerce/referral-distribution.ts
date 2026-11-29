@@ -47,7 +47,9 @@ export function distributeReferralTreePool(
   assertPool(poolMinor);
   assertParticipants(verifiedRootToLeafUserIds);
 
-  if (verifiedRootToLeafUserIds.length === 0) {
+  if (verifiedRootToLeafUserIds.length === 0 || verifiedRootToLeafUserIds.length > 3) {
+    // The approved vertical weights stop at 1:2:4. Never invent a fourth
+    // level (for example 1:2:4:8); leave an unconfirmed deeper path unallocated.
     return { shares: [], undistributedMinor: poolMinor };
   }
 
@@ -124,7 +126,8 @@ export function distributeReferralTreePoolTahawy(
   }
   assertParticipants(verifiedRootToLeafUserIds);
 
-  if (verifiedRootToLeafUserIds.length === 0) {
+  if (verifiedRootToLeafUserIds.length === 0 || verifiedRootToLeafUserIds.length > 3) {
+    // Match the live-currency policy: no unapproved fourth tier is calculated.
     return { shares: [], undistributedTahawy: poolTahawy };
   }
 
