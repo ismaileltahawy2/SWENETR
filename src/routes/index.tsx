@@ -392,14 +392,12 @@ function HomePage() {
       // one-way request fingerprint and random key are persisted, never PII.
       if (!attempt) {
         try {
-          const stored = window.sessionStorage.getItem(storageKey);
-          if (stored) {
-            const parsed = JSON.parse(stored) as { fingerprint?: unknown; idempotencyKey?: unknown };
-            if (typeof parsed.fingerprint === "string"
-              && typeof parsed.idempotencyKey === "string"
-              && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89abAB][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.idempotencyKey)) {
-              attempt = { fingerprint: parsed.fingerprint, idempotencyKey: parsed.idempotencyKey };
-            }
+          const storedKey = window.sessionStorage.getItem(storageKey);
+          if (storedKey
+            && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89abAB][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedKey)) {
+            // Persist only the random idempotency key. The request fingerprint
+            // stays in memory and customer data is never written to browser storage.
+            attempt = { fingerprint, idempotencyKey: storedKey };
           }
         } catch {
           // Storage may be blocked or contain malformed data; use a fresh key.
@@ -411,7 +409,7 @@ function HomePage() {
       }
       orderRequestRef.current = attempt;
       try {
-        window.sessionStorage.setItem(storageKey, JSON.stringify(attempt));
+        window.sessionStorage.setItem(storageKey, attempt.idempotencyKey);
       } catch {
         // In-memory idempotency remains active when sessionStorage is unavailable.
       }
@@ -429,7 +427,17 @@ function HomePage() {
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
         setSelectedProduct(null);
         await refreshProducts();
-      } else setMessage(result.message);
+      } else {
+        setMessage(result.message);
+        if (result.message === "مفتاح الطلب مستخدم بالفعل لبيانات طلب مختلفة.") {
+          orderRequestRef.current = null;
+          try {
+            window.sessionStorage.removeItem(storageKey);
+          } catch {
+            // Ignore unavailable browser storage; the in-memory key is cleared.
+          }
+        }
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذر تسجيل الطلب.");
     } finally {
