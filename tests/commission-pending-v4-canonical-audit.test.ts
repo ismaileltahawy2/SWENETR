@@ -204,6 +204,12 @@ test("audit enforces canonical depth and disposition-reason shapes", () => {
   wrongDepth.currencyV4Lines = [{ ...wrongDepth.currencyV4Lines[0], depth_from_root: null }];
   expect(auditPendingReferralV4CanonicalProjection(wrongDepth).reasons)
     .toContain("currency_minor:mechanism_subpath_or_disposition_mismatch:v4-cash-1");
+  for (const depth of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalidDepth = fixture();
+    invalidDepth.currencyV4Lines = [{ ...invalidDepth.currencyV4Lines[0], depth_from_root: depth }];
+    expect(auditPendingReferralV4CanonicalProjection(invalidDepth).reasons)
+      .toContain("currency_minor:mechanism_subpath_or_disposition_mismatch:v4-cash-1");
+  }
 
   const wrongReason = fixture();
   wrongReason.tahawyV4Lines = [{ ...wrongReason.tahawyV4Lines[0], disposition_reason: "verified_absent" }];
