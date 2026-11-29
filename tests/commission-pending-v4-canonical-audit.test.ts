@@ -364,6 +364,27 @@ test("audit rejects canonical journal rows whose order identity drifted from the
   expect(tahawyResult.reasons).toContain("tahawy_units:journal_provenance_or_disposition_mismatch:v4-tahawy-1");
 });
 
+test("referral line identity takes precedence over a colliding non-referral journal source ID", () => {
+  const invalid = fixture();
+  invalid.nonReferralCurrencySourceIds = ["project-destination"];
+  invalid.journalEntries = [
+    invalid.journalEntries[0],
+    {
+      ...invalid.journalEntries[0],
+      id: "commission-entry:corrupted-referral-collision",
+      source_table: "commission_pending_vault",
+      source_id: "project-destination",
+      line_id: "dest-cash-1",
+      account_code: "commission_pending",
+      component: "commission",
+    },
+    invalid.journalEntries[1],
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:unmatched_journal_entries");
+});
+
 test("audit rejects journal rows with a non-canonical memo identity or idempotency key", () => {
   const invalid = fixture();
   invalid.journalEntries = [{ ...invalid.journalEntries[0], id: "wrong-journal-id" }, invalid.journalEntries[1]];
