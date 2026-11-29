@@ -147,6 +147,7 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor,currency,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id='off-1'").get())
       .toEqual({commission_snapshot_required:0,commission_basis_minor:null,total_minor:100,currency:"EGP",referral_tree_rule_version:"registration-tree-v1-child-double-parent",referral_distribution_policy_version:"referral-distribution-v1-customer-tree-channel-fallback"});
     expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='off-1'")).toThrow();
   } finally {
     db.close();
   }
@@ -235,6 +236,10 @@ test("gate reopening activates the same accepted snapshotless order exactly once
     expect(() => db.exec("UPDATE orders SET commission_snapshot_required=0 WHERE id='existing-off-order'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_total_tahawy='250000001' WHERE id='existing-off-order'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_total_minor=4 WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v1-customer-tree-channel-fallback' WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_destination_policy_version=NULL WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET referral_tree_rule_version='registration-tree-v2-parent-double-child' WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET unit_price_minor=101 WHERE id='existing-off-order'")).toThrow();
   } finally {
     db.close();
   }
