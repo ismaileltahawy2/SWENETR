@@ -506,7 +506,32 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           commission_policy_version,destination_policy_version,source_sha256,source_currency,
           source_currency_minor_unit_precision,source_currency_definition_version_id,
           CAST(source_amount_minor AS TEXT) AS source_amount_minor,idempotency_key
-        FROM commission_ledger_entries WHERE order_id=? ORDER BY id`).bind(vault.order_id).all<{
+        FROM commission_ledger_entries AS entry
+        WHERE entry.order_id=?
+          OR EXISTS (
+            SELECT 1
+            FROM (
+              SELECT id AS source_id,id AS line_id
+              FROM commission_pending_destination_lines
+              WHERE vault_id=? AND order_id=?
+              UNION
+              SELECT vault_id || ':tahawy:line:' || id AS source_id,id AS line_id
+              FROM commission_pending_tahawy_lines
+              WHERE vault_id=? AND order_id=?
+              UNION
+              SELECT id AS source_id,id AS line_id
+              FROM commission_pending_tahawy_lines
+              WHERE vault_id=? AND order_id=?
+            ) AS source_identity
+            WHERE entry.source_id=source_identity.source_id
+               OR entry.line_id=source_identity.line_id
+          )
+        ORDER BY entry.id`).bind(
+          vault.order_id,
+          vault.id,vault.order_id,
+          vault.id,vault.order_id,
+          vault.id,vault.order_id,
+        ).all<{
           id:string;source_table:string;source_id:string;order_id:string|null;line_id:string|null;
           entry_kind:string;account_code:string;component:string;recipient_id:string|null;
           disposition:string;reason:string|null;unit_domain:"currency_minor"|"tahawy_units";
