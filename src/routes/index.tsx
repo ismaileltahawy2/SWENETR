@@ -388,8 +388,8 @@ function HomePage() {
       const storageKey = "swenetr:checkout-attempt";
       let attempt = orderRequestRef.current;
 
-      // Recover a pending retry after a reload in the same browser tab. Only a
-      // one-way request fingerprint and random key are persisted, never PII.
+      // Recover a pending retry after a reload in the same browser tab.
+      // Only the random idempotency key is persisted, never customer data.
       if (!attempt) {
         try {
           const storedKey = window.sessionStorage.getItem(storageKey);
