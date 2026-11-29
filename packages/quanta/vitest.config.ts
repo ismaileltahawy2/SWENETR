@@ -72,7 +72,7 @@ export default defineConfig({
           },
           server: {
             deps: {
-              inline: [/use-sync-external-store/, /@base-ui\\/react/],
+              inline: [/use-sync-external-store/, /@base-ui\/react/],
             },
           },
         },
