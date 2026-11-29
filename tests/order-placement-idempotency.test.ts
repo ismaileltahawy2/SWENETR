@@ -36,4 +36,5 @@ test("checkout fingerprints are stable and change when any request identity fiel
   expect(first).toMatch(/^[0-9a-f]{64}$/);
   expect(repeated).toBe(first);
   expect(changed).not.toBe(first);
+  expect(await fingerprintOrderPlacementRequest({ ...request, customerName: " Customer " })).toBe(first);
 });
