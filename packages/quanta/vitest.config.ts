@@ -1,49 +1,14 @@
 import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
 
-const optionalIconsPrefix = '\0swenetr-optional-hf-icon:'
-
-/**
- * Quanta's icon package is an optional platform dependency. CI can run without
- * the private icon package, so substitute a small SVG glyph only when Vite
- * cannot resolve the real package. Installed production icons always win.
- */
-const optionalHiggsfieldIconFallback = {
-  name: 'swenetr-optional-higgsfield-icon-test-fallback',
-  enforce: 'pre' as const,
-  async resolveId(this: { resolve(source: string, importer?: string, options?: { skipSelf?: boolean }): Promise<{ id: string } | null> }, source: string, importer?: string) {
-    if (!source.startsWith('@higgsfield-ai/icons/')) return null
-
-    const installed = await this.resolve(source, importer, { skipSelf: true })
-    // Vite may return the original bare specifier when no resolver owns it.
-    // Treat only a rewritten/absolute resolved id as a real installed module.
-    if (installed && installed.id !== source && !installed.external) return installed
-
-    const exportName = source.slice('@higgsfield-ai/icons/'.length)
-    if (!/^Icon[A-Za-z0-9]+$/.test(exportName)) return null
-    return optionalIconsPrefix + exportName
-  },
-  load(id: string) {
-    if (!id.startsWith(optionalIconsPrefix)) return null
-    const exportName = id.slice(optionalIconsPrefix.length)
-    return `
-      import * as React from 'react'
-      export const ${exportName} = (props) => React.createElement(
-        'svg',
-        { viewBox: '0 0 24 24', 'data-hf-icon-stub': '${exportName}', ...props },
-        React.createElement('path', {
-          d: 'M5 12h14',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.5,
-          strokeLinecap: 'round',
-        }),
-      )
-    `
-  },
-}
+const QUANTA_ICONS_SHIM = fileURLToPath(
+  new URL('../../src/lib/quanta-icons.ts', import.meta.url),
+)
 
 export default defineConfig({
-  plugins: [optionalHiggsfieldIconFallback],
+  resolve: {
+    alias: [{ find: /^@higgsfield-ai\\/icons(\\/.*)?$/, replacement: QUANTA_ICONS_SHIM }],
+  },
   test: {
     projects: [
       {
