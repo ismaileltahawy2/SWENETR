@@ -10,7 +10,8 @@ function createDatabase() {
   for (const file of readdirSync(migrationDirectory)
     .filter((name) => /^\d{4}_.*\.sql$/.test(name))
     .sort()) {
-    db.exec(readFileSync(join(migrationDirectory, file), "utf8"));
+    const migration = readFileSync(join(migrationDirectory, file), "utf8");
+      if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
   }
   db.query(`INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
     VALUES ('idempotency-merchant','Merchant','idempotency@example.invalid','hash','salt','merchant')`).run();
