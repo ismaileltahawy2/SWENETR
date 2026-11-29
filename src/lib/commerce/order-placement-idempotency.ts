@@ -32,3 +32,27 @@ export function matchesOrderPlacementRequest(
     && stored.quantity === request.quantity
     && stored.referral_code === request.referralCode;
 }
+
+
+/**
+ * Stable SHA-256 fingerprint for a checkout attempt. Only the digest is stored
+ * in sessionStorage; customer name, phone, and address are never persisted
+ * there as raw values.
+ */
+export async function fingerprintOrderPlacementRequest(
+  request: OrderPlacementRequestIdentity,
+): Promise<string> {
+  const canonicalPayload = JSON.stringify({
+    productId: request.productId,
+    customerName: request.customerName,
+    phone: request.phone,
+    address: request.address,
+    quantity: request.quantity,
+    referralCode: request.referralCode,
+  });
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(canonicalPayload),
+  );
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
