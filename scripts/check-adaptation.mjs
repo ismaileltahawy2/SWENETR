@@ -147,13 +147,14 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
   failures.push("Existing idempotent orders must be reconciled before IP validation and rate limiting; new order attempts must still pass the IP gate");
 }
 
-// Current owner-approved pricing rule: merchant gross remains unchanged;
-// the 2.50% fee is split into immutable 1.25% buyer and seller snapshots.
+// Current policy: the protected server gate controls whether a new order receives
+// the immutable shared-payer snapshot. Merchant gross remains unchanged whether
+// the gate is open or closed; an accepted snapshotless order is activated in place.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
-    !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(merchantGrossUnitMinor, data.quantity)") ||
+    !orderHandler.includes("snapshotCommissionOrderLine({") ||
     !orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
-    !orderHandler.includes("const commissionBasis = merchantGrossTotalMinor;") ||
+    !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
     !orderHandler.includes("buyerCommissionPrice.commissionMinor") ||
     !orderHandler.includes("buyerCommissionPrice.buyerCommissionMinor") ||
@@ -163,14 +164,15 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("o.commission_snapshot_required=?") ||
     !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
-    !orderHandler.includes("const commissionSnapshotRequired = 1") ||
-    orderHandler.includes("isCommissionLaunchEnabled") ||
+    !orderHandler.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0") ||
+    !orderHandler.includes("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)") ||
+    !orderHandler.includes("data.commissionLaunchEnabled !== commissionLaunchEnabled") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
     !commerceApi.includes('from "../commerce/buyer-paid-commission-pricing"') ||
     commerceApi.includes('from "../commerce/included-price"')) {
-  failures.push("Order placement must preserve merchant gross and persist the shared buyer/seller 250bp commission snapshot");
+  failures.push("Order placement must preserve merchant gross and persist the shared buyer/seller 250bp snapshot only when the protected gate is open");
 }
 const dashboard = read("src/routes/dashboard.tsx");
 if (home.includes("calculateIncludedPrice") ||
@@ -178,14 +180,16 @@ if (home.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
     !dashboard.includes("return priceMinor;") ||
     !home.includes('selectedProduct.currency !== "EGP"') ||
-    !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
+    !dashboard.includes("o.commission_snapshot_required === 1") ||
     !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
-    !dashboard.includes("وحدة صغرى؛ دقة تاريخية غير موثقة") ||
+    !dashboard.includes("Number.isSafeInteger(minor)") ||
+    !dashboard.includes("دقة غير موثقة") ||
     !home.includes("Buyer commission 1.25%") ||
     !home.includes("Buyer payable total") ||
-    !home.includes("calculateBuyerPaidCommissionOrderPrice") ||
+    !home.includes("splitCommissionPayersTahawy(grossMinor)") ||
+    !home.includes("commissionPreviewEnabled && buyerFeePreview") ||
     !home.includes('selectedProduct.currency !== "EGP"')) {
-  failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
+  failures.push("Storefront and merchant dashboard must preserve merchant-listed gross, display only the protected-gate 1.25% buyer fee, and retain precision-safe historical presentation");
 }
 
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
