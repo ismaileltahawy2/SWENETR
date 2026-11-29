@@ -29,7 +29,7 @@
   "scripts": {
     "build": "vite build",
     "publish:prepare": "node scripts/make-publish-package.mjs",
-    "test": "vitest run",
+    "test": "vitest run --config ../../scripts/vitest-workspace.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
