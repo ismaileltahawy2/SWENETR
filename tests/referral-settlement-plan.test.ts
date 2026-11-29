@@ -85,3 +85,23 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
   expect(() => buildReferralSettlementPlan({ ...base, verifiedRootToLeafUserIds: [" root-user"] }))
     .toThrow(/participant ids must be non-empty trimmed strings/);
 });
+
+
+test("unsupported fourth vertical tier stays in surplus instead of inventing a 1:2:4:8 weight", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    verifiedRootToLeafUserIds: ["root", "level-2", "level-3", "level-4"],
+    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
+  });
+
+  expect(plan.treeRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(20);
+  expect(plan.surplusReclassifications).toContainEqual({
+    componentKey: "referral_tree",
+    reason: "unsupported_referral_depth",
+    amountMinor: 20,
+  });
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
