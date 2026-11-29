@@ -23,7 +23,7 @@ import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrde
 
 import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
-import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
+import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 
@@ -86,8 +86,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || order.commission_payer !== null || order.commission_split_rule_version !== null
           || order.commission_total_minor !== null || order.buyer_commission_minor !== null
           || order.seller_commission_minor !== null || order.buyer_payable_total_minor !== null
-          || order.seller_net_minor !== null || order.referral_tree_rule_version !== null
-          || order.referral_distribution_policy_version !== null || order.commission_destination_policy_version !== null
+          || order.seller_net_minor !== null || order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1
+          || order.referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V1 || order.commission_destination_policy_version !== null
           || order.commission_payer_tahawy_rule_version !== null || order.commission_total_tahawy !== null
           || order.buyer_commission_tahawy !== null || order.seller_commission_tahawy !== null
           || order.budget_surplus_remainder_tahawy !== null || order.commission_payer_tahawy_snapshot_json !== null
