@@ -29,6 +29,8 @@ jobs:
         run: bun run check:ui
       - name: Check SWENETR adaptation contract
         run: bun run check:adapted
+      - name: Check migration sequence integrity
+        run: bun run check:migrations
       - name: Lint
         run: bun run lint
       - name: Typecheck
