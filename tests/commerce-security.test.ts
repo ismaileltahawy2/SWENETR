@@ -14,6 +14,7 @@ test("order transitions are enforced by the server and event writes are conditio
 
 test("order placement enforces request idempotency and safe monetary arithmetic", () => {
   expect(api).toContain("matchesOrderPlacementRequest(existing, requestIdentity)");
+  expect(api).toContain("idempotencyKey: z.string().uuid()");
   expect(api).toContain("WHERE idempotency_key=?");
   expect(api).toContain("Number.isSafeInteger(total)");
   expect(api).toContain("SELECT idempotency_key");
