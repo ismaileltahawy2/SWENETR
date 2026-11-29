@@ -26,4 +26,12 @@ if (files.length === 0) {
   throw new Error("No SQL migrations were found");
 }
 
+for (let index = 0; index < files.length; index += 1) {
+  const expected = String(index + 1).padStart(4, "0");
+  const actual = files[index].slice(0, 4);
+  if (actual !== expected) {
+    throw new Error(`Migration sequence gap: expected ${expected}, found ${actual} (${files[index]})`);
+  }
+}
+
 process.stdout.write(`Migration sequence check passed (${files.length} unique migrations).\n`);
