@@ -169,26 +169,34 @@ function isReferralJournalCandidate(
   // Exclude known non-referral source identities even when source_table and
   // referral classifier fields are corrupted. Unit-domain scoping prevents
   // accidental cross-domain identity collisions.
-  if (entry.unit_domain === "currency_minor"
-    && (nonReferralCurrencySourceIds.has(entry.source_id)
-      || nonReferralCurrencySourceIds.has(entry.line_id ?? ""))) return false;
-  if (entry.unit_domain === "tahawy_units"
-    && (nonReferralTahawyJournalSourceIds.has(entry.source_id)
-      || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? ""))) return false;
-  // Destination rows not positively identified as non-referral remain candidates,
-  // including orphan rows whose referral classifier fields have been corrupted.
-  const destinationTableCandidate = entry.source_table === "commission_pending_destination_lines";
-  // Canonical TAHAWY entitlement rows carry line_id; hold and payer memos do not.
-  const tahawyLineCandidate = entry.source_table === "commission_pending_vault"
-    && entry.unit_domain === "tahawy_units" && entry.line_id !== null;
-  return mapsToKnownSource || destinationTableCandidate || tahawyLineCandidate
-    || entry.component === "vertical" || entry.component === "horizontal"
+  const hasReferralClassifier = entry.component === "vertical" || entry.component === "horizontal"
     || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
     || entry.account_code === "horizontal_merchant"
     || (entry.account_code === "budget_surplus" && (
       entry.source_table === "commission_pending_destination_lines"
       || entry.source_table === "commission_pending_vault"
     ));
+  // Keep positive referral evidence ahead of non-referral exclusions. A corrupted
+  // referral row can collide with a known project/Association ID in source_id while
+  // retaining its referral line_id or referral classifier; it must remain visible.
+  if (mapsToKnownSource || hasReferralClassifier) return true;
+
+  const mapsToKnownNonReferralSource = entry.unit_domain === "currency_minor"
+    ? nonReferralCurrencySourceIds.has(entry.source_id)
+      || nonReferralCurrencySourceIds.has(entry.line_id ?? "")
+    : entry.unit_domain === "tahawy_units"
+      ? nonReferralTahawyJournalSourceIds.has(entry.source_id)
+        || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? "")
+      : false;
+  if (mapsToKnownNonReferralSource) return false;
+
+  // Destination rows not positively identified as non-referral remain candidates,
+  // including orphan rows whose referral classifier fields have been corrupted.
+  const destinationTableCandidate = entry.source_table === "commission_pending_destination_lines";
+  // Canonical TAHAWY entitlement rows carry line_id; hold and payer memos do not.
+  const tahawyLineCandidate = entry.source_table === "commission_pending_vault"
+    && entry.unit_domain === "tahawy_units" && entry.line_id !== null;
+  return destinationTableCandidate || tahawyLineCandidate;
 }
 
 function lineMatchesSource(
