@@ -135,7 +135,8 @@ function lineShapeIsValid(line: PendingReferralV4AuditLine): boolean {
     if (line.recipient_id === null || line.disposition_reason !== "eligible_beneficiary") return false;
     return line.mechanism === "vertical"
       ? (line.subpath === "vertical_merchant" || line.subpath === "vertical_customer")
-        && line.depth_from_root !== null
+        && Number.isSafeInteger(line.depth_from_root) && line.depth_from_root !== null
+        && line.depth_from_root >= 0
       : line.mechanism === "horizontal" && line.subpath === "horizontal_merchant"
         && line.depth_from_root === null;
   }
