@@ -7,7 +7,8 @@ import {
 
 export type ReferralSurplusReason =
   | "no_referral_attribution"
-  | "referral_minor_unit_remainder";
+  | "referral_minor_unit_remainder"
+  | "unsupported_referral_depth";
 
 export type ReferralSettlementPlanInput = {
   allocationReferralShareMinor: number;
@@ -85,7 +86,9 @@ export function buildReferralSettlementPlan(
   if (treeSurplusMinor > 0) {
     surplusReclassifications.push({
       componentKey: "referral_tree",
-      reason: "no_referral_attribution",
+      reason: verifiedRootToLeafUserIds.length > 3
+        ? "unsupported_referral_depth"
+        : "no_referral_attribution",
       amountMinor: treeSurplusMinor,
     });
   }
