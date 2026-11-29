@@ -11,7 +11,8 @@ test("archives fixed-id demo products without deleting product rows", () => {
     for (const file of readdirSync(migrationDirectory)
       .filter((name) => /^\d{4}_.*\.sql$/.test(name))
       .sort()) {
-      db.exec(readFileSync(join(migrationDirectory, file), "utf8"));
+      const migration = readFileSync(join(migrationDirectory, file), "utf8");
+      if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
     }
 
     const rows = db.query(`
