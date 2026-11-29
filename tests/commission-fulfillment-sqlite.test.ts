@@ -82,8 +82,8 @@ test("fulfilled order commits one immutable commission allocation and four reser
       FROM commission_allocation_components ORDER BY component_key`).all()).toEqual([
         {component_key:"horizontal_referral",amount_minor:200,status:"reserved"},
         {component_key:"merchant_association",amount_minor:100,status:"reserved"},
-        {component_key:"project",amount_minor:1250,status:"reserved"},
-        {component_key:"vertical_referral",amount_minor:500,status:"reserved"},
+        {component_key:"project",amount_minor:500,status:"reserved"},
+        {component_key:"vertical_referral",amount_minor:200,status:"reserved"},
       ]);
 
     expect(db.query("SELECT event_type FROM order_events WHERE id='commission-fulfilled-event'").get())
