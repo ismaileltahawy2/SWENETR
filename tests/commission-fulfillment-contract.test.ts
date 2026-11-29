@@ -11,8 +11,8 @@ test("fulfillment is the only API transition that creates a fixed-policy commiss
   expect(source).toContain("if (data.status === \"accepted\")");
   expect(source).toContain("const fulfillmentOrder = await db.prepare(");
   expect(source).toContain("WHERE changes()=1");
-  expect(migration).toContain("commission_rate_numerator INTEGER NOT NULL DEFAULT 250 CHECK (commission_rate_numerator = 250)");
-  expect(migration).toContain("policy_version = 'commission-v2.5-fixed-50-20-20-10'");
+  expect(migration).toContain("commission_rate_numerator INTEGER NOT NULL DEFAULT 100 CHECK (commission_rate_numerator = 100)");
+  expect(migration).toContain("policy_version = 'commission-v1-fixed-50-20-20-10'");
   expect(migration).toContain("BEFORE UPDATE ON commission_allocations");
   expect(migration).toContain("commission allocation components are retained");
 });
