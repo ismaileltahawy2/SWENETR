@@ -44,11 +44,11 @@ export async function fingerprintOrderPlacementRequest(
 ): Promise<string> {
   const canonicalPayload = JSON.stringify({
     productId: request.productId,
-    customerName: request.customerName,
-    phone: request.phone,
-    address: request.address,
+    customerName: request.customerName.trim(),
+    phone: request.phone.trim(),
+    address: request.address.trim(),
     quantity: request.quantity,
-    referralCode: request.referralCode,
+    referralCode: request.referralCode?.trim() || null,
   });
   const digest = await crypto.subtle.digest(
     "SHA-256",
