@@ -645,10 +645,11 @@ if (!statusHandler.includes("merchant_id=?") ||
     !fulfillmentTransitionWriter.includes("status='accepted'") ||
     !statusHandler.includes("cancelMerchantOrderAtomically") ||
     !orderCancellation.includes("status IN ('pending','accepted')") ||
-    !orderCancellation.includes("stock=stock+(SELECT quantity FROM orders") ||
-    !orderCancellation.includes("WHERE changes()=1") ||
-    !orderCancellation.includes("results[0]?.meta?.changes")) {
-  failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
+    !orderCancellation.includes("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments") ||
+    !orderCancellation.includes("AND changes()=1") ||
+    !orderCancellation.includes("results[0]?.meta?.changes") ||
+    !orderCancellation.includes("hasCommittedCancellation(db, orderId, merchantId)")) {
+  failures.push("Order status updates must be merchant-scoped, state-checked, idempotently audited, and restore only unadjusted quantity after a successful cancellation");
 }
 
 const fulfillmentTransition = fulfillmentTransitionWriter;
@@ -657,11 +658,17 @@ if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
     !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!fulfillmentAtomicPlan.includes("const fulfillmentTransitionResultIndex =") ||
-    !fulfillmentAtomicPlan.includes("1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length") ||
-    !statusHandler.includes("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1;") ||
-    !statusHandler.includes("results[actualFulfillmentTransitionResultIndex]?.meta?.changes")) {
-  failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
+const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
+if (!vaultTransitionWriter.includes("UPDATE orders SET status='fulfilled'") ||
+    !vaultTransitionWriter.includes("EXISTS (SELECT 1 FROM commission_pending_vault") ||
+    !fulfillmentHandler.includes("const fulfilledEventIndex=statements.length") ||
+    !fulfillmentHandler.includes("results[fulfilledEventIndex]?.meta?.changes") ||
+    !fulfillmentHandler.includes("const guardIndex=statements.length") ||
+    !fulfillmentHandler.includes("results[guardIndex]?.meta?.changes") ||
+    !fulfillmentHandler.includes("await db.batch(statements as never)") ||
+    !vaultFulfillmentGuard.includes("event_type,note,actor_user_id") ||
+    !vaultFulfillmentGuard.includes("v.state='policy_review'")) {
+  failures.push("Fulfillment must verify the accepted-to-fulfilled transition, visible fulfillment event and pending-vault terminal guard inside the same atomic D1 batch");
 }
 
 const routeEvidenceMigration = read("migrations/0120_stockout_route_order_evidence.sql");
@@ -780,11 +787,15 @@ const createProductEnd = commerceApi.indexOf("export const deleteMerchantProduct
 const createProductHandler = createProductStart >= 0
   ? commerceApi.slice(createProductStart, createProductEnd > createProductStart ? createProductEnd : undefined)
   : "";
-const usesSharedMinorUnitConversion = commerceApi.includes('from "../commerce/major-to-minor-units"') &&
-  createProductHandler.includes("majorToMinorUnits(price, 2) >= 1") &&
-  createProductHandler.includes("majorToMinorUnits(data.price, 2)");
-if (!usesSharedMinorUnitConversion) {
-  failures.push("Product prices must use the shared decimal-safe majorToMinorUnits conversion for both minimum-price validation and stored minor units");
+const usesApprovedCurrencyPrecision = commerceApi.includes('from "../commerce/major-to-minor-units"') &&
+  createProductHandler.includes("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)") &&
+  createProductHandler.includes("currencyDefinition.minor_unit_precision") &&
+  createProductHandler.includes("currencyDefinition.id") &&
+  createProductHandler.includes("if (priceMinor < 1)") &&
+  createProductHandler.includes("currency_definition_registry_current") &&
+  createProductHandler.includes("d.approval_status='approved'");
+if (!usesApprovedCurrencyPrecision) {
+  failures.push("Product create/repricing must use the approved currency-definition precision and decimal-safe major-to-minor conversion, not a hard-coded two-decimal assumption");
 }
 
 
