@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/termux-verification-defects-20261122
+      - feat/issue-217-v4-pending-promotion-20261128
     paths:
       - '.github/workflows/droidrunner-branch-verification.yml'
       - 'src/**'
