@@ -231,6 +231,7 @@ function HomePage() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioTimerRef = useRef<number | null>(null);
   const audioNodesRef = useRef<OscillatorNode[]>([]);
+  const orderRequestRef = useRef<{ fingerprint: string; idempotencyKey: string } | null>(null);
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("swenetr-language");
@@ -370,18 +371,25 @@ function HomePage() {
     setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
+    const requestData = {
+      productId: selectedProduct.id,
+      customerName: String(form.get("customerName") || ""),
+      phone: String(form.get("phone") || ""),
+      address: String(form.get("address") || ""),
+      quantity: Number(form.get("quantity") || 1),
+      referralCode: String(form.get("referralCode") || ""),
+    };
+    const fingerprint = JSON.stringify(requestData);
+    if (!orderRequestRef.current || orderRequestRef.current.fingerprint !== fingerprint) {
+      orderRequestRef.current = { fingerprint, idempotencyKey: crypto.randomUUID() };
+    }
+    const idempotencyKey = orderRequestRef.current.idempotencyKey;
     try {
       const result = await placeOrder({
-        data: {
-          productId: selectedProduct.id,
-          customerName: String(form.get("customerName") || ""),
-          phone: String(form.get("phone") || ""),
-          address: String(form.get("address") || ""),
-          quantity: Number(form.get("quantity") || 1),
-          referralCode: String(form.get("referralCode") || ""),
-        },
+        data: { ...requestData, idempotencyKey },
       });
       if (result.ok) {
+        orderRequestRef.current = null;
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
         setSelectedProduct(null);
         await refreshProducts();
