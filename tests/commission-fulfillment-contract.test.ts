@@ -8,7 +8,8 @@ test("fulfillment is the only API transition that creates a fixed-policy commiss
   expect(source).toContain("calculateCommissionAllocation(fulfillmentOrder.total_minor)");
   expect(source).toContain("INSERT INTO commission_allocations");
   expect(source).toContain("commission_allocation_components");
-  expect(source).toContain("data.status === \"fulfilled\"");
+  expect(source).toContain("if (data.status === \"accepted\")");
+  expect(source).toContain("const fulfillmentOrder = await db.prepare(");
   expect(source).toContain("WHERE changes()=1");
   expect(migration).toContain("commission_rate_numerator INTEGER NOT NULL DEFAULT 250 CHECK (commission_rate_numerator = 250)");
   expect(migration).toContain("policy_version = 'commission-v2.5-fixed-50-20-20-10'");
