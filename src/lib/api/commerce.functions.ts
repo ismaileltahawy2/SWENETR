@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { calculateCommissionAllocation, COMMISSION_POLICY_VERSION } from "../commerce/commission-policy";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -143,8 +144,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const db = requireDb();
-  let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
+
   if (data.status === "cancelled") {
     // A single atomic batch enforces valid transitions, restores stock once, and records the event.
     const results = await db.batch([
@@ -152,18 +153,88 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
-    result = results[0];
-  } else {
+    if (!results[0].meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+    return { ok: true as const };
+  }
+
+  if (data.status === "accepted") {
     // Enforce the state machine on the server, not only through the UI.
-    const expectedStatus = data.status === "accepted" ? "pending" : "accepted";
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?").bind(data.status,data.orderId,user.id,expectedStatus),
+      db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
-    result = results[0];
+    if (!results[0].meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+    return { ok: true as const };
   }
-  if (!result.meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-  return { ok: true as const };
+
+  // Commission is calculated only from the immutable order total at successful
+  // fulfillment. It is recorded as reserved components; no payout is triggered.
+  const fulfillmentOrder = await db.prepare(
+    "SELECT total_minor,currency,status FROM orders WHERE id=? AND merchant_id=?",
+  ).bind(data.orderId,user.id).first<{ total_minor: number; currency: string; status: string }>();
+  if (!fulfillmentOrder || fulfillmentOrder.status !== "accepted") {
+    const repeated = await db.prepare(`SELECT allocations.commission_minor,allocations.currency
+      FROM orders JOIN commission_allocations AS allocations ON allocations.order_id=orders.id
+      WHERE orders.id=? AND orders.merchant_id=? AND orders.status='fulfilled'`)
+      .bind(data.orderId,user.id)
+      .first<{ commission_minor: number; currency: string }>();
+    if (repeated) {
+      return { ok: true as const, repeated: true as const, commissionMinor: repeated.commission_minor, currency: repeated.currency, policyVersion: COMMISSION_POLICY_VERSION };
+    }
+    return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+  }
+
+  const allocation = calculateCommissionAllocation(fulfillmentOrder.total_minor);
+  const allocationId = uuid();
+  const idempotencyKey = "commission:order:" + data.orderId;
+  const components = [
+    ["project", allocation.components.project],
+    ["vertical_referral", allocation.components.verticalReferral],
+    ["horizontal_referral", allocation.components.horizontalReferral],
+    ["merchant_association", allocation.components.merchantAssociation],
+  ] as const;
+
+  const results = await db.batch([
+    db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").bind(data.orderId,user.id),
+    db.prepare(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_rate_numerator,
+       commission_rate_denominator,commission_minor,project_share_minor,
+       vertical_referral_share_minor,horizontal_referral_share_minor,
+       merchant_association_share_minor,policy_version,status)
+      SELECT ?,?,?,?,?,250,10000,?,?,?,?,?,'commission-v2.5-fixed-50-20-20-10','reserved'
+      WHERE changes()=1`).bind(
+        allocationId,data.orderId,idempotencyKey,fulfillmentOrder.currency,fulfillmentOrder.total_minor,
+        allocation.commissionMinor,allocation.components.project,allocation.components.verticalReferral,
+        allocation.components.horizontalReferral,allocation.components.merchantAssociation,
+      ),
+    ...components.map(([componentKey,amountMinor]) => db.prepare(`INSERT INTO commission_allocation_components
+      (id,allocation_id,component_key,amount_minor,currency)
+      SELECT ?,?,?,?,? WHERE EXISTS (
+        SELECT 1 FROM commission_allocations WHERE id=? AND order_id=?
+      )`).bind(uuid(),allocationId,componentKey,amountMinor,fulfillmentOrder.currency,allocationId,data.orderId)),
+    db.prepare(`INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
+      SELECT ?,?,?,?,? WHERE EXISTS (
+        SELECT 1 FROM commission_allocations WHERE id=? AND order_id=?
+      )`).bind(uuid(),data.orderId,data.status,eventNote,user.id,allocationId,data.orderId),
+  ]);
+
+  if (!results[0].meta.changes) {
+    const repeated = await db.prepare(`SELECT commission_minor,currency FROM commission_allocations
+      WHERE order_id=? AND idempotency_key=?`).bind(data.orderId,idempotencyKey)
+      .first<{ commission_minor: number; currency: string }>();
+    if (repeated) {
+      return { ok: true as const, repeated: true as const, commissionMinor: repeated.commission_minor, currency: repeated.currency, policyVersion: COMMISSION_POLICY_VERSION };
+    }
+    return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+  }
+
+  return {
+    ok: true as const,
+    repeated: false as const,
+    commissionMinor: allocation.commissionMinor,
+    currency: fulfillmentOrder.currency,
+    policyVersion: COMMISSION_POLICY_VERSION,
+  };
 });
 
 
