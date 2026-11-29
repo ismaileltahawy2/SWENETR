@@ -194,10 +194,15 @@ function isReferralJournalCandidate(
   // Destination rows not positively identified as non-referral remain candidates,
   // including orphan rows whose referral classifier fields have been corrupted.
   const destinationTableCandidate = entry.source_table === "commission_pending_destination_lines";
-  // Canonical TAHAWY entitlement rows carry line_id; hold and payer memos do not.
-  const tahawyLineCandidate = entry.source_table === "commission_pending_vault"
-    && entry.unit_domain === "tahawy_units" && entry.line_id !== null;
-  return destinationTableCandidate || tahawyLineCandidate;
+  // V4 projection rows must never be journaled as a second economic entry. If one
+  // appears, keep it visible so the one-to-one audit rejects the duplicate source.
+  const v4ProjectionTableCandidate = entry.source_table === "commission_pending_referral_v4_lines";
+  // Canonical TAHAWY referral entitlements use non-null line_id on the vault
+  // source. Keep that row visible even if its unit-domain classification is wrong.
+  // The non-referral hold/payer memos have null line_id.
+  const pendingVaultLineCandidate = entry.source_table === "commission_pending_vault"
+    && entry.line_id !== null;
+  return destinationTableCandidate || v4ProjectionTableCandidate || pendingVaultLineCandidate;
 }
 
 function lineMatchesSource(
