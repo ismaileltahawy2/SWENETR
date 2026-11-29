@@ -6,17 +6,17 @@ CREATE TABLE IF NOT EXISTS commission_allocations (
   idempotency_key TEXT NOT NULL UNIQUE,
   currency TEXT NOT NULL,
   gross_minor INTEGER NOT NULL CHECK (gross_minor >= 0 AND gross_minor <= 9007199254740991),
-  commission_rate_numerator INTEGER NOT NULL DEFAULT 250 CHECK (commission_rate_numerator = 250),
+  commission_rate_numerator INTEGER NOT NULL DEFAULT 100 CHECK (commission_rate_numerator = 100),
   commission_rate_denominator INTEGER NOT NULL DEFAULT 10000 CHECK (commission_rate_denominator = 10000),
   commission_minor INTEGER NOT NULL CHECK (commission_minor >= 0),
   project_share_minor INTEGER NOT NULL CHECK (project_share_minor >= 0),
   vertical_referral_share_minor INTEGER NOT NULL CHECK (vertical_referral_share_minor >= 0),
   horizontal_referral_share_minor INTEGER NOT NULL CHECK (horizontal_referral_share_minor >= 0),
   merchant_association_share_minor INTEGER NOT NULL CHECK (merchant_association_share_minor >= 0),
-  policy_version TEXT NOT NULL CHECK (policy_version = 'commission-v2.5-fixed-50-20-20-10'),
+  policy_version TEXT NOT NULL CHECK (policy_version = 'commission-v1-fixed-50-20-20-10'),
   status TEXT NOT NULL DEFAULT 'reserved' CHECK (status = 'reserved'),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK (commission_minor = ((gross_minor * 250 + 5000) / 10000)),
+  CHECK (commission_minor = ((gross_minor * 100 + 5000) / 10000)),
   CHECK (project_share_minor + vertical_referral_share_minor
        + horizontal_referral_share_minor + merchant_association_share_minor = commission_minor)
 );
