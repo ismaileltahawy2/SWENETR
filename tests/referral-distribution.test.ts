@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   distributeReferralTreePool,
   distributeReferralTreePoolTahawy,
+  distributeTransactionReferralPool,
 } from "../src/lib/commerce/referral-distribution";
 
 test("vertical registration referrals use the approved root-to-leaf 1:2:4 weights", () => {
@@ -33,6 +34,11 @@ test("TAHAWY vertical referrals follow the same 1:2:4 weights and depth guard", 
 });
 
 test("horizontal transaction referrals remain equal-share and preserve minor-unit remainder", () => {
-  const result = distributeReferralTreePool(0, []);
-  expect(result).toEqual({ shares: [], undistributedMinor: 0 });
+  const result = distributeTransactionReferralPool(20, ["merchant-c", "merchant-a", "merchant-b"]);
+  expect(result.shares).toEqual([
+    { merchantId: "merchant-a", amountMinor: 6 },
+    { merchantId: "merchant-b", amountMinor: 6 },
+    { merchantId: "merchant-c", amountMinor: 6 },
+  ]);
+  expect(result.undistributedMinor).toBe(2);
 });
