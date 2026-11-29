@@ -22,7 +22,7 @@ test("order placement enforces request idempotency and safe monetary arithmetic"
 
 test("fulfillment reserves the fixed 2.5 percent commission only once", () => {
   expect(api).toContain("calculateCommissionAllocation(fulfillmentOrder.total_minor)");
-  expect(api).toContain("commission-v2.5-fixed-50-20-20-10");
+  expect(api).toContain("commission-v1-fixed-50-20-20-10");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("repeated: true as const");
 });
