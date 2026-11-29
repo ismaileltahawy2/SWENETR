@@ -43,6 +43,12 @@ jobs:
         run: bun run typecheck
       - name: Run complete automated test suite
         run: bun run test
+      - name: Run FNF package test suite
+        run: bun run --cwd packages/fnf test
+      - name: Run FNF React package test suite
+        run: bun run --cwd packages/fnf-react test
+      - name: Run Quanta package test suite
+        run: bun run --cwd packages/quanta test
       - name: Local D1 migration smoke test
         run: bun run test:d1:local
       - name: Interrupted D1 migration rollback rehearsal
