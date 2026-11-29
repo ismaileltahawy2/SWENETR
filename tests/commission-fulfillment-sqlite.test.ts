@@ -41,7 +41,7 @@ test("fulfilled order commits one immutable commission allocation and four reser
          commission_rate_denominator,commission_minor,project_share_minor,
          vertical_referral_share_minor,horizontal_referral_share_minor,
          merchant_association_share_minor,policy_version,status)
-        SELECT ?,?,?,?,?,250,10000,?,?,?,?,?,'commission-v2.5-fixed-50-20-20-10','reserved'
+        SELECT ?,?,?,?,?,100,10000,?,?,?,?,?,'commission-v1-fixed-50-20-20-10','reserved'
         WHERE changes()=1`).run(
           allocationId,"commission-order",idempotencyKey,"EGP",100000,
           plan.commissionMinor,plan.components.project,plan.components.verticalReferral,
@@ -70,18 +70,18 @@ test("fulfilled order commits one immutable commission allocation and four reser
       merchant_association_share_minor,policy_version,status
       FROM commission_allocations WHERE order_id='commission-order'`).get()).toEqual({
         gross_minor:100000,
-        commission_minor:2500,
-        project_share_minor:1250,
-        vertical_referral_share_minor:500,
-        horizontal_referral_share_minor:500,
-        merchant_association_share_minor:250,
-        policy_version:"commission-v2.5-fixed-50-20-20-10",
+        commission_minor:1000,
+        project_share_minor:500,
+        vertical_referral_share_minor:200,
+        horizontal_referral_share_minor:200,
+        merchant_association_share_minor:100,
+        policy_version:"commission-v1-fixed-50-20-20-10",
         status:"reserved",
       });
     expect(db.query(`SELECT component_key,amount_minor,status
       FROM commission_allocation_components ORDER BY component_key`).all()).toEqual([
-        {component_key:"horizontal_referral",amount_minor:500,status:"reserved"},
-        {component_key:"merchant_association",amount_minor:250,status:"reserved"},
+        {component_key:"horizontal_referral",amount_minor:200,status:"reserved"},
+        {component_key:"merchant_association",amount_minor:100,status:"reserved"},
         {component_key:"project",amount_minor:1250,status:"reserved"},
         {component_key:"vertical_referral",amount_minor:500,status:"reserved"},
       ]);
