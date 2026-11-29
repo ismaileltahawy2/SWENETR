@@ -290,7 +290,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
        commission_rate_denominator,commission_minor,project_share_minor,
        vertical_referral_share_minor,horizontal_referral_share_minor,
        merchant_association_share_minor,policy_version,status)
-      SELECT ?,?,?,?,?,250,10000,?,?,?,?,?,'commission-v2.5-fixed-50-20-20-10','reserved'
+      SELECT ?,?,?,?,?,100,10000,?,?,?,?,?,'commission-v1-fixed-50-20-20-10','reserved'
       WHERE changes()=1`).bind(
         allocationId,data.orderId,idempotencyKey,fulfillmentOrder.currency,fulfillmentOrder.total_minor,
         allocation.commissionMinor,allocation.components.project,allocation.components.verticalReferral,
