@@ -1,13 +1,19 @@
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
 
+const pathSeparator = String.fromCharCode(92)
+const QUANTA_ICONS_IMPORT = new RegExp(`^@higgsfield-ai${pathSeparator}/icons(${pathSeparator}/.*)?import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
+
+)
+
 const QUANTA_ICONS_SHIM = fileURLToPath(
   new URL('../../src/lib/quanta-icons.ts', import.meta.url),
 )
 
 export default defineConfig({
   resolve: {
-    alias: [{ find: /^@higgsfield-ai\\/icons(\\/.*)?$/, replacement: QUANTA_ICONS_SHIM }],
+    alias: [{ find: QUANTA_ICONS_IMPORT, replacement: QUANTA_ICONS_SHIM }],
   },
   test: {
     projects: [
