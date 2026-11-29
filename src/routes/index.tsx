@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
+import { fingerprintOrderPlacementRequest } from "@/lib/commerce/order-placement-idempotency";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
@@ -379,17 +380,52 @@ function HomePage() {
       quantity: Number(form.get("quantity") || 1),
       referralCode: String(form.get("referralCode") || ""),
     };
-    const fingerprint = JSON.stringify(requestData);
-    if (!orderRequestRef.current || orderRequestRef.current.fingerprint !== fingerprint) {
-      orderRequestRef.current = { fingerprint, idempotencyKey: crypto.randomUUID() };
-    }
-    const idempotencyKey = orderRequestRef.current.idempotencyKey;
     try {
+      const fingerprint = await fingerprintOrderPlacementRequest({
+        ...requestData,
+        referralCode: requestData.referralCode.trim() || null,
+      });
+      const storageKey = "swenetr:checkout-attempt";
+      let attempt = orderRequestRef.current;
+
+      // Recover a pending retry after a reload in the same browser tab. Only a
+      // one-way request fingerprint and random key are persisted, never PII.
+      if (!attempt) {
+        try {
+          const stored = window.sessionStorage.getItem(storageKey);
+          if (stored) {
+            const parsed = JSON.parse(stored) as { fingerprint?: unknown; idempotencyKey?: unknown };
+            if (typeof parsed.fingerprint === "string"
+              && typeof parsed.idempotencyKey === "string"
+              && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89abAB][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.idempotencyKey)) {
+              attempt = { fingerprint: parsed.fingerprint, idempotencyKey: parsed.idempotencyKey };
+            }
+          }
+        } catch {
+          // Storage may be blocked or contain malformed data; use a fresh key.
+        }
+      }
+
+      if (!attempt || attempt.fingerprint !== fingerprint) {
+        attempt = { fingerprint, idempotencyKey: crypto.randomUUID() };
+      }
+      orderRequestRef.current = attempt;
+      try {
+        window.sessionStorage.setItem(storageKey, JSON.stringify(attempt));
+      } catch {
+        // In-memory idempotency remains active when sessionStorage is unavailable.
+      }
+
       const result = await placeOrder({
-        data: { ...requestData, idempotencyKey },
+        data: { ...requestData, idempotencyKey: attempt.idempotencyKey },
       });
       if (result.ok) {
         orderRequestRef.current = null;
+        try {
+          window.sessionStorage.removeItem(storageKey);
+        } catch {
+          // Ignore unavailable browser storage after the order is committed.
+        }
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
         setSelectedProduct(null);
         await refreshProducts();
