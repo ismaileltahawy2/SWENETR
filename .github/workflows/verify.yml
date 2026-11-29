@@ -35,5 +35,11 @@ jobs:
         run: bun run typecheck
       - name: Run automated tests
         run: bun run test
+      - name: Run FNF package tests
+        run: bun run --cwd packages/fnf test
+      - name: Run FNF React package tests
+        run: bun run --cwd packages/fnf-react test
+      - name: Run Quanta package tests
+        run: bun run --cwd packages/quanta test
       - name: Build production bundle
         run: bun run build
