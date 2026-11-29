@@ -66,6 +66,8 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(orderApi).toContain("commissionLaunchEnabled ? REFERRAL_DISTRIBUTION_POLICY_V2 : REFERRAL_DISTRIBUTION_POLICY_V1");
   expect(fulfillmentApi).toContain("order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1");
   expect(fulfillmentApi).toContain("order.referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V1");
+  expect(fulfillmentApi).toContain("AND referral_tree_rule_version=? AND referral_distribution_policy_version=? AND commission_destination_policy_version IS NULL");
+  expect(fulfillmentApi).toContain("REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V1");
   expect(orderApi).toContain("سيظل محفوظًا، وبعد فتح البوابة سيُعاد تنشيطه");
   expect(orderApi).toContain("دون إنشاء طلب جديد أو حجز المخزون مرة أخرى.");
   expect(tahawyGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
