@@ -199,6 +199,30 @@ test("audit rejects a vertical mechanism paired with a horizontal subpath", () =
     .toContain("currency_minor:mechanism_subpath_or_disposition_mismatch:v4-cash-1");
 });
 
+test("held V4 lines cannot cross between vertical and horizontal destination accounts", () => {
+  const invalid = fixture();
+  invalid.currencyV4Lines = [{
+    ...invalid.currencyV4Lines[0],
+    disposition: "held",
+    disposition_reason: "evidence_unverified",
+    recipient_id: null,
+    subpath: null,
+    depth_from_root: null,
+  }];
+  invalid.currencyDestinationLines = [{
+    ...invalid.currencyDestinationLines[0],
+    destination: "horizontal_merchant",
+    disposition: "held",
+    reason: "evidence_unverified",
+    recipient_id: null,
+    depth_from_root: null,
+  }];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
+  expect(result.reasons).toContain("currency_minor:unprojected_source_lines");
+});
+
 test("audit enforces canonical depth and disposition-reason shapes", () => {
   const wrongDepth = fixture();
   wrongDepth.currencyV4Lines = [{ ...wrongDepth.currencyV4Lines[0], depth_from_root: null }];
