@@ -59,6 +59,8 @@ test("fulfilled order commits one immutable commission allocation and four reser
             SELECT 1 FROM commission_allocations WHERE id=? AND order_id=?
           )`).run(`component-${key}`,allocationId,key,amount,"EGP",allocationId,"commission-order");
       }
+      db.query(`INSERT INTO order_events (id,order_id,event_type,note)
+        VALUES ('commission-fulfilled-event','commission-order','fulfilled','Fulfillment completed')`).run();
     })();
 
     expect(db.query("SELECT status FROM orders WHERE id='commission-order'").get())
@@ -83,6 +85,23 @@ test("fulfilled order commits one immutable commission allocation and four reser
         {component_key:"project",amount_minor:1250,status:"reserved"},
         {component_key:"vertical_referral",amount_minor:500,status:"reserved"},
       ]);
+
+    expect(db.query("SELECT event_type FROM order_events WHERE id='commission-fulfilled-event'").get())
+      .toEqual({ event_type: "fulfilled" });
+
+    expect(() => db.query("UPDATE orders SET total_minor=1 WHERE id='commission-order'").run())
+      .toThrow(/financial snapshot is immutable/);
+    expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='commission-order'").run())
+      .toThrow(/status is immutable/);
+
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,currency,status)
+      VALUES ('commission-order-incomplete','commission-product','commission-merchant',
+        'Customer','01000000000','Test address',1,100000,100000,'EGP','fulfilled')`).run();
+    expect(() => db.query(`INSERT INTO order_events (id,order_id,event_type,note)
+      VALUES ('commission-incomplete-event','commission-order-incomplete','fulfilled','Missing allocation')`).run())
+      .toThrow(/requires four conserved commission components/);
 
     expect(() => db.query(`UPDATE commission_allocations SET commission_minor=1
       WHERE order_id='commission-order'`).run()).toThrow(/immutable/);
