@@ -52,8 +52,8 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       commission_payer_rule_version,commission_payer,commission_split_rule_version,
       commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
     ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,'accepted',1,
-      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,
-      'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000)`)
+      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,
+      'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988)`)
       .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer",
         "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000,
         reserveCurrency.currency_minor_unit_precision, reserveCurrency.currency_definition_version_id);
@@ -65,9 +65,9 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       commission_rate_basis_points,commission_payer_rule_version,commission_payer,
       commission_split_rule_version,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
-      'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-      'buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000)`)
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,'commission-policy-v5-ordinary-250bp-shared-payers',
+      'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
+      'shared','commission-split-v2-50-20-20-10',25,13,12,1013,988)`)
       .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer",
         "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
   } else {
