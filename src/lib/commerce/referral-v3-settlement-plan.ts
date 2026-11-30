@@ -316,21 +316,19 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   validateRecipients("vertical_customer", input.orderEvidence.verticalCustomer.state, input.orderEvidence.verticalCustomer.subjectId, input.orderEvidence.verticalCustomer.beneficiaryIds, input.verticalCustomerRecipients);
   const verticalLines: ReferralV3TahawyLine[] = vertical.heldTahawy > 0n
     ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: vertical.heldTahawy.toString(), depthFromRoot: null }]
-    : vertical.surplusTahawy > 0n
-      ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
-      : [
-          ...rewardLinesTahawy("vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, input.treeWeightingRuleVersion),
-          ...rewardLinesTahawy("vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, input.treeWeightingRuleVersion),
-          ...(vertical.surplusTahawy > 0n ? [{
-            mechanism: "vertical" as const,
-            subpath: null,
-            recipientId: null,
-            disposition: "budget_surplus" as const,
-            dispositionReason: "fractional_remainder" as const,
-            amountTahawy: vertical.surplusTahawy.toString(),
-            depthFromRoot: null,
-          }] : []),
-        ];
+    : [
+        ...rewardLinesTahawy("vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, input.treeWeightingRuleVersion),
+        ...rewardLinesTahawy("vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, input.treeWeightingRuleVersion),
+        ...(vertical.surplusTahawy > 0n ? [{
+          mechanism: "vertical" as const,
+          subpath: null,
+          recipientId: null,
+          disposition: "budget_surplus" as const,
+          dispositionReason: "fractional_remainder" as const,
+          amountTahawy: vertical.surplusTahawy.toString(),
+          depthFromRoot: null,
+        }] : []),
+      ];
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
   const horizontalLines: ReferralV3TahawyLine[] = pools.horizontalPoolTahawy === 0n ? [] : horizontalEvidence.state === "unverified"
