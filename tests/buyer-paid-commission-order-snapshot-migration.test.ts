@@ -96,7 +96,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   const currencyFields: string[] = [];
   const currencyValues: unknown[] = [];
   let currencyDefinition: { id: string; minor_unit_precision: number } | null = null;
-  if (!closedGate && orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
+  if (orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
     currencyDefinition = db.query(`
       SELECT d.id,d.minor_unit_precision
       FROM currency_definition_registry_current c
@@ -308,6 +308,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-corrupt'").run();
     insertCurrentCommissionAllocation(db, "buyer-fee-fulfillment-corrupt", "buyer-fee-fulfillment-corrupt-allocation");
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
+    db.query("DROP TRIGGER IF EXISTS trg_orders_activated_v5_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
       .toThrow(/fulfillment requires a complete immutable commission payer snapshot/);
@@ -363,6 +364,7 @@ test("database rejects a commission allocation when the order payer snapshot is 
     // Simulate a corrupted row below the application boundary. The allocation
     // trigger must still reject it even if the order immutability guard is bypassed.
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
+    db.query("DROP TRIGGER IF EXISTS trg_orders_activated_v5_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-allocation-tampered'").run();
     expect(() => insertCurrentCommissionAllocation(db, "buyer-fee-allocation-tampered", "buyer-fee-allocation-tampered-row"))
       .toThrow(/commission allocation must match the immutable commission payer snapshot/);
