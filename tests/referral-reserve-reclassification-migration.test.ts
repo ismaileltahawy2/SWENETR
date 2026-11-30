@@ -90,9 +90,10 @@ test("referral reserve reclassification migration installs conservation view and
     const heldInsertGuard = db.query(
       "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_commission_referral_held_component_insert_guard'",
     ).get() as { sql: string };
-    expect(heldInsertGuard.sql).toContain("SELECT SUM(rc.amount_minor)");
-    expect(heldInsertGuard.sql).toContain("rc.settlement_id=s.id");
-    expect(heldInsertGuard.sql).toContain("<= a.referral_tree_share_minor");
+    expect(heldInsertGuard.sql).toContain("NOT EXISTS (");
+    expect(heldInsertGuard.sql).toContain("FROM commission_reserve_reclassifications x");
+    expect(heldInsertGuard.sql).toContain("x.settlement_id=s.id AND x.component_key='referral_tree'");
+    expect(heldInsertGuard.sql).toContain("a.referral_tree_share_minor=NEW.amount_minor");
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
     expect(surplusSchema.sql).toContain("referral_minor_unit_remainder");
