@@ -182,7 +182,7 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
       allocationId: input.allocationId,
       orderId: input.orderId,
       merchantId: input.merchantId,
-      customerId: input.customerId,
+      customerId: input.customerId ?? "guest-order:" + input.orderId,
       snapshotSha256: input.referralV2Evidence.evidenceInsert.expected.snapshot_sha256,
     }));
   }
