@@ -3322,8 +3322,12 @@ test("migration 0245 preserves populated route notifications and their read stat
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
       .run("product-0245-receiver", "merchant-0245-receiver", "0245 Receiver", 1000, 5, "canonical-0245-product", "active");
     for (let index = 1; index <= 3; index += 1) {
+      const orderId = `order-0245-prior-sale-${index}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(`order-0245-prior-sale-${index}`, "product-0245-origin", "merchant-reserve-test", `Prior Buyer ${index}`, "0000000000", "Disposable prior sale", 1, 400, 400, "fulfilled", "canonical-0245-product");
+        .run(orderId, "product-0245-origin", "merchant-reserve-test", `Prior Buyer ${index}`, "0000000000", "Disposable prior sale", 1, 1000, 1000, "accepted", "canonical-0245-product");
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(`allocation-0245-prior-sale-${index}`, orderId, `commission:0245-prior-sale-${index}`, "EGP", 1000, 10, 5, 4, 1, "commission-split-v1-50-40-10");
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
     }
     db.query("INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("route-0245-populated", "product-0245-origin", "merchant-reserve-test", "product-0245-receiver", "merchant-0245-receiver", "canonical-0245-product", "2026", 3, 1, 0, 1, "route-key-0245-populated");
