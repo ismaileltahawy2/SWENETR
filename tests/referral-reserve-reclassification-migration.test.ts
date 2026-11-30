@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
-const heldComponentUpgradeMigration = readFileSync(new URL("../migrations/0300_referral_held_component_evidence_ledger.sql", import.meta.url), "utf8");
+const heldComponentUpgradeMigration = readFileSync(new URL("../migrations/0315_referral_held_component_settlement_scope_upgrade.sql", import.meta.url), "utf8");
 
 function createDatabase() {
   const db = new Database(":memory:");
