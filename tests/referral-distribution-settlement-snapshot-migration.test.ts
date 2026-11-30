@@ -13,13 +13,6 @@ function createDatabase() {
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
   seedApprovedEgpCurrencyFixture(db);
-  const currency = db.query(`
-    SELECT d.id,d.minor_unit_precision
-    FROM currency_definition_registry_current c
-    JOIN currency_definition_versions d ON d.id=c.definition_version_id
-    WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
-  `).get() as { id: string; minor_unit_precision: number } | null;
-  if (!currency) throw new Error("The settlement snapshot fixture requires an approved EGP currency definition.");
   return db;
 }
 
