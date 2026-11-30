@@ -7,10 +7,10 @@ const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", 
 
 test("new order placement enters the unified commission engine and does not call the legacy pricing helper", () => {
   expect(placement).toContain('from "../commerce/commission-engine"');
-  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).toContain("snapshotCommissionOrderPayers({");
   expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
-  expect(placement).toContain("const commissionSnapshotRequired = 1");
-  expect(placement).not.toContain("isCommissionLaunchEnabled");
+  expect(placement).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(placement).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
 });
 
 test("all commission fulfillment is routed through the canonical pending-vault path, never the legacy posting gate", () => {
