@@ -16,7 +16,6 @@ import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-e
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, reviseCommissionPayerTahawyOrderLine, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
@@ -32,7 +31,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, snapshotCommissionOrderPayers, snapshotCommissionPayerTahawyOrderLine, reviseCommissionPayerTahawyOrderLine, COMMISSION_PAYER_TAHAWY_RULE_VERSION, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -97,13 +96,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id || !order.merchant_id || !Number.isSafeInteger(order.total_minor) || order.total_minor <= 0) {
           return { ok: false as const, message: "تعذر إثبات لقطة السعر والعملة الأصلية؛ أوقفنا تنشيط الطلب للمراجعة." };
         }
-        let activatedPrice: ReturnType<typeof snapshotCommissionOrderLine>;
-        let activatedTahawy: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
+        let activatedPayers: ReturnType<typeof snapshotCommissionOrderPayers>;
         try {
-          activatedPrice = snapshotCommissionOrderLine({ lineId:order.idempotency_key,merchantId:order.merchant_id,listedUnitMinor:order.unit_price_minor,merchantDiscountUnitMinor:0,quantity:order.quantity,currency:{currency:order.currency,minorUnitPrecision:order.currency_minor_unit_precision,definitionVersionId:order.currency_definition_version_id} });
-          activatedTahawy = snapshotCommissionPayerTahawyOrderLine({ lineId:order.idempotency_key,merchantId:order.merchant_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id });
-        } catch { return { ok:false as const,message:"تعذر إنشاء لقطة العمولة من بيانات الطلب الأصلية؛ لم يتغير الطلب." }; }
-        if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
+          activatedPayers = snapshotCommissionOrderPayers({
+            lineId:order.idempotency_key,
+            merchantId:order.merchant_id,
+            listedUnitMinor:order.unit_price_minor,
+            merchantDiscountUnitMinor:0,
+            quantity:order.quantity,
+            currency:{currency:order.currency,minorUnitPrecision:order.currency_minor_unit_precision,definitionVersionId:order.currency_definition_version_id},
+          });
+        } catch { return { ok:false as const,message:"تعذر إنشاء لقطة العمولة الموحدة من بيانات الطلب الأصلية؛ لم يتغير الطلب." }; }
+        const activatedPrice = activatedPayers.orderLine;
+        const activatedTahawy = activatedPayers.tahawyPayer;
+        if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة الموحدة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
         const tahawyJson=JSON.stringify(activatedTahawy);
         const tahawySha=await digestHex(tahawyJson);
         const eventId=uuid();
