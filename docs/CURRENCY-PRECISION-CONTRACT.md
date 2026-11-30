@@ -1,3 +1,5 @@
+> **ACTIVE PRECISION CONTRACT — POLICY AUTHORITY DELEGATED (2026-11-27).** This document governs currency precision provenance and immutable snapshots. Commission, payer, FX scope and TAHAWY business policy are consolidated in [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Older reporting/comparison FX notes remain historical only.
+
 # SWENETR Currency Precision Contract — P0-A2 Design
 
 **Status:** Design contract; not an activation authorization.  

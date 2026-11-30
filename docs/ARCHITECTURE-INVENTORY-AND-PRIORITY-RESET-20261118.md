@@ -1,3 +1,5 @@
+> **HISTORICAL ARCHITECTURE INVENTORY — CURRENT POLICY RECONCILIATION (2026-11-27).** This dated inventory already carries its own historical checkpoint notice. Its old 20%-total-referral, 4:2:1 and unresolved cross-transfer gates are superseded by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not use the old open-gate statements to direct new architecture.
+
 > **Historical architecture checkpoint — 2026-11-24:** This 2026-11-18 inventory is preserved as dated analysis, not a current task queue or current branch snapshot. Current priority order is controlled only by ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md; current repository counts and PR graph are in REPOSITORY-INVENTORY-AND-RECONCILIATION.md; current defects are in ERROR-TRIAGE.md. Do not restart completed audits or reuse its old branch/head/counts without revalidation.
 
 ---
