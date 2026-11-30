@@ -20,7 +20,7 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  const files = readdirSync(migrationDir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort();
+  const files = readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort();
   try {
     for (const file of files) {
       if (file === "0157_new_allocations_require_current_referral_channel_rule.sql") break;
