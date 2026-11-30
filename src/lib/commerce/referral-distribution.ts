@@ -50,7 +50,7 @@ export function distributeReferralTreePool(
   }
 
   const count = rootToLeafUserIds.length;
-  const weights = rootToLeafUserIds.map((_, index) => 1n << BigInt(index));
+  const weights = rootToLeafUserIds.map((_, index) => 1n << BigInt(count - index - 1));
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0n);
   const pool = BigInt(amountMinor);
   const allocations = weights.map((weight, index) => {
