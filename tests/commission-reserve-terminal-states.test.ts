@@ -1262,7 +1262,7 @@ test("commission and Association ledger rows cannot become payable or paid witho
       .run("order-direct-payout-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     expect(() => db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
-    ).run("allocation-direct-payable", "order-direct-payout-allocation", "commission:direct-payable", "EGP", 1000, 25, 13, 10, 2, "payable"))
+    ).run("allocation-direct-payable", "order-direct-payout-allocation", "commission:direct-payable", "EGP", 400, 10, 5, 4, 1, 2, 2, "payable"))
       .toThrow(/must be created pending and paid only through reviewed payout controls/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-direct-payable'",
@@ -1997,7 +1997,10 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
-
+    const payerGuard = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_buyer_paid_order_snapshot'").get() as { sql: string } | null;
+    if (!payerGuard?.sql) throw new Error("Missing payer snapshot guard");
+    db.exec("DROP TRIGGER trg_commission_allocation_matches_buyer_paid_order_snapshot");
+    try {
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
       400, 10.5, 5, 4, 1,
@@ -2008,8 +2011,11 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
       400, Number.MAX_SAFE_INTEGER + 1, 5, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
-      .toEqual({ count: 0 });
+          expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
+        .toEqual({ count: 0 });
+    } finally {
+      db.exec(payerGuard.sql);
+    }
 
     insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')").run(
