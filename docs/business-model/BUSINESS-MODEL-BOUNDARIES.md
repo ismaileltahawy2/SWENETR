@@ -50,7 +50,7 @@ These figures are approved policy architecture. They are not evidence of live co
 
 ### Vertical registration referral
 
-A registration tree is separate from a transaction route. It can include customer and merchant registration paths under the approved side-by-side split. Both verified paths receive 10% each of total commission; a sole verified-present side receives the full 20% only when the other side is authoritatively absent; both absent route to vertical Budget Surplus; unverified evidence is held. Eligible beneficiaries are actual ancestors on the exact registration chain and use the approved root-heavy normalized weighting only after its versioned source implementation is accepted.
+A registration tree is separate from a transaction route. It can include customer and merchant registration paths under the approved side-by-side split. Both verified paths receive 10% each of total commission; a sole verified-present side receives the full 20% only when the other side is authoritatively absent; both absent route to vertical Budget Surplus; unverified evidence is held. Eligible beneficiaries are actual ancestors on the exact registration chain and use the active child-double-parent weighting: root-to-leaf 1:2:4 (1:2:4:8 for four levels). Each child receives twice its parent. Historical V2 root-heavy snapshots remain versioned and are never reinterpreted as the active rule.
 
 ### Horizontal merchant transaction referral
 
