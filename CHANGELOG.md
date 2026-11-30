@@ -25,3 +25,9 @@ All notable architecture, policy and implementation changes are recorded here. E
 - Preserved the official project origin as 2026-10-01 — ولادة الفكرة واختيار الاسم.
 - Documentation only. No application source, tests, migrations, financial runtime, UI implementation, deployment or public release changed.
 - Automated propagation, source migration completeness and runtime readiness are not claimed.
+
+## 2026-11-30 — Registration-referral weighting policy correction
+
+- Supersedes the 2026-11-07 root-heavy interpretation: the owner's explicit 2026-11-05 correction is child-double-parent, root-to-leaf 1:2:4 (and 1:2:4:8 for four levels). Each child receives twice its parent.
+- Keep `registration-tree-v1-child-double-parent` as the active rule. Preserve `registration-tree-v2-parent-double-child` only for historical snapshots; do not reinterpret or recalculate prior entitlements.
+- This correction does not alter the independent 20% vertical and 20% horizontal pools or the 50/10/20/20 commission component split.
