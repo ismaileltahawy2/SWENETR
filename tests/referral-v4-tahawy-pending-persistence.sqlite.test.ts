@@ -89,8 +89,8 @@ function seed(db:Database,suffix:string,verticalAmount="100",includeCurrencyPlan
   if(includeCurrencyPlan){
     db.query("INSERT INTO commission_pending_referral_v4_plans(id,vault_id,order_id,evidence_json,evidence_sha256) VALUES (?,?,?,?,?)")
       .run(currencyPlanId,vaultId,orderId,evidenceJson,evidenceSha);
-    db.query("INSERT INTO commission_pending_referral_v4_plan_commits(plan_id,vault_id,order_id,evidence_sha256) VALUES (?,?,?,?)")
-      .run(currencyPlanId,vaultId,orderId,evidenceSha);
+    db.query("INSERT INTO commission_pending_referral_v4_plan_commits(plan_id,vault_id,order_id,evidence_sha256,idempotency_key) VALUES (?,?,?,?,?)")
+      .run(currencyPlanId,vaultId,orderId,evidenceSha,currencyPlanId+":commit");
   }
   db.query(`INSERT INTO commission_pending_tahawy_lines(
     id,vault_id,order_id,component,destination,recipient_id,disposition,reason,amount_tahawy,depth_from_root
