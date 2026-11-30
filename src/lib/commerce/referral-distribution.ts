@@ -30,8 +30,8 @@ function assertParticipantIds(ids: readonly string[]): void {
 
 /**
  * Distributes the vertical referral pool along a verified root-to-leaf chain.
- * The root receives the greatest weight; each subsequent ancestor receives
- * half the preceding ancestor's weight (8:4:2:1 for four ancestors).
+ * The nearest ancestor receives the greatest weight; each step from root
+ * toward the referred account doubles the preceding weight (1:2:4:8 for four ancestors).
  * Integer remainders are assigned by largest fractional remainder, with
  * root-to-leaf order as the deterministic tie-breaker.
  */
