@@ -114,7 +114,7 @@ test("does not fabricate or exclude a guest buyer when evaluating Association me
   );
   expect(rewardStatements).toHaveLength(4);
   for (const statement of rewardStatements) {
-    expect((statement.sql.match(/\\?/g) ?? []).length).toBe(statement.values.length);
+    expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
     expect(statement.sql).not.toContain("guest-order:");
     expect(statement.values).not.toContain("guest-order:guest-association-order");
   }
