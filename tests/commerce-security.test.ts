@@ -424,9 +424,9 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   const handler = api.slice(start, end);
   const fulfilledBranch = handler.slice(handler.indexOf('if (order.status === "fulfilled")'), handler.indexOf('if (order.status !== "accepted")'));
 
-  expect(fulfilledBranch).toContain("calculateCommissionMinor(order.commission_basis_minor)");
+  expect(fulfilledBranch).toContain("calculateCommissionMinor(order.commission_basis_minor!)");
   expect(fulfilledBranch).toContain("calculateFixedCommissionComponents(expectedCommissionMinor)");
-  expect(fulfilledBranch).toContain("splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)))");
+  expect(fulfilledBranch).toContain("splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor!)))");
   expect(fulfillmentSupport).toContain("COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1");
   expect(fulfillmentSupport).toContain("event_type='commission_allocated'");
   expect(fulfillmentSupport).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
@@ -629,7 +629,7 @@ test("order placement persists the shared commission snapshot independently of t
   const end = api.indexOf("export const updateOrderStatus", start + 1);
   const handler = api.slice(start, end);
   const merchantPriceCalculation = handler.indexOf("calculateMerchantListedOrderPrice(");
-  const buyerCommissionCalculation = handler.indexOf("snapshotCommissionOrderLine(");
+  const buyerCommissionCalculation = handler.indexOf("snapshotCommissionOrderPayers(");
   const stockClaim = handler.indexOf("UPDATE products SET stock=stock-?");
   const orderBatch = handler.indexOf("await db.batch(statements)");
 
