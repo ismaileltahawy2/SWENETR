@@ -11,8 +11,8 @@ test("settlement plan conserves tree and transaction pools and books equal-share
   });
 
   expect(plan.treeRewards.map((share) => [share.userId, share.amountMinor])).toEqual([
-    ["root-user", 7],
-    ["leaf-user", 13],
+    ["root-user", 13],
+    ["leaf-user", 7],
   ]);
   expect(plan.transactionRewards.map((share) => [share.merchantId, share.amountMinor])).toEqual([
     ["merchant-a", 6],
@@ -28,6 +28,22 @@ test("settlement plan conserves tree and transaction pools and books equal-share
     { componentKey: "transaction_referral", reason: "referral_minor_unit_remainder", amountMinor: 2 },
   ]);
   expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
+test("vertical referral weights prioritize the root and remain deterministic for three and four ancestors", async () => {
+  const { distributeReferralTreePool } = await import("../src/lib/commerce/referral-distribution");
+
+  expect(distributeReferralTreePool(70, ["root", "middle", "leaf"]).shares).toEqual([
+    { userId: "root", amountMinor: 40 },
+    { userId: "middle", amountMinor: 20 },
+    { userId: "leaf", amountMinor: 10 },
+  ]);
+  expect(distributeReferralTreePool(150, ["root", "second", "third", "leaf"]).shares).toEqual([
+    { userId: "root", amountMinor: 80 },
+    { userId: "second", amountMinor: 40 },
+    { userId: "third", amountMinor: 20 },
+    { userId: "leaf", amountMinor: 10 },
+  ]);
 });
 
 test("missing verified beneficiaries send each component to the same truthful surplus reason", () => {
