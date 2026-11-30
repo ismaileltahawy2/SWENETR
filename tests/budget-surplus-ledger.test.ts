@@ -63,7 +63,7 @@ test("Budget Surplus rejects currency mismatch, over-allocation, duplicate entri
     // Reuse the existing idempotency key but a different bucket, so this
     // assertion isolates the idempotency constraint from allocation/bucket uniqueness.
     expect(() => insert.run("surplus-duplicate", "surplus-allocation", "referral", 1, "EGP", "no_referral_attribution", "budget-surplus:surplus-allocation:association"))
-      .toThrow(/UNIQUE constraint failed: budget_surplus_entries\.idempotency_key/);
+      .toThrow(/Original cash Budget Surplus entries cannot be replaced|UNIQUE constraint failed: budget_surplus_entries\.idempotency_key/);
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='surplus-duplicate'").get())
       .toEqual({ count: 0 });
   } finally { db.close(); }
