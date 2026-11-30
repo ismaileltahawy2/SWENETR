@@ -187,6 +187,7 @@ const pendingDestinationLedgerMigration = read("migrations/0281_pending_destinat
 const pendingDestinationLedgerWriter = read("src/lib/commerce/commission-pending-destination-ledger-writer.ts");
 const destinationPlanner = read("src/lib/commerce/commission-destination-allocation-v2.ts");
 const orderFulfillmentApi = read("src/lib/api/order-fulfillment.functions.ts");
+const fulfillmentHandler = orderFulfillmentApi;
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const orderVaultTransition = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
