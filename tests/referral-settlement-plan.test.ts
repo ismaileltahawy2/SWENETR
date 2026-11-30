@@ -46,6 +46,21 @@ test("vertical referral weights prioritize the root and remain deterministic for
   ]);
 });
 
+test("referral distribution rejects unsafe amounts and duplicate beneficiaries", async () => {
+  const {
+    distributeReferralTreePool,
+    distributeTransactionReferralPool,
+  } = await import("../src/lib/commerce/referral-distribution");
+
+  expect(() => distributeReferralTreePool(-1, ["root"])).toThrow(/non-negative safe integer/);
+  expect(() => distributeReferralTreePool(Number.MAX_SAFE_INTEGER + 1, ["root"])).toThrow(/non-negative safe integer/);
+  expect(() => distributeReferralTreePool(10, ["same-user", "same-user"])).toThrow(/distinct/);
+  expect(() => distributeTransactionReferralPool(10, ["merchant-a", "merchant-a"])).toThrow(/distinct/);
+
+  expect(distributeReferralTreePool(37, []).undistributedMinor).toBe(37);
+  expect(distributeTransactionReferralPool(37, []).undistributedMinor).toBe(37);
+});
+
 test("missing verified beneficiaries send each component to the same truthful surplus reason", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 40,
