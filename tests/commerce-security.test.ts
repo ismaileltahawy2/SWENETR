@@ -86,13 +86,13 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   const handler = api.slice(start, end);
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
-  expect(handler).toContain("const commissionSnapshotRequired = 1");
-  expect(handler).not.toContain("isCommissionLaunchEnabled");
+  expect(handler).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(handler).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
   expect(handler).toContain("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;");
   expect(handler).toContain("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;");
-  expect(handler).toContain("const commissionBasis = merchantGrossTotalMinor;");
-  expect(handler).toContain("snapshotCommissionOrderLine({");
+  expect(handler).toContain("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;");
+  expect(handler).toContain("snapshotCommissionOrderPayers({");
   expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== commissionBasis");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
   expect(handler).toContain("payerTahawyOrderSnapshot.buyerCommissionTahawy");
@@ -651,10 +651,10 @@ test("order placement persists the shared commission snapshot independently of t
   const stockClaim = handler.indexOf("UPDATE products SET stock=stock-?");
   const orderBatch = handler.indexOf("await db.batch(statements)");
 
-  expect(handler).toContain("const commissionSnapshotRequired = 1");
-  expect(handler).not.toContain("isCommissionLaunchEnabled");
+  expect(handler).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(handler).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(handler).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
   expect(handler).not.toContain('if (product.currency !== "EGP")');
-  expect(handler).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
   expect(merchantPriceCalculation).toBeGreaterThanOrEqual(0);
   expect(buyerCommissionCalculation).toBeGreaterThan(merchantPriceCalculation);
   expect(stockClaim).toBeGreaterThan(buyerCommissionCalculation);
@@ -672,9 +672,10 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("UPDATE products SET stock=stock-?");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key");
-  expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
-  expect(handler).toContain("let created: { id: string; buyer_commission_minor: number | null; seller_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null; idempotency_key:string;");
+  expect(handler).toContain("FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created'");
+  expect(handler).toContain("o.commission_destination_policy_version");
+  expect(handler).toContain("let created: { id: string; total_minor:number; commission_snapshot_required:number;");
+  expect(handler).toContain("snapshotCommissionOrderPayers");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
