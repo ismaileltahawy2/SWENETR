@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
+const heldComponentUpgradeMigration = readFileSync(new URL("../migrations/0300_referral_held_component_evidence_ledger.sql", import.meta.url), "utf8");
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -87,6 +88,23 @@ test("referral reserve reclassification migration installs conservation view and
     expect(objects.some((object) => object.name === "commission_referral_held_components" && object.type === "table")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_held_component_balances" && object.type === "view")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
+
+    const heldTable = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_held_components'",
+    ).get() as { sql: string };
+    expect(heldTable.sql).toContain("UNIQUE(settlement_id,component_key)");
+    const heldUniqueIndexes = db.query("PRAGMA index_list('commission_referral_held_components')").all()
+      as Array<{ name: string; unique: number }>;
+    const heldUniqueColumnSets = heldUniqueIndexes.filter(index => index.unique === 1).map(index => {
+      const escaped = index.name.replaceAll('"', '""');
+      return (db.query("PRAGMA index_info(\"" + escaped + "\")").all() as Array<{ name: string }>)
+        .map(column => column.name);
+    });
+    expect(heldUniqueColumnSets).toContainEqual(["settlement_id", "component_key"]);
+    expect(heldUniqueColumnSets).not.toContainEqual(["allocation_id", "component_key"]);
+    expect(heldComponentUpgradeMigration).toContain("RENAME TO commission_referral_held_components_v0252");
+    expect(heldComponentUpgradeMigration).toContain("FROM commission_referral_held_components_v0252");
+    expect(heldComponentUpgradeMigration).toContain("WHERE h.settlement_id=NEW.id");
     const heldInsertGuard = db.query(
       "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_commission_referral_held_component_insert_guard'",
     ).get() as { sql: string };
