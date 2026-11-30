@@ -121,6 +121,28 @@ test("V3 TAHAWY settlement uses exact versioned weights and leaves horizontal sh
   expect(plan.totalAccountedTahawy).toBe("790");
 });
 
+test("V3 TAHAWY keeps both vertical rewards when an odd pool leaves a fractional remainder", () => {
+  const plan = buildReferralV3SettlementPlanTahawy({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolTahawy: 701n,
+    horizontalPoolTahawy: 90n,
+  });
+
+  expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").map((line) => line.amountTahawy))
+    .toEqual(["200", "100", "50"]);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountTahawy))
+    .toEqual(["200", "100", "50"]);
+  expect(plan.lines).toContainEqual({
+    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
+    dispositionReason: "fractional_remainder", amountTahawy: "1", depthFromRoot: null,
+  });
+  expect(plan.totalAccountedTahawy).toBe("791");
+});
+
 test("V3 rejects missing or unknown tree weighting versions before planning", () => {
   expect(() => buildReferralV3SettlementPlan({
     orderEvidence: evidence(),
