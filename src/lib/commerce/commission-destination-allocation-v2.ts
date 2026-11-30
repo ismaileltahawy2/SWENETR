@@ -165,8 +165,10 @@ export function buildCommissionDestinationPlanV2(input: {
     throw new TypeError("Association beneficiaries must be non-empty trimmed merchant identities");
   }
   const associationCandidateIds = [...new Set(input.associationMerchantIds)].sort();
+  // Association eligibility excludes the selling merchant only. A buyer who
+  // independently qualifies as a merchant remains eligible for this separate scheme.
   const associationIds = associationCandidateIds
-    .filter((id) => id !== input.sellerMerchantId && id !== input.customerId);
+    .filter((id) => id !== input.sellerMerchantId);
   if (components.association === 0) {
     // No line is needed for a zero minor-unit component.
   } else if (input.associationState === "unverified") {
