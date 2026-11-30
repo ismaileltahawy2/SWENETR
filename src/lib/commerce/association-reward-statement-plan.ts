@@ -19,8 +19,8 @@ export type AssociationRewardStatementPlan = {
   expectedRewardCount: number;
 };
 
-const INSERT_ASSOCIATION_MINOR_REWARD_SQL = "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'stockAtEligibility',p.stock,'priorFulfilledSales',(SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id),'ruleVersion','association-v1','sellerExcluded',json('true'),'buyerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND c.verified_at IS NOT NULL AND length(trim(c.verified_at))>0 AND m.merchant_id<>? AND (? IS NULL OR m.merchant_id<>?) AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND c.verified_at IS NOT NULL AND length(trim(c.verified_at))>0 AND m.merchant_id<>? AND (? IS NULL OR m.merchant_id<>?) AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)";
-const INSERT_ASSOCIATION_TAHAWY_REWARD_SQL = "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'stockAtEligibility',p.stock,'priorFulfilledSales',(SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id),'ruleVersion','association-tahawy-v2-floor-remainder','sellerExcluded',json('true'),'buyerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND c.verified_at IS NOT NULL AND length(trim(c.verified_at))>0 AND m.merchant_id<>? AND m.merchant_id<>? AND EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3";
+const INSERT_ASSOCIATION_MINOR_REWARD_SQL = "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'stockAtEligibility',p.stock,'priorFulfilledSales',(SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id),'ruleVersion','association-v1','sellerExcluded',json('true'),'buyerExcluded',json('false'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND c.verified_at IS NOT NULL AND length(trim(c.verified_at))>0 AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND c.verified_at IS NOT NULL AND length(trim(c.verified_at))>0 AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)";
+const INSERT_ASSOCIATION_TAHAWY_REWARD_SQL = "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'stockAtEligibility',p.stock,'priorFulfilledSales',(SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id),'ruleVersion','association-tahawy-v2-floor-remainder','sellerExcluded',json('true'),'buyerExcluded',json('false'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND c.verified_at IS NOT NULL AND length(trim(c.verified_at))>0 AND m.merchant_id<>? AND m.merchant_id<>? AND EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3";
 
 /**
  * Build Association reward, remainder, reserve, and surplus statements.
@@ -32,7 +32,6 @@ export function buildAssociationRewardStatementPlan(input: {
   allocationId: string;
   orderId: string;
   sellerMerchantId: string;
-  customerId: string | null;
   canonicalProductId: string | null;
   currency: string;
   ruleVersion: string;
@@ -46,10 +45,12 @@ export function buildAssociationRewardStatementPlan(input: {
   identityVerifiedAt?: string | null;
   createId: () => string;
 }): AssociationRewardStatementPlan {
-  if (!input.sellerMerchantId.trim() || (input.customerId !== null && (!input.customerId.trim() || input.sellerMerchantId === input.customerId))) {
-    throw new TypeError("Association reward order principals must be distinct valid identities");
+  if (!input.sellerMerchantId.trim()) {
+    throw new TypeError("Association reward seller identity must be valid");
   }
-  const principals = new Set([input.sellerMerchantId, ...(input.customerId === null ? [] : [input.customerId])]);
+  // Association eligibility excludes only the selling merchant. A buyer who
+  // independently qualifies as a merchant is not silently disqualified.
+  const principals = new Set([input.sellerMerchantId]);
   const eligibleMerchantIds = [...new Set(input.eligibleMerchantIds)].filter((id) => !principals.has(id));
   const statements: unknown[] = [];
   for (const reward of input.rewards) {
@@ -59,9 +60,9 @@ export function buildAssociationRewardStatementPlan(input: {
     statements.push(input.db.prepare(INSERT_ASSOCIATION_MINOR_REWARD_SQL).bind(
       input.createId(), input.allocationId, input.orderId, reward.merchantId,
       matchedProductId, reward.amountMinor, input.currency, reward.merchantId,
-      matchedProductId, input.canonicalProductId, input.sellerMerchantId, input.customerId,
-      input.customerId, input.allocationId, reward.merchantId, matchedProductId,
-      input.canonicalProductId, input.sellerMerchantId, input.customerId, input.customerId,
+      matchedProductId, input.canonicalProductId, input.sellerMerchantId,
+      input.allocationId, reward.merchantId, matchedProductId,
+      input.canonicalProductId, input.sellerMerchantId,
     ));
   }
 
@@ -83,8 +84,8 @@ export function buildAssociationRewardStatementPlan(input: {
     statements.push(input.db.prepare(INSERT_ASSOCIATION_TAHAWY_REWARD_SQL).bind(
       input.createId(), input.allocationId, input.orderId, merchantId,
       matchedProductId, amountTahawy.toString(), input.currency, input.ruleVersion,
-      merchantId, matchedProductId, input.canonicalProductId, input.sellerMerchantId, input.customerId,
-      input.customerId, input.allocationId,
+      merchantId, matchedProductId, input.canonicalProductId, input.sellerMerchantId,
+      input.allocationId,
     ));
   }
 
