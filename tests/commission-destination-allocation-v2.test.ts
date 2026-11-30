@@ -142,12 +142,12 @@ test("new destination policy rejects the historical reverse 4:2:1 weighting rule
     .toThrow("new destination policy requires the approved root-to-leaf 1:2:4 weighting version");
 });
 
-test("excludes both transaction principals from Association rewards while preserving other eligible merchants", () => {
+test("excludes only the selling merchant while a qualifying buyer merchant remains Association-eligible", () => {
   const input = base();
   input.associationMerchantIds = ["merchant-executor", "customer-executor", "association-eligible"];
   const plan = buildCommissionDestinationPlanV2(input);
   expect(plan.lines.filter(line => line.destination === "association" && line.disposition === "reward")
-    .map(line => line.recipientId)).toEqual(["association-eligible"]);
+    .map(line => line.recipientId)).toEqual(["association-eligible", "customer-executor"]);
 });
 
 test("rejects verified-present Association evidence with no source candidates", () => {
@@ -158,16 +158,17 @@ test("rejects verified-present Association evidence with no source candidates", 
     .toThrow("verified-present Association evidence requires candidates");
 });
 
-test("routes Association pool to Budget Surplus when verified candidates are only transaction principals", () => {
+test("routes the Association pool to a qualifying buyer merchant when the seller is the only excluded principal", () => {
   const input = base();
   input.associationMerchantIds = ["merchant-executor", "customer-executor"];
   const plan = buildCommissionDestinationPlanV2(input);
   expect(plan.lines.filter(line => line.destination === "association" && line.disposition === "reward"))
+    .toEqual([expect.objectContaining({
+      sourceComponent: "association", destination: "association", disposition: "reward",
+      recipientId: "customer-executor", reason: "eligible_beneficiary", amountMinor: 100,
+    })]);
+  expect(plan.lines.filter(line => line.sourceComponent === "association" && line.destination === "budget_surplus"))
     .toEqual([]);
-  expect(plan.lines).toContainEqual(expect.objectContaining({
-    sourceComponent: "association", destination: "budget_surplus", disposition: "budget_surplus",
-    reason: "verified_absent", amountMinor: 100,
-  }));
   expect(plan.totalAccountedMinor).toBe(input.commissionMinor);
 });
 
