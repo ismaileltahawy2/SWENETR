@@ -14,9 +14,9 @@ function fulfilledReplayBranch() {
 
 test("V3 enrollment cannot be replayed under a non-dual-vertical order policy", () => {
   const replay = fulfilledReplayBranch();
-  const enrollmentCardinality = replay.indexOf("replayV3EnrollmentIds.length > 1");
+  const enrollmentCardinality = replay.indexOf("replayV3Enrollment.results.length > 1");
   const compatibilityGuard = replay.indexOf(
-    "replayV3EnrollmentIds.length === 1",
+    "replayV3Enrollment.results.length === 1",
     enrollmentCardinality,
   );
   const v2SnapshotRead = replay.indexOf("loadReferralV2VerticalEvidenceSnapshot");
