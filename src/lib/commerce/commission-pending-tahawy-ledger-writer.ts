@@ -1,4 +1,5 @@
 import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
+import { calculateCommissionTahawy, splitCommissionTahawy } from "./commission-tahawy";
 import type { TahawyCommissionPlan, TahawyCommissionLine } from "./commission-tahawy-allocation";
 
 export type PendingTahawyLedgerDb = {
@@ -65,12 +66,14 @@ export function buildPendingTahawyLedgerStatements(input: {
   orderId: string;
   sellerMerchantId: string;
   customerId: string;
+  grossMinor: number;
   plan: TahawyCommissionPlan;
   planSha256: string;
   evidenceSha256: string;
 }): unknown[] {
   if (!clean(input.vaultId) || !clean(input.orderId)
     || !clean(input.sellerMerchantId) || !clean(input.customerId)
+    || !Number.isSafeInteger(input.grossMinor) || input.grossMinor <= 0
     || input.sellerMerchantId === input.customerId
     || !/^[0-9a-f]{64}$/.test(input.planSha256)
     || !/^[0-9a-f]{64}$/.test(input.evidenceSha256)
@@ -81,11 +84,18 @@ export function buildPendingTahawyLedgerStatements(input: {
     || !canonicalTahawy(input.plan.projectTahawy)
     || !canonicalTahawy(input.plan.referralTreeTahawy)
     || !canonicalTahawy(input.plan.transactionReferralTahawy)
-    || !canonicalTahawy(input.plan.associationTahawy)
+    || input.plan.associationTahawy !== "0"
     || input.plan.lines.length === 0) {
     throw new TypeError("pending TAHAWY commission envelope is malformed");
   }
-  const componentTotals = {project:0n,association:0n,vertical:0n,horizontal:0n};
+  const expected = splitCommissionTahawy(calculateCommissionTahawy(BigInt(input.grossMinor)));
+  if (input.plan.commissionTahawy !== expected.commissionTahawy.toString()
+    || input.plan.projectTahawy !== expected.projectTahawy.toString()
+    || input.plan.referralTreeTahawy !== expected.referralTreeTahawy.toString()
+    || input.plan.transactionReferralTahawy !== expected.transactionReferralTahawy.toString()) {
+    throw new TypeError("TAHAWY projections do not match the exact gross-sale policy pools");
+  }
+  const componentTotals = {project:0n,vertical:0n,horizontal:0n};
   let total = 0n;
   const unique = new Set<string>();
   const statements: unknown[] = [];
@@ -114,18 +124,16 @@ export function buildPendingTahawyLedgerStatements(input: {
   }
   const expectedComponents = {
     project:BigInt(input.plan.projectTahawy),
-    association:BigInt(input.plan.associationTahawy),
     vertical:BigInt(input.plan.referralTreeTahawy),
     horizontal:BigInt(input.plan.transactionReferralTahawy),
   };
-  if (total !== BigInt(input.plan.commissionTahawy)
+  const expectedNonAssociationTotal = expectedComponents.project + expectedComponents.vertical + expectedComponents.horizontal;
+  if (total !== expectedNonAssociationTotal
     || total !== BigInt(input.plan.totalAccountedTahawy)
     || componentTotals.project !== expectedComponents.project
-    || componentTotals.association !== expectedComponents.association
     || componentTotals.vertical !== expectedComponents.vertical
     || componentTotals.horizontal !== expectedComponents.horizontal
-    || expectedComponents.project + expectedComponents.association
-      + expectedComponents.vertical + expectedComponents.horizontal !== total) {
+    || total + expected.associationTahawy !== expected.commissionTahawy) {
     throw new TypeError("pending TAHAWY lines do not conserve the immutable commission component pools");
   }
   statements.push(input.db.prepare(`INSERT INTO commission_pending_tahawy_plan_commits(
@@ -136,7 +144,7 @@ export function buildPendingTahawyLedgerStatements(input: {
     input.vaultId + ":tahawy-plan-commit",input.vaultId,input.orderId,
     input.plan.rateRuleVersion,input.plan.splitRuleVersion,input.plan.treeWeightingRuleVersion,
     input.planSha256,input.evidenceSha256,input.plan.lines.length,total.toString(),total.toString(),
-    componentTotals.project.toString(),componentTotals.association.toString(),
+    componentTotals.project.toString(),"0",
     componentTotals.vertical.toString(),componentTotals.horizontal.toString(),
     "commission-pending-tahawy-commit:" + input.vaultId,
   ));
