@@ -5,9 +5,7 @@ import {
   TAHAWY_COMMISSION_RATE_RULE_VERSION,
   type TahawyCommissionComponents,
 } from "./commission-tahawy";
-import {
-  resolveReferralSubpathTahawyShares,
-} from "./referral-channel-allocation";
+import { resolveReferralSubpathTahawyShares } from "./referral-channel-allocation";
 import {
   distributeRegistrationReferralTahawy,
   REGISTRATION_TREE_RULE_V1,
@@ -15,10 +13,9 @@ import {
   type RegistrationTreeRuleVersion,
 } from "./registration-referral-weighting";
 
-
 export type TahawyCommissionLine = {
-  component: "project" | "association" | "vertical" | "horizontal";
-  destination: "project" | "association" | "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | "budget_surplus";
+  component: "project" | "vertical" | "horizontal";
+  destination: "project" | "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | "budget_surplus";
   recipientId: string | null;
   disposition: "retained" | "reward" | "budget_surplus" | "held";
   reason: "project_share" | "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
@@ -31,11 +28,13 @@ export type TahawyCommissionPlan = {
   projectTahawy: string;
   referralTreeTahawy: string;
   transactionReferralTahawy: string;
-  associationTahawy: string;
+  /** Always zero: Association is accounted only in its currency-minor ledger. */
+  associationTahawy: "0";
   rateRuleVersion: typeof TAHAWY_COMMISSION_RATE_RULE_VERSION;
   splitRuleVersion: typeof TAHAWY_COMMISSION_RULE_VERSION;
   treeWeightingRuleVersion: RegistrationTreeRuleVersion;
   lines: TahawyCommissionLine[];
+  /** Project + vertical + horizontal only; excludes the separate 10% Association pool. */
   totalAccountedTahawy: string;
 };
 
@@ -43,8 +42,6 @@ type PathState = "verified_present" | "verified_absent" | "unverified";
 type ReferralEvidence = {
   sellerMerchantId: string;
   customerId: string;
-  associationMerchantIds: readonly string[];
-  associationState: PathState;
   verticalMerchant: { state: PathState; recipients: readonly { id: string; depthFromRoot: number }[] };
   verticalCustomer: { state: PathState; recipients: readonly { id: string; depthFromRoot: number }[] };
   horizontalMerchant: { state: PathState; recipients: readonly { id: string }[] };
@@ -94,7 +91,6 @@ function line(
 }
 
 function weightedVerticalLines(
-  component: "vertical",
   destination: "vertical_merchant" | "vertical_customer",
   recipients: readonly { id: string; depthFromRoot: number }[],
   amount: bigint,
@@ -103,38 +99,36 @@ function weightedVerticalLines(
   if (amount === 0n) return [];
   const shares = distributeRegistrationReferralTahawy(amount, recipients.map((recipient) => recipient.id), weightingRule).shares;
   return shares.flatMap((share, index) => share.amount > 0n
-    ? [line(component, destination, recipients[index].id, "reward", "eligible_beneficiary", share.amount, recipients[index].depthFromRoot)]
+    ? [line("vertical", destination, recipients[index].id, "reward", "eligible_beneficiary", share.amount, recipients[index].depthFromRoot)]
     : []);
 }
 
 function equalMerchantLines(
-  component: "association" | "horizontal",
-  destination: "association" | "horizontal_merchant",
   recipients: readonly { id: string }[],
   amount: bigint,
 ): TahawyCommissionLine[] {
   if (amount === 0n) return [];
   if (recipients.length === 0) {
-    return [line(component, "budget_surplus", null, "budget_surplus", "verified_absent", amount)];
+    return [line("horizontal", "budget_surplus", null, "budget_surplus", "verified_absent", amount)];
   }
   const each = amount / BigInt(recipients.length);
   const remainder = amount % BigInt(recipients.length);
   const rewards = recipients.flatMap((recipient) => each > 0n
-    ? [line(component, destination, recipient.id, "reward", "eligible_beneficiary", each)]
+    ? [line("horizontal", "horizontal_merchant", recipient.id, "reward", "eligible_beneficiary", each)]
     : []);
   if (remainder > 0n) {
-    rewards.push(line(component, "budget_surplus", null, "budget_surplus", "fractional_remainder", remainder));
+    rewards.push(line("horizontal", "budget_surplus", null, "budget_surplus", "fractional_remainder", remainder));
   }
   if (each === 0n && rewards.length === 0) {
-    return [line(component, "budget_surplus", null, "budget_surplus", "fractional_remainder", amount)];
+    return [line("horizontal", "budget_surplus", null, "budget_surplus", "fractional_remainder", amount)];
   }
   return rewards;
 }
 
 /**
- * Build exact TAHAWY component and beneficiary entitlements from the same
- * verified paths as the cash destination plan. TAHAWY remains a distinct unit
- * domain and is never converted into cash or SWENETR by this planner.
+ * Build only the SWENETR, vertical, and horizontal TAHAWY projections.
+ * The Association 10% remains a currency-minor entitlement in the separate
+ * Association ledger. It is intentionally excluded from this TAHAWY plan.
  */
 export function planCommissionTahawyEntitlements(input: {
   grossMinor: number;
@@ -153,41 +147,17 @@ export function planCommissionTahawyEntitlements(input: {
     || evidence.sellerMerchantId === evidence.customerId) {
     throw new TypeError("TAHAWY commission order principals must be distinct valid identities");
   }
-  const excluded = new Set([evidence.sellerMerchantId,evidence.customerId]);
-  assertRecipients(evidence.verticalMerchant.state,evidence.verticalMerchant.recipients,"vertical merchant",true,excluded);
-  assertRecipients(evidence.verticalCustomer.state,evidence.verticalCustomer.recipients,"vertical customer",true,excluded);
-  assertRecipients(evidence.horizontalMerchant.state,evidence.horizontalMerchant.recipients,"horizontal merchant",false,excluded);
-  const associationCandidates = evidence.associationState === "verified_present"
-    ? [...new Set(evidence.associationMerchantIds)].sort()
-    : [];
-  if (associationCandidates.some((id) => typeof id !== "string" || !id || id.trim() !== id)) {
-    throw new TypeError("association candidates must be unique verified merchant identities");
-  }
-  if (evidence.associationState === "verified_present" && associationCandidates.length === 0) {
-    throw new TypeError("verified association presence requires source candidates");
-  }
-  // The seller and buyer are transaction principals, never commission
-  // beneficiaries. If they are the only verified candidates, the pool falls
-  // through to Budget Surplus rather than failing fulfillment or rewarding them.
-  const associationIds = associationCandidates.filter((id) => !excluded.has(id));
-  if (evidence.associationState === "verified_absent" && evidence.associationMerchantIds.length > 0) {
-    throw new TypeError("verified absence cannot carry association candidates");
-  }
+  const excluded = new Set([evidence.sellerMerchantId, evidence.customerId]);
+  assertRecipients(evidence.verticalMerchant.state, evidence.verticalMerchant.recipients, "vertical merchant", true, excluded);
+  assertRecipients(evidence.verticalCustomer.state, evidence.verticalCustomer.recipients, "vertical customer", true, excluded);
+  assertRecipients(evidence.horizontalMerchant.state, evidence.horizontalMerchant.recipients, "horizontal merchant", false, excluded);
 
   const components: TahawyCommissionComponents = splitCommissionTahawy(
     calculateCommissionTahawy(BigInt(input.grossMinor)),
   );
   const lines: TahawyCommissionLine[] = [
-    line("project","project","swenetr_project","retained","project_share",components.projectTahawy),
+    line("project", "project", "swenetr_project", "retained", "project_share", components.projectTahawy),
   ];
-
-  if (evidence.associationState === "unverified") {
-    lines.push(line("association","association",null,"held","evidence_unverified",components.associationTahawy));
-  } else if (evidence.associationState === "verified_absent") {
-    lines.push(line("association","budget_surplus",null,"budget_surplus","verified_absent",components.associationTahawy));
-  } else {
-    lines.push(...equalMerchantLines("association","association",associationIds.map((id) => ({id})),components.associationTahawy));
-  }
 
   const vertical = resolveReferralSubpathTahawyShares(
     components.referralTreeTahawy,
@@ -195,44 +165,46 @@ export function planCommissionTahawyEntitlements(input: {
     evidence.verticalCustomer.state,
   );
   if (vertical.heldTahawy > 0n) {
-    lines.push(line("vertical","vertical_merchant",null,"held","evidence_unverified",vertical.heldTahawy));
+    lines.push(line("vertical", "vertical_merchant", null, "held", "evidence_unverified", vertical.heldTahawy));
   } else if (evidence.verticalMerchant.state === "verified_absent"
     && evidence.verticalCustomer.state === "verified_absent") {
     if (vertical.surplusTahawy > 0n) {
-      lines.push(line("vertical","budget_surplus",null,"budget_surplus","verified_absent",vertical.surplusTahawy));
+      lines.push(line("vertical", "budget_surplus", null, "budget_surplus", "verified_absent", vertical.surplusTahawy));
     }
   } else {
     lines.push(
-      ...weightedVerticalLines("vertical","vertical_merchant",evidence.verticalMerchant.recipients,vertical.merchantShareTahawy,evidence.treeWeightingRuleVersion),
-      ...weightedVerticalLines("vertical","vertical_customer",evidence.verticalCustomer.recipients,vertical.customerShareTahawy,evidence.treeWeightingRuleVersion),
+      ...weightedVerticalLines("vertical_merchant", evidence.verticalMerchant.recipients, vertical.merchantShareTahawy, evidence.treeWeightingRuleVersion),
+      ...weightedVerticalLines("vertical_customer", evidence.verticalCustomer.recipients, vertical.customerShareTahawy, evidence.treeWeightingRuleVersion),
     );
     if (vertical.surplusTahawy > 0n) {
-      lines.push(line("vertical","budget_surplus",null,"budget_surplus","fractional_remainder",vertical.surplusTahawy));
+      lines.push(line("vertical", "budget_surplus", null, "budget_surplus", "fractional_remainder", vertical.surplusTahawy));
     }
   }
 
   if (evidence.horizontalMerchant.state === "unverified") {
-    lines.push(line("horizontal","horizontal_merchant",null,"held","evidence_unverified",components.transactionReferralTahawy));
+    lines.push(line("horizontal", "horizontal_merchant", null, "held", "evidence_unverified", components.transactionReferralTahawy));
   } else if (evidence.horizontalMerchant.state === "verified_absent") {
-    lines.push(line("horizontal","budget_surplus",null,"budget_surplus","verified_absent",components.transactionReferralTahawy));
+    lines.push(line("horizontal", "budget_surplus", null, "budget_surplus", "verified_absent", components.transactionReferralTahawy));
   } else {
-    lines.push(...equalMerchantLines("horizontal","horizontal_merchant",evidence.horizontalMerchant.recipients,components.transactionReferralTahawy));
+    lines.push(...equalMerchantLines(evidence.horizontalMerchant.recipients, components.transactionReferralTahawy));
   }
 
-  const total = lines.reduce((sum,item) => sum + BigInt(item.amountTahawy),0n);
-  if (total !== components.commissionTahawy) {
-    throw new Error("TAHAWY commission destination plan does not conserve the full commission");
+  const total = lines.reduce((sum, item) => sum + BigInt(item.amountTahawy), 0n);
+  const expectedTahawy = components.projectTahawy + components.referralTreeTahawy + components.transactionReferralTahawy;
+  if (total !== expectedTahawy
+    || total + components.associationTahawy !== components.commissionTahawy) {
+    throw new Error("TAHAWY commission projections do not conserve the non-Association pools");
   }
   return {
-    commissionTahawy:components.commissionTahawy.toString(),
-    projectTahawy:components.projectTahawy.toString(),
-    referralTreeTahawy:components.referralTreeTahawy.toString(),
-    transactionReferralTahawy:components.transactionReferralTahawy.toString(),
-    associationTahawy:components.associationTahawy.toString(),
-    rateRuleVersion:TAHAWY_COMMISSION_RATE_RULE_VERSION,
-    splitRuleVersion:TAHAWY_COMMISSION_RULE_VERSION,
-    treeWeightingRuleVersion:evidence.treeWeightingRuleVersion,
+    commissionTahawy: components.commissionTahawy.toString(),
+    projectTahawy: components.projectTahawy.toString(),
+    referralTreeTahawy: components.referralTreeTahawy.toString(),
+    transactionReferralTahawy: components.transactionReferralTahawy.toString(),
+    associationTahawy: "0",
+    rateRuleVersion: TAHAWY_COMMISSION_RATE_RULE_VERSION,
+    splitRuleVersion: TAHAWY_COMMISSION_RULE_VERSION,
+    treeWeightingRuleVersion: evidence.treeWeightingRuleVersion,
     lines,
-    totalAccountedTahawy:total.toString(),
+    totalAccountedTahawy: total.toString(),
   };
 }
