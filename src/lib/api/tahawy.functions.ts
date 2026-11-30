@@ -39,11 +39,12 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     JOIN commission_pending_vault v ON v.id=l.vault_id
     JOIN orders o ON o.id=e.order_id
     WHERE e.unit_domain='tahawy_units' AND e.recipient_id=?
+      AND e.component IN ('vertical','horizontal')
       AND e.disposition='reward' AND v.state='policy_review' AND o.status='fulfilled'
     ORDER BY e.created_at,e.id
   `).bind(actor.id).all<{
-    id:string;order_id:string;component:"association"|"vertical"|"horizontal";
-    account_code:"merchant_association"|"vertical_merchant"|"vertical_customer"|"horizontal_merchant";
+    id:string;order_id:string;component:"vertical"|"horizontal";
+    account_code:"vertical_merchant"|"vertical_customer"|"horizontal_merchant";
     disposition:"reward";reason:string;amount_tahawy:string;source_currency:string;
     source_currency_minor_unit_precision:number;source_currency_definition_version_id:string;
     source_amount_minor:string;created_at:string;
@@ -122,7 +123,7 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
 
 export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" })
   .validator(z.object({
-    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"]),
+    sourceEntitlementType: z.enum(["referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"]),
     sourceEntitlementId: z.string().trim().min(1).max(512),
     routeChoice: z.enum(["swenetr_threshold", "direct_live_currency"]),
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
@@ -168,10 +169,6 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     if (data.sourceEntitlementType === "referral_tree_reward") {
       source = await db.prepare(
         "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
-      ).bind(data.sourceEntitlementId).first<Source>();
-    } else if (data.sourceEntitlementType === "association_reward_tahawy") {
-      source = await db.prepare(
-        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,COALESCE(CAST(p.amount_minor AS TEXT),'0') AS amount_minor,o.status AS order_status FROM association_reward_tahawy r LEFT JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.matched_product_id=r.matched_product_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? AND NOT EXISTS (SELECT 1 FROM association_pool_rewards mismatch WHERE mismatch.allocation_id=r.allocation_id AND mismatch.order_id=r.order_id AND mismatch.merchant_id=r.merchant_id AND (mismatch.currency<>r.currency OR mismatch.matched_product_id<>r.matched_product_id)) LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     } else if (data.sourceEntitlementType === "referral_v3_settlement_line") {
       // Cash-backed mixed-unit V3 reward lines require both their exact held
