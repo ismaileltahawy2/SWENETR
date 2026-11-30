@@ -64,6 +64,9 @@ function createDatabaseAfterChannelMigrations() {
     applyTestMigration(db, file, sql);
   }
   seedApprovedEgpCurrencyFixture(db);
+  db.query(`UPDATE products
+    SET currency_minor_unit_precision=2,currency_definition_version_id='egp-v1'
+    WHERE currency='EGP' AND currency_definition_version_id IS NULL`).run();
   return db;
 }
 
@@ -73,11 +76,12 @@ function insertOrder(db: Database, id: string, customerUserId?: string) {
   const columns = [
     "id", "product_id", "merchant_id", ...(customerUserId ? ["customer_user_id"] : []), "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
-    "commission_basis_minor", "currency", "status", ...fields,
+    "commission_basis_minor", "currency", "currency_minor_unit_precision",
+    "currency_definition_version_id", "status", ...fields,
   ];
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
     id, "channel-product", "channel-merchant", ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
-    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP", "accepted", ...values,
+    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP", 2, "egp-v1", "accepted", ...values,
   );
 }
 
