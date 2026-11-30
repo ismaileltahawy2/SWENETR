@@ -221,7 +221,7 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         currency.minor_unit_precision, currency.id, 1_000, 500, 500, 40_500, 39_500);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "commission-destination-v2-project50-association10-horizontal20-vertical20");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query(`INSERT INTO orders
@@ -232,7 +232,7 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer",
         "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP",
         currency.minor_unit_precision, currency.id, 2_500, 1_250, 1_250, 101_250, 98_750);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-other-allocation","settlement-other-order","commission:settlement-other-order","EGP",
         100_000,2_500,"commission-rate-v2-250bp",1_250,1_000,250,500,500,
         "commission-split-v2-50-20-20-10","referral-channel-v2-full-share-to-sole-verified-path",
@@ -855,7 +855,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
       .run("writer-order", "writer-product", "writer-merchant", "Writer Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         currency.minor_unit_precision, currency.id, 1_000, 500, 500, 40_500, 39_500);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("writer-allocation", "writer-order", "commission:writer-order", "EGP", 40_000, 1_000,
         "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
         "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path",
@@ -959,7 +959,7 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         1_000, 1_000, 41_000, 40_000,
         "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("held-allocation", "held-order", "commission:held-order", "EGP", 40_000, 1_000,
         "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
         "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path",
