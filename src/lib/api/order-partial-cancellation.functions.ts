@@ -11,7 +11,7 @@ import {
   COMMISSION_PAYER_TAHAWY_RULE_VERSION,
   reviseCommissionPayerTahawyOrderLine,
   snapshotCommissionPayerTahawyOrderLine,
-} from "../commerce/commission-payer-tahawy";
+} from "../commerce/commission-engine";
 
 type OrderSnapshot = {
   id:string;product_id:string;merchant_id:string;customer_user_id:string|null;status:"pending"|"accepted"|"fulfilled"|"cancelled";
