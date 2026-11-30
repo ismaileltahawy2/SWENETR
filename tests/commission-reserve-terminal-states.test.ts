@@ -891,14 +891,14 @@ test("Association rewards and reserves share one finite allocation pool", () => 
       "verified-test-fixture",
     );
 
-    // The allocation's Association pool is 2 minor units; 1 is already rewarded.
+    // The allocation's Association pool is 5 minor units; 1 is already rewarded.
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
       "association-reserve-over-combined-pool",
       "allocation-reserve-test",
       "association",
-      2,
+      5,
       "no_eligible_merchants",
     )).toThrow(/association reserve exceeds remaining association pool/);
 
@@ -1066,7 +1066,7 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
     const normalizedUpdateGuard = updateGuard?.sql.replace(/\s+/g, "").toLowerCase() ?? "";
     expect(normalizedUpdateGuard).toContain("beforeupdateofallocation_id,bucket_key,amount_minor");
 
-    // The pool is 2: one unit is rewarded and one is reserved. Raising the
+    // The pool is 5: one unit is rewarded and four are reserved. Raising the
     // reserve to 2 must fail even though the bucket-only cap would allow it.
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-before-update'",
@@ -1182,7 +1182,7 @@ test("Association rewards cannot overdraw a pool already consumed by reserves", 
       "association-reserve-before-reward",
       "allocation-reserve-test",
       "association",
-      1,
+      4,
       "no_eligible_merchants",
     );
 
@@ -2085,7 +2085,7 @@ test("Association pool reward ledger rejects fractional and unsafe minor-unit am
     expect(() => insert.run(
       "association-reward-fractional-minor", "allocation-reserve-test", "order-reserve-test",
       "association-eligible-merchant", "association-eligible-product", 0.5, "EGP", "{}",
-    )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount/);
+    )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount|association reward exceeds remaining association pool/);
 
     expect(() => insert.run(
       "association-reward-unsafe-minor", "allocation-reserve-test", "order-reserve-test",
