@@ -1507,52 +1507,53 @@ test("commission allocation financial facts cannot be rewritten or deleted direc
 });
 
 
-test("database split rule conserves every commission minor-unit remainder from one through ten", () => {
+test("database split rule conserves each 250bp commission across project, vertical, horizontal and Association components", () => {
   const db = createMigratedDatabase();
-  const expected = [
-    [1, 0, 0],
-    [1, 1, 0],
-    [2, 1, 0],
-    [2, 2, 0],
-    [3, 2, 0],
-    [3, 2, 1],
-    [3, 3, 1],
-    [4, 3, 1],
-    [4, 4, 1],
-    [5, 4, 1],
-  ] as const;
+  const weights = [50, 20, 20, 10] as const;
   try {
     const insertOrder = db.query(
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     );
     const insertAllocation = db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     );
 
-    expected.forEach(([project, referral, association], index) => {
-      const commission = index + 1;
+    for (let commission = 1; commission <= 10; commission += 1) {
+      const parts = weights.map((weight, componentOrder) => ({
+        componentOrder,
+        amount: Math.floor((commission * weight) / 100),
+        remainder: (commission * weight) % 100,
+      }));
+      let remaining = commission - parts.reduce((sum, part) => sum + part.amount, 0);
+      const remainderOrder = [...parts].sort((a, b) =>
+        b.remainder - a.remainder || a.componentOrder - b.componentOrder,
+      );
+      for (const part of remainderOrder) {
+        if (remaining <= 0) break;
+        parts[part.componentOrder].amount += 1;
+        remaining -= 1;
+      }
+
+      const [project, vertical, horizontal, association] = parts.map((part) => part.amount);
       const orderId = `order-split-remainder-${commission}`;
       const grossMinor = commission * 40;
-      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted");
+      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer",
+        "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted");
       insertAllocation.run(
-        `allocation-split-remainder-${commission}`,
-        orderId,
-        `commission:split-remainder:${commission}`,
-        "EGP",
-        grossMinor,
-        commission,
-        project,
-        referral,
-        association,
+        `allocation-split-remainder-${commission}`, orderId,
+        `commission:split-remainder:${commission}`, "EGP", grossMinor, commission,
+        project, vertical + horizontal, association, vertical, horizontal,
+        "commission-split-v2-50-20-20-10",
       );
-    });
+    }
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
     ).get()).toEqual({ count: 10 });
-    expect(db.query(
-      "SELECT SUM(commission_minor) AS commission, SUM(project_share_minor) AS project, SUM(referral_share_minor) AS referral, SUM(association_pool_minor) AS association FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
-    ).get()).toEqual({ commission: 55, project: 28, referral: 22, association: 5 });
+    const totals = db.query(
+      "SELECT SUM(commission_minor) AS commission,SUM(project_share_minor) AS project,SUM(referral_tree_share_minor) AS vertical,SUM(transaction_referral_share_minor) AS horizontal,SUM(association_pool_minor) AS association FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
+    ).get();
+    expect(totals).toEqual({ commission: 55, project: 28, vertical: 11, horizontal: 11, association: 5 });
   } finally {
     db.close();
   }
