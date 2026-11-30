@@ -5,12 +5,12 @@ import { bindings } from "../bindings.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
+
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
 import { REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
-import { COMMISSION_DESTINATION_POLICY_V2, COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionOrderPayers } from "../commerce/commission-engine";
+import { hasValidBuyerPaidCommissionOrderSnapshot, COMMISSION_DESTINATION_POLICY_V2, COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionOrderPayers } from "../commerce/commission-engine";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 const uuid = () => crypto.randomUUID();
