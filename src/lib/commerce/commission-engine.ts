@@ -4,6 +4,11 @@ import {
   type SharedCommissionOrderPrice,
 } from "./buyer-paid-commission-pricing";
 import {
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
+} from "./commission-payer-tahawy";
+import {
   buildCommissionDestinationPlanV2,
   COMMISSION_DESTINATION_POLICY_V2,
   type CommissionBeneficiaryPath,
@@ -30,7 +35,7 @@ import {
   type PendingReferralV4TahawyPersistencePlan,
 } from "./commission-pending-referral-v4-writer";
 
-export { COMMISSION_DESTINATION_POLICY_V2 };
+export { COMMISSION_DESTINATION_POLICY_V2, COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionPayerTahawyOrderLine, reviseCommissionPayerTahawyOrderLine };
 
 export const UNIFIED_COMMISSION_ENGINE_VERSION =
   "swenetr-commission-engine-v1-2026-11-26" as const;
@@ -110,6 +115,42 @@ export function snapshotCommissionOrderLine(input: {
     destinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2,
   };
   return Object.freeze(snapshot);
+}
+
+/**
+ * Canonical order-line entry point for both payer representations. The minor-unit
+ * snapshot and exact TAHAWY split are derived from the same merchant-approved gross,
+ * and are rejected unless their gross and 1.25% + 1.25% conservation agree.
+ */
+export function snapshotCommissionOrderPayers(
+  input: Parameters<typeof snapshotCommissionOrderLine>[0],
+): {
+  orderLine: CommissionOrderLineSnapshot;
+  tahawyPayer: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
+} {
+  const orderLine = snapshotCommissionOrderLine(input);
+  const tahawyPayer = snapshotCommissionPayerTahawyOrderLine({
+    lineId: orderLine.lineId,
+    merchantId: orderLine.merchantId,
+    unitPriceMinor: orderLine.merchantApprovedUnitMinor,
+    quantity: orderLine.quantity,
+    currency: orderLine.currency.currency,
+    currencyMinorUnitPrecision: orderLine.currency.minorUnitPrecision,
+    currencyDefinitionVersionId: orderLine.currency.definitionVersionId,
+  });
+  const grossTahawy = BigInt(orderLine.grossSaleMinor) * 100_000_000n;
+  const commissionTahawy = BigInt(tahawyPayer.commissionTahawy);
+  const buyerTahawy = BigInt(tahawyPayer.buyerCommissionTahawy);
+  const sellerTahawy = BigInt(tahawyPayer.sellerCommissionTahawy);
+  if (tahawyPayer.grossMinor !== orderLine.grossSaleMinor
+    || commissionTahawy !== BigInt(orderLine.grossSaleMinor) * 2_500_000n
+    || buyerTahawy !== sellerTahawy
+    || buyerTahawy + sellerTahawy !== commissionTahawy
+    || BigInt(tahawyPayer.budgetSurplusRemainderTahawy) !== 0n
+    || buyerTahawy + sellerTahawy > grossTahawy) {
+    throw new Error("unified commission order-payer snapshot failed gross or payer conservation");
+  }
+  return Object.freeze({ orderLine, tahawyPayer });
 }
 
 export type CommissionLineQuantityRevision = {
