@@ -82,7 +82,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     const validCommissionSnapshot = order.commission_snapshot_required === 1
       && hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
-        commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
+        commissionBasisMinor:order.commission_basis_minor!,commissionSnapshotRequired:order.commission_snapshot_required,
         commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
         commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
         commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
