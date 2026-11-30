@@ -65,12 +65,38 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
 function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
-  const fields = Object.keys(snapshot).filter((field) => orderColumns.has(field));
-  const values = fields.map((field) => snapshot[field]);
+  const closedGate = snapshot.commission_snapshot_required === 0;
+  const effectiveSnapshot = closedGate ? {
+    commission_snapshot_required: 0,
+    commission_policy_version: null,
+    commission_transaction_kind: null,
+    commission_rate_rule_version: null,
+    commission_rate_basis_points: null,
+    commission_payer_rule_version: null,
+    commission_payer: null,
+    commission_split_rule_version: null,
+    commission_total_minor: null,
+    buyer_commission_minor: null,
+    seller_commission_minor: null,
+    buyer_payable_total_minor: null,
+    seller_net_minor: null,
+    commission_destination_policy_version: null,
+    referral_tree_rule_version: null,
+    referral_distribution_policy_version: null,
+    commission_payer_tahawy_rule_version: null,
+    commission_total_tahawy: null,
+    buyer_commission_tahawy: null,
+    seller_commission_tahawy: null,
+    budget_surplus_remainder_tahawy: null,
+    commission_payer_tahawy_snapshot_json: null,
+    commission_payer_tahawy_snapshot_sha256: null,
+  } : snapshot;
+  const fields = Object.keys(effectiveSnapshot).filter((field) => orderColumns.has(field));
+  const values = fields.map((field) => effectiveSnapshot[field]);
   const currencyFields: string[] = [];
   const currencyValues: unknown[] = [];
   let currencyDefinition: { id: string; minor_unit_precision: number } | null = null;
-  if (orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
+  if (!closedGate && orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id")) {
     currencyDefinition = db.query(`
       SELECT d.id,d.minor_unit_precision
       FROM currency_definition_registry_current c
@@ -85,8 +111,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
     currencyFields.push("currency_minor_unit_precision","currency_definition_version_id");
     currencyValues.push(currencyDefinition?.minor_unit_precision ?? 2,currencyDefinition?.id ?? null);
   }
-  const closedGate = snapshot.commission_snapshot_required === 0;
-  const currentSharedSnapshot = snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
+  const currentSharedSnapshot = !closedGate && snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
   const idempotencyFields: string[] = [];
   const idempotencyValues: unknown[] = [];
   if (orderColumns.has("idempotency_key") && (closedGate || currentSharedSnapshot)) {
