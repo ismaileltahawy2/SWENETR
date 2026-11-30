@@ -105,6 +105,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales 
   insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
   if (seedRouteSales && maxMigration >= 312) seedThreeCanonicalFulfilledSales(db);
+  else if (seedRouteSales && maxMigration >= 135) seedLegacyBudgetSurplusAllocations(db);
   return db;
 }
 
@@ -193,7 +194,7 @@ function seedThreeCanonicalFulfilledSales(db: Database) {
 }
 
 function seedLegacyBudgetSurplusAllocations(db: Database) {
-  for (const index of [1, 2]) {
+  for (const index of [1, 2, 3]) {
     const orderId = `fulfilled-order-${index}`;
     db.query(`
       INSERT INTO orders (
