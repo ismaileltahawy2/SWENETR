@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 
-function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
+function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales = true) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
@@ -48,6 +48,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     ["merchant-b", "merchant"],
     ["merchant-c", "merchant"],
     ["merchant-d", "merchant"],
+    ["customer-route-sales", "customer"],
   ] as const) {
     db.query(
       `INSERT INTO users
@@ -103,13 +104,14 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   insertProduct("receiver-product-c", "merchant-c", "Receiver C", 4);
   insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
+  if (seedRouteSales && maxMigration >= 123) seedThreeCanonicalFulfilledSales(db);
   return db;
 }
 
 function insertSharedPayerOrderFixture(db: Database, input: {
   id: string; productId: string; merchantId: string; customerName: string; customerPhone: string;
   deliveryAddress: string; quantity: number; unitPriceMinor: number; totalMinor: number;
-  canonicalProductId: string; idempotencyKey: string; status: string;
+  canonicalProductId: string; idempotencyKey: string; status: string; customerUserId?: string;
 }) {
   const currency = db.query(`
     SELECT d.id,d.minor_unit_precision
@@ -142,15 +144,19 @@ function insertSharedPayerOrderFixture(db: Database, input: {
       commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
       seller_commission_tahawy,budget_surplus_remainder_tahawy,
       commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,NULL,1,
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,?,1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
       'commission-split-v2-50-20-20-10',?,?,?,?,?,
-      'commission-payer-v3-equal-125bp-tahawy',?,?,?,?,?,?)
+      'commission-payer-v3-equal-125bp-tahawy',?,?,?,?,?,?,
+      'registration-tree-v1-child-double-parent',
+      'referral-distribution-v2-dual-vertical-independent-channels',
+      'commission-destination-v2-project50-association10-horizontal20-vertical20')
   `).run(
     input.id,input.productId,input.merchantId,input.customerName,input.customerPhone,
     input.deliveryAddress,input.quantity,input.unitPriceMinor,input.totalMinor,input.totalMinor,
     currency.minor_unit_precision,currency.id,input.status,input.canonicalProductId,input.idempotencyKey,
+    input.customerUserId ?? "customer-route-sales",
     commissionTotalMinor,buyerCommissionMinor,sellerCommissionMinor,
     input.totalMinor+buyerCommissionMinor,input.totalMinor-sellerCommissionMinor,
     payerSnapshot.commissionTahawy,payerSnapshot.buyerCommissionTahawy,
@@ -159,6 +165,31 @@ function insertSharedPayerOrderFixture(db: Database, input: {
   );
 }
 
+function seedThreeCanonicalFulfilledSales(db: Database) {
+  for (let index=1; index<=3; index+=1) {
+    const orderId = "stockout-qualified-sale-" + index;
+    const idempotencyKey = "stockout-qualified-sale-key-" + index;
+    insertSharedPayerOrderFixture(db,{
+      id:orderId,productId:"origin-product",merchantId:"merchant-a",
+      customerName:"Verified Sale Customer "+index,customerPhone:"0000000000",
+      deliveryAddress:"Stockout route qualifying sale",quantity:1,unitPriceMinor:1000,
+      totalMinor:1000,canonicalProductId:"canonical-1",idempotencyKey,status:"accepted",
+      customerUserId:"customer-route-sales",
+    });
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).run(
+      "stockout-qualified-allocation-"+index,orderId,"allocation:"+idempotencyKey,
+      "EGP",1000,25,"commission-rate-v2-250bp",13,10,2,
+      "commission-split-v2-50-20-20-10",5,5,
+      "referral-channel-v2-full-share-to-sole-verified-path",
+      "registration-tree-v1-child-double-parent",
+      "referral-distribution-v2-dual-vertical-independent-channels",
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+    );
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(orderId);
+  }
+}
 function insertRoute(
   db: Database,
   overrides: Record<string, string | number> = {},
@@ -485,7 +516,7 @@ test(
 );
 
 test("a caller-supplied sales count cannot replace three real fulfilled canonical-product sales", () => {
-  const db = createDatabase();
+  const db = createDatabase(Number.POSITIVE_INFINITY,false);
 
   try {
     db.query(`
@@ -1859,7 +1890,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
 });
 
 test("fulfilled sales for a different canonical product cannot qualify a stockout route", () => {
-  const db = createDatabase();
+  const db = createDatabase(Number.POSITIVE_INFINITY,false);
 
   try {
     db.query(`
@@ -1899,7 +1930,7 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
 });
 
 test("fulfilled sales by another merchant cannot qualify the origin merchant's stockout route", () => {
-  const db = createDatabase();
+  const db = createDatabase(Number.POSITIVE_INFINITY,false);
 
   try {
     db.query(`
