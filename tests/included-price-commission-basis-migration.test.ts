@@ -121,8 +121,15 @@ function insertLegacyAllocation(db: Database, orderId: string, grossMinor: numbe
   );
   for (let i = 0; left > 0; i += 1, left -= 1) priority[i].amount += 1;
   const shares = [...parts].sort((a, b) => a.index - b.index).map((part) => part.amount);
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor, commissionMinor, shares[0], shares[1], shares[2], "pending");
+  const columns=["id","order_id","idempotency_key","currency","gross_minor","commission_minor","project_share_minor","referral_share_minor","association_pool_minor","status"];
+  const values:unknown[]=["allocation-"+orderId,orderId,"key-"+orderId,"EGP",grossMinor,commissionMinor,shares[0],shares[1],shares[2],"pending"];
+  const available=new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{name:string}>).map(row=>row.name));
+  if(available.has("commission_destination_policy_version")){
+    columns.push("commission_destination_policy_version");
+    const order=db.query("SELECT commission_destination_policy_version FROM orders WHERE id=?").get(orderId) as {commission_destination_policy_version:string|null}|null;
+    values.push(order?.commission_destination_policy_version??null);
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(()=>"?").join(",")})`).run(...values);
 }
 
 function currentAllocation(grossMinor: number) {
