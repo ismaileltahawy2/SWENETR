@@ -42,9 +42,11 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     project: bigint;
     referralTree: bigint;
     transactionReferral: bigint;
+    association: bigint;
   };
   referralShareMinor: number;
   associationPoolMinor: number;
+  associationPoolTahawy: bigint;
   eligibleMerchantIds: readonly string[];
   associationRewards: Parameters<typeof buildAssociationRewardStatementPlan>[0]["rewards"];
   matchedProductByMerchant: ReadonlyMap<string, string>;
@@ -105,6 +107,7 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
       { componentKey: "project", amountTahawy: input.componentAmounts.project },
       { componentKey: "referral_tree", amountTahawy: input.componentAmounts.referralTree },
       { componentKey: "transaction_referral", amountTahawy: input.componentAmounts.transactionReferral },
+      { componentKey: "association", amountTahawy: input.componentAmounts.association },
     ],
   });
 
@@ -127,7 +130,9 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     customerId: input.customerId ?? "guest-order:" + input.orderId,
     canonicalProductId: input.canonicalProductId,
     currency: input.currency,
+    ruleVersion: input.allocationRuleVersion,
     associationPoolMinor: input.associationPoolMinor,
+    associationPoolTahawy: input.associationPoolTahawy,
     eligibleMerchantIds: input.eligibleMerchantIds,
     rewards: input.associationRewards,
     matchedProductByMerchant: input.matchedProductByMerchant,
@@ -157,7 +162,11 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     orderId: input.orderId,
     merchantId: input.merchantId,
     allocationId: input.allocationId,
-
+    expectedTahawyRewardCount: associationPlan.expectedTahawyRewardCount,
+    expectedAssociationReviewHoldCount: associationPlan.expectedAssociationReviewHoldCount,
+    associationBaseTahawy: associationPlan.associationBaseTahawy,
+    associationRemainderTahawy: associationPlan.associationRemainderTahawy,
+    associationRemainderReason: associationPlan.associationRemainderReason,
   }));
 
   if (input.referralV2Evidence) {
