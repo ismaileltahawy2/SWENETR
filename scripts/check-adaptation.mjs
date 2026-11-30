@@ -658,7 +658,7 @@ if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
     !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
+
 if (!vaultTransitionWriter.includes("UPDATE orders SET status='fulfilled'") ||
     !vaultTransitionWriter.includes("EXISTS (SELECT 1 FROM commission_pending_vault") ||
     !fulfillmentHandler.includes("const fulfilledEventIndex=statements.length") ||
