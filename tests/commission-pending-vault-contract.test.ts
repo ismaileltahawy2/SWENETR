@@ -19,7 +19,7 @@ test("new order placement keeps commission snapshots closed until the protected 
   expect(placement).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
   expect(placement).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
   expect(placement).toContain("if (commissionLaunchEnabled)");
-  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).toContain("snapshotCommissionOrderPayers({");
   expect(placement).not.toContain("const commissionSnapshotRequired = 1");
   expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
 });
