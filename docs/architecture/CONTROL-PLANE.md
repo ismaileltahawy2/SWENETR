@@ -1,163 +1,189 @@
 # SWENETR Architecture Control Plane
 
-**Status:** Owner-governed architecture baseline; documentation proposal on an isolated branch  
+**Status:** Owner-governed architecture baseline; this branch contains documentation only  
 **Project origin:** 2026-10-01 — ولادة الفكرة واختيار الاسم  
-**Last reconciled:** 2026-11-29
+**Last reconciled:** 2026-11-30  
+**Scope:** Product architecture, domain authority, approved policy boundaries, dependency order and release controls
 
-## 1. Vision
+## 1. Product vision and operating model
 
-SWENETR is an AI-operated smart trade network connecting customers, merchants and suppliers. It discovers and coordinates alternative commercial routes so a sale can be completed when the first merchant cannot fulfill it. It is a commerce operating system, not merely a storefront or conventional marketplace.
+SWENETR (Smart Trade Network) is an AI-operated commerce network connecting customers, merchants and suppliers. It coordinates a sale across eligible merchants when the first merchant cannot fulfill it, preserving the customer's choice and the full route history. The product is a commerce operating system, not merely a storefront or a conventional product catalogue.
 
-The intended platform automates routine coordination through bounded AI agents while preserving owner authority, user choice, commercial transparency and deterministic control over money and legally sensitive actions.
+The intended system combines a free Store OS/POS foundation, customer and merchant commerce journeys, supplier connectivity, alternative-merchant routing and bounded AI assistance. AI coordinates work; deterministic domain services own commercial facts, identity, inventory, orders, financial records and authorization.
 
 Working identity: “Trade, intelligently connected / Every sale has a route.”
 
 ## 2. Non-negotiable principles
 
-1. **Legal Route First — Execution Second.** Technical feasibility is not authorization. Map legal classification, licensing, contracts, consumer obligations, privacy, tax and payment boundaries before enabling a capability.
-2. **No custody by default.** Do not hold, pool, transfer or control customer/merchant funds unless a separately approved and legally supported structure explicitly permits it. Prefer licensed payment partners with explicit responsibilities.
-3. **Regulatory Firewall.** Unapproved stored-value, lending, investment, remittance, crypto/mining and other regulated paths remain unavailable.
-4. **Deterministic money.** AI may explain, classify, reconcile and propose. It must not invent financial facts or directly alter balances. Financial effects require deterministic services, immutable evidence, idempotency and audit.
-5. **Financial isolation.** Direct sale, vertical referral, horizontal transaction referral, Association, agency and future schemes have separate eligibility, allocation, ledger dimensions, reserves, reversals and settlement rules. No implicit stacking or cross-subsidy.
-6. **Append-only accountability.** Corrections are new linked records; historical order, price, currency, commission and approval snapshots are not rewritten.
+1. **Legal route before execution.** Technical feasibility is not legal, regulatory or contractual authorization.
+2. **No custody by default.** Do not hold, pool, transfer or control customer/merchant funds without a separately approved and legally supported structure. Prefer licensed payment providers with explicit responsibilities.
+3. **Regulatory firewall.** Unapproved stored value, wallet custody, lending, investment, remittance, crypto/mining and other regulated activities remain disabled.
+4. **Deterministic money.** AI may explain, classify, reconcile and propose. It must not invent financial facts or directly mutate balances.
+5. **Financial isolation.** Direct-sale commission, vertical registration referral, horizontal transaction referral, Merchant Association and future schemes have separate eligibility, pool, evidence, ledger, hold, reversal and settlement rules.
+6. **Append-only accountability.** Corrections are new linked records. Historical order, price, currency, commission and approval snapshots are not rewritten.
 7. **Fail closed.** Missing, conflicting, stale or unverified evidence blocks the affected action or enters an explicit hold state.
-8. **Owner authority.** Material changes to vision, architecture, financial policy, legal exposure, IP disposition, production activation or public release require explicit owner approval.
-9. **Bounded AI autonomy.** Agents may suggest, prepare, analyze and test within scoped permissions. Production execution and irreversible/sensitive actions require explicit authorization and independently verifiable controls.
-10. **Free-tools-first.** Prefer free/open-source and existing infrastructure; document necessity, alternatives and owner approval before recurring costs.
+8. **Owner authority.** Material changes to vision, architecture, financial policy, business model, IP disposition, production activation or public release require explicit owner approval.
+9. **Bounded AI autonomy.** Agents may suggest, prepare, analyze and test within scoped permissions. Sensitive or irreversible production actions require explicit authorization and verifiable controls.
+10. **Free-tools-first.** Prefer free/open-source tools and existing infrastructure. Recurring spend requires necessity, alternatives and owner approval.
 11. **No premature publication.** No public launch, production deployment or financial activation before build, design, legal and verification gates and an explicit owner command.
-12. **Evidence-based status.** Proposed, documented, implemented, tested, hosted-verified and production-accepted are distinct states.
+12. **Evidence-based status.** Proposed, owner-approved, documented, implemented, tested, exact-head CI-verified, environment-accepted and production-authorized are distinct states.
 
-## 3. System actors
+## 3. Actors and authority
 
-Human/business actors: Person/customer, merchant, supplier, business entity and authorized members, SWENETR owner/developer, licensed providers and professional reviewers.
+**Human/business actors:** customer, merchant, supplier, business entity and its authorized members, SWENETR owner/developer, licensed providers and professional reviewers.
 
-Platform actors:
-- Central AI orchestrator routes work and enforces policy; it is not the financial source of truth.
-- Specialist agents handle bounded commerce, inventory, routing, support, accounting analysis, audit, compliance research, security and operations tasks.
-- Deterministic domain services own identity/authorization, catalog, inventory, orders, fulfillment, referrals, commissions, ledgers, currency snapshots and audit.
+**Platform actors:**
+- The central AI orchestrator routes bounded work and enforces policy; it is not the financial source of truth.
+- Specialist agents support commerce, inventory, routing, support, analysis, audit, compliance research, security and operations.
+- Deterministic domain services own identity/authorization, product identity, pricing snapshots, inventory, orders, fulfillment, referrals, commission, ledgers, currency snapshots and audit.
 - External adapters isolate payment, messaging, identity, reference-data and other provider contracts.
 
-Read permission does not imply write permission. Agent approvals must bind the exact action, scope, version and evidence digest; revocation and replay behavior must be explicit.
+Read permission does not imply write permission. Approval must bind the exact action, actor, scope, version and evidence digest. Revocation, replay and duplicate-event behavior must be explicit.
 
 ## 4. Domain architecture and dependency order
 
-1. Identity and access: authentication, contact channels, role assignments, scoped permissions, verification and consent.
-2. Business entities: merchant/supplier profiles, evidence, branches, teams and delegated authority.
-3. Product identity and catalog: exact specifications, canonical identity, currency definition and immutable listing snapshots.
-4. Inventory: stock ownership, reservations, adjustments, availability and idempotent transitions.
-5. Sales channels: store, POS, online, QR/barcode and approved external channels over one product/inventory identity.
-6. Orders: immutable order facts, parties, price/currency/specification snapshots, lifecycle and cancellation evidence.
-7. Fulfillment and alternative routing: sequential merchant route, next-hop referral, stockout evidence, bounded reroutes and route history.
-8. Commercial policy: commission payer snapshots, launch gate, versioned allocation, eligibility and Association rules.
-9. Financial records: canonical append-only journal, isolated entitlements, pending holds, Budget Surplus, reversals, reconciliation and settlement projections.
-10. Experience layer: customer storefront, merchant workspace, owner control plane, responsive UI, localization and journeys.
-11. AI orchestration: specialist agents, task runtime, capability registry, approvals, observability and recovery.
-12. Evolution and expansion: controlled experimentation, new schemes, country-specific legal layers and future capabilities.
+1. **Identity and access:** authentication, contact channels, role assignments, scoped permissions, verification and consent.
+2. **Business entities:** merchant/supplier profiles, legal evidence, branches, teams and delegated authority.
+3. **Product identity and store:** exact canonical product/specification, merchant listing, listing state, channel identity and immutable currency/pricing snapshot.
+4. **Inventory and channels:** stock ownership, reservation, availability, adjustment, Store OS/POS, online, QR/barcode and approved external channels over one product/inventory identity.
+5. **Orders and cancellation:** customer/merchant parties, accepted price, quantity, currency, order idempotency, immutable snapshots, full/partial cancellation and append-only adjustment evidence.
+6. **Fulfillment and alternative routing:** sequential merchant route, stockout evidence, next-hop referral, bounded reroutes, notifications, route roles and immutable route history.
+7. **Commercial policy:** commission basis and payer snapshots, launch gate, destination allocation, referral eligibility, Association and policy versions.
+8. **Financial records:** one canonical append-only journal, isolated entitlements, pending holds, Budget Surplus, reversal/compensation, reconciliation and settlement projections.
+9. **Experience layer:** customer storefront, merchant workspace, supplier/business journeys, owner control plane, responsive design and Arabic/English localization.
+10. **AI orchestration:** bounded specialist agents, persistent tasks, capability registry, approvals, observability, recovery and audit.
+11. **Security and operations:** least privilege, abuse prevention, secrets, backup/restore, incident handling, monitoring and environment isolation.
+12. **Evolution and expansion:** gated experiments, country-specific legal adapters and separately approved future capabilities.
 
 Downstream layers must not redefine authoritative facts or bypass upstream invariants.
 
-## 5. Current approved commercial-policy baseline
+## 5. Current owner-approved commercial baseline
 
-### Ordinary sale
-- Total commission: **2.50% of gross sale value**.
-- Payer responsibility: **1.25% buyer + 1.25% seller**, calculated exactly in TAHAWY precision. Do not round the combined commission to a whole minor unit and allocate an odd remainder to either payer or Budget Surplus.
-- Destination shares of total commission: **50% SWENETR project, 10% Merchant Association, 20% vertical registration referrals, 20% horizontal merchant transaction referrals**.
-- Payer split is independent of destination allocation.
-- Auction commission replaces ordinary-sale commission; it does not stack on top.
+### 5.1 Commission basis and payer responsibility
 
-### Referral isolation
-- Vertical referral is registration/referral-tree attribution and applies to customer and merchant registration paths under approved eligibility rules.
-- Horizontal referral is merchant-to-merchant transaction routing only. Customer product suggestions do not create horizontal entitlements.
-- The two pools are independent. Absence/ineligibility in one never transfers its share to the other.
-- Verified absence, unverified evidence and eligible participation are distinct. Unverified evidence is held, not treated as confirmed absence.
-- The executing merchant is excluded from horizontal referral reward. Route participants and roles must be persisted explicitly.
+- Ordinary-sale commission rate: **2.50%**.
+- The basis is the merchant-approved product price captured at order time, after any merchant-funded discount, multiplied by the accepted quantity and calculated per order line before summing the order.
+- Shipping, taxes, administrative fees and platform-funded discounts are excluded from the commission basis. Commission must not be hidden by inflating the displayed merchant price.
+- The payer responsibility is **1.25% buyer + 1.25% seller**. The two payer shares are calculated exactly in TAHAWY precision; do not round the combined commission to a whole minor unit and assign an artificial odd remainder to either payer.
+- The payer split and the destination split are independent policy dimensions.
+- An auction-specific commission, where separately approved, replaces ordinary-sale commission; it does not stack on top.
 
-### Vertical referral allocation
-- The vertical referral pool is 20% of the total commission and is independent of the horizontal pool.
-- Customer and merchant registration/referral paths are distinct sides. When both are verified present, allocate 10% to each side. If one side is verified absent, the verified-present side may receive the full 20%. If both are verified absent, route the full vertical pool to vertical Budget Surplus. If either side is unverified, hold the full vertical pool pending evidence; do not infer absence.
-- Within an eligible vertical tree, distribution proceeds root-to-leaf with weights 1:2:4:8...; a nearer eligible ancestor to the executing account receives a higher share. The executing principal is excluded. The exact eligible chain and immutable attribution evidence must be stored with the order policy snapshot.
+### 5.2 Destination allocation and financial isolation
 
-### Horizontal merchant transaction referral
-- The horizontal referral pool is 20% of total commission and applies only to merchant-to-merchant transaction routing. It is not a registration-code reward and customer suggestions do not qualify.
-- A referring merchant must have at least three prior completed sales of the exact product before becoming eligible. The referred merchant must meet the same threshold to earn when later acting as a referring participant.
-- A merchant may earn at most three horizontal entitlements for a product until restock restores eligibility. The executing merchant is excluded from referral rewards.
-- Preserve the sequential route and participant roles. The original merchant cannot cancel or rewrite the route. Allow at most three reroutes; each reroute produces a restock notification. After the third reroute, remove the item from the merchant board and notify the relevant merchant.
-- If no eligible horizontal claimant exists, the horizontal pool follows its own Budget Surplus rule; it never transfers to the vertical pool. Unverified evidence is held rather than treated as confirmed ineligibility.
+The total commission is allocated as follows:
 
-### Commission launch gate
-- Gate OFF: ordinary order placement and merchant acceptance may proceed, but no commission/payer/TAHAWY snapshot is created and fulfillment is blocked.
-- Gate ON: the accepted order is activated in place under the applicable versioned policy. Do not create a replacement order.
-- Historical snapshots remain immutable. Gate changes do not rewrite historical facts.
+| Destination | Share of total commission |
+|---|---:|
+| SWENETR project | 50% |
+| Merchant Association | 10% |
+| Vertical registration referrals | 20% |
+| Horizontal merchant transaction referrals | 20% |
 
-### TAHAWY and currency
-- 100,000,000 TAHAWY units represent one smallest live-currency minor unit. TAHAWY is precision representation, not a separately spendable currency.
-- Currency definitions and order snapshots are immutable and versioned. Product repricing affects future orders only.
-- Currency conversion is a display aid for foreign-product prices, not a commission-reporting requirement or a way to change commission denomination.
+These are allocations of the commission, not extra customer charges and not percentages of gross merchandise value. A missing or ineligible beneficiary in one pool never transfers that pool's value to the other referral pool.
+
+### 5.3 Vertical registration referral
+
+- Vertical referral is registration ancestry, not transaction routing. It has separate customer-registration and merchant-registration sides.
+- If both sides have verified eligible paths, allocate 10% of total commission to each side. If only one side has a verified eligible path and the other is authoritatively absent, that side receives the full 20%. If both are authoritatively absent, the full vertical pool goes to vertical Budget Surplus. If either side is unverified, hold the vertical pool; do not infer absence.
+- Beneficiaries are the actual verified ancestors on the specific referred account's registration chain, at most one account per level. Siblings, peers and unrelated accounts at the same depth are not beneficiaries.
+- **Approved tree weighting is root-heavy and normalized:** 1 level = 1; 2 levels = 2:1; 3 levels = 4:2:1; 4 levels = 8:4:2:1; generally (2^{n-1}:...:4:2:1) from root to leaf. Compute exact rational shares with integer arithmetic; floor first, then distribute indivisible units by largest fractional remainder, with ties resolved in root-to-leaf order.
+- The executing account is excluded from its own registration ancestry reward.
+- **Implementation caveat:** the owner-approved weighting decision records that older splitters used the inverse root-to-leaf weighting and that the required versioned order/allocation snapshot is not yet demonstrated. Do not flip a shared splitter in place or claim the new weighting is fully implemented until a separate immutable weighting version, historical compatibility and migration/tests are proven.
+
+### 5.4 Horizontal merchant transaction referral
+
+- Horizontal referral is merchant-only stockout/alternative-route referral. Customer product suggestions and registration codes do not create horizontal entitlements.
+- A merchant must have at least three prior fulfilled sales of the exact canonical product to qualify as a referring merchant for that product.
+- A qualified merchant may earn at most three horizontal entitlements in a stockout cycle. Verified restock closes that cycle; a later stockout begins a new cycle subject to the same exact-product qualification. Prior episodes and consumed entitlements remain immutable.
+- Split the horizontal pool equally among eligible referring merchants on the recorded route. Exclude the merchant that executes/fulfills the order and exclude the customer.
+- Preserve the exact ordered route and participant roles. Do not let the original merchant rewrite the route after referral begins. The source policy limits reroutes to three; after the final permitted referral, remove the affected product from that merchant's board and notify the relevant merchant.
+- If no eligible horizontal claimant exists, route the horizontal share to horizontal Budget Surplus. It never transfers to vertical referral. Unverified evidence is held rather than treated as confirmed absence.
+
+### 5.5 Merchant Association
+
+- Association is a distinct merchant incentive subsystem, not a referral channel, wallet, spendable coin or substitute for TAHAWY.
+- Its current pool is 10% of total commission. Eligibility requires the exact canonical product/specification, an active Association member and listing, and the required completed-sale evidence. Count distinct eligible merchants, not duplicate listings.
+- Exclude the selling merchant. A buyer who independently qualifies as a merchant may remain eligible; buyer status alone is not an exclusion.
+- If no entitled merchant exists, route the confirmed unallocated Association amount to its own Budget Surplus handling. Unverified eligibility remains held. Indivisible minor-unit remainders are accounted for explicitly.
+- Association eligibility and value do not cross-transfer into vertical or horizontal referral pools.
+
+### 5.6 Commission launch gate and same-order activation
+
+- The protected launch gate defaults OFF. OFF permits ordinary order placement and merchant acceptance using the immutable commercial snapshot, but creates no commission-specific snapshot or pending commission entitlement and blocks fulfillment.
+- Full and partial cancellation remain available while OFF. Partial cancellation is an append-only commercial adjustment; it does not rewrite the original accepted price/quantity snapshot and carries no commission delta while no commission snapshot exists.
+- When explicitly opened by the owner, the next authorized fulfillment attempt activates the **same accepted order in place**, deriving commission from the original merchant-approved price and remaining quantity after validating the adjustment chain. Do not create a replacement order, change the order ID/idempotency key or re-reserve stock.
+- Gate opening is not authorization to collect money, settle, release reserves, pay beneficiaries, deploy, or publish.
+
+### 5.7 TAHAWY and currency
+
+- 100,000,000 TAHAWY units represent one smallest live-currency minor unit. TAHAWY is an exact precision representation for accounting calculations, not a separately spendable currency, customer wallet or tradable coin.
+- Use integer/BigInt arithmetic and canonical decimal strings for exact values. No floating-point money.
+- Currency definitions, precision and order snapshots are immutable and versioned. Product repricing affects future orders only.
+- FX is display-only for foreign-product price presentation; it must not re-denominate commission or become a commission-reporting conversion. Use the approved reference direction and timestamp evidence.
 
 ## 6. Financial truth and ledger topology
 
-The canonical append-only journal is the financial source of truth. Pending-vault rows, V4 referral rows, dashboard groupings and other read models are projections/evidence views unless an approved decision explicitly changes that status.
+The canonical append-only commission journal is the single financial source of truth. Pending-vault rows, V3/V4 referral plans, destination projections, dashboard groupings and reconciliation results are evidence or read models unless an explicitly approved design says otherwise.
 
-One economic event must not be posted twice through parallel “canonical” writers. Read-only reconciliation compares evidence one-to-one without inserting duplicate journal rows, funding entitlements, releasing reserves or settling balances.
+One economic event must not be posted twice through parallel “canonical” writers. V4 reconciliation is read-only: it proves one-to-one correspondence between immutable projections and existing journal memo rows; it must not insert duplicate journal entries or fund entitlements.
 
-Keep separate dimensions for project, Association, vertical referral, horizontal referral, agency/future schemes, Budget Surplus, and TAHAWY/source-currency evidence.
+Keep separate dimensions for project, Association, vertical referral, horizontal referral, agency/future schemes, Budget Surplus, and TAHAWY/source-currency evidence. Every financial writer must define atomicity, idempotency, concurrency, immutability, reversal/compensation, reconciliation and audit identity before implementation.
 
-Every writer must define atomicity, idempotency, concurrency, immutable evidence, reversal semantics, reconciliation and audit identity before implementation.
+## 7. Cross-artifact propagation
 
-## 7. Cross-document change propagation
-
-An owner-approved architecture or financial-policy change must be recorded as a versioned decision and propagated to all affected artifacts in the same work package:
-1. Knowledge Base/source-of-truth index;
-2. Architecture baseline and domain specifications;
+Every material owner-approved decision is propagated in one bounded work package to:
+1. Knowledge Base index and decision record;
+2. architecture and domain contracts;
 3. Master Plan and dependency graph;
-4. Roadmap, priorities and release gates;
-5. Business Model and economic flows;
-6. IP Registry and ownership/licensing impact;
-7. Changelog and supersession history;
-8. UI design system, role-specific screens and user journeys;
-9. API, event, data and migration contracts;
-10. test matrix, acceptance criteria and operational runbooks.
+4. roadmap and release gates;
+5. business model and financial flows;
+6. IP ownership/licensing register;
+7. append-only changelog and supersession links;
+8. customer, merchant, supplier, business and owner UI journeys;
+9. APIs, events, schemas and migration contracts;
+10. tests, runbooks and exact verification evidence.
 
-This is a governance requirement, not a claim that automated synchronization exists. Until automation is implemented and verified, every work package must include an impact checklist and trace links. Superseded records remain visible as history.
+Until automated synchronization is implemented and verified, the work package must carry a human-checked impact matrix. Historical/superseded records remain preserved and clearly marked; they are not active policy.
 
-## 8. Change lifecycle and approval boundaries
+## 8. Change lifecycle and approval boundary
 
-Idea → impact analysis → proposed decision → owner approval → versioned decision record → cross-artifact propagation → prioritized work packages → implementation → tests → exact-head CI/device/hosted verification → release authorization.
+Idea → impact analysis → proposed decision → explicit owner approval → versioned decision record → cross-artifact propagation → dependency-ordered implementation → source tests → exact-head CI/device/hosted verification → separate release authorization.
 
-AI may prepare analysis, alternatives, diagrams, tests and implementation proposals. Only the owner approves material architecture, business-model, financial-policy, IP or release changes. Design approval is not implementation; passing tests is not legal approval; merging is not deployment or public launch.
+Only the owner approves material architecture, business model, financial policy, IP or release changes. A design decision is not implementation; a passing test is not legal approval; a merged PR is not deployment or public launch.
 
-## 9. Status vocabulary
+## 9. Evidence vocabulary
 
-| Status | Meaning |
+| State | Required evidence |
 |---|---|
-| Proposed | Described, not approved |
-| Owner-approved | Explicit approval exists |
-| Documented | Written in canonical records |
-| Implemented | Source/schema/UI change exists on a named commit |
-| Tested | Relevant test executed with recorded result |
-| CI-verified | Exact commit has a successful named CI check |
-| Environment-accepted | Required device/hosted behavior verified |
-| Production-authorized | Separate legal, operational and owner release gates passed |
+| Proposed | Described only; no approval claimed |
+| Owner-approved | Explicit owner decision with date and scope |
+| Documented | Present in the canonical record |
+| Implemented | Source/schema/UI change on an exact commit |
+| Tested | Relevant test actually executed with result |
+| CI-verified | Named CI check successful on that exact commit |
+| Device/environment-accepted | Required real device or isolated environment run verified |
+| Production-authorized | Separate legal, operational and explicit owner release gates passed |
 
-Never infer a later status from an earlier one.
+Never infer a later state from an earlier one. Green CI on one branch does not certify another branch.
 
 ## 10. Current exclusions and open boundaries
 
-- README states full application source migration from the current Higgsfield project is incomplete. Do not describe this repository as deployable until source, configuration and platform bindings are migrated and tested.
-- This document authorizes no production migration, real-money collection, custody, payout, reserve release, settlement, deployment or public launch.
-- AI Evolution Engine, customer commerce platform, customer AI agent, Buy Anywhere, C2C marketplace, digital-currency/mining ideas and country expansion remain dependency-gated future capabilities.
-- Legal research is a design gate, not legal advice or regulatory approval.
+- The repository README states that full application source migration from the current Higgsfield project is incomplete. This repository is not declared deployable.
+- No production migration, real-money collection, custody, payout, reserve release, settlement, production deployment or public launch is authorized by this document.
+- The gate remains closed unless separately changed by the owner through protected configuration and approved operating procedure.
+- AI Evolution, customer AI purchasing, Buy Anywhere, C2C, digital-currency/mining concepts, regulated products and country expansion remain gated future capabilities.
+- Legal research is a prerequisite for design/activation, not legal advice or regulatory approval.
 
 ## 11. Official chronology
 
-The official first event remains **2026-10-01 — Birth of the idea and choosing the name (ولادة الفكرة واختيار الاسم)**. Later milestones must not overwrite this origin.
+The official first event remains **2026-10-01 — ولادة الفكرة واختيار الاسم**. Later milestones do not replace this origin.
 
-## 12. Immediate architecture queue
+## 12. Architecture closeout queue
 
-1. Establish canonical source-of-truth index and document ownership.
-2. Reconcile domain boundaries and dependencies against the actual source tree after source migration evidence exists.
-3. Convert approved capabilities into traceable work packages with acceptance criteria and blocked dependencies.
-4. Map design/UI/journey impact across customer, merchant, supplier, business and owner experiences.
-5. Define agent capability/approval matrix and control-plane audit model.
-6. Reconcile business-model, IP and country/legal artifacts with the current approved policy.
-7. Prioritize implementation only after the architecture contracts are stable.
+1. Preserve this control plane as the cross-domain authority and keep owner decisions linked from the Knowledge Base.
+2. Reconcile all active source and migration contracts against the domain map; maintain a separate implementation/evidence state per branch and commit.
+3. Resolve the vertical weighting version gap before enabling new tree allocations; preserve historical weighting and records.
+4. Finish source migration and platform binding parity before any deployability claim.
+5. Close Worker/D1, security, privacy, backup/restore, legal/provider and device acceptance gates.
+6. Map the approved domain contracts to customer, merchant, supplier/business and owner experiences before design sign-off.
+7. Keep all financial execution and public release disabled until separate owner authorization.
