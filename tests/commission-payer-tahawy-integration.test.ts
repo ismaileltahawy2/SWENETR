@@ -83,7 +83,7 @@ test("0299 right-aligns decimal operands for sequential cancellation conservatio
 });
 
 test("order placement and pending-vault writer persist and verify the exact payer snapshot", () => {
-  expect(orderApi).toContain("snapshotCommissionPayerTahawyOrderLine");
+  expect(orderApi).toContain("snapshotCommissionOrderPayers");
   expect(orderApi).toContain("commission_payer_tahawy_snapshot_sha256");
   expect(orderApi).toContain("hasValidCommissionPayerTahawyOrderSnapshot");
   expect(vaultWriter).toContain("effectivePayerSnapshotSha256");
