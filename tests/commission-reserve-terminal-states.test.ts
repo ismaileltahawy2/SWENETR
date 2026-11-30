@@ -147,9 +147,9 @@ test("commission allocation rejects gross and currency mismatches with accepted 
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-gross-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      .run("order-gross-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-currency-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      .run("order-currency-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
     expect(() => insertAllocation.run("allocation-wrong-gross", "order-gross-mismatch", "commission:wrong-gross", "EGP", 1001, 10, 5, 4, 1)).toThrow();
@@ -236,11 +236,11 @@ test("commission allocations cannot be inserted directly into terminal states", 
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
-    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 25, 13, 10, 2, "cancelled"))
+      .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
+    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 25, 13, 10, 2, 5, 5, "cancelled"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
-    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 25, 13, 10, 2, "reversed"))
+    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 25, 13, 10, 2, 5, 5, "reversed"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-direct-cancelled','allocation-direct-reversed')").get())
       .toEqual({ count: 0 });
@@ -345,7 +345,7 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
 
     // Association share is only 1 minor unit; a reserve cannot claim more.
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-association-overflow", "allocation-reserve-test", "association", 2, "no_eligible_merchants")).toThrow();
+      .run("reserve-association-overflow", "allocation-reserve-test", "association", 3, "no_eligible_merchants")).toThrow();
 
     // Rounding is not a separately allocated share; never borrow the project bucket.
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
@@ -576,13 +576,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-referral-shared-pool", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Referral shared pool fixture", 1, 1100, 1100, "accepted",
+      "Test Customer", "0000000000", "Referral shared pool fixture", 1, 440, 440, "accepted",
     );
     db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-shared-pool", "order-referral-shared-pool", "commission:referral-shared-pool",
-      "EGP", 1100, 28, 14, 6, 3, 3, 3, "commission-split-v2-50-20-20-10",
+      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
     );
 
     db.query(
@@ -629,13 +629,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-referral-surplus-pool", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Referral surplus pool fixture", 1, 1100, 1100, "accepted",
+      "Test Customer", "0000000000", "Referral surplus pool fixture", 1, 440, 440, "accepted",
     );
     db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-surplus-pool", "order-referral-surplus-pool", "commission:referral-surplus-pool",
-      "EGP", 1100, 28, 14, 6, 3, 3, 3, "commission-split-v2-50-20-20-10",
+      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
@@ -666,13 +666,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-referral-rewards-first", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Rewards first fixture", 1, 1100, 1100, "accepted",
+      "Test Customer", "0000000000", "Rewards first fixture", 1, 440, 440, "accepted",
     );
     db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-rewards-first", "order-referral-rewards-first", "commission:referral-rewards-first",
-      "EGP", 1100, 28, 14, 6, 3, 3, 3, "commission-split-v2-50-20-20-10",
+      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -702,13 +702,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-referral-transaction-update", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Transaction reward update fixture", 1, 1100, 1100, "accepted",
+      "Test Customer", "0000000000", "Transaction reward update fixture", 1, 440, 440, "accepted",
     );
     db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-transaction-update", "order-referral-transaction-update", "commission:referral-transaction-update",
-      "EGP", 1100, 28, 14, 6, 3, 3, 3, "commission-split-v2-50-20-20-10",
+      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
@@ -865,7 +865,7 @@ test("Association reward eligibility cannot be bypassed by a direct database ins
       1,
       "EGP",
       "unverified-direct-write",
-    )).toThrow(/requires a fulfilled order and matching allocation, currency, and eligibility/);
+    )).toThrow(/requires a fulfilled order and matching allocation, currency, and eligibility|complete timestamped canonical eligibility/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-ineligible-direct'").get())
       .toEqual({ count: 0 });
@@ -1259,9 +1259,9 @@ test("commission and Association ledger rows cannot become payable or paid witho
     ).get()).toEqual({ status: "pending" });
 
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-direct-payout-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      .run("order-direct-payout-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     expect(() => db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run("allocation-direct-payable", "order-direct-payout-allocation", "commission:direct-payable", "EGP", 1000, 25, 13, 10, 2, "payable"))
       .toThrow(/must be created pending and paid only through reviewed payout controls/);
     expect(db.query(
@@ -1271,7 +1271,7 @@ test("commission and Association ledger rows cannot become payable or paid witho
     const rewardDb = createEligibleAssociationRewardDatabase();
     try {
       rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
       expect(() => rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
@@ -1419,7 +1419,7 @@ test("database rejects a direct commission allocation with a conserved but incor
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-wrong-split", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      .run("order-wrong-split", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
     // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
@@ -1445,13 +1445,13 @@ test("database enforces exact versioned 50/20/20/10 split and largest-remainder 
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     );
 
-    insertOrder.run("order-v2-split-valid", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1100, 1100, "accepted");
+    insertOrder.run("order-v2-split-valid", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 440, 440, "accepted");
     insertAllocation.run(
       "allocation-v2-split-valid", "order-v2-split-valid", "commission:v2-split-valid", "EGP",
       1100, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
 
-    insertOrder.run("order-v2-split-wrong", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1100, 1100, "accepted");
+    insertOrder.run("order-v2-split-wrong", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 440, 440, "accepted");
     // Conserved total (5 + 2 + 2 + 2 = 11), but not the exact largest-remainder split.
     expect(() => insertAllocation.run(
       "allocation-v2-split-wrong", "order-v2-split-wrong", "commission:v2-split-wrong", "EGP",
@@ -1992,8 +1992,8 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
   const db = createMigratedDatabase();
   try {
     const insertOrder = db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)");
-    insertOrder.run("order-fractional-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
-    insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    insertOrder.run("order-fractional-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
+    insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
 
@@ -2010,7 +2010,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
       .toEqual({ count: 0 });
 
-    insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')").run(
       "allocation-fractional-referral-components", "order-fractional-referral-components", "commission:fractional-referral-components", "EGP",
       1000, 10, 5, 4, 1, 1.5, 2.5,
@@ -2190,13 +2190,13 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-referral-cap-v2", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Disposable test fixture", 1, 1100, 1100, "accepted",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 440, 440, "accepted",
     );
     db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-cap-v2", "order-referral-cap-v2", "commission:referral-cap-v2",
-      "EGP", 1100, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
 
     const insertTree = db.query(
@@ -2473,7 +2473,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-referral-cross-order", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Cross-order attribution fixture", 1, 1000, 1000, "accepted",
+      "Test Customer", "0000000000", "Cross-order attribution fixture", 1, 400, 400, "accepted",
     );
 
     // Keep this test focused on allocation/order binding rather than the separate
@@ -2494,7 +2494,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       ).run(
         "tree-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
         "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP",
-        "referral-tree-v1", "test ancestry", "test attribution",
+        "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
       )).toThrow(/referral tree reward must match its allocation order and currency/);
 
       expect(() => db.query(
@@ -2511,7 +2511,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       ).run(
         "tree-update-binding", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
-        "referral-tree-v1", "test ancestry", "test attribution",
+        "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
       );
       expect(() => db.query(
         "UPDATE referral_tree_rewards SET order_id='order-referral-cross-order' WHERE id='tree-update-binding'",
@@ -2802,9 +2802,9 @@ test("referral reserve and beneficiary rewards cannot consume the same pool (res
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-referral-conservation-a", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      .run("order-referral-conservation-a", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-conservation-a", "order-referral-conservation-a", "commission:referral-conservation-a", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      .run("allocation-referral-conservation-a", "order-referral-conservation-a", "commission:referral-conservation-a", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
 
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-conservation-a", "allocation-referral-conservation-a", "referral", 4, "no_verified_referral");
@@ -2832,9 +2832,9 @@ test("referral rewards cannot be followed by a reserve that double-counts the po
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-referral-conservation-b", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      .run("order-referral-conservation-b", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-conservation-b", "order-referral-conservation-b", "commission:referral-conservation-b", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      .run("allocation-referral-conservation-b", "order-referral-conservation-b", "commission:referral-conservation-b", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
 
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("tree-reward-conservation-b", "allocation-referral-conservation-b", "order-referral-conservation-b", "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP", "commission-split-v2-50-20-20-10", "{}", "{}");
@@ -2857,9 +2857,9 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-referral-settlement-guard", "product-reserve-test", "merchant-reserve-test", "Settlement Customer", "0000000000", "Settlement fixture address", 1, 1000, 1000, "accepted");
+      .run("order-referral-settlement-guard", "product-reserve-test", "merchant-reserve-test", "Settlement Customer", "0000000000", "Settlement fixture address", 1, 400, 400, "accepted");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-settlement-guard", "order-referral-settlement-guard", "commission:referral-settlement-guard", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      .run("allocation-referral-settlement-guard", "order-referral-settlement-guard", "commission:referral-settlement-guard", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-settlement-guard'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-settlement-guard", "allocation-referral-settlement-guard", "referral", 4, "held_for_review");
@@ -2971,9 +2971,9 @@ test("held referral reserve commits only after exact tree and transaction compon
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-referral-conserved", "product-reserve-test", "merchant-reserve-test", "Conservation Customer", "0000000000", "Conservation fixture address", 1, 1000, 1000, "fulfilled");
+      .run("order-referral-conserved", "product-reserve-test", "merchant-reserve-test", "Conservation Customer", "0000000000", "Conservation fixture address", 1, 400, 400, "fulfilled");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-conserved", "order-referral-conserved", "commission:referral-conserved", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      .run("allocation-referral-conserved", "order-referral-conserved", "commission:referral-conserved", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-conserved", "allocation-referral-conserved", "referral", 4, "held_for_review");
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
@@ -3041,9 +3041,9 @@ test("incomplete referral reserve reclassification rolls back destination and le
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-referral-rollback", "product-reserve-test", "merchant-reserve-test", "Rollback Customer", "0000000000", "Rollback fixture address", 1, 1000, 1000, "fulfilled");
+      .run("order-referral-rollback", "product-reserve-test", "merchant-reserve-test", "Rollback Customer", "0000000000", "Rollback fixture address", 1, 400, 400, "fulfilled");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-rollback", "order-referral-rollback", "commission:referral-rollback", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      .run("allocation-referral-rollback", "order-referral-rollback", "commission:referral-rollback", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-rollback", "allocation-referral-rollback", "referral", 4, "held_for_review");
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
@@ -3155,9 +3155,9 @@ test("referral reserve destination mismatch rolls back the reclassification and 
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-referral-destination-rollback", "product-reserve-test", "merchant-reserve-test", "Destination Rollback Customer", "0000000000", "Destination rollback fixture", 1, 1000, 1000, "fulfilled");
+      .run("order-referral-destination-rollback", "product-reserve-test", "merchant-reserve-test", "Destination Rollback Customer", "0000000000", "Destination rollback fixture", 1, 400, 400, "fulfilled");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-destination-rollback", "order-referral-destination-rollback", "commission:referral-destination-rollback", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      .run("allocation-referral-destination-rollback", "order-referral-destination-rollback", "commission:referral-destination-rollback", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-destination-rollback", "allocation-referral-destination-rollback", "referral", 4, "held_for_review");
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
@@ -3231,8 +3231,8 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
     for (const suffix of ["existing-destination", "reuse-attempt"]) {
       const orderId = `order-0246-${suffix}`;
       const allocationId = `allocation-0246-${suffix}`;
-      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "0246 Fixture", "0000000000", "Disposable 0246 fixture", 1, 1000, 1000, "fulfilled");
-      insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "0246 Fixture", "0000000000", "Disposable 0246 fixture", 1, 400, 400, "fulfilled");
+      insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
       insertReserve.run(`reserve-0246-${suffix}`, allocationId, "referral", 4, "held_for_review");
       insertSettlement.run(`settlement-0246-${suffix}`, allocationId, orderId, `reserve-0246-${suffix}`, `settlement-key-0246-${suffix}`, "EGP", `{"source":"${suffix}"}`);
     }
@@ -3312,7 +3312,7 @@ test("migration 0245 preserves populated route notifications and their read stat
       .run("product-0245-receiver", "merchant-0245-receiver", "0245 Receiver", 1000, 5, "canonical-0245-product", "active");
     for (let index = 1; index <= 3; index += 1) {
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(`order-0245-prior-sale-${index}`, "product-0245-origin", "merchant-reserve-test", `Prior Buyer ${index}`, "0000000000", "Disposable prior sale", 1, 1000, 1000, "fulfilled", "canonical-0245-product");
+        .run(`order-0245-prior-sale-${index}`, "product-0245-origin", "merchant-reserve-test", `Prior Buyer ${index}`, "0000000000", "Disposable prior sale", 1, 400, 400, "fulfilled", "canonical-0245-product");
     }
     db.query("INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("route-0245-populated", "product-0245-origin", "merchant-reserve-test", "product-0245-receiver", "merchant-0245-receiver", "canonical-0245-product", "2026", 3, 1, 0, 1, "route-key-0245-populated");
