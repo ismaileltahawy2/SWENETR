@@ -151,7 +151,7 @@ test("commission allocation rejects gross and currency mismatches with accepted 
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-currency-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
     expect(() => insertAllocation.run("allocation-wrong-gross", "order-gross-mismatch", "commission:wrong-gross", "EGP", 1001, 10, 5, 4, 1)).toThrow();
     expect(() => insertAllocation.run("allocation-wrong-currency", "order-currency-mismatch", "commission:wrong-currency", "USD", 1000, 10, 5, 4, 1)).toThrow();
 
@@ -1270,14 +1270,12 @@ test("commission and Association ledger rows cannot become payable or paid witho
 
     const rewardDb = createEligibleAssociationRewardDatabase();
     try {
-      rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
       expect(() => rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         "association-reward-direct-payable",
         "allocation-reserve-test",
-        "order-direct-payout-reward",
+        "order-reserve-test",
         "association-eligible-merchant",
         "association-eligible-product",
         1,
@@ -1996,7 +1994,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     insertOrder.run("order-fractional-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
     const payerGuard = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_buyer_paid_order_snapshot'").get() as { sql: string } | null;
     if (!payerGuard?.sql) throw new Error("Missing payer snapshot guard");
     db.exec("DROP TRIGGER trg_commission_allocation_matches_buyer_paid_order_snapshot");
@@ -2372,7 +2370,7 @@ test("versioned 50/20/20/10 split conserves every commission remainder from one 
       );
       insertAllocation.run(
         `allocation-v2-remainder-${commission}`, orderId, `commission:v2-remainder:${commission}`,
-        "EGP", commission * 100, commission, project, tree + transaction, association,
+        "EGP", commission * 40, commission, project, tree + transaction, association,
         tree, transaction, "commission-split-v2-50-20-20-10",
       );
 
@@ -2945,17 +2943,19 @@ test("commission allocation idempotency replay cannot create a second allocation
   const db = createMigratedDatabase();
   try {
     expect(() => db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "allocation-reserve-replay",
       "order-reserve-test",
       "commission:reserve-test",
       "EGP",
       1000,
+      25,
+      13,
       10,
+      2,
       5,
-      4,
-      1,
+      5,
     )).toThrow();
 
     expect(db.query(
@@ -3241,8 +3241,9 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
     for (const suffix of ["existing-destination", "reuse-attempt"]) {
       const orderId = `order-0246-${suffix}`;
       const allocationId = `allocation-0246-${suffix}`;
-      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "0246 Fixture", "0000000000", "Disposable 0246 fixture", 1, 400, 400, "fulfilled");
+      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "0246 Fixture", "0000000000", "Disposable 0246 fixture", 1, 400, 400, "accepted");
       insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
       insertReserve.run(`reserve-0246-${suffix}`, allocationId, "referral", 4, "held_for_review");
       insertSettlement.run(`settlement-0246-${suffix}`, allocationId, orderId, `reserve-0246-${suffix}`, `settlement-key-0246-${suffix}`, "EGP", `{"source":"${suffix}"}`);
     }
