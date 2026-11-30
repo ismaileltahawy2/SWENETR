@@ -192,7 +192,6 @@ const fulfillmentHandler = orderFulfillmentApi;
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const orderVaultTransition = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
-const orderApi = read("src/lib/api/order.functions.ts");
 if (!orderApi.includes("const commissionSnapshotRequired = 1") ||
     orderApi.includes("isCommissionLaunchEnabled") ||
     !orderFulfillmentApi.includes("const mustHoldCommission = true") ||
