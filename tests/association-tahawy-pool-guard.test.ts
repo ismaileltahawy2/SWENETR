@@ -490,17 +490,30 @@ describe("TAHAWY Association pool context guard", () => {
 
 
 
-  test("rejects zero-value Association rewards", () => {
+  test("rejects zero-value Association rewards with a canonical amount error", () => {
     expect(() => insertAssociationReward("0")).toThrow(
-      /must fit the fulfilled order allocation pool/,
+      /TAHAWY Association amount must be a canonical positive decimal integer/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
   });
 
-  test("rejects non-canonical leading-zero TAHAWY amounts", () => {
-    expect(() => insertAssociationReward("01000")).toThrow(
-      /must fit the fulfilled order allocation pool/,
+  test("rejects non-canonical TAHAWY amount strings", () => {
+    for (const amount of ["01000", "000", "0001000", "-1", "+1", "1.5", " 1", "1 ", "", "١"]) {
+      expect(() => insertAssociationReward(amount), `amount=${JSON.stringify(amount)}`).toThrow(
+        /TAHAWY Association amount must be a canonical positive decimal integer/,
+      );
+      expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+        .toEqual({ count: 0 });
+    }
+  });
+
+  test("reports canonical amount errors before Association eligibility errors", () => {
+    db.close();
+    resetDatabase("1000", true, 2);
+
+    expect(() => insertAssociationReward("0")).toThrow(
+      /TAHAWY Association amount must be a canonical positive decimal integer/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
