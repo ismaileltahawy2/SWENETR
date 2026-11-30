@@ -85,6 +85,8 @@ function createDatabase(options: {
     );
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
+  sqlite.exec(migration("0313_referral_v3_horizontal_absence_source_guard.sql"));
+  sqlite.exec(migration("0314_referral_v3_vertical_preflight_source_guard.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.exec(migration("0176_referral_v3_tahawy_commit_conservation.sql"));
