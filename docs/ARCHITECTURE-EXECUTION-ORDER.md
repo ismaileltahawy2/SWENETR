@@ -12,8 +12,8 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The platform commission for new eligible sales is 2.5% of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer; it is not a merchant price uplift. Historical 1% allocations remain unchanged.
-- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer under the approved checkout policy. Split the resulting commission 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
+- Preserve the merchant-listed product price. The new-sale commission is 2.5% (250bp) of eligible gross sale value, calculated separately from the merchant-listed price and split equally between buyer and seller: 1.25% each. It is never embedded in or used to uplift the merchant-listed price. Historical 1% allocations remain unchanged.
+- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price; payer responsibility is 1.25% buyer + 1.25% seller. The resulting commission is allocated 50% project share, 20% horizontal transaction referral, 20% vertical registration referral, and 10% Merchant Association. Horizontal and vertical referral pools are independent; an absent horizontal path sends its 20% to Budget Surplus, never to vertical, and an absent vertical path sends its 20% to Budget Surplus. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
 - Stockout matching must be exact against trusted, pre-recorded product specifications. A similarity score or guessed match is insufficient.
@@ -58,7 +58,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price and borne by the buyer, using the approved exact integer rounding and safe bounds. Preserve historical 1%/100bp allocations without recalculation.
+1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price, with 1.25% payer responsibility for each of buyer and seller, using approved exact arithmetic and safe bounds. Preserve historical 1%/100bp allocations without recalculation.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
@@ -463,12 +463,12 @@ The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928
 
 ## 2026-11-05 — Buyer-paid commission presentation and collection boundary
 
-**Approved policy:** the buyer bears the 2.5% commission, disclosed as a separate checkout line item; the merchant-listed product price remains unchanged.
+**Approved policy:** the total commission is 2.5%, with 1.25% borne by the buyer and 1.25% by the seller. The merchant-listed product price remains unchanged; commission is a separate accounting amount.
 
 **Current implementation evidence:**
 - `src/routes/index.tsx` explicitly states that no electronic amount is collected and submits a request-only order. The product listing displays the merchant's recorded price; no separate commission line item is rendered in the inspected checkout flow.
 - `placeOrder` stores `orders.total_minor` as the merchant-listed subtotal and `commission_basis_minor` as the eligible gross basis. The order schema has no commission-fee amount or buyer-payable-total snapshot.
-- The 2.5% fee is calculated later in fulfillment when the commission allocation is created. This proves an accounting allocation, not a charge, receipt, invoice, payment capture, or offline collection.
+- The 2.5% commission is calculated from the accepted merchant-listed gross value. The commission gate controls completion: when closed, the order may be created and retained in the store/holding state; reopening the gate activates the existing order rather than creating a replacement. A customer receipt is not issued until the required commission is paid.
 
 **Ordered work before claiming buyer collection is implemented:**
 1. Preserve three separate concepts in the order contract: merchant-listed subtotal, separately calculated buyer commission, and buyer-payable total. Do not overwrite the merchant-listed amount with a fee-inclusive amount.
@@ -477,7 +477,7 @@ The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928
 4. Add bilingual checkout disclosure and a separate fee line item only when the amount, currency/precision snapshot, payer, and due point are authoritative. Idempotent order replay must return the original fee/total snapshot, not recompute from a changed product or policy.
 5. Add acceptance tests for fee arithmetic, buyer total, no merchant-price mutation, duplicate checkout retries, cancelled/unfulfilled orders, refunds/reversals, and the explicit “not collected” state when no collection evidence exists.
 
-**Owner decision required before implementation:** confirm when the buyer's 2.5% fee becomes due and how it is collected while electronic payments are disabled. Until then, keep the policy recorded as buyer-pays but the collection feature marked NOT IMPLEMENTED; never display a paid/collected status or treat the commission ledger allocation as proof of buyer payment.
+**Implementation boundary:** enforce the approved commission gate before completing the sale. Do not infer payment from an allocation row; persist auditable payment evidence before completion/receipt. If the gate is closed, preserve the original order and activate it when reopened; do not create a second order. No production collection, payout, settlement, or deployment is authorized by this architecture correction.
 
 No payment integration, checkout fee, order field, invoice, receipt, collection record, or financial movement was added in this checkpoint.
 
