@@ -395,7 +395,7 @@ test("V3 verified absence transfers its mechanism pool to the sole remaining pre
   expect(plan.totalAccountedMinor).toBe(100);
 });
 
-test("V3 verified absence of a horizontal merchant route sends only the horizontal pool to Budget Surplus", () => {
+test("V3 legacy sole-available-path rule transfers an absent horizontal pool to the verified vertical path", () => {
   const evidence = {
     ...validV3OrderEvidence(),
     horizontalMerchant: v3Evidence("verified_absent", "v3-merchant", [], "stockout_route_order_intents.accepted_order_preflight"),
@@ -409,10 +409,15 @@ test("V3 verified absence of a horizontal merchant route sends only the horizont
     verticalCustomerRecipients: [],
     horizontalMerchantRecipients: [],
   });
+  expect(plan.poolTransfers).toEqual([{
+    sourceMechanism: "horizontal", destinationMechanism: "vertical", amountMinor: 30,
+  }]);
   expect(plan.lines).toContainEqual({
-    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
-    amountMinor: 30, depthFromRoot: null,
+    mechanism: "vertical", subpath: "vertical_merchant", recipientId: "vm-root",
+    disposition: "reward", dispositionReason: "eligible_beneficiary",
+    amountMinor: 30, depthFromRoot: 0,
   });
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalInputMinor).toBe(30);
   expect(plan.totalAccountedMinor).toBe(30);
 });
@@ -544,8 +549,9 @@ function fakeV3AncestryDb(
             async all<T>() {
               if (fail) throw new Error("simulated database read failure");
               if (sql.includes("FROM orders WHERE id=?")) {
-                const [orderId, firstRole, firstSubject, secondRole, secondSubject] = values;
-                const valid = orderMatches && firstRole === secondRole && firstSubject === secondSubject
+                const [orderId, expectedStatus, firstRole, firstSubject, secondRole, secondSubject] = values;
+                const valid = orderMatches && (expectedStatus === "fulfilled" || expectedStatus === "accepted")
+                  && firstRole === secondRole && firstSubject === secondSubject
                   && roles[String(firstSubject)] === firstRole;
                 return { results: valid ? [{ id: String(orderId) } as T] : [] };
               }
