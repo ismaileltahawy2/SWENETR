@@ -73,13 +73,12 @@ function extractPreparedSql(source: string): string[] {
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
-  expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
-  expect(api).toContain("WHERE changes()=1");
+  expect(api).toContain("buildOrderVaultFulfillmentTransition");
   expect(api).toContain("status IN ('pending','accepted')");
+  expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0) FROM orders o WHERE o.id=? AND o.status='cancelled')");
+  expect(api).toContain("buildCommissionPendingVaultAnchorStatement");
 });
-
 test("order placement rejects unsafe stored prices and multiplication overflow", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const ", start + 1);
@@ -213,55 +212,39 @@ test("new listing stock is recorded as replenishment evidence in the product-cre
   expect(handler).toContain("await db.batch(statements)");
 });
 
-test("fulfilled orders allocate the commission once and reserve unverified shares", () => {
+test("fulfilled orders persist one pending commission vault and canonical destination journals", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end) + fulfillmentSupport;
-  expect(api).toContain("calculateCommissionMinor");
-  expect(api).toContain("calculateFixedCommissionComponents");
-  expect(fulfillmentSupport).toContain("distributeAssociationPool");
-  expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
-  expect(handler).toContain("calculateFixedCommissionComponents(commissionMinor)");
-  expect(handler).toContain("commission_basis_minor=?");
-  expect(handler).toContain("INSERT INTO commission_allocations");
-  expect(fulfillmentSupport).toContain('"commission:" + input.orderId');
-  expect(handler).toContain("AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
-  expect(handler).toContain("held_for_review");
-  expect(handler).toContain("held_for_review");
-  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
+  expect(handler).toContain("const mustHoldCommission = true");
+  expect(handler).toContain("buildCommissionPendingVaultAnchorStatement");
+  expect(handler).toContain("buildOrderVaultFulfillmentTransition");
+  expect(handler).toContain("buildCommissionPendingDestinationStatements");
+  expect(handler).toContain("buildCommissionPendingTahawyStatements");
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
+  expect(handler).toContain("buildCommissionReferralV4PendingTahawyPlan");
+  expect(handler).toContain("await db.batch(statements as never)");
+  expect(handler).not.toContain("INSERT INTO commission_allocations");
+  expect(handler).not.toContain("INSERT INTO commission_reserves");
 });
-
-test("fulfillment fails closed unless every commission component and reserve pool reconciles", () => {
+test("fulfillment fails closed unless vault, destination, referral and TAHAWY evidence reconcile", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end) + fulfillmentSupport;
-  const fulfillmentGuardSql = fulfillmentSupport.match(/const TERMINAL_FULFILLMENT_GUARD_SQL = "([^"]*)"/)?.[1];
-
-  expect(fulfillmentGuardSql).toBeDefined();
-  expect(handler).toContain("const componentAccrualStatements = buildCommissionComponentAccrualStatements({");
-  expect(handler).toContain("statements.splice(1 + horizontalEligibilityDecisionStatements.length, 0, ...componentAccrualStatements)");
-  expect(handler).toContain("results = await db.batch(batchStatements as never)");
-  expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
-  expect(fulfillmentGuardSql).toContain("a.association_pool_minor");
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM association_reward_tahawy ar WHERE ar.allocation_id=a.id)=?");
-  expect(fulfillmentGuardSql).toContain("ar.amount_tahawy<>? OR ar.currency<>a.currency OR ar.rule_version<>a.rule_version OR ar.status<>'held' OR ar.order_id<>o.id");
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM budget_surplus_tahawy_entries bs WHERE bs.allocation_id=a.id AND bs.component_key='association')=?");
-  expect(fulfillmentGuardSql).toContain("bs.reason<>?");
-  expect(fulfillmentSupport).toContain("input.associationRemainderReason ?? \"\"");
-  expect(fulfillmentSupport).toContain("expectedTahawyRewardCount: associationPlan.expectedTahawyRewardCount");
-  expect(fulfillmentSupport).toContain("associationBaseTahawy: associationPlan.associationBaseTahawy");
-  expect(fulfillmentSupport).toContain("associationRemainderTahawy: associationPlan.associationRemainderTahawy");
-  expect(handler).toContain("associationRemainderTahawy.toString()");
-
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
+  const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
+  expect(handler).toContain("commission_snapshot_required !== 1");
+  expect(handler).toContain("!order.customer_user_id");
+  expect(handler).toContain("horizontalReferralEligibilitySnapshotSha256");
+  expect(handler).toContain("destinationPlanSha256");
+  expect(handler).toContain("effectivePayerSnapshotSha256");
+  expect(handler).toContain("buildCommissionPendingVaultAnchorStatement");
+  expect(handler).toContain("buildCommissionPendingDestinationStatements");
+  expect(handler).toContain("buildCommissionPendingTahawyStatements");
+  expect(terminalGuard).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations");
+  expect(terminalGuard).toContain("NOT EXISTS (SELECT 1 FROM commission_reserves");
+  expect(terminalGuard).toContain("NOT EXISTS (SELECT 1 FROM budget_surplus_entries");
 });
-
-test("fulfillment requires the complete immutable shared commission snapshot", () => {
+test("fulfillment validates the immutable shared commission snapshot before vault creation", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end > start ? end : undefined);
@@ -275,13 +258,12 @@ test("fulfillment requires the complete immutable shared commission snapshot", (
   expect(handler).toContain("seller_net_minor");
   expect(handler).toContain("commission_basis_minor");
   expect(handler).toContain("commission_payer_tahawy_rule_version");
-  expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
+  expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor!)");
   const snapshotValidationIndex = handler.indexOf("hasValidBuyerPaidCommissionOrderSnapshot");
-  const allocationWriterIndex = handler.indexOf("const allocationId = uuid()");
+  const vaultWriterIndex = handler.indexOf("buildCommissionPendingVaultAnchorStatement");
   expect(snapshotValidationIndex).toBeGreaterThanOrEqual(0);
-  expect(allocationWriterIndex).toBeGreaterThan(snapshotValidationIndex);
+  expect(vaultWriterIndex).toBeGreaterThan(snapshotValidationIndex);
 });
-
 test("legacy order snapshot gap preview is owner-only, paginated, and read-only", () => {
   const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
   const start = source.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
