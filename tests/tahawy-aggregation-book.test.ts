@@ -1,4 +1,6 @@
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -260,7 +262,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       currency_definition_version_id, stock, canonical_product_id
     ) VALUES ('association-sold-product', 'aggregation-merchant', 'Association Sale',
       1000000, 'EGP', ?, ?, 10, 'association-canonical')
-  `).run(currency.precision, currency.versionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
+  `).run(currency.precision, currency.versionId);
   db.query(`
     INSERT INTO products (
       id, owner_id, title, price_minor, currency, currency_minor_unit_precision,
@@ -268,27 +270,52 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     ) VALUES ('association-match-product', ?, 'Matching Association Product',
       1000000, 'EGP', ?, ?, 10, 'association-canonical')
   `).run(beneficiaryUserId, currency.precision, currency.versionId);
-  db.query(`
-    INSERT INTO orders (
-      id, product_id, merchant_id, customer_name, customer_phone,
-      delivery_address, quantity, unit_price_minor, total_minor, currency,
-      currency_minor_unit_precision, currency_definition_version_id,
-      commission_basis_minor, status, canonical_product_id,
-      commission_snapshot_required, commission_policy_version,
-      commission_transaction_kind, commission_rate_rule_version,
-      commission_rate_basis_points, commission_payer_rule_version,
-      commission_payer, commission_split_rule_version,
-      commission_total_minor, buyer_commission_minor, seller_commission_minor,
-      buyer_payable_total_minor, seller_net_minor,
-      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
-    ) VALUES ('association-source-order', 'association-sold-product',
-      'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
-      1, 1000000, 1000000, 'EGP', ?, ?, 1000000, 'accepted', 'association-canonical',
-      1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
-      'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
-      'shared', 'commission-split-v2-50-20-20-10',
-      25000, 12500, 12500, 1012500, 987500, ?, ?, ?)
-  `).run(currency.precision, currency.versionId);
+
+  const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+    lineId: "association-source-order-key",
+    merchantId: "aggregation-merchant",
+    unitPriceMinor: 1000000,
+    quantity: 1,
+    currency: "EGP",
+    currencyMinorUnitPrecision: currency.precision,
+    currencyDefinitionVersionId: currency.versionId,
+  });
+  const payerSnapshotJson = JSON.stringify(payerSnapshot);
+  const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+  const commissionTahawy = BigInt(payerSnapshot.commissionTahawy);
+  const projectShareTahawy = (commissionTahawy * 50n / 100n).toString();
+  const referralTreeShareTahawy = (commissionTahawy * 20n / 100n).toString();
+  const transactionReferralShareTahawy = (commissionTahawy * 20n / 100n).toString();
+  const associationShareTahawy = (commissionTahawy * 10n / 100n).toString();
+
+  const orderColumns = [
+    "id", "idempotency_key", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "delivery_address", "quantity", "unit_price_minor", "total_minor", "currency",
+    "currency_minor_unit_precision", "currency_definition_version_id", "commission_basis_minor",
+    "status", "canonical_product_id", "commission_snapshot_required", "commission_policy_version",
+    "commission_transaction_kind", "commission_rate_rule_version", "commission_rate_basis_points",
+    "commission_payer_rule_version", "commission_payer", "commission_split_rule_version",
+    "commission_total_minor", "buyer_commission_minor", "seller_commission_minor",
+    "buyer_payable_total_minor", "seller_net_minor", "referral_tree_rule_version",
+    "referral_distribution_policy_version", "commission_destination_policy_version",
+    "commission_payer_tahawy_rule_version", "commission_total_tahawy", "buyer_commission_tahawy",
+    "seller_commission_tahawy", "budget_surplus_remainder_tahawy",
+    "commission_payer_tahawy_snapshot_json", "commission_payer_tahawy_snapshot_sha256",
+  ];
+  const orderValues = [
+    "association-source-order", "association-source-order-key", "association-sold-product",
+    "aggregation-merchant", "Test Customer", "0000000000", "Test Address", 1, 1000000, 1000000,
+    "EGP", currency.precision, currency.versionId, 1000000, "accepted", "association-canonical",
+    1, "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale",
+    "commission-rate-v2-250bp", 250, "commission-payer-v2-shared-125bp", "shared",
+    "commission-split-v2-50-20-20-10", 25000, 12500, 12500, 1012500, 987500,
+    TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY,
+    payerSnapshot.payerRuleVersion, payerSnapshot.commissionTahawy, payerSnapshot.buyerCommissionTahawy,
+    payerSnapshot.sellerCommissionTahawy, payerSnapshot.budgetSurplusRemainderTahawy,
+    payerSnapshotJson, payerSnapshotSha256,
+  ];
+  db.query(`INSERT INTO orders (${orderColumns.join(",")}) VALUES (${orderColumns.map(() => "?").join(",")})`).run(...orderValues);
+
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
@@ -303,9 +330,13 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       'association-source-allocation-key', 'EGP', 1000000, 25000,
       'commission-rate-v2-250bp', 12500, 10000, 2500, 5000, 5000,
       'referral-channel-v2-full-share-to-sole-verified-path',
-      '25000', '12500', '5000', '5000', '2500',
-      'tahawy-v1', 'commission-split-v2-50-20-20-10', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
-  `).run();
+      ?, ?, ?, ?, ?,
+      'tahawy-v1', 'commission-split-v2-50-20-20-10',
+      'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
+  `).run(
+    payerSnapshot.commissionTahawy, projectShareTahawy, referralTreeShareTahawy,
+    transactionReferralShareTahawy, associationShareTahawy,
+  );
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
 
   // Eligibility is based on three completed sales by the receiving merchant,
@@ -325,7 +356,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         commission_payer, commission_split_rule_version,
         commission_total_minor, buyer_commission_minor, seller_commission_minor,
         buyer_payable_total_minor, seller_net_minor,
-      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
+        referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
       ) VALUES (?, 'association-match-product', ?, 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP', ?, ?,
         1000000, 'accepted', 'association-canonical',
@@ -355,7 +386,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         id, allocation_id, order_id, merchant_id, matched_product_id,
         amount_minor, currency, status, eligibility_snapshot
       ) VALUES (?, 'association-source-allocation', 'association-source-order',
-        ?, 'association-match-product', 1000, 'EGP', 'held', 'verified-product-and-membership')
+        ?, 'association-match-product', 2500, 'EGP', 'held', 'verified-product-and-membership')
     `).run("association-legacy-reward-" + sourceId, beneficiaryUserId);
   }
   db.query(`
@@ -363,11 +394,10 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       id, allocation_id, order_id, merchant_id, matched_product_id,
       amount_tahawy, currency, rule_version, eligibility_snapshot, status
     ) VALUES (?, 'association-source-allocation', 'association-source-order',
-      ?, 'association-match-product', '1000', 'EGP',
+      ?, 'association-match-product', ?, 'EGP',
       'commission-split-v2-50-20-20-10', 'verified-product-and-membership', 'held')
-  `).run(sourceId, beneficiaryUserId);
+  `).run(sourceId, beneficiaryUserId, associationShareTahawy);
 }
-
 function insertEntry(row: ReturnType<typeof claim>, seedSource = true) {
   if (seedSource && row.entry_kind === "claim" && row.source_entitlement_type === "referral_tree_reward") {
     const existing = db.query("SELECT id FROM referral_tree_rewards WHERE id = ?").get(row.source_entitlement_id);
