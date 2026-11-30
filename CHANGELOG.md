@@ -5,7 +5,7 @@ All notable architecture, policy and implementation changes are recorded here. E
 ## 2026-11-30 — Architecture reconciliation and six-domain control baseline
 
 - Reconciled the architecture control plane against the current owner-approved commission, payer, destination, referral, Association, launch-gate and TAHAWY boundaries.
-- Corrected vertical registration-tree weighting to the owner-approved root-heavy normalized weights (2^(n-1):...:2:1), and explicitly retained the implementation/versioning gap for historical compatibility rather than claiming a completed migration.
+- Reconciled vertical registration-tree weighting to the owner-approved child-double-parent rule (root-to-leaf 1:2:4, and 1:2:4:8 for four levels); the later same-day correction below explicitly supersedes the earlier root-heavy wording and preserves root-heavy snapshots as historical V2 only.
 - Clarified the commission basis as merchant-approved merchandise value captured at order time, with non-merchandise fees and platform-funded discounts excluded.
 - Added explicit six-domain dependency mapping, launch gates, work-package exit evidence and branch-specific verification states.
 - Expanded Knowledge Base traceability to owner decisions, superseded historical policy, current implementation branches and exact-head CI/device evidence.
