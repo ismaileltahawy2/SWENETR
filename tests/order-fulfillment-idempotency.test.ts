@@ -52,7 +52,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     const insertAllocation = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20'
+      SELECT ?,?,?,?,?,?,'commission-rate-v2-250bp',?,?,?,'commission-split-v2-50-20-20-10',?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20'
       WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')
         AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `);
@@ -251,11 +251,11 @@ test("accepted order commercial snapshot cannot be rewritten before commission a
   try {
     expect(() => db.query(
       "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable/);
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable/);
 
     // Every field that determines the sale or its attribution is immutable,
     // not only the displayed price. Each attempted rewrite must fail atomically.
@@ -267,7 +267,7 @@ test("accepted order commercial snapshot cannot be rewritten before commission a
       "UPDATE orders SET canonical_product_id='rewritten-canonical-product' WHERE id='order-1'",
     ];
     for (const sql of forbiddenSnapshotUpdates) {
-      expect(() => db.exec(sql)).toThrow(/order commercial snapshot is immutable/);
+      expect(() => db.exec(sql)).toThrow(/merchant-listed order gross and currency snapshots are immutable/);
     }
 
     expect(db.query(
@@ -305,7 +305,7 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
     const result = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20'
+      SELECT ?,?,?,?,?,?,'commission-rate-v2-250bp',?,?,?,'commission-split-v2-50-20-20-10',?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20'
       WHERE EXISTS (
         SELECT 1 FROM orders
         WHERE id=? AND merchant_id=? AND status='accepted'
@@ -341,7 +341,7 @@ test("stale referral attribution cannot create a commission allocation", () => {
     const result = db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
-      SELECT ?,?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20'
+      SELECT ?,?,?,?,?,?,'commission-rate-v2-250bp',?,?,?,'commission-split-v2-50-20-20-10',?,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20'
       WHERE EXISTS (
         SELECT 1 FROM orders
         WHERE id=? AND merchant_id=? AND status='accepted'
@@ -350,7 +350,7 @@ test("stale referral attribution cannot create a commission allocation", () => {
       AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `).run(
       "allocation-stale-referral", "order-stale-referral", "commission:order-stale-referral", "EGP",
-      1000, 25, 13, 10, 2, "order-stale-referral", "merchant-1", 1000, null, null, "order-stale-referral",
+      1000, 25, 13, 10, 2, "referral-channel-v2-full-share-to-sole-verified-path", "order-stale-referral", "merchant-1", 1000, null, null, "order-stale-referral",
     );
 
     expect(result.changes).toBe(0);
@@ -383,7 +383,7 @@ test("allocated order commercial snapshot remains immutable while workflow statu
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable/);
 
     expect(() => db.query(
       "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
