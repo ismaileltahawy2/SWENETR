@@ -9,7 +9,7 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 
 - The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
 - The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. Under the approved buyer-pays policy, checkout must disclose it as a separate line item and include it in the buyer's payable total.
-- The buyer bears the commission under the approved checkout policy; the merchant-listed price remains unchanged.
+- The commission payer split is 1.25% buyer + 1.25% seller; the merchant-listed price remains unchanged.
 - The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`; historical allocations retain their original rate/version and are never recalculated.
 - Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
 - The 50/20/20/10 distribution below applies to the resulting commission amount, not to gross sale value.
