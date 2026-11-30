@@ -264,7 +264,7 @@ describe("TAHAWY Association pool context guard", () => {
   });
   test("rejects both Association ledgers before the recipient has three exact-product fulfilled sales", () => {
     db.close();
-    resetDatabase("1000", true, 2);
+    resetDatabase("2500000000", true, 2);
 
     expect(() => insertAssociationReward("100", "below-threshold-tahawy-reward")).toThrow();
     expect(() => db.query(`
@@ -349,7 +349,7 @@ describe("TAHAWY Association pool context guard", () => {
         reason, status, idempotency_key
       ) VALUES (
         'association-review-hold', 'association-allocation', 'association-order',
-        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'canonical-product', '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         'unverified', NULL, 'canonical_identity_needs_review', 'held',
         'association-tahawy-review-hold:association-allocation'
       )
@@ -357,7 +357,7 @@ describe("TAHAWY Association pool context guard", () => {
 
     expect(db.query("SELECT amount_tahawy,identity_verification_status,reason,status FROM association_tahawy_review_holds WHERE id='association-review-hold'").get())
       .toEqual({
-        amount_tahawy: "1000",
+        amount_tahawy: "2500000000",
         identity_verification_status: "unverified",
         reason: "canonical_identity_needs_review",
         status: "held",
@@ -370,13 +370,13 @@ describe("TAHAWY Association pool context guard", () => {
         reason, status, idempotency_key
       ) VALUES (
         'association-review-hold', 'association-allocation', 'association-order',
-        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'canonical-product', '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         'unverified', NULL, 'canonical_identity_needs_review', 'held',
         'association-tahawy-review-hold:association-allocation'
       )
     `).run()).toThrow(/cannot be replaced/);
     expect(db.query("SELECT amount_tahawy FROM association_tahawy_review_holds WHERE id='association-review-hold'").get())
-      .toEqual({ amount_tahawy: "1000" });
+      .toEqual({ amount_tahawy: "2500000000" });
 
     db.query("UPDATE canonical_product_identities SET verification_status='verified', verified_at='2026-10-26T00:00:00Z' WHERE id='canonical-product'").run();
     expect(() => insertAssociationReward("100", "reward-after-review-hold"))
@@ -415,7 +415,7 @@ describe("TAHAWY Association pool context guard", () => {
         reason, status, idempotency_key
       ) VALUES (
         'blank-timestamp-review-hold', 'association-allocation', 'association-order',
-        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'canonical-product', '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         'verified', '   ', 'canonical_identity_needs_review', 'held',
         'association-tahawy-review-hold:association-allocation'
       )
@@ -427,7 +427,7 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("records a TAHAWY review hold when the order has no canonical product identity", () => {
     db.close();
-    resetDatabase("1000", true, 3, null);
+    resetDatabase("2500000000", true, 3, null);
 
     db.query(`
       INSERT INTO association_tahawy_review_holds (
@@ -436,7 +436,7 @@ describe("TAHAWY Association pool context guard", () => {
         reason, status, idempotency_key
       ) VALUES (
         'missing-canonical-review-hold', 'association-allocation', 'association-order',
-        NULL, '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        NULL, '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         NULL, NULL, 'canonical_identity_needs_review', 'held',
         'association-tahawy-review-hold:association-allocation'
       )
@@ -454,7 +454,7 @@ describe("TAHAWY Association pool context guard", () => {
         reason, status, idempotency_key
       ) VALUES (
         'invalid-association-review-hold', 'association-allocation', 'association-order',
-        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'canonical-product', '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         'verified', '2026-10-26T00:00:00Z', 'canonical_identity_needs_review', 'held',
         'association-tahawy-review-hold:association-allocation'
       )
@@ -478,13 +478,13 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("accepts a reward no greater than the immutable pool", () => {
-    insertAssociationReward("1000");
+    insertAssociationReward("2500000000");
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward'").get())
-      .toEqual({ amount_tahawy: "1000" });
+      .toEqual({ amount_tahawy: "2500000000" });
   });
 
   test("rejects a single reward larger than the immutable pool", () => {
-    expect(() => insertAssociationReward("1001")).toThrow(
+    expect(() => insertAssociationReward("2500000001")).toThrow(
       /must fit the fulfilled order allocation pool/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
@@ -607,14 +607,14 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("keeps every Association payout state disabled", () => {
-    insertAssociationReward("1000");
+    insertAssociationReward("2500000000");
     for (const status of ["eligible", "payable", "paid"]) {
       expect(() => db.query(
         "UPDATE association_reward_tahawy SET status = ? WHERE id = 'association-reward'",
       ).run(status)).toThrow();
       expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-reward'")
         .get()).toEqual({ status: "held" });
-      expect(() => insertAssociationReward("1000", `direct-${status}-attempt`, status)).toThrow();
+      expect(() => insertAssociationReward("2500000000", `direct-${status}-attempt`, status)).toThrow();
     }
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 1 });
@@ -622,8 +622,8 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects association rewards before order fulfillment", () => {
     db.close();
-    resetDatabase("1000", false);
-    expect(() => insertAssociationReward("1000")).toThrow();
+    resetDatabase("2500000000", false);
+    expect(() => insertAssociationReward("2500000000")).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id = 'association-order'").get())
       .toEqual({ status: "accepted" });
   });
@@ -632,7 +632,7 @@ describe("TAHAWY Association pool context guard", () => {
 
 describe("TAHAWY Association floor remainder to Budget Surplus", () => {
   test("allows equal floor shares plus exactly the confirmed remainder, and rejects over-allocation", () => {
-    resetDatabase("1000", true);
+    resetDatabase("2500000000", true);
     insertAssociationReward("333", "association-floor-first");
     insertUser("association-merchant-two", "merchant");
     insertUser("association-merchant-three", "merchant");
@@ -686,19 +686,19 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
 
 describe("TAHAWY Association unearned pool disposition", () => {
   test("accepts the complete Association pool as confirmed unearned when no eligible merchants qualify", () => {
-    resetDatabase("1000", true, 2);
+    resetDatabase("2500000000", true, 2);
     db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
       ) VALUES (
-        'association-no-eligible-surplus', 'association-allocation', 'association', '1000',
+        'association-no-eligible-surplus', 'association-allocation', 'association', '2500000000',
         'EGP', 'confirmed_unearned', 'budget-surplus-tahawy:association-allocation:association-no-eligible'
       )
     `).run();
 
     expect(db.query(
       "SELECT amount_tahawy,reason FROM budget_surplus_tahawy_entries WHERE id='association-no-eligible-surplus'",
-    ).get()).toEqual({ amount_tahawy: "1000", reason: "confirmed_unearned" });
+    ).get()).toEqual({ amount_tahawy: "2500000000", reason: "confirmed_unearned" });
 
     expect(() => db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
@@ -714,7 +714,7 @@ describe("TAHAWY Association unearned pool disposition", () => {
 
 describe("TAHAWY Association completed reversal capacity", () => {
   test("does not restore Association pool capacity until the linked reversal has a terminal reversed event", () => {
-    resetDatabase("1000");
+    resetDatabase("2500000000");
     db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
@@ -779,12 +779,12 @@ describe("TAHAWY Association completed reversal capacity", () => {
 
 describe("TAHAWY Budget Surplus source immutability", () => {
   test("prevents changing or deleting an original TAHAWY surplus disposition", () => {
-    resetDatabase("1000", true, 3);
+    resetDatabase("2500000000", true, 3);
     db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
       ) VALUES (
-        'immutable-association-surplus', 'association-allocation', 'association', '1000',
+        'immutable-association-surplus', 'association-allocation', 'association', '2500000000',
         'EGP', 'confirmed_unearned', 'immutable-association-surplus-key'
       )
     `).run();
@@ -806,7 +806,7 @@ describe("TAHAWY Budget Surplus source immutability", () => {
       id: "immutable-association-surplus",
       allocation_id: "association-allocation",
       component_key: "association",
-      amount_tahawy: "1000",
+      amount_tahawy: "2500000000",
       currency: "EGP",
       reason: "confirmed_unearned",
       idempotency_key: "immutable-association-surplus-key",
@@ -823,7 +823,7 @@ describe("TAHAWY Association REPLACE protection", () => {
         currency, rule_version, idempotency_key
       ) VALUES (
         'replace-protected-component-accrual', 'association-allocation', 'association-order',
-        'association', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'association', '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         'replace-protected-component-accrual-key'
       )
     `).run();
@@ -833,12 +833,12 @@ describe("TAHAWY Association REPLACE protection", () => {
         currency, rule_version, idempotency_key
       ) VALUES (
         'replacement-component-accrual-id', 'association-allocation', 'association-order',
-        'association', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'association', '2500000000', 'EGP', 'commission-split-v2-50-20-20-10',
         'replacement-component-accrual-key'
       )
     `).run()).toThrow(/cannot be replaced/);
     expect(db.query("SELECT amount_tahawy FROM commission_component_accruals WHERE id='replace-protected-component-accrual'").get())
-      .toEqual({ amount_tahawy: "1000" });
+      .toEqual({ amount_tahawy: "2500000000" });
 
     insertAssociationReward("400", "replace-protected-association-reward");
     expect(() => db.query(`
