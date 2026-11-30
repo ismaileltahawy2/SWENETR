@@ -23,16 +23,23 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
   const currencyRegistryExists = db.query("SELECT 1 AS found FROM sqlite_schema WHERE type='table' AND name='currency_definition_registry_current'").get();
+  let approvedEgpDefinitionId: string | null = null;
   if (currencyRegistryExists) {
-    seedApprovedEgpCurrencyFixture(db);
+    approvedEgpDefinitionId = seedApprovedEgpCurrencyFixture(db);
     installLegacyV4OrderFixtureTrigger(db);
   }
   // These suites exercise commission/reserve or safe-integer invariants, not
   // currency registry enforcement; dedicated currency migration tests retain
   // coverage of these production guards.
   db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
-    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
+  const productCurrencyColumns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{ name:string }>).map(row=>row.name));
+  if (productCurrencyColumns.has("currency_minor_unit_precision") && productCurrencyColumns.has("currency_definition_version_id") && approvedEgpDefinitionId) {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'EGP',2,?)")
+      .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5, approvedEgpDefinitionId);
+  } else {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
+  }
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
   const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id");
   if (hasCurrencySnapshot) {
@@ -87,7 +94,7 @@ function createEligibleAssociationRewardDatabase() {
     if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
-  seedApprovedEgpCurrencyFixture(db);
+  const approvedEgpDefinitionId = seedApprovedEgpCurrencyFixture(db);
   installLegacyV4OrderFixtureTrigger(db);
   // Association ledger tests use pre-launch historical fulfilled-order fixtures;
   // their focus is pool eligibility, not the separate fulfillment launch guard.
@@ -102,10 +109,10 @@ function createEligibleAssociationRewardDatabase() {
   db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
     .run("association-canonical-product", "Fixture Brand", "Fixture Model", "new", "fixture-brand-model-new", "verified", "2026-10-25T00:00:00Z");
 
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
-    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 2000, 5, "association-canonical-product", "active");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
-    .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 2000, 5, "association-canonical-product", "active");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active','EGP',2,?)")
+    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 2000, 5, "association-canonical-product", approvedEgpDefinitionId);
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active','EGP',2,?)")
+    .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 2000, 5, "association-canonical-product", approvedEgpDefinitionId);
 
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
