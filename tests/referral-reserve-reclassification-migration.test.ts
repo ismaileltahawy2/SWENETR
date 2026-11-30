@@ -214,8 +214,7 @@ test("referral settlement cannot commit before both referral components are full
       ?,?,?,?,?`;
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status,
-       referral_tree_rule_version,referral_distribution_policy_version
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
@@ -226,7 +225,7 @@ test("referral settlement cannot commit before both referral components are full
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer",
@@ -849,7 +848,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
       ?,?,?,?,?`;
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("writer-order", "writer-product", "writer-merchant", "Writer Customer",
@@ -954,7 +953,7 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("held-order", "held-product", "held-merchant", "Held Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         1_000, 1_000, 41_000, 40_000,
