@@ -157,9 +157,9 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
     !orderHandler.includes("buyerCommissionPrice.commissionMinor") ||
-    !orderHandler.includes("buyerCommissionPrice.buyerCommissionMinor") ||
-    !orderHandler.includes("buyerCommissionPrice.sellerCommissionMinor") ||
-    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerCommissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.sellerCommissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
     !orderHandler.includes("buyerCommissionPrice.sellerNetMinor") ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("o.commission_snapshot_required=?") ||
@@ -179,16 +179,16 @@ if (home.includes("calculateIncludedPrice") ||
     dashboard.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
     !dashboard.includes("return priceMinor;") ||
-    !home.includes('selectedProduct.currency !== "EGP"') ||
+    !home.includes("Number.isInteger(selectedProduct.currency_minor_unit_precision)") ||
     !dashboard.includes("o.commission_snapshot_required === 1") ||
-    !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
+    !home.includes("!Number.isInteger(selectedProduct.currency_minor_unit_precision)") ||
     !dashboard.includes("Number.isSafeInteger(minor)") ||
     !dashboard.includes("دقة غير موثقة") ||
     !home.includes("Buyer commission 1.25%") ||
     !home.includes("Buyer payable total") ||
     !home.includes("splitCommissionPayersTahawy(grossMinor)") ||
     !home.includes("commissionPreviewEnabled && buyerFeePreview") ||
-    !home.includes('selectedProduct.currency !== "EGP"')) {
+    !home.includes("Number.isInteger(selectedProduct.currency_minor_unit_precision)")) {
   failures.push("Storefront and merchant dashboard must preserve merchant-listed gross, display only the protected-gate 1.25% buyer fee, and retain precision-safe historical presentation");
 }
 
@@ -387,7 +387,7 @@ if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUn
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
     !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
     !merchantListedPricing.includes("merchantGrossTotalMinor") ||
     !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||
