@@ -83,21 +83,27 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
 function insertAllocation(db: Database, orderId: string, grossMinor: number) {
   const commissionMinor = calculateCommissionMinor(grossMinor);
   const parts = calculateFixedCommissionComponents(commissionMinor);
-  db.query(`
-    INSERT INTO commission_allocations (
-      id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-      commission_rate_rule_version,project_share_minor,referral_share_minor,
-      association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-      rule_version,referral_channel_rule_version,status
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')
-  `).run(
-    "allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor,
-    commissionMinor, COMMISSION_RATE_RULE_VERSION, parts.projectShareMinor,
-    parts.referralTreeShareMinor + parts.transactionReferralShareMinor,
-    parts.associationPoolMinor, parts.referralTreeShareMinor,
-    parts.transactionReferralShareMinor, parts.ruleVersion,
-    "referral-channel-v2-full-share-to-sole-verified-path",
-  );
+  const available=new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{name:string}>).map(row=>row.name));
+  const columns=[
+    "id","order_id","idempotency_key","currency","gross_minor","commission_minor",
+    "commission_rate_rule_version","project_share_minor","referral_share_minor",
+    "association_pool_minor","referral_tree_share_minor","transaction_referral_share_minor",
+    "rule_version","referral_channel_rule_version","status",
+  ];
+  const values:unknown[]=[
+    "allocation-"+orderId,orderId,"key-"+orderId,"EGP",grossMinor,commissionMinor,
+    COMMISSION_RATE_RULE_VERSION,parts.projectShareMinor,
+    parts.referralTreeShareMinor+parts.transactionReferralShareMinor,
+    parts.associationPoolMinor,parts.referralTreeShareMinor,
+    parts.transactionReferralShareMinor,parts.ruleVersion,
+    "referral-channel-v2-full-share-to-sole-verified-path","pending",
+  ];
+  if(available.has("commission_destination_policy_version")){
+    columns.push("commission_destination_policy_version");
+    const order=db.query("SELECT commission_destination_policy_version FROM orders WHERE id=?").get(orderId) as {commission_destination_policy_version:string|null}|null;
+    values.push(order?.commission_destination_policy_version??null);
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(()=>"?").join(",")})`).run(...values);
 }
 
 // Historical source-row fixture: preserve the original 1% amount and 50/40/10 split.
