@@ -151,7 +151,7 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 // the immutable shared-payer snapshot. Merchant gross remains unchanged whether
 // the gate is open or closed; an accepted snapshotless order is activated in place.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
-    !orderHandler.includes("snapshotCommissionOrderLine({") ||
+    !orderHandler.includes("snapshotCommissionOrderPayers({") ||
     !orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
     !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
