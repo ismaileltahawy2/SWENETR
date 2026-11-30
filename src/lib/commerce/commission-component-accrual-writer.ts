@@ -1,7 +1,8 @@
 export type CommissionComponentKey =
   | "project"
   | "referral_tree"
-  | "transaction_referral";
+  | "transaction_referral"
+  | "association";
 
 export type CommissionComponentAccrualDb = {
   prepare(sql: string): {
@@ -18,7 +19,7 @@ const INSERT_HELD_COMPONENT_ACCRUAL_SQL =
   "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) SELECT ?,?,?,?,?,?,?,'held',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)";
 
 /**
- * Prepare the three immutable TAHAWY component accrual statements for the caller's
+ * Prepare the four immutable component accrual statements for the caller's
  * fulfillment transaction. This module never executes a statement or a batch.
  */
 export function buildCommissionComponentAccrualStatements(input: {
