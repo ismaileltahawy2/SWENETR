@@ -1,12 +1,27 @@
 # SWENETR — Living Master Project Plan
 
-**Document purpose:** Preserve the full approved vision while separating shipped and verified work from planned features and unvalidated proposals. This document is cumulative: adding a feature does not delete or silently replace an earlier idea.
+**Document purpose:** Preserve the full approved vision, decision history and implementation provenance. This is a cumulative historical project plan, not the live release dashboard or the sole authority for current policy. It does not delete or silently replace earlier ideas.
 
-**Current release:** First deployed commerce MVP, `swenetr-trade`.
-**Public URL:** https://swenetr-trade.higgsfield.app
-**Current release status (2026-10-18, end-of-day checkpoint):** Latest source changes are committed to `main` (`08f17a2` category expansion, following `2188887` storefront discovery/merchant tools and `16ee7c7` storefront controls/metrics/workspace). The latest deployment operation returned `status: deployed`, but direct production HTTP checks of `/`, `/about`, `/contact`, `/suggestions`, `/policies`, and `/brand/swenetr-wordmark.svg` all returned `401 application/json {"error":"unauthenticated"}`. This is a hard P0 release/access blocker: deployment status does not prove public usability, and visual/production acceptance cannot be claimed. After the final category-length and wordmark adjustments, the UI contract check passed (14 files checked), `tsc --noEmit` passed, and the full client/server Vite production build succeeded. The database schema confirms `products.deleted_at` and `public_messages` exist. No public-community gallery publishing is authorized. Payment collection, full supplier integrations, full multilingual translation, legal review, production security review and authenticated end-to-end acceptance remain outstanding.
-**Budget constraint:** EGP 0 cash budget. Use free tiers and locally authored SVG/CSS where possible; never assume a provider's free limits are permanent. Current account could not submit Higgsfield image generation because its plan requires Basic or higher, so the first release does not claim AI-generated hero media.
-**Publishing constraint:** Do not publish to the Higgsfield public community gallery unless the owner explicitly changes this decision. Deploying a private/unlisted standalone website is allowed.
+## Current canonical state — 2026-11-30
+
+- **Current release / launch authorization:** No public launch, public availability claim or production release is authorized by the current project governance. The owner must issue an explicit launch command only after build, design, legal, security and environment acceptance gates are complete.
+- **Historical deployment record:** The first Higgsfield commerce MVP and URL `https://swenetr-trade.higgsfield.app` are retained below as an October 2026 historical checkpoint. At that time, the provider reported `deployed`, while anonymous route/static-asset probes returned HTTP 401. That record is not proof of current availability, public acceptance or permission to relaunch.
+- **Repository readiness:** The GitHub repository is an active development workspace. Full application source/configuration/platform-binding migration from the current Higgsfield project is not yet established as complete. Do not infer deployability from an isolated branch, a production build or an old provider deployment status.
+- **Current architecture authority:** [Architecture Control Plane](architecture/CONTROL-PLANE.md), [Architecture Roadmap](roadmap/ARCHITECTURE-ROADMAP.md) and [Knowledge Base Source-of-Truth Index](knowledge-base/SOURCE-OF-TRUTH-INDEX.md) govern current domain boundaries, approved policy and evidence status. This Master Plan preserves the larger product vision and chronological history.
+- **Current commercial policy:** 2.50% ordinary-sale commission on merchant-approved merchandise value captured at order time; exact 1.25% buyer / 1.25% seller payer split in TAHAWY precision; destination allocation 50% project / 10% Association / 20% vertical / 20% horizontal. The vertical and horizontal pools are independent. Superseded 1% and 50/40/10 examples remain historical only.
+- **Financial activation:** The commission gate defaults OFF. OFF creates no commission-specific snapshot or pending entitlement and blocks fulfillment. After explicit owner authorization, the original accepted order activates in place; no replacement order is created. This does not authorize collection, settlement, reserve release or payout.
+- **Current implementation status:** Source, migrations, tests, CI, device verification and production acceptance are separate states. The exact branch/commit evidence and unresolved blockers are maintained in the architecture roadmap and Knowledge Base; a successful check on one branch does not certify another.
+- **Budget/operations:** Prefer free/open-source tools and existing infrastructure. Treat the EGP 0 note below as a dated historical constraint, not proof that future services or provider tiers remain free.
+- **Publishing constraint:** Do not publish to a public builder/community gallery or launch a public site without explicit owner authorization.
+
+## Historical first-release checkpoint — 2026-10-18
+
+The following release snapshot is retained for provenance. Its deployment status, URL, implementation inventory, budget assumptions and acceptance findings describe that historical checkpoint only; they must not be read as current launch authorization or current source parity.
+
+**Historical release:** First commerce MVP recorded as `swenetr-trade`.
+**Historical URL:** https://swenetr-trade.higgsfield.app
+**Historical status (2026-10-18, end-of-day checkpoint):** Latest source changes at that time were committed to `main` (`08f17a2` category expansion, following `2188887` storefront discovery/merchant tools and `16ee7c7` storefront controls/metrics/workspace). The deployment operation returned `status: deployed`, but direct production HTTP checks of `/`, `/about`, `/contact`, `/suggestions`, `/policies`, and `/brand/swenetr-wordmark.svg` all returned `401 application/json {"error":"unauthenticated"}`. Deployment status therefore did not prove public usability or production acceptance. The UI contract check passed (14 files checked), `tsc --noEmit` passed, and the full client/server Vite production build succeeded at that checkpoint. The database schema then confirmed `products.deleted_at` and `public_messages` existed. Payment collection, full supplier integrations, full multilingual translation, legal review, production security review and authenticated end-to-end acceptance remained outstanding.
+**Historical budget note:** EGP 0 cash budget was recorded for that period. Prefer free/open-source tools, but verify current terms and limits before relying on any provider tier.
 
 ## 1. Historical record
 
@@ -24,9 +39,9 @@
 - **PROPOSED / needs owner approval:** an idea that must not be treated as approved until the owner explicitly approves it.
 - **BLOCKED / external dependency:** requires a provider API, account, contract, legal review, credentials, budget or platform permission.
 
-## 3. Current implementation ledger
+## 3. Historical first-release implementation ledger (checkpoint 2026-10-18)
 
-### Shipped / build-confirmed in the first release
+### Recorded as shipped / build-confirmed in the historical first release
 
 - Standalone-branded Arabic-first SWENETR website, currently hosted on a temporary builder-provided subdomain; custom domain is not yet connected.
 - Black/obsidian and muted-gold visual system, responsive layout, authored SVG brand mark, geometric network illustration, CSS motion, reduced-motion support and product catalogue UI.
@@ -38,7 +53,7 @@
 - Three seeded catalogue products are explicitly illustrative examples, not supplier offers or proof of market demand.
 - Build/deploy completed successfully at `https://swenetr-trade.higgsfield.app`; community listing is confirmed false.
 
-### Not shipped / must not be represented as live
+### Recorded as not shipped at that historical checkpoint
 
 - No card/mobile-wallet payments, escrow, payouts or real commission settlement.
 - No verified referral attribution engine, fraud scoring, multi-hop attribution, or enforced partner commission contracts. The optional referral code is recorded as text only; commission status is bookkeeping metadata, not a payable amount.
@@ -216,7 +231,7 @@ Keep dates, source discussions and status history when adding future items. Lega
 | Shipping / supplier failure | Confirm stock, SLA, customer consent on material changes, alternate route | Future phase |
 | Site trust / launch quality | End-to-end tests, privacy/terms, support and incident response | Partial MVP only; launch gate pending |
 
-## 11. Execution priorities (ordered; current release)
+## 11. Historical execution priorities (ordered; first-release checkpoint)
 
 These priorities order the next work; they do not delete or cancel any approved future concept. Priority is based on user safety, data integrity, release risk and dependency order.
 
@@ -230,9 +245,9 @@ These priorities order the next work; they do not delete or cancel any approved 
 
 **Current gate:** automated tests and the production build pass; local browser smoke checks cover layout only. The live browser session is redirected to Higgsfield sign-in and cannot verify the production UI or authenticated commerce flows from this sandbox. Treat the MVP as a limited demonstration, not a production-ready commerce service, until a genuine authenticated production acceptance pass is completed.
 
-## 12. Zero-cash roadmap and release gates
+## 12. Historical zero-cash roadmap and release gates (2026-10-18; current priorities are in the Architecture Roadmap)
 
-### Phase 0 — Secure the foundation (current)
+### Phase 0 — Secure the foundation (historical first-release phase)
 
 - Keep the source repository and living plan.
 - Ensure the public subdomain is not listed in the community feed.
@@ -380,7 +395,7 @@ This is an additive test record. It preserves the previous release ledger and do
 - Source validation currently bounds product title to 100 characters, description to 600, category to 120, price to 100,000,000 EGP, stock to 1,000,000, and order quantity to 100; the order quantity control caps input at `min(100, available stock)`. These limits are present in code, but the reported validation message could not be reproduced through the blocked public UI. Do not claim it fixed until the exact form/input and request are reproducible after public access returns.
 - No new production deployment was triggered during this check: the live request is being rejected with the same platform-style 401 on static assets and unrelated routes, so source-only redeployment without an identified change would not be a verified fix.
 
-### Current next actions (priority order)
+### Next actions recorded at the 2026-10-18 verification checkpoint (historical)
 
 1. **P0:** resolve the platform-level 401 through available Higgsfield access/deployment controls or provider support; then retest from a clean, unauthenticated browser.
 2. **P0:** once public access is restored, run full route/asset, desktop/mobile visual, login/register, merchant product create/delete, customer order, cancel/stock restoration and order-validation tests.
@@ -412,7 +427,7 @@ Both older records are unlisted from the community feed and have no contest subm
 - User has approved moving away from Higgsfield after repeated anonymous HTTP 401 responses. A Vercel integration is a candidate deployment path, but it is not connected yet; the target provider account and database must be available before deployment and migration. No new hosting target or database has been created, and no data has been migrated.
 - Do not cut over or retire the current host until a full private data export, schema-compatible target DB, environment secrets, auth/session behavior, public static assets, and end-to-end commerce tests have been verified. Preserve the old URL for rollback until the user can test the replacement; custom domain remains a later step.
 
-### Approved next execution order
+### Approved next execution order recorded on 2026-10-18 (historical)
 
 1. Connect a browser automation integration for deleting the two exact undeployed website records through Higgsfield's authenticated UI; verify only those two disappear and the live site remains.
 2. Connect the target hosting integration/account; prepare a private D1 export and target schema migration, without placing sensitive records in Git.

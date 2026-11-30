@@ -1,0 +1,33 @@
+# Changelog
+
+All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
+
+## 2026-11-30 — Architecture reconciliation and six-domain control baseline
+
+- Reconciled the architecture control plane against the current owner-approved commission, payer, destination, referral, Association, launch-gate and TAHAWY boundaries.
+- Reconciled vertical registration-tree weighting to the owner-approved child-double-parent rule (root-to-leaf 1:2:4, and 1:2:4:8 for four levels); the later same-day correction below explicitly supersedes the earlier root-heavy wording and preserves root-heavy snapshots as historical V2 only.
+- Clarified the commission basis as merchant-approved merchandise value captured at order time, with non-merchandise fees and platform-funded discounts excluded.
+- Added explicit six-domain dependency mapping, launch gates, work-package exit evidence and branch-specific verification states.
+- Expanded Knowledge Base traceability to owner decisions, superseded historical policy, current implementation branches and exact-head CI/device evidence.
+- Expanded business-model boundaries for free core Store OS/POS, no hidden commission markup, provider/custody responsibilities and deferred regulated capabilities.
+- Expanded the IP register to include the route network, Store OS/POS, financial architecture, TAHAWY representation, AI control plane and source/design assets without asserting legal title or registration.
+- Preserved the official project origin as 2026-10-01 — ولادة الفكرة واختيار الاسم.
+- Documentation only on the architecture branch. No application source, migration, test, financial runtime, production database, deployment or public-release behavior changed.
+- CI evidence recorded in the Knowledge Base is scoped to the exact commit; this new documentation head requires a fresh verification run.
+
+## 2026-11-29 — Architecture control plane baseline
+
+- Added the initial architecture control plane covering product vision, non-negotiable principles, actors, bounded domains, approved commercial-policy baseline, canonical financial truth, change governance and status vocabulary.
+- Added a dependency-ordered architecture roadmap and parallelization rules.
+- Added the Knowledge Base source-of-truth index and cross-document propagation checklist.
+- Added business-model and regulatory-boundary documentation.
+- Added the initial IP register structure; no registration or legal ownership claim is made.
+- Preserved the official project origin as 2026-10-01 — ولادة الفكرة واختيار الاسم.
+- Documentation only. No application source, tests, migrations, financial runtime, UI implementation, deployment or public release changed.
+- Automated propagation, source migration completeness and runtime readiness are not claimed.
+
+## 2026-11-30 — Registration-referral weighting policy correction
+
+- Supersedes the 2026-11-07 root-heavy interpretation: the owner's explicit 2026-11-05 correction is child-double-parent, root-to-leaf 1:2:4 (and 1:2:4:8 for four levels). Each child receives twice its parent.
+- Keep `registration-tree-v1-child-double-parent` as the active rule. Preserve `registration-tree-v2-parent-double-child` only for historical snapshots; do not reinterpret or recalculate prior entitlements.
+- This correction does not alter the independent 20% vertical and 20% horizontal pools or the 50/10/20/20 commission component split.
