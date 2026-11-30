@@ -35,7 +35,17 @@ import {
   type PendingReferralV4TahawyPersistencePlan,
 } from "./commission-pending-referral-v4-writer";
 
-export { COMMISSION_DESTINATION_POLICY_V2, COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionPayerTahawyOrderLine, reviseCommissionPayerTahawyOrderLine };
+export {
+  COMMISSION_DESTINATION_POLICY_V2,
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
+};
+export {
+  hasValidBuyerPaidCommissionOrderSnapshot,
+  reviseBuyerPaidCommissionOrderSnapshot,
+  SHARED_COMMISSION_POLICY_VERSION,
+} from "./buyer-paid-commission-pricing";
 
 export const UNIFIED_COMMISSION_ENGINE_VERSION =
   "swenetr-commission-engine-v1-2026-11-26" as const;
