@@ -50,21 +50,34 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
   const payableTotal = 50_500 * quantity;
   const commissionMinor = calculateCommissionMinor(payableTotal);
   const basis = explicitBasis ?? payableTotal;
-  db.query(`
-    INSERT INTO orders (
-      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-      commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,commission_total_minor,
-      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-    ) VALUES (?, 'product-a', 'seller-a', 'Customer A', '0000000000', 'Test address',
-      ?, 50500, ?, ?, 'EGP', 'accepted', 1,
-      'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-      'buyer', 'commission-split-v2-50-20-20-10', ?, ?, 0, ?, ?)
-  `).run(id, quantity, payableTotal, basis, commissionMinor, commissionMinor,
-    payableTotal + commissionMinor, payableTotal);
+  const productCurrency = db.query(
+    "SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='product-a'",
+  ).get() as { currency_minor_unit_precision:number|null; currency_definition_version_id:string|null } | null;
+  const policyColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{name:string}>).map(row=>row.name));
+  const columns = [
+    "id","product_id","merchant_id","customer_name","customer_phone","delivery_address",
+    "quantity","unit_price_minor","total_minor","commission_basis_minor","currency","status",
+    "commission_snapshot_required","commission_policy_version","commission_transaction_kind",
+    "commission_rate_rule_version","commission_rate_basis_points","commission_payer_rule_version",
+    "commission_payer","commission_split_rule_version","commission_total_minor",
+    "buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+  ];
+  const values:unknown[]=[
+    id,"product-a","seller-a","Customer A","0000000000","Test address",quantity,50_500,
+    payableTotal,basis,"EGP","accepted",1,"commission-policy-v4-ordinary-250bp-buyer-pays",
+    "ordinary_sale","commission-rate-v2-250bp",250,"commission-payer-v1-buyer-full-fee",
+    "buyer","commission-split-v2-50-20-20-10",commissionMinor,commissionMinor,0,
+    payableTotal+commissionMinor,payableTotal,
+  ];
+  if(policyColumns.has("currency_minor_unit_precision")&&policyColumns.has("currency_definition_version_id")){
+    columns.push("currency_minor_unit_precision","currency_definition_version_id");
+    values.push(productCurrency?.currency_minor_unit_precision??null,productCurrency?.currency_definition_version_id??null);
+  }
+  if(policyColumns.has("commission_destination_policy_version")){
+    columns.push("commission_destination_policy_version");
+    values.push("commission-destination-v2-project50-association10-horizontal20-vertical20");
+  }
+  db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(()=>"?").join(",")})`).run(...values);
 }
 
 function insertAllocation(db: Database, orderId: string, grossMinor: number) {
