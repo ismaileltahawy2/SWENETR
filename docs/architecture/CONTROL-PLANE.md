@@ -86,9 +86,9 @@ These are allocations of the commission, not extra customer charges and not perc
 - Vertical referral is registration ancestry, not transaction routing. It has separate customer-registration and merchant-registration sides.
 - If both sides have verified eligible paths, allocate 10% of total commission to each side. If only one side has a verified eligible path and the other is authoritatively absent, that side receives the full 20%. If both are authoritatively absent, the full vertical pool goes to vertical Budget Surplus. If either side is unverified, hold the vertical pool; do not infer absence.
 - Beneficiaries are the actual verified ancestors on the specific referred account's registration chain, at most one account per level. Siblings, peers and unrelated accounts at the same depth are not beneficiaries.
-- **Approved tree weighting is root-heavy and normalized:** 1 level = 1; 2 levels = 2:1; 3 levels = 4:2:1; 4 levels = 8:4:2:1; generally (2^{n-1}:...:4:2:1) from root to leaf. Compute exact rational shares with integer arithmetic; floor first, then distribute indivisible units by largest fractional remainder, with ties resolved in root-to-leaf order.
+- **Approved tree weighting is child-double-parent from root to leaf:** 1 level = 1; 2 levels = 1:2; 3 levels = 1:2:4; 4 levels = 1:2:4:8; generally (1:2:4:...:2^{n-1}). Each child receives twice its parent's weight. Compute exact rational shares with integer arithmetic; floor first, then distribute indivisible units by largest fractional remainder, with ties resolved in root-to-leaf order.
 - The executing account is excluded from its own registration ancestry reward.
-- **Implementation caveat:** the owner-approved weighting decision records that older splitters used the inverse root-to-leaf weighting and that the required versioned order/allocation snapshot is not yet demonstrated. Do not flip a shared splitter in place or claim the new weighting is fully implemented until a separate immutable weighting version, historical compatibility and migration/tests are proven.
+- **Version compatibility:** `registration-tree-v1-child-double-parent` is the active child-double-parent rule (root-to-leaf 1:2:4:8); `registration-tree-v2-parent-double-child` is retained only for historical root-heavy snapshots. Current order placement and V4 settlement use V1; preserve any persisted historical V2 value without reinterpretation. The 2026-11-07 root-heavy interpretation is superseded by the owner's explicit 2026-11-05 correction; no later owner reversal is recorded.
 
 ### 5.4 Horizontal merchant transaction referral
 
@@ -182,7 +182,7 @@ The official first event remains **2026-10-01 — ولادة الفكرة واخ
 
 1. Preserve this control plane as the cross-domain authority and keep owner decisions linked from the Knowledge Base.
 2. Reconcile all active source and migration contracts against the domain map; maintain a separate implementation/evidence state per branch and commit.
-3. Resolve the vertical weighting version gap before enabling new tree allocations; preserve historical weighting and records.
+3. Preserve the active V1 child-double-parent weighting and historical V2 snapshots exactly; verify order → allocation → reward/settlement version equality without rewriting historical records.
 4. Finish source migration and platform binding parity before any deployability claim.
 5. Close Worker/D1, security, privacy, backup/restore, legal/provider and device acceptance gates.
 6. Map the approved domain contracts to customer, merchant, supplier/business and owner experiences before design sign-off.
