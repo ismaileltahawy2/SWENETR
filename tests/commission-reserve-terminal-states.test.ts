@@ -88,6 +88,7 @@ function createEligibleAssociationRewardDatabase() {
   }
 
   seedApprovedEgpCurrencyFixture(db);
+  installLegacyV4OrderFixtureTrigger(db);
   // Association ledger tests use pre-launch historical fulfilled-order fixtures;
   // their focus is pool eligibility, not the separate fulfillment launch guard.
   db.exec("DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot; DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_buyer_paid_snapshot;");
