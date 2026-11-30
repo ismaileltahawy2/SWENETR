@@ -1002,6 +1002,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (order.commission_snapshot_required !== 1) {
         return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
       }
+      if (!order.customer_user_id) {
+        return { ok: false as const, message: "لا يمكن إتمام طلب ضيف عبر مسار الإحالة والعمولة قبل ربطه بحساب عميل موثق؛ لم ننشئ مخزنًا ماليًا أو قيود إحالة بهوية مصطنعة." };
+      }
       // All new commission writes go through the pending vault and canonical journal.
       // Legacy allocation writers remain unreachable compatibility code for historical review only.
       const mustHoldCommission = true;
@@ -1310,7 +1313,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             vault:vaultInput,
             plan:tahawyPlan,
             sellerMerchantId:user.id,
-            customerId:order.customer_user_id ?? "guest-order:"+order.id,
+            customerId:order.customer_user_id,
             planSha256:tahawyPlanSha256,
             evidenceSha256:destinationEvidenceSha256,
           }));
