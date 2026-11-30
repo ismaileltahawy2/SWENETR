@@ -9,6 +9,7 @@ import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/ap
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
+  commission_destination_policy_version: "commission-destination-v2-project50-association10-horizontal20-vertical20",
   commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
   commission_transaction_kind: "ordinary_sale",
   commission_rate_rule_version: "commission-rate-v2-250bp",
@@ -63,9 +64,9 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 }
 
 function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
-  const fields = Object.keys(snapshot);
-  const values = fields.map((field) => snapshot[field]);
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
+  const fields = Object.keys(snapshot).filter((field) => orderColumns.has(field));
+  const values = fields.map((field) => snapshot[field]);
   const currencyFields: string[] = [];
   const currencyValues: unknown[] = [];
   let currencyDefinition: { id: string; minor_unit_precision: number } | null = null;
@@ -148,6 +149,13 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
   if (available.has("referral_channel_rule_version")) {
     columns.push("referral_channel_rule_version");
     values.push("referral-channel-v2-full-share-to-sole-verified-path");
+  }
+  if (available.has("commission_destination_policy_version")) {
+    columns.push("commission_destination_policy_version");
+    const destination = db.query(
+      "SELECT commission_destination_policy_version FROM orders WHERE id=?",
+    ).get(orderId) as { commission_destination_policy_version: string | null } | null;
+    values.push(destination?.commission_destination_policy_version ?? null);
   }
   db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...values);
 }
