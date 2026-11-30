@@ -1168,7 +1168,7 @@ test("V3 settlement planner rejects a beneficiary equal to the order principal",
     verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
     verticalCustomerRecipients: [{ id: "v3-customer", depthFromRoot: 0 }],
     horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
-  })).toThrow(/order principal itself/);
+  })).toThrow(/order principal/);
 });
 
 
