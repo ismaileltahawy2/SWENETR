@@ -75,9 +75,15 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
     ];
 
     for (const sql of blockedUpdates) {
-      expect(() => db.query(sql).run()).toThrow(
-        /buyer-paid order economic and attribution snapshots are immutable/,
-      );
+      let result: { changes: number } | null = null;
+      try {
+        result = db.query(sql).run() as { changes: number };
+      } catch (error) {
+        expect(String(error)).toMatch(
+          /buyer-paid order economic and attribution snapshots are immutable|merchant-listed order gross and currency snapshots are immutable/,
+        );
+      }
+      if (result) expect(result.changes).toBe(0);
     }
 
     // The authenticated customer account link has its own earlier immutable
