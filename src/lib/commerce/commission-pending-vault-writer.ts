@@ -45,7 +45,7 @@ export function buildPendingCommissionVaultInsert(input: {
     || input.projectShareTahawy !== expected.projectTahawy.toString()
     || input.referralTreeShareTahawy !== expected.referralTreeTahawy.toString()
     || input.transactionReferralShareTahawy !== expected.transactionReferralTahawy.toString()
-    || input.associationShareTahawy !== null) {
+    || input.associationShareTahawy !== expected.associationTahawy.toString()) {
     throw new TypeError("pending vault TAHAWY amounts do not match the gross-sale 250bp policy snapshot");
   }
  }
