@@ -65,9 +65,10 @@ test("customer and merchant identity are derived from the authenticated server s
 
 test("fulfillment derives the remaining quantity and commission from immutable adjustments", () => {
   expect(fulfillment).toContain("ORDER BY sequence_number ASC");
-  expect(fulfillment).toContain("const activatedFromSnapshotless = order.commission_snapshot_required === 0");
-  expect(fulfillment).toContain("if (activatedFromSnapshotless)");
-  expect(fulfillment).toContain("snapshotless adjustment unexpectedly contains TAHAWY commission evidence");
+  expect(fulfillment).toContain("const snapshotlessActivationExists = activationEvent?.count === 1");
+  expect(fulfillment).toContain("if (!snapshotlessActivationExists) throw new Error(\"TAHAWY adjustment evidence is missing without a snapshotless activation event\")");
+  expect(fulfillment).toContain("const hasPersistedTahawyAdjustment = [");
+  expect(fulfillment).toContain("adjustment.payer_rule_version,adjustment.original_payer_commission_total_tahawy");
   expect(fulfillment).toContain("reviseBuyerPaidCommissionOrderSnapshot");
   expect(fulfillment).toContain("quantityAdjustmentEvidenceSha256");
   expect(fulfillment).toContain("originalQuantity:originalOrderQuantity");
