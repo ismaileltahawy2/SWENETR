@@ -10,8 +10,7 @@ import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempo
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
 import { REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
-import { COMMISSION_DESTINATION_POLICY_V2, snapshotCommissionOrderLine } from "../commerce/commission-engine";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
+import { COMMISSION_DESTINATION_POLICY_V2, COMMISSION_PAYER_TAHAWY_RULE_VERSION, snapshotCommissionOrderPayers } from "../commerce/commission-engine";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 const uuid = () => crypto.randomUUID();
@@ -143,15 +142,18 @@ async function hasValidCommissionPayerTahawyOrderSnapshot(
     return false;
   }
   try {
-    const expected = snapshotCommissionPayerTahawyOrderLine({
+    const expected = snapshotCommissionOrderPayers({
       lineId: row.idempotency_key,
       merchantId: row.merchant_id,
-      unitPriceMinor: row.unit_price_minor,
+      listedUnitMinor: row.unit_price_minor,
+      merchantDiscountUnitMinor: 0,
       quantity: row.quantity,
-      currency: row.currency,
-      currencyMinorUnitPrecision: row.currency_minor_unit_precision,
-      currencyDefinitionVersionId: row.currency_definition_version_id,
-    });
+      currency: {
+        currency: row.currency,
+        minorUnitPrecision: row.currency_minor_unit_precision,
+        definitionVersionId: row.currency_definition_version_id,
+      },
+    }).tahawyPayer;
     const snapshotJson = JSON.stringify(expected);
     return row.commission_total_tahawy === expected.commissionTahawy
       && row.buyer_commission_tahawy === expected.buyerCommissionTahawy
@@ -289,13 +291,13 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // Merchant gross remains in the immutable unit-price and total fields.
   // The commission-only basis stays NULL until the protected launch gate is ON.
   const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;
-  let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderLine> | null = null;
-  let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
+  let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderPayers>["orderLine"] | null = null;
+  let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionOrderPayers>["tahawyPayer"] | null = null;
   let payerTahawySnapshotJson: string | null = null;
   let payerTahawySnapshotSha256: string | null = null;
   if (commissionLaunchEnabled) {
     try {
-      buyerCommissionPrice = snapshotCommissionOrderLine({
+      const orderPayers = snapshotCommissionOrderPayers({
         lineId: data.idempotencyKey,
         merchantId: product.owner_id,
         listedUnitMinor: merchantGrossUnitMinor,
@@ -307,15 +309,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
           definitionVersionId: product.currency_definition_version_id!,
         },
       });
-      payerTahawyOrderSnapshot = snapshotCommissionPayerTahawyOrderLine({
-        lineId: data.idempotencyKey,
-        merchantId: product.owner_id,
-        unitPriceMinor: merchantGrossUnitMinor,
-        quantity: data.quantity,
-        currency: product.currency,
-        currencyMinorUnitPrecision: product.currency_minor_unit_precision!,
-        currencyDefinitionVersionId: product.currency_definition_version_id!,
-      });
+      buyerCommissionPrice = orderPayers.orderLine;
+      payerTahawyOrderSnapshot = orderPayers.tahawyPayer;
     } catch {
       return { ok: false as const, message: "تعذر إنشاء لقطة العمولة الدقيقة؛ لم يتم حجز المخزون أو إنشاء الطلب." };
     }
