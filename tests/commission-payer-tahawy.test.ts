@@ -126,7 +126,7 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
   const ledgerReadModelSource = readFileSync("src/lib/api/commission.functions.ts", "utf8");
 
   test("new idempotent order creation persists the exact immutable TAHAWY snapshot", () => {
-    expect(orderSource).toContain("snapshotCommissionPayerTahawyOrderLine");
+    expect(orderSource).toContain("snapshotCommissionOrderPayers");
     expect(orderSource).toContain("payerTahawyOrderSnapshot.grossMinor !== commissionBasis");
     expect(orderSource).toContain("commission_payer_tahawy_snapshot_json");
     expect(orderSource).toContain("commission_payer_tahawy_snapshot_sha256");
