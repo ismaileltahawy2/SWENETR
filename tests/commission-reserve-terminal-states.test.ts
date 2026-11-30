@@ -1496,10 +1496,10 @@ test("commission allocation financial facts cannot be rewritten or deleted direc
     ).get("allocation-reserve-test"))
       .toEqual({
         gross_minor: 1000,
-        commission_minor: 10,
-        project_share_minor: 5,
-        referral_share_minor: 4,
-        association_pool_minor: 1,
+        commission_minor: 25,
+        project_share_minor: 13,
+        referral_share_minor: 10,
+        association_pool_minor: 2,
       });
   } finally {
     db.close();
@@ -1979,7 +1979,7 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=? WHERE id='reserve-update-exactness'",
     ).run(Number.MAX_SAFE_INTEGER + 1))
-      .toThrow(/positive safe integer minor-unit amount|referral rewards and reserves exceed the aggregate referral share/);
+      .toThrow(/positive safe integer minor-unit amount|referral rewards and reserves exceed the aggregate referral share|commission reserves exceed the allocation bucket share/);
 
     expect(db.query(
       "SELECT amount_minor FROM commission_reserves WHERE id='reserve-update-exactness'",
@@ -2000,12 +2000,12 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
 
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
-      1000, 10.5, 5, 4, 1,
+      400, 10.5, 5, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(() => insertAllocation.run(
       "allocation-unsafe-commission", "order-unsafe-commission", "commission:unsafe", "EGP",
-      1000, Number.MAX_SAFE_INTEGER + 1, 5, 4, 1,
+      400, Number.MAX_SAFE_INTEGER + 1, 5, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
@@ -2362,7 +2362,7 @@ test("versioned 50/20/20/10 split conserves every commission remainder from one 
       const orderId = `order-v2-remainder-${commission}`;
       insertOrder.run(
         orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer",
-        "0000000000", "Disposable test fixture", 1, commission * 100, commission * 100, "accepted",
+        "0000000000", "Disposable test fixture", 1, commission * 40, commission * 40, "accepted",
       );
       insertAllocation.run(
         `allocation-v2-remainder-${commission}`, orderId, `commission:v2-remainder:${commission}`,
@@ -2892,7 +2892,7 @@ test("referral settlement idempotency replay cannot create a second settlement r
       "reserve-settlement-idempotency",
       "allocation-reserve-test",
       "referral",
-      4,
+      10,
       "held_for_review",
     );
 
@@ -2960,7 +2960,7 @@ test("commission allocation idempotency replay cannot create a second allocation
     ).get()).toEqual({
       id: "allocation-reserve-test",
       idempotency_key: "commission:reserve-test",
-      commission_minor: 10,
+      commission_minor: 25,
     });
   } finally {
     db.close();
