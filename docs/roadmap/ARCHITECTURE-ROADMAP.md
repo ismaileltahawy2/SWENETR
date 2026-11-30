@@ -66,7 +66,7 @@ This is an evidence snapshot for **2026-11-30**, not an acceptance claim for the
 | Scope | Exact head | Current evidence | State |
 |---|---|---|---|
 | PR #202 — integrated Issue #200 source | `d0523937c935a9f14a1bd2f37ce3802e17a5cd91` | CircleCI `ci/circleci: verify` success on this exact head | Hosted CI success; PR remains Draft/open |
-| PR #220 — architecture baseline | `5e10f554f71a211bd577115532e5208a0c91a5d7` (before this documentation update) | CircleCI success on that earlier exact head | Documentation branch; new head requires fresh exact-head check |
+| PR #220 — architecture baseline | `009e44df4348bef8640f6c5beb8c5f5f8d2e77c8` | CircleCI failure on latest recorded head; preceding `edf1080e002f6a8e004b3680522b8f279953957d` passed | Documentation branch remains open; failure cause is not established without authenticated CircleCI logs |
 | PR #218 — V4 read-only reconciliation | `76e78dfaec0321a9e90353ccf8021532db4470da` | CircleCI failure on current PR head | Open; no merge or financial activation |
 | PR #224 — source/migration repair stack | `9137ed1372c79c939f3cffb5d04729a2e94f430a` | CircleCI failure on current PR head | Open; no merge |
 | `feat/six-domain-unification-20261130` | `58efcadd74166f3b1c5b735728747dff70ffb32c` | CircleCI failure on exact head | Active implementation branch; not accepted |
