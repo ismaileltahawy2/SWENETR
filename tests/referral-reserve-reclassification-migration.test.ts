@@ -93,8 +93,7 @@ test("referral reserve reclassification migration installs conservation view and
       "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_held_components'",
     ).get() as { sql: string };
     expect(heldTable.sql).toContain("UNIQUE(settlement_id,component_key)");
-    const heldUniqueIndexes = db.query("PRAGMA index_list('commission_referral_held_components')").all()
-      as Array<{ name: string; unique: number }>;
+    const heldUniqueIndexes = db.query("PRAGMA index_list('commission_referral_held_components')").all() as Array<{ name: string; unique: number }>;
     const heldUniqueColumnSets = heldUniqueIndexes.filter(index => index.unique === 1).map(index => {
       const escaped = index.name.replaceAll('"', '""');
       return (db.query("PRAGMA index_info(\"" + escaped + "\")").all() as Array<{ name: string }>)
