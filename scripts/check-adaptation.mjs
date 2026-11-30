@@ -149,20 +149,21 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 
 // Current owner-approved pricing rule: merchant gross remains unchanged;
 // the canonical engine records the shared 250bp pool and exact equal 125bp payer shares in TAHAWY.
+const orderApi = read("src/lib/api/order.functions.ts");
 const commissionEngine = read("src/lib/commerce/commission-engine.ts");
 const commissionPayerTahawy = read("src/lib/commerce/commission-payer-tahawy.ts");
-if (!orderHandler.includes("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)") ||
-    !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
-    !orderHandler.includes("const commissionBasis = merchantGrossTotalMinor;") ||
-    !orderHandler.includes("snapshotCommissionOrderLine({") ||
-    !orderHandler.includes("snapshotCommissionPayerTahawyOrderLine({") ||
-    !orderHandler.includes("const commissionSnapshotRequired = 1") ||
-    !orderHandler.includes("commission_payer_tahawy_snapshot_sha256") ||
-    orderHandler.includes("isCommissionLaunchEnabled") ||
+if (!orderApi.includes("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)") ||
+    !orderApi.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
+    !orderApi.includes("const commissionBasis = merchantGrossTotalMinor;") ||
+    !orderApi.includes("snapshotCommissionOrderLine({") ||
+    !orderApi.includes("snapshotCommissionPayerTahawyOrderLine({") ||
+    !orderApi.includes("const commissionSnapshotRequired = 1") ||
+    !orderApi.includes("commission_payer_tahawy_snapshot_sha256") ||
+    orderApi.includes("isCommissionLaunchEnabled") ||
     !commissionEngine.includes("calculateSharedCommissionOrderPrice") ||
     !commissionPayerTahawy.includes("1_250_000n") ||
     !commissionPayerTahawy.includes("buyerCommissionTahawy") ||
-    orderHandler.includes("calculateIncludedOrderPrice")) {
+    orderApi.includes("calculateIncludedOrderPrice")) {
   failures.push("Order placement must preserve merchant gross and persist the canonical shared 250bp commission with exact equal 1.25% TAHAWY payer snapshots");
 }
 
@@ -191,8 +192,9 @@ const fulfillmentHandler = orderFulfillmentApi;
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const orderVaultTransition = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
-if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
-    orderHandler.includes("isCommissionLaunchEnabled") ||
+const orderApi = read("src/lib/api/order.functions.ts");
+if (!orderApi.includes("const commissionSnapshotRequired = 1") ||
+    orderApi.includes("isCommissionLaunchEnabled") ||
     !orderFulfillmentApi.includes("const mustHoldCommission = true") ||
     !orderFulfillmentApi.includes("buildCommissionPendingVaultAnchorStatement") ||
     !orderFulfillmentApi.includes("buildOrderVaultFulfillmentTransition") ||
@@ -208,7 +210,7 @@ if (!orderHandler.includes("const commissionSnapshotRequired = 1") ||
     !pendingDestinationLedgerMigration.includes("trg_commission_pending_destination_plan_commit_guard") ||
     !pendingDestinationLedgerMigration.includes("commission_pending_budget_surplus_entries") ||
     !pendingDestinationLedgerWriter.includes("buildPendingDestinationLedgerStatements") ||
-    !destinationPlanner.includes("commission-destination-v2-project50-association10-horizontal20-vertical20") ||
+    !destinationPolicyMigration.includes("commission-destination-v2-project50-association10-horizontal20-vertical20") ||
     !pendingVaultMigration.includes("CREATE TABLE commission_pending_vault") ||
     !pendingVaultWriter.includes("commission_pending_vault") ||
     !orderVaultTransition.includes("UPDATE orders SET status='fulfilled'") ||
