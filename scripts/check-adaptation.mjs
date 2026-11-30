@@ -203,6 +203,7 @@ const fulfillmentHandler = fulfillmentStart >= 0
   ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
   : "";
 if (commerceApi.includes('from "../commerce/commission-payer-tahawy"') ||
+    commerceApi.includes('from "../commerce/buyer-paid-commission-pricing"') ||
     !commissionEngine.includes("export function snapshotCommissionOrderPayers") ||
     !commissionEngine.includes("buyerTahawy !== sellerTahawy") ||
     !orderHandler.includes("snapshotCommissionOrderPayers") ||
