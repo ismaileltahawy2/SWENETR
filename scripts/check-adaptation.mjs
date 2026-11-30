@@ -755,6 +755,15 @@ if (!loginRoute.includes('result.user.role === "merchant" ? "/dashboard" : resul
 if (!loginRoute.includes('r.user.role === "merchant" ? "/dashboard" : r.user.role === "customer" ? "/account" : "/"')) {
   failures.push("An already-authenticated account must be redirected according to its role too");
 }
+const tahawyAggregationApi = read("src/lib/api/tahawy.functions.ts");
+const associationAggregationBoundary = read("migrations/0311_association_rewards_excluded_from_tahawy_aggregation.sql");
+if (tahawyAggregationApi.includes('"association_reward_tahawy"') ||
+    !tahawyAggregationApi.includes("e.component IN ('vertical','horizontal')") ||
+    !associationAggregationBoundary.includes("NEW.source_entitlement_type='association_reward_tahawy'") ||
+    !associationAggregationBoundary.includes("Association rewards remain in the independent Association ledger")) {
+  failures.push("Association rewards must remain in their independent ledger and must never enter the TAHAWY aggregation source book");
+}
+
 const dashboardRoute = read("src/routes/dashboard.tsx");
 if (!dashboardRoute.includes('else if (d.user.role !== "merchant") window.location.replace("/")')) {
   failures.push("The merchant dashboard must redirect authenticated customer/supplier accounts to the public home");
