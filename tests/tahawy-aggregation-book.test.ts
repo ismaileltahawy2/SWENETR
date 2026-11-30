@@ -535,7 +535,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "source-entitlement-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency|Association rewards remain in the independent Association ledger/);
 
     const wrongAmountSource = claim({
       id: "source-entitlement-wrong-amount",
@@ -597,7 +597,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "association-source-reward",
       amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
@@ -795,11 +795,11 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
-  test("allows a positive TAHAWY Association claim when no live-currency minor reward exists", () => {
+  test("rejects Association rewards from TAHAWY aggregation even when no live-currency minor reward exists", () => {
     const sourceId = "fractional-association-source";
     seedAssociationEntitlement(sourceId, "association-beneficiary", false);
 
-    insertEntry(claim({
+    expect(() => insertEntry(claim({
       id: "fractional-association-claim",
       account_user_id: "association-beneficiary",
       source_entitlement_type: "association_reward_tahawy",
@@ -807,105 +807,27 @@ describe("isolated TAHAWY aggregation book", () => {
       amount_tahawy: "1000",
       source_amount_minor: "0",
       idempotency_key: "aggregate:fractional-association-source",
-    }), false);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger/);
 
-    expect(db.query(`
-      SELECT source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor
-      FROM tahawy_aggregation_book_entries WHERE id='fractional-association-claim'
-    `).get()).toEqual({
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: sourceId,
-      amount_tahawy: "1000",
-      source_amount_minor: "0",
-    });
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = ?").get(sourceId))
+      .toEqual({ status: "held" });
   });
 
-  test("rejects claiming a reversed Association entitlement", () => {
-    seedAssociationEntitlement("reversed-association-source");
-    db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("reversed-association-source");
-
-    expect(() => insertEntry(claim({
-      id: "reversed-association-claim",
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: "reversed-association-source",
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:reversed-association-source",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
-
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
-    ).get()).toEqual({ count: 0 });
-  });
-
-
-  test("requires a compensating ledger reversal before reversing a claimed Association entitlement", () => {
-    seedAssociationEntitlement("claimed-association-source");
-    insertEntry(claim({
-      id: "claimed-association-source-claim",
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: "claimed-association-source",
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:claimed-association-source",
-    }), false);
-
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("claimed-association-source")).toThrow(
-      /requires a compensating reversal before source reversal/,
-    );
-
-    expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get("claimed-association-source")).toEqual({ status: "held" });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'claim'",
-    ).get()).toEqual({ count: 1 });
-  });
-
-
-  test("allows Association source reversal after an exact compensating ledger entry", () => {
-    const sourceId = "compensated-association-source";
-    const claimId = "compensated-association-claim";
+  test("Association rewards can reverse in their own ledger without a TAHAWY aggregation reversal", () => {
+    const sourceId = "independent-association-source";
     seedAssociationEntitlement(sourceId);
-    const original = claim({
-      id: claimId,
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: sourceId,
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:compensated-association-source",
-    });
-    insertEntry(original, false);
-    insertEntry({
-      ...original,
-      id: "compensated-association-reversal",
-      entry_kind: "reversal",
-      idempotency_key: "reverse:compensated-association-source",
-      compensates_entry_id: claimId,
-    }, false);
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
     ).run(sourceId)).not.toThrow();
 
-    expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get(sourceId)).toEqual({ status: "reversed" });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
-    ).get(claimId)).toEqual({ count: 1 });
+    expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = ?").get(sourceId))
+      .toEqual({ status: "reversed" });
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
   });
-
 
   test("a reversed Association TAHAWY entitlement cannot be reopened", () => {
     seedAssociationEntitlement("terminal-association-source");
