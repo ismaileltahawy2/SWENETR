@@ -1,4 +1,6 @@
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -41,13 +43,29 @@ function insertEgpProduct(id: string, ownerId: string, title: string, priceMinor
   `).run(id, ownerId, title, priceMinor, stock, canonicalProductId, currency.minor_unit_precision, currency.id);
 }
 
-function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000", associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
+function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "2500000000", associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
   const egpCurrency = currentEgpCurrencySnapshot();
   const associationShare = BigInt(associationShareTahawy);
+  if (associationShare <= 0n || associationShare % 10_000_000n !== 0n) {
+    throw new Error("Association fixture share must map exactly to a 10% slice of a 250bp commission.");
+  }
+  const grossMinorBig = associationShare / 250_000n;
+  const commissionMinorBig = grossMinorBig / 40n;
+  if (grossMinorBig > BigInt(Number.MAX_SAFE_INTEGER) || commissionMinorBig % 10n !== 0n) {
+    throw new Error("Association fixture gross and commission must remain exact safe minor-unit integers.");
+  }
+  const grossMinor = Number(grossMinorBig);
+  const commissionMinor = Number(commissionMinorBig);
+  const projectShareMinor = Number(commissionMinorBig / 2n);
+  const referralShareMinor = Number(commissionMinorBig * 40n / 100n);
+  const associationPoolMinor = Number(commissionMinorBig / 10n);
+  const referralTreeShareMinor = Number(commissionMinorBig / 5n);
+  const transactionReferralShareMinor = Number(commissionMinorBig / 5n);
   const commissionTahawy = (associationShare * 10n).toString();
   const projectShareTahawy = (associationShare * 5n).toString();
   const referralTreeShareTahawy = (associationShare * 2n).toString();
   const transactionReferralShareTahawy = (associationShare * 2n).toString();
+
   insertUser("customer", "customer");
   insertUser("seller", "merchant");
   insertUser("association-merchant", "merchant");
@@ -58,28 +76,51 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
     ) VALUES ('canonical-product', 'Test', 'Model', 'new', 'test-model-new', 'verified', '2026-10-26T00:00:00Z')
   `).run();
 
-  insertEgpProduct("sold-product", "seller", "Test Product", 10000, 10, "canonical-product");
+  insertEgpProduct("sold-product", "seller", "Test Product", grossMinor, 10, "canonical-product");
   insertEgpProduct("association-product", "association-merchant", "Same Test Product", 10000, 10, "canonical-product");
 
-  db.query(`
-    INSERT INTO orders (
-      id, product_id, merchant_id, customer_name, customer_phone,
-      delivery_address, quantity, unit_price_minor, total_minor, commission_basis_minor, currency,
-      currency_minor_unit_precision, currency_definition_version_id,
-      status, canonical_product_id, commission_snapshot_required,commission_policy_version,
-      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
-      commission_payer_rule_version,commission_payer,commission_split_rule_version,
-      commission_total_minor,buyer_commission_minor,seller_commission_minor,
-      buyer_payable_total_minor,seller_net_minor,
-      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
-    ) VALUES (
-      'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
-      'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', ?,1,
-      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',250,125,125,10125,9875,?,?,?
-    )
-  `).run(egpCurrency.minor_unit_precision, egpCurrency.id, orderCanonicalProductId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
+  const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+    lineId: "association-order-key",
+    merchantId: "seller",
+    unitPriceMinor: grossMinor,
+    quantity: 1,
+    currency: "EGP",
+    currencyMinorUnitPrecision: egpCurrency.minor_unit_precision,
+    currencyDefinitionVersionId: egpCurrency.id,
+  });
+  const payerSnapshotJson = JSON.stringify(payerSnapshot);
+  const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+
+  const orderColumns = [
+    "id", "idempotency_key", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "delivery_address", "quantity", "unit_price_minor", "total_minor", "commission_basis_minor",
+    "currency", "currency_minor_unit_precision", "currency_definition_version_id", "status",
+    "canonical_product_id", "commission_snapshot_required", "commission_policy_version",
+    "commission_transaction_kind", "commission_rate_rule_version", "commission_rate_basis_points",
+    "commission_payer_rule_version", "commission_payer", "commission_split_rule_version",
+    "commission_total_minor", "buyer_commission_minor", "seller_commission_minor",
+    "buyer_payable_total_minor", "seller_net_minor", "referral_tree_rule_version",
+    "referral_distribution_policy_version", "commission_destination_policy_version",
+    "commission_payer_tahawy_rule_version", "commission_total_tahawy", "buyer_commission_tahawy",
+    "seller_commission_tahawy", "budget_surplus_remainder_tahawy",
+    "commission_payer_tahawy_snapshot_json", "commission_payer_tahawy_snapshot_sha256",
+  ];
+  const buyerCommissionMinor = commissionMinor / 2;
+  const sellerCommissionMinor = commissionMinor - buyerCommissionMinor;
+  const orderValues = [
+    "association-order", "association-order-key", "sold-product", "seller", "Test Customer",
+    "0000000000", "Test Address", 1, grossMinor, grossMinor, grossMinor, "EGP",
+    egpCurrency.minor_unit_precision, egpCurrency.id, "accepted", orderCanonicalProductId, 1,
+    "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale",
+    "commission-rate-v2-250bp", 250, "commission-payer-v2-shared-125bp", "shared",
+    "commission-split-v2-50-20-20-10", commissionMinor, buyerCommissionMinor,
+    sellerCommissionMinor, grossMinor + buyerCommissionMinor, grossMinor - sellerCommissionMinor,
+    TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY,
+    payerSnapshot.payerRuleVersion, payerSnapshot.commissionTahawy, payerSnapshot.buyerCommissionTahawy,
+    payerSnapshot.sellerCommissionTahawy, payerSnapshot.budgetSurplusRemainderTahawy,
+    payerSnapshotJson, payerSnapshotSha256,
+  ];
+  db.query(`INSERT INTO orders (${orderColumns.join(",")}) VALUES (${orderColumns.map(() => "?").join(",")})`).run(...orderValues);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -92,17 +133,15 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
     ) VALUES (
       'association-allocation', 'association-order', 'association-allocation-key',
-      'EGP', 10000, 250, 'commission-rate-v2-250bp', 125, 100, 25, 50, 50,
+      'EGP', ?, ?, 'commission-rate-v2-250bp', ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       'tahawy-v1', 'commission-split-v2-50-20-20-10',
       'referral-channel-v2-full-share-to-sole-verified-path',?,?,?
     )
   `).run(
-    commissionTahawy,
-    projectShareTahawy,
-    referralTreeShareTahawy,
-    transactionReferralShareTahawy,
-    associationShareTahawy,
+    grossMinor, commissionMinor, projectShareMinor, referralShareMinor, associationPoolMinor,
+    referralTreeShareMinor, transactionReferralShareMinor, commissionTahawy, projectShareTahawy,
+    referralTreeShareTahawy, transactionReferralShareTahawy, associationShareTahawy,
     TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY,
   );
 
@@ -117,13 +156,13 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
         INSERT INTO orders (
           id, product_id, merchant_id, customer_name, customer_phone,
           delivery_address, quantity, unit_price_minor, total_minor, commission_basis_minor, currency,
-      currency_minor_unit_precision, currency_definition_version_id,
+          currency_minor_unit_precision, currency_definition_version_id,
           status, canonical_product_id, commission_snapshot_required,commission_policy_version,
           commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
           commission_payer_rule_version,commission_payer,commission_split_rule_version,
           commission_total_minor,buyer_commission_minor,seller_commission_minor,
           buyer_payable_total_minor,seller_net_minor,
-      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
+          referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
         ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
           'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', 'canonical-product',1,
           'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
@@ -144,7 +183,6 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
     }
   }
 }
-
 function seedCompletedSalesForMerchant(merchantId: string, productId: string, prefix: string) {
   const egpCurrency = currentEgpCurrencySnapshot();
   for (let index = 1; index <= 3; index += 1) {
@@ -199,7 +237,7 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
-function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
+function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
