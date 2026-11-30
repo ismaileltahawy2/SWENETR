@@ -574,7 +574,7 @@ test("stockout route recipients must be merchant-owned, not supplier-owned", () 
     db.query(
       `INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       "supplier-owned-matching-product",
       "supplier-route-recipient",
@@ -951,15 +951,12 @@ test("route order intent requires the exact receiving product and is append-only
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-1','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-1',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-1",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-key-1",status:"pending",
+    });
 
     db.query(
       `INSERT INTO stockout_route_order_intents
@@ -993,15 +990,12 @@ test("route order intent rejects an idempotency key that differs from the pendin
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-key-mismatch','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','actual-order-key',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-key-mismatch",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"actual-order-key",status:"pending",
+    });
 
     expect(() =>
       db.query(
@@ -1028,15 +1022,12 @@ test("route order intent cannot be recorded before the route notification state 
 
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-unnotified','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-unnotified',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-unnotified",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-key-unnotified",status:"pending",
+    });
 
     expect(() =>
       db.query(
@@ -1058,15 +1049,12 @@ test("route order intent rejects an order for the origin product", () => {
   try {
     insertRoute(db);
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-origin','origin-product','merchant-a','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-origin',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-origin",productId:"origin-product",merchantId:"merchant-a",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-key-origin",status:"pending",
+    });
 
     expect(() =>
       db.query(
