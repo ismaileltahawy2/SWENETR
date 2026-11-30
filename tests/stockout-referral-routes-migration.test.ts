@@ -191,6 +191,27 @@ function seedThreeCanonicalFulfilledSales(db: Database) {
     db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(orderId);
   }
 }
+
+function seedLegacyBudgetSurplusAllocations(db: Database) {
+  for (const index of [1, 2]) {
+    const orderId = `fulfilled-order-${index}`;
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id
+      ) VALUES (?, 'origin-product', 'merchant-a', 'Legacy Customer', '01000000000',
+        'Legacy address', 1, 25000, 25000, 25000, 'EGP', 'accepted', 'canonical-1')
+    `).run(orderId);
+    db.query(`
+      INSERT INTO commission_allocations (
+        id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+        project_share_minor,referral_share_minor,association_pool_minor,rule_version
+      ) VALUES (?, ?, ?, 'EGP', 25000, 250, 125, 100, 25, 'commission-split-v1-50-40-10')
+    `).run(`allocation-${index}`, orderId, `legacy-allocation-key-${index}`);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+  }
+}
+
 function insertRoute(
   db: Database,
   overrides: Record<string, string | number> = {},
@@ -1340,6 +1361,7 @@ test("public route options keep earlier alternatives after the third route hides
 
 test("0121 permits one referral Budget Surplus destination per distinct reason", () => {
   const db = createDatabase(120);
+    seedLegacyBudgetSurplusAllocations(db);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   try {
     db.exec(readFileSync(join(migrationDir, "0121_budget_surplus_referral_remainder_reason.sql"), "utf8"));
@@ -1379,6 +1401,7 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
 
 test("0121-0123 preserve populated legacy referral surplus and reserve without treating v1 as v2 settlement", () => {
   const db = createDatabase(120);
+    seedLegacyBudgetSurplusAllocations(db);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   try {
@@ -1444,6 +1467,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
 
 test("Budget Surplus migration preserves rows and supports referral remainder reasons", () => {
   const db = createDatabase(120);
+    seedLegacyBudgetSurplusAllocations(db);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   try {
