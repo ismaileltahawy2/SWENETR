@@ -1101,11 +1101,11 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-         rule_version,referral_channel_rule_version)
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-route-evidence','order-route-evidence','allocation-route-evidence-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
          'commission-split-v2-50-20-20-10',
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     expect(() =>
       db.query(
@@ -1135,11 +1135,11 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-         rule_version,referral_channel_rule_version)
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-route-evidence-other','order-route-evidence-other','allocation-route-evidence-other-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
          'commission-split-v2-50-20-20-10',
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence-other'").run();
@@ -1548,11 +1548,11 @@ test("referral reserve reclassification schema stays held until destinations rec
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,rule_version,referral_tree_share_minor,
-         transaction_referral_share_minor,referral_channel_rule_version)
+         transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-reserve-reclass','order-reserve-reclass','allocation-reserve-reclass-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,
          'commission-split-v2-50-20-20-10',50,50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass'").run();
     db.query(
@@ -1638,11 +1638,11 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,rule_version,referral_tree_share_minor,
-         transaction_referral_share_minor,referral_channel_rule_version)
+         transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-reclass-contract','order-reclass-contract','allocation-reclass-contract-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,
          'commission-split-v2-50-20-20-10',50,50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reclass-contract'").run();
     db.query(
@@ -1709,11 +1709,11 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,rule_version,referral_tree_share_minor,
-         transaction_referral_share_minor,referral_channel_rule_version)
+         transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-reserve-reclass-success','order-reserve-reclass-success',
          'allocation-reserve-reclass-success-key','EGP',10000,250,'commission-rate-v2-250bp',
          125,100,25,'commission-split-v2-50-20-20-10',50,50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
     db.query(
@@ -2438,10 +2438,10 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
           (id, order_id, idempotency_key, currency, gross_minor, commission_minor,
            commission_rate_rule_version, project_share_minor, referral_share_minor,
            association_pool_minor, referral_tree_share_minor, transaction_referral_share_minor,
-           rule_version, referral_channel_rule_version)
+           rule_version, referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
          VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp',
            125, 100, 25, 50, 50, 'commission-split-v2-50-20-20-10',
-           'referral-channel-v2-full-share-to-sole-verified-path')`,
+           'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
       ).run(`merchant-b-allocation-${index + 1}`, id, `merchant-b-allocation-key-${index + 1}`);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
     }
