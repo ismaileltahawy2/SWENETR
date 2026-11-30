@@ -202,6 +202,13 @@ const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1
 const fulfillmentHandler = fulfillmentStart >= 0
   ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
   : "";
+if (commerceApi.includes('from "../commerce/commission-payer-tahawy"') ||
+    !commissionEngine.includes("export function snapshotCommissionOrderPayers") ||
+    !commissionEngine.includes("buyerTahawy !== sellerTahawy") ||
+    !orderHandler.includes("snapshotCommissionOrderPayers") ||
+    !fulfillmentHandler.includes("snapshotCommissionOrderPayers")) {
+  failures.push("Order placement and same-order gate activation must derive minor-unit and exact TAHAWY payer snapshots through one conserved commission-engine entry point");
+}
 const vaultTransitionWriter = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
 const pendingVaultBranchStart = fulfillmentHandler.indexOf("const mustHoldCommission = true");
