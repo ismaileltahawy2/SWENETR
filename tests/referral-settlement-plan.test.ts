@@ -30,19 +30,19 @@ test("settlement plan conserves tree and transaction pools and books equal-share
   expect(plan.totalReclassifiedMinor).toBe(40);
 });
 
-test("vertical referral weights prioritize the root and remain deterministic for three and four ancestors", async () => {
+test("vertical referral weights increase from root to leaf and remain deterministic for three and four ancestors", async () => {
   const { distributeReferralTreePool } = await import("../src/lib/commerce/referral-distribution");
 
   expect(distributeReferralTreePool(70, ["root", "middle", "leaf"]).shares).toEqual([
-    { userId: "root", amountMinor: 40 },
+    { userId: "root", amountMinor: 10 },
     { userId: "middle", amountMinor: 20 },
-    { userId: "leaf", amountMinor: 10 },
+    { userId: "leaf", amountMinor: 40 },
   ]);
   expect(distributeReferralTreePool(150, ["root", "second", "third", "leaf"]).shares).toEqual([
-    { userId: "root", amountMinor: 80 },
-    { userId: "second", amountMinor: 40 },
-    { userId: "third", amountMinor: 20 },
-    { userId: "leaf", amountMinor: 10 },
+    { userId: "root", amountMinor: 10 },
+    { userId: "second", amountMinor: 20 },
+    { userId: "third", amountMinor: 40 },
+    { userId: "leaf", amountMinor: 80 },
   ]);
 });
 
