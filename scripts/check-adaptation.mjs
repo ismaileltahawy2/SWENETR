@@ -156,11 +156,11 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
     !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice.commissionMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.commissionMinor") ||
     !orderHandler.includes("buyerCommissionPrice?.buyerCommissionMinor") ||
     !orderHandler.includes("buyerCommissionPrice?.sellerCommissionMinor") ||
     !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
-    !orderHandler.includes("buyerCommissionPrice.sellerNetMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.sellerNetMinor") ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("o.commission_snapshot_required=?") ||
     !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
