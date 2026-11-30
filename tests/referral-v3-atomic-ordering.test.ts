@@ -58,6 +58,8 @@ function createDatabase() {
     );
   `);
   db.exec(migration);
+  db.exec(readFileSync(new URL("../migrations/0313_referral_v3_horizontal_absence_source_guard.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0314_referral_v3_vertical_preflight_source_guard.sql", import.meta.url), "utf8"));
   db.query("INSERT INTO users(id) VALUES ('merchant-a'),('customer-a')").run();
   db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   db.query(`
@@ -106,7 +108,7 @@ function insertEvidenceSnapshot(db: Database) {
   );
 }
 
-test("migration 0166 permits enrollment before fulfillment and immutable evidence after it in one transaction", () => {
+test("current V3 evidence guard permits enrollment before fulfillment and immutable evidence after it in one transaction", () => {
   const db = createDatabase();
   try {
     db.transaction(() => {
@@ -122,7 +124,7 @@ test("migration 0166 permits enrollment before fulfillment and immutable evidenc
   }
 });
 
-test("migration 0166 rejects evidence inserted before fulfillment and rolls back the preceding enrollment", () => {
+test("current V3 evidence guard rejects evidence inserted before fulfillment and rolls back the preceding enrollment", () => {
   const db = createDatabase();
   try {
     expect(() => db.transaction(() => {
@@ -139,7 +141,7 @@ test("migration 0166 rejects evidence inserted before fulfillment and rolls back
 });
 
 
-test("migration 0166 SQL trigger alone does not resolve evidence IDs; application loaders must establish provenance before snapshot writing", () => {
+test("current V3 SQL guard validates evidence shape while application loaders establish provenance; application loaders must establish provenance before snapshot writing", () => {
   const db = createDatabase();
   try {
     db.transaction(() => {
