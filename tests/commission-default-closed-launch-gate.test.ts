@@ -72,7 +72,8 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(orderApi).toContain("دون إنشاء طلب جديد أو حجز المخزون مرة أخرى.");
   expect(tahawyGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
   expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 0");
-  expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS 1");
+  expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS NOT 0");
+  expect(tahawyGateMigration).toContain("NEW.commission_snapshot_required IS NOT 1");
   expect(commissionGateMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(commissionGateMigration).toContain("NEW.commission_snapshot_required IS 0");
   expect(commissionGateMigration).toContain("NEW.commission_basis_minor IS NOT NULL");
