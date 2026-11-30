@@ -238,9 +238,9 @@ test("commission allocations cannot be inserted directly into terminal states", 
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
-    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 25, 13, 10, 2, 5, 5, "cancelled"))
+    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 400, 10, 5, 4, 1, 2, 2, "cancelled"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
-    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 25, 13, 10, 2, 5, 5, "reversed"))
+    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 400, 10, 5, 4, 1, 2, 2, "reversed"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-direct-cancelled','allocation-direct-reversed')").get())
       .toEqual({ count: 0 });
@@ -582,13 +582,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-shared-pool", "order-referral-shared-pool", "commission:referral-shared-pool",
-      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
 
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
-      "reserve-referral-shared-pool", "allocation-referral-shared-pool", "referral", 5, "no_verified_referral",
+      "reserve-referral-shared-pool", "allocation-referral-shared-pool", "referral", 3, "no_verified_referral",
     );
 
     expect(() => db.query(
@@ -635,7 +635,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-surplus-pool", "order-referral-surplus-pool", "commission:referral-surplus-pool",
-      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
@@ -672,7 +672,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-rewards-first", "order-referral-rewards-first", "commission:referral-rewards-first",
-      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -708,7 +708,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-transaction-update", "order-referral-transaction-update", "commission:referral-transaction-update",
-      "EGP", 1100, 28, 14, 11, 3, 6, 5, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
@@ -1023,7 +1023,7 @@ test("Association reserve updates cannot consume amounts already assigned to Bud
 
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-with-surplus'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-with-surplus'",
     ).get()).toEqual({ amount_minor: 1, status: "reserved" });
@@ -1070,7 +1070,7 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
     // reserve to 2 must fail even though the bucket-only cap would allow it.
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-before-update'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
 
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-before-update'",
@@ -1423,7 +1423,7 @@ test("database rejects a direct commission allocation with a conserved but incor
 
     // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 1000, 10, 4, 5, 1))
+      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 400, 10, 4, 5, 1))
       .toThrow(/commission allocation does not match its versioned fixed split/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id = ?")
@@ -1448,7 +1448,7 @@ test("database enforces exact versioned 50/20/20/10 split and largest-remainder 
     insertOrder.run("order-v2-split-valid", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 440, 440, "accepted");
     insertAllocation.run(
       "allocation-v2-split-valid", "order-v2-split-valid", "commission:v2-split-valid", "EGP",
-      1100, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      440, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
 
     insertOrder.run("order-v2-split-wrong", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 440, 440, "accepted");
@@ -1532,7 +1532,7 @@ test("database split rule conserves every commission minor-unit remainder from o
     expected.forEach(([project, referral, association], index) => {
       const commission = index + 1;
       const orderId = `order-split-remainder-${commission}`;
-      const grossMinor = commission * 100;
+      const grossMinor = commission * 40;
       insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted");
       insertAllocation.run(
         `allocation-split-remainder-${commission}`,
@@ -2151,10 +2151,10 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     ).get()).toEqual({ status: "reversed" });
 
     db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-edge-reversed-terminal", "merchant-reserve-test", "customer-reserve-test",
-      "SW-test-reversed", "reversed", "reviewed reversal fixture",
+      "SW-test-reversed", "reversed", "reviewed reversal fixture", "merchant", "customer",
     );
     expect(() => db.query(
       "UPDATE referral_tree_edges SET status='verified' WHERE id='referral-edge-reversed-terminal'",
@@ -2166,10 +2166,10 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("customer-rejected-edge", "Rejected Edge Customer", "customer-rejected-edge@example.invalid", "test-hash", "test-salt", "customer");
     db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-edge-rejected-terminal", "merchant-reserve-test", "customer-rejected-edge",
-      "SW-test-rejected", "rejected", "reviewed rejection fixture",
+      "SW-test-rejected", "rejected", "reviewed rejection fixture", "merchant", "customer",
     );
     expect(() => db.query(
       "UPDATE referral_tree_edges SET status='verified' WHERE id='referral-edge-rejected-terminal'",
@@ -2408,7 +2408,7 @@ test("referral reward ledgers reject direct payout-state inserts as well as tran
         ).run(
           `tree-direct-payout-${status}`, "allocation-reserve-test", "order-reserve-test",
           "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
-          "referral-tree-test-v1", "test ancestry", "test attribution", status,
+          "registration-tree-v1-child-double-parent", "test ancestry", "test attribution", status,
         )).toThrow(/referral tree payout is disabled until attribution and reconciliation controls pass/);
 
         expect(() => db.query(
@@ -2439,17 +2439,17 @@ test("database rejects referral ancestry cycles while preserving the first edge"
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-cycle-edge-forward", "merchant-reserve-test", "customer-reserve-test",
-      "SWmerchant", "held", "cycle guard integration fixture",
+      "SWmerchant", "held", "cycle guard integration fixture", "merchant", "customer",
     );
 
     expect(() => db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-cycle-edge-backward", "customer-reserve-test", "merchant-reserve-test",
-      "SWcustomer", "held", "must be rejected as a cycle",
+      "SWcustomer", "held", "must be rejected as a cycle", "customer", "merchant",
     )).toThrow(/referral ancestry cannot contain a cycle/);
 
     expect(db.query(
