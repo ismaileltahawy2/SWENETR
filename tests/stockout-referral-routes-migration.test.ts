@@ -104,7 +104,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales 
   insertProduct("receiver-product-c", "merchant-c", "Receiver C", 4);
   insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
-  if (seedRouteSales && maxMigration >= 123) seedThreeCanonicalFulfilledSales(db);
+  if (seedRouteSales && maxMigration >= 312) seedThreeCanonicalFulfilledSales(db);
   return db;
 }
 
@@ -143,7 +143,8 @@ function insertSharedPayerOrderFixture(db: Database, input: {
       buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
       commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
       seller_commission_tahawy,budget_surplus_remainder_tahawy,
-      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
     ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,?,1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
