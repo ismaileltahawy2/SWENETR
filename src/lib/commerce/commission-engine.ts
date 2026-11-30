@@ -45,6 +45,7 @@ export {
   hasValidBuyerPaidCommissionOrderSnapshot,
   reviseBuyerPaidCommissionOrderSnapshot,
   SHARED_COMMISSION_POLICY_VERSION,
+  type RevisedBuyerPaidCommissionOrderSnapshot,
 } from "./buyer-paid-commission-pricing";
 
 export const UNIFIED_COMMISSION_ENGINE_VERSION =
