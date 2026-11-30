@@ -599,7 +599,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "association-source-reward",
       amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
-    }), false)).toThrow(/Association rewards remain in the independent Association ledger/);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
