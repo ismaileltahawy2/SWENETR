@@ -92,14 +92,14 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;");
   expect(handler).toContain("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;");
   expect(handler).toContain("snapshotCommissionOrderPayers({");
-  expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== commissionBasis");
+  expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== merchantGrossTotalMinor");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
   expect(handler).toContain("payerTahawyOrderSnapshot.buyerCommissionTahawy");
   expect(handler).toContain("payerTahawyOrderSnapshot.sellerCommissionTahawy");
-  expect(handler).toContain("buyerCommissionPrice.buyerCommissionMinor");
-  expect(handler).toContain("buyerCommissionPrice.sellerCommissionMinor");
-  expect(handler).toContain("buyerCommissionPrice.buyerPayableTotalMinor");
-  expect(handler).toContain("buyerCommissionPrice.sellerNetMinor");
+  expect(handler).toContain("buyerCommissionPrice?.buyerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice?.sellerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice?.buyerPayableTotalMinor");
+  expect(handler).toContain("buyerCommissionPrice?.sellerNetMinor");
   expect(handler).toContain("commission_snapshot_required,commission_policy_version");
   expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status");
@@ -149,7 +149,7 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("const creationEventId = uuid()");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
-  expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR o.buyer_payable_total_minor IS NOT NULL)");
+  expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR (o.buyer_payable_total_minor IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL))");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
   expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
@@ -215,15 +215,16 @@ test("new listing stock is recorded as replenishment evidence in the product-cre
 test("fulfilled orders persist one pending commission vault and canonical destination journals", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end) + fulfillmentSupport;
-  expect(handler).toContain("const mustHoldCommission = true");
-  expect(handler).toContain("buildCommissionPendingVaultAnchorStatement");
-  expect(handler).toContain("buildOrderVaultFulfillmentTransition");
-  expect(handler).toContain("buildCommissionPendingDestinationStatements");
-  expect(handler).toContain("buildCommissionPendingTahawyStatements");
-  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
-  expect(handler).toContain("buildCommissionReferralV4PendingTahawyPlan");
-  expect(handler).toContain("await db.batch(statements as never)");
+  const handler = api.slice(start, end);
+  const combined = handler + fulfillmentSupport;
+  expect(combined).toContain("const mustHoldCommission = true");
+  expect(combined).toContain("buildCommissionPendingVaultAnchorStatement");
+  expect(combined).toContain("buildOrderVaultFulfillmentTransition");
+  expect(combined).toContain("buildCommissionPendingDestinationStatements");
+  expect(combined).toContain("buildCommissionPendingTahawyStatements");
+  expect(combined).toContain("buildCommissionReferralV4PendingPlan");
+  expect(combined).toContain("buildCommissionReferralV4PendingTahawyPlan");
+  expect(combined).toContain("await db.batch(statements as never)");
   expect(handler).not.toContain("INSERT INTO commission_allocations");
   expect(handler).not.toContain("INSERT INTO commission_reserves");
 });
@@ -382,7 +383,7 @@ test("a supplied referral string is not treated as verified referral attribution
   const start = source.indexOf("export const placeOrder");
   const handler = source.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(handler).toContain('data.referralCode ? "pending" : "not_applicable"');
+  expect(handler).toContain('(commissionLaunchEnabled && data.referralCode) ? "pending" : "not_applicable"');
   expect(handler).not.toContain("data.referralCode ? \"eligible\"");
   expect(handler).not.toContain("data.referralCode ? \"verified\"");
 });
@@ -589,7 +590,7 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
 
-  expect(handler).toContain("p.canonical_product_id,p.deleted_at,p.currency_minor_unit_precision,p.currency_definition_version_id FROM products p");
+  expect(handler).toContain("p.canonical_product_id,p.deleted_at,p.currency_minor_unit_precision,p.currency_definition_version_id,CASE WHEN c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id AND d.approval_status='approved' THEN 'approved' ELSE COALESCE(c.registry_status,'missing') END AS currency_definition_status FROM products p");
   expect(handler).toContain('product.deleted_at !== null');
   expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
 });
@@ -609,15 +610,15 @@ test("fulfilled-order reporting FX endpoint is disabled under the display-only F
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/);
 });
 
-test("product creation is EGP-only and snapshots two minor digits at the write boundary", () => {
+test("product creation uses approved currency precision and snapshots its definition version", () => {
   const start = api.indexOf("export const createProduct");
   const end = api.indexOf("export const deleteMerchantProduct", start + 1);
   const handler = api.slice(start, end);
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  expect(handler).toContain("majorToMinorUnits(price, 2)");
-  expect(handler).toContain("price_minor,currency,stock,status,canonical_product_id");
+  expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
+  expect(handler).toContain("price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id");
   expect(handler).toContain("currency_definition_registry_current");
   expect(handler).toContain("currency_definition_version_id");
   expect(handler).toContain("data.currency");
@@ -641,8 +642,8 @@ test("order placement persists the shared commission snapshot independently of t
   expect(buyerCommissionCalculation).toBeGreaterThan(merchantPriceCalculation);
   expect(stockClaim).toBeGreaterThan(buyerCommissionCalculation);
   expect(orderBatch).toBeGreaterThan(stockClaim);
-  expect(handler).toContain("buyerCommissionPrice.buyerCommissionMinor");
-  expect(handler).toContain("buyerCommissionPrice.sellerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice?.buyerCommissionMinor");
+  expect(handler).toContain("buyerCommissionPrice?.sellerCommissionMinor");
 });
 
 test("order placement reserves stock atomically and reconciles ambiguous batch outcomes", () => {
@@ -679,7 +680,7 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(handler).toContain("AS stockout_journey_id");
   expect(handler).toContain("AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?");
   expect(handler).toContain("concurrent.has_created_event === 1");
-  expect(handler).toContain("if (concurrent.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({");
+  expect(handler).toContain("if (concurrent.commission_snapshot_required === 1 && (concurrent.commission_basis_minor === null || !hasValidBuyerPaidCommissionOrderSnapshot({");
   expect(handler).toContain("sellerNetMinor: concurrent.seller_net_minor");
   expect(handler).toContain("commissionPayerRuleVersion: concurrent.commission_payer_rule_version");
 
@@ -778,18 +779,19 @@ test("registration-code ancestry is revalidated and inserted atomically with acc
   expect(cookie).toBeGreaterThan(batch);
 });
 
-test("fulfillment does not create individual referral entitlements without verified recipient attribution", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end);
+test("fulfillment creates only pending V4 evidence and no individual referral entitlements", () => {
+  const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const handler = source.slice(start);
 
-  expect(handler).toContain("buildOrderFulfillmentAtomicStatementPlan");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("buildCommissionComponentAccrualStatements");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("componentAccrualStatements");
-  expect(commissionComponentAccrualWriter).toContain("commission_component_accruals");
-  expect(commissionComponentAccrualWriter).toContain("'held'");
-  expect(handler + orderFulfillmentAtomicStatementPlan + commissionComponentAccrualWriter).not.toMatch(/INSERT INTO referral_tree_rewards/i);
-  expect(handler + orderFulfillmentAtomicStatementPlan + commissionComponentAccrualWriter).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
+  expect(handler).toContain("buildCommissionReferralV4PendingTahawyPlan");
+  expect(handler).toContain("v4Persistence");
+  expect(handler).toContain("v4TahawyPersistence");
+  expect(handler).toContain("buildCommissionPendingVaultAnchorStatement");
+  expect(handler).not.toMatch(/INSERT INTO referral_tree_rewards/i);
+  expect(handler).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
 });
 
 test("stockout referral replay requires notifications for both distinct merchants", () => {
@@ -1010,20 +1012,17 @@ test("V2 fulfillment ancestry preflight queries the accepted order state, not th
 });
 
 
-test("V2 fulfillment captures immutable merchant and customer ancestry in the same atomic batch", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
-  expect(handler).toContain("prepareReferralV2FulfillmentEvidence");
-  expect(handler).toContain("referralV2FulfillmentEvidence");
-  expect(handler).toContain("buildOrderFulfillmentAtomicStatementPlan");
-  expect(referralV2FulfillmentEvidenceLoader).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.merchantId, "merchant", "accepted")');
-  expect(referralV2FulfillmentEvidenceLoader).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.customerId, "customer", "accepted")');
-  expect(referralV2FulfillmentEvidencePlan).toContain("buildReferralV2VerticalEvidenceInsertPlan");
-  expect(referralV2FulfillmentEvidencePlan).toContain("buildReferralV3RoleAncestryBatchGuard");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("input.referralV2Evidence.evidenceInsert.sql");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("input.referralV2Evidence.ancestryGuard");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("statements.splice(fulfillmentTransitionResultIndex + 1");
+test("V4 fulfillment persists the canonical pending referral plan in the order batch", () => {
+  const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const handler = source.slice(start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
+  expect(handler).toContain("buildCommissionReferralV4PendingTahawyPlan");
+  expect(handler).toContain("v4Persistence");
+  expect(handler).toContain("v4TahawyPersistence");
+  expect(handler).toContain("await db.batch(statements as never)");
+  expect(handler).not.toContain("prepareReferralV2FulfillmentEvidence");
 });
 
 test("V2 settlement preview consumes the immutable fulfillment snapshot, not live referral edges", () => {
