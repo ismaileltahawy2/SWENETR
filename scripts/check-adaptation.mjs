@@ -170,7 +170,7 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
-    !commerceApi.includes('from "../commerce/buyer-paid-commission-pricing"') ||
+    !commerceApi.includes('from "../commerce/commission-engine"') ||
     commerceApi.includes('from "../commerce/included-price"')) {
   failures.push("Order placement must preserve merchant gross and persist the shared buyer/seller 250bp snapshot only when the protected gate is open");
 }
