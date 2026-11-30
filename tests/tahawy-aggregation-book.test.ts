@@ -13,6 +13,8 @@ let db: Database;
 const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
 const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
 const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+const tahawyAggregationApi = readFileSync(join(import.meta.dir, "../src/lib/api/tahawy.functions.ts"), "utf8");
+
 
 describe("migration inventory", () => {
   test("uses unique migration filenames and preserves known historical duplicate prefixes", () => {
@@ -909,4 +911,9 @@ describe("TAHAWY aggregation REPLACE protection", () => {
         compensates_entry_id: original.id,
       });
   });
+});
+
+test("Association rewards stay outside the TAHAWY aggregation API", () => {
+  expect(tahawyAggregationApi).not.toContain('"association_reward_tahawy"');
+  expect(tahawyAggregationApi).toContain("e.component IN ('vertical','horizontal')");
 });
