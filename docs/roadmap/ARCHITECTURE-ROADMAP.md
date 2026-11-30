@@ -63,10 +63,10 @@ Do not run two branches that independently rewrite the same migration sequence, 
 
 This is an evidence snapshot for **2026-11-30**, not an acceptance claim for the repository as a whole.
 
-| Scope | Exact head | Current evidence | State |
+| Scope | Last checked head | Current evidence | State |
 |---|---|---|---|
 | PR #202 — integrated Issue #200 source | `d0523937c935a9f14a1bd2f37ce3802e17a5cd91` | CircleCI `ci/circleci: verify` success on this exact head | Hosted CI success; PR remains Draft/open |
-| PR #220 — architecture baseline | `ed85141b90d01c00e06b756c224720d99bb44e56` | Latest CircleCI `ci/circleci: verify` failure | Documentation branch remains Draft/open; failure cause is not established without authenticated CircleCI logs |
+| PR #220 — architecture baseline | `9186c32c563aff0c0054299bf8536b32f68c91bb` | CircleCI `ci/circleci: verify` failure on this exact head | Documentation branch remains Draft/open; this evidence-only refresh requires its own exact-head check; failure cause is not established without authenticated CircleCI logs |
 | PR #218 — V4 read-only reconciliation | `467138710d01e7a7d32efec1bbade2b5b891f6be` | CircleCI `ci/circleci: verify` success on this exact head after restoring migration 0300 and adding forward-only migration 0315 | Hosted CI success; Draft/open; Termux/device acceptance remains separate and unverified |
 | PR #224 — source/migration repair stack | `4fe84cb225f47a9caf52afbfc0b1fc81b23c7ded` | CircleCI `ci/circleci: verify` success; GitHub Actions full verification run 46451531353 was still in progress at last inspection | Draft/open; do not mark accepted until the full verification run completes |
 | PR #225 — typed referral distribution and login role narrowing | `026ac5fec10eb08e2b440681afeb0acaca86595a` | CircleCI `ci/circleci: verify` success on this exact head after adding distribution boundary tests | Open; hosted CI success; no merge |
