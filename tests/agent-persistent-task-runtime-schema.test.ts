@@ -3721,13 +3721,20 @@ describe("read-only task reconciliation evidence aggregation", () => {
       VALUES ('verifier:test','1','test-source',?,'test-independent',
        'authoritative_read_only','draft',?,?)`).run("9".repeat(64),now-1,now-1);
     db.query("UPDATE agent_verifier_registry SET status='active',updated_at_epoch_seconds=? WHERE verifier_id='verifier:test' AND verifier_version='1'").run(now);
+    const verifierScope=db.query(`SELECT task.tenant_id,effect.resource_type,effect.resource_id,
+      effect.operation,effect.effect_type
+      FROM agent_effect_intents effect JOIN agent_tasks task ON task.task_id=effect.task_id
+      WHERE effect.effect_id=?`).get(insertedEffectId) as {
+        tenant_id:string;resource_type:string;resource_id:string;operation:string;effect_type:string;
+      };
     db.query(`INSERT INTO agent_verifier_capability_grants
       (verifier_grant_id,verifier_id,verifier_version,source_system,tenant_id,resource_type,
        resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
        issued_by_user_id,created_at_epoch_seconds,idempotency_key)
-      VALUES ('verifier-grant:cancel-invalidation','verifier:test','1','test-source','tenant:test',
-       'record','record:1','read','record.annotation.prepare','active',?,?, 'user:owner',?,
-       'verifier-grant:cancel-invalidation:idem')`).run(now-1,now+120,now-1);
+      VALUES ('verifier-grant:cancel-invalidation','verifier:test','1','test-source',?,?,?,?,?,'active',?,?, 'user:owner',?,
+       'verifier-grant:cancel-invalidation:idem')`).run(
+         verifierScope.tenant_id,verifierScope.resource_type,verifierScope.resource_id,
+         verifierScope.operation,verifierScope.effect_type,now-1,now+120,now-1);
     const postRequestDigests=db.query(
       "SELECT effect_sha256,payload_sha256 FROM agent_effect_intents WHERE effect_id=?",
     ).get(insertedEffectId) as {effect_sha256:string;payload_sha256:string};
