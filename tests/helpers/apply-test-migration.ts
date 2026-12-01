@@ -262,7 +262,7 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
     const values = allocationColumnNames.map(column => {
       const sourceColumn = allocationSnapshotSourceColumns[column];
       return sourceColumn
-        ? `COALESCE(NEW.${quote(column)},(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id))`
+        ? `(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id)`
         : `NEW.${quote(column)}`;
     });
     const missingSnapshot = fixtureSnapshotColumns
@@ -302,7 +302,7 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
     const values = settlementColumnNames.map(column => {
       const sourceColumn = settlementSnapshotSources[column];
       return sourceColumn
-        ? `COALESCE(NEW.${quote(column)},(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id))`
+        ? `(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id)`
         : `NEW.${quote(column)}`;
     });
     const missingSnapshot = settlementSnapshotColumns
