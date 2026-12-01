@@ -398,7 +398,7 @@ test("exchange-rate snapshots and conversion records are immutable and currency-
     // A second row for the same logical conversion must be rejected even if the payload differs.
     expect(() => db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("fx-conversion-replay", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5001, "EGP", 2, 2, "half_up", "fx-minor-units-v1"))
-      .toThrow(/identity already exists/);
+      .toThrow(/identity already exists|currency conversion identities cannot be replaced/);
     expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE purpose='reporting' AND reference_type='commission' AND reference_id='commission-test-1' AND rate_snapshot_id='fx-usd-egp-1'").get())
       .toEqual({ count: 1 });
 
