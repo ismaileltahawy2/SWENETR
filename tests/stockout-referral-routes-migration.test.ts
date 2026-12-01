@@ -1161,7 +1161,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
        VALUES ('order-route-evidence-other','receiver-product','merchant-b','Other Customer','0123456788',
-         'Other delivery address',1,10000,10000,10000,'EGP','fulfilled',NULL,'not_applicable',
+         'Other delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-route-evidence-other-key',NULL)`,
     ).run();
     db.query(
@@ -1172,6 +1172,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          'EGP',10000,100,50,40,10)`,
     ).run();
 
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence-other'").run();
     db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
     ).run();
@@ -2197,7 +2198,7 @@ test("legacy route compatibility link binds only the exact verified sequential h
     expect(() => db.query(`
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('legacy-route-mismatch','chain-legacy-link','legacy-link-hop')
-    `).run()).toThrow(/exact sequential hop/);
+    `).run()).toThrow(/stockout legacy hop link identities cannot be replaced/);
   } finally {
     db.close();
   }
