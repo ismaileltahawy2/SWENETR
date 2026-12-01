@@ -2,7 +2,7 @@
 
 **Status:** Owner-governed architecture baseline; this branch contains documentation only  
 **Project origin:** 2026-10-01 — ولادة الفكرة واختيار الاسم  
-**Last reconciled:** 2026-11-30  
+**Last reconciled:** 2026-12-02  
 **Scope:** Product architecture, domain authority, approved policy boundaries, dependency order and release controls
 
 ## 1. Product vision and operating model
@@ -181,8 +181,8 @@ The official first event remains **2026-10-01 — ولادة الفكرة واخ
 ## 12. Architecture closeout queue
 
 1. Preserve this control plane as the cross-domain authority and keep owner decisions linked from the Knowledge Base.
-2. Reconcile all active source and migration contracts against the domain map; maintain a separate implementation/evidence state per branch and commit.
-3. Preserve the active V1 child-double-parent weighting and historical V2 snapshots exactly; verify order → allocation → reward/settlement version equality without rewriting historical records.
+2. Reconcile all active source and migration contracts against the domain map; maintain a separate implementation/evidence state per branch and commit. The Knowledge Base index is the evidence ledger; never copy stale PR-body summaries over exact-head repository evidence.
+3. Preserve the active V1 child-double-parent weighting and historical V2 snapshots exactly; verify order → allocation → reward/settlement version equality without rewriting historical records. The V1 source, tests and migration are referenced on the isolated implementation-history ref and are not present on `main`; treat this as an integration gap, not as a completed mainline implementation.
 4. Finish source migration and platform binding parity before any deployability claim.
 5. Close Worker/D1, security, privacy, backup/restore, legal/provider and device acceptance gates.
 6. Map the approved domain contracts to customer, merchant, supplier/business and owner experiences before design sign-off.
