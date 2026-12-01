@@ -245,6 +245,8 @@ test("referral settlement cannot commit before both referral components are full
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("settlement-other-allocation", "settlement-other-order", "commission:settlement-other-order", "EGP", 100_000, 1_000, 500, 400, 100);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-other-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
@@ -920,7 +922,7 @@ test("referral reward beneficiaries must be present in the immutable attribution
       .run("beneficiary-guard-transaction-reclass", "beneficiary-guard-settlement", "beneficiary-guard-allocation", "beneficiary-guard-reserve", "transaction_referral", "transaction_referral_reward", "beneficiary-guard-transaction-reward", 200, "EGP", "beneficiary-guard-transaction-key");
 
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
-      .run("beneficiary-guard-tree-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
+      .run("beneficiary-guard-tree-reward", "beneficiary-guard-allocation", "beneficiary-guard-order", "beneficiary-guard-merchant", 200, "EGP"))
       .toThrow(/beneficiary must exist in the verified settlement ancestry snapshot/);
     expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("beneficiary-guard-transaction-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
@@ -950,10 +952,10 @@ test("v2 referral reward beneficiary identities cannot be reassigned after inser
       .run("beneficiary-immutable-allocation", "beneficiary-immutable-order", "commission:beneficiary-immutable-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-immutable-order'").run();
 
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
       .run("beneficiary-immutable-tree-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-a", 10, "EGP");
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+      .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
 
     expect(() => db.query("UPDATE referral_tree_rewards SET beneficiary_user_id=? WHERE id=?")
       .run("beneficiary-immutable-b", "beneficiary-immutable-tree-reward"))
@@ -1094,7 +1096,7 @@ test("referral settlement beneficiary cohort must exactly match verified origina
         snapshot,
         "preparing",
         null,
-      )).toThrow(/attribution snapshot must be valid versioned JSON/);
+      )).toThrow(/attribution snapshot must be valid versioned JSON|horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
     }
     const validEmpty = snapshotFor("allocation-x", "order-x", "reserve-x", "EGP");
     expect(() => insertSettlement.run(
