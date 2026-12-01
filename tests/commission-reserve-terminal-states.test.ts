@@ -1747,6 +1747,7 @@ test("referral reward ledgers reject zero-value entries", () => {
     const capNames = [
       "trg_referral_tree_reward_component_cap",
       "trg_transaction_referral_reward_component_cap",
+      "trg_referral_tree_reward_tree_rule_matches_allocation",
     ];
     const saved = capNames.map((name) => {
       const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
