@@ -238,6 +238,47 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
       SELECT RAISE(IGNORE);
     END;
   `);
+
+  // Generic legacy test-order inserts above are deliberately upgraded to a
+  // complete current V5 snapshot. Their companion allocation fixtures must
+  // carry the same immutable policy snapshots or they fail before the test's
+  // intended ledger invariant is reached. This trigger is scoped exclusively
+  // to rows created by the test-only order fixture; production SQL is untouched.
+  const allocationColumns = db.query("PRAGMA table_info(commission_allocations)")
+    .all() as Array<{ name: string }>;
+  const allocationColumnNames = allocationColumns.map(column => column.name);
+  const snapshotColumns = [
+    "referral_tree_rule_version",
+    "referral_distribution_policy_version",
+    "commission_destination_policy_version",
+  ].filter(column => allocationColumnNames.includes(column));
+  if (snapshotColumns.includes("commission_destination_policy_version")) {
+    const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+    const columns = allocationColumnNames.map(quote);
+    const values = allocationColumnNames.map(column => snapshotColumns.includes(column)
+      ? `COALESCE(NEW.${quote(column)},(SELECT o.${quote(column)} FROM orders o WHERE o.id=NEW.order_id))`
+      : `NEW.${quote(column)}`);
+    const missingSnapshot = snapshotColumns
+      .map(column => `NEW.${quote(column)} IS NULL`)
+      .join(" OR ");
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS test_current_v5_allocation_policy_snapshot_fixture
+      BEFORE INSERT ON commission_allocations
+      WHEN (${missingSnapshot})
+        AND EXISTS (
+          SELECT 1 FROM orders o
+          WHERE o.id=NEW.order_id
+            AND o.idempotency_key LIKE 'test-current-v5-fixture:%'
+            AND o.commission_snapshot_required=1
+            AND o.commission_destination_policy_version IS NOT NULL
+        )
+      BEGIN
+        INSERT INTO commission_allocations (${columns.join(",")})
+        VALUES (${values.join(",")});
+        SELECT RAISE(IGNORE);
+      END;
+    `);
+  }
 }
 
 export function applyTestMigration(db: Database, filename: string, sql: string): void {
