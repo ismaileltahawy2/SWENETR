@@ -535,11 +535,14 @@ test("pre-existing v4 buyer-paid snapshots remain valid after the shared-payer m
 
 function pendingVaultTahawyFixture(db: Database, orderId: string) {
   const row = db.query(`
-    SELECT commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+    SELECT currency_minor_unit_precision,currency_definition_version_id,
+      commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
       seller_commission_tahawy,budget_surplus_remainder_tahawy,
       commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
     FROM orders WHERE id=?
   `).get(orderId) as {
+    currency_minor_unit_precision:number;
+    currency_definition_version_id:string;
     commission_payer_tahawy_rule_version:string;
     commission_total_tahawy:string;
     buyer_commission_tahawy:string;
@@ -586,6 +589,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       canonicalProductId: null,
       customerUserId: null,
       currency: "EGP",
+      currencyMinorUnitPrecision: payerTahawy.row.currency_minor_unit_precision,
+      currencyDefinitionVersionId: payerTahawy.row.currency_definition_version_id,
       unitPriceMinor: 4_000,
       originalQuantity: 2,
       cancelledQuantity: 0,
@@ -624,7 +629,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
     const snapshotSha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
     db.query(`INSERT INTO commission_pending_vault (
-      id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
+      id,order_id,merchant_id,currency,currency_minor_unit_precision,currency_definition_version_id,
+      gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
       commission_payer,commission_split_rule_version,commission_tahawy,
@@ -636,7 +642,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,destination_policy_status,
       fulfillment_guard_event_id
     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?)`).run(
-      vaultId,orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
+      vaultId,orderId,"buyer-fee-merchant","EGP",payerTahawy.row.currency_minor_unit_precision,
+      payerTahawy.row.currency_definition_version_id,8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
       payerTahawy.row.commission_total_tahawy,
