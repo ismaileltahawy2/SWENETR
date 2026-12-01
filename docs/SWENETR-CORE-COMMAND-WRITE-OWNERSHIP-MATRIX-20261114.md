@@ -1,0 +1,468 @@
+# SWENETR — Core Command Write Ownership Matrix
+
+**Document ID:** SWN-ARCH-CORE-013  
+**Version:** 0.1.0  
+**Date:** 2026-11-14  
+**Status:** Partial statement-level source trace; not runtime acceptance or implementation authorization  
+**Parent:** `SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md`  
+**Inspected baseline:** `a2d6d21fb47e77c2b69f2cb691b139d57bcd5b6c`
+
+## 1. Purpose and scope
+
+This matrix traces the five core commands selected as the first modular-monolith boundary review:
+- `placeOrder`
+- `updateOrderStatus`
+- `createProduct`
+- `replenishMerchantProductStock`
+- `createStockoutReferral`
+
+It records the current application write path, logical aggregate owner, database enforcement, readback/recovery behavior, and relevant checked-in test sources. It does not redesign the commands or authorize a runtime refactor.
+
+**Important:** A test file listed below is present in the repository; this document does not claim that it ran or passed. Migration references identify inspected source contracts, not a claim that every migration was applied to a live or hosted database.
+
+## 2. Aggregate ownership vocabulary
+
+| Aggregate / context | Authoritative facts in this trace |
+|---|---|
+| Product Listing — Product & Catalog | Seller-owned listing identity, listing status, description/category, price snapshot and product-to-canonical-identity link |
+| Canonical Product Identity — Product & Catalog | Canonical specification key and reviewer-controlled verification status |
+| Inventory Position — Inventory & Availability | Current available stock and the durable replenishment/restock-epoch history; current schema still stores stock on `products` |
+| Order — Order Management | Order identity, immutable sale snapshot, lifecycle state, customer/order audit events |
+| Route Chain / Hop — Route & Fulfillment | Root route, sequential merchant/product hops, active attempt facts and append-only order route snapshots |
+| Attribution & Commission — Attribution & Commission | Eligibility evidence, commission allocation and component attribution facts |
+| Ledger / Reserve — Financial Ledger & Settlement | Held liabilities, source-family postings, reserve settlement and compensation evidence |
+| Notification — Experience / Messaging | Actor-targeted notification facts; notifications do not create route or financial authority |
+
+A database foreign key or a batched write does not transfer aggregate ownership. The application service may coordinate a transaction while each fact remains owned by its domain.
+
+## 3. Command trace
+
+### 3.1 `placeOrder`
+
+**Primary context:** Order Management application service coordinating Inventory & Availability and, optionally, Route & Fulfillment.
+
+**Identity and preconditions**
+- Uses a `first-primary` D1 session.
+- Resolves the current session; only a customer-role session is bound to `customer_user_id`. The current path also permits an order without a customer account identity.
+- Requires a UUID idempotency key. It reads an existing order by key before rate limiting or inventory mutation and compares the canonical request attributes before treating it as a replay.
+- Derives seller, price, currency, precision, canonical identity and stock from the persisted product row; client values do not set these facts.
+- A supplied stockout route must resolve to a valid route intent for the exact receiving product/merchant and verified canonical identity.
+
+**Write set and ownership**
+
+| Statement / write target | Logical owner | Database / transaction guard |
+|---|---|---|
+| Conditional `UPDATE products SET stock=stock-?` | Inventory & Availability | Requires active non-deleted listing, sufficient stock, exact owner, price/currency/precision/canonical snapshot; included in the D1 batch |
+| `INSERT orders` | Order Management | Conditional on the preceding stock update; order/product seller consistency trigger; total arithmetic trigger; precision snapshot trigger; status/immutability guards |
+| `INSERT order_events(created)` | Order Management | Conditional on the order existing; exact creation event is required for success |
+| Optional `INSERT stockout_route_order_intents` | Route & Fulfillment | Trigger requires exact pending order, route, receiving seller/product, canonical identity and idempotency match |
+| Optional `INSERT stockout_route_order_snapshots` | Route & Fulfillment, immutable order-linked evidence | Snapshot must bind to the exact order and route chain |
+| Optional `INSERT stockout_route_order_snapshot_hops` | Route & Fulfillment | Copies the exact ordered hop prefix for the order snapshot |
+| `order_creation_guard` / `route_snapshot_guard` sentinel inserts | Transaction integrity guard, not a business aggregate | NOT NULL/constraint failure forces batch rollback if required rows or complete route evidence are missing |
+
+**Transaction and recovery**
+- Stock decrement, order insert, created event and optional route evidence are submitted in one D1 batch.
+- A rejected batch acknowledgement is not assumed to mean rollback. The handler reads back the exact order ID and creation event, then checks request identity and complete route snapshot. If readback is unavailable, it returns an uncertain result and instructs the caller not to blindly resubmit.
+- A concurrent request winning the unique idempotency key is reconciled against the same request payload.
+
+**Relevant migration contracts**
+- `0009_order_snapshot_integrity.sql`: order total equals quantity × unit price; allocated attribution cannot be rewritten.
+- `0010_order_state_machine.sql`: pending → accepted/cancelled; accepted → fulfilled/cancelled; fulfilled/cancelled terminal.
+- `0011_order_merchant_product_consistency.sql`: order merchant must match product owner.
+- `0060_order_request_idempotency.sql`: unique partial index on non-null order idempotency key.
+- `0120_stockout_route_order_evidence.sql`: route intent and fulfilled evidence are immutable and bound to the exact order.
+- `0146_stockout_route_chains_and_order_snapshots.sql` and `0147_stockout_route_product_chain_exclusivity.sql`: ordered route chains/hops and product-chain exclusivity.
+- `0184_product_order_currency_precision_snapshot.sql`: product/order precision is pinned and order precision must match the exact product snapshot.
+
+**Relevant test sources**
+- `tests/order-placement-idempotency.test.ts`
+- `tests/order-placement-stock-claim.test.ts`
+- `tests/order-stock-concurrency.test.ts`
+- `tests/d1-batch-readback.test.ts`
+- `tests/stockout-route-storefront-contract.test.ts`
+- `tests/stockout-referral-routes-migration.test.ts`
+
+**Architecture conclusion:** this is a multi-context atomic application transaction. Keep it coordinated in the modular monolith until an alternative reservation/commit protocol proves the same atomicity, idempotency and readback properties. Do not split it into independent HTTP calls.
+
+### 3.2 `updateOrderStatus`
+
+**Primary context:** Order Management command coordinator. It currently spans Inventory, Route & Fulfillment, Attribution & Commission, and Financial Ledger.
+
+**Identity and preconditions**
+- Uses a `first-primary` D1 session and requires an authenticated merchant.
+- Every order lookup/update is scoped to `orders.merchant_id = authenticated merchant ID`.
+- Server enforces the state machine; the UI is not the authority.
+- Cancellation and fulfillment retries are reconciled against exact persisted event/allocation/route evidence.
+
+**Transition-specific writes**
+
+| Transition | Observed write targets | Logical owners | Transaction guard / recovery |
+|---|---|---|---|
+| Pending → accepted | `orders`, `order_events` | Order Management | Conditional state update, actor-owned accepted event, guard row forces rollback if exact event/state is absent |
+| Pending/accepted → cancelled | `orders`, `products`, `order_events` | Order Management + Inventory & Availability | One batch changes order state, restores product stock once, writes actor-owned cancellation event and guard; replay/readback prevents a second stock restoration |
+| Accepted → fulfilled | `orders`, `order_events`, `commission_allocations`, `commission_component_accruals`, `commission_reserves`, `association_pool_rewards`, `association_reward_tahawy`, `budget_surplus_tahawy_entries`, `budget_surplus_entries`, and route fulfillment evidence tables | Order Management + Attribution & Commission + Financial Ledger + Route & Fulfillment | Conditional allocation before terminal fulfillment; current policy and exact order snapshot; evidence/guard rows; batch recovery and exact primary readback |
+| Fulfilled replay | Read-only verification plus possible held referral-reserve settlement through `settleHeldReferralReserve` | Financial Ledger & Settlement | Requires exact allocation, four component accruals, conservation and route evidence before accepting replay; settlement remains held/non-payout |
+
+The fulfillment function also delegates held referral reserve processing to the separate settlement writer. That writer has its own attribution snapshot, destination, idempotency and ledger constraints; it must not be merged into the Order aggregate during extraction.
+
+**Relevant migration contracts**
+- `0010_order_state_machine.sql` and `0012_allocated_order_cannot_be_cancelled.sql`: lifecycle and post-allocation cancellation boundary.
+- `0034_commission_allocation_financial_facts_immutable.sql`, `0046_commission_allocation_reconciliation_guard.sql`, `0064_fixed_commission_components_and_referral_ledgers.sql`, `0065_versioned_commission_split_guard.sql`, `0151_commission_rate_250bp_versioned.sql`, and `0171_commission_allocation_current_policy_admission.sql`: allocation and current policy integrity.
+- `0120_stockout_route_order_evidence.sql`, `0146_stockout_route_chains_and_order_snapshots.sql`, and later route-evidence guards: route/order/fulfillment linkage.
+- Referral/Association/TAHAWY and reserve migrations provide family-specific immutable, conservation and terminal-state constraints; these require their own detailed writer crosswalk before any financial extraction.
+
+**Relevant test sources**
+- `tests/order-fulfillment-idempotency.test.ts`
+- `tests/fulfillment-batch-recovery.test.ts`
+- `tests/d1-batch-readback.test.ts`
+- `tests/commerce-ledger-sqlite.test.ts`
+- `tests/commission-allocation-current-policy-admission.test.ts`
+- `tests/association-fulfillment-stock-contract.test.ts`
+- `tests/referral-settlement-writer-sqlite.test.ts`
+- `tests/stockout-route-storefront-contract.test.ts`
+
+**Architecture conclusion:** Order Management owns the lifecycle, not all downstream facts. Keep this handler as an application coordinator until a complete statement-level financial writer map and transaction/recovery contract are available. Never move a subset of its writes without preserving the existing all-or-reconciled result.
+
+### 3.3 `createProduct`
+
+**Primary context:** Product & Catalog, coordinating Canonical Product Identity.
+
+**Identity and preconditions**
+- Uses a `first-primary` session and requires the merchant role.
+- Seller identity is derived from the authenticated user.
+- If brand and model are supplied, the command builds a canonical specification key, inserts/reuses the canonical identity, reads its ID, and links the new listing.
+- Listing price is converted to minor units under the current EGP/two-digit writer path; initial stock is written on the product row.
+
+**Write set**
+1. Conditional canonical identity insert/reuse in `canonical_product_identities`.
+2. Read canonical identity by unique canonical key.
+3. Insert merchant-owned row in `products` with listing fields, price, EGP precision, initial stock and optional canonical identity.
+
+**Ownership and integrity**
+- Canonical specification and verification status belong to Product & Catalog's canonical identity record.
+- Seller offer, listing state, price and canonical identity link belong to Product Listing.
+- Stock is logically Inventory & Availability, although it is physically stored on `products`.
+- Canonical identity review is a separate reviewer-only operation; creating a listing does not make the identity verified.
+
+**Open transaction question**
+The identity insert and product insert are separate D1 statements in the current handler, not one explicit batch. A listing insert failure after identity creation can leave a canonical identity row without the new listing. The current schema may intentionally permit reusable canonical identities, so this is not classified as a confirmed defect. The owner/lifecycle contract must decide whether unreferenced identities are valid durable catalog facts or should be created atomically with the first listing. Do not silently change this behavior.
+
+**Relevant test sources**
+- `tests/canonical-product-identity.test.ts`
+- `tests/merchant-product-primary-write.test.ts`
+- `tests/order-merchant-consistency.test.ts`
+
+**Architecture conclusion:** preserve the distinction between canonical identity, merchant listing and inventory. Define canonical identity lifecycle/ownership before introducing a separate catalog service or table migration.
+
+### 3.4 `replenishMerchantProductStock`
+
+**Primary context:** Inventory & Availability.
+
+**Identity and preconditions**
+- Uses a `first-primary` session and requires merchant role.
+- The product ID is scoped to `products.owner_id = authenticated merchant ID`.
+- Requires a bounded positive quantity and UUID idempotency key.
+- Same-key replay is accepted only when product, merchant and quantity match.
+
+**Write set**
+- The handler executes one shared SQL statement from `src/lib/commerce/restock-event-sql.ts`: an `INSERT ... SELECT` into `product_inventory_restock_events`.
+- The insert snapshots prior stock, quantity, resulting stock, event kind, restock epoch and idempotency key.
+- The database's `AFTER INSERT` trigger updates `products.stock`; the handler itself does not issue a direct stock UPDATE.
+- The handler reads the event back after success, and reconciles by idempotency key after an ambiguous write acknowledgement.
+
+**Relevant migration contract**
+- `0172_product_inventory_restock_events.sql`: validates merchant/product/current-stock/actor/epoch, applies resulting stock, and makes replenishment events append-only.
+- `0173_stockout_route_restock_epoch_snapshot.sql`: requires route evidence to bind to the current durable source restock epoch.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` and subsequent horizontal entitlement guards: bind future route rewards to the exact restock epoch and cap entitlements.
+
+**Relevant test sources**
+- `tests/product-inventory-restock-events.test.ts`
+- `tests/merchant-inventory-restock-ui.test.ts`
+- `tests/stockout-referral-routes-migration.test.ts`
+
+**Architecture conclusion:** this is the strongest current example of an Inventory-owned command with append-only event evidence and database-owned stock application. Preserve the event insert as the authoritative write path; do not replace it with a direct stock update.
+
+### 3.5 `createStockoutReferral`
+
+**Primary context:** Route & Fulfillment, coordinating Inventory availability and merchant notifications.
+
+**Identity and preconditions**
+- Uses a `first-primary` session and requires merchant role.
+- Origin listing must belong to the actor, be active, not deleted, have zero stock, have a verified canonical identity, and meet the persisted fulfilled-sales threshold.
+- Receiver must be another merchant, own an active non-deleted matching canonical listing, have positive stock and meet the same prior-sales threshold.
+- Subsequent hops must continue from the exact previous receiving product and merchant. The chain is capped at three hops.
+- A same-key replay must match origin/receiver/chain and have both durable notifications plus the expected route status.
+
+**Write set**
+
+| Statement / table | Logical owner | Enforcement |
+|---|---|---|
+| Optional `INSERT stockout_route_chains` | Route & Fulfillment | Root merchant/product and verified canonical identity trigger; immutable chain |
+| `INSERT stockout_route_hops` | Route & Fulfillment | Exact parent hop, sequential order, source/receiver ownership, stockout/availability, verified identity and restock-epoch triggers |
+| `INSERT stockout_referral_routes` | Route & Fulfillment (legacy compatibility evidence) | Unique attempt/idempotency, exact identity, three-sales, merchant receiver, notification sequence and immutable status guards |
+| `INSERT stockout_route_legacy_hop_links` | Route & Fulfillment | Binds the legacy route row to the exact normalized chain/hop |
+| Two `INSERT user_notifications` | Experience / Messaging | Durable origin and receiving merchant notifications are required before route status may become notified |
+| `UPDATE stockout_referral_routes` to `restock_notified` | Route & Fulfillment | Trigger requires exactly both route-linked notifications |
+| Third-hop `UPDATE stockout_referral_routes` to `listing_hidden` | Route & Fulfillment; listing effect in Product & Catalog | Trigger permits hiding only after notification on attempt three; after-update trigger pauses/deletes the root listing |
+| Route commit guard notification | Transaction integrity guard | Forces the D1 batch to fail unless route status, notifications and final listing state are complete |
+
+**Transaction and recovery**
+- Chain (when new), hop, legacy route, link, both notifications and route-status changes are submitted in one D1 batch.
+- `executeD1BatchWithReadback` reconciles an ambiguous acknowledgement by the exact idempotency key.
+- The handler verifies each required batch result and/or exact readback before returning success.
+- The final third-hop listing hide is a database-trigger side effect; it is not a separate uncoordinated UI write.
+
+**Relevant migration contracts**
+- `0108_stockout_referral_routes.sql` through `0117_stockout_route_notification_status_guard.sql`: legacy route eligibility, status and notification invariants.
+- `0120_stockout_route_order_evidence.sql`: order intent and fulfilled route evidence.
+- `0146_stockout_route_chains_and_order_snapshots.sql` and `0147_stockout_route_product_chain_exclusivity.sql`: normalized chain/hop and order snapshot model.
+- `0172_product_inventory_restock_events.sql` and `0173_stockout_route_restock_epoch_snapshot.sql`: durable restock epochs.
+- `0202_stockout_route_hop_requires_three_fulfilled_sales.sql`: database-level three-sale threshold for both source and receiving merchants.
+
+**Relevant test sources**
+- `tests/stockout-referral-routes-migration.test.ts`
+- `tests/stockout-referral-eligibility.test.ts`
+- `tests/stockout-route-queries.test.ts`
+- `tests/stockout-route-storefront-contract.test.ts`
+- `tests/product-inventory-restock-events.test.ts`
+
+**Architecture conclusion:** Route & Fulfillment is a distinct context with an intentional compatibility bridge between the legacy route row and normalized chain/hop model. Keep the link exact and append-only. Do not create direct route writes from UI, notifications or agents.
+
+## 4. Consolidated current write ownership findings
+
+1. **All current product-stock mutations identified in these five command paths** are:
+   - initial stock on product listing creation;
+   - conditional decrement during order placement;
+   - one-time restoration during order cancellation;
+   - trigger-applied increment from a durable merchant restock event.
+   This is a scoped finding from the five inspected commands, not a claim that every repository writer has been searched.
+2. The physical `products.stock` field is a cross-context coupling point. Inventory is the logical owner, but Product Listing and Order Management currently write it during creation, reservation and cancellation coordination.
+3. The order and fulfillment command is the largest cross-context coordinator. It must be decomposed only after the full financial writer, reserve, route-evidence and compensation matrix is complete.
+4. The stockout route model has both legacy route records and normalized chain/hop records. The compatibility link is part of the integrity contract, not disposable duplication.
+5. Product identity creation is currently a separate statement from listing creation. Whether orphan/reusable canonical identity rows are valid remains a lifecycle decision, not a confirmed bug.
+6. Existing order events are transactional order history/audit facts, not a generic platform outbox.
+
+## 5. Remaining gaps before implementation extraction
+
+- Complete the financial statement-level matrix inside `updateOrderStatus`, including all helper-delegated settlement SQL, every reserve destination and exact rollback/recovery test.
+- Trace every stock writer outside these five commands and every trigger that mutates `products.stock`.
+- Map canonical identity table creation, unique-key rules, verification event lifecycle and deletion/retention policy to its owning context.
+- Reconcile all order/route/fulfillment triggers and migration ordering against the actual clean local D1 migration ledger; static inspection is not D1 acceptance.
+- Confirm the exact test commands and exact-HEAD CI execution evidence before marking any path tested.
+
+## 6. Non-authorization
+
+This matrix authorizes no code extraction, schema change, migration, policy change, financial writer change, ledger write, payout, supplier write path, integration activation, deployment, merge or public release.
+
+**Next safe action:** finish the delegated financial-writer and all-stock-writer trace, then choose the public-read extraction candidate from the parent boundary reconciliation. Keep order placement, fulfillment, cancellation, restock and route command semantics unchanged until their owning contracts are reviewed.
+
+
+## 7. Fulfillment financial sub-transaction — delegated writer trace
+
+A second static pass inspected the fulfillment allocation statements and the delegated `settleHeldReferralReserve` implementation. This extends §3.2 without changing any financial policy.
+
+### 7.1 Initial fulfillment allocation transaction
+
+The accepted → fulfilled batch creates the allocation while the order is still accepted, then inserts the four TAHAWY component accrual rows, transitions the order to fulfilled, and writes route fulfillment evidence where route snapshots exist. The same batch may also create:
+- the held referral reserve for the combined registration/transaction referral pool;
+- Association live-currency reward rows for eligible distinct merchants;
+- Association held reserve for any unallocated/ambiguous portion;
+- Association TAHAWY reward rows and the separate TAHAWY Budget Surplus remainder/no-eligible rows;
+- live-currency Budget Surplus entries for clearly unearned Association portions;
+- the exact `commission_allocated` order event and a fulfillment guard row.
+
+The guard verifies the order is fulfilled, exactly one commission event exists, four component accruals match the allocation, referral reserve/reward/surplus totals conserve the referral share, Association reward/reserve/surplus totals conserve the Association pool, and any route evidence matches the immutable order route snapshot. The batch recovery helper reads back this complete evidence before treating an ambiguous result as committed.
+
+### 7.2 Held referral reserve settlement transaction
+
+The helper `src/lib/commerce/referral-settlement-writer.ts` is a separate Financial Ledger / Attribution settlement writer. It accepts only the authenticated merchant actor and allocation ID; it derives all amounts, beneficiaries, ancestry, route participants, snapshots and currency from persisted evidence.
+
+Its atomic batch writes, in fixed phases:
+1. `commission_referral_settlements` header in `preparing` state;
+2. `commission_reserve_reclassifications` mapping each held component to its exact destination;
+3. held `budget_surplus_entries` for no-attribution/remainder destinations;
+4. held `referral_tree_rewards`;
+5. held `transaction_referral_rewards`;
+6. `referral_tree_reward_path_contributions`;
+7. `transaction_referral_reward_route_participants`;
+8. `commission_referral_settlement_audit_events`;
+9. settlement header transition to `committed`.
+
+The `transaction_referral_rewards` insert can cause the database to append a matching `stockout_horizontal_entitlements` row through the after-insert trigger. The settlement commit guard independently requires the exact entitlement evidence for every horizontal reward. The `commission_referral_reserve_balances` view computes gross, consumed and pending values from the reserve and reclassification/destination evidence.
+
+**Critical distinction:** this operation reclassifies the held reserve into held reward/surplus destinations and records a committed accounting settlement. It does not pay a recipient, release a payout, call a payment provider, or move live currency externally. The current schema's payout path remains separately disabled/gated.
+
+### 7.3 Delegated settlement integrity evidence
+
+- `0122_referral_reserve_reclassification_ledger.sql`: settlement header, append-only reclassification ledger, exact source and destination checks, and full reserve/component conservation at commit.
+- `0123_referral_reserve_net_pool_conservation.sql`: reserve balance view and exact reclassification requirements before destination rows.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` through `0178_horizontal_entitlement_required_for_settlement_commit.sql`: trigger-generated horizontal entitlement, source-only beneficiary constraints, exact route/restock-epoch/sales evidence, three-entitlement cap, and commit-time entitlement completeness.
+- `tests/referral-settlement-writer-sqlite.test.ts`
+- `tests/referral-settlement-atomic-batch.test.ts`
+- `tests/referral-settlement-horizontal-entitlement-contract.test.ts`
+- `tests/referral-settlement-attribution-sqlite.test.ts`
+- `tests/commerce-ledger-sqlite.test.ts`
+
+### 7.4 Ownership conclusion
+
+Order Management emits the fulfilled-order fact and coordinates the allocation transaction. Attribution & Commission derives eligibility and destination amounts. Financial Ledger owns reserve reclassification and immutable accounting destinations. Route & Fulfillment supplies the immutable hop/order fulfillment evidence. Inventory restock epochs are inputs to horizontal entitlement validation. No one of these contexts should absorb the others' authoritative facts.
+
+This source trace is more complete than the initial §3.2 summary, but a full test-to-statement mapping and all remaining source-family reversal/compensation writers are still open.
+
+
+## 7. Delegated referral settlement writer — expanded financial boundary
+
+The fulfillment coordinator delegates the held referral-reserve conversion to `settleHeldReferralReserve` in `src/lib/commerce/referral-settlement-writer.ts`. This writer is a distinct Financial Ledger & Settlement application service, not an Order aggregate method.
+
+### 7.1 Preconditions and authority
+
+- Receives only the authenticated merchant actor and allocation ID from the server-side caller; it does not accept caller-supplied amounts, beneficiaries, currency, attribution snapshot, destination or reserve status.
+- Rebuilds the expected settlement from verified persisted attribution using `loadVerifiedReferralSettlementAttribution`, route-role evidence and the current commission split version.
+- Reads the current settlement header by allocation ID before writing. Existing header is accepted only when the stable idempotency key and complete exact readback both match.
+- A concurrent horizontal entitlement cap can invalidate an attribution snapshot. Only after a primary read confirms that no settlement header committed does it rebuild attribution once; an ambiguous result never triggers a blind rebuild.
+
+### 7.2 Ordered write set
+
+| Batch phase | Table(s) | Logical owner | Meaning |
+|---|---|---|---|
+| Header | `commission_referral_settlements` | Financial Ledger & Settlement | Stable allocation-derived settlement identity, reserve, order, currency and immutable attribution snapshot; starts as preparing |
+| Reserve reclassification | `commission_reserve_reclassifications` | Financial Ledger & Settlement | Moves the held referral reserve into explicit held destinations; not a payout |
+| Unattributed destination | `budget_surplus_entries` (referral bucket only) | Budget Surplus ledger | Records the referral share with no eligible beneficiary |
+| Vertical destination | `referral_tree_rewards` | Referral Attribution subledger | Immutable beneficiary/depth/amount/currency/ancestry evidence |
+| Horizontal destination | `transaction_referral_rewards` | Transaction Referral subledger | Immutable merchant beneficiary and referred-to merchant evidence |
+| Vertical path evidence | `referral_tree_reward_path_contributions` | Referral Attribution evidence | Records each exact ancestry/path contribution supporting aggregate tree rewards |
+| Horizontal route evidence | `transaction_referral_reward_route_participants` | Route & Fulfillment evidence, linked to Financial Ledger | Binds merchant reward to exact order snapshot, chain, fulfillment evidence, hop and participant role |
+| Audit | `commission_referral_settlement_audit_events` | Financial Ledger audit | Append-only preparing → committed actor event |
+| Commit | `commission_referral_settlements` | Financial Ledger & Settlement | Final conditional transition to committed; commit timestamp is taken from its audit event |
+
+The writer builds bulk INSERT statements from a closed server-owned table/column allowlist. It caps the JSON payload at 1.8 MB, checks the expected affected-row count for every statement, and uses a primary-session exact readback before reporting success.
+
+### 7.3 Exact readback and conservation
+
+The readback checks the settlement header and attribution snapshot, reserve identity/status and gross/consumed/pending amounts, exact destination rows, path and route-role evidence, horizontal entitlement rows, audit event, and the total accounted referral share. It also verifies that vertical path contributions equal the aggregate vertical reward total.
+
+If the primary readback is unavailable, the result is unverified. If any expected evidence is missing or inconsistent, the writer does not claim success. A complete readback after an ambiguous batch is treated as committed/replayed. No payout or reserve release is performed by this writer; destination records remain held.
+
+### 7.4 Ownership consequence
+
+The settlement writer owns reserve reclassification and destination posting. It consumes attribution and route evidence but does not own order fulfillment, stock, route progression or merchant notifications. The order handler may coordinate the call after fulfillment, but must not absorb these ledgers into Order Management.
+
+Before any extraction, the remaining ledger work must enumerate the schema triggers and no-replace constraints for each destination family, plus the separate TAHAWY claim/reversal lifecycle. The helper's existence is not proof that every downstream ledger is fully reconciled.
+
+## 8. Expanded inventory write ownership findings
+
+The inspected product-core server module exposes these stock-changing statements in the five-command scope:
+- Product creation writes initial stock on the merchant listing row.
+- Order placement conditionally decrements stock in the same D1 batch as order and event creation.
+- Order cancellation restores stock in the same D1 batch as the cancellation state and actor event.
+- Merchant replenishment inserts an immutable restock event; the migration trigger applies the increment to `products.stock`.
+- Product pause/deletion changes listing availability only; it does not directly mutate quantity.
+
+No additional `UPDATE products` or `SET stock = stock ± quantity` statement was found in the inspected `commerce.functions.ts` source. This is not a repository-wide proof that no other writer exists; the complete source/migration search remains open because the broad source sweep could not be completed in this pass.
+
+The physical stock column remains a coupling point shared by Product Listing creation, Order reservation/cancellation and Inventory restock. A future Inventory aggregate must own all quantity changes through explicit commands/events, but migration must wait until every writer and trigger is inventoried and the existing order atomicity is preserved.
+
+## 9. Additional financial integrity boundaries
+
+- Referral settlement is not the same operation as commission allocation: allocation is created during fulfillment; held referral reserve is later reclassified into destination ledgers.
+- `commission_reserve_reclassifications` are accounting destination evidence, not cash movement.
+- Budget Surplus receives only the no-eligible-referral share through the referral settlement writer; it remains separate from TAHAWY.
+- TAHAWY aggregation choice is a separate account-owned claim workflow. The server checks a held eligible source entitlement and exact source/claim readback; the current endpoint explicitly returns `issuanceEnabled: false` and `liveCurrencySettlementEnabled: false`. It is not a currency conversion or cash payout.
+- Reporting FX conversion is a separate reporting-purpose conversion tied to an owned fulfilled order and an exchange-rate snapshot; it does not settle the order or commission.
+- Owner project-share exception changes use a separate versioned owner-policy setting and append-only audit event; they are not part of the per-order referral settlement transaction.
+
+These are separate bounded contexts even though their facts are coordinated by the fulfillment or owner server entrypoints. No financial rule, rate, destination or settlement state is changed by this architecture trace.
+
+
+## 10. Canonical product identity lifecycle — source-backed but incomplete
+
+The current server module exposes two identity lifecycle writes:
+
+1. **Identity admission during merchant listing creation:** when brand and model are present, the server derives the conservative exact key with `createCanonicalProductKey`, inserts a canonical identity with `verification_status='unverified'` if the key does not exist, reads back the identity ID, then creates the merchant product listing with that ID. Missing brand/model leaves the listing's canonical identity null. This is not verification and does not make the listing eligible for verified-route or Association paths.
+2. **Privileged identity review:** the owner/admin-gated review handler loads the current identity status, conditionally updates the identity only from that observed prior status, and inserts a corresponding `canonical_product_identity_events` actor event in the same D1 batch. A deliberate invalid fallback insert causes the batch to fail if the exact expected event was not written. Review statuses are `unverified`, `verified`, `held`, and `rejected`; `verified_at` is set only for verified status.
+
+Verified identity is consumed by stockout route insertion (0110), normalized route-chain/hop checks (0146), Association eligibility and order fulfillment attribution. Identity review is therefore a governance decision with downstream commerce consequences, not a merchant-editable product field.
+
+### 10.1 What remains unproven
+
+- **Superseded finding:** the originating DDL was located in `migrations/0005_merchant_association_pool.sql`. It creates both identity and review-event tables, nullable product/order references and indexes; review-event UPDATE/DELETE are blocked. The identity row/key itself has no immutability/version trigger in that originating migration. The migration/trigger history is still not exhaustively inventoried.
+- The review handler's exact authorization source, role/owner identity configuration, audit retention and allowed transition graph need a dedicated source+test trace.
+- The identity helper's exact key is deterministic over normalized brand, model, year, variant, capacity, memory, color, condition, region version and barcode; this is not a persisted version history or a category-specific specification schema.
+- A product listing can exist with a null or unverified identity. Current source does not establish a universal listing-verification gate.
+- Identity changes must not silently rewrite historical orders, route snapshots, Association eligibility snapshots or attribution evidence.
+
+Before extracting Product Identity from Product & Catalog, locate and map its table DDL, all status/identity triggers, review event constraints, every writer, and tests for duplicate-key admission, concurrent admission, reviewer authorization, stale-status review, invalid transition, batch rollback and immutable historical consumers.
+
+## 11. Inventory quantity write ownership — expanded source trace
+
+The dedicated inventory quantity dossier is [SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md](./SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md). It distinguishes four quantity paths: listing initialization, order reservation decrement, one-time cancellation restoration and explicit merchant replenishment via immutable event + trigger. It also distinguishes listing pause/hide from quantity mutation and cancellation restoration from physical replenishment.
+
+The source trace confirms that `commerce.functions.ts` contains two direct stock UPDATE statements (order decrement and cancellation restore); replenishment is applied by the AFTER INSERT trigger on `product_inventory_restock_events`. This is limited to the inspected API file, not an exhaustive repository-wide absence claim. Test sources are mapped in the dossier; no local tests were run.
+
+
+## 12. Financial pool and TAHAWY claim-book boundaries — source reconciliation
+
+### 12.1 Shared referral and separate Association ceilings
+
+The fulfillment writer builds its allocation and downstream records in one coordinated batch, then validates the committed state by exact readback. Its guard requires the referral allocation to reconcile across pending referral reserve balances, Referral Tree rewards, Transaction Referral rewards and referral Budget Surplus to exactly `referral_share_minor`; the Association allocation separately reconciles Association pool rewards, Association reserves and Association Budget Surplus to exactly `association_pool_minor`. It also requires the expected four commission component accruals and the relevant route fulfillment evidence when a routed order is present.
+
+Database triggers independently enforce the upper-bound side: migrations 0103/0104 protect the common referral share; 0101/0102 protect the separate Association pool on Association reward updates, including already-posted Association surplus. Migrations 0097/0100 bind referral rewards to their exact allocation/order/currency. The aggregate equality in fulfillment readback and the insert/update upper-bound triggers are complementary controls: one validates complete allocation reconciliation at the command boundary, the other prevents an individual write from exceeding its bucket.
+
+### 12.2 TAHAWY claim writer
+
+The account-owned TAHAWY aggregation handler in `commerce.functions.ts` reads the exact held source entitlement and beneficiary, checks fulfilled-order state and (for Association) its paired minor-unit projection, inserts a claim row with source amount/currency/precision and idempotency key, then performs exact saved-claim readback/replay checks. Migration 0072 enforces unique source claims, exact linked reversal context and append-only storage. The handler and schema both keep issuance/live-currency settlement disabled; this remains a claim/route-choice record, not a payout.
+
+### 12.3 Scope and evidence status
+
+This is source and migration inspection, not an executed integration test. It does not prove every destination writer or every failure/retry branch, and does not authorize extraction of the fulfillment coordinator or financial writers. Existing tests were not run in this session. Production D1 migration state remains unknown.
+
+
+## 13. Held referral reserve settlement writer — runtime and database contract
+
+The runtime writer is src/lib/commerce/referral-settlement-writer.ts, imported and called by src/lib/api/commerce.functions.ts. It is not implemented inside the large API module: that module exposes the merchant-facing server-function entrypoint settleMyFulfilledReferralReserve and invokes the same writer after fulfillment. The entrypoint opens a first-primary D1 session, resolves the authenticated actor server-side, requires the merchant role, and accepts only an allocation ID. Amounts, beneficiaries, currency, route facts, snapshots and destinations are derived by the writer from primary database evidence.
+
+The writer's source gate requires a fulfilled order, a matching v2 allocation, the full held referral reserve, consistent currency and attribution, and verified route/ancestry inputs. It constructs stable IDs and idempotency keys, an immutable attribution snapshot, per-beneficiary reward rows, path-contribution evidence, route-role evidence, horizontal restock-epoch entitlement rows, surplus rows and reserve-reclassification rows. It does not accept caller-supplied amounts or destinations.
+
+The atomic D1 batch is ordered: (1) preparing settlement header, (2) append-only reserve reclassification facts, (3) referral Budget Surplus destination rows, (4) Referral Tree rewards, (5) Transaction Referral rewards, (6) tree path contributions, (7) route participant evidence, (8) actor audit event, and (9) settlement commit. The batch is executed through executeD1BatchWithReadback; the writer then verifies exact row sets, audit actor/time, reserve gross/consumed/pending balances, aggregate referral-share conservation, and tree path/reward equality. An ambiguous outcome is never blindly rebuilt: a confirmed primary read proving no header exists is required before one bounded retry; otherwise it returns an unverified/pending result.
+
+The reserve remains in reserved status after successful settlement. Reclassification consumes the held amount and creates held destinations; it is not payout, reserve release, or a beneficiary status promotion. A failed/unverified settlement leaves the referral share pending/held while the already-confirmed order fulfillment and commission allocation remain intact; the API exposes settlementPending so the order is not misreported as failed.
+
+Database migrations 0122/0123 define the settlement header, reserve reclassification ledger, exact component and destination guards, net reserve balance view, and conservation protections. 0130 carries exact reclassification requirements through reward updates; 0134 enforces canonical commit timestamps; 0143 requires matching append-only actor audit evidence; 0163 blocks replacement of settlement/reclassification identities; 0178 requires the exact horizontal restock-epoch entitlement before commit; 0179 blocks status-only reward reversal; 0180 keeps Referral Tree payout disabled. The code and schema therefore establish a narrow settlement-to-held-destination workflow, not a general settlement or payout service.
+
+Ownership boundary: Referral Settlement coordinates verified attribution and the atomic conversion of one held referral allocation into immutable held destination evidence. Referral Tree and Transaction Referral own their reward facts; Budget Surplus owns its referral destination rows; the reclassification ledger owns the source-to-destination bridge; the audit ledger owns actor evidence. The settlement coordinator does not own payout, live-currency movement, TAHAWY claim processing, or the Association pool.
+
+
+## 14. Commission allocation, Association and TAHAWY claim writers
+
+The source allocation writer is the merchant fulfillment handler in src/lib/api/commerce.functions.ts. It calculates the current fee through calculateCurrentCommissionFee and the four component amounts through calculateFixedCommissionComponents, then inserts commission_allocations while the order is still accepted. In the same D1 batch it inserts exactly four commission_component_accruals (project, referral_tree, transaction_referral, association), moves the order to fulfilled, writes route fulfillment evidence where applicable, and records commission/order audit evidence. The final fulfillment guard checks the exact four component accruals and conservation of both the referral and Association minor-unit pools against reward rows, pending reserve balances and the appropriate Budget Surplus bucket.
+
+The referral minor-unit component is initially held in a commission_reserves row with bucket_key referral and reason held_for_review. The two referral mechanisms are not allocated to beneficiaries at this point; their later attribution and held destinations are handled by the separate referral settlement writer described in section 13. Association is handled during the fulfillment batch: candidate merchants are discovered from verified canonical product identity and active membership, then rechecked at the SQL write boundary for membership, active/nondeleted/in-stock listing, exact canonical identity and three fulfilled sales. Association reward rows are inserted as held. Unresolved eligibility or a count mismatch remains in a dedicated Association reserve; proven unearned or fractional minor-unit remainder is written to the Association Budget Surplus bucket. Its independent conservation equation is checked before the batch can be accepted.
+
+TAHAWY component accruals are written in the same fulfillment batch as the allocation and order transition, with held status and idempotency keys. Association TAHAWY reward rows and TAHAWY Budget Surplus rows are also written in this batch, using integer-string arithmetic, equal floor division and a separate exact remainder entry. Association TAHAWY entitlement is paired with its minor-unit Association reward; the later claim path requires both rows held, matching source currency and matching minor-digit precision.
+
+The TAHAWY claim writer is a separate server-function path in commerce.functions.ts. It resolves the actor, accepts only supported source entitlement kinds (Referral Tree reward or Association TAHAWY reward), checks beneficiary ownership, fulfilled order, held source state, and Association paired-row state/precision, then appends a claim to tahawy_aggregation_book_entries. It stores exact TAHAWY amount plus source minor amount, currency, precision and idempotency key. On insert conflict it reads back and validates the exact existing claim; after a new insert it performs exact primary readback. The endpoint explicitly returns issuanceEnabled=false and liveCurrencySettlementEnabled=false. Migration 0072 makes the claim book append-only and constrains source-linked claim/reversal evidence; migrations 0079 and 0157 require exact claim compensation and paired Association controls before the corresponding source can enter reversed state.
+
+Currency conversion persistence is a separate reporting/comparison writer (currency-conversion-writer.ts); it is not a commission, reserve, reward or TAHAWY settlement writer. The source-level type includes a settlement purpose value, so its call sites and database guards must remain part of the future audit before anyone interprets that enum/type as an enabled live settlement capability. Existing project policy and inspected call sites describe conversion as reporting/comparison only; do not infer live currency movement from the existence of a conversion snapshot.
+
+Legacy compatibility caveat: commission-allocation.ts still exports calculateCommissionAllocation and 1% / 50-40-10 constants, explicitly marked deprecated/historical; its own tests intentionally exercise that legacy helper. The active fulfillment path observed here uses the 2.5% current fee and fixed 50/20/20/10 component helper. A repository-wide caller proof that no other production path invokes the deprecated helper has not yet been completed. Do not remove or silently rewrite it until all callers and persisted historical rule versions are reconciled.
+
+
+## 15. FX valuation writer and reversal-prototype boundary
+
+The only production call site located for persistCurrencyConversion in commerce.functions.ts supplies purpose=reporting, referenceType=order, and an already fulfilled order snapshot. The writer's public TypeScript input is restricted to reporting/comparison and its runtime guard rejects settlement even for JavaScript/bypassed-type callers. Migration 0052 independently rejects every currency_conversions INSERT with purpose=settlement; migration 0018 also makes conversion and rate snapshot rows immutable, while 0073/0168 protect canonical identity and no-replace semantics. Therefore the schema enum's settlement member is a reserved vocabulary value, not an enabled route. Conversion records are immutable valuations, not transfers or balance movements.
+
+Reversal evidence requires an important distinction: partial-ledger-reversal.ts is pure arithmetic. The tests partial-ledger-reversal-sqlite-prototype.test.ts and commission-reserve-partial-reversal-sqlite-prototype.test.ts build disposable in-memory schemas to explore append-only partial compensation, caps and idempotency; they do not apply production migrations or invoke a production writer. tahawy-partial-compensation-legacy-bridge.test.ts explicitly labels its extra partial-compensation tables/triggers as test-only bridge SQL layered after production 0072/0079/0157. These prototypes are useful design/test evidence but are not a deployable or existing production compensation ledger. Existing production TAHAWY reversal remains the exact legacy full-compensation contract, with Association paired controls; generic partial compensation is not established.
+
+
+## 16. Legacy commission compatibility and TAHAWY choice read-path constraints
+
+The current fulfillment API imports only calculateCurrentCommissionFee, calculateFixedCommissionComponents and distributeAssociationPool from commission-allocation.ts. It does not import or call calculateCommissionAllocation. The legacy helper and its 100bp/50-40-10 constants remain exported and are exercised by historical arithmetic tests; those tests are not production allocation callers. Migration 0171 enforces current rate 250bp, rate version commission-rate-v2-250bp and split version commission-split-v2-50-20-20-10 for every new commission_allocations INSERT. Its migration test explicitly creates a historical v1 row before applying the rate/admission migrations, then verifies that historical row survives while post-admission legacy INSERT and INSERT OR REPLACE attempts fail. This proves historical compatibility without authorizing new legacy allocations. The current API caller is confirmed; a full repository-wide production import/call graph has not yet been exhausted, so do not delete the helper yet.
+
+TAHAWY choice is also narrower than its input type suggests. recordMyTahawyAggregationChoice accepts routeChoice values swenetr_threshold and direct_live_currency at validation, but explicitly rejects direct_live_currency before writing. A successful swenetr_threshold request only appends an immutable claim/choice evidence row; it does not change the source reward, release TAHAWY, issue SWENETR or move live currency. The account summary path currently fails closed when the aggregation book is non-empty because migration 0072 does not persist a trusted currency-definition release ID required by the newer currency-context summarizer. Empty-book reporting is safe; populated-book aggregate display remains blocked pending a versioned currency-definition evidence design or an explicitly compatible trusted snapshot.
+
+
+## 17. Currency-definition release provenance across financial write descendants
+
+Migrations 0183/0184 establish immutable source-time precision snapshots for product/order and Association/Referral Tree reward sources; migrations 0181/0182 require exact paired/source precision when a TAHAWY claim is inserted. The current fulfillment writer passes `order.currency_minor_digits` into Association minor-unit and TAHAWY reward inserts. The held-referral settlement writer derives `source_minor_digits` from the exact order joined through the allocation. This is a meaningful precision-lineage improvement, but the tuple is incomplete: no product/order/allocation/reward/claim row yet persists `currency_definition_release_id`, and TAHAWY claim/reversal equality has no release identity. FX and gold also lack independent source/target release IDs. Therefore do not describe current source digits as registry-verified provenance.
+
+The required canonical tuple is `(currency, currency_minor_digits, currency_definition_release_id)`. It must flow from approved immutable registry release → product → order → allocation → all minor-unit descendants and TAHAWY source claims/reversals → read models. FX and gold require two independently bound currency legs. Full ordering, legacy handling, read-model grouping, and regression matrix are in `docs/SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md`. No migration should be authored until registry source/legal/owner gates and full dependency inventory are closed.

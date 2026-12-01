@@ -171,3 +171,65 @@ Do not resolve these by silently expanding current statuses or code paths.
 6. Add concurrency/idempotency tests and exact readback tests before changing any user-facing journey.
 
 **No order lifecycle, stock reservation, route, fulfillment, commission, ledger, migration, or production behavior is changed or authorized by this document.**
+
+
+## 12. Source-to-target lifecycle reconciliation — 2026-11-14
+
+The current implementation was rechecked against `commerce.functions.ts`, the order/route migrations and the core command write matrix. This section supersedes any implication that the target lifecycle in §§4–8 is already implemented.
+
+### 12.1 Current order states and commands (source-confirmed)
+
+| Current state | Current source transition | Writer / evidence |
+|---|---|---|
+| No order → `pending` | Customer places order | `placeOrder` conditionally decrements listing stock, inserts order and `created` event in one D1 batch; optional route intent and immutable order route snapshot are in the same batch |
+| `pending` → `accepted` | Owning merchant accepts | `updateOrderStatus` checks merchant ownership and conditionally updates state with exactly one actor-owned `accepted` event |
+| `pending` → `cancelled` | Owning merchant cancels | One guarded batch changes order state, restores the original product stock once and writes exactly one actor-owned cancellation event |
+| `accepted` → `cancelled` | Owning merchant cancels | Same cancellation path, subject to the current state guard and allocation boundary |
+| `accepted` → `fulfilled` | Owning merchant fulfills | Fulfillment coordinator commits order transition with allocation/component/route evidence; held referral reserve reclassification is a separate subsequent writer |
+| `fulfilled`, `cancelled` | Terminal | Migration state guards prevent reopening; later corrections require separate evidence paths |
+
+The current `orders` status machine does **not** contain `fulfillment_in_progress`, `exception`, or `cancellation_pending`. These remain target-proposal states only. Return, refund, dispute, partial fulfillment and customer-initiated cancellation workflows are not established by the inspected command surface.
+
+### 12.2 Current inventory behavior is not a separate reservation aggregate
+
+- Order placement decrements `products.stock` immediately and atomically with order creation; it does not create a distinct persisted `Stock Reservation` record in the inspected handler.
+- Cancellation restores the ordered quantity to the original product row only when the guarded order cancellation succeeds.
+- Merchant restock is an append-only `product_inventory_restock_events` insert; a database trigger applies the quantity change and restock epoch.
+- Therefore, `Stock Reservation` and `Inventory Position` remain logical target aggregates. The current source is a conditional stock-claim/restore mechanism on the listing row plus a durable restock event stream.
+
+Do not introduce a reservation table or change the current decrement/restore sequence until all stock writers, trigger semantics, cancellation races, and order readback contracts are reconciled.
+
+### 12.3 Current route behavior is narrower than the target route lifecycle
+
+The current source has a stockout-specific merchant referral route family:
+- legacy `stockout_referral_routes` rows coexist with normalized `stockout_route_chains` and `stockout_route_hops`;
+- chain/hop creation is append-only and sequence-bounded, with exact source-to-prior-receiver continuity;
+- the legacy row is linked to its exact normalized hop through an immutable compatibility link;
+- route notifications and route status changes are guarded by database evidence;
+- an order may carry an immutable route intent and order-specific route snapshot;
+- fulfillment adds route-linked evidence used by the attribution/settlement path.
+
+This does not establish the full target `proposed → active → blocked/failed/superseded/completed/cancelled` route state machine for every marketplace order. Do not generalize the stockout-specific statuses into a universal route enum without a separate contract.
+
+### 12.4 Atomicity boundaries that must remain intact
+
+1. **Placement:** stock decrement + order + created event + optional route intent/snapshot are one D1 batch with exact primary readback/recovery.
+2. **Cancellation:** order terminal transition + stock restoration + actor event are one guarded D1 batch; restoration must occur once only.
+3. **Fulfillment:** order/allocation/component accrual and route evidence are committed as a coordinated fulfillment transaction with recovery/readback; held referral settlement is a separate transaction.
+4. **Restock:** immutable restock event insert is authoritative; database trigger applies stock and restock epoch.
+5. **Stockout reroute:** chain/hop, legacy compatibility row/link, required notifications and route status/third-hop listing effect are coordinated with batch/readback guards.
+
+A modular extraction must preserve these as explicit application transaction boundaries. A folder/module split is not permission to replace them with sequential cross-context writes.
+
+### 12.5 Evidence and limitations
+
+This is static source and migration inspection. Relevant checked-in tests include:
+- `tests/order-placement-idempotency.test.ts`
+- `tests/order-placement-stock-claim.test.ts`
+- `tests/order-stock-concurrency.test.ts`
+- `tests/order-fulfillment-idempotency.test.ts`
+- `tests/fulfillment-batch-recovery.test.ts`
+- `tests/stockout-referral-routes-migration.test.ts`
+- `tests/product-inventory-restock-events.test.ts`
+
+The test files were identified as evidence sources; no local test run is claimed in this documentation update. CI status must be checked against the final exact commit. Production D1 applied-migration state is not established here.

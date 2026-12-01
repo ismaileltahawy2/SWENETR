@@ -183,6 +183,15 @@ These are planned modules, not live functions in the first release.
 - Use a unique identity system, not a generic template look. The current release uses a hand-authored SVG mark and CSS art because paid generation was unavailable.
 - The public site should remain a standalone SWENETR brand; the current provider subdomain is temporary. A custom domain is a later step after cost and DNS access are confirmed.
 
+
+
+Additional 2026-11-15 architecture assets (internal concept register; not claims of granted rights):
+- Governed Multi-Agent Operating Architecture: central orchestrator coordinating role-scoped commerce and business specialists under bounded task contracts.
+- Specialist Agent Contract and Acceptance Catalogue: standardized agent inputs/outputs, dependencies, forbidden actions, provenance and evidence gates.
+- Mission Dependency and Recovery Model: task DAG validation, partial completion, outcome-unknown handling, idempotent recovery and independent readback.
+- Independent Assurance Agent Boundary: separate read-only identity and append-only findings, independent of the ledgers under review.
+
+These are documented design assets whose source and status history should be retained. Their inclusion does not establish novelty, patentability, trademark rights or legal ownership against third parties; qualified IP counsel must assess protection and registrability.
 ## 9. IP registry and provenance
 
 Register as SWENETR project concepts/designs (not claims of granted patents):
@@ -1188,3 +1197,513 @@ The replenishment controls are disabled for paused listings as an additional UI 
 ### Public storefront currency-precision contract — 2026-11-13
 
 A source-to-UI review found that the public catalog query correctly selected the recorded `currency_minor_digits` value and the storefront price renderer consumed it, but the homepage's local `Product` type omitted the field. The product model now explicitly carries nullable/optional precision so legacy-unknown rows remain representable without inventing a default. Added a regression contract test tying the catalog projection, storefront type, formatter call and unknown-precision behavior together. This is a type/UI contract correction only; no pricing, order snapshot, conversion, or financial writer behavior changed. Exact-head CI is required before marking the change tested.
+
+
+## Core architecture source reconciliation — 2026-11-14
+
+The active product-architecture workstream is now tracked in `docs/SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md`, linked from `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md`.
+
+This source-backed map distinguishes the SWENETR commerce core from PDSE and AI-support tooling, inventories current product routes and server entrypoints, and identifies the order/inventory/route/financial transaction seams that must remain intact during modular-monolith decomposition.
+
+**Current status:** architecture reconciliation only; no implementation contract is frozen and no runtime or financial behavior is changed. The next task is the statement-level write ownership matrix for the five core commands listed in the reconciliation artifact. The public-read module extraction is intentionally deferred until that matrix establishes the relevant invariants and test coverage.
+
+
+### Core command ownership matrix — 2026-11-14
+
+The first statement-level write ownership trace is now recorded in `docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md`. It covers order placement, order acceptance/cancellation/fulfillment, product listing creation, inventory replenishment and stockout route creation. It links current write targets to logical domain owners, migration guards, readback behavior and test sources.
+
+The current architecture must preserve the atomic/reconciled order-placement boundary, the cross-context fulfillment coordinator, trigger-applied restock event path and immutable route-chain compatibility link. This is still source reconciliation, not an authorization to refactor. Delegated financial writes, all stock writers, and canonical identity lifecycle remain open before any runtime extraction.
+\n\n### Fulfillment financial sub-transaction architecture trace — 2026-11-14\n\nThe core command matrix now distinguishes the order fulfillment allocation transaction from the separate held referral reserve settlement writer. The latter reclassifies held reserve amounts into held reward/surplus destinations, persists path/route evidence and commits an audit record; it does not pay recipients or enable external money movement. Attribution, ledger, route and inventory ownership boundaries remain separate. Reversal/compensation lineage and full test-to-statement traceability remain open before any writer extraction.\n
+
+### Core repository inventory refresh — 2026-11-14
+
+The machine-readable source reconciliation has been refreshed to the inspected repository snapshot: 213 migrations, 20 route-directory entries and 145 test-directory entries. Duplicate numeric migration prefixes and the separate AI-support route surface are now explicitly recorded. These are source-tree counts only and do not prove applied migration order or production database state.
+
+
+### Financial and inventory ownership trace extension — 2026-11-14
+
+The core command matrix now includes the delegated held-referral settlement writer and its ordered reserve reclassification, destination, attribution/route evidence, audit and commit phases. The architecture distinguishes allocation at fulfillment from later posting of held referral destinations; neither step is a recipient payout. It also separates the TAHAWY source-claim workflow, reporting-only FX conversion and owner-policy audit from order lifecycle ownership.
+
+The scoped stock trace identifies listing initialization, order reservation decrement, cancellation restoration and trigger-applied replenishment. The repository-wide stock writer and trigger search remains incomplete; no absence claim is made. The next work remains evidence completion across all financial source families, inventory writers and canonical identity lifecycle before any runtime extraction.
+
+
+### Canonical aggregate vocabulary reconciliation — 2026-11-14
+
+The existing target aggregate catalogs have been reconciled in `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md`. It defines the shared vocabulary for new architecture artifacts and records the unresolved bounded-context count discrepancy rather than preserving competing counts. It also keeps source facts separate from target-only aggregates and identifies where current physical schema combines logical contexts. No schema or runtime contract is authorized by this reconciliation.
+
+
+### Financial reversal and compensation architecture — 2026-11-14
+
+The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md`. It separates source entitlements, held reserves, reserve reclassification, beneficiary destination evidence, TAHAWY claims, Association paired projections, Budget Surplus and reporting-only currency valuation. A pure partial-reversal arithmetic validator is not a persistence writer. Association TAHAWY first-time reversal is explicitly blocked by the paired-projection migration guard until both minor-unit and TAHAWY projections can be compensated atomically. No financial rule or runtime behavior was changed.
+
+
+## Core inventory / stockout evidence follow-through — 2026-11-14
+
+- Added `docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md` to trace durable restock epochs, normalized/legacy route compatibility, horizontal entitlement admission and its three-per-merchant/product/epoch cap, the three-fulfilled-sales database guard for both route-hop parties, and the separate in-stock Association guards.
+- Linked this evidence into `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md`. No runtime, schema, policy, financial, deployment or public-release change was made. This is a bounded migration review, not an exhaustive audit of all 213 migrations.
+
+
+## Canonical product identity lifecycle — 2026-11-14
+
+- Added `docs/SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md` with the exact ten-field key normalization, merchant admission sequence, owner-only review compare-and-set plus same-batch audit event, and downstream consumer gates.
+- Recorded two material gaps: original identity table DDL / complete trigger inventory remain unlocated, and identity admission plus listing creation are separate application database calls rather than one atomic batch.
+- No runtime, schema, migration, identity key, review permission, financial policy or deployment change was made.
+
+
+## Core financial ownership follow-through — 2026-11-14
+
+- Extended `SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md` with migration-backed shared referral-share conservation (0103/0104), exact reward-to-allocation/order/currency binding (0097/0100), and TAHAWY aggregation claim/reversal book invariants (0072).
+- The referral share is one allocation-level ceiling consumed by Referral Tree rewards, Transaction Referral rewards, referral reserves and referral Budget Surplus. TAHAWY aggregation remains separate from live-currency settlement, minting, payout and conversion.
+- Order commercial snapshots, commission allocation facts and downstream destination evidence remain distinct facts with separate ownership.
+- Corrected the identity-origin finding: migration 0005 contains the original identity DDL and append-only identity-event guards. Identity-row key immutability/versioning remains an unresolved design gap, not a verified guarantee.
+- No runtime/schema/financial policy changes or deployment. Tests not run; exhaustive migration/write audit and production applied-state verification remain open.
+
+
+### Core read-boundary audit (2026-11-14)
+- See `SWENETR-PUBLIC-CUSTOMER-MERCHANT-READ-BOUNDARY-AUDIT-20261114.md` for public, customer, merchant and AI commerce read scopes and currency-lineage gaps.
+- See `SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md` for financial ledger guard and coordinated lineage rollout requirements.
+
+
+### Cancellation and compensation lifecycle
+- See `SWENETR-ORDER-CANCELLATION-REFUND-REVERSAL-LIFECYCLE-20261114.md` for the supported pre-allocation cancellation boundary and the still-unimplemented refund/post-allocation compensation capability. Preserve fail-closed terminal-state guards until a source-scoped paired-ledger workflow is designed and verified.
+
+
+### Read-boundary architecture — stockout and financial analysis
+- Preserve distinct public route discovery, merchant route operations, order route snapshots and fulfillment evidence. A discovered route ID is never an authorization or stock reservation.
+- Keep retroactive commission analysis non-operative until scan completeness, currency release provenance, reviewed authority and append-only compensation are all established. See `SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md`.
+
+
+### Read-model payload discipline
+- Public catalog/directory/counters remain display-only. Label public registrations as total accounts, not customers. Keep merchant order reads merchant-scoped and replace wildcard DTO expansion with explicit operational fields before expanding the dashboard contract. See `SWENETR-CATALOG-MERCHANT-READ-PROJECTION-CONTRACT-20261114.md`.
+
+
+### Order placement transaction boundary
+- Treat stock decrement, pending order, one created event and optional immutable route snapshot as one atomic placement unit. Replays validate immutable request identity and durable evidence, not current mutable product price. This is not payment/settlement. See `SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md`.
+
+
+### Canonical product identity lifecycle boundary
+- Canonical identity is a shared specification/verification fact; seller listing and inventory remain separate logical facts. Creation and review behavior, the separate-statement creation window, reviewer compare-and-set/audit protocol, and unresolved transition graph are documented in `SWENETR-CANONICAL-IDENTITY-CREATION-REVIEW-LIFECYCLE-20261114.md`.
+- Do not freeze identity transition rules, key versioning, or atomic first-listing creation until the domain owner approves the lifecycle contract.
+
+
+### Account and privileged-actor architecture boundary
+- Authentication/session identity, account role, business verification and privileged owner/reviewer capabilities must remain distinct. Registration's self-selected role does not itself establish verified merchant/supplier status. See `SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md`.
+- Preserve separate `SWENETR_ADMIN_USER_ID` and `SWENETR_OWNER_USER_ID` capability boundaries unless an explicit security decision authorizes consolidation. Define account lifecycle and role-change semantics before adding those commands.
+
+
+### Merchant and supplier bounded-context boundary
+- Keep canonical product identity, merchant listing, merchant inventory, supplier onboarding/verification, supplier offer/supply and order fulfillment as distinct coordinated contexts. See `SWENETR-MERCHANT-PRODUCT-LIFECYCLE-AND-SUPPLIER-WORKSPACE-BOUNDARY-20261114.md`.
+- Supplier role and AI workspace preparation do not constitute verified supplier status or commercial capability. Supplier offers, inventory, order acceptance/fulfillment and pricing remain explicitly blocked until ownership and onboarding contracts are designed.
+- Any future merchant listing edit/re-activation must preserve immutable order snapshots and add explicit concurrency/idempotency and canonical-review rules.
+
+
+## Server-function surface reconciliation — 2026-11-14
+The current server export surface is reconciled in `SWENETR-SERVER-FUNCTION-BOUNDARY-INVENTORY-20261114.md`: 29 core account/commerce/financial/messaging exports, 9 AI-support exports, plus one non-domain example export in `example.functions.ts`. The inventory separates authentication from authorization, role selection from verified business status, public discovery from state-changing commands, AI read/action mediation from domain ownership, and financial evidence/read operations from actual payout or live-currency settlement. It is an export inventory, not proof of all UI call sites, deployed bindings, or production migration state. Any future modularization must preserve transaction boundaries, primary readback, idempotency, actor scope, database guards, and ledger conservation.
+
+
+## UI route-to-capability reconciliation
+The new `docs/SWENETR-UI-ROUTE-TO-SERVER-CAPABILITY-MAP-20261114.md` maps inspected routes/components to server capabilities. It confirms the supplier route only prepares an AI workspace task, the developer route only exposes the owner Budget Surplus read and project-share exception policy metadata, and several sensitive core exports have no direct calls in the inspected route set. That absence is not proof of dead code; repository-wide call-site/test search is required before deprecation. The map distinguishes UI navigation from server authorization and read/evidence/reclassification from payout or issuance. Static inspection only; no operational changes or local tests.
+
+
+## Core module dependency and server composition boundary — 2026-11-14
+The source-backed module review is recorded in `SWENETR-CORE-MODULE-DEPENDENCY-AND-SERVER-COMPOSITION-BOUNDARY-20261114.md`. The current 2,957-line `commerce.functions.ts` combines 29 core and 9 AI server-function exports with session/infrastructure helpers and orchestration. Existing commerce query and writer modules already form useful dependency-injected seams; the reviewed AI capability/task policy and type-only read projections remain separate from commerce write ownership. Adopt the staged capability-family adapter split as the target, but do not split runtime modules until all callers/tests and TanStack server-function export/build behavior are verified. Preserve transaction boundaries, actor scope, first-primary reads, idempotency, readback and ledger guards. No runtime changes or tests are claimed.
+
+
+### Server composition refactor test constraint — 2026-11-14
+The module-boundary review also found source-coupled tests that read `commerce.functions.ts` and slice handlers by literal export markers (`commerce-security.test.ts`, `order-fulfillment-idempotency.test.ts`, `ai-task-result-api.test.ts`). Any adapter split must migrate those assertions in the same change; a compatibility re-export alone will not preserve source-slicing tests. See the core module dependency boundary document. The repository tree lists 226 test/spec files, but no execution or coverage claim is made.
+
+
+### Shared server request context — architecture sequencing
+The core module dependency boundary document now records the measured cross-cutting concentration in `commerce.functions.ts`: 38 server-function registrations, 41 database resolver references, 31 current-user lookups and 8 direct binding accesses. Extract a narrow server-only request/session context and verify cookie, actor, role, owner/reviewer and first-primary semantics before splitting handler families. This extraction is a target, not implemented code; no runtime changes or tests are claimed.
+
+
+### Request-context database consistency invariant — 2026-11-14
+The request/session extraction contract has been refined: 31 current-user lookups all receive an explicit DB handle, and 33 call sites explicitly request `first-primary`; public/read paths also use ordinary D1 access. Preserve this distinction. Actor lookup must use the exact handle supplied by the caller, not reacquire a separate connection. No implementation or test execution is claimed; see the core module dependency boundary document.
+
+
+### Security infrastructure decomposition — 2026-11-14
+Request/session infrastructure must not become an undifferentiated auth module. The source-backed boundary document separately specifies trusted request IP metadata, D1 rate-limit persistence, credential cryptography and session/cookie resolution, including current window/retention/key and PBKDF2 behavior. Preserve these independently during future refactoring; no implementation changes or test claims.
+
+
+### AI-to-commerce ownership invariant — 2026-11-14
+The AI subsystem is an orchestration/read-projection/preparation/approval-evidence layer, not an alternate commerce command authority. Current capability execution remains disabled and no executable command is registered. Supplier workspace remains preparation-only. Human approval is evidence, not a substitute for domain authorization or a commerce writer. See `docs/SWENETR-AI-ADAPTER-AND-COMMERCE-OWNERSHIP-BOUNDARY-20261114.md` for the handler matrix, test coupling and future execution gate.
+
+
+### Commission policy versioning and retroactivity — 2026-11-14
+Current new allocations are 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts; historical 100bp/v1 rows are preserved unchanged. Treat retroactive project-policy adoption separately from adjustments to already persisted transactions: the latter require an approved reconciliation/compensation design and must not be implemented by rewriting historical facts. See `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
+
+
+### Bounded-context registry interpretation — 2026-11-14
+The machine-readable registry currently contains 16 provisional candidates; the older 15-context statement remains historical and unresolved. Supplier Workspace and Independent Assurance remain target candidates with partial source evidence, not implemented operational contexts. Count and context boundaries stay unfrozen until ownership, invariants, commands, authoritative facts and dependencies are evidenced. See `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md`.
+
+
+### Typed context dependency model — 2026-11-14
+The current provisional registry's 50 dependency declarations are conceptual and untyped; graph analysis shows 12 reciprocal pairs and two strongly connected components. These do not prove source-code cycles. Added an edge vocabulary/schema and an explicitly unresolved 50-edge worklist. Before extracting modules, classify each edge as query, command, evidence, coordination, policy, shared-kernel or conceptual relation; preserve owner-written data and D1 transaction seams. Do not derive an extraction order from the untyped graph. See `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`.
+
+
+### Source composition direction — 2026-11-14
+A focused source scan records 47 imports in `commerce.functions.ts` (26 commerce, 17 AI, 3 framework/validation, 1 binding). Reviewed query/writer modules receive D1 explicitly and do not import the API composition root; reviewed AI modules do not import commerce writers/root. This supports a candidate outer-composition-root boundary but is not a complete import-cycle proof. Preserve server transport, session, authorization and source-coupled tests before any handler extraction. See `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`.
+
+
+### Source-code contract dependency graph — 2026-11-14
+A separate source-backed dependency subgraph is now documented in `docs/SWENETR-SOURCE-CODE-CONTRACT-DEPENDENCY-MAP-20261114.md`. It distinguishes static imports, function delegation, D1 transaction coordination and persisted-data ownership instead of conflating them with conceptual context edges. It confirms the current API composition root, reviewed dependency-injected query/writer seams, AI read/evidence boundary, and request/session/test constraints that must be preserved before any extraction. This remains a bounded inspection, not a repository-wide DAG or a runtime refactor authorization.
+
+
+### Bounded-context dependency evidence status — 2026-11-14
+The 50 conceptual directed edges now have a conservative evidence status: 34 source-confirmed, 10 target-proposed and six unresolved. See schemas/swenetr-core-context-dependency-edges-v1-draft.json and the dependency semantics/cycle audit. Source-confirmed means the relationship has supporting inspected source or migration evidence; it does not mean the contexts are independently deployed or that a direct module import exists. Target-proposed edges remain architectural proposals, and unresolved edges cannot be inferred from registry adjacency. Runtime extraction and ownership decisions remain separately gated.
+
+The six unresolved dependency edges now carry explicit owner decision gates for AI delegation identity, governance authorization and financial policy enforcement, connector principal/secret/tenant authority, and independent-assurance identity and read-only ledger evidence. These decisions must be resolved before implementing those target relationships.
+
+
+### Core adapter extraction readiness matrix — 2026-11-14
+Added `docs/SWENETR-CORE-ADAPTER-EXTRACTION-READINESS-MATRIX-20261114.md`, mapping all 29 core and nine AI-support server exports to proposed outer adapter families, with current route evidence, risk classification, server-only request-context responsibilities, domain ownership invariants, and exact extraction gates. The matrix preserves the current composition root and explicitly blocks handler movement until repository-wide caller/test closure, TanStack transport/build proof, session/security equivalence, test migration, transaction/readback preservation and exact-head validation are evidenced. This is an architecture plan only; no runtime extraction, tests or deployment was performed.
+
+
+### Adapter extraction test migration and vertical-slice gate — 2026-11-14
+Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20261114.md`. Mapped the three directly source-coupled test files and their behavioral responsibilities; specified the migration order from pure-domain and D1 integration tests through request-context and TanStack transport proof. Identified `getPublicStats` as a candidate read-only first slice only after exhaustive caller closure and production-build proof. No handler move or runtime change is authorized yet.
+
+
+## Server request-context contract — 2026-11-14
+
+- Added `docs/SWENETR-SERVER-REQUEST-CONTEXT-CONTRACT-AND-PROOF-PLAN-20261114.md` as a source-grounded architecture contract for Worker bindings, D1 handle/session semantics, cookie-backed identity, trusted edge-IP metadata, rate limiting and separate domain authorization layers.
+- The contract explicitly records that `currentUser(db?)` defaults to `requireDb()` (raw binding) and does not universally guarantee `first-primary`; callers requiring that session must pass and preserve the same session-bound handle.
+- It defines 12 proof gates spanning runtime isolation, binding resolution, D1 handle identity, cookie/session behavior, authorization separation, edge IP, rate-limit parity, TanStack transport, write/recovery parity, security regression and exact-head evidence.
+- Caller closure, request-context tests, exact-head build and hosted D1 proof remain open. No runtime extraction or code/schema/financial change is authorized by this record.
+
+
+## Server-function direct-caller inventory — 2026-11-14
+
+- Added `docs/SWENETR-SERVER-FUNCTION-DIRECT-CALLER-INVENTORY-20261114.md` against immutable branch snapshot `294d3a388fd63f07b8b7181beba9a326968c5bf8`.
+- Confirmed 38 `createServerFn` exports in `commerce.functions.ts`; mapped direct references across 14 route/server entry files, the public page component and 15 selected tests.
+- Classified exports into public reads, authenticated commerce workflows, stockout/notification, financial/owner-sensitive, AI task and public communication families. `getPublicStats` remains a possible narrow read-only slice, not approved for extraction.
+- Caller closure is explicitly partial: the inventory does not yet parse all 388 source/test files for aliased imports, re-exports, wrappers or generated references. No runtime extraction or test/build claim.
+
+
+## TanStack route and server transport audit — 2026-11-14
+
+- Added `docs/SWENETR-TANSTACK-ROUTE-AND-SERVER-TRANSPORT-BOUNDARY-AUDIT-20261114.md` after inspecting the build pipeline, Worker server entry, generated route tree and existing transport verification script.
+- Existing `check:server-transport` proves generated server/client ID correspondence for six functions only; it does not cover all 38 exports or full HTTP/session/DTO/error semantics.
+- Recorded a generated-route discrepancy: four source route modules (`/developer`, `/admin/approvals`, `/admin/ai-tasks/`, `/admin/ai-tasks/$taskId`) are absent from the checked-in `routeTree.gen.ts` snapshot. This remains unresolved, not labeled a runtime defect, because canonical build regenerates the route tree and was not run.
+- Extraction remains blocked on canonical build/route regeneration, exact-build transport proof and caller closure. No runtime change or test/build claim.
+
+
+## Commerce server-function contract inventory — 2026-11-14
+
+- Added `docs/SWENETR-COMMERCE-SERVER-FUNCTION-CONTRACT-INVENTORY-PASS1-20261114.md` with a source-derived inventory of all 38 `createServerFn` exports: HTTP method, presence of explicit validator, D1 binding use, explicit D1 session use, and distinct source-level authorization boundary.
+- Explicitly distinguished session authentication from merchant ownership/role, protected admin identity, dedicated owner/Budget Surplus authorization, and AI capability authorization.
+- Recorded helper-delegated writes and thin public query/projection functions so they are not misclassified by inline SQL scanning.
+- This is pass 1 only: full validator semantics, response DTO fields, helper SQL/write closure, and exact-build transport proof remain open. No runtime code/tests/build changed.
+
+
+- Contract inventory follow-up: added top-level validated input field names for the validated server functions, including the shared `authInput` schema used by registration. Exact field constraints/refinements and response DTOs remain pending; this field-name index is not a replacement for source schemas.
+
+
+## High-impact server-function contract inventory — Pass 2 (2026-11-14)
+
+- Added `docs/SWENETR-COMMERCE-SERVER-FUNCTION-CONTRACT-INVENTORY-PASS2-20261114.md` for eight high-impact handlers: order placement, order status/fulfillment, stockout route creation, held referral settlement, reporting FX conversion, owner project-share exception, TAHAWY aggregation choice and AI human approval.
+- Captured exact Zod input constraints, actor/ownership gates, first-primary session usage, write/transaction and helper boundaries, source-observed result unions, replay/readback behavior and key migration families.
+- Reaffirmed that held referral destinations are not payout, reporting FX is not settlement, TAHAWY choice is not issuance/live-currency movement, and AI approval is evidence rather than command execution.
+- Identified remaining pass-3 work: complete helper/SQL/trigger closure, all response/transport contracts, repository-wide caller/test closure, same-session contract tests, exact TanStack build/transport proof and production D1 migration-state verification.
+- Static source inspection only. No runtime/schema/migration/financial policy/ledger changes; no tests/build/deploy; no merge or public release.
+
+
+## High-impact helper and write-closure audit — Pass 3 (2026-11-14)
+
+- Added `docs/SWENETR-HIGH-IMPACT-SERVER-HELPER-AND-WRITE-CLOSURE-AUDIT-PASS3-20261114.md` tracing the referral settlement call graph from verified attribution and ancestry through pure plan/snapshot/path materialization, fixed-table SQL, ordered D1 batch and exact readback.
+- Recorded the referral writer's actual destination table families, allocation-derived idempotency, one bounded rebuild only after confirmed no-header rollback, and the explicit held-only/no-payout boundary.
+- Followed order-placement and fulfillment recovery helpers, reporting FX exact replay, AI human-approval evidence persistence, and the bounded inline stockout route write family.
+- Explicitly kept fulfillment/stockout full SQL+trigger closure, repository-wide writers, ancestry migration parity, production D1 state and executed behavior tests open. No extraction authorization follows from this pass.
+- Static source inspection only; no runtime/schema/migration/financial changes, tests/build/deploy, merge or public publication.
+
+
+## Inventory write ownership and public read privacy — Pass 4 (2026-11-14)
+
+- Added `docs/SWENETR-INVENTORY-WRITE-OWNERSHIP-AND-PUBLIC-READ-PRIVACY-AUDIT-PASS4-20261114.md`.
+- Mapped every stock-related write expression found in the inspected commerce API module: initial listing stock, order reservation decrement, cancellation restoration, and merchant restock event with trigger-applied stock update. Explicitly scoped this finding; repository-wide writer/trigger closure remains open.
+- Reviewed the four unauthenticated public GET DTOs and SQL projections: catalog offers, merchant directory, aggregate platform stats, and public stockout route options. Recorded exact exposed fields, row filters, limits, and revalidation at order placement.
+- Recorded unresolved public-data policy choices (exact stock, full merchant display name, global aggregate counters) without changing public behavior.
+- Confirmed the architectural distinction between Inventory stock ownership, Order Management atomic reservation/compensation, and append-only merchant restock epochs. No extraction authorization.
+- Static inspection only; no tests/build, production D1 validation, runtime/schema/migration/policy changes, deployment, merge or public release.
+
+
+### Global writer and trigger ownership audit — Pass 5 (2026-11-14)
+
+Added `docs/SWENETR-GLOBAL-WRITER-AND-TRIGGER-OWNERSHIP-AUDIT-PASS5-20261114.md`. Extended the source-side write map across account/registration, product admission, order placement/cancellation/fulfillment, inventory replenishment, stockout routing, held referral settlement, reporting FX, TAHAWY claim choice and AI-support ledgers. Traced the merchant restock event through migration 0172's AFTER INSERT stock mutation; separated that from order cancellation restoration. Cross-checked route epoch snapshots (0173), horizontal entitlement insertion/cap (0174), three-fulfilled-sales eligibility at both hop endpoints (0202), and settlement commit-time entitlement enforcement (0178). Mapped the inspected AI state/result/plan ledger guards and retained the no-dispatch boundary.
+
+This remains a scoped source audit, not exhaustive closure: all 244 source files and all 213 migration bodies were not parsed end-to-end; migration application order/live D1 state, complete trigger replacement history, executed tests/build and exact-head transport proof remain open. No runtime, schema, policy, ledger, payout or deployment changes; no extraction authorization.
+
+
+### Commission policy versioning and test evidence — Pass 6 (2026-11-14)
+
+Added `docs/SWENETR-COMMISSION-POLICY-VERSIONING-AND-TEST-EVIDENCE-AUDIT-PASS6-20261114.md`. Verified the production fulfillment handler calls the explicit current 250bp fee, fixed 50/20/20/10 split and current TAHAWY helpers, and persists their independent version snapshots in the same ordered fulfillment batch. Clarified that migrations 0151/0171 preserve historical 1% snapshots while requiring 250bp + v2 split for new allocations. Documented why legacy compatibility suites exclude 0171 and why the dedicated 0171 strict-admission suite is separately mandatory. Added a source-level evidence map for commission, fulfillment, referral settlement, stockout, restock and AI task-state tests.
+
+This is test-source inspection only: none of these tests/build/transport checks was executed in this pass, and the full symbol caller closure / exact-head CI artifact mapping remain open. No runtime or policy changes.
+
+
+### AI agent control-plane and execution boundary — Pass 7 (2026-11-14)
+
+Added `docs/SWENETR-AI-AGENT-CONTROL-PLANE-AND-EXECUTION-BOUNDARY-AUDIT-PASS7-20261114.md`. Distinguished current read/prepare capability workflows and task/result ledgers from executable agents. Confirmed all registered capabilities are execution-disabled; the domain action-command registry is intentionally empty; manifests and plans return dispatchable=false; approval evidence is bound to the exact manifest digest; one-time consumption advances the task through migration 0188's atomic trigger and is further guarded by 0191. The standalone manifest/plan/consumption helpers are not connected from the inspected API composition root, and no business dispatcher was found. Recorded a narrow domain-owned vertical-slice gate before any future command execution.
+
+No runtime, capability, approval, command or dispatch changes; no tests/build executed. Production D1 migration state remains unverified.
+
+
+### AI agent control plane and execution boundary — Pass 7 (2026-11-14)
+
+Added `docs/SWENETR-AI-AGENT-CONTROL-PLANE-AND-EXECUTION-BOUNDARY-AUDIT-PASS7-20261114.md`. Source audit distinguishes the existing read/prepare AI task control plane from a business-command execution runtime. Registered capabilities currently set `executionEnabled: false`; the action command registry is empty; manifests and execution plans are non-dispatchable; approval and one-time consumption evidence are separate; migration 0188 advances task state only after the consumption insert. No connected business dispatcher/domain command adapter was found in the inspected API composition root. Defined the domain-owned, idempotent, version-checked, human-approved vertical-slice gates required before any agent command can execute.
+
+Source inspection only; no tests/build/production D1 verification and no runtime or policy changes.
+
+
+### AI user journey and recovery boundary — Pass 8 (2026-11-14)
+
+Added `docs/SWENETR-AI-USER-JOURNEY-AND-RECOVERY-BOUNDARY-AUDIT-PASS8-20261114.md`. Mapped the authenticated read/prepare workspace, role-filtered capability cards, stable request-key handling, own-task/result/event history, admin approval eligibility, manifest-bound approval evidence and immutable audit view. Documented that the current UI explicitly disables approval without a matching execute capability + command; successful approval messaging states no commercial action ran. Traced exact result replay, ledger-only recovery after persisted output, and timeout exclusion for execute tasks with potentially unknown side effects. Added journey truth table and future vertical-slice gates.
+
+Source/test-source inspection only; no test/build/CI or production D1 verification and no runtime changes.
+
+
+### AI domain command readiness and first-slice decision — Pass 9 (2026-11-14)
+
+Added `docs/SWENETR-AI-DOMAIN-COMMAND-READINESS-AND-FIRST-SLICE-DECISION-PASS9-20261114.md`. Compared the current commerce write surface by actor, side effects and coupling. Order placement, fulfillment/cancellation, stock replenishment, stockout routing, canonical identity review, referral settlement, TAHAWY and owner policy remain excluded from generic agent execution due to stock, route, multi-ledger, monetary or trust effects. Identified `markMyNotificationRead` as the lowest-impact existing write worth evaluating for a future pilot, but explicitly did not approve or enable it: dedicated command idempotency, fresh ownership/version checks, command ledger/audit and adversarial tests are still absent. Added the exact future pilot contract and wider staged command-enable sequence.
+
+Documentation/source inspection only; no runtime, schema, capability, policy or test change.
+
+
+### AI module dependency layers and compile-time guards — Pass 10 (2026-11-14)
+
+Added `docs/SWENETR-AI-MODULE-DEPENDENCY-LAYERS-AND-COMPILE-TIME-GUARDS-AUDIT-PASS10-20261114.md`. Inspected imports across all 28 `src/lib/ai/*.ts` modules. Recorded the pure contract/policy layer, narrow D1 workflow ledgers, type-only commerce read-projection boundary, server-function composition root and route/UI layer. No circular import was identified in this static AI-module import review. Confirmed literal-false `executionEnabled` types in both capability and command contracts plus empty command registry provide compile-time fail-closed guards. Added recommended dependency rules and open build/client-isolation/external-caller/production-migration proof gates.
+
+Static source inspection only; no typecheck, build, tests, bundler graph or production D1 verification.
+
+
+### CI pipeline and exact-head test proof — Pass 11 (2026-11-14)
+
+Added `docs/SWENETR-CI-PIPELINE-AND-EXACT-HEAD-TEST-PROOF-MATRIX-PASS11-20261114.md`. Mapped CircleCI order: UI/adaptation checks, lint, route generation/typecheck, Smarter Testing, complete `bun run test`, local D1 migration smoke, PDSE verifiers/artifacts, conditional Worker/transport/HTTP-RPC checks and final standard build. Confirmed the current docs branch is outside the Cloudflare branch allow-list, so those three Worker/transport/HTTP-RPC checks are skipped here while standard build remains configured. Defined exact-SHA evidence requirements and explicitly separated pending status from pass.
+
+Configuration inspection only; no CI/test/build was triggered and no runtime/workflow change.
+
+
+### AI migration chain and D1 smoke coverage — Pass 12 (2026-11-14)
+
+Added `docs/SWENETR-AI-MIGRATION-CHAIN-AND-D1-SMOKE-COVERAGE-GAP-AUDIT-PASS12-20261114.md`. Mapped migrations 0185–0206 and focused AI SQLite test subsets. Confirmed `scripts/test-d1-local.sh` applies the complete migration set twice and checks every migration name in `d1_migrations`, but currently contains no AI-specific table/trigger assertions. This is a smoke-contract coverage gap, not evidence of migration failure. Recommended local-only checks for all seven AI ledgers and critical state/result/approval/manifest/plan triggers before any command is enabled.
+
+Inspection only; no migration, script, test, runtime or CI configuration changed and no D1 command was run.
+
+
+### AI D1 smoke implementation and migration-bound contract — Pass 13 (2026-11-14)
+
+Added `docs/SWENETR-AI-D1-SMOKE-IMPLEMENTATION-AND-MIGRATION-BOUND-CONTRACT-PASS13-20261114.md`. Extended `scripts/test-d1-local.sh` with local-only checks for all seven AI control-plane ledger tables and 41 task/result/approval/manifest/execution-plan guards. Added `tests/ai-d1-smoke-contract.test.ts` to verify that the smoke script names those objects, each name exists in checked-in migration SQL 0185–0206, and every D1 command remains explicitly local/test-config bound. No migration or runtime AI capability was changed. The test and D1 harness have not been executed; exact-head runtime evidence remains pending.
+
+
+### Pass 13 exact-head CI evidence
+
+CircleCI `ci/circleci: verify` succeeded for implementation HEAD `37c19562c24c03d85fdb9d5571070108519bec66`. The configured job includes full `bun run test`, `bun run test:d1:local` and standard `bun run build`. Cloudflare Worker build, server-transport and HTTP-RPC security checks are conditional and were skipped because this documentation branch is not in the allow-list. This is not production D1 verification; later commits require a fresh exact-head status check.
+
+
+### AI external callers and composition-root boundary — Pass 14 (2026-11-14)
+
+Added `docs/SWENETR-AI-EXTERNAL-CALLER-AND-COMPOSITION-ROOT-BOUNDARY-AUDIT-PASS14-20261114.md`. At exact source HEAD `b6d2a69aad6f34084533941077fe47e030c7f095`, inspected the AI server-function composition root and four AI-facing routes. Mapped nine AI server-function exports and their direct UI consumers, confirmed the inspected route modules call the server-function layer rather than importing D1 AI ledgers, and reaffirmed that the action-command registry is empty and manifest/plan results are non-dispatchable. This is a scoped direct-caller inventory, not proof that every repository alias, wrapper, re-export, generated reference, script, or test consumer has been exhausted. Global branch-pinned caller closure, transport/client-isolation proof, adversarial D1 behavior tests and production D1 state remain open. No runtime or policy change.
+
+
+### AI consumer inventory across routes, components and tests — Pass 15 (2026-11-14)
+
+Added `docs/SWENETR-AI-CONSUMER-INVENTORY-ROUTE-COMPONENT-TEST-SCAN-PASS15-20261114.md`. Inspected the bounded set of 47 route/non-UI component TSX files, 15 component barrels, 17 app/server support modules and all 37 AI/task/approval-named tests at source snapshot `8635b9b2daccb232d86ae14e9d4eba158ea316dc`. Confirmed the five mapped AI route consumers, supplier route's prepare-only use, absence of other AI consumers in the inspected component set, and the distinction between AI module tests and source-coupled tests. Remaining commerce-module, generated-artifact, script/config and repository-wide dynamic/re-export scans remain open. No runtime or policy changes.
+
+
+### AI-to-commerce dependency direction — Pass 16 (2026-11-14)
+
+Added `docs/SWENETR-AI-TO-COMMERCE-DEPENDENCY-DIRECTION-SCAN-PASS16-20261114.md`. Fetched all 58 tracked `src/lib/commerce/*.ts` modules at source snapshot `f4c20d5ba6687696e8d99e177d6595c497089e17` and found no static AI-module, AI-server-function or agent-task dispatch imports. This supports, but does not prove globally, the intended one-way dependency rule: commerce owns domain behavior and AI orchestration must not become a dependency of commerce writers or query modules. Generated/build/config and dynamic import closure remain open. Documentation-only; no tests/build/runtime changes.
+
+
+### AI consumers in scripts, build configuration and generated routes — Pass 17 (2026-11-14)
+
+Added `docs/SWENETR-AI-CONSUMER-INVENTORY-SCRIPTS-CONFIG-GENERATED-ROUTES-PASS17-20261114.md`. Inspected all 19 tracked scripts and 14 build/runtime configuration and generated-route files. No AI module import, server-function call or agent dispatcher was found in those inspected files. The local D1 script only checks AI control-plane tables/triggers; PDSE readiness tooling is not an AI command executor. This further narrows known external consumers but does not prove complete alias/dynamic-import or bundle closure. No runtime or policy change.
+
+
+### Residual source and adjacent test caller cross-check — Pass 18 (2026-11-14)
+
+Added `docs/SWENETR-AI-CALLER-CLOSURE-RESIDUAL-SOURCE-AND-TEST-CROSSCHECK-PASS18-20261114.md`. Inspected the eight remaining unreviewed tracked TS/TSX/JS source files and ten adjacent account/security/commerce/stockout tests. No additional AI task consumer was found. Three non-AI tests read the shared commerce composition root for other contracts and must be considered in any future extraction. This substantially expands the bounded caller map but does not prove the absence of computed imports, unresolved aliases, generated/runtime references or external consumers. No runtime or policy changes.
+
+
+### AI/commerce source dependency guard — Pass 19 (2026-11-14)
+
+Added `tests/ai-module-boundary.test.ts` and `docs/SWENETR-AI-AND-COMMERCE-DEPENDENCY-GUARD-PASS19-20261114.md`. The new source contract recursively rejects route/component imports of AI modules except the documented pure capability-registry presentation import in `routes/ai.tsx`, and rejects commerce-to-AI imports. It covers static, side-effect and literal dynamic import specifiers with relative and `@/` alias resolution. The guard has not yet been executed; computed imports, custom aliases, generated code, bundle isolation and transport parity remain outside its proof. No runtime or financial-policy change.
+
+
+### Client/server AI bundle isolation — Pass 20 (2026-11-14)
+
+Added `scripts/verify-ai-client-server-boundary.mjs`, `bun run check:ai-client-server-boundary`, and a CircleCI step after the production build. The check requires AI persistence markers in `dist/server` and rejects the seven AI control-plane table names plus selected ledger mutation symbols in `dist/client`. This is a targeted artifact marker contract, not a complete semantic graph or transport/security proof. Exact-head CI is pending. No runtime, schema, financial-policy or deployment change.
+
+
+### AI server-function transport registration coverage — Pass 21 (2026-11-14)
+
+Expanded `scripts/verify-server-function-transport.mjs` from six commerce/account functions to include eight AI endpoints: read adapter, supplier preparation, approval, task history, task events, result readback, pending approval queue and task audit. CircleCI now runs the generated server/client function-ID correspondence check after the normal production build, then the AI server-only bundle marker check. These are build artifact registration/isolation checks, not actual HTTP/RPC session or authorization parity tests. Exact-head CI pending. No runtime or policy changes.
+
+
+### AI Worker HTTP/RPC role-boundary tests — Pass 23 (2026-11-15)
+
+Added `docs/SWENETR-AI-WORKER-RPC-ROLE-BOUNDARY-PASS23-20261115.md` and extended the disposable local Worker HTTP/RPC harness with AI role-boundary negative-path tests. The tests cover unauthenticated history access, authenticated task history, supplier-only preparation, customer-only timeline role checks, and admin-only approval queue/recording. Seven AI ledger table counts are compared before and after to ensure denied/prepare-only requests do not write. This is a test-only change; cross-tenant populated-record isolation and successful privileged lifecycle coverage remain open until separately tested. Exact-head CI pending.
+
+
+Pass 23 follow-through: the Worker/RPC harness now also creates one valid merchant-owned read task, confirms the task is visible only in the owning merchant's task-history response, and verifies order count, stock and commission-allocation state are unchanged by the read adapter. The expected local AI ledger result is one task, four state events and one result, with no approval/consumption/manifest/plan rows. Result/event endpoint cross-tenant isolation remains open.
+
+
+### AI admin transport and role gates — Pass 24 (2026-11-15)
+
+Added `docs/SWENETR-AI-ADMIN-TRANSPORT-AND-ROLE-GATES-PASS24-20261115.md`. The source inventory showed the admin-wide `listRecentAiTasks` export was missing from the generated transport-ID contract. Added it as the ninth AI function, configured an isolated test-only `SWENETR_ADMIN_USER_ID` binding, and added real Worker RPC tests for non-admin denial plus configured-admin access to the task index and pending-approval queue. No production identity/configuration or authorization behavior changed. Exact-head CI pending.
+
+
+Pass 24 follow-through: the configured local AI admin also passes the approval authorization gate and reaches the missing-task lookup in a negative fixture; no approval record is written. This confirms the test-only admin binding is exercised without authorizing an actual approval or dispatch.
+
+
+Pass 24 identity-separation refinement: the local Worker test now uses a dedicated `rpc-admin-ai` identity for `SWENETR_ADMIN_USER_ID`, distinct from `rpc-owner-policy` under `SWENETR_OWNER_USER_ID`. This preserves the owner/admin separation in the test fixture without changing production configuration.
+
+
+Pass 24 authority-separation follow-through: the disposable Worker tests now prove both directions of non-inheritance: the financial owner cannot access AI admin queues, and the AI admin cannot access the owner-only Budget Surplus ledger. The test identities are distinct; production authorization bindings are unchanged.
+
+
+Pass 24 transport inventory drift guard: added `tests/ai-server-function-transport-inventory.test.ts`, which derives all AI-named `createServerFn` exports from the composition root and requires each to be present in the generated transport verifier. It currently guards nine AI endpoints and will fail when an added AI endpoint is omitted from the transport target list.
+
+
+### AI result, event and audit RPC isolation — Pass 25 (2026-11-15)
+
+Added `docs/SWENETR-AI-RESULT-EVENT-AUDIT-RPC-ISOLATION-PASS25-20261115.md`. The local Worker HTTP/RPC harness now sends data-bearing GET requests for task state events, stored results and full task audit. It verifies owner-only event/result readback, `task_not_found` for a second merchant, denial of full audit to merchants and the financial owner, and successful audit readback for the distinct local AI admin. This remains read-only authorization coverage; approval consumption and executable dispatch remain disabled and unproven. Exact-head CI pending.
+
+
+Pass 25 follow-through: the local Worker harness now also submits an approval request for the populated read-mode task as the configured AI admin. The handler must reject it with `approval_scope_mismatch`, and the seven AI control-plane table counts must remain at one read task, four events, one result and zero approval/consumption/manifest/plan rows. This proves the admin approval endpoint cannot promote a read-only task into execution.
+
+
+Pass 25 verification: CircleCI `ci/circleci: verify` succeeded on exact commit `c10dbacb79b896ea567c54d4b3e0bedb9e03294a`, including Worker build, generated transport verification and the local HTTP/RPC harness for result/event/audit readback and read-task approval denial. Subsequent commits require fresh exact-head CI.
+
+
+### AI approval one-time consumption — Pass 26 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-ATOMIC-CONSUMPTION-PASS26-20261115.md` and a local SQLite test proving that one matching persisted approval consumption atomically advances its waiting execute task and appends one human-attributed lifecycle event; replay is a no-op and cannot advance the task twice. The test seeds approval evidence directly to isolate the DB boundary, so it does not prove the authenticated session-to-approval recording path. The application command registry remains empty and no business command dispatch is enabled. Exact-head CI pending.
+
+
+Pass 26 verification: CircleCI `ci/circleci: verify` succeeded on exact commit `76d8b753592231f21245b845c3b401890494fb21`. The new local SQLite test confirms one-time approval consumption, atomic task transition and lifecycle event creation, with replay rejected as a no-op. This does not validate external human identity authentication or enable a business dispatcher.
+
+
+### AI approval evidence integrity — Pass 27 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQLite tests now prove that approval evidence cannot bind to a digest different from the immutable action manifest, and that persisted approval evidence cannot be edited or deleted. These tests isolate database constraints; authenticated human-session integration and domain-command approval remain unverified/closed. Exact-head CI pending.
+
+
+### AI approval evidence integrity — Pass 27 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQLite tests prove that approval evidence cannot bind to a digest different from the immutable action manifest, and that persisted approval evidence cannot be edited or deleted. These tests isolate database constraints; authenticated human-session integration and domain-command approval remain unverified/closed. Exact-head CI pending.
+
+
+Pass 27 verification: CircleCI `ci/circleci: verify` succeeded on exact test commit `fcbe7b53150d2f8e43cd3c40e9cf2eff2d4d4dcc`. Approval-to-manifest digest binding and append-only approval evidence tests passed in the configured CI pipeline. Human identity-provider integration and business command dispatch remain outside the verified scope.
+
+
+### AI approval RPC identity input hardening — Pass 28 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-RPC-IDENTITY-INPUT-HARDENING-PASS28-20261115.md`. The approval endpoint now rejects unknown request fields, including caller-supplied approver/requester identity and approval timestamps. The disposable local Worker/RPC harness attempts those forged fields under the configured AI-admin session and requires a validation error. Server-side actor derivation and the approval recorder's authenticated-ID equality check remain the trust boundary. A positive approval record is still not reachable because no executable domain command is registered; no business dispatch or production authority change is enabled. Exact-head CI pending.
+
+
+### AI approval expired-session denial — Pass 29 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-EXPIRED-SESSION-DENIAL-PASS29-20261115.md`. The local Worker/RPC harness now submits an approval request using an expired session belonging to the configured AI administrator and requires `not_authorized`. This complements Pass 28's rejection of caller-supplied approver/requester identity and approval timestamp fields. The result verifies expiry enforcement for this endpoint in the disposable test environment; it does not enable a successful approval record or business command execution. Exact-head CI pending.
+
+
+## Integrated Multi-Agent Operating Architecture — 2026-11-15
+
+The consolidated target topology and implementation contract are recorded in [SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md). It defines one central orchestrator coordinating role-scoped specialist agents across customer commerce, merchant operations, supplier coordination, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, independent assurance and owner executive functions. It also fixes the shared task envelope, mission lifecycle, domain-owned write boundaries, cross-agent dependency/recovery rules and evidence-based release gates.
+
+This is a target architecture, not a claim that all specialist agents or a mission scheduler are implemented. Current read/prepare foundations remain separate from executable business commands. The command registry remains empty; no general-purpose dispatcher, AI SQL access, payout, reserve release, financial settlement, owner-policy mutation, public publication or production deployment is authorized by this plan. Implementation must proceed through the ordered gates in the blueprint, with each state-changing capability delivered as a complete domain-owned vertical slice.
+
+
+### Bounded agent delegation contract — 2026-11-15
+
+Added a pure validator in `src/lib/ai/agent-delegation-contract.ts` with adversarial tests in `tests/ai-agent-delegation-contract.test.ts`. A child task must remain within the parent task's tenant, resource type/ID scope, capability set, lifetime and operation mode; delegation identities and parent linkage must match; and child expiry cannot exceed the delegation. This is a validation primitive, not an authenticated or persisted delegation runtime. Before scheduling can use it, the integration must load immutable parent/delegation records, verify revocation and expiry at the trusted server boundary, and persist child-task linkage atomically. Exact-head CI is pending.
+
+
+Delegation contract verification update (2026-11-15): CircleCI `ci/circleci: verify` succeeded on exact commit `f8cf1cf1d1ac01daaaa6b235de4a7fbfa9a6bac3`. The eight-case suite verifies the pure delegation contract boundaries. Persisted revocation enforcement, authenticated agent runtime, task scheduling and business dispatch remain unimplemented/unverified.
+
+
+Expanded delegation verification (2026-11-15): CircleCI `ci/circleci: verify` succeeded on exact commit `8fed9dad8c5b4952e91c1abc3289f061c6dd3e64`. The 14-case suite covers identity, tenant, parent linkage, policy/correlation, expiry, operation mode, capability/resource subset, resource type, ambiguous resource identifiers and expected-version binding. Persisted revocation enforcement, authenticated agent runtime, scheduling and business dispatch remain separate unimplemented gates.
+
+
+### Multi-agent implementation specification — 2026-11-15
+
+The [Multi-Agent Operating Architecture and Execution Blueprint](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md) defines system topology and release sequence. The companion [Agent Contracts, Coordination and Acceptance Catalogue](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md) defines specialist-level contracts, allowed/forbidden operations, dependencies, result states, data-classification rules and test evidence. Together they cover customer, merchant, supplier, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, assurance, owner executive, marketing/growth and technical/administrative responsibilities.
+
+The new specialist families are target design contracts, not claims of implemented agents. Delivery must follow the ordered work packages and evidence gates; the command registry remains empty until a domain-owned command is separately approved and implemented.
+
+
+### Mission planner and orchestration runtime specification — 2026-11-15
+
+The technical design for deterministic mission planning, DAG validation, bounded scheduling, durable task dispatch, recovery, result synthesis, threat controls and implementation tests is recorded in [SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md](./SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md). It complements the [multi-agent architecture blueprint](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md) and [specialist contract catalogue](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md). The scheduler is a target design; current implementation must be mapped to existing task/plan/result ledgers before any new persistence or runtime is added.
+
+
+## Agent orchestration implementation status — 2026-11-15
+
+The agent operating architecture and specialist acceptance contracts are defined by:
+- [Multi-Agent Operating Architecture and Execution Blueprint](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md)
+- [Agent Contracts, Coordination and Acceptance Catalogue](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md)
+- [Mission Planner and Orchestration Runtime Specification](./SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md)
+- [Agent Delegation, Mission DAG and Orchestration Supplement](./SWENETR-AGENT-DELEGATION-MISSION-DAG-AND-ORCHESTRATION-SPEC-20261115.md)
+
+Implementation evidence now includes the pure parent/child delegation validator, stricter unique-capability and timestamp validation, and deterministic execution-plan readiness derivation. The readiness helper only consumes a plan previously accepted by the execution-plan validator and explicit predecessor outcomes; it does not authenticate or dispatch. Required dependents are blocked by failure, timeout, cancellation, stale or policy-skipped outcomes. Approval evidence alone never authorizes a domain command.
+
+The next critical gap is persistence: current task rows contain parentTaskId only in immutable envelope JSON, with no relational parent foreign key; no delegation grant/revocation evidence table was found in the inspected migration set. Before a scheduler is integrated, D3 must implement and test tenant-safe parent-child linkage and atomic grant/child persistence, or an equivalent dedicated delegation relation. Reuse existing task/plan/result/approval ledgers where sufficient; do not create duplicate scheduler or task ledgers.
+
+**Verification:** exact PR HEAD `39003fb2bf37d7e2873ceb2efea4197d4c3ad911` passed CircleCI `ci/circleci: verify`. This is repository CI evidence only, not production D1, live scheduler, agent dispatch, or command execution evidence.
+
+## Repository branch-lineage reconciliation gate — 2026-11-17
+
+GitHub's exact comparison of `docs/core-architecture-boundary-map-20261114` with `main` reports a diverged history: `main` has 60 commits not present on the architecture branch, while at comparison snapshot 2026-11-17 (architecture commit `d6b583955aac3ba0e49df36d5f68414a5eff1097`) the architecture branch has 7,701 commits not present on `main`, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. This is not a safe fast-forward assumption. Keep the branches isolated; do not merge, rebase, cherry-pick, or copy overlapping source automatically.
+
+The evidence and ordered reconciliation gate are recorded in [Branch Lineage and Reconciliation Gate](./BRANCH-LINEAGE-AND-RECONCILIATION-GATE-20261117.md). The comparison counts are a dated snapshot at the compared refs, not a live counter; the architecture branch has the broader domain tree (214 migrations, 150 test entries, 58 commerce modules, 20 routes and 20 scripts) while `main` has 4 migrations and 8 tests. The report also records a high-priority main CI integrity contradiction: two test-only commits add verifier tests whose source modules and migration dependencies are absent from the same `main` tree, and the main referral-writer test imports a missing writer module, despite green combined statuses. **P0 next action:** obtain the exact CircleCI job logs for both test-only commits, confirm checkout SHA and test discovery/command, and establish why the missing dependencies did not fail the job. Then trace the provenance of the missing verifier implementation/migrations and referral writer before deciding whether they are unfinished work or misplaced tests. Only after this CI evidence is reconciled should the path-level ownership/overlap inventory be closed and a selective integration map prepared. Canonical-branch selection and branch-topology changes require explicit owner approval. A passing CI status on `main` does not validate this architecture branch or production D1.
+
+### 2026-11-17 — P0 test/source dependency contradiction confirmed
+
+The main-branch test command is explicitly `bun test tests/*.test.ts`, and the main CircleCI configuration explicitly runs `bun run test --reporter=junit --reporter-outfile=./test-results/junit.xml` as the automated-test step. Yet the checked-in test tree contains three files with missing same-branch dependencies:
+
+1. `tests/agent-verifier-credential-verification.test.ts` imports six modules from the absent `src/lib/agents/` directory and reads verifier migrations `0203`, `0205`, `0225`, `0226`, `0242`, `0227`–`0230`, and `0232`–`0239`, which are absent from `main/migrations/`.
+2. `tests/agent-verifier-credential-version-reservation-upgrade.test.ts` reads the absent allocator/reservation migration sequence.
+3. `tests/referral-settlement-writer-sqlite.test.ts` imports the absent `src/lib/commerce/referral-settlement-writer.ts` (and the index alternative is absent); only the referral settlement planner is present on `main`.
+
+All three test files are included by the configured glob. On an exact checkout, the missing module/file resolution should fail the automated test step if those files are discovered and executed. Nevertheless, GitHub reports CircleCI success for the exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` and for the two test-only commits that introduced the verifier tests. The exact CircleCI job logs remain unavailable, so the reason for this contradiction is unresolved. Do not treat the green status as proof of the full test suite until the job checkout SHA, executed command, and discovered test list are evidenced.
+
+**P0 order:** (a) obtain exact job logs/test artifacts; (b) recover the provenance and intended implementation of the missing modules/migrations; (c) reconcile source, tests and migrations on one exact branch/commit; (d) run the full test suite and retain the result. Do not delete tests, invent placeholder modules, or copy implementation across branches to silence the mismatch. No source/test/production code was changed by this audit.
+
+### Additional P0 import-closure finding — 2026-11-17
+
+The main referral planner itself imports `./referral-distribution`, but that module is absent from `main/src/lib/commerce/`. Thus `tests/referral-settlement-plan.test.ts` also reaches an unresolved dependency. The CI gate now covers three main test files with missing direct dependencies plus this planner's missing transitive dependency. The full evidence and path inventory are in section 19 of the [Branch Lineage and Reconciliation Gate](./BRANCH-LINEAGE-AND-RECONCILIATION-GATE-20261117.md). No code was altered; no tests were run locally.
+
+### 2026-11-17 — AI capability/SQL/D1 parity acceptance strengthened
+
+The AI execution-plan acceptance boundary now has three aligned layers:
+1. `tests/ai-execution-plan.test.ts` covers the 0207 trigger upgrade, every registered capability's accepted operation/resource pair, and negative database cases.
+2. `tests/ai-d1-smoke-contract.test.ts` compares the complete SQL CASE mapping sets against the live `listAgentCapabilities()` registry, rejecting missing, incorrect, or extra mappings.
+3. `scripts/test-d1-local.sh` checks the exact capability/operation and capability/resource pairs in the actual post-migration `sqlite_master` trigger definitions on the isolated local D1 emulator.
+
+Relevant test/harness commits: `737e307fdfae2b75438b5f85bda86d538e83cd9a`, `9613331b81d17213c6358ef7f185484a0a4eb207`, `8c08661b42351db7a0844d01a64f8663dc125f4f`, `15a8c60f4af1a1f1217ecec50c2929179250ac72`. CircleCI remained pending on the latest exact test commit at the last check; Bun/Wrangler were not run locally. This is acceptance hardening only, not AI dispatch authorization or production D1 evidence.
+
+
+## 2026-11-18 — CircleCI branch-filter correction
+
+The 2026-11-14 Pass 11 note above stated that `docs/core-architecture-boundary-map-20261114` was outside the Cloudflare branch allow-list and therefore skipped the Worker/transport/HTTP-RPC checks. That statement is stale for the current branch configuration and is corrected here.
+
+At the current inspected branch ref, `.circleci/config.yml` explicitly includes `docs/core-architecture-boundary-map-20261114` in the case allow-list at line 85. On this branch CircleCI therefore runs `bun run build:cloudflare`, `bun run check:server-transport`, and `bun run test:http-rpc-security` in the conditional block. The configuration also runs `bun run check:server-transport` unconditionally later, followed by AI client/server boundary verification. All branches run UI/adaptation checks, lint, typecheck, Smarter Testing, complete `bun run test`, `bun run test:d1:local`, PDSE verifiers, and production build.
+
+This is configuration evidence only. The latest exact branch HEAD at the time of this correction is `77f7046a56c25f4dbd866e01f96c35ea84a9c084`, whose CircleCI combined status is still `pending`; no test pass is claimed. Recheck the final candidate SHA after code changes.
+
+
+### 2026-11-18 — D1 harness contract test synchronized
+
+The local D1 smoke harness now uses one isolated per-run Wrangler persistence directory and fail-closed config/persistence assertions. The existing `tests/ai-d1-smoke-contract.test.ts` had an old assertion for the former direct command shape; it is now synchronized to the wrapper contract (commit `7e59330a2350c654bc3ade87cae7498fb673adba`). The test was inspected but not run. Exact-head CircleCI remains pending at the last recorded check.
+
+
+### 2026-11-18 — Delegation V2 scope consistency hardening
+
+The V2 pure delegation validator now rejects child-task capability/resource combinations that are internally inconsistent. Every capability retained by a child must permit every resource type in that child's narrowed resource scope, matching the current task authorization helper's capability/resource evaluation. Regression cases cover an unsupported capability and a resource outside the retained capability's resource-type boundary. Relevant source commits: `9d5d7a6`, `9b5ee28`, `63ddfec`; tests: `6fbce28`, `feafff9`, `977e522`. The implementation remains pure and returns `dispatchable: false`; no grant persistence, revocation, child-task admission, scheduler, or dispatch is enabled. Source and tests were fetched after the latest changes; Bun execution has not been performed. Latest inspected branch HEAD `33ca0c363fc14d6bcd7a452a9e082bc61b720f1a` has CircleCI status pending, not passed.
+
+
+### 2026-11-18 — Execution-plan SQL cycle guard correction
+
+Source review identified that the recursive dependency-cycle predicate in migrations 0192/0207 could reject valid acyclic edges and did not reliably emit multi-node cycles. Forward-only migration `0208_ai_execution_plan_dependency_cycle_guard.sql` replaces the guard with a root-correct recursive walk, JSON-array path tracking, and an explicit repeated-node cycle flag. SQLite regression tests now cover both valid DAG insertion and cycle rejection, and the D1 smoke inventory includes migration 0208. The CTE was exercised separately against SQLite 3.46.1; the Bun tests, full migration replay, Wrangler D1, and CircleCI remain unrun. No dispatch or production write capability was enabled. See `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
+
+
+- TypeScript execution-plan resource lookup now uses collision-safe tuple keys rather than `type:id` concatenation; regression covers a colon-containing identifier collision and expected-version mismatch. Source `32107bae`, test `37561412`. Bun test not run.

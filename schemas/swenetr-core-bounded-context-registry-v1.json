@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/architecture/core-bounded-context-registry-v1.json",
+  "title": "SWENETR Provisional Core Bounded Context Registry",
+  "version": "0.1.0",
+  "date": "2026-11-14",
+  "status": "provisional_architecture_registry_not_runtime_contract",
+  "count_status": {
+    "reported_prior_count": 15,
+    "candidate_context_records": 16,
+    "canonical_count_frozen": false,
+    "reason": "Prior catalogs do not normalize Supplier Workspace and Independent Assurance consistently. Owner review and table ownership mapping remain required."
+  },
+  "non_authorization": true,
+  "contexts": [
+    {
+      "id": "identity-access",
+      "name": "Identity & Access",
+      "purpose": "Authenticate human accounts and govern sessions and scoped business memberships.",
+      "aggregate_roots": ["Person Account", "Account Session", "Business Membership"],
+      "source_status": "partial",
+      "source_evidence": ["migrations/0002_commerce_core.sql", "src/lib/api/commerce.functions.ts"],
+      "dependencies": ["merchant-business-workspace", "supplier-workspace"],
+      "target_only_capabilities": ["Business Membership", "Scoped delegated grants", "Membership revocation audit"]
+    },
+    {
+      "id": "merchant-business-workspace",
+      "name": "Merchant & Business Workspace",
+      "purpose": "Own merchant operating profile, business identity and merchant workspace configuration.",
+      "aggregate_roots": ["Business Account", "Merchant Workspace"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/api/commerce.functions.ts", "src/routes/dashboard.tsx"],
+      "dependencies": ["identity-access", "product-catalog", "inventory-availability", "order-management"],
+      "target_only_capabilities": ["Business verification", "Multi-business membership workspace", "Staff delegation"]
+    },
+    {
+      "id": "supplier-workspace",
+      "name": "Supplier Workspace",
+      "purpose": "Own supplier profile and future supply-side offers, contracts and fulfillment capabilities.",
+      "aggregate_roots": ["Supplier Workspace"],
+      "source_status": "partial",
+      "source_evidence": ["src/routes/supplier.tsx", "src/lib/api/commerce.functions.ts"],
+      "dependencies": ["identity-access", "merchant-business-workspace", "route-fulfillment"],
+      "target_only_capabilities": ["Supplier offers", "Supply contracts", "Supplier fulfillment workflow"]
+    },
+    {
+      "id": "product-catalog",
+      "name": "Product & Catalog",
+      "purpose": "Own canonical product specification identity and seller listing facts.",
+      "aggregate_roots": ["Canonical Product Identity", "Product Listing"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/commerce/canonical-product-identity.ts", "src/lib/api/commerce.functions.ts", "migrations/0110_stockout_route_verified_identity_guard.sql"],
+      "dependencies": ["merchant-business-workspace", "inventory-availability"],
+      "target_only_capabilities": ["Versioned canonical identity lifecycle", "Category-specific specification schemas"]
+    },
+    {
+      "id": "inventory-availability",
+      "name": "Inventory & Availability",
+      "purpose": "Own stock positions, restock epochs and future reservation/release/consume lifecycle.",
+      "aggregate_roots": ["Inventory Position", "Stock Reservation", "Restock Event"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/commerce/restock-event-sql.ts", "migrations/0172_product_inventory_restock_events.sql", "migrations/0173_stockout_route_restock_epoch_snapshot.sql"],
+      "dependencies": ["product-catalog", "order-management", "route-fulfillment"],
+      "target_only_capabilities": ["Separate inventory position identity", "Explicit reservation aggregate"]
+    },
+    {
+      "id": "demand-customer",
+      "name": "Demand & Customer",
+      "purpose": "Own customer profile, intent, demand request and consent evidence.",
+      "aggregate_roots": ["Customer Demand", "Demand Request"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/commerce/customer-order-queries.ts", "src/routes/orders.tsx"],
+      "dependencies": ["identity-access", "product-catalog", "order-management"],
+      "target_only_capabilities": ["Demand request lifecycle", "Customer preference and consent records"]
+    },
+    {
+      "id": "order-management",
+      "name": "Order Management",
+      "purpose": "Own commercial order snapshot, customer/seller lifecycle and order event history.",
+      "aggregate_roots": ["Order", "Order Line Snapshot", "Order Event"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/api/commerce.functions.ts", "migrations/0010_order_state_machine.sql", "migrations/0011_order_merchant_product_consistency.sql"],
+      "dependencies": ["identity-access", "product-catalog", "inventory-availability", "route-fulfillment", "attribution-commission"],
+      "target_only_capabilities": ["Generalized order-line aggregate", "Returns and dispute case linkage"]
+    },
+    {
+      "id": "route-fulfillment",
+      "name": "Route & Fulfillment",
+      "purpose": "Own route chains, attempts, fulfillment evidence and route-to-order snapshots.",
+      "aggregate_roots": ["Route Chain", "Route Hop", "Fulfillment Evidence"],
+      "source_status": "partial",
+      "source_evidence": ["migrations/0146_stockout_route_chains_and_order_snapshots.sql", "migrations/0120_stockout_route_order_evidence.sql", "src/lib/commerce/stockout-route-queries.ts"],
+      "dependencies": ["product-catalog", "inventory-availability", "order-management", "attribution-commission"],
+      "target_only_capabilities": ["General marketplace route lifecycle", "Supplier fulfillment case"]
+    },
+    {
+      "id": "pricing-currency",
+      "name": "Pricing & Currency",
+      "purpose": "Own price/currency precision snapshots, currency definition releases and FX quote provenance.",
+      "aggregate_roots": ["Price Snapshot", "Currency Definition Release", "FX Quote Snapshot"],
+      "source_status": "partial",
+      "source_evidence": ["migrations/0184_product_order_currency_precision_snapshot.sql", "src/lib/commerce/currency-conversion-writer.ts"],
+      "dependencies": ["product-catalog", "order-management", "financial-ledger"],
+      "target_only_capabilities": ["Immutable currency definition release lineage", "Trusted FX source provenance registry"]
+    },
+    {
+      "id": "attribution-commission",
+      "name": "Attribution & Commission",
+      "purpose": "Own attribution evidence, commission policy snapshots, allocation and reward eligibility.",
+      "aggregate_roots": ["Registration Attribution", "Transaction Attribution", "Commission Allocation"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/commerce/commission-allocation.ts", "src/lib/commerce/referral-settlement-attribution.ts", "migrations/0151_commission_rate_250bp_versioned.sql"],
+      "dependencies": ["identity-access", "order-management", "route-fulfillment", "financial-ledger"],
+      "target_only_capabilities": ["Complete policy release lifecycle", "Source-family reversal lineage"]
+    },
+    {
+      "id": "financial-ledger",
+      "name": "Financial Ledger & Settlement",
+      "purpose": "Own immutable financial postings, held reserves, reclassification and any separately approved settlement instructions.",
+      "aggregate_roots": ["Ledger Posting", "Reserve Case", "Settlement Instruction"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/commerce/referral-settlement-writer.ts", "src/lib/commerce/fulfillment-batch-recovery.ts", "migrations/0122_referral_reserve_reclassification_ledger.sql", "migrations/0164_financial_ledgers_no_replace.sql"],
+      "dependencies": ["attribution-commission", "pricing-currency", "order-management"],
+      "target_only_capabilities": ["Unified source-family reconciliation view", "Approved external settlement instruction lifecycle"]
+    },
+    {
+      "id": "tahawy-association",
+      "name": "TAHAWY & Association",
+      "purpose": "Own non-cash TAHAWY source entries, aggregation claims and exact-product Association cohorts.",
+      "aggregate_roots": ["TAHAWY Entry", "TAHAWY Aggregation Claim", "Association Cohort"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/commerce/tahawy-aggregation.ts", "src/lib/commerce/association-tahawy-conservation.ts"],
+      "dependencies": ["attribution-commission", "financial-ledger", "product-catalog"],
+      "target_only_capabilities": ["Complete source-family reversal and cohort lifecycle"]
+    },
+    {
+      "id": "intelligence-agents",
+      "name": "Intelligence & Agent Orchestration",
+      "purpose": "Provide bounded read-only intelligence and future proposal workflows without owning commerce or money facts.",
+      "aggregate_roots": ["Agent Task", "Agent Run", "Agent Proposal"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/ai/agent-orchestrator.ts", "src/lib/ai/agent-ecosystem-catalog.ts"],
+      "dependencies": ["identity-access", "governance-trust"],
+      "target_only_capabilities": ["Production autonomous execution"]
+    },
+    {
+      "id": "governance-trust",
+      "name": "Governance & Trust",
+      "purpose": "Own human approval, policy decisions, legal/assurance gates and trust cases.",
+      "aggregate_roots": ["Human Approval", "Trust Case", "Policy Decision"],
+      "source_status": "partial",
+      "source_evidence": ["src/lib/ai/approval-evidence-ledger.ts", "src/lib/api/commerce.functions.ts"],
+      "dependencies": ["identity-access", "independent-assurance", "financial-ledger"],
+      "target_only_capabilities": ["General business approval and dispute governance"]
+    },
+    {
+      "id": "integration-gateway",
+      "name": "Integration Gateway",
+      "purpose": "Govern provider capabilities, scopes, jurisdiction and external event intake.",
+      "aggregate_roots": ["Connector Capability", "External Event Receipt"],
+      "source_status": "target_only",
+      "source_evidence": [],
+      "dependencies": ["identity-access", "governance-trust", "independent-assurance"],
+      "target_only_capabilities": ["Provider registry", "Connector capability verification", "External event inbox"]
+    },
+    {
+      "id": "independent-assurance",
+      "name": "Independent Assurance",
+      "purpose": "Provide cross-context audit, evidence review and independent control assurance.",
+      "aggregate_roots": ["Audit Record", "Assurance Review"],
+      "source_status": "partial",
+      "source_evidence": ["migrations/0143_referral_settlement_actor_audit_ledger.sql", "migrations/0191_ai_human_approval_evidence_ledger.sql"],
+      "dependencies": ["identity-access", "governance-trust", "financial-ledger"],
+      "target_only_capabilities": ["Independent cross-domain audit workspace"]
+    }
+  ],
+  "implementation_rules": [
+    "This registry is a target architecture index, not a deployed module map.",
+    "A physical table may currently contain facts from multiple logical contexts; this does not transfer write ownership.",
+    "Every cross-context write must be listed as an application coordination seam and preserve atomicity, idempotency, exact readback and compensation.",
+    "No new context may write another context's tables directly merely because they share the same D1 database.",
+    "Do not extract financial, order, inventory or route writers until statement-level ownership and recovery contracts are complete.",
+    "Do not introduce microservices or a general event bus as a substitute for explicit modular-monolith boundaries."
+  ],
+  "next_required_evidence": [
+    "Complete all migration table/trigger ownership mapping.",
+    "Complete repository-wide stock writer and trigger search.",
+    "Complete canonical product identity schema and lifecycle trace.",
+    "Complete financial source-family reversal/compensation trace.",
+    "Reconcile candidate context count with prior catalog and owner review."
+  ]
+}

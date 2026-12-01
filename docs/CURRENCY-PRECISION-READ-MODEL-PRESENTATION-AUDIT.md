@@ -194,3 +194,28 @@ A direct read of the current API handlers and their consuming routes found addit
 **Required tests:** (1) merchant with fulfilled EGP and JPY orders receives two separate KPI totals; (2) same code and exponent under distinct release IDs remain separate; (3) owner Budget Surplus groups by full tuple; (4) TAHAWY status returns separate same-code/same-digit releases; (5) unknown legacy tuple is visibly unknown and cannot be rendered as EGP; (6) conversion readback/replay rejects source or target release mismatch; (7) all totals retain exact-integer overflow handling.
 
 **Scope:** static API/route source inspection only. No DTO, query, formatter, runtime code, schema, test, financial row, product/order, currency policy, settlement, payout, or deployment changed. No local Bun or hosted D1 execution claimed.
+
+
+## Current-branch reconciliation — 2026-11-18
+
+The original findings above were recorded against feature-branch head `303a3ebd9ce8bcc102de7984d6e8ccc014c84bfa` on 2026-11-09. A fresh inspection of `docs/core-architecture-boundary-map-20261114` shows that one specific finding has since been corrected:
+
+- `src/lib/commerce/merchant-dashboard-queries.ts` now returns `salesByCurrency`, grouping fulfilled sales by `currency,currency_minor_digits`. The prior statement that the current helper returns one all-currency `salesMinor` scalar is historical and is **not** the current source state.
+- The current dashboard projection still lacks `currency_definition_release_id`; therefore grouping by code + exponent remains incomplete for multiple definition releases.
+- `src/routes/dashboard.tsx` still contains a local `money` formatter that divides every minor amount by 100 and sets `maximumFractionDigits: 2`. It does not use the imported `formatMinorCurrency` helper in that formatter. This remains a current presentation gap.
+- The dashboard helper's order projection includes customer name, phone and delivery address. It is merchant-ID scoped, but the data-purpose, staff-role and retention contract for these sensitive fields remains open.
+- The owner Budget Surplus projection/UI findings from the historical audit must be rechecked against the exact current branch before treating each as still present; this addendum does not reassert them as current.
+
+**Classification:** historical scalar aggregation issue = superseded by current grouped read model; currency release lineage and fixed-two-digit dashboard display = still open; merchant contact/address purpose contract = open. No code or test behavior changed in this reconciliation.
+
+
+## Corrective current-source UI/DTO verification — 2026-11-18
+
+The preceding reconciliation above contained two overstatements. The current branch was re-opened at the exact source files and corrected as follows:
+
+1. **Persisted monetary display:** `dashboard.tsx` uses `formatMinorCurrency(amount, currency, currency_minor_digits)` for persisted sales totals, product prices and order totals. The local `money(minor, currency = "EGP")` helper that divides by 100 and fixes two digits is used only by the dashboard's local what-if scenario calculator (entered major-unit EGP price/cost are multiplied by 100 before formatting). It is not used to render persisted order/product/sales amounts. Therefore the previous claim that persisted dashboard rows still force two digits is withdrawn.
+2. **Actual remaining currency gap:** `merchant-dashboard-queries.ts` groups `salesByCurrency` by `(currency,currency_minor_digits)`, and product/order rows carry those two fields, but no `currency_definition_release_id`. The release-lineage gap is real and remains a forward-compatibility/read-model correctness issue; this is also independently documented in `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-LINEAGE-AUDIT-20261114.md` and `SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md`.
+3. **Customer data exposure:** the query selects `orders.*`, whose typed projection includes `customer_name`, `customer_phone` and `delivery_address`. The current dashboard UI renders only `customer_name`, quantity and order total; it does not render phone or delivery address. However, because the server function returns the complete read model to the browser, phone and address are still included in the response payload without a visible use in this route. This is a data-minimization concern, not proof of unauthorized cross-merchant access. Confirm whether a separate authorized fulfillment workflow needs those fields before narrowing the DTO; do not remove fields without mapping downstream consumers.
+4. **Test evidence:** `tests/merchant-dashboard-queries.test.ts` exists and contains mocked SQL-scope assertions plus an in-memory SQLite execution fixture, including a second merchant's product/order. `tests/format-minor-currency.test.ts` covers recorded currency precision and rejects unknown/invalid precision. These files have not been executed in this work session; their existence is not a passing result.
+
+**Revised classification:** persisted dashboard formatting = currently precision-aware; release ID propagation = open; unnecessary customer phone/address in current dashboard response = probable DTO minimization gap requiring consumer map; local EGP what-if calculator = separate scenario-only behavior. Historical audit text is preserved; this addendum supersedes the inaccurate statements in the immediately preceding reconciliation.

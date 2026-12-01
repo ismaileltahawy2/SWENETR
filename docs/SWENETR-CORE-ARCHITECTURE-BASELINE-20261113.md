@@ -233,3 +233,161 @@ The branch now has a filename-level catalog of all 206 migration files, includin
 The inventory also traces the 0118 stockout-notification trigger-name collision to the explicit drop/recreate repair in migration 0119 and the corresponding migration tests. This is source/test evidence only; no local D1 migration run or deployed database ledger inspection is claimed.
 
 The remaining migration SQL semantics and applied database state are still open P0 reconciliation work. No migration renumbering or schema change is authorized by the catalog.
+
+
+## 16. Core boundary reconciliation checkpoint — 2026-11-14
+
+The current core source map is recorded in [SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md](./SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md). It was prepared from baseline commit `a2d6d21fb47e77c2b69f2cb691b139d57bcd5b6c` on `docs/parallel-development-engine-20261110`.
+
+The reconciliation now maps the product-facing routes to the 29 non-AI server functions, separates the nine AI-support exports from the product core, and identifies the current cross-context transaction seams:
+- order placement coordinates stock decrement, order/event creation and optional route snapshots in one D1 batch;
+- order fulfillment/cancellation coordinates order state, inventory disposition, route evidence and downstream financial allocation/reserve facts;
+- product listing creation relates canonical identity, merchant offer and stock, while the physical stock field remains on the listing row;
+- current order events are not a general transactional outbox.
+
+This checkpoint does **not** freeze implementation contracts or authorize refactoring. It narrows the next core task to the statement-level write ownership matrix for the five consequential commands identified in the boundary reconciliation. The first public-read extraction remains a candidate only and must follow that matrix.
+
+The core product architecture is the active workstream. PDSE and AI-agent orchestration remain supporting engineering capabilities, not the SWENETR product's core architecture.
+
+
+### 16.1 Core command ownership follow-through — 2026-11-14
+
+The first statement-level trace for the five consequential core commands is recorded in [SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md](./SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md), linked from the core boundary reconciliation.
+
+This confirms that order placement and fulfillment/cancellation are coordinated multi-context transactions; stock replenishment is event-driven through the Inventory-owned restock ledger and trigger; stockout routing is a Route-owned chain/hop process with a legacy compatibility link; and canonical product identity is distinct from merchant listing and stock. The matrix remains partial and does not authorize runtime extraction. The delegated financial-writer, all-stock-writer, and canonical-identity lifecycle traces remain open.
+\n\n### 16.2 Fulfillment financial sub-transaction trace — 2026-11-14\n\nThe core command matrix now traces the fulfillment allocation batch and the separate held referral reserve settlement writer. It documents the boundary between Order Management, Attribution & Commission, Financial Ledger, Route & Fulfillment, and Inventory restock-epoch evidence. The settlement commits held accounting destinations; it is not a payout or external money movement. Source-family reversal/compensation and complete test-to-statement mapping remain open.\n
+
+### 16.3 Core source inventory refresh — 2026-11-14
+
+The machine-readable source reconciliation now reflects the inspected repository snapshot: 213 migration files (0001–0206), 20 route-directory entries and 145 test-directory entries. Duplicate migration prefixes include 0116, 0117, 0118, 0119, 0122, 0123, 0180, 0201 and 0202. AI support routes are separately labelled and excluded from product-core journey counts. This is a file inventory only; it does not establish migration ordering/application or hosted D1 state.
+
+
+### 16.4 Canonical aggregate vocabulary reconciliation — 2026-11-14
+
+The two pre-existing target aggregate catalogs are reconciled in [SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md](./SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md). New architecture artifacts should use its canonical target vocabulary while retaining legacy source names in implementation maps. The reconciliation identifies the mismatch in the stated bounded-context count and keeps that count unfrozen until a single context registry exists. It changes no owner decisions or runtime contracts.
+
+
+### Financial reversal/compensation boundary — 2026-11-14
+
+The core architecture now references `SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md` for source-family guards, immutable ledger evidence and unresolved compensation gaps. This is source reconciliation only; it does not authorize any reversal writer or financial behavior change.
+
+### Inventory quantity ownership closure pass — 2026-11-14
+
+The core write map now has a dedicated source dossier at `SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md`. It separates listing initialization, order decrement, cancellation restore and event-driven merchant restock, and distinguishes listing pause/hide from stock quantity. The current `commerce.functions.ts` has two direct stock UPDATE statements; restock quantity is applied by the 0172 trigger. Repository-wide trigger/writer completeness remains open.
+
+
+## Inventory and stockout entitlement evidence — 2026-11-14
+
+The current persistence model keeps `products.stock` on the Product Listing row while Inventory & Availability is the logical owner of quantity and replenishment semantics. The source-backed write inventory is recorded in `SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md`. The restock-epoch and horizontal-entitlement trigger chain, including migrations 0172–0174, 0180 and 0202, is reconciled in `SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md`. These are evidence maps, not authorization to change schema, extract services, or alter eligibility/financial policy. Historical route epochs that are NULL remain unknown; production applied-migration state is unverified.
+
+
+## Canonical product identity lifecycle reconciliation — 2026-11-14
+
+The identity key, merchant admission path, privileged review command and downstream route/Association gates are traced in `SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md`. The originating identity-table DDL and complete trigger history remain unresolved; the listing-admission sequence is not one atomic batch. Do not freeze the schema contract or refactor the command until those evidence gaps are closed.
+
+
+## Financial aggregate and TAHAWY book reconciliation — 2026-11-14
+
+The financial reversal/compensation dossier now includes the shared referral-pool conservation triggers (0103/0104), exact allocation/order/currency attribution guards (0097/0100), and the append-only TAHAWY aggregation claim/reversal book (0072). The common referral share is consumed across Referral Tree, Transaction Referral, referral reserves and referral Budget Surplus; these are not independent sub-budgets. TAHAWY aggregation is a source-linked choice/compensation book, not minting, payout, live-currency movement or conversion. Order commercial snapshots remain separate immutable facts from commission allocations and downstream reward destinations.
+
+This is a source-level reconciliation. It does not authorize a new financial writer, policy change, ledger mutation, or service extraction. Budget Surplus update-path completeness, full migration trigger coverage, test execution and production D1 applied state remain open.
+
+**Identity DDL correction:** the originating `canonical_product_identities` and `canonical_product_identity_events` DDL is now located in migration 0005. The earlier statement that the original DDL remained unlocated is superseded. The identity table itself has no key immutability/version trigger in that originating migration; event rows are append-only, while order snapshots freeze canonical identity.
+
+
+## Held referral settlement writer boundary — 2026-11-14
+
+The core command/write matrix and financial reversal trace now include the actual runtime writer in src/lib/commerce/referral-settlement-writer.ts. It commits verified attribution, reserve reclassification, held reward/surplus destinations, route/path evidence and actor audit in one D1 batch with exact primary readback. This is a second transaction after fulfillment; successful completion does not release the reserve or pay beneficiaries. An unverified second stage leaves the order fulfilled and referral allocation pending. Status-only referral reversal is blocked, and no generic persisted referral compensation writer is established. See the command/write matrix and financial reversal/compensation trace for the detailed source contract and caveats.
+
+
+## Commission, Association and TAHAWY command ownership — 2026-11-14
+
+The core command/write matrix now traces the fulfillment allocation command and the separate TAHAWY claim command. The fulfillment batch records the current 2.5% gross-sale commission split into 50/20/20/10, four held TAHAWY component accruals, referral reserve, Association rewards/reserves/surplus and route/order evidence, with component and pool conservation guards. Association eligibility is rechecked against exact verified canonical identity and live listing/membership/sales evidence at write time. Association TAHAWY rows are paired to their minor-unit reward context. The later TAHAWY claim is append-only, source-linked and exact-readback verified; issuance and live-currency settlement remain disabled. The old 1% / 50-40-10 helper remains deprecated/exported for historical compatibility and still needs exhaustive production-caller reconciliation. See the command/write matrix and financial reversal trace.
+
+
+## FX and compensation capability boundary — 2026-11-14
+
+The production FX conversion call site currently writes reporting-purpose valuation snapshots only. The writer restricts purposes to reporting/comparison, and migration 0052 independently blocks settlement-purpose inserts. FX conversion records are immutable valuations, not transfers. Partial-reversal SQLite examples and the TAHAWY legacy bridge are test-only prototypes; they do not establish a production partial-compensation ledger or writer. Production reversal remains subject to exact full TAHAWY compensation and Association paired controls. Details are in the command/write matrix and financial reversal/compensation trace.
+
+
+## Legacy commission admission and TAHAWY read-model constraints — 2026-11-14
+
+The current fulfillment API calls only the 250bp and 50/20/20/10 commission helpers. Migration 0171 blocks new legacy 1%/50-40-10 allocations while preserving historical v1 rows; the legacy arithmetic helper remains for compatibility and is not yet safe to delete until repository-wide production callers are exhausted. TAHAWY direct-live-currency choice is rejected before writing; threshold choice is evidence-only. Populated aggregation-book summary currently fails closed because the persisted claim lacks trusted currency-definition release evidence required by the context-aware reader. See the core command/write matrix and financial reversal trace.
+
+
+## Integrated multi-agent operating architecture — 2026-11-15
+
+The target multi-agent topology, shared task contract, mission lifecycle, domain-authority boundaries, cross-agent consistency rules, recovery model and ordered release gates are consolidated in [SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md). The central orchestrator coordinates bounded specialist agents but does not own commerce writes, D1 access or privileged authority. Customer, merchant, supplier, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, independent assurance and owner-executive roles are defined as logical agent families; this does not imply they are deployed services or fully implemented agents.
+
+The blueprint preserves the current distinction between source-supported read/prepare foundations and target-only mission scheduling, specialist coordination, independent assurance runtime and business command dispatch. The executable command registry remains empty. No new capability, financial authority, schema, migration, ledger behavior, deployment or publication is approved by this architecture record.
+
+
+## Mission DAG D0 migration-sequence audit — 2026-11-16
+
+- Added `docs/SWENETR-MISSION-DAG-D0-MIGRATION-SEQUENCE-AUDIT-20261116.md` after inspecting the checked-in AI task, result, approval, execution-plan and action-manifest migrations 0185–0206.
+- Confirmed `ai_task_runs` + `ai_task_state_events` remain the task-state authority; `ai_task_execution_plans` already stores the bounded per-task step DAG. A mission layer should not duplicate those step nodes/dependencies.
+- Confirmed the missing cross-task boundaries: no relational parent-task FK/tenant-consistency guard, no persisted delegation grant/nonce/revocation ledger, and no mission membership/cross-task dependency ledger in the inspected AI migration family.
+- Inventory contains 213 checked-in migration files and nine duplicate numeric prefixes: 0116, 0117, 0118, 0119, 0122, 0123, 0180, 0201 and 0202. This is a filename-level collision finding, not proof of migration failure. Runner ordering semantics, environment-applied names and hosted D1 state are unverified. Historical files must not be renamed/renumbered speculatively.
+- Recommended D3 boundary: minimal mission membership + immutable delegation grant/event evidence + cross-task dependency edges; atomic child-task/queued-event/grant/event/edge admission; mission status derived from existing task/result/event authorities.
+- No migration, runtime source, database, financial logic or dispatch behavior changed. No tests run by this audit.
+- Exact previous CI checkpoint before this documentation commit: commit `9a2ba64eae6144b8b8ec46059a3403cea417ad31`, `ci/circleci: verify = success`. New documentation commit requires its own exact-head status check.
+
+
+### Local D1 migration-harness cross-check — 2026-11-16
+
+- Follow-up source inspection located `wrangler.d1-test.jsonc` and `scripts/test-d1-local.sh`. The harness is isolated to the test-only database name and uses `--local` for every Wrangler D1 command; it applies the migration directory twice and checks every exact filename against `d1_migrations`.
+- The standard `.github/workflows/verify.yml` runs unit tests/typecheck/build but does not invoke `test:d1:local`; the local migration harness is a separate script and was not executed in this pass.
+- Duplicate numeric prefixes therefore remain a verification item, not a demonstrated defect. The exact-name ledger assertion is intended to detect skipped migrations when the harness is run.
+- No local or remote D1 migration was run; production/preview applied state remains unknown.
+
+
+## Mission DAG D3 cross-task persistence boundary — 2026-11-16
+
+The D3 design is recorded in [SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md](./SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md). It proposes five persistence authorities: mission identity, mission task membership, immutable V2 delegation grants, append-only grant/revocation events, and cross-task task-level dependency edges. It deliberately does not add a second mission-step DAG: `ai_task_execution_plans` remains authoritative for intra-task steps and dependencies; `ai_task_runs`/`ai_task_state_events` remain authoritative for task state; `ai_task_results` remains authoritative for result evidence. Mission status is derived and not persisted as a competing state machine.
+
+The design defines atomic root/child admission, tenant and requester binding, unique child/nonce constraints, parent-version and expiry guards, revocation semantics, and cycle rejection. It remains a design proposal only. No migration, runtime writer, scheduler, dispatch or business/financial authority was added. The local D1 harness is still unexecuted. Wrangler 4.151.1 is pinned in both package manifest and lockfile; exact local migration-ledger verification remains a D3a gate.
+
+
+
+## Mission DAG D3b trigger-order review — 2026-11-16
+
+The D3 persistence design now includes a full trigger-order and authority review against checked-in AI migrations 0185–0206. A circular admission prerequisite was removed: grant insertion requires an existing parent membership and child task row; child membership follows the grant and verifies its exact mission/tenant/parent/child tuple. The grant's `AFTER INSERT` trigger creates its unique deterministic grant event transactionally. Root and child admission statement order is specified for D1 batch atomicity, with cross-task edges inserted only after endpoint memberships. Existing task-state/result/plan/approval/action-manifest authorities remain unchanged. See [D3 cross-task persistence schema design](./SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md). This remains a design proposal; no migration or runtime behavior was changed.
+
+
+
+## Mission DAG D3 V2 contract parity — 2026-11-16
+
+The D3 schema proposal has been reconciled against the exact V2 Zod contracts. It preserves UUID and bounded-ID constraints, requester principal shape, resource tenant/version tuples, capability bounds, read/prepare mode ceiling, capability-derived risk ceiling, nonce length/uniqueness and canonical SHA-256 digest requirements. The task envelope contains no parent risk field; no such authority is invented. Root mission admission is read/prepare-only with null parentTaskId; child admission binds its immutable envelope parentTaskId to the relational grant. Cross-task predecessor success requires task state `succeeded` and the mode-matching persisted result (`completed` for read, `needs_input` for prepare). See the D3 design document for the complete parity table and acceptance rules.
+
+
+
+D3 v1 digest scope is deliberately minimal: only the V2 grant digest is retained because its canonicalization and verification contract already exists. Mission and dependency-edge digest columns were removed from the proposal; their immutable IDs, tenant-bound references, uniqueness and append-only guards provide defined integrity without inventing an untested digest format. Any future digest requires canonical test vectors before schema inclusion.
+
+
+## Mission DAG D3c SQL integrity and admission gates — 2026-11-16
+
+The D3c source review adds four persistence requirements before executable SQL: (1) locale-independent V2 resource canonical ordering with fixed cross-runtime digest vectors; (2) a trusted admission boundary that resolves capability policy against an immutable policy/registry release; (3) database-generated root membership on mission insertion and delegated-child membership plus the `granted` event on grant insertion, so mission/grant rows cannot be committed without their required relational evidence; and (4) tenant-safe composite foreign keys and JSON shape/set guards.
+
+The authenticated V2 requester is distinct from the task envelope principal and must be captured from authenticated server context; it must not be inferred from the root task's principal. The cross-task cycle guard is specified as a recursive CTE over reached task IDs using `UNION` deduplication, rejecting a proposed predecessor→successor edge when successor can already reach predecessor. The exact trigger/CTE behavior remains subject to the pinned D1/SQLite acceptance suite.
+
+These are architecture and SQL-contract refinements only. No migration 0207, runtime writer, test execution, local/remote D1 operation, scheduler, dispatch, business/financial behavior, merge or deployment is included. See [D3c admission-writer and digest hardening review](./SWENETR-MISSION-DAG-D3C-ADMISSION-WRITER-AND-DIGEST-HARDENING-REVIEW-20261116.md).
+
+
+### D3c follow-through — trigger sequence and cycle guard evidence (2026-11-16)
+
+The canonical D3 schema's earlier admission steps are reconciled: mission insertion owns root membership creation; grant insertion owns the granted event and delegated-child membership. The proposed cross-task recursive CTE cycle guard passed an isolated SQLite 3.46.1 smoke test for valid chains, cycle rejection, transaction rollback and mission scoping. This is not a D1 compatibility result. The pinned local D1 harness remains a prerequisite before migration 0207; no executable migration or runtime writer has been created.
+
+
+### D3c task-envelope parity guard
+
+D3 admission triggers must not rely on `json_valid(envelope_json)` alone. They must compare persisted task identity columns to the corresponding JSON fields, validate mode/policy/correlation/timestamp parity, and distinguish an explicit root `parentTaskId: null` from a missing key. Delegated child parentTaskId must equal the grant's relational parent ID. This closes a direct-SQL consistency gap in the D3 write boundary; no existing task migration or runtime behavior was changed.
+
+
+### D3c trigger-owned admission smoke test
+
+The canonical D3 sequence is reconciled: mission insertion owns root membership creation; grant insertion owns both the granted event and delegated-child membership. A minimal in-memory SQLite 3.46.1 model passed valid admission and demonstrated rollback when either trigger-generated event or membership insertion was forced to fail. This is not a D1 compatibility result; the pinned local D1 harness remains mandatory before migration 0207.
+
+
+### D3 policy release and idempotent admission contract
+
+D3 `policy_version` is an immutable policy-release identifier pinning the exact capability-registry content/version. Delegated memberships must bind to their grant using `(grant_id, mission_id, tenant_id)` and exact child-task linkage. Grant event IDs are deterministic (`grant:<grant_id>`); membership identity reuses `task_id`. Lost-ack retries preserve all original identities and verify the full immutable tuple before treating readback as success. These are design constraints only; the D1 harness and fixed cross-runtime V2 digest vectors remain outstanding.

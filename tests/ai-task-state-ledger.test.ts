@@ -79,6 +79,28 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("keeps the current task ledger explicitly V1-only and rejects V2 without writes", async () => {
+    const { sqlite, db } = createDatabase();
+    const v2Task: Record<string, unknown> = {
+      ...task,
+      schemaVersion: 2,
+      policyReleaseId: "commerce-ai-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    };
+    delete v2Task.policyVersion;
+    try {
+      expect(await createAiTaskRun(db, { task: v2Task, now, actor })).toEqual({
+        ok: false, reason: "invalid_task",
+      });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects direct insertion of non-queued or non-zero-version task runs", () => {
     const { sqlite } = createDatabase();
     try {

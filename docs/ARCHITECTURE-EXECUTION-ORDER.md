@@ -1,10 +1,24 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-13  
+**Last reconciled:** 2026-11-18  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Current review branch:** `docs/parallel-development-engine-20261110` (source/test-verified checkpoint: `87814d76e1ca6d1752c16551c662a832eaa6962d`; later documentation-only commits must be revalidated on their own exact head). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
+**Current review branch:** `docs/core-architecture-boundary-map-20261114`. The comprehensive inventory and current priority reset are recorded in `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md`. Historical branch, PR and CI references below remain dated snapshots and are not current execution pointers.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
+
+## Current controlling architecture checkpoint — 2026-11-18
+
+The comprehensive inventory, core evidence matrix and context-registry reconciliation linked above are the controlling dependency reset for the next architecture phase. Its Phase A–G sequence supersedes older immediate-next-task wording in historical sections below. Do not resume AI Mission DAG/policy-release expansion, broad test-matrix growth, new integrations or UI feature breadth until the core architecture and evidence gaps identified in that inventory are closed. Historical phase records remain preserved as dated evidence.
+
+## Immediate Phase A closure queue — 2026-11-18
+
+1. Reconcile the context/aggregate registry without forcing unresolved Supplier, Governance & Trust, Independent Assurance, notification, attribution or TAHAWY boundaries; keep provisional IDs non-runtime until owner approval.
+2. Complete actor/authorization and write ownership evidence for all 38 server exports. Static actor matrix, direct SQL map and first delegated helper review are complete. Remaining P0s are customer-contact data-purpose rules, currency-definition precision provenance, exact D1/runtime proof for key helper transactions, and residual helper/DTO/migration closure. Do not introduce a universal authorization framework or modify handlers during evidence closure.
+3. Close monetary read-model provenance: merchant sales and owner Budget Surplus totals group by currency + precision (and bucket where applicable), but source/descendant contexts still lack immutable definition release ID. Persisted dashboard and owner totals already use the precision-aware formatter; do not re-open formatting as a current defect. Preserve unknown legacy contexts and do not infer release IDs.
+4. Keep non-empty TAHAWY account read fail-closed until trusted release IDs can be proven for historical source rows; the pure summarizer already requires the full tuple.
+5. Map dashboard response DTO consumers and minimize unused customer phone/address fields. The current dashboard UI renders customer name but not phone/address; the query still returns all three through `orders.*`.
+6. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
+7. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
 
 ## Non-negotiable project guardrails
 
@@ -1321,3 +1335,246 @@ The replenishment controls are disabled for paused listings as an additional UI 
 ### Public storefront currency-precision contract — 2026-11-13
 
 A source-to-UI review found that the public catalog query correctly selected the recorded `currency_minor_digits` value and the storefront price renderer consumed it, but the homepage's local `Product` type omitted the field. The product model now explicitly carries nullable/optional precision so legacy-unknown rows remain representable without inventing a default. Added a regression contract test tying the catalog projection, storefront type, formatter call and unknown-precision behavior together. This is a type/UI contract correction only; no pricing, order snapshot, conversion, or financial writer behavior changed. Exact-head CI is required before marking the change tested.
+
+
+## Current lineage checkpoint — 2026-11-18
+
+The active working branch for this checkpoint is `docs/core-architecture-boundary-map-20261114`, not the historical branch named in the original plan header. The exact inspected parent HEAD was `d9b74c198c482e54aefb33419f5e0af7864e5818`; the documentation checkpoint commit is `19671f94a55d436e637b5d1ee61b7598937713d6`. Its CircleCI `ci/circleci: verify` status was observed as **pending** at inspection. Recheck status on the latest branch HEAD before relying on it.
+
+GitHub compare of `main` to the working branch reported `diverged`, 7,717 commits ahead and 60 behind, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. This is a historical comparison snapshot, not permission to merge/rebase or a semantic reconciliation. The canonical branch remains unresolved.
+
+**Next dependency-ordered work:**
+1. Complete a semantic, path-level ownership matrix for the critical overlapping domains: commerce API; referral settlement planner/writer and tests; migration history; AI task/policy registry; CI/adaptation checks; route/UI contracts.
+2. For each path, identify exact source and destination SHAs, invariant differences, dependencies, test coverage, migration implications, and a rollback note. Do not infer authority from file size or aggregate commit counts.
+3. Resolve repository governance/source-of-truth conflicts and update the master plan, execution register and defect index consistently.
+4. Only after the map is reviewed, create a disposable integration candidate and run exact-head regression/CI. No topology mutation on the working branches without owner approval.
+
+P0 remains ahead of P1–P4 feature expansion: local Worker/D1 verification, migration integrity, authorization and concurrency/rollback evidence. Migration 0207 exists on the inspected architecture line but is not considered accepted until Bun tests, Wrangler local D1 clean/replay/upgrade tests and exact-head CI are evidenced. AI delegation V2 remains a non-dispatchable contract; immutable policy-release resolution and durable grant/mission admission remain open. No production D1, financial activation, merge, deployment or public publication is authorized by this checkpoint.
+
+
+### P0 — referral reserve settlement vertical-path acceptance — 2026-11-18
+
+The architecture writer and its full financial dependency chain have now been reviewed and mapped in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`. Preserve the writer, verified attribution resolver, immutable snapshot/planner, closed bulk SQL contract, D1 exact-readback helper, SQLite tests and migration trigger chain as one coupled integration unit. Do not transplant the writer file alone.
+
+The settlement batch is atomic and commits only held reward/surplus destinations with exact reserve reclassification, route/path evidence and actor audit. A reserve remains in `reserved` state; no payout is enabled. Fulfillment and referral settlement are separate stages, and an unverified second stage must remain explicitly pending and retryable.
+
+**Acceptance order:** (1) execute the newly isolated local D1 clean/replay harness and previous-checkpoint upgrade proof; isolation is now implemented in `scripts/test-d1-local.sh` using Wrangler `--persist-to`, and the static duplicate-prefix audit is recorded in `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`, with the 0118 collision traced to its 0119 repair; (2) close caller inventory for first-primary/server-authenticated merchant identity; (3) verify adversarial cross-allocation entitlement races, missing entitlement-trigger behavior and exact evidence cardinality; (4) run writer SQLite tests, full Bun suite, typecheck/build, Wrangler local D1 clean/replay/upgrade and exact-head CI. None of these execution gates is marked passed by the source review.
+
+Main at exact HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` contains a writer test that imports a source path absent at that SHA. This branch difference is evidence for coupled semantic integration, not permission to copy files or merge branches. No migration, production D1, payout, merge, deployment or public publication is authorized.
+
+
+### P0 — migration-order audit completed at source level — 2026-11-18
+
+Current branch directory has 214 SQL migrations through 0207. Nine duplicate-prefix groups were inspected for DDL object-name collisions; 0118 has one intermediate duplicate trigger definition and 0119 explicitly replaces it with the intended scoped guards. Other reviewed pairs use distinct object names. The old 2026-11-13 filename catalog is historical and must not be used as the current manifest.
+
+The SQLite fixture sorts full filenames. The local D1 harness delegates apply to Wrangler with `--local`, applies twice and checks the ledger, but does not explicitly isolate/reset local persistence. Therefore clean replay, upgrade from an evidence-backed prior checkpoint, and actual Wrangler ledger/order remain unverified. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`. No tests or migrations were executed.
+
+
+### CI acceptance routing — 2026-11-18
+
+CircleCI is the configured pipeline for the architecture branch and includes complete Bun tests and the local D1 migration smoke test, plus typecheck/lint/build/security checks. GitHub Actions branch filters omit this branch and ignore documentation-only pushes. The exact migration-audit commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` was still `pending` in CircleCI when inspected; no pass is claimed. Use the CircleCI result for the exact code/test candidate SHA as the acceptance evidence. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+### P0 — referral settlement caller boundary reviewed — 2026-11-18
+
+The direct writer import and four invocation sites in `src/lib/api/commerce.functions.ts` were inspected. All are inside merchant server functions using a first-primary D1 session and server-derived `currentUser`; the ambiguous-ack recovery callback runs only after complete primary readback. No direct call was found in the inspected recovery helper, settlement batch helper or server entrypoint. Preserve first-primary and authenticated merchant identity as a required invariant for every future caller. This closes the source-inspection portion of caller review only; runtime tests remain pending. See the caller inventory in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
+
+
+### P0 — existing horizontal-entitlement adversarial coverage confirmed — 2026-11-18
+
+Do not treat cross-allocation cap/replanning or missing entitlement-materializer behavior as absent tests: `tests/referral-settlement-attribution-sqlite.test.ts` already covers competing allocation consumption and replan, the three-per-restock-epoch cap across allocations, fourth-entitlement rejection, and rollback when the AFTER INSERT entitlement writer is missing. These tests remain unexecuted. Review only the narrower question of true parallel writer races across two distinct allocations sharing one epoch; confirm D1 concurrency semantics before adding tests. Updated evidence is in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
+
+
+### P0 — isolated local D1 harness implemented — 2026-11-18
+
+`scripts/test-d1-local.sh` now allocates a fresh run-owned persistence directory and passes it to every Wrangler D1 local command via `--persist-to`; cleanup is scoped to that temporary directory. This removes reliance on pre-existing local D1 state for the first apply and retains the second apply as a replay/no-op check. Next gate is to execute the harness on exact HEAD and then add an upgrade simulation only from a real accepted migration checkpoint. No tests have yet been run for this change.
+
+
+- Local D1 harness wrapper argument-order follow-up: `29aec7777536d6a11e01d00813c2622df855c969` places `--local --persist-to --config` before the remaining SQL command arguments while keeping all calls on the same fresh run-owned persistence directory. Source review only; CI execution remains required.
+
+
+- Added fail-closed local D1 harness assertions (commit `4c419dff68238a428571c33b70e1c17117806408`) so the Wrangler command wrapper must carry the run-isolated persistence directory and validated test-only config, in addition to `--local` and no remote/preview flags. Source review only; exact-head CI remains required.
+
+
+- Migration runner ordering is now cross-checked against the exact pinned Wrangler `4.151.1` implementation: numeric-prefix order with lexical tie-break. All current migration files have four zero-padded digits and the effective Wrangler order matches the SQLite fixture's lexical sort for all 214 names. No sort-algorithm mismatch remains; semantic dependency correctness and exact-head local D1 execution remain acceptance gates. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+- Synchronized the existing D1 smoke-contract test with the isolated harness in commit `7e59330a2350c654bc3ade87cae7498fb673adba`. It now checks temporary persistence, cleanup, centralized wrapper flags and fail-closed guards rather than the obsolete direct-call argument shape. Run the focused test and full CI at exact HEAD; no test pass is claimed.
+
+
+- Added a dedicated migration ordering contract test in `tests/migration-order-contract.test.ts`: all migration names must use padded numeric prefixes, and SQLite lexical order must equal the pinned Wrangler numeric-prefix/lexical-tie comparator. This is a source-level guard only until executed in Bun/CircleCI.
+
+
+- V2 delegation contract follow-up: child capability/resource consistency is now enforced in `validateAgentDelegationV2`; every capability retained by the child must match at least one resource type in the child's own narrowed resource scope. Regression test added. Source `9d5d7a6`, test `6fbce28`. Focused Bun test and exact-head CircleCI remain pending; no dispatch or persistence enabled.
+
+
+- V2 child capability/resource scope is now checked bidirectionally: each child capability must match a child resource and each child resource must be covered by a child capability. Added denial coverage for both mismatch directions. Commits `9d5d7a6`, `9b5ee28`, `6fbce28`, `feafff9`. Run focused Bun tests and exact-head CircleCI before acceptance; no dispatch/persistence enabled.
+
+
+- Main branch reconciliation: exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` has a writer SQLite test importing a source file absent from the full main tree, while the package test glob includes that test. Treat as a high-priority static source/test mismatch to resolve in a future branch-integration plan; do not copy the architecture writer alone. No test execution or branch transfer performed. See semantic overlap inventory.
+
+
+- V2 child capability/resource invariant now follows the active authorization semantics: each retained capability must accept every child-scoped resource type. This deliberately conservative all-pairs rule is guarded by tests for an unsupported child resource and an unsupported child capability. Source `63ddfec`, test `977e522`; run focused Bun tests and exact-head CI before acceptance.
+
+
+- P0 database-boundary correction: replace the flawed execution-plan recursive dependency CTE via migration 0208. Verify direct SQLite insertion accepts a valid DAG and rejects a multi-node cycle; then run the focused Bun test, full migration replay and exact-head CI. No dispatcher or runtime execution is enabled. Audit: `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
+
+
+- Keep execution-plan resource identity collision-safe across all validation layers. The TypeScript lookup now uses JSON tuple keys and has a regression for colon-containing IDs. Verify focused Bun test and SQLite persistence parity before acceptance. Source `32107bae`, test `37561412`.
+
+
+## P0 — AI delegation V2 persistence boundary — 2026-11-18
+
+Source-level review is recorded in `docs/AI-DELEGATION-PERSISTENCE-BOUNDARY-AUDIT-20261118.md`. V2 remains a pure admission validator and explicitly non-dispatchable. The reviewed contract models a raw nonce (included in the grant digest input) and a revocation reference that is not resolved by the validator; this is not evidence of current raw-nonce persistence. The task envelope's `parentTaskId` is not relational integrity, and the reviewed task factory/state ledger does not create a durable grant or parent-child relation. Complete the bounded migration 0185–0208 and call-site/test inventory before proposing a schema. Proposed invariants: same-tenant relational parent-child link, authenticated principal binding, digest-only unique nonce consumption, durable append-only revocation evidence, parent-version snapshot, and atomic idempotent grant + child + initial event. Do not invent a mission FK without a verified mission ledger. No schema/runtime/dispatch/financial implementation is authorized by this review. Bun/Wrangler tests were not run; CircleCI for `30187b923931be654b2c41dbf16af213e051036d` was pending.
+
+
+### AI delegation V2 — migration inventory gate completed — 2026-11-18
+
+The complete AI migration range 0185–0208 has been enumerated. It contains human approval consumption/evidence, task state/result ledgers, execution-plan guards and action manifests, but no delegation grant, delegation nonce-consumption, revocation ledger, or relational parent-task FK. Human approval consumption (0185/0188) is not delegation nonce consumption. The V2 pure test suite does not cover durable grant persistence/replay/revocation or atomic child creation. See `docs/AI-DELEGATION-PERSISTENCE-BOUNDARY-AUDIT-20261118.md`. Next ordered gate: inventory every V2/legacy delegation call site and verify the mission identity ledger/source before drafting the relational model. No migration, mission FK, runtime behavior or dispatcher change is authorized.
+
+### P0 — reconcile existing mission/D3/D3c design artifacts before schema work — 2026-11-18
+
+Do not treat AI delegation as a blank-page design. Existing D0/D3/D3c and mission data-model documents contain valuable prior constraints, but they conflict on the mission membership model (`ai_mission_steps` versus `ai_mission_task_memberships`) and need a canonical selection. Reconcile nonce representation with digest-only-at-rest, preserve D3c server-only capability and in-batch parent-version checks, and verify trigger-owned membership/event atomicity against task lifecycle guards. Then publish one canonical schema contract and conflict register. No migration number, DDL, runtime writer, dispatcher or execution enablement until that reconciliation is reviewed. Evidence: `docs/AI-DELEGATION-PERSISTENCE-BOUNDARY-AUDIT-20261118.md`.
+
+### P0 — Canonical Mission DAG model selected; resolve nonce and policy-release gates — 2026-11-18
+
+Use `docs/SWENETR-MISSION-DAG-CANONICAL-DESIGN-RECONCILIATION-20261118.md` as the single conflict register and canonical logical design. The five-table D3 model supersedes the earlier `ai_mission_steps` proposal; preserve D3c trigger-generated root membership and grant-generated event/child membership. Do not duplicate per-task plan DAGs. Before DDL, resolve raw V2 nonce versus digest-only-at-rest through an explicit versioned canonical-contract or persistence-projection decision; preserve V2 canonical bytes. Separately design immutable policy-release resolution across active task factory/authorization and downstream plan/delegation/action-manifest validators; policy-version string equality against the mutable current registry is insufficient for historical reproducibility. Then freeze trigger/FK/JSON/atomicity matrix and re-audit migration runner/sequence. No migration, dispatcher, scheduler, execute or financial behavior until gates and design review pass.
+
+### P0 — Immutable AI Policy Release Registry before durable authorization evidence — 2026-11-18
+
+Follow `docs/AI-POLICY-RELEASE-IMMUTABILITY-DESIGN-20261118.md`. Freeze and review the exact `commerce-ai-v1` capability manifest; inventory schema-v1 policyVersion values and distinguish runtime identifiers from test-only `policy-v1`; define canonical manifest bytes/digest and append-only release ledger; version the task envelope binding without reinterpreting schema-v1. Implement a server-only fail-closed resolver, then integrate active factory → authorization/read/prepare routes. Align execution-plan, delegation V2 and action-manifest validators without changing V2 canonical bytes or enabling dispatch. Reconcile release persistence with the five-table Mission DAG candidate before DDL. No migration, source change, policy activation, dispatch or execute behavior until design and evidence gates pass.
+
+### Policy-release propagation includes task action digests and approval evidence — 2026-11-18
+
+Extend the immutable release resolver design through `task-action-digest`, action-manifest persistence/validation, approval evidence schema/evaluator, and task-bound approval preflight. New versioned artifacts bind policy release ID + manifest digest; preserve all schema-v1 canonical bytes and historical interpretation. Approval and action-manifest records remain evidence only and stay non-dispatchable. Active factory → authorization/read/prepare route remains the first implementation slice.
+
+### P0 — Freeze V1 task bytes; introduce V2 policy-bound task and digest contracts — 2026-11-18
+
+Use `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md` as the versioning contract. Add separate V2 schema/type and digest implementation; do not widen the existing V1 inferred type or change V1 canonical JSON/digest bytes. V2 must bind the server-selected immutable release ID and manifest digest, with a domain-separated digest. Preserve V1 resource-scope ordering and other historical projection semantics. Add V1 regression fixtures and V2 golden vectors before runtime changes. Then integrate the immutable resolver into the active factory and read/prepare authorization path; align plan, action-manifest, approval and delegation evidence before durable Mission DAG schema work. No DDL or policy activation until nonce-at-rest, D1 atomicity and migration-order gates are resolved.
+
+### P0 — V2 action-digest golden vector (2026-11-18)
+
+Before implementing Task Envelope V2 or its digest function, freeze an independently calculated golden vector. `docs/AI-TASK-ACTION-DIGEST-V2-GOLDEN-VECTOR-001-20261118.md` records the synthetic envelope, exact compact canonical JSON, domain-separated UTF-8 input and expected SHA-256. The fixture explicitly preserves V1 projection semantics where intended: resource order, sorted capability IDs, null normalization and correlation-ID omission. The release pair is test-only and must not be treated as policy approval or production identity. Next implementation slice: add the strict V2 schema/type and V2 digest function with executable schema, golden-vector and V1 regression tests in the same reviewable source/test change. Resolver and route integration remain blocked until those tests and immutable-release resolver gates are satisfied. No source, tests, migrations or runtime behavior changed in this documentation step.
+
+### V1 digest regression anchor — required with V2 implementation (2026-11-18)
+
+The golden-vector document now also pins the existing V1 digest fixture at `sha256:338fdf80…d47932b8`, derived from the current V1 canonical projection. The current digest test checks repeatability and output shape but not a fixed expected value. Add this V1 regression assertion in the same test change as the V2 golden-vector test; do not refactor or modify the V1 projection/function. The anchor is independently calculated but not yet executed or asserted.
+
+### P0 — Task Envelope V2 and Action Digest V2 source slice added (2026-11-18)
+
+The separate strict `aiTaskEnvelopeV2Schema` / `AiTaskEnvelopeV2` and domain-separated `deriveAiTaskActionDigestV2` are now present alongside unchanged V1 exports. Focused tests were added for release-pair grammar, strict version separation, V1 digest regression, V2 golden digest, capability sorting, resource-order sensitivity, policy-pair binding, correlation-ID omission and hostile accessors. The independent golden vector was rechecked; canonical JSON is 716 bytes and the complete domain-separated input is 742 bytes. This is source/test authoring only: no Bun, typecheck, lint, build, D1 or CI pass is confirmed. Do not integrate the active task factory or authorization routes yet. Next gate is focused execution and TypeScript validation; after fixes, review the immutable release resolver as a separate fail-closed component. V1 historical bytes remain untouched; synthetic test release values do not represent policy approval.
+
+- V2 canonical-field hardening: release ID and SHA-256 digest patterns require absolute input termination and reject trailing LF; explicit schema cases were added. This prevents final-line-terminator acceptance by JavaScript regex end anchors. Execution remains pending.
+
+ 
+### P0 — Immutable policy-release resolver contract reviewed (2026-11-18)
+
+Added `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md`. This review rechecked the current static capability registry and its factory, authorization, plan, action-manifest and approval consumers. It specifies exact ID+digest resolution, canonical manifest recomputation, strict fail-closed errors, no static-registry fallback, no latest lookup for existing tasks, server-only current-pointer resolution for new tasks, test-only fixture resolvers and V1 historical isolation. It also confirms task/plan ledgers still parse V1 only. Next: validate the V2 schema/digest slice first, then implement and test the pure resolver with synthetic fixtures only. Active factory/authorization integration remains blocked until a reviewed immutable release is approved and the resolver/test gates pass. No runtime, DDL, activation or dispatch is authorized.
+
+ 
+### P0 — Task Ledger V2 persistence compatibility design (2026-11-18)
+
+Added `docs/AI-TASK-LEDGER-V2-PERSISTENCE-COMPATIBILITY-DESIGN-20261118.md`. Static inspection confirms `createAiTaskRun` and `persistAiExecutionPlan` parse V1 only; execution-plan SQL guards 0192/0207/0208 bind `policyVersion`. The design freezes the compatibility rule: exact schema-version dispatch, V1 bytes and interpretation untouched, V2 release ID+digest verified against an immutable release record, and no historical backfill by inference. It inventories task/result/state/plan triggers that must be preserved and treats plan V2 as a separate schema/digest/SQL gate. Next: execute the V2 schema/digest tests and typecheck, then implement the pure resolver with fixture manifests; no ledger DDL until resolver and immutable release persistence are approved and trigger replay is tested.
+
+- Added a version-discriminated `aiTaskEnvelopeVersionedSchema` / `AnyAiTaskEnvelope` parser and focused schema tests. This is an additive parsing surface only; V1-only ledgers/validators remain unchanged. A standalone Node.js check confirmed strict regex rejection and recomputed the V2 vector (716/742 bytes, expected SHA-256). Bun, typecheck and CI remain pending. Do not connect the versioned parser to persistence until the resolver and version-specific ledger contract are implemented.
+
+ 
+### P0 — Isolated immutable policy resolver source/test slice (2026-11-18)
+
+Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resolver.test.ts`. The resolver accepts only an exact task-pinned release ID+digest, reads through an injected repository, validates a strict immutable manifest, recomputes the canonical digest, requires exact canonical bytes, rejects duplicate JSON keys, freezes the verified result and resolves capabilities only from that release. It has no static-registry import, current pointer or fallback. Test coverage has been authored for the candidate golden vector and fail-closed/error cases, including enabled-execution rejection. **Not yet run:** Bun, typecheck, lint, build or CI. Next: obtain a passing focused test/typecheck gate, then review an authoritative repository adapter and current-release pointer as separate interfaces. Do not integrate factory/authorization or add DDL until those gates and immutable-release approval are satisfied.
+
+- Tightened resolver manifest identifier grammar (capability IDs and resource types) and added negative assertions for malformed identifiers, duplicate scope values and enabled execution. Tests remain authored, not executed.
+ 
+### P0 — Policy-release registry persistence boundary designed (2026-11-18)
+
+Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four concerns are separated: immutable manifest registry, append-only approval evidence, append-only lifecycle events and a mutable current pointer used only by trusted new-task creation. Existing task authorization resolves only its task-pinned ID+digest. The design includes activation CAS, D1 constraints, V1 historical isolation, task/plan provenance and Mission DAG separation. Revocation semantics for already-created/in-flight tasks are an explicit owner decision; no silent assumption is permitted. No DDL, migration or runtime integration.
+
+- Resolver hardening now rejects malformed runtime identities, noncanonical capability/resource identifiers and any `execute` mode; only `read`/`prepare` with `executionEnabled: false` are accepted. Capability lookup requires a resolver-issued verified object. Tests are authored but not executed.
+### Immutable policy resolver boundary and repository adapter contract — 2026-11-18
+
+- Resolver input hardening now snapshots untrusted identity and repository records before schema access; accessor-backed and inherited record fields are rejected without invoking getters.
+- Added docs/AI-POLICY-RELEASE-REPOSITORY-ADAPTER-CONTRACT-20261118.md. It defines a server-only exact-ID read adapter, one-row/snapshot semantics, parameter binding, no alias/current-pointer/global-registry fallback, read/write separation, and fail-closed error mapping.
+- Added a regression test for inherited repository record properties. The resolver source and tests are committed; execution is not confirmed.
+- No D1 adapter, SQL, migration, cache, V2 ledger integration, task factory/auth integration, approval, activation or dispatch was added.
+- Next safe work: static review of V2 task-ledger trigger and immutable-envelope requirements, then prepare an isolated adapter test harness only after Bun execution is available. Owner decision on revocation of already-created/in-flight tasks remains open.
+### V2 task-ledger compatibility guard — 2026-11-18
+
+- Static review reconfirmed `createAiTaskRun` and `persistAiExecutionPlan` are V1-only; the former persists immutable `envelope_json` plus queued event in one batch, while the latter parses V1 and persists `policy_version`.
+- Inspected `0186_ai_task_state_ledger.sql` and `0192_ai_task_execution_plan_ledger.sql`: current SQL guards are V1-shaped; the task row has no dedicated release ID/digest columns. The task-ledger test harness applies `0205_ai_task_runs_start_queued.sql`.
+- Added a regression test proving the current V1-only task ledger rejects a V2-shaped envelope without inserting either task row or initial state event. This preserves an explicit fail-closed boundary until a separately reviewed V2 migration exists.
+- Added `docs/AI-TASK-LEDGER-V2-SOURCE-SQL-BOUNDARY-FINDINGS-20261118.md` with confirmed source/SQL boundaries and the next trigger-inventory gates.
+- Test authored, not executed. No DDL, task V2 persistence, plan V2, resolver integration, policy activation, dispatch or deployment.
+### Full task/result/plan SQL trigger inventory — 2026-11-18
+
+- Added `docs/AI-TASK-RESULT-PLAN-SQL-TRIGGER-INVENTORY-20261118.md` covering task state, immutable task identity, result evidence, plan integrity, capability/resource mapping, and the final 0207/0208 plan-guard replacements.
+- Confirmed V2 requires separate explicit SQL branches for task envelope, result schema (0190 is V1-only), and execution plan; it cannot be enabled by changing the task insert alone.
+- Recorded two operational cautions: migration numeric prefixes 0201/0202 are duplicated across different files, and the task-ledger test harness does not establish the final execution-plan migration state.
+- Inventory is static source review only. No migration replay, DDL, runtime V2 support, dispatch or production write occurred.
+### Test-harness coverage map — 2026-11-18
+
+- Extended `docs/AI-TASK-RESULT-PLAN-SQL-TRIGGER-INVENTORY-20261118.md` with exact test harness coverage: task/result SQLite harness through 0206; execution-plan harness through 0208; focused 0207 forward-upgrade check; and migration-order contract scope.
+- Inspected `package.json`: `bun run test`, `typecheck`, `lint`, `build`, and `test:d1:local` are available scripts. Script presence is not execution evidence; none was run during this review.
+- Inspected `wrangler.d1-test.jsonc`: test-only D1 binding is configured with zero UUID placeholder and `migrations_dir: migrations`; no Wrangler or D1 command was run.
+- Next gate remains actual isolated test execution and full clean/upgrade migration replay before any V2 DDL.
+### Final D1 plan-guard smoke assertion — 2026-11-18
+
+- Updated `scripts/test-d1-local.sh` to identify the final installed execution-plan SQL guard as 0208 (not 0207) and assert the corrected visited-path cycle detector remains present in the final trigger SQL.
+- Escaped the `$` in the SQLite JSON path token for Bash double-quoted argument handling.
+- Updated the trigger inventory with this harness boundary. The script remains unexecuted; no local D1 instance or migration replay was run.
+### Approval / action-manifest V2 persistence boundary — 2026-11-18
+
+- Added `docs/AI-APPROVAL-ACTION-MANIFEST-V2-PERSISTENCE-AUDIT-20261118.md` after inspecting the manifest, approval-evidence and atomic task-advance code plus migrations 0185, 0188, 0191 and 0201.
+- Confirmed the active V1 path reloads persisted task, manifest and approval evidence, revalidates the manifest digest, and uses one-time consumption to atomically advance the task. It remains non-dispatching.
+- Confirmed each current application consumer parses V1 and SQL guards bind `policyVersion`; no approval/manifest/consumption row currently stores or verifies immutable policy release ID+digest.
+- Added regression tests asserting V2-shaped tasks and approval evidence are rejected by existing V1 manifest/approval contracts. These tests are authored, not executed.
+- V2 must add separately versioned manifest, approval and consumption contracts/guards, exact release-registry verification, and preserve V1 rows/triggers. Revocation semantics for in-flight tasks remain an owner decision.
+### Task authorization, replay, recovery and readback V2 boundary — 2026-11-18
+
+- Added `docs/AI-TASK-READBACK-REPLAY-AUTHORIZATION-V2-AUDIT-20261118.md` after inspecting the active commerce route and task authorization, result, replay, recovery, owner readback and admin audit paths.
+- Confirmed `authorizeAiTask` and the active route/task factory still use V1 envelopes plus the current static capability registry; the immutable release resolver is not wired into active authorization.
+- Owner result readback, admin pending-approval queue, admin task audit and recent-task index all parse V1. V2-shaped tasks fail closed or are omitted; no mixed-version audit projection exists yet.
+- Added tests that reject V2 envelopes in task authorization, replay/idempotency replay and persisted-result recovery. Together with the prior manifest/approval guards, this records the current V1-only boundary. Tests remain unexecuted.
+- V2 integration sequence: exact version-aware task loader and release resolution; release-bound authorization; separately versioned result/plan/manifest/approval/consumption/replay/recovery; then owner/admin readback and audit. No V1 fallback or silent current-registry merge.
+- Release revocation behavior for pending, approved, consumed and in-flight tasks remains an explicit owner decision.
+### Policy-release golden-vector correction — 2026-11-18
+
+- Static byte-level review found the candidate manifest golden-vector test used a double-escaped domain separator, hashing literal `\\n` text instead of newline bytes.
+- Corrected the test input to match the resolver's exact domain prefix. The candidate manifest and expected digest were not altered.
+- Recorded the finding in `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md`. This is an authored-source correction only; the test remains unexecuted and CI is not a pass.
+### Policy resolver exact-digest boundary hardening — 2026-11-18
+
+- Tightened both task-pinned and stored-record SHA-256 schema validators to reject a final line terminator. JavaScript `$` alone can match before a final newline; the resolver now uses an absolute-end assertion.
+- Added regression tests for final-LF task digests (rejected before repository lookup) and final-LF stored digests (rejected as malformed record data).
+- This closes a canonical-identity parser edge case only; resolver remains isolated and tests remain unexecuted.
+### Policy repository duplicate-row guard — 2026-11-18
+
+- Tightened the future D1 adapter contract: enforce a unique release-ID constraint and inspect bounded cardinality (0/1/2) in one exact-key statement. A single-row `.first()` is insufficient because it can hide duplicate identities.
+- ID, digest and canonical manifest bytes must come from the same read snapshot; duplicate rows fail closed and remain observable. No adapter or DDL was implemented.
+### Factory and active authorization integration plan — 2026-11-18
+
+- Added `docs/AI-POLICY-RELEASE-FACTORY-AUTHORIZATION-INTEGRATION-PLAN-20261118.md`, mapped to the exact current read and supplier-prepare call chains.
+- Confirmed the existing factory and authorization preflight are synchronous V1 paths, while immutable release resolution is asynchronous. V2 therefore requires a separate async factory/authorization path; do not smuggle repository reads into synchronous helpers.
+- Task creation reads one trusted active-release snapshot and stamps the exact release pair. Authorization resolves only the task-pinned pair; it must not reread the current pointer. Existing identity, tenant, role, resource ownership, expiry and read/prepare-only checks remain independent.
+- V2 task persistence is blocked until the task ledger and SQL can atomically bind the exact release pair. Replay/recovery and owner/admin readback must use the stored pair, never the active pointer.
+- Explicit gates remain: owner approval/rejection of the candidate manifest digest; owner decision on revocation semantics; immutable release registry and duplicate-safe adapter; V2 task ledger; route integration and end-to-end test evidence. No runtime/DDL change was made.
+### Candidate manifest source-parity recheck — 2026-11-18
+
+- Re-fetched the live capability registry and candidate manifest from the branch; the nine registered capability IDs match the nine candidate IDs exactly, with no missing or extra identifiers.
+- Updated candidate metadata to reflect the already-completed independent Python SHA-256 recomputation. The resolver golden-vector test remains unexecuted, and the candidate remains unapproved/inactive.
+### Candidate manifest executable source-parity guard — 2026-11-18
+
+- Added a resolver test projecting every authorization-relevant field from `AGENT_CAPABILITIES` and comparing it with the frozen candidate manifest using locale-independent ordering.
+- The guard detects stale candidate content after registry edits, complementing the SHA-256 golden vector. The test is authored but unexecuted.
+### Policy digest sensitivity test coverage — 2026-11-18
+
+- Added canonical-byte sensitivity tests for capability ID, domain, mode, risk, scope, resource type and allowed role changes.
+- Added an invariant that display-only `description` text does not alter canonical bytes; `executionEnabled: true` remains schema-rejected.
+- These tests complement ordering invariance and candidate/source parity checks. They remain unexecuted.
+### Policy schema audit evidence reconciliation — 2026-11-18
+
+- Reconciled the schema-binding audit with the actual authored test suite: golden candidate digest, exact registry parity, ordering invariance, description invariance and authorization-field sensitivity are now represented in tests.
+- These are authored tests only; execution is pending. The pure resolver exists but is not connected to active task creation/authorization routes.
+### Release identity canonical binding test — 2026-11-18
+
+- Extended resolver tests so a changed top-level `policyReleaseId` changes canonical bytes and unsupported manifest schema versions fail schema validation.
+- This pins the release identity/version boundary alongside capability-field sensitivity; test remains unexecuted.\n### Policy release approval/activation transaction contract — 2026-11-18\n\n- Added `docs/AI-POLICY-RELEASE-APPROVAL-ACTIVATION-TRANSACTION-CONTRACT-20261118.md` defining separate content-integrity, owner-decision, activation and task-authorization facts.\n- Specifies append-only approve/reject evidence, one terminal owner decision per release, immutable rejection/revocation, separate activation/deactivation, compare-and-swap pointer updates, atomic event+pointer commit and exact lost-ack readback.\n- Clarifies task creation race semantics: the factory pins one exact pointer snapshot; a later pointer switch does not rewrite an in-flight attempt, while revocation committed before task persistence blocks insertion. Existing-task revocation effects remain an owner decision.\n- All D1/SQLite transaction, trigger, CAS, migration and race tests remain design gates. No DDL or runtime code changed.

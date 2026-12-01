@@ -326,6 +326,109 @@ describe("atomic approval consumption and task lifecycle binding", () => {
       sqlite.close();
     }
   });
+  test("SQL rejects approval evidence whose digest differs from the immutable action manifest", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await prepareAwaitingApproval(db);
+      expect(() => sqlite.prepare(`INSERT INTO ai_human_approval_records
+        (approval_id,task_id,tenant_id,requester_id,approver_id,resource_type,
+         resource_id,action_digest,policy_version,status,approved_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,'approved',?,?)`).run(
+          approval.approvalId, task.taskId, task.tenantId, task.principal.id,
+          approval.approverId, approval.resourceType, approval.resourceId,
+          `sha256:${"b".repeat(64)}`, task.policyVersion,
+          approval.approvedAt, approval.expiresAt,
+        )).toThrow("human approval must bind to the persisted action manifest digest");
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records")
+        .get()).toEqual({ count: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_consumptions")
+        .get()).toEqual({ count: 0 });
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "awaiting_approval", version: 2 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("persisted human approval evidence cannot be edited or deleted", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await prepareAwaitingApproval(db);
+      sqlite.prepare(`INSERT INTO ai_human_approval_records
+        (approval_id,task_id,tenant_id,requester_id,approver_id,resource_type,
+         resource_id,action_digest,policy_version,status,approved_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,'approved',?,?)`).run(
+          approval.approvalId, task.taskId, task.tenantId, task.principal.id,
+          approval.approverId, approval.resourceType, approval.resourceId,
+          digest, task.policyVersion, approval.approvedAt, approval.expiresAt,
+        );
+      expect(() => sqlite.query("UPDATE ai_human_approval_records SET status='revoked' WHERE approval_id=?")
+        .run(approval.approvalId)).toThrow("AI human approval records are immutable");
+      expect(() => sqlite.query("DELETE FROM ai_human_approval_records WHERE approval_id=?")
+        .run(approval.approvalId)).toThrow("AI human approval records are append-only");
+      expect(sqlite.query("SELECT status,action_digest FROM ai_human_approval_records WHERE approval_id=?")
+        .get(approval.approvalId)).toEqual({ status: "approved", action_digest: digest });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("the database consumes one persisted approval exactly once and atomically advances the task", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await prepareAwaitingApproval(db);
+
+      // Simulate an approval record already authenticated and accepted by the
+      // human-session boundary. This test isolates the database's atomic
+      // one-time-consumption contract; it does not enable a domain command.
+      sqlite.prepare(`INSERT INTO ai_human_approval_records
+        (approval_id,task_id,tenant_id,requester_id,approver_id,resource_type,
+         resource_id,action_digest,policy_version,status,approved_at,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,'approved',?,?)`).run(
+          approval.approvalId, task.taskId, task.tenantId, task.principal.id,
+          approval.approverId, approval.resourceType, approval.resourceId,
+          digest, task.policyVersion, approval.approvedAt, approval.expiresAt,
+        );
+
+      const insertConsumption = `INSERT INTO ai_human_approval_consumptions
+        (approval_id,task_id,requester_id,approver_id,resource_type,resource_id,
+         action_digest,policy_version,consumed_at)
+        VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT DO NOTHING`;
+      const first = sqlite.prepare(insertConsumption).run(
+        approval.approvalId, task.taskId, task.principal.id, approval.approverId,
+        approval.resourceType, approval.resourceId, digest, task.policyVersion, now,
+      );
+      expect(first.changes).toBe(1);
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "executing", version: 3 });
+      expect(sqlite.query("SELECT from_state,to_state,actor_kind,actor_id,reason_code FROM ai_task_state_events WHERE task_id=? ORDER BY version DESC LIMIT 1")
+        .get(task.taskId)).toEqual({
+          from_state: "awaiting_approval",
+          to_state: "executing",
+          actor_kind: "human",
+          actor_id: approval.approverId,
+          reason_code: "human_approval_consumed",
+        });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_consumptions")
+        .get()).toEqual({ count: 1 });
+
+      const replay = sqlite.prepare(insertConsumption).run(
+        approval.approvalId, task.taskId, task.principal.id, approval.approverId,
+        approval.resourceType, approval.resourceId, digest, task.policyVersion, now,
+      );
+      expect(replay.changes).toBe(0);
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "executing", version: 3 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 4 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_consumptions")
+        .get()).toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("the SQL boundary rejects a different resource or approval reference", async () => {
     const { sqlite, db } = createDatabase();
     try {

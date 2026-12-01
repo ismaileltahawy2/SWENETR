@@ -107,6 +107,48 @@ async function seedPersistedReadResult(
 }
 
 describe("persisted AI task result recovery", () => {
+  test("fails closed on a persisted V2 envelope until recovery supports release resolution", async () => {
+    const v2Task = {
+      ...readTask,
+      schemaVersion: 2,
+      policyReleaseId: "commerce-ai-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    };
+    delete (v2Task as Record<string, unknown>).policyVersion;
+    const fakeDb = {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async first() {
+                return {
+                  envelope_json: JSON.stringify(v2Task),
+                  result_json: JSON.stringify({ schemaVersion: 1 }),
+                  tenant_id: readTask.tenantId,
+                  principal_kind: "human",
+                  principal_id: readTask.principal.id,
+                  state: "policy_checked",
+                  version: 1,
+                };
+              },
+            };
+          },
+        };
+      },
+    };
+    await expect(recoverPersistedAiTaskCompletion(fakeDb as never, {
+      taskId: readTask.taskId,
+      request: {
+        idempotencyKey: readTask.idempotencyKey,
+        capabilityId: readTask.capabilityIds[0],
+        principalId: readTask.principal.id,
+        tenantId: readTask.tenantId,
+        mode: "read",
+      },
+      now,
+    })).resolves.toEqual({ recovered: false, reason: "invalid_persisted_task" });
+  });
+
   test("finishes a read task when result persistence succeeded but state transition was interrupted", async () => {
     const { sqlite, db } = makeDatabase();
     try {

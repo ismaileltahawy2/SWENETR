@@ -38,6 +38,20 @@ describe("SWENETR AI task authorization preflight", () => {
     );
   });
 
+  test("rejects release-bound V2 envelopes until task authorization resolves immutable releases", () => {
+    const v2Task = {
+      ...task,
+      schemaVersion: 2,
+      policyReleaseId: "commerce-ai-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    };
+    delete (v2Task as Record<string, unknown>).policyVersion;
+    expect(authorizeAiTask(v2Task, context)).toEqual({
+      allowed: false,
+      reason: "invalid_task",
+    });
+  });
+
   test("allows a valid role-, tenant-, owner- and resource-scoped read task", () => {
     expect(authorizeAiTask(task, context)).toEqual({
       allowed: true,

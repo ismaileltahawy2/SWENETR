@@ -31,7 +31,31 @@
     "tests/core-architecture-contracts.test.ts",
     "tests/stockout-route-storefront-contract.test.ts",
     "src/lib/commerce/stockout-route-queries.ts",
-    "tests/stockout-route-queries.test.ts"
+    "tests/stockout-route-queries.test.ts",
+    "docs/SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md",
+    "docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md",
+    "src/lib/commerce/restock-event-sql.ts",
+    "src/lib/commerce/referral-settlement-writer.ts",
+    "src/lib/commerce/referral-settlement-sql.ts",
+    "src/lib/commerce/referral-settlement-atomic-batch.ts",
+    "src/lib/commerce/fulfillment-batch-recovery.ts",
+    "src/lib/commerce/d1-batch-readback.ts",
+    "migrations/0010_order_state_machine.sql",
+    "migrations/0011_order_merchant_product_consistency.sql",
+    "migrations/0122_referral_reserve_reclassification_ledger.sql",
+    "migrations/0123_referral_reserve_net_pool_conservation.sql",
+    "migrations/0172_product_inventory_restock_events.sql",
+    "migrations/0173_stockout_route_restock_epoch_snapshot.sql",
+    "migrations/0174_stockout_horizontal_entitlement_epoch_cap.sql",
+    "migrations/0175_horizontal_referral_beneficiary_cap_subset.sql",
+    "migrations/0176_horizontal_entitlement_exact_sales_guard.sql",
+    "migrations/0177_horizontal_beneficiary_source_subset_guard.sql",
+    "migrations/0178_horizontal_entitlement_required_for_settlement_commit.sql",
+    "migrations/0202_stockout_route_hop_requires_three_fulfilled_sales.sql",
+    "tests/product-inventory-restock-events.test.ts",
+    "tests/referral-settlement-writer-sqlite.test.ts",
+    "tests/referral-settlement-atomic-batch.test.ts",
+    "tests/referral-settlement-horizontal-entitlement-contract.test.ts"
   ],
   "confirmed_capabilities": [
     "TanStack Start file-based routes",
@@ -52,7 +76,13 @@
     "Shared customer merchant supplier role-to-workspace routing",
     "Currency precision-aware order and merchant monetary projections",
     "Public stockout route projection validates the complete contiguous parent-linked chain prefix",
-    "Public stockout route options are isolated in a dedicated read-only commerce query module"
+    "Public stockout route options are isolated in a dedicated read-only commerce query module",
+    "Merchant inventory replenishment is recorded through an append-only restock event; a database trigger applies the stock increment and binds the restock epoch.",
+    "Order placement coordinates conditional stock decrement, order creation, audit event and optional route snapshot in one D1 batch with idempotent primary readback.",
+    "Order cancellation restores stock in the same guarded order transition and exact cancellation-event readback.",
+    "Fulfillment separates order/allocation commit from the later held referral reserve reclassification transaction.",
+    "Referral settlement writes held destinations and evidence; it does not execute recipient payout.",
+    "Horizontal referral entitlement evidence is trigger-generated from the transaction-referral reward and required by the settlement commit guard."
   ],
   "not_established": [
     "Complete delegated business membership authorization",
@@ -95,6 +125,18 @@
     {
       "id": "P2-AI-INTEGRATION",
       "description": "Keep AI and provider integrations disabled until principal permissions, legal/provider capability and audit evidence are implemented."
+    },
+    {
+      "id": "P0-CORE-1",
+      "description": "Complete the statement-level write ownership matrix, including delegated financial settlement writers, every stock writer, canonical product identity lifecycle and test-to-statement mapping before extracting runtime boundaries."
+    },
+    {
+      "id": "P0-CORE-2",
+      "description": "Reconcile all commerce tables and triggers across the migration chain to the 15 logical bounded contexts; migration filename counts are not a semantic schema map."
+    },
+    {
+      "id": "P1-CORE-3",
+      "description": "Extract domain-owned read endpoints incrementally only after write ownership and transaction invariants are mapped; retain the existing commerce.functions.ts compatibility boundary during the first slices."
     }
   ],
   "journey_status": {
@@ -111,13 +153,13 @@
   },
   "non_authorization": true,
   "repository_inventory": {
-    "migration_files": 189,
+    "migration_files": 213,
     "migration_numeric_span": {
       "first": "0001",
-      "highest": "0184"
+      "highest": "0206"
     },
-    "route_files": 15,
-    "test_directory_entries": 107,
+    "route_files": 20,
+    "test_directory_entries": 145,
     "duplicate_numeric_prefixes": [
       "0116",
       "0117",
@@ -125,7 +167,9 @@
       "0119",
       "0122",
       "0123",
-      "0180"
+      "0180",
+      "0201",
+      "0202"
     ],
     "ordering_review_required": true,
     "branch_count": 74,
@@ -180,7 +224,11 @@
         "base": "fix/referral-beneficiary-both-roles-20261030"
       }
     ],
-    "integration_cleanup_required": true
+    "integration_cleanup_required": true,
+    "inventory_snapshot_date": "2026-11-14",
+    "core_architecture_review_branch": "docs/core-architecture-boundary-map-20261114",
+    "core_architecture_review_pr_number": 76,
+    "core_architecture_review_status": "open_draft_not_merged"
   },
   "selected_migration_evidence": [
     "0060_order_request_idempotency.sql",
@@ -188,7 +236,16 @@
     "0146_stockout_route_chains_and_order_snapshots.sql",
     "0151_commission_rate_250bp_versioned.sql",
     "0164_financial_ledgers_no_replace.sql",
-    "0184_product_order_currency_precision_snapshot.sql"
+    "0184_product_order_currency_precision_snapshot.sql",
+    "0010_order_state_machine.sql",
+    "0011_order_merchant_product_consistency.sql",
+    "0122_referral_reserve_reclassification_ledger.sql",
+    "0123_referral_reserve_net_pool_conservation.sql",
+    "0172_product_inventory_restock_events.sql",
+    "0173_stockout_route_restock_epoch_snapshot.sql",
+    "0174_stockout_horizontal_entitlement_epoch_cap.sql",
+    "0178_horizontal_entitlement_required_for_settlement_commit.sql",
+    "0202_stockout_route_hop_requires_three_fulfilled_sales.sql"
   ],
   "selected_test_evidence": [
     "order-placement-idempotency.test.ts",
@@ -197,7 +254,11 @@
     "d1-batch-readback.test.ts",
     "fulfillment-batch-recovery.test.ts",
     "core-architecture-contracts.test.ts",
-    "stockout-route-queries.test.ts"
+    "stockout-route-queries.test.ts",
+    "product-inventory-restock-events.test.ts",
+    "referral-settlement-writer-sqlite.test.ts",
+    "referral-settlement-atomic-batch.test.ts",
+    "referral-settlement-horizontal-entitlement-contract.test.ts"
   ],
   "route_surface_inventory": [
     {
@@ -295,6 +356,30 @@
       "file": "src/routes/supplier.tsx",
       "status": "implemented_authenticated_landing_only",
       "purpose": "supplier role landing; supplier commerce operations remain disabled"
+    },
+    {
+      "route": "/ai",
+      "file": "src/routes/ai.tsx",
+      "status": "supporting_tooling_not_product_core",
+      "purpose": "AI conversation/support surface; not a commerce bounded context"
+    },
+    {
+      "route": "/admin/ai-tasks/",
+      "file": "src/routes/admin.ai-tasks.index.tsx",
+      "status": "supporting_tooling_not_product_core",
+      "purpose": "AI task operations surface"
+    },
+    {
+      "route": "/admin/ai-tasks/$taskId",
+      "file": "src/routes/admin.ai-tasks.$taskId.tsx",
+      "status": "supporting_tooling_not_product_core",
+      "purpose": "AI task detail and evidence surface"
+    },
+    {
+      "route": "/admin/approvals",
+      "file": "src/routes/admin.approvals.tsx",
+      "status": "supporting_tooling_not_product_core",
+      "purpose": "Human approval surface for AI task operations"
     }
   ],
   "important_product_gaps": [

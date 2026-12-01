@@ -35,6 +35,16 @@ describe("SWENETR exact-action human approval evidence", () => {
     });
   });
 
+  test("keeps approval evidence V1-only until release-bound V2 is implemented", () => {
+    const v2Approval: Record<string, unknown> = {
+      ...approval,
+      policyReleaseId: "commerce-ai-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    };
+    delete v2Approval.policyVersion;
+    expect(humanApprovalEvidenceSchema.safeParse(v2Approval).success).toBe(false);
+  });
+
   test("rejects changed action digest or target resource", () => {
     expect(evaluateHumanApproval({
       ...request,

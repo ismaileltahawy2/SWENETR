@@ -1,0 +1,91 @@
+# SWENETR — 38 Server Exports: Direct SQL and Delegated Write Map
+
+**Date:** 2026-11-18  
+**Status:** Static second-pass source trace; not runtime acceptance  
+**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Source:** `src/lib/api/commerce.functions.ts`  
+**Source blob:** `2d787526d320582e9b404977b825fc8c76ab94d2`  
+**Related:** `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`, `SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md`.
+
+## 1. Scope and reading rules
+
+This pass classifies the direct SQL table references found inside each exported `createServerFn` body and records known delegated writers. It is intentionally not a repository-wide SQL writer closure: helper bodies, re-exported functions, triggers, dynamic SQL, DTO projection internals and runtime database behavior require separate inspection.
+
+- **Direct writes** means INSERT/UPDATE/DELETE statements visible in the export body.
+- **Delegated write** means the export calls a helper/writer that owns the persistence operation; the helper's behavior is not attributed to inline SQL.
+- **Read helper** means the export delegates a read projection/query.
+- **No inline SQL** does not mean no database access.
+- Table names listed are source references, not proof of a particular tenant predicate, trigger execution, or migration application.
+
+## 2. Export-by-export map
+
+| # | Export | Direct reads / referenced tables | Direct writes | Delegated query/write owner | Domain ownership and key closure |
+|---:|---|---|---|---|---|
+| 1 | `registerAccount` | users, user_referral_codes, sessions, referral_tree_edges | users, sessions, referral_tree_edges | — | Identity & Access; registration attribution is a separate evidence family. Verify referral edge constraints and abuse limits. |
+| 2 | `loginAccount` | users, rate_limits, sessions | rate_limits, sessions | — | Identity & Access; credential/session/rate-limit lifecycle. MFA, session inventory and global revocation remain target gaps. |
+| 3 | `logoutAccount` | sessions | sessions | — | Identity & Access; current token/session only, not global device revocation. |
+| 4 | `getAccount` | Via current-session helper | — | `currentUser` / session resolution | Identity & Access read projection; inspect DTO minimization and stale session behavior. |
+| 5 | `listProducts` | Via catalog query | — | `listPublicCatalogOffers` | Product & Catalog read model; public visibility and currency snapshot correctness. |
+| 6 | `listPublicStockoutRouteOptions` | Route option query | — | Inline query | Route & Fulfillment public discovery only; must not confer route or stock authority. |
+| 7 | `createProduct` | canonical_product_identities, products | canonical_product_identities, products | `createCanonicalProductKey`, currency precision helper | Product & Catalog coordinates initial Inventory fact in same handler. Initial identity/listing/stock write coupling needs explicit transaction and failure analysis. |
+| 8 | `replenishMerchantProductStock` | product_inventory_restock_events | — | Restock event SQL builder; migration 0172 trigger mutates products.stock | Inventory & Availability. Trigger is the quantity writer; event is immutable. Inspect exact trigger/readback/concurrency acceptance. |
+| 9 | `deleteMerchantProduct` | products | products | — | Product & Catalog listing lifecycle. Confirm downstream order/history visibility and idempotent deletion. |
+| 10 | `listPublicMerchants` | Via merchant query | — | `listPublicMerchantSummaries` | Merchant & Business Workspace public projection; privacy and bounded aggregation. |
+| 11 | `placeOrder` | products, canonical_product_identities, orders, order_events, stockout route intent/snapshot/hops and route evidence | products, orders, order_events, stockout_route_order_intents, stockout_route_order_snapshots, stockout_route_order_snapshot_hops | — | Order Management coordinator across Inventory and Route. One atomic batch; immutable commercial snapshot and exact lost-ack readback are mandatory. |
+| 12 | `getMyCustomerOrders` | Via customer-order query | — | `listCustomerOrders` | Order Management read projection, customer account-scoped. |
+| 13 | `getMyCustomerOrderTimeline` | Via customer timeline query | — | `listCustomerOrderTimeline` | Order Management event projection; check event-level disclosure and cross-customer isolation. |
+| 14 | `readAiCommerceResource` | orders and resource-specific query tables | — | `createSessionBoundAiTask`, `authorizeAiTask`, task/result ledgers, commerce read adapters | Intelligence & Agent Orchestration; read-only commerce projection. Verify every resource-to-owner/tenant mapping; no commerce write authority. |
+| 15 | `prepareAiSupplierWorkspace` | ai_task_runs, ai_task_results | — | task factory, authorization, task state/result ledgers | AI prepare-only path. Supplier commercial workspace remains target-only; preparation must not create offers/orders/inventory. |
+| 16 | `getMerchantDashboard` | Via merchant dashboard query | — | `getMerchantDashboardReadModel` | Merchant & Business Workspace / Order / Inventory projection. Review sensitive customer delivery/contact fields. |
+| 17 | `updateOrderStatus` | orders, products, order events, commission/reserve/referral/Association/TAHAWY/surplus and route evidence families | orders, products, order_events, commission_allocations, commission_component_accruals, commission_reserves, association_pool_rewards, association_reward_tahawy, budget_surplus_tahawy_entries, budget_surplus_entries, route fulfillment evidence | `settleHeldReferralReserve` on held-reserve settlement/replay path | Order Management application coordinator; spans Inventory, Route, Attribution, Financial Ledger and Association. Preserve atomic fulfillment/cancel batches and separate held reserve reclassification. |
+| 18 | `createOrderReportingConversion` | orders, exchange_rate_snapshots | — | `persistCurrencyConversion` | Pricing & Currency valuation evidence only; helper rejects settlement purpose. Inspect source FX quote provenance and immutable matching. |
+| 19 | `reviewCanonicalProductIdentity` | canonical_product_identities, canonical_product_identity_events | canonical_product_identities, canonical_product_identity_events | — | Product & Catalog with privileged reviewer evidence; compare-and-set and event must remain atomic. |
+| 20 | `submitPublicMessage` | public_messages | public_messages | — | Public intake/Experience. Retention, privacy, spam and abuse controls. |
+| 21 | `getPublicStats` | Via aggregate query | — | `getPublicPlatformStats` | Public read model; no private/account-level disclosure. |
+| 22 | `getOwnerBudgetSurplusLedger` | budget_surplus_entries, commission_allocations, orders, budget_surplus_tahawy_entries, owner_policy_settings, owner_policy_audit_events | — | — | Owner-only Financial Ledger read projection; do not conflate fiat and TAHAWY families. |
+| 23 | `updateOwnerProjectShareException` | owner_policy_settings, owner_policy_audit_events | owner_policy_settings, owner_policy_audit_events | — | Governance/owner policy metadata, not money movement. Version, audit, activation and dual-control policy remain separate gates. |
+| 24 | `getMyTahawyAggregationLedgerStatus` | tahawy_aggregation_book_entries and source reward/order records | — | — | TAHAWY & Association read projection. Ensure actor is source beneficiary and no live wallet exposure. |
+| 25 | `recordMyTahawyAggregationChoice` | tahawy_aggregation_book_entries, referral_tree_rewards, orders, association_reward_tahawy, association_pool_rewards | tahawy_aggregation_book_entries | — | TAHAWY & Association claim/choice evidence only. No issuance, payout or live-currency transfer. |
+| 26 | `createStockoutReferral` | products, canonical identities, users, orders, existing route chains/hops/legacy routes, restock events, notifications | stockout_route_chains, stockout_route_hops, stockout_referral_routes, stockout_route_legacy_hop_links, user_notifications | Existing-route readback helper | Route & Fulfillment; route creation is cross-merchant and must preserve exact identity, 3-sale eligibility, restock epoch, 3-hop cap and idempotency. |
+| 27 | `listStockoutReferralCandidates` | orders, routes/chains/hops, products, canonical identities, users | — | — | Route & Fulfillment candidate projection; privacy and race with route creation. |
+| 28 | `listMyStockoutReferrals` | routes, products, users, legacy links, chains/hops | — | — | Route & Fulfillment participant-scoped history; verify both source and receiving merchant visibility. |
+| 29 | `listMyNotifications` | user_notifications | — | — | Experience / Messaging; account-scoped read. |
+| 30 | `markMyNotificationRead` | user_notifications | user_notifications | — | Experience / Messaging; actor-scoped update and replay semantics. |
+| 31 | `settleMyFulfilledReferralReserve` | Via settlement writer | — | `settleHeldReferralReserve` | Financial Ledger; reclassifies held reserve only, not a payout. Helper contract and exact row-set readback govern. |
+| 32 | `approveAiTask` | ai_task_runs, ai_action_manifests | — | `recordTaskHumanApproval` / approval evidence ledger | Governance & Trust / AI control plane; approval evidence is not dispatch. Approver separation, policy release pinning and revocation semantics remain gates. |
+| 33 | `listMyAiTaskRuns` | ai_task_runs, ai_task_results | — | — | AI task owner-scoped projection; tenant scope and DTO minimization. |
+| 34 | `listMyAiTaskStateEvents` | Via task-state query | — | `listOwnedAiTaskStateEvents` | AI state/event projection; verify event disclosure and owner filter. |
+| 35 | `getMyAiTaskResult` | ai_task_runs, ai_task_results | — | Result validation/readback helper | AI result read; task owner and exact result binding. |
+| 36 | `listPendingAiTaskApprovals` | ai_task_runs, ai_action_manifests, ai_human_approval_records | — | Manifest validator and action command projection | Governance & Trust / AI; admin queue least privilege and separation of duties. |
+| 37 | `getAiTaskAudit` | ai_task_runs, ai_task_state_events, ai_human_approval_records, ai_action_manifests, ai_human_approval_consumptions, ai_task_execution_plans, ai_task_results | — | — | AI audit read; minimize sensitive task inputs and preserve independent reviewer scope. |
+| 38 | `listRecentAiTasks` | ai_task_runs, approval records, execution plans, results | — | — | AI operations read projection; admin scope, retention and safe projection. |
+
+## 3. Direct-write concentration
+
+The static scan shows the principal inline write concentration in:
+- `placeOrder`: order, stock claim and route snapshot transaction.
+- `updateOrderStatus`: order lifecycle, cancellation restoration and fulfillment allocation/evidence transaction.
+- `createStockoutReferral`: route chain/hop and notification transaction.
+- Identity entry points: registration, login and logout.
+- Product admission and canonical identity review.
+- TAHAWY claim, owner policy metadata and notification acknowledgement.
+
+Several important write paths are **not inline** in the API handler:
+- Inventory replenishment: immutable restock event + migration trigger owns quantity update.
+- Held referral reserve reclassification: `settleHeldReferralReserve` writer.
+- FX valuation: `persistCurrencyConversion` writer.
+- AI approval: `recordTaskHumanApproval` and approval ledger.
+
+This is why an inline DML scan alone is not a complete writer inventory.
+
+## 4. Priority gaps after this pass
+
+1. **P0 — Helper closure:** inspect each delegated writer and query adapter, record exact SQL targets, actor predicate, transaction/batch boundary, idempotency, lost-ack readback, trigger dependencies and test source.
+2. **P0 — Read-model closure:** map DTO fields and source predicates for customer orders/timeline, merchant dashboard, public catalog/merchant summaries, notifications and admin AI projections.
+3. **P0 — Route reachability:** reconcile generated route tree and server transport only after a canonical build; route source files are not proof of reachability.
+4. **P1 — Migration linkage:** for every referenced table/trigger, record exact create/alter/trigger migration and ordering; fresh local D1 replay remains unexecuted.
+5. **P1 — Authorization acceptance:** convert the static actor map into adversarial cases (cross-account, cross-merchant, admin-vs-owner, stale/revoked session, public abuse) only after helper predicates are fully mapped.
+
+## 5. Non-authorization
+
+No runtime or source code was changed. No new test suite was authored or executed. No schema/migration, financial writer, AI dispatch, branch integration, merge, deployment or public release was authorized or performed. This artifact is a static source trace only.

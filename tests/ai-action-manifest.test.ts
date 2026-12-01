@@ -56,6 +56,20 @@ describe("immutable AI action manifest contract", () => {
     expect(getAiActionCommand("orders.fulfillment.prepare")).toBeUndefined();
   });
 
+  test("keeps action-manifest validation V1-only until release-bound V2 is implemented", async () => {
+    const v2Task: Record<string, unknown> = {
+      ...task,
+      schemaVersion: 2,
+      policyReleaseId: "commerce-ai-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    };
+    delete v2Task.policyVersion;
+    await expect(validateAiActionManifest(v2Task, manifest)).resolves.toEqual({
+      accepted: false,
+      reason: "invalid_task",
+    });
+  });
+
   test("owner command binding requires matching capability, risk, resource, payload and fresh version", () => {
     const capability = {
       id: "orders.merchant.fulfill", version: 1 as const, domain: "orders" as const,

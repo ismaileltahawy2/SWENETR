@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import {
   deriveAiExecutionPlanDigest,
+  deriveAiExecutionPlanReadiness,
   validateAiExecutionPlan,
 } from "../src/lib/ai/execution-plan-contract";
 import { persistAiExecutionPlan } from "../src/lib/ai/execution-plan-ledger";
@@ -59,13 +60,15 @@ function setup(taskInput = task) {
     "migrations/0195_ai_execution_plan_integrity_guards.sql",
     "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
     "migrations/0197_ai_execution_plan_sql_shape_guards.sql",
+    "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
+    "migrations/0208_ai_execution_plan_dependency_cycle_guard.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   sqlite.prepare(`INSERT INTO ai_task_runs
     (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
      approval_ref,envelope_json,state,version,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
-      taskInput.taskId, taskInput.tenantId, "human", "merchant-1", "read", null, null,
+      taskInput.taskId, taskInput.tenantId, "human", "merchant-1", taskInput.mode, null, null,
       JSON.stringify(taskInput), taskInput.createdAt, taskInput.createdAt,
     );
 
@@ -136,6 +139,26 @@ describe("AI declarative execution plan", () => {
       .toEqual({ accepted: false, reason: "resource_out_of_scope" });
   });
 
+  test("uses collision-safe resource identity when validating expected versions", async () => {
+    const collidingTask = {
+      ...task,
+      resourceScope: [
+        { type: "merchant_order", id: "x:y", tenantId: "tenant-1", expectedVersion: "v4" },
+        { type: "merchant_order:x", id: "y", tenantId: "tenant-1", expectedVersion: "v5" },
+      ],
+    };
+    const forgedPlan = await makePlan({
+      steps: [{
+        ...planBase.steps[0],
+        resourceType: "merchant_order",
+        resourceId: "x:y",
+        expectedVersion: "v5",
+      }],
+    });
+    expect(await validateAiExecutionPlan(collidingTask, forgedPlan))
+      .toEqual({ accepted: false, reason: "resource_version_mismatch" });
+  });
+
   test("rejects execute tasks, capabilities outside the task grant, and stale resource versions", async () => {
     const executeTask = { ...task, mode: "execute" as const, idempotencyKey: "execute-request-1", approvalRef: "approval-1" };
     expect(await validateAiExecutionPlan(executeTask, await makePlan()))
@@ -203,6 +226,56 @@ describe("AI declarative execution plan", () => {
     }
   });
 
+  test("database rejects plans missing required top-level JSON fields", async () => {
+    const { sqlite } = setup();
+    try {
+      const plan = await makePlan();
+      const sqlInsert = sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      // Keep createdAt so the independent timestamp-consistency trigger passes;
+      // the content guard must reject the missing schema and identity fields itself.
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify({ createdAt: plan.createdAt }), plan.createdAt,
+      )).toThrow("plan content mismatch");
+
+      const missingSteps = { ...plan, steps: undefined };
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(missingSteps), plan.createdAt,
+      )).toThrow("plan content mismatch");
+
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify({ ...plan, unexpected: true }), plan.createdAt,
+      )).toThrow("plan content mismatch");
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("database accepts an acyclic multi-step dependency graph", async () => {
+    const { sqlite } = setup();
+    try {
+      const plan = await makePlan({ steps: [
+        { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+        { ...planBase.steps[0], stepId: "child", dependsOn: ["root"] },
+      ] });
+      const sqlInsert = sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(plan), plan.createdAt,
+      )).not.toThrow();
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_execution_plans").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("database rejects malformed step shapes and unparsable plan timestamps", async () => {
     const { sqlite } = setup();
     try {
@@ -227,16 +300,141 @@ describe("AI declarative execution plan", () => {
     }
   });
 
-  test("SQL capability/resource map stays aligned with the TypeScript registry", () => {
+  test("0207 upgrades the already-installed 0192 and 0196 trigger definitions", () => {
+    const sqlite = new Database(":memory:");
+    try {
+      sqlite.exec("PRAGMA foreign_keys=ON");
+      for (const migrationPath of [
+        "migrations/0186_ai_task_state_ledger.sql",
+        "migrations/0187_ai_task_state_transition_guards.sql",
+        "migrations/0192_ai_task_execution_plan_ledger.sql",
+        "migrations/0195_ai_execution_plan_integrity_guards.sql",
+        "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
+        "migrations/0197_ai_execution_plan_sql_shape_guards.sql",
+      ]) sqlite.exec(readFileSync(migrationPath, "utf8"));
+
+      const legacyContent = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_content_guard") as { sql: string };
+      const legacyResource = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_capability_resource_guard") as { sql: string };
+      expect(legacyContent.sql).not.toContain("merchants.public.directory.read");
+      expect(legacyResource.sql).not.toContain("merchants.public.directory.read");
+
+      sqlite.exec(readFileSync(
+        "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
+        "utf8",
+      ));
+
+      const upgradedContent = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_content_guard") as { sql: string };
+      const upgradedResource = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_capability_resource_guard") as { sql: string };
+      expect(upgradedContent.sql).toContain("merchants.public.directory.read");
+      expect(upgradedContent.sql).toContain("orders.customer.timeline.read-own");
+      expect(upgradedResource.sql).toContain("merchants.public.directory.read");
+      expect(upgradedResource.sql).toContain("orders.merchant.timeline.read-own");
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("forward SQL operation and resource maps stay aligned with the TypeScript registry", () => {
     const migration = readFileSync(
-      "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
+      "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
       "utf8",
     );
     for (const capability of listAgentCapabilities()) {
+      expect(migration).toContain(
+        `WHEN '${capability.id}' THEN '${capability.mode}'`,
+      );
       for (const resourceType of capability.resourceTypes) {
         expect(migration).toContain(
           `WHEN '${capability.id}' THEN '${resourceType}'`,
         );
+      }
+    }
+  });
+
+  test("database accepts every registered capability with its exact operation and resource type", async () => {
+    for (const [index, capability] of listAgentCapabilities().entries()) {
+      const suffix = String(index + 1).padStart(12, "0");
+      const taskInput = {
+        ...task,
+        taskId: `60000000-0000-4000-8000-${suffix}`,
+        mode: capability.mode,
+        resourceScope: [{
+          type: capability.resourceTypes[0],
+          id: `resource-${index + 1}`,
+          tenantId: task.tenantId,
+          expectedVersion: "v1",
+        }],
+        capabilityIds: [capability.id],
+      } as typeof task;
+      const { sqlite } = setup(taskInput);
+      try {
+        const plan = await makePlan({
+          planId: `50000000-0000-4000-8000-${suffix}`,
+          taskId: taskInput.taskId,
+          tenantId: taskInput.tenantId,
+          policyVersion: taskInput.policyVersion,
+          steps: [{
+            stepId: `step-${index + 1}`,
+            capabilityId: capability.id,
+            operation: capability.mode,
+            resourceType: capability.resourceTypes[0],
+            resourceId: `resource-${index + 1}`,
+            expectedVersion: "v1",
+            dependsOn: [],
+            rationale: "Validate the registered capability at the independent SQL boundary.",
+          }],
+        });
+        expect(() => sqlite.prepare(`INSERT INTO ai_task_execution_plans
+          (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+          VALUES (?,?,?,?,?,?,?)`).run(
+            plan.planId, taskInput.taskId, taskInput.tenantId, taskInput.policyVersion,
+            plan.planDigest, JSON.stringify(plan), plan.createdAt,
+          )).not.toThrow();
+      } finally {
+        sqlite.close();
+      }
+    }
+  });
+
+  test("database rejects unknown capabilities, wrong operations and out-of-scope resources", async () => {
+    const cases = [
+      {
+        taskInput: { ...task, capabilityIds: ["unknown.capability"] },
+        step: { ...planBase.steps[0], capabilityId: "unknown.capability" },
+      },
+      {
+        taskInput: task,
+        step: { ...planBase.steps[0], operation: "prepare" as const },
+      },
+      {
+        taskInput: task,
+        step: { ...planBase.steps[0], resourceId: "order-outside-task-scope" },
+      },
+    ];
+
+    for (const [index, item] of cases.entries()) {
+      const { sqlite } = setup(item.taskInput);
+      try {
+        const plan = await makePlan({
+          planId: `70000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+          steps: [item.step],
+        });
+        expect(() => sqlite.prepare(`INSERT INTO ai_task_execution_plans
+          (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+          VALUES (?,?,?,?,?,?,?)`).run(
+            plan.planId, item.taskInput.taskId, item.taskInput.tenantId,
+            item.taskInput.policyVersion, plan.planDigest, JSON.stringify(plan), plan.createdAt,
+          )).toThrow();
+      } finally {
+        sqlite.close();
       }
     }
   });
@@ -324,18 +522,17 @@ describe("AI declarative execution plan", () => {
         duplicateSteps.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify(duplicateSteps), plan.createdAt,
       )).toThrow("duplicate step identifier");
-      const cyclicPlan = {
-        ...plan,
+      const cyclicPlan = await makePlan({
         planId: "88888888-8888-4888-8888-888888888888",
         steps: [
           { ...plan.steps[0], stepId: "a", dependsOn: ["b"] },
           { ...plan.steps[0], stepId: "b", dependsOn: ["a"] },
         ],
-      };
+      });
       expect(() => sqlInsert.run(
         cyclicPlan.planId, task.taskId, task.tenantId, task.policyVersion,
-        plan.planDigest, JSON.stringify(cyclicPlan), plan.createdAt,
-      )).toThrow("scope violation");
+        cyclicPlan.planDigest, JSON.stringify(cyclicPlan), cyclicPlan.createdAt,
+      )).toThrow("plan content mismatch");
       expect(() => sqlite.query("UPDATE ai_task_execution_plans SET policy_version='forged'").run())
         .toThrow("immutable");
       expect(() => sqlite.query("DELETE FROM ai_task_execution_plans").run())
@@ -343,5 +540,149 @@ describe("AI declarative execution plan", () => {
     } finally {
       sqlite.close();
     }
+  });
+
+  test("derives only root steps as ready and holds downstream steps", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "middle", dependsOn: ["root"] },
+      { ...planBase.steps[0], stepId: "leaf", dependsOn: ["middle"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {})).toEqual({
+      accepted: true,
+      readyStepIds: ["root"],
+      waitingStepIds: ["middle", "leaf"],
+      blockedStepIds: [],
+    });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      root: "succeeded_with_valid_result",
+    })).toEqual({
+      accepted: true,
+      readyStepIds: ["middle"],
+      waitingStepIds: ["leaf"],
+      blockedStepIds: [],
+    });
+  });
+
+  test("propagates a failed predecessor to every dependent descendant", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "middle", dependsOn: ["root"] },
+      { ...planBase.steps[0], stepId: "leaf", dependsOn: ["middle"] },
+      { ...planBase.steps[0], stepId: "independent", dependsOn: [] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { root: "failed" })).toEqual({
+      accepted: true,
+      readyStepIds: ["independent"],
+      waitingStepIds: [],
+      blockedStepIds: ["middle", "leaf"],
+    });
+  });
+
+  test("accepts warning and approval evidence only as declared predecessor outcomes", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "warning-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "approval-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "warning-child", dependsOn: ["warning-root"] },
+      { ...planBase.steps[0], stepId: "approval-child", dependsOn: ["approval-root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      "warning-root": "succeeded_with_warning",
+      "approval-root": "human_approval_recorded",
+    })).toMatchObject({
+      accepted: true,
+      readyStepIds: ["warning-child", "approval-child"],
+      waitingStepIds: [],
+      blockedStepIds: [],
+    });
+  });
+
+  test("rejects unknown outcome keys, invalid outcomes and duplicate dependencies", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "child", dependsOn: ["root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { unknown: "failed" }))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+    expect(deriveAiExecutionPlanReadiness(plan, { root: "maybe" }))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+    const duplicate = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "child", dependsOn: ["root", "root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(duplicate, {}))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+  });
+
+  test("rejects cyclic graphs before deriving readiness", async () => {
+    const cyclic = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "a", dependsOn: ["b"] },
+      { ...planBase.steps[0], stepId: "b", dependsOn: ["a"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(cyclic, {}))
+      .toEqual({ accepted: false, reason: "dependency_cycle" });
+  });
+
+  test("does not mark descendants ready when a predecessor is merely pending", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "child", dependsOn: ["root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { root: "stale" })).toEqual({
+      accepted: true,
+      readyStepIds: [],
+      waitingStepIds: [],
+      blockedStepIds: ["child"],
+    });
+  });
+
+  test("blocks timeout, cancellation and policy-skipped prerequisite outcomes", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "timeout-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "cancel-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "skip-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "timeout-child", dependsOn: ["timeout-root"] },
+      { ...planBase.steps[0], stepId: "cancel-child", dependsOn: ["cancel-root"] },
+      { ...planBase.steps[0], stepId: "skip-child", dependsOn: ["skip-root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      "timeout-root": "timed_out",
+      "cancel-root": "cancelled",
+      "skip-root": "explicitly_skipped_by_policy",
+    })).toEqual({
+      accepted: true,
+      readyStepIds: [],
+      waitingStepIds: [],
+      blockedStepIds: ["timeout-child", "cancel-child", "skip-child"],
+    });
+  });
+
+  test("does not schedule a node whose own outcome is already terminal", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "done", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "pending", dependsOn: [] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { done: "succeeded_with_valid_result" })).toEqual({
+      accepted: true,
+      readyStepIds: ["pending"],
+      waitingStepIds: [],
+      blockedStepIds: [],
+    });
+  });
+
+  test("rejects persisted task outcomes that appear before their prerequisites", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "middle", dependsOn: ["root"] },
+      { ...planBase.steps[0], stepId: "leaf", dependsOn: ["middle"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      middle: "succeeded_with_valid_result",
+    })).toEqual({ accepted: false, reason: "dependency_outcome_conflict" });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      root: "failed",
+      middle: "succeeded_with_valid_result",
+      leaf: "succeeded_with_valid_result",
+    })).toEqual({ accepted: false, reason: "dependency_outcome_conflict" });
   });
 });

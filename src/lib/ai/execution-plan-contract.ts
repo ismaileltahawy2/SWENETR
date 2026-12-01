@@ -104,13 +104,16 @@ export async function validateAiExecutionPlan(
     return { accepted: false, reason: "plan_outside_task_window" };
   }
 
-  const resources = new Map(task.resourceScope.map((resource) => [`${resource.type}:${resource.id}`, resource]));
+  const resourceLookupKey = (type: string, id: string): string => JSON.stringify([type, id]);
+  const resources = new Map(task.resourceScope.map((resource) => [
+    resourceLookupKey(resource.type, resource.id), resource,
+  ]));
   const taskCapabilities = new Set(task.capabilityIds);
   const steps = new Map(plan.steps.map((step) => [step.stepId, step]));
   if (steps.size !== plan.steps.length) return { accepted: false, reason: "invalid_plan" };
 
   for (const step of plan.steps) {
-    const resource = resources.get(`${step.resourceType}:${step.resourceId}`);
+    const resource = resources.get(resourceLookupKey(step.resourceType, step.resourceId));
     if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
     const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === step.capabilityId);
     if (!capability) return { accepted: false, reason: "unknown_capability" };
@@ -129,6 +132,7 @@ export async function validateAiExecutionPlan(
     if (!capability.resourceTypes.includes(step.resourceType)) {
       return { accepted: false, reason: "resource_out_of_scope" };
     }
+    if (new Set(step.dependsOn).size !== step.dependsOn.length) return { accepted: false, reason: "invalid_plan" };
     if (step.dependsOn.some((dependency) => !steps.has(dependency) || dependency === step.stepId)) {
       return { accepted: false, reason: "dependency_missing" };
     }
@@ -164,4 +168,134 @@ export async function validateAiExecutionPlan(
   if (actual !== plan.planDigest) return { accepted: false, reason: "plan_digest_mismatch" };
 
   return { accepted: true, plan, dispatchable: false, reason: "planning_only" };
+}
+
+
+export type AiExecutionStepOutcome =
+  | "succeeded_with_valid_result"
+  | "succeeded_with_warning"
+  | "human_approval_recorded"
+  | "explicitly_skipped_by_policy"
+  | "failed"
+  | "timed_out"
+  | "cancelled"
+  | "stale";
+
+export type AiExecutionPlanReadiness =
+  | { accepted: true; readyStepIds: string[]; waitingStepIds: string[]; blockedStepIds: string[] }
+  | { accepted: false; reason: "invalid_plan" | "dependency_missing" | "dependency_cycle" | "dependency_outcome_conflict" };
+
+/**
+ * Derives deterministic readiness from a plan previously accepted by
+ * validateAiExecutionPlan and authoritative predecessor outcomes. This helper
+ * rechecks graph shape but does not re-authenticate task scope or recompute the
+ * plan digest. It is pure: it does not claim, invoke, or dispatch a task.
+ */
+export function deriveAiExecutionPlanReadiness(
+  planInput: unknown,
+  outcomeInput: unknown,
+): AiExecutionPlanReadiness {
+  const parsedPlan = aiExecutionPlanSchema.safeParse(snapshotPlainData(planInput));
+  if (!parsedPlan.success) return { accepted: false, reason: "invalid_plan" };
+  const plan = parsedPlan.data;
+  const parsedOutcomes = z.record(
+    z.string().trim().min(1).max(160),
+    z.enum([
+      "succeeded_with_valid_result",
+      "succeeded_with_warning",
+      "human_approval_recorded",
+      "explicitly_skipped_by_policy",
+      "failed",
+      "timed_out",
+      "cancelled",
+      "stale",
+    ]),
+  ).safeParse(snapshotPlainData(outcomeInput));
+  if (!parsedOutcomes.success) return { accepted: false, reason: "invalid_plan" };
+
+  const steps = new Map(plan.steps.map((step) => [step.stepId, step]));
+  if (steps.size !== plan.steps.length) return { accepted: false, reason: "invalid_plan" };
+  const outcomes = parsedOutcomes.data;
+  if (Object.keys(outcomes).some((stepId) => !steps.has(stepId))) {
+    return { accepted: false, reason: "invalid_plan" };
+  }
+
+  for (const step of plan.steps) {
+    if (new Set(step.dependsOn).size !== step.dependsOn.length) {
+      return { accepted: false, reason: "invalid_plan" };
+    }
+    if (step.dependsOn.some((dependency) => !steps.has(dependency) || dependency === step.stepId)) {
+      return { accepted: false, reason: "dependency_missing" };
+    }
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (stepId: string): boolean => {
+    if (visiting.has(stepId)) return false;
+    if (visited.has(stepId)) return true;
+    visiting.add(stepId);
+    for (const dependency of steps.get(stepId)!.dependsOn) {
+      if (!visit(dependency)) return false;
+    }
+    visiting.delete(stepId);
+    visited.add(stepId);
+    return true;
+  };
+  for (const step of plan.steps) {
+    if (!visit(step.stepId)) return { accepted: false, reason: "dependency_cycle" };
+  }
+
+  const successful = new Set<AiExecutionStepOutcome>([
+    "succeeded_with_valid_result",
+    "succeeded_with_warning",
+    "human_approval_recorded",
+  ]);
+  const blocked = new Set<AiExecutionStepOutcome>([
+    "explicitly_skipped_by_policy", "failed", "timed_out", "cancelled", "stale",
+  ]);
+  for (const step of plan.steps) {
+    if (outcomes[step.stepId] !== undefined
+      && step.dependsOn.some((dependency) => {
+        const outcome = outcomes[dependency];
+        return outcome === undefined || !successful.has(outcome);
+      })) {
+      return { accepted: false, reason: "dependency_outcome_conflict" };
+    }
+  }
+
+  const readiness = new Map<string, "ready" | "waiting" | "blocked">();
+  const classify = (stepId: string): "ready" | "waiting" | "blocked" => {
+    const cached = readiness.get(stepId);
+    if (cached) return cached;
+    const step = steps.get(stepId)!;
+    const dependencies = step.dependsOn.map((dependency) => {
+      const outcome = outcomes[dependency];
+      if (outcome !== undefined) {
+        return successful.has(outcome) ? "satisfied" as const
+          : blocked.has(outcome) ? "blocked" as const : "waiting" as const;
+      }
+      return classify(dependency);
+    });
+    const result = dependencies.some((state) => state === "blocked")
+      ? "blocked"
+      : dependencies.every((state) => state === "satisfied")
+        ? "ready"
+        : "waiting";
+    readiness.set(stepId, result);
+    return result;
+  };
+
+  const readyStepIds: string[] = [];
+  const waitingStepIds: string[] = [];
+  const blockedStepIds: string[] = [];
+  for (const step of plan.steps) {
+    if (outcomes[step.stepId] !== undefined) continue;
+    const state = classify(step.stepId);
+    if (state === "ready") readyStepIds.push(step.stepId);
+    else if (state === "blocked") blockedStepIds.push(step.stepId);
+    else waitingStepIds.push(step.stepId);
+  }
+
+  return { accepted: true, readyStepIds, waitingStepIds, blockedStepIds };
 }
