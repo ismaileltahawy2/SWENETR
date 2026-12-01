@@ -581,6 +581,24 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     insertOrder(db, orderId);
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
     const payerTahawy = pendingVaultTahawyFixture(db, orderId);
+    const destinationPolicyVersion = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+    const destinationPlan = {
+      policyVersion: destinationPolicyVersion,
+      commissionMinor: 200,
+      totalAccountedMinor: 200,
+      projectShareMinor: 100,
+      associationPoolMinor: 20,
+      verticalPoolMinor: 40,
+      horizontalPoolMinor: 40,
+      lines: [
+        { sourceComponent: "project", amountMinor: 100, destination: "project", disposition: "retained", reason: "project_share", recipientId: "swenetr_project" },
+        { sourceComponent: "association", amountMinor: 20, destination: "budget_surplus", disposition: "budget_surplus", reason: "verified_absent", recipientId: null },
+        { sourceComponent: "vertical", amountMinor: 40, destination: "budget_surplus", disposition: "budget_surplus", reason: "verified_absent", recipientId: null },
+        { sourceComponent: "horizontal", amountMinor: 40, destination: "budget_surplus", disposition: "budget_surplus", reason: "verified_absent", recipientId: null },
+      ],
+    };
+    const destinationPlanSha256 = createHash("sha256").update(JSON.stringify(destinationPlan)).digest("hex");
+    const destinationEvidenceSha256 = createHash("sha256").update("pending-vault-destination-evidence").digest("hex");
     const snapshot = {
       schemaVersion: 1,
       orderId,
@@ -591,6 +609,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       currency: "EGP",
       currencyMinorUnitPrecision: payerTahawy.row.currency_minor_unit_precision,
       currencyDefinitionVersionId: payerTahawy.row.currency_definition_version_id,
+      commissionDestinationPolicyVersion: destinationPolicyVersion,
       unitPriceMinor: 4_000,
       originalQuantity: 2,
       cancelledQuantity: 0,
@@ -624,7 +643,13 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         associationIdentity: null,
         associationCandidates: [],
       },
-      destinationPolicy: { status: "unresolved", reason: "owner policy reconciliation required" },
+      destinationPolicy: {
+        status: "snapshot_approved_pending",
+        policyVersion: destinationPolicyVersion,
+        planSha256: destinationPlanSha256,
+        evidenceSha256: destinationEvidenceSha256,
+        plan: destinationPlan,
+      },
     });
     const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
     const snapshotSha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
@@ -640,8 +665,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,
       effective_payer_snapshot_json,effective_payer_snapshot_sha256,
       snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,destination_policy_status,
-      fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?)`).run(
+      destination_policy_version,destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?)`).run(
       vaultId,orderId,"buyer-fee-merchant","EGP",payerTahawy.row.currency_minor_unit_precision,
       payerTahawy.row.currency_definition_version_id,8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
@@ -654,7 +679,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       payerTahawy.row.commission_total_tahawy,payerTahawy.row.buyer_commission_tahawy,
       payerTahawy.row.seller_commission_tahawy,payerTahawy.row.budget_surplus_remainder_tahawy,
       payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
-      snapshotSha256,payloadJson,payloadSha256,guardEventId,
+      snapshotSha256,payloadJson,payloadSha256,destinationPolicyVersion,destinationPlanSha256,
+      "snapshot_approved_pending",guardEventId,
     );
     expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
       .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
