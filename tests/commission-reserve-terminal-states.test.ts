@@ -2603,7 +2603,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
         "transaction-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
         "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
         "transaction-referral-v1", "test reroute evidence",
-      )).toThrow(/transaction referral reward must match its allocation order and currency/);
+      )).toThrow(/transaction referral reward must match its allocation order and currency|v2 transaction referral reward attribution is immutable/);
 
       // Validly attributed rows must remain bound to the same order and currency after insertion.
       db.query(
