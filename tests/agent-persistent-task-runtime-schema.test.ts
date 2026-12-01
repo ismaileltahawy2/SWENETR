@@ -4319,6 +4319,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     const workload={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatch=await dispatchAgentTask(makeD1Adapter(db),workload,{
       taskId:"task:effect-cancel",idempotencyKey:"dispatch:effect-cancel:idem",dispatchLifetimeSeconds:180,
+      deferApprovalToEffect:true,
     });
     expect(dispatch.status).toBe("dispatched");
     expectSourceRevisionAdvance();
