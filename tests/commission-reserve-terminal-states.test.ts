@@ -3423,6 +3423,10 @@ test("migration 0245 preserves populated route notifications and their read stat
     // These rows intentionally represent pre-V2 allocations; the current
     // channel guard applies only to new allocations after the policy rollout.
     db.exec("DROP TRIGGER IF EXISTS trg_commission_allocations_require_current_referral_channel_rule; DROP TRIGGER IF EXISTS trg_commission_allocations_new_rows_require_current_policy");
+    const fulfillmentGuards = db.query(
+      "SELECT name,sql FROM sqlite_schema WHERE type='trigger' AND tbl_name='orders' AND instr(lower(sql),'fulfilled')>0 AND instr(lower(sql),'commission')>0",
+    ).all() as Array<{name:string;sql:string}>;
+    for (const {name} of fulfillmentGuards) db.exec(`DROP TRIGGER "${name.replaceAll('"','""')}"`);
     for (let index = 1; index <= 3; index += 1) {
       const orderId = `order-0245-prior-sale-${index}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
@@ -3431,6 +3435,7 @@ test("migration 0245 preserves populated route notifications and their read stat
         .run(`allocation-0245-prior-sale-${index}`, orderId, `commission:0245-prior-sale-${index}`, "EGP", 1000, 10, 5, 4, 1, "commission-split-v1-50-40-10");
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
     }
+    for (const {sql} of fulfillmentGuards) db.transaction(() => db.exec(sql))();
     db.query("INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("route-0245-populated", "product-0245-origin", "merchant-reserve-test", "product-0245-receiver", "merchant-0245-receiver", "canonical-0245-product", "2026", 3, 1, 0, 1, "route-key-0245-populated");
 
