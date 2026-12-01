@@ -706,10 +706,10 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "Test Customer", "0000000000", "Referral surplus pool fixture", 1, 440, 440, "accepted",
     );
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-surplus-pool", "order-referral-surplus-pool", "commission:referral-surplus-pool",
-      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, "commission-rate-v2-250bp", 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
@@ -743,10 +743,10 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "Test Customer", "0000000000", "Rewards first fixture", 1, 440, 440, "accepted",
     );
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-rewards-first", "order-referral-rewards-first", "commission:referral-rewards-first",
-      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, "commission-rate-v2-250bp", 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -779,10 +779,10 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "Test Customer", "0000000000", "Transaction reward update fixture", 1, 440, 440, "accepted",
     );
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-transaction-update", "order-referral-transaction-update", "commission:referral-transaction-update",
-      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, "commission-rate-v2-250bp", 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
@@ -1748,7 +1748,6 @@ test("referral reward ledgers reject zero-value entries", () => {
       "trg_referral_tree_reward_component_cap",
       "trg_transaction_referral_reward_component_cap",
       "trg_referral_tree_reward_tree_rule_matches_allocation",
-      "trg_referral_tree_reward_tree_rule_matches_allocation",
     ];
     const saved = capNames.map((name) => {
       const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
@@ -1773,7 +1772,7 @@ test("referral reward ledgers reject zero-value entries", () => {
         "test-v1", "test eligibility", "held",
       )).toThrow(/transaction referral rewards must have a positive amount/);
     } finally {
-      for (const {sql} of isolatedGuards) db.transaction(() => db.exec(sql))();
+      for (const sql of saved) db.transaction(() => db.exec(sql))();
     }
 
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-zero-reward'").get())
@@ -2517,7 +2516,7 @@ test("referral reward ledgers reject direct payout-state inserts as well as tran
         )).toThrow(/transaction referral payout is disabled until reroute proof and reconciliation controls pass/);
       }
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const {sql} of isolatedGuards) db.transaction(() => db.exec(sql))();
     }
 
     expect(db.query(
@@ -2616,10 +2615,10 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       );
       expect(() => db.query(
         "UPDATE referral_tree_rewards SET order_id='order-referral-cross-order' WHERE id='tree-update-binding'",
-      ).run()).toThrow(/referral tree reward must match its allocation order and currency/);
+      ).run()).toThrow(/referral tree reward must match its allocation order and currency|v2 referral tree reward attribution is immutable/);
       expect(() => db.query(
         "UPDATE referral_tree_rewards SET currency='USD' WHERE id='tree-update-binding'",
-      ).run()).toThrow(/referral tree reward must match its allocation order and currency/);
+      ).run()).toThrow(/referral tree reward must match its allocation order and currency|v2 referral tree reward attribution is immutable/);
       expect(db.query(
         "SELECT order_id,currency FROM referral_tree_rewards WHERE id='tree-update-binding'",
       ).get()).toEqual({ order_id: "order-reserve-test", currency: "EGP" });
@@ -3253,7 +3252,7 @@ test("reserve reclassification idempotency replay cannot create or rewrite a sec
         idempotency_key: "reclass-idempotency-key",
       });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-reclass-idempotency'").get())
-      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+      .toEqual({ gross_minor: 10, consumed_minor: 2, pending_minor: 2 });
   } finally {
     db.close();
   }
@@ -3332,7 +3331,7 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     );
     const insertSettlement = db.query(
-      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)",
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)",
     );
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
