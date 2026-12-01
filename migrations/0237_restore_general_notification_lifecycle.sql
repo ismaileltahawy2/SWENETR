@@ -29,29 +29,6 @@ ALTER TABLE user_notifications_rebuilt RENAME TO user_notifications;
 CREATE INDEX idx_user_notifications_inbox
   ON user_notifications(user_id,read_at,created_at DESC);
 
-CREATE TRIGGER trg_stockout_notification_identity_immutable
-BEFORE UPDATE ON user_notifications
-WHEN OLD.kind='stockout_referral' AND OLD.route_id IS NOT NULL
-  AND (
-    NEW.id IS NOT OLD.id
-    OR NEW.user_id IS NOT OLD.user_id
-    OR NEW.kind IS NOT OLD.kind
-    OR NEW.route_id IS NOT OLD.route_id
-    OR NEW.title IS NOT OLD.title
-    OR NEW.message IS NOT OLD.message
-    OR NEW.created_at IS NOT OLD.created_at
-  )
-BEGIN
-  SELECT RAISE(ABORT,'stockout notification audit identity is immutable');
-END;
-
-CREATE TRIGGER trg_stockout_notification_no_delete
-BEFORE DELETE ON user_notifications
-WHEN OLD.kind='stockout_referral' AND OLD.route_id IS NOT NULL
-BEGIN
-  SELECT RAISE(ABORT,'stockout notification audit records cannot be deleted');
-END;
-
 CREATE TRIGGER trg_stockout_notification_delete_guard
 BEFORE DELETE ON user_notifications
 WHEN OLD.kind='stockout_referral'
