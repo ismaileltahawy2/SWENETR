@@ -256,7 +256,7 @@ describe("isolated TAHAWY aggregation book", () => {
     db.query("DROP TRIGGER trg_referral_tree_reward_no_payout_update").run();
     db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
       .run("source-entitlement-1");
-    expect(() => insertEntry(claim(), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
+    expect(() => insertEntry(claim(), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
