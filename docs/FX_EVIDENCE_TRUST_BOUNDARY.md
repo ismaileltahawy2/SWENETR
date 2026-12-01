@@ -51,3 +51,37 @@ Migration `0023_currency_conversion_rule_version.sql` rejects inserts whose `con
 `src/lib/commerce/fx-source-registry.ts` provides an exact-match allowlist primitive, with boundary tests in `tests/fx-source-registry.test.ts`. `src/lib/commerce/fx-trusted-conversion-evidence.ts` applies that allowlist before the existing freshness and route-priority checks, with tests in `tests/fx-trusted-conversion-evidence.test.ts`. The allowlist must be constructed from trusted server configuration and must never come from request data. These checks do not authenticate provider responses or prove quote provenance.
 
 The evidence-selection helper still does not authenticate providers, calculate amounts, or authorize settlement. Do not represent the controls above as enforced end-to-end until provider authentication is wired into trusted ingestion and authorization paths and tested there.
+
+
+## 2026-11-10 — FX snapshot timestamp precision boundary
+
+Migration `0170_fx_timestamp_precision.sql` adds a database insert guard on both `exchange_rate_snapshots.effective_at` and `captured_at`, rejecting timestamp text with more than three fractional-second digits. This complements migration 0021: SQLite's `julianday()` comparison is millisecond-granular, so accepting finer textual precision could collapse distinct instants during the capture-at-or-after-effective comparison.
+
+A schema regression test now exercises all three cases against the complete ordered migration chain: a valid three-digit fractional timestamp is accepted; a four-digit effective timestamp is rejected; and a four-digit capture timestamp is rejected. This is a database-boundary regression only. It does not authenticate a quote provider, validate source publication semantics, establish currency precision provenance, or authorize conversion/settlement.
+
+The application freshness helper independently accepts at most three fractional-second digits in timezone-qualified provider timestamps. The SQL trigger is defense in depth for direct database insertion. No existing snapshot is rewritten; the guard applies to new inserts only.
+
+
+## 2026-11-10 — reporting handler snapshot trust boundary
+
+The authenticated `createOrderReportingConversion` action loads the requested `exchange_rate_snapshots` row by ID and checks that its `source_currency` matches the owned fulfilled order. It then derives source amount/currency from the order and computes a reporting conversion. The action does not load or require provider-authentication evidence, a source-registry release, or a quote-publication evidence relation for the selected snapshot.
+
+The reviewed application source contains no production quote-ingestion writer or provider fetch/parser that creates `exchange_rate_snapshots` or `gold_reference_price_snapshots`. The CBE ingestion document remains proposal-only. Accordingly, the reporting action's snapshot lookup proves row existence and pair compatibility, not provider authenticity or quote provenance. This is a reporting/valuation trust gap; the action remains explicitly non-settlement and does not move money.
+
+Until an approved ingestion/evidence writer exists, any snapshot eligible for reporting must be treated as provenance-unverified unless independently established by an authorized operational process. Do not activate financial reliance, settlement, or currency enablement on the strength of row immutability, the free-text `rate_source`, or caller selection of a snapshot ID. A future handler should require the snapshot to join to immutable, server-authenticated source evidence and a reviewed currency-definition release before valuation is treated as trusted.
+
+
+## 2026-11-10 — evidence-helper call-site and precision-runtime audit
+
+A bounded call-site review compared the FX evidence helpers with the actual commerce entrypoints and conversion writer:
+
+- `selectFxConversionMethodFromEvidence` and `selectFxConversionMethodFromTrustedEvidence` are exercised by their focused unit suites, but neither helper is imported or invoked by the reviewed `src/lib/api/commerce.functions.ts`, `src/lib/commerce/currency-conversion-writer.ts`, or `src/server.ts` entrypoints. The trusted wrapper accepts an injected `ReadonlySet<string>`; the helper's contract requires trusted server construction, but the wrapper itself does not load or bind a server-owned policy release.
+- The reporting action calls `getCurrencyMinorDigits` for the order source currency and snapshot target currency. The shared conversion writer independently calls it again for both currencies and compares the result with caller-provided digit fields. This is runtime consistency checking, not a historical currency-definition release binding.
+- The TAHAWY aggregation-choice handler also resolves source minor digits through `getCurrencyMinorDigits` before writing its claim row. The stored digits are a runtime-derived snapshot but are not linked to an immutable SIX-backed SWENETR currency-definition release.
+- The reviewed evidence-selection helpers accept a source label and timestamp as input. They can apply allowlist membership, freshness windows, and route priority, but they cannot prove that the quote was fetched from that source, authenticate a provider response, or bind a quote to immutable ingestion evidence.
+
+**Disposition:** helper-level tests demonstrate the helpers' isolated validation behavior only. They do not establish that production reporting or TAHAWY application paths enforce those checks. The reporting handler's current behavior remains the previously documented snapshot-existence/source-currency/arithmetic path; do not describe the helper suite as end-to-end source or freshness enforcement.
+
+**Required next design gate:** define and approve a server-owned, versioned source-policy/evidence loader; specify how a snapshot is joined to authenticated provider evidence; approve quote freshness and valuation-time semantics; and bind source/target precision to immutable currency-definition release identities. Only then should the helpers be wired into application paths with endpoint-level Worker/D1 tests. No arbitrary allowlist, freshness duration, target-pair policy, or registry release is introduced by this audit.
+
+**Scope:** static source and test inspection only. No runtime code, schema, test, FX snapshot, conversion, TAHAWY claim, currency registry, provider configuration, financial state, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.

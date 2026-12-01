@@ -88,6 +88,43 @@ describe("ordered D1 commerce migrations", () => {
 
   });
 
+  test("enumerates every final trigger with its table, timing, event, and SQL definition", () => {
+    const triggers = db.query<{ name: string; table_name: string; sql: string }, []>(
+      "SELECT name,tbl_name AS table_name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name",
+    ).all();
+
+    expect(triggers.length).toBeGreaterThan(0);
+    expect(new Set(triggers.map((trigger) => trigger.name)).size).toBe(triggers.length);
+
+    const inventory = triggers.map((trigger) => {
+      expect(trigger.name.trim().length).toBeGreaterThan(0);
+      expect(trigger.table_name.trim().length).toBeGreaterThan(0);
+      expect(trigger.sql.trim().length).toBeGreaterThan(0);
+
+      const definition = trigger.sql.replace(/\s+/g, " ").trim();
+      const match = definition.match(
+        /^CREATE TRIGGER(?: IF NOT EXISTS)? ["'`]?([^ "'`]+)["'`]? (BEFORE|AFTER|INSTEAD OF) (INSERT|UPDATE|DELETE)(?: OF .+?)? ON ["'`]?([^ "'`]+)["'`]? (?=WHEN|BEGIN|REFERENCING|FOR|$)/i,
+      );
+      expect(match).not.toBeNull();
+      expect(match?.[1]).toBe(trigger.name);
+      expect(match?.[2]?.toUpperCase()).toMatch(/^(BEFORE|AFTER|INSTEAD OF)$/);
+      expect(match?.[3]?.toUpperCase()).toMatch(/^(INSERT|UPDATE|DELETE)$/);
+      expect(match?.[4]).toBe(trigger.table_name);
+
+      return {
+        name: trigger.name,
+        table: trigger.table_name,
+        timing: match?.[2]?.toUpperCase(),
+        event: match?.[3]?.toUpperCase(),
+        sql: definition,
+      };
+    });
+
+    expect(inventory).toEqual(
+      [...inventory].sort((left, right) => left.name.localeCompare(right.name)),
+    );
+  });
+
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -598,3 +635,27 @@ test("database rejects direct insertion of fulfilled orders without a commission
     .toEqual({ status: "accepted" });
 });
 
+
+
+test("FX snapshot timestamp guard rejects precision finer than milliseconds", () => {
+  const insert = db.query(`
+    INSERT INTO exchange_rate_snapshots
+      (id,source_currency,target_currency,rate_scaled,rate_source,effective_at,captured_at)
+    VALUES (?,?,?,?,?,?,?)
+  `);
+
+  expect(() => insert.run(
+    "fx-ms-valid", "USD", "EGP", 50000000, "schema-test",
+    "2026-11-10T10:00:00.123Z", "2026-11-10T10:00:00.124Z",
+  )).not.toThrow();
+
+  expect(() => insert.run(
+    "fx-ms-effective-too-precise", "USD", "EGP", 50000000, "schema-test",
+    "2026-11-10T10:00:00.1234Z", "2026-11-10T10:00:00.125Z",
+  )).toThrow(/at most millisecond precision/);
+
+  expect(() => insert.run(
+    "fx-ms-capture-too-precise", "USD", "EGP", 50000000, "schema-test",
+    "2026-11-10T10:00:00.123Z", "2026-11-10T10:00:00.1234Z",
+  )).toThrow(/at most millisecond precision/);
+});

@@ -1,10 +1,7 @@
--- Add the explicit v2 order-snapshot / route-chain / hop identity guard
--- after the writer branch's 0150 target-role migration and 0151 commission-rate
--- migration. This preserves both established migration contracts.
---
--- Legacy routeId/attemptNo remain compatibility projections. They are not
--- sufficient identity: each v2 participant must also name the exact immutable
--- order snapshot, chain, hop, and contiguous sequence persisted in D1.
+-- Explicit v2 order-snapshot / route-chain / hop identity guard.
+-- Kept after the full existing referral/TAHAWY migration sequence so the migration
+-- version remains unique on the integrated PR #72 stack.
+-- Legacy routeId/attemptNo are compatibility projections, not sufficient identity.
 CREATE TRIGGER trg_commission_referral_settlement_explicit_route_hop_identity_guard
 BEFORE INSERT ON commission_referral_settlements
 WHEN json_valid(NEW.attribution_snapshot)

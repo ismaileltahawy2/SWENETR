@@ -26,6 +26,22 @@ function runWrangler(args) {
   });
 }
 
+function runWranglerAsync(args) {
+  return new Promise((resolve) => {
+    const child = spawn("bunx", ["wrangler", ...args], {
+      cwd: root,
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk.toString(); });
+    child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
+    child.on("error", (error) => resolve({ code: -1, stdout, stderr: stderr + error.message }));
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
 function findRpcId(functionName) {
   const files = [];
   function walk(dir) {
@@ -63,14 +79,15 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false, d1BatchFaultRequestId } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
     accept: "application/json",
   };
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
-  if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = "commit-then-throw";
+  if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = typeof d1BatchFault === "string" ? d1BatchFault : "commit-then-throw";
+  if (d1BatchFaultRequestId) headers["x-swenetr-test-request-id"] = d1BatchFaultRequestId;
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
@@ -224,6 +241,10 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-ack-loss','rpc-product-fulfill','rpc-merchant-a','RPC Ack Loss Customer','01000000999','Local Worker integration test',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-settlement-ack-loss','rpc-product-fulfill','rpc-merchant-a','RPC Settlement Ack Loss Customer','01000000998','Local Worker integration test',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -613,7 +634,7 @@ VALUES
     }
     const integrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-ack-loss' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(DISTINCT ca.component_key) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss' AND ((ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy)))||'|'||(SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss') AND status<>'held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss') AND status<>'held') AS state;";
     const readIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", integrityQuery]);
-    const extractIntegrity = (output) => output.match(/fulfilled\\|1\\|1\\|4\\|4\\|0\\|\\d+\\|\\d+\\|\\d+\\|\\d+\\|0\\|0/)?.[0];
+    const extractIntegrity = (output) => output.match(/fulfilled\|1\|1\|4\|4\|0\|\d+\|\d+\|\d+\|\d+\|0\|0/)?.[0];
     const beforeReplay = extractIntegrity(readIntegrity());
     if (!beforeReplay) {
       throw new Error("Commit-then-throw readback did not preserve one allocation, four distinct exact TAHAWY components, and held-only rewards.");
@@ -629,7 +650,46 @@ VALUES
     if (afterReplay !== beforeReplay) {
       throw new Error("Replay changed the recovered allocation, TAHAWY, referral settlement, or held reward evidence: before=" + beforeReplay + " after=" + afterReplay);
     }
-    console.log("[http-rpc-security] real D1 batch commit-then-throw recovered and replayed without duplicate allocation or TAHAWY rows; referral rewards remain held.");
+    console.log("[http-rpc-security] real D1 fulfillment-batch commit-then-throw recovered and replayed without duplicate allocation or TAHAWY rows; referral rewards remain held.");
+
+    // Target the second D1 batch in one request: fulfillment commits first,
+    // then the referral-settlement writer commits and loses its acknowledgement.
+    const settlementFault = await postServerFunction(id, {
+      orderId: "rpc-order-settlement-ack-loss",
+      status: "fulfilled",
+    }, {
+      cookie: "swenetr_session=rpc-session-merchant-a",
+      d1BatchFault: "commit-then-throw-at:2",
+      d1BatchFaultRequestId: "rpc-settlement-writer-ack-loss",
+    });
+    if (settlementFault.response.status >= 500 || settlementFault.okValue?.s !== 2) {
+      throw new Error("Referral-settlement writer second-batch commit-then-throw recovery failed: " + settlementFault.body.slice(0, 1200));
+    }
+    if (!logStream.join("").includes("SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND")) {
+      throw new Error("The Worker did not confirm the second-batch post-commit D1 acknowledgement fault.");
+    }
+    const settlementIntegrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events e JOIN commission_allocations a ON a.id=e.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT b.gross_minor||':'||b.consumed_minor||':'||b.pending_minor FROM commission_referral_reserve_balances b JOIN commission_reserves cr ON cr.id=b.reserve_id JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss' AND cr.bucket_key='referral')||'|'||((SELECT COALESCE(SUM(amount_minor),0) FROM referral_tree_rewards r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')+(SELECT COALESCE(SUM(amount_minor),0) FROM transaction_referral_rewards r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')+(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss' AND b.bucket_key='referral')) AS state;";
+    const readSettlementIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", settlementIntegrityQuery]);
+    const settlementBeforeReplay = readSettlementIntegrity().match(/fulfilled\|1\|1\|1\|(\d+):(\d+):(\d+)\|(\d+)/);
+    if (!settlementBeforeReplay) {
+      throw new Error("Settlement-writer lost-ack readback did not show one fulfilled allocation, one committed settlement/audit, and complete reserve conservation: " + readSettlementIntegrity());
+    }
+    const [, grossText, consumedText, pendingText, accountedText] = settlementBeforeReplay;
+    if (Number(grossText) !== Number(consumedText) || Number(pendingText) !== 0 || Number(grossText) !== Number(accountedText)) {
+      throw new Error("Settlement-writer lost-ack readback violated gross/consumed/pending or destination conservation: " + settlementBeforeReplay[0]);
+    }
+    const settlementReplay = await postServerFunction(id, {
+      orderId: "rpc-order-settlement-ack-loss",
+      status: "fulfilled",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (settlementReplay.response.status >= 500 || settlementReplay.okValue?.s !== 2) {
+      throw new Error("Referral-settlement writer replay after lost acknowledgement failed: " + settlementReplay.body.slice(0, 1000));
+    }
+    const settlementAfterReplay = readSettlementIntegrity().match(/fulfilled\|1\|1\|1\|(\d+):(\d+):(\d+)\|(\d+)/);
+    if (!settlementAfterReplay || settlementAfterReplay[0] !== settlementBeforeReplay[0]) {
+      throw new Error("Settlement replay duplicated or changed the committed reserve/destination evidence: before=" + settlementBeforeReplay?.[0] + " after=" + settlementAfterReplay?.[0]);
+    }
+    console.log("[http-rpc-security] referral-settlement writer's own local D1 batch commit-then-throw recovered by full readback; same-order replay preserved one conserved settlement.");
   }
 
     // Drop the caller-facing response after the Worker has committed fulfillment.
@@ -1971,6 +2031,18 @@ VALUES
     }
     throw new Error("Expected SQLite guard to reject " + label + ", but the mutation succeeded.");
   };
+  const expectSqlGuardRejection = (command, label, expectedMessage) => {
+    try {
+      runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", command]);
+    } catch (error) {
+      const output = String(error.stderr ?? "") + String(error.stdout ?? "") + String(error.message ?? "");
+      if (!output.includes(expectedMessage)) {
+        throw new Error("Rejected " + label + " for an unexpected reason; expected \"" + expectedMessage + "\", got: " + output.slice(-1800));
+      }
+      return;
+    }
+    throw new Error("Expected D1 source guard to reject " + label + ", but the mutation succeeded.");
+  };
   expectSqlRejection(
     "UPDATE association_reward_tahawy SET status='reversed' WHERE id='" + aggregationSourceId + "';",
     "reversing a claimed Association TAHAWY entitlement without compensation",
@@ -2036,6 +2108,632 @@ VALUES
     throw new Error("Association eligibility race created an incomplete ledger or failed to roll back: " + associationRaceState);
   }
   console.log("[http-rpc-security] Association membership changed during allocation; fulfillment rolled back with no reward/reserve and membership state restored.");
+
+  // Test-only proof: SQLite/D1 can enforce arbitrary-precision TAHAWY claim caps
+  // with decimal-string digit addition inside a database trigger. No production
+  // table, migration, source status, or financial row is modified by this fixture.
+  const partialDecimalSqlPath = join(persistDir, "partial-decimal-guard.sql");
+  const partialDecimalSchema = `
+    CREATE TABLE rpc_test_tahawy_claim_caps (
+      id TEXT PRIMARY KEY,
+      amount_tahawy TEXT NOT NULL CHECK (
+        typeof(amount_tahawy)='text' AND length(amount_tahawy)>0
+        AND amount_tahawy NOT GLOB '*[^0-9]*'
+        AND substr(amount_tahawy,1,1) GLOB '[1-9]'
+      )
+    );
+    CREATE TRIGGER rpc_test_tahawy_claim_caps_immutable_update
+    BEFORE UPDATE ON rpc_test_tahawy_claim_caps
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap is immutable'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_caps_no_delete
+    BEFORE DELETE ON rpc_test_tahawy_claim_caps
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_caps_no_replace
+    BEFORE INSERT ON rpc_test_tahawy_claim_caps
+    WHEN EXISTS (SELECT 1 FROM rpc_test_tahawy_claim_caps WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap cannot be replaced'); END;
+    CREATE TABLE rpc_test_tahawy_partial_rows (
+      id TEXT PRIMARY KEY,
+      claim_id TEXT NOT NULL REFERENCES rpc_test_tahawy_claim_caps(id),
+      amount_tahawy TEXT NOT NULL CHECK (
+        typeof(amount_tahawy)='text' AND length(amount_tahawy)>0
+        AND amount_tahawy NOT GLOB '*[^0-9]*'
+        AND substr(amount_tahawy,1,1) GLOB '[1-9]'
+      ),
+      idempotency_key TEXT NOT NULL,
+      UNIQUE(claim_id,idempotency_key)
+    );
+    CREATE TRIGGER rpc_test_tahawy_partial_rows_immutable_update
+    BEFORE UPDATE ON rpc_test_tahawy_partial_rows
+    BEGIN SELECT RAISE(ABORT,'test partial compensation facts are immutable'); END;
+    CREATE TRIGGER rpc_test_tahawy_partial_rows_no_delete
+    BEFORE DELETE ON rpc_test_tahawy_partial_rows
+    BEGIN SELECT RAISE(ABORT,'test partial compensation facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_tahawy_partial_rows_no_replace
+    BEFORE INSERT ON rpc_test_tahawy_partial_rows
+    WHEN EXISTS (
+      SELECT 1 FROM rpc_test_tahawy_partial_rows existing
+      WHERE existing.id=NEW.id
+         OR (existing.claim_id=NEW.claim_id AND existing.idempotency_key=NEW.idempotency_key)
+    )
+    BEGIN SELECT RAISE(ABORT,'test partial compensation facts cannot be replaced'); END;
+    -- Disposable D1 fixtures mirror only the production source columns used by
+    -- the aggregation claim handler. They are not production tables or migrations.
+    CREATE TABLE rpc_test_referral_sources (
+      id TEXT PRIMARY KEY, beneficiary_user_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL, amount_tahawy TEXT NOT NULL,
+      currency TEXT NOT NULL, status TEXT NOT NULL
+    );
+    CREATE TRIGGER rpc_test_referral_sources_immutable_update
+    BEFORE UPDATE ON rpc_test_referral_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts are immutable'); END;
+    CREATE TRIGGER rpc_test_referral_sources_no_delete
+    BEFORE DELETE ON rpc_test_referral_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_referral_sources_no_replace
+    BEFORE INSERT ON rpc_test_referral_sources
+    WHEN EXISTS (SELECT 1 FROM rpc_test_referral_sources WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be replaced'); END;
+    CREATE TABLE rpc_test_association_tahawy_sources (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+      merchant_id TEXT NOT NULL, amount_tahawy TEXT NOT NULL,
+      currency TEXT NOT NULL, status TEXT NOT NULL
+    );
+    CREATE TRIGGER rpc_test_association_tahawy_sources_immutable_update
+    BEFORE UPDATE ON rpc_test_association_tahawy_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts are immutable'); END;
+    CREATE TRIGGER rpc_test_association_tahawy_sources_no_delete
+    BEFORE DELETE ON rpc_test_association_tahawy_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_association_tahawy_sources_no_replace
+    BEFORE INSERT ON rpc_test_association_tahawy_sources
+    WHEN EXISTS (SELECT 1 FROM rpc_test_association_tahawy_sources WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be replaced'); END;
+    CREATE TABLE rpc_test_association_pool_sources (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+      merchant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL, status TEXT NOT NULL
+    );
+    CREATE TRIGGER rpc_test_association_pool_sources_immutable_update
+    BEFORE UPDATE ON rpc_test_association_pool_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts are immutable'); END;
+    CREATE TRIGGER rpc_test_association_pool_sources_no_delete
+    BEFORE DELETE ON rpc_test_association_pool_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_association_pool_sources_no_replace
+    BEFORE INSERT ON rpc_test_association_pool_sources
+    WHEN EXISTS (SELECT 1 FROM rpc_test_association_pool_sources WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be replaced'); END;
+    CREATE TABLE rpc_test_tahawy_claim_source_context (
+      claim_id TEXT PRIMARY KEY REFERENCES rpc_test_tahawy_claim_caps(id),
+      source_type TEXT NOT NULL, source_id TEXT NOT NULL,
+      account_user_id TEXT NOT NULL, source_amount_tahawy TEXT NOT NULL,
+      source_amount_minor TEXT NOT NULL, source_currency TEXT NOT NULL
+    );
+    CREATE TRIGGER rpc_test_tahawy_claim_source_context_immutable_update
+    BEFORE UPDATE ON rpc_test_tahawy_claim_source_context
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source context is immutable'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_source_context_no_delete
+    BEFORE DELETE ON rpc_test_tahawy_claim_source_context
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source context cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_source_context_no_replace
+    BEFORE INSERT ON rpc_test_tahawy_claim_source_context
+    WHEN EXISTS (SELECT 1 FROM rpc_test_tahawy_claim_source_context WHERE claim_id=NEW.claim_id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source context cannot be replaced'); END;
+    CREATE VIEW rpc_test_tahawy_partial_totals AS
+    WITH RECURSIVE
+    items AS (
+      SELECT claim_id,row_number() OVER(PARTITION BY claim_id ORDER BY id) AS rn,amount_tahawy AS amount
+      FROM rpc_test_tahawy_partial_rows
+    ),
+    sum_state(claim_id,rn,digit_pos,sum_text,carry,partial_text) AS (
+      SELECT claim_id,1,1,'0',0,'' FROM items GROUP BY claim_id
+      UNION ALL
+      SELECT state.claim_id,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN state.rn+1 ELSE state.rn END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN 1 ELSE state.digit_pos+1 END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN state.partial_text ELSE state.sum_text END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN 0 ELSE (
+            CAST(COALESCE(NULLIF(substr(state.sum_text,length(state.sum_text)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(item.amount,length(item.amount)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + state.carry
+          )/10 END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN '' ELSE CAST((
+            CAST(COALESCE(NULLIF(substr(state.sum_text,length(state.sum_text)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(item.amount,length(item.amount)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + state.carry
+          )%10 AS TEXT)||state.partial_text END
+      FROM sum_state state JOIN items item
+        ON item.claim_id=state.claim_id AND item.rn=state.rn
+    )
+    SELECT claim_id,sum_text AS amount_tahawy
+    FROM sum_state
+    WHERE rn=(SELECT count(*)+1 FROM items WHERE items.claim_id=sum_state.claim_id)
+      AND digit_pos=1 AND carry=0 AND partial_text='';
+    CREATE TRIGGER rpc_test_tahawy_partial_source_guard
+    BEFORE INSERT ON rpc_test_tahawy_partial_rows
+    WHEN NOT EXISTS (
+      SELECT 1
+      FROM rpc_test_tahawy_claim_source_context context
+      JOIN rpc_test_tahawy_claim_caps claim ON claim.id=context.claim_id
+      JOIN rpc_test_referral_sources source
+        ON context.source_type='referral_tree_reward'
+       AND source.id=context.source_id
+      WHERE context.claim_id=NEW.claim_id
+        AND context.account_user_id=source.beneficiary_user_id
+        AND context.source_amount_tahawy=source.amount_tahawy
+        AND claim.amount_tahawy=source.amount_tahawy
+        AND context.source_amount_minor=CAST(source.amount_minor AS TEXT)
+        AND context.source_currency=source.currency
+        AND source.status='held'
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM rpc_test_tahawy_claim_source_context context
+      JOIN rpc_test_tahawy_claim_caps claim ON claim.id=context.claim_id
+      JOIN rpc_test_association_tahawy_sources source
+        ON context.source_type='association_reward_tahawy'
+       AND source.id=context.source_id
+      JOIN rpc_test_association_pool_sources pool
+        ON pool.allocation_id=source.allocation_id
+       AND pool.order_id=source.order_id
+       AND pool.merchant_id=source.merchant_id
+       AND pool.currency=source.currency
+      WHERE context.claim_id=NEW.claim_id
+        AND context.account_user_id=source.merchant_id
+        AND context.source_amount_tahawy=source.amount_tahawy
+        AND claim.amount_tahawy=source.amount_tahawy
+        AND context.source_amount_minor=CAST(pool.amount_minor AS TEXT)
+        AND context.source_currency=source.currency
+        AND source.status='held'
+    )
+    BEGIN
+      SELECT RAISE(ABORT,'test partial compensation source linkage mismatch');
+    END;
+
+    CREATE TRIGGER rpc_test_tahawy_partial_cap
+    AFTER INSERT ON rpc_test_tahawy_partial_rows
+    WHEN EXISTS (
+      SELECT 1 FROM rpc_test_tahawy_claim_caps claim
+      JOIN rpc_test_tahawy_partial_totals total ON total.claim_id=claim.id
+      WHERE claim.id=NEW.claim_id AND (
+        length(total.amount_tahawy)>length(claim.amount_tahawy)
+        OR (length(total.amount_tahawy)=length(claim.amount_tahawy)
+          AND total.amount_tahawy>claim.amount_tahawy)
+      )
+    )
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY exact decimal cap exceeded'); END;
+  `;
+  const maxClaimAmount = "9".repeat(256);
+  const nearCapAmount = "9".repeat(255) + "8";
+  writeFileSync(partialDecimalSqlPath, partialDecimalSchema + "\n" +
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','" + maxClaimAmount + "');\n" +
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-source','rpc-decimal-beneficiary',100,'" + maxClaimAmount + "','EGP','held');\n" +
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-claim','referral_tree_reward','rpc-decimal-source','rpc-decimal-beneficiary','" + maxClaimAmount + "','100','EGP');\n" +
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-a','rpc-decimal-claim','" + nearCapAmount + "','decimal-a');\n" +
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-b','rpc-decimal-claim','1','decimal-b');\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", partialDecimalSqlPath]);
+  const exactDecimalTotal = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-claim';"]);
+  if (!exactDecimalTotal.includes(maxClaimAmount)) {
+    throw new Error("D1 exact decimal-string accumulation did not preserve a 256-digit boundary: " + exactDecimalTotal);
+  }
+  expectSqlRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-over','rpc-decimal-claim','1','decimal-over');",
+    "direct SQL TAHAWY partial compensation above a 256-digit claim cap",
+  );
+  const decimalGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-claim');"]);
+  if (!decimalGuardState.includes("2|" + maxClaimAmount)) {
+    throw new Error("D1 exact-decimal cap trigger did not roll back the over-cap direct SQL insert: " + decimalGuardState);
+  }
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_partial_rows SET amount_tahawy='1' WHERE id='rpc-decimal-a';",
+    "direct SQL mutation of an appended partial-compensation fact",
+    "test partial compensation facts are immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_tahawy_partial_rows WHERE id='rpc-decimal-a';",
+    "direct SQL deletion of an appended partial-compensation fact",
+    "test partial compensation facts cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_claim_caps SET amount_tahawy='1' WHERE id='rpc-decimal-claim';",
+    "direct SQL mutation of the original claim cap",
+    "test TAHAWY claim cap is immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_tahawy_claim_caps WHERE id='rpc-decimal-claim';",
+    "direct SQL deletion of the original claim cap",
+    "test TAHAWY claim cap cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','1');",
+    "direct SQL REPLACE of the original claim cap",
+    "test TAHAWY claim cap cannot be replaced",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-replace','rpc-decimal-claim','1','decimal-a');",
+    "direct SQL REPLACE of an appended partial-compensation fact",
+    "test partial compensation facts cannot be replaced",
+  );
+  console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation, over-cap rejection, immutable claim caps, and append-only partial facts.");
+
+  // D1 test-only source-lineage guard. It exercises real D1 trigger semantics
+  // against disposable tables shaped after the production source columns; it
+  // does not create a production writer or claim that precision provenance exists.
+  const sourceLineageSeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-source-referral-valid','1000'),('rpc-source-referral-wrong-beneficiary','1000'),('rpc-source-referral-wrong-tahawy','1000'),('rpc-source-referral-wrong-minor','1000'),('rpc-source-referral-wrong-currency','1000'),('rpc-source-referral-released','1000'),('rpc-source-association-valid','1000'),('rpc-source-association-wrong-link','1000'),('rpc-source-association-wrong-minor','1000'),('rpc-source-association-wrong-currency','1000'),('rpc-source-missing-context','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'1000','EGP','held'),('rpc-referral-released','rpc-beneficiary-a',100,'1000','EGP','released');",
+    "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held'),('rpc-association-usd','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant','1000','USD','held'),('rpc-association-wrong-link','rpc-allocation-wrong','rpc-order-wrong','rpc-association-merchant','1000','EGP','held');",
+    "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-usd-mismatch','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-wrong-link','rpc-allocation-other','rpc-order-wrong','rpc-association-merchant',100,'EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-referral-wrong-beneficiary','referral_tree_reward','rpc-referral-held','rpc-beneficiary-b','1000','100','EGP'),('rpc-source-referral-wrong-tahawy','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','999','100','EGP'),('rpc-source-referral-wrong-minor','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','99','EGP'),('rpc-source-referral-wrong-currency','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','USD'),('rpc-source-referral-released','referral_tree_reward','rpc-referral-released','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-association-valid','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-link','association_reward_tahawy','rpc-association-wrong-link','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-minor','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','99','EGP'),('rpc-source-association-wrong-currency','association_reward_tahawy','rpc-association-usd','rpc-association-merchant','1000','100','USD');",
+  ].join("\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sourceLineageSeed]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-referral-valid-row','rpc-source-referral-valid','1','source-referral-valid'),('rpc-source-association-valid-row','rpc-source-association-valid','1','source-association-valid');"]);
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-referral-wrong-beneficiary-row','rpc-source-referral-wrong-beneficiary','1','source-referral-wrong-beneficiary');",
+    "D1 source beneficiary mismatch",
+    "test partial compensation source linkage mismatch",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-association-wrong-link-row','rpc-source-association-wrong-link','1','source-association-wrong-link');",
+    "D1 Association pool allocation-link mismatch",
+    "test partial compensation source linkage mismatch",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-missing-context-row','rpc-source-missing-context','1','source-missing-context');",
+    "D1 missing claim source context",
+    "test partial compensation source linkage mismatch",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_referral_sources SET amount_tahawy='999' WHERE id='rpc-referral-held';",
+    "direct SQL mutation of immutable Referral source facts",
+    "test partial compensation source facts are immutable",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'999','EGP','held');",
+    "direct SQL REPLACE of immutable Referral source facts",
+    "test partial compensation source facts cannot be replaced",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_association_tahawy_sources SET amount_tahawy='999' WHERE id='rpc-association-held';",
+    "direct SQL mutation of immutable Association TAHAWY source facts",
+    "test partial compensation source facts are immutable",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','999','EGP','held');",
+    "direct SQL REPLACE of immutable Association TAHAWY source facts",
+    "test partial compensation source facts cannot be replaced",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';",
+    "direct SQL deletion of immutable Association pool source facts",
+    "test partial compensation source facts cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',99,'EGP','held');",
+    "direct SQL REPLACE of immutable Association pool source facts",
+    "test partial compensation source facts cannot be replaced",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';",
+    "direct SQL mutation of immutable claim source context",
+    "test partial compensation source context is immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_tahawy_claim_source_context WHERE claim_id='rpc-source-referral-valid';",
+    "direct SQL deletion of immutable claim source context",
+    "test partial compensation source context cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP');",
+    "direct SQL REPLACE of immutable claim source context",
+    "test partial compensation source context cannot be replaced",
+  );
+  for (const item of [
+    ["rpc-source-referral-wrong-tahawy", "referral-wrong-tahawy"],
+    ["rpc-source-referral-wrong-minor", "referral-wrong-minor"],
+    ["rpc-source-referral-wrong-currency", "referral-wrong-currency"],
+    ["rpc-source-referral-released", "referral-released-source"],
+    ["rpc-source-association-wrong-minor", "association-wrong-pool-minor"],
+    ["rpc-source-association-wrong-currency", "association-wrong-pool-currency"],
+  ]) {
+    expectSqlGuardRejection(
+      "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('" + item[0] + "-row','" + item[0] + "','1','" + item[1] + "');",
+      "D1 " + item[1],
+      "test partial compensation source linkage mismatch",
+    );
+  }
+  const sourceLineageState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-wrong-beneficiary')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-wrong-link')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-missing-context');"]);
+  if (!/1\|1\|0\|0\|0/.test(sourceLineageState)) {
+    throw new Error("D1 source-lineage trigger accepted a mismatched beneficiary or Association pool join: " + sourceLineageState);
+  }
+  console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected missing context, wrong beneficiary/link, mismatched TAHAWY/minor amount or currency, released source status, and direct source/context mutation.");
+
+  // Design-only D1 prototype for the immutable product -> order -> allocation
+  // currency tuple. All objects use rpc_test_* names; no production schema changes.
+  const currencyPrecisionPrototypeSql = `
+    CREATE TABLE rpc_test_currency_definitions (
+      currency TEXT NOT NULL CHECK(currency GLOB '[A-Z][A-Z][A-Z]'),
+      currency_minor_digits INTEGER NOT NULL CHECK(currency_minor_digits BETWEEN 0 AND 4),
+      currency_definition_version TEXT NOT NULL CHECK(length(currency_definition_version)>0),
+      supported_for_commerce INTEGER NOT NULL CHECK(supported_for_commerce IN (0,1)),
+      PRIMARY KEY(currency,currency_definition_version)
+    );
+    CREATE TABLE rpc_test_products (
+      id TEXT PRIMARY KEY, price_minor INTEGER NOT NULL CHECK(price_minor>=0),
+      currency TEXT, currency_minor_digits INTEGER,
+      currency_definition_version TEXT
+    );
+    CREATE TABLE rpc_test_orders (
+      id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES rpc_test_products(id),
+      total_minor INTEGER NOT NULL CHECK(total_minor>=0),
+      currency TEXT, currency_minor_digits INTEGER, currency_definition_version TEXT
+    );
+    CREATE TABLE rpc_test_allocations (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES rpc_test_orders(id),
+      amount_minor INTEGER NOT NULL CHECK(amount_minor>=0),
+      currency TEXT, currency_minor_digits INTEGER, currency_definition_version TEXT
+    );
+    INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version)
+      VALUES('rpc-product-legacy-unknown',1000,NULL,NULL,NULL);
+    CREATE TRIGGER rpc_test_currency_definition_immutable
+    BEFORE UPDATE ON rpc_test_currency_definitions
+    BEGIN SELECT RAISE(ABORT,'test currency definition is immutable'); END;
+    CREATE TRIGGER rpc_test_currency_definition_no_delete
+    BEFORE DELETE ON rpc_test_currency_definitions
+    BEGIN SELECT RAISE(ABORT,'test currency definition is immutable'); END;
+    CREATE TRIGGER rpc_test_product_precision_guard
+    BEFORE INSERT ON rpc_test_products
+    WHEN NOT EXISTS (
+      SELECT 1 FROM rpc_test_currency_definitions d
+      WHERE d.currency=NEW.currency
+        AND d.currency_minor_digits=NEW.currency_minor_digits
+        AND d.currency_definition_version=NEW.currency_definition_version
+        AND d.supported_for_commerce=1
+    )
+    BEGIN SELECT RAISE(ABORT,'test product currency precision tuple is unsupported or mismatched'); END;
+    CREATE TRIGGER rpc_test_order_precision_guard
+    BEFORE INSERT ON rpc_test_orders
+    WHEN NOT EXISTS (
+      SELECT 1 FROM rpc_test_products p
+      JOIN rpc_test_currency_definitions d
+        ON d.currency=p.currency
+       AND d.currency_minor_digits=p.currency_minor_digits
+       AND d.currency_definition_version=p.currency_definition_version
+       AND d.supported_for_commerce=1
+      WHERE p.id=NEW.product_id
+        AND NEW.currency=p.currency
+        AND NEW.currency_minor_digits=p.currency_minor_digits
+        AND NEW.currency_definition_version=p.currency_definition_version
+    )
+    BEGIN SELECT RAISE(ABORT,'test order currency precision tuple does not match its product'); END;
+    CREATE TRIGGER rpc_test_order_precision_immutable
+    BEFORE UPDATE OF product_id,currency,currency_minor_digits,currency_definition_version,total_minor
+    ON rpc_test_orders
+    BEGIN SELECT RAISE(ABORT,'test order financial snapshot is immutable'); END;
+    CREATE TRIGGER rpc_test_allocation_precision_guard
+    BEFORE INSERT ON rpc_test_allocations
+    WHEN NOT EXISTS (
+      SELECT 1 FROM rpc_test_orders o
+      WHERE o.id=NEW.order_id
+        AND NEW.currency=o.currency
+        AND NEW.currency_minor_digits=o.currency_minor_digits
+        AND NEW.currency_definition_version=o.currency_definition_version
+    )
+    BEGIN SELECT RAISE(ABORT,'test allocation currency precision tuple does not match its order'); END;
+    CREATE TRIGGER rpc_test_allocation_precision_immutable
+    BEFORE UPDATE OF order_id,currency,currency_minor_digits,currency_definition_version,amount_minor
+    ON rpc_test_allocations
+    BEGIN SELECT RAISE(ABORT,'test allocation financial snapshot is immutable'); END;
+    INSERT INTO rpc_test_currency_definitions(currency,currency_minor_digits,currency_definition_version,supported_for_commerce)
+      VALUES('EGP',2,'egp-v1',1),('JPY',0,'jpy-v1',0);
+    INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version)
+      VALUES('rpc-product-egp-valid',1000,'EGP',2,'egp-v1');
+  `;
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", currencyPrecisionPrototypeSql]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO rpc_test_orders(id,product_id,total_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-order-egp-valid','rpc-product-egp-valid',1000,'EGP',2,'egp-v1'); INSERT INTO rpc_test_allocations(id,order_id,amount_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-allocation-egp-valid','rpc-order-egp-valid',1000,'EGP',2,'egp-v1');"]);
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-product-wrong-digits',1000,'EGP',3,'egp-v1');",
+    "unsupported EGP exponent",
+    "test product currency precision tuple is unsupported or mismatched",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_orders(id,product_id,total_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-order-legacy-unknown','rpc-product-legacy-unknown',1000,NULL,NULL,NULL);",
+    "order from a legacy product with unknown precision",
+    "test order currency precision tuple does not match its product",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_orders(id,product_id,total_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-order-wrong-version','rpc-product-egp-valid',1000,'EGP',2,'egp-v2');",
+    "order with a different definition version",
+    "test order currency precision tuple does not match its product",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_allocations(id,order_id,amount_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-allocation-wrong-digits','rpc-order-egp-valid',1000,'EGP',3,'egp-v1');",
+    "allocation exponent mismatch",
+    "test allocation currency precision tuple does not match its order",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-product-new-unknown',1000,NULL,NULL,NULL);",
+    "new product without a currency definition snapshot",
+    "test product currency precision tuple is unsupported or mismatched",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_currency_definitions SET currency_minor_digits=3 WHERE currency='EGP' AND currency_definition_version='egp-v1';",
+    "mutation of an immutable currency definition",
+    "test currency definition is immutable",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_allocations(id,order_id,amount_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-allocation-wrong-version','rpc-order-egp-valid',1000,'EGP',2,'egp-v2');",
+    "allocation definition-version mismatch",
+    "test allocation currency precision tuple does not match its order",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_orders SET currency_minor_digits=3 WHERE id='rpc-order-egp-valid';",
+    "mutation of an order precision snapshot",
+    "test order financial snapshot is immutable",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_allocations SET currency_definition_version='egp-v2' WHERE id='rpc-allocation-egp-valid';",
+    "mutation of an allocation definition version",
+    "test allocation financial snapshot is immutable",
+  );
+  const precisionTupleReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.currency||'|'||o.currency_minor_digits||'|'||o.currency_definition_version||'|'||a.currency||'|'||a.currency_minor_digits||'|'||a.currency_definition_version FROM rpc_test_orders o JOIN rpc_test_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-egp-valid';"]);
+  if (!precisionTupleReadback.includes("EGP|2|egp-v1|EGP|2|egp-v1")) {
+    throw new Error("D1 currency precision tuple propagation/readback mismatch: " + precisionTupleReadback);
+  }
+  console.log("[http-rpc-security] disposable D1 precision prototype enforced immutable currency definitions, new-product tuple requirement, product->order->allocation propagation, legacy-unknown order rejection, mismatch rejection, and order/allocation immutability.");
+
+
+  // Two independent Wrangler/D1 processes race with distinct idempotency keys.
+  // A local SQLite lock is retried only after both contenders settle; lock errors
+  // are never counted as successful cap enforcement.
+  const concurrentClaimSeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-race-claim','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-race-source','rpc-decimal-race-beneficiary',100,'1000','EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-race-claim','referral_tree_reward','rpc-decimal-race-source','rpc-decimal-race-beneficiary','1000','100','EGP');",
+  ].join("\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", concurrentClaimSeed]);
+  const concurrentInsert = (id, key) =>
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('" +
+    id + "','rpc-decimal-race-claim','600','" + key + "');";
+  const raceArgs = (sql) => ["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sql];
+  const raceCommands = [
+    concurrentInsert("rpc-decimal-race-a", "race-key-a"),
+    concurrentInsert("rpc-decimal-race-b", "race-key-b"),
+  ];
+  const raceResults = await Promise.all(raceCommands.map((sql) => runWranglerAsync(raceArgs(sql))));
+  const isSqliteLock = (result) => /SQLITE_BUSY|database is locked|database table is locked/i.test(result.stderr + result.stdout);
+  const raceSettled = await Promise.all(raceResults.map(async (result, index) =>
+    result.code !== 0 && isSqliteLock(result)
+      ? await runWranglerAsync(raceArgs(raceCommands[index]))
+      : result
+  ));
+  const raceSuccesses = raceSettled.filter((result) => result.code === 0).length;
+  const raceCapRejections = raceSettled.filter((result) =>
+    result.code !== 0 && /test TAHAWY exact decimal cap exceeded/i.test(result.stderr + result.stdout)
+  ).length;
+  if (raceSuccesses !== 1 || raceCapRejections !== 1) {
+    throw new Error("Concurrent distinct-key D1 inserts did not serialize to one accepted row plus one cap-trigger rejection. Results: " +
+      JSON.stringify(raceSettled.map((result) => ({ code: result.code, stdout: result.stdout.slice(-1200), stderr: result.stderr.slice(-1200) }))));
+  }
+  const concurrentDecimalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-race-claim');"]);
+  if (!/1\|600/.test(concurrentDecimalState)) {
+    throw new Error("Concurrent D1 cap enforcement left an unexpected row count or total: " + concurrentDecimalState);
+  }
+  console.log("[http-rpc-security] disposable D1 concurrent distinct-key inserts serialized: exactly one 600-unit row committed under a 1000-unit claim cap; the competing insert was rejected by the exact-decimal trigger.");
+  // Use a separate below-cap claim so duplicate-key rejection cannot be
+  // falsely attributed to the cumulative-cap trigger.
+  const idempotencySeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-idempotency-claim','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-idempotency-source','rpc-decimal-idempotency-beneficiary',100,'1000','EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-idempotency-claim','referral_tree_reward','rpc-decimal-idempotency-source','rpc-decimal-idempotency-beneficiary','1000','100','EGP');",
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-idempotency-initial','rpc-decimal-idempotency-claim','50','idempotency-key-1');",
+  ].join("\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", idempotencySeed]);
+  expectSqlRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-idempotency-replay','rpc-decimal-idempotency-claim','50','idempotency-key-1');",
+    "same-claim exact-payload idempotency-key duplicate below cap",
+  );
+  expectSqlRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-idempotency-conflict','rpc-decimal-idempotency-claim','51','idempotency-key-1');",
+    "same-claim changed-payload idempotency-key conflict below cap",
+  );
+  const otherClaimSeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-other-claim','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-other-source','rpc-decimal-other-beneficiary',100,'1000','EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-other-claim','referral_tree_reward','rpc-decimal-other-source','rpc-decimal-other-beneficiary','1000','100','EGP');",
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-other-scope','rpc-decimal-other-claim','50','idempotency-key-1');",
+  ].join("\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", otherClaimSeed]);
+  const idempotencyScopeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-idempotency-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-idempotency-claim')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-other-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-other-claim');"]);
+  if (!/1\|600\|1\|50\|1\|50/.test(idempotencyScopeState)) {
+    throw new Error("D1 claim-scoped idempotency uniqueness changed an existing row or failed to allow the same key on another claim: " + idempotencyScopeState);
+  }
+  console.log("[http-rpc-security] disposable D1 enforces claim-scoped idempotency-key uniqueness: duplicate same-key attempts (same or changed payload) are rejected, while the same key is valid on a different claim. API replay behavior remains unimplemented/unproven.");
+
+  // Concurrent same-key inserts must leave exactly one immutable fact. This
+  // tests D1 uniqueness under two independent Wrangler processes, not API replay.
+  const sameKeyRaceSeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-same-key-race-claim','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-same-key-race-source','rpc-decimal-same-key-race-beneficiary',100,'1000','EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-same-key-race-claim','referral_tree_reward','rpc-decimal-same-key-race-source','rpc-decimal-same-key-race-beneficiary','1000','100','EGP');",
+  ].join("\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sameKeyRaceSeed]);
+  const sameKeyRaceSql = [
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-a','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-b','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
+  ];
+  const sameKeyRaceInitial = await Promise.all(sameKeyRaceSql.map((sql) => runWranglerAsync(raceArgs(sql))));
+  const sameKeyRaceSettled = await Promise.all(sameKeyRaceInitial.map(async (result, index) =>
+    result.code !== 0 && isSqliteLock(result)
+      ? await runWranglerAsync(raceArgs(sameKeyRaceSql[index]))
+      : result
+  ));
+  const sameKeyRaceSuccesses = sameKeyRaceSettled.filter((result) => result.code === 0).length;
+  const sameKeyRaceConflicts = sameKeyRaceSettled.filter((result) =>
+    result.code !== 0 && /cannot be replaced|UNIQUE constraint failed/i.test(result.stderr + result.stdout)
+  ).length;
+  if (sameKeyRaceSuccesses !== 1 || sameKeyRaceConflicts !== 1) {
+    throw new Error("Concurrent same-key D1 inserts did not produce one persisted fact and one uniqueness conflict: " +
+      JSON.stringify(sameKeyRaceSettled.map((result) => ({ code: result.code, stdout: result.stdout.slice(-1000), stderr: result.stderr.slice(-1000) }))));
+  }
+  const sameKeyRaceReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id||'|'||amount_tahawy||'|'||idempotency_key FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!sameKeyRaceReadback.includes("rpc-decimal-same-key-race-a|50|same-key-race-stable") &&
+      !sameKeyRaceReadback.includes("rpc-decimal-same-key-race-b|50|same-key-race-stable")) {
+    throw new Error("Concurrent same-key D1 readback did not return exactly one expected immutable fact: " + sameKeyRaceReadback);
+  }
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-changed','rpc-decimal-same-key-race-claim','51','same-key-race-stable');",
+    "changed-payload reuse of a concurrently committed D1 idempotency key",
+    "test partial compensation facts cannot be replaced",
+  );
+  const sameKeyRaceFinal = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-same-key-race-claim') FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!/1\|50/.test(sameKeyRaceFinal)) {
+    throw new Error("Same-key D1 race or changed-payload conflict altered the single committed fact: " + sameKeyRaceFinal);
+  }
+  console.log("[http-rpc-security] disposable D1 same-key concurrent insert test persisted exactly one 50-unit row, rejected the competing duplicate and changed-payload reuse, and verified durable readback; API-level replay remains unimplemented.");
+
+  // REPLACE conflict resolution must not delete the immutable winning fact.
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-replace','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
+    "D1 INSERT OR REPLACE against an existing partial compensation idempotency key",
+    "test partial compensation facts cannot be replaced",
+  );
+  const sameKeyReplaceReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(id)||'|'||MIN(amount_tahawy)||'|'||MIN(idempotency_key) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!sameKeyReplaceReadback.includes("1|rpc-decimal-same-key-race-a|50|same-key-race-stable") &&
+      !sameKeyReplaceReadback.includes("1|rpc-decimal-same-key-race-b|50|same-key-race-stable")) {
+    throw new Error("D1 INSERT OR REPLACE changed or removed the immutable same-key race winner: " + sameKeyReplaceReadback);
+  }
+  console.log("[http-rpc-security] disposable D1 rejects INSERT OR REPLACE against an existing partial compensation key and preserves the original row.");
+
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-a','rpc-decimal-same-key-race-claim','51','different-replace-key');",
+    "D1 INSERT OR REPLACE against an existing partial compensation row ID with a different key",
+    "test partial compensation facts cannot be replaced",
+  );
+  const sameIdReplaceReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(id)||'|'||MIN(amount_tahawy)||'|'||MIN(idempotency_key) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!sameIdReplaceReadback.includes("1|rpc-decimal-same-key-race-a|50|same-key-race-stable") &&
+      !sameIdReplaceReadback.includes("1|rpc-decimal-same-key-race-b|50|same-key-race-stable")) {
+    throw new Error("D1 INSERT OR REPLACE by conflicting row ID changed or removed the immutable fact: " + sameIdReplaceReadback);
+  }
+  console.log("[http-rpc-security] disposable D1 also rejects REPLACE by primary row ID when the idempotency key differs.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {

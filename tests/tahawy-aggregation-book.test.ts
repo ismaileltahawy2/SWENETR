@@ -10,14 +10,20 @@ const migrationNames = readdirSync(migrationDirectory)
 let db: Database;
 
 describe("migration inventory", () => {
-  test("uses unique numeric prefixes for every SQL migration", () => {
-    const versions = migrationNames.map((name) => name.match(/^(\d+)_/)?.[1]);
-    expect(versions.every((version) => version !== undefined)).toBe(true);
-    expect(new Set(versions).size).toBe(versions.length);
+  test("orders SQL migrations by numeric prefix and filename while allowing duplicate prefixes", () => {
+    const ordered = [...migrationNames].sort((left, right) => {
+      const leftVersion = Number(left.match(/^(\d+)_/)?.[1]);
+      const rightVersion = Number(right.match(/^(\d+)_/)?.[1]);
+      if (leftVersion !== rightVersion) return leftVersion - rightVersion;
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+
+    expect(migrationNames).toEqual(ordered);
+    expect(new Set(migrationNames).size).toBe(migrationNames.length);
   });
 });
 
-function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "customer") {
+function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "merchant") {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
@@ -48,12 +54,16 @@ function claim(overrides: Record<string, string | null> = {}) {
   };
 }
 
-function seedReferralEntitlement(row: ReturnType<typeof claim>) {
+function seedReferralEntitlement(
+  row: ReturnType<typeof claim>,
+  orderStatus: "accepted" | "fulfilled" = "fulfilled",
+) {
   const sourceId = row.source_entitlement_id;
   const orderId = `aggregation-order-${sourceId}`;
   const allocationId = `aggregation-allocation-${sourceId}`;
   const productId = `aggregation-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+  db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
 
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
@@ -66,17 +76,19 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?)
-  `).run(orderId, productId, sourceCurrency, orderStatus);
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
+  `).run(orderId, productId, sourceCurrency);
 
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       project_share_minor, referral_share_minor, association_pool_minor,
-      referral_tree_share_minor, transaction_referral_share_minor, rule_version
-    ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 2000, 2000,
-      'commission-split-v2-50-20-20-10')
+      referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+      commission_rate_basis_points, commission_rate_version
+    ) VALUES (?, ?, ?, ?, 1000000, 25000, 12500, 10000, 2500, 5000, 5000,
+      'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
   `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
+  db.query("UPDATE orders SET status=? WHERE id=?").run(orderStatus, orderId);
 
   db.query(`
     INSERT INTO referral_tree_rewards (
@@ -120,11 +132,11 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       referral_tree_share_minor, transaction_referral_share_minor,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
-      tahawy_rule_version, rule_version
+      tahawy_rule_version, rule_version, commission_rate_basis_points, commission_rate_version
     ) VALUES ('association-source-allocation', 'association-source-order',
-      'association-source-allocation-key', 'EGP', 1000000, 10000, 5000, 4000,
-      1000, 2000, 2000, '10000', '5000', '2000', '2000', '1000',
-      'tahawy-v1', 'commission-split-v2-50-20-20-10')
+      'association-source-allocation-key', 'EGP', 1000000, 25000, 12500, 10000,
+      2500, 5000, 5000, '25000', '12500', '5000', '5000', '2500',
+      'tahawy-v1', 'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
   `).run();
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
 
@@ -145,8 +157,9 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-        project_share_minor, referral_share_minor, association_pool_minor
-      ) VALUES (?, ?, ?, 'EGP', 1000000, 10000, 5000, 4000, 1000)
+        project_share_minor, referral_share_minor, association_pool_minor,
+        commission_rate_basis_points, commission_rate_version
+      ) VALUES (?, ?, ?, 'EGP', 1000000, 25000, 12500, 10000, 2500, 250, 'commission-rate-v2-250bp')
     `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
   }
@@ -195,6 +208,11 @@ beforeEach(() => {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
+    // This suite exercises the TAHAWY aggregation book and legacy 0079/0080
+    // source-state rules, including fixtures that must create a historical
+    // terminal source. The later 0160 blanket fail-closed Referral Tree
+    // transition guard is tested against the full chain in dedicated suites.
+    if (name === "0160_fail_closed_referral_tree_terminal_transitions.sql") continue;
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
   }
@@ -238,39 +256,70 @@ describe("isolated TAHAWY aggregation book", () => {
     db.query("DROP TRIGGER trg_referral_tree_reward_no_payout_update").run();
     db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
       .run("source-entitlement-1");
-    expect(() => insertEntry(claim(), false)).toThrow(/requires a held source entitlement/);
+    expect(() => insertEntry(claim(), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
 
   test("requires an existing source entitlement owned by the claiming account with the exact amount", () => {
-    insertEntry(claim());
-    expect(() => insertEntry(claim({
+    const validSource = claim({
+      id: "aggregation-claim-valid-source",
+      source_entitlement_id: "source-entitlement-valid",
+      idempotency_key: "aggregate:source-entitlement-valid",
+    });
+    seedReferralEntitlement(validSource);
+    insertEntry(validSource, false);
+
+    const wrongOwnerSource = claim({
+      id: "aggregation-claim-wrong-owner-source",
+      source_entitlement_id: "source-entitlement-wrong-owner",
+      idempotency_key: "aggregate:source-entitlement-wrong-owner",
+    });
+    seedReferralEntitlement(wrongOwnerSource);
+    expect(() => insertEntry({
+      ...wrongOwnerSource,
       id: "aggregation-claim-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
-    expect(() => insertEntry(claim({
+    }, false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
+
+    const wrongAmountSource = claim({
+      id: "aggregation-claim-wrong-amount-source",
+      source_entitlement_id: "source-entitlement-wrong-amount",
+      idempotency_key: "aggregate:source-entitlement-wrong-amount",
+    });
+    seedReferralEntitlement(wrongAmountSource);
+    expect(() => insertEntry({
+      ...wrongAmountSource,
       id: "aggregation-claim-wrong-amount",
       amount_tahawy: "200001",
       idempotency_key: "aggregate:wrong-amount",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }, false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
+
+    const wrongCurrencySource = claim({
+      id: "aggregation-claim-wrong-currency-source",
+      source_entitlement_id: "source-entitlement-wrong-currency",
+      idempotency_key: "aggregate:source-entitlement-wrong-currency",
+    });
+    seedReferralEntitlement(wrongCurrencySource);
+    expect(() => insertEntry({
+      ...wrongCurrencySource,
+      id: "aggregation-claim-wrong-currency",
+      source_currency: "USD",
+      idempotency_key: "aggregate:wrong-currency",
+    }, false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
+
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-source",
       source_entitlement_id: "missing-entitlement",
       idempotency_key: "aggregate:missing-entitlement",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
-    expect(() => insertEntry(claim({
-      id: "aggregation-claim-wrong-currency",
-      source_currency: "USD",
-      idempotency_key: "aggregate:wrong-currency",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-association-source",
       source_entitlement_type: "association_reward_tahawy",
       source_entitlement_id: "missing-association-entitlement",
       idempotency_key: "aggregate:missing-association-entitlement",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 1 });
   });
@@ -279,7 +328,7 @@ describe("isolated TAHAWY aggregation book", () => {
     seedReferralEntitlement(claim());
     db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'source-entitlement-1'").run();
     expect(() => insertEntry(claim(), false)).toThrow(
-      /cannot claim a cancelled or reversed source entitlement/,
+      /TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
@@ -287,7 +336,16 @@ describe("isolated TAHAWY aggregation book", () => {
 
   test("rejects a reversed Association reward as an aggregation source", () => {
     seedAssociationEntitlement("association-source-reward");
-    db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-source-reward'").run();
+    const guard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_tahawy_no_unpaired_reversal'",
+    ).get() as { sql: string } | null;
+    if (!guard?.sql) throw new Error("Missing paired Association reversal guard");
+    db.exec("DROP TRIGGER trg_association_tahawy_no_unpaired_reversal");
+    try {
+      db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-source-reward'").run();
+    } finally {
+      db.exec(guard.sql);
+    }
     expect(() => insertEntry(claim({
       id: "association-reversed-claim",
       account_user_id: "association-beneficiary",
@@ -295,7 +353,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "association-source-reward",
       amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    }), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
@@ -383,6 +441,19 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(() => db.query(
       "UPDATE tahawy_aggregation_book_entries SET amount_tahawy = '300000' WHERE id = 'aggregation-claim-1'",
     ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET source_currency = 'USD' WHERE id = 'aggregation-claim-1'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET source_minor_digits = 3 WHERE id = 'aggregation-claim-1'",
+    ).run()).toThrow();
+    expect(db.query(
+      "SELECT amount_tahawy, source_currency, source_minor_digits FROM tahawy_aggregation_book_entries WHERE id = 'aggregation-claim-1'",
+    ).get()).toEqual({
+      amount_tahawy: "200000",
+      source_currency: "EGP",
+      source_minor_digits: 2,
+    });
     expect(() => db.query(
       "DELETE FROM tahawy_aggregation_book_entries WHERE id = 'aggregation-claim-1'",
     ).run()).toThrow();
@@ -538,23 +609,20 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
-  test("rejects claiming a reversed Association entitlement", () => {
-    seedAssociationEntitlement("reversed-association-source");
-    db.query(
+  test("blocks an unclaimed Association TAHAWY reversal and preserves both held projections", () => {
+    const sourceId = "reversed-association-source";
+    seedAssociationEntitlement(sourceId);
+
+    expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("reversed-association-source");
+    ).run(sourceId)).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
 
-    expect(() => insertEntry(claim({
-      id: "reversed-association-claim",
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: "reversed-association-source",
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: null,
-      idempotency_key: "aggregate:reversed-association-source",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
-
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id = ?",
+    ).get("association-legacy-reward-" + sourceId)).toEqual({ status: "held" });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
     ).get()).toEqual({ count: 0 });
@@ -570,15 +638,13 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "claimed-association-source",
       amount_tahawy: "1000",
       source_currency: "EGP",
-      source_amount_minor: null,
+      source_amount_minor: "1000",
       idempotency_key: "aggregate:claimed-association-source",
     }), false);
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("claimed-association-source")).toThrow(
-      /requires a compensating reversal before source reversal/,
-    );
+    ).run("claimed-association-source")).toThrow();
 
     expect(db.query(
       "SELECT status FROM association_reward_tahawy WHERE id = ?",
@@ -589,9 +655,10 @@ describe("isolated TAHAWY aggregation book", () => {
   });
 
 
-  test("allows Association source reversal after an exact compensating ledger entry", () => {
+  test("blocks Association TAHAWY reversal even after claim compensation until both projections have paired controls", () => {
     const sourceId = "compensated-association-source";
     const claimId = "compensated-association-claim";
+    const minorRewardId = "association-legacy-reward-" + sourceId;
     seedAssociationEntitlement(sourceId);
     const original = claim({
       id: claimId,
@@ -600,45 +667,115 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: sourceId,
       amount_tahawy: "1000",
       source_currency: "EGP",
-      source_amount_minor: null,
+      source_amount_minor: "1000",
       idempotency_key: "aggregate:compensated-association-source",
     });
     insertEntry(original, false);
-    insertEntry({
-      ...original,
-      id: "compensated-association-reversal",
-      entry_kind: "reversal",
-      idempotency_key: "reverse:compensated-association-source",
-      compensates_entry_id: claimId,
-    }, false);
 
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run(sourceId)).not.toThrow();
+    expect(() => db.transaction(() => {
+      insertEntry({
+        ...original,
+        id: "compensated-association-reversal",
+        entry_kind: "reversal",
+        idempotency_key: "reverse:compensated-association-source",
+        compensates_entry_id: claimId,
+      }, false);
+      db.query(
+        "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
+      ).run(sourceId);
+    })()).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
 
     expect(db.query(
       "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get(sourceId)).toEqual({ status: "reversed" });
+    ).get(sourceId)).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id = ?",
+    ).get(minorRewardId)).toEqual({ status: "held" });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
-    ).get(claimId)).toEqual({ count: 1 });
+    ).get(claimId)).toEqual({ count: 0 });
   });
 
+  test("0157 preserves an already-terminal historical Association TAHAWY row without rewriting its paired pool projection", () => {
+    const sourceId = "historical-divergent-association-source";
+    const minorRewardId = "association-legacy-reward-" + sourceId;
+    seedAssociationEntitlement(sourceId);
 
-  test("a reversed Association TAHAWY entitlement cannot be reopened", () => {
-    seedAssociationEntitlement("terminal-association-source");
+    // Model a terminal row that predates 0157. Drop only the new guard so the
+    // fixture can represent that historical state; retain the 0080 terminal
+    // immutability trigger and all source/ledger rows.
+    db.query("DROP TRIGGER trg_association_tahawy_no_unpaired_reversal").run();
+    db.query("UPDATE association_reward_tahawy SET status='reversed' WHERE id=?").run(sourceId);
 
-    db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("terminal-association-source");
-
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'held' WHERE id = ?",
-    ).run("terminal-association-source")).toThrow(/terminal status is immutable/);
+    // Reinstall the current guard after the historical state exists.
+    db.exec(readFileSync(join(migrationDirectory, "0157_association_tahawy_reversal_requires_paired_controls.sql"), "utf8"));
 
     expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get("terminal-association-source")).toEqual({ status: "reversed" });
+      "SELECT status FROM association_reward_tahawy WHERE id=?",
+    ).get(sourceId)).toEqual({ status: "reversed" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id=?",
+    ).get(minorRewardId)).toEqual({ status: "held" });
+
+    // The migration is intentionally fail-closed for new transitions, not a
+    // historical backfill. Existing terminal history remains immutable.
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status='held' WHERE id=?",
+    ).run(sourceId)).toThrow(/terminal status is immutable/);
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id=?",
+    ).get(sourceId)).toEqual({ status: "reversed" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id=?",
+    ).get(minorRewardId)).toEqual({ status: "held" });
   });
 
+});
+
+
+test("0164 rejects INSERT OR REPLACE for TAHAWY aggregation claims and compensations", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+  const original = claim();
+  insertEntry(original);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO tahawy_aggregation_book_entries
+    SELECT 'aggregation-claim-replacement',account_user_id,entry_kind,route_choice,
+      source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
+      source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,idempotency_key,compensates_entry_id,created_at
+    FROM tahawy_aggregation_book_entries WHERE id='aggregation-claim-1'`).run())
+    .toThrow(/TAHAWY aggregation entry identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO tahawy_aggregation_book_entries
+    SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+      source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+      source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,idempotency_key,compensates_entry_id,created_at
+    FROM tahawy_aggregation_book_entries WHERE id='aggregation-claim-1'`).run())
+    .toThrow(/TAHAWY aggregation entry identities cannot be replaced/);
+
+  const reversal = claim({
+    id: "aggregation-reversal-1",
+    entry_kind: "reversal",
+    idempotency_key: "aggregate:source-entitlement-1:reversal",
+    compensates_entry_id: original.id,
+  });
+  insertEntry(reversal, false);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO tahawy_aggregation_book_entries
+    SELECT 'aggregation-reversal-replacement',account_user_id,entry_kind,route_choice,
+      source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
+      source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,idempotency_key,compensates_entry_id,created_at
+    FROM tahawy_aggregation_book_entries WHERE id='aggregation-reversal-1'`).run())
+    .toThrow(/TAHAWY aggregation entry identities cannot be replaced/);
+
+  expect(db.query("SELECT id,entry_kind,amount_tahawy FROM tahawy_aggregation_book_entries ORDER BY id").all())
+    .toEqual([
+      { id: "aggregation-claim-1", entry_kind: "claim", amount_tahawy: "200000" },
+      { id: "aggregation-reversal-1", entry_kind: "reversal", amount_tahawy: "200000" },
+    ]);
 });

@@ -11,6 +11,7 @@ export type ReferralSettlementAttributionSnapshot = {
   orderId: string;
   reserveId: string;
   currency: string;
+  /** Legacy schema-v2 slot; must remain empty because customer ancestry is not commission attribution. */
   ancestry: {
     userIds: string[];
     edgeIds: string[];
@@ -32,7 +33,7 @@ export type ReferralSettlementAttributionSnapshot = {
   transactionReferral: {
     /** Receiving-role summary retained for compatibility with schema v2 evidence. */
     merchantIds: string[];
-    /** Owner-approved equal-share cohort: distinct original + receiving merchants. */
+    /** Horizontal beneficiaries: distinct source/original merchants only; terminal executor excluded. */
     beneficiaryMerchantIds: string[];
     routeIds: string[];
     routeParticipants: Array<{
@@ -158,14 +159,17 @@ export function buildReferralSettlementAttributionSnapshot(
       receivingMerchantId: participant.receivingMerchantId,
     })) assertIdentity(value, `transactionReferral.routeParticipants.${key}`);
     if (!Number.isSafeInteger(participant.sequenceNo) || participant.sequenceNo < 1 || participant.sequenceNo > 3
-      || participant.sequenceNo !== participant.attemptNo || participant.hopId !== participant.routeId) {
-      throw new RangeError("route participant sequence, hop, and legacy compatibility fields must agree");
-    }
-    if (participant.originalMerchantId === participant.receivingMerchantId) {
-      throw new RangeError("route participant original and receiving merchants must differ");
+      || participant.hopId !== participant.routeId) {
+      throw new RangeError("route participant sequence and hop compatibility fields must agree");
     }
     if (!Number.isSafeInteger(participant.attemptNo) || participant.attemptNo < 1 || participant.attemptNo > 3) {
       throw new RangeError("route participant attemptNo must be an integer from 1 through 3");
+    }
+    if (participant.sequenceNo !== participant.attemptNo) {
+      throw new RangeError("route participant sequence and attempt number must agree");
+    }
+    if (participant.originalMerchantId === participant.receivingMerchantId) {
+      throw new RangeError("route participant original and receiving merchants must differ");
     }
     return {
       evidenceId: participant.evidenceId,
@@ -186,40 +190,43 @@ export function buildReferralSettlementAttributionSnapshot(
   if (userIds.length !== edgeIds.length || userIds.length !== ruleVersions.length) {
     throw new RangeError("ancestry snapshot arrays must have equal lengths");
   }
-  if (attribution.hasRegistrationAttribution !== (userIds.length > 0)) {
-    throw new RangeError("customer registration-attribution flag must match the verified ancestry snapshot");
+  if (userIds.length !== 0 || attribution.hasRegistrationAttribution) {
+    throw new RangeError("customer registration ancestry must be excluded from referral settlement snapshots");
   }
   const merchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
-  const beneficiaryMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
+  const routeMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
     participant.originalMerchantId,
     participant.receivingMerchantId,
   ]))].sort();
+  // The horizontal pool rewards only merchants that referred the sale onward.
+  // The final receiving/executing merchant remains in the route and ancestry evidence,
+  // but is excluded from the beneficiary cohort unless it sourced an earlier hop.
+  const beneficiaryMerchantIds = [...new Set(routeParticipants.map((participant) => participant.originalMerchantId))].sort();
   const eligibleMerchantIds = copyDistinctIdentities(
     attribution.eligibleMerchantIds,
     "transactionReferral.beneficiaryMerchantIds",
   ).sort();
-  const expectedMerchantAncestryIds = beneficiaryMerchantIds.length > 0
-    ? beneficiaryMerchantIds
+  const expectedMerchantAncestryIds = routeMerchantIds.length > 0
+    ? routeMerchantIds
     : attribution.sellerMerchantId === null ? [] : [attribution.sellerMerchantId];
   if (JSON.stringify([...merchantAncestryIds].sort()) !== JSON.stringify([...expectedMerchantAncestryIds].sort())) {
-    throw new RangeError("merchant ancestry snapshots must cover every distinct horizontal merchant, or the fulfilled seller when no route exists");
+    throw new RangeError("merchant ancestry snapshots must cover every distinct route merchant, or the fulfilled seller when no route exists");
   }
   const hasMerchantAncestry = merchantAncestries.some((ancestry) => ancestry.userIds.length > 0);
   if (attribution.hasMerchantRegistrationAttribution !== hasMerchantAncestry) {
     throw new RangeError("merchant registration-attribution flag must match the verified merchant ancestry snapshots");
   }
-  if (beneficiaryMerchantIds.length > 0 && attribution.sellerMerchantId !== null
-    && !beneficiaryMerchantIds.includes(attribution.sellerMerchantId)) {
-    throw new RangeError("fulfilled seller must appear in the verified horizontal merchant cohort");
+  if (routeMerchantIds.length > 0 && attribution.sellerMerchantId !== null
+    && !routeMerchantIds.includes(attribution.sellerMerchantId)) {
+    throw new RangeError("fulfilled seller must appear in the verified route merchant cohort");
   }
   if (JSON.stringify(eligibleMerchantIds) !== JSON.stringify(beneficiaryMerchantIds)) {
-    throw new RangeError("transaction-referral beneficiaries must equal the distinct original and receiving merchants in verified route evidence");
+    throw new RangeError("transaction-referral beneficiaries must equal distinct source merchants in verified route evidence, excluding the terminal executor");
   }
   if (attribution.hasTransactionAttribution !== (beneficiaryMerchantIds.length > 0)) {
     throw new RangeError("transaction-attribution flag must match the verified route beneficiary snapshot");
   }
-  if ((merchantIds.length === 0) !== (routeIds.length === 0)
-    || (routeIds.length === 0) !== (routeParticipants.length === 0)) {
+  if ((routeIds.length === 0) !== (routeParticipants.length === 0)) {
     throw new RangeError("transaction-referral merchant, route, and participant evidence must either all be present or all be empty");
   }
   const evidenceIds = routeParticipants.map((participant) => participant.evidenceId);

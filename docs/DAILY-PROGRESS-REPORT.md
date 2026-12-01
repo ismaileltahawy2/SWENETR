@@ -777,3 +777,126 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - This is a source/design audit, not a route implementation or passing integration test. No route migration or writer was added. PR #60 remains Draft/unmerged; latest head CI was pending at the time of this note.
 
 - Follow-up design commit `848849ce1d523d97a7bb17f9a35743d8ae6acc0a` records the proposed additive route-chain header, sequential hop ledger, order-specific path snapshot, and acceptance tests in `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md`. This is a design-only proposal; no route migration or runtime change was made. CircleCI on the new PR #60 head was pending at the time of this report update.
+
+
+## 2026-11-06 — customer referral exclusion: implementation checkpoint
+
+- Implemented the owner decision that customers are buyers only and cannot receive referral commissions. Customer ancestry is no longer loaded by the settlement attribution resolver or accepted by the immutable snapshot builder.
+- The vertical registration-referral component now belongs only to eligible merchant registration chains. The full component goes to active merchant ancestry chains; if none exist, it remains held and is classified as no-attribution surplus.
+- The path materializer now accepts merchant paths only. The settlement writer no longer passes customer identity into path materialization. Merchant ancestry beneficiaries are checked for merchant role in both resolver logic and the database reward guard.
+- Added migrations 0153 and 0154. Migration 0153 enforces empty customer ancestry, merchant-role beneficiary membership in verified merchant ancestry, and merchant-only path contributions. Migration 0154 replaces/extends the attribution snapshot guard from 0149 to validate v2 order-specific sequential-chain route evidence. No historical ledger rows were rewritten.
+- Updated the focused planner, attribution, snapshot, path-materialization, and migration regression tests.
+- Latest observed PR #72 head at report time: d3c11dba4175a33d5f4c5db503ebbff6695d98d7. CircleCI ci/circleci: verify was pending for that exact SHA; no test suite is claimed as passed until exact-head CI reports success. The new documentation commits will create a new head and require a fresh status check.
+- PR #72 remains Draft/open/unmerged. No reserve release, payout, historical clawback, production migration, deployment, or money movement occurred.
+
+
+## 2026-11-06 — reconcile referral migration evidence and preserve P0-A order
+
+- Rechecked PR #72 exact pre-checkpoint head `9074e489dc11fd13be1b345a85821bbae5a6b33e`; CircleCI `ci/circleci: verify` = **success** for that exact SHA.
+- Exact-head recursive tree inspection and direct source reads confirm migrations 0153 and 0154. Migration 0153 installs customer ancestry/beneficiary/path exclusion guards; migration 0154 replaces/extends the 0149 attribution snapshot guard to validate v2 order-specific route evidence. The path-ledger test rejects customer path inserts; its title describes that behavior. An earlier checkpoint incorrectly claimed 0154 was absent; this is now corrected.
+- The 2026-11-06 customer exclusion remains a policy update within the referral-settlement workstream, not a new priority stream. P0-A currency provenance remains active: official byte-preserving SIX artifact acquisition/authenticity, licensing/reuse review, and exhaustive writer/read-model/export/fixture reconciliation are still open.
+- No currency registry schema/seed/release/activation, product/order precision writer, backfill, payout, reserve release, production migration, deployment, merge, or money movement occurred.
+
+
+## 2026-11-06 — partial-reversal prototype verification scope clarified
+
+- Reconciled the reversal contract against the current tests. The pure BigInt validator test already rejects a same-currency/same-exponent version mismatch; the isolated SQLite prototype test independently rejects that mismatch through a synthetic database trigger.
+- CircleCI `ci/circleci: verify` is **success** for exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51`. The configured job includes the full Bun test suite, so these prototype tests are covered by the successful CI run. No direct local Bun execution is claimed.
+- This does not prove production partial-reversal persistence: the test schema is synthetic; actual TAHAWY source/claim tables still lack immutable source-time currency-definition release identity; no production partial-reversal table/writer, Worker/D1 concurrency gate, or commit-lost-ack recovery path exists.
+- Corrected the execution-order wording so the next requirement is production source/claim precision propagation and a production-shaped D1 writer/guard, not duplicating a regression test that already exists.
+- No application behavior, production schema, migration, financial row, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-06 — P0-A server-function boundary audit
+
+- Read the exact PR #72 branch version of `src/lib/api/commerce.functions.ts` and enumerated 26 exported server functions; 10 directly touch monetary source facts, commission/financial descendants, FX, TAHAWY claims, or money read models.
+- Confirmed the existing evidence: product creation remains EGP/2; order snapshots omit immutable precision/release identity; merchant sales KPI adds all fulfilled `total_minor` values into one scalar without currency grouping; reporting FX uses runtime Intl; owner Budget Surplus totals use SQLite SUM/JS Number with no release grouping and detail rows are limited to 500 without explicit pagination; TAHAWY status omits release identity and claim-time precision comes from runtime Intl.
+- Reconfirmed the three UI formatter paths: public/merchant fixed /100 and two digits, owner Budget Surplus runtime Intl. No formatter-only patch is safe before source tuple propagation.
+- This is a bounded API/UI evidence pass. P0-A source/read-model/export/test inventory remains partially complete; package/Worker/script and full migration/fixture reconciliation are not declared complete.
+- No code, schema, migration, test, ledger, order, currency activation, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-06 — migration 0154 existence correction
+
+- A later exact-head recursive tree and direct source read confirmed `0154_customer_ancestry_snapshot_guard_update.sql` is present.
+- Migration 0153 is the customer-entitlement exclusion guard; migration 0154 replaces/extends the 0149 attribution snapshot guard for v2 sequential route evidence. They are separate, complementary migrations.
+- The earlier absence claim was incorrect and is withdrawn. No production migration or historical financial mutation occurred.
+
+
+## 2026-11-06 — migration and source-evidence revalidation
+
+- Exact PR #72 head `a90a6c2069b6d80b37bea6637213b17fe93edc90`: CircleCI `ci/circleci: verify = success`.
+- Corrected migration chain evidence: both 0153 and 0154 exist; 0153 excludes customer referral entitlements, while 0154 updates the 0149 attribution snapshot guard for v2 sequential route evidence. The earlier claim that 0154 was absent is withdrawn.
+- Read the migration test fixture and SQLite route-snapshot tests directly. The path fixture applies all numbered migrations in sorted order and asserts customer path inserts are rejected; the v2 SQLite suite exercises sequential route evidence and rejection of malformed/reordered snapshots. This is exact-head CI evidence, not production D1 verification.
+- Recomputed the uploaded List One candidate: 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; XML parse success; 280 rows; EGP 818/2. Official normalized-row corroboration exists, but raw-byte equivalence and commercial reuse permission remain open.
+- P0-A Stage 0 remains in progress. No currency release, migration, seed, activation, historical backfill, production financial writer change, payout, reserve release, merge, or deployment occurred.
+
+
+## 2026-11-06 — customer-referral exclusion database guard tests
+
+- Added a v2 settlement snapshot regression that injects non-empty customer ancestry and asserts the 0153 database guard rejects the insert.
+- Added a migration-level regression that attempts to create an aggregate referral reward for a customer-role beneficiary and asserts rejection by the verified merchant-ancestry guard.
+- Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`.
+- Existing merchant-only path tests and v2 ordered route evidence tests remain in place. These tests are covered by the exact-head configured CI run; they are not production D1 verification.
+- No historical financial records, payout, reserve release, production migration, merge, or deployment occurred.
+
+
+## 2026-11-06 — bounded server/script/package inventory
+
+- Reviewed `src/server.ts`, root verification/adaptation scripts, package roots, and route/export surfaces.
+- No independent money writer was found in the generic server wrapper or root verification scripts. The HTTP/RPC security script contains monetary test fixtures only; the adaptation script performs static checks against the commerce API. No dedicated export route or separate commerce package was identified.
+- This does not close the repository-wide P0-A inventory; all remaining callers, tables/triggers, fixtures, and read models still require reconciliation.
+- Exact head at this pass `c7c6d2a99125cb825790d2d34c7c2e8a24c2c12d`: CircleCI `ci/circleci: verify = success`.
+- No code, schema, migration, ledger, order, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-06 — source-only horizontal beneficiary rule verified
+
+- Corrected the earlier A→B→C behavior that incorrectly included terminal executor C in the horizontal reward cohort. Only source/referring merchants receive equal horizontal shares; C remains in the immutable route and vertical merchant-ancestry evidence.
+- Added migration 0155 to enforce that the v2 snapshot beneficiary set exactly matches distinct route source merchants. Direct SQL attempts to inject the terminal executor are rejected.
+- Updated attribution resolver, snapshot builder, planner expectations, A→B and A→B→C migration tests, route-role assertions, and the writer-level merchant-only vertical settlement test.
+- Removed the obsolete planner regression expecting a customer-path contribution; customer path remains zero/empty.
+- Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`.
+- PR #72 remains Draft and unmerged. No historical reward or balance was rewritten; no payout, reserve release, production migration, or deployment occurred.
+
+
+## 2026-11-06 — migration inventory extended through 0155
+
+- Recursive tree count is now 159 numbered SQL migrations through 0155; the six known duplicate numeric prefixes are unchanged.
+- Reviewed migrations 0150–0155 directly. 0151 is commission-rate provenance only (100/250 basis points), not currency precision provenance. 0152 is a held-source TAHAWY claim guard. 0153–0155 are customer entitlement exclusion, v2 route snapshot validation, and terminal-executor exclusion.
+- The full structured review of all 159 SQL migrations remains incomplete; this is a targeted tail audit. Currency tuple propagation is still absent and no precision migration is authorized.
+- Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550: CircleCI ci/circleci: verify = success.
+- No production migration, registry activation, historical backfill, payout, reserve release, or deployment occurred.
+
+
+## 2026-11-06 — TAHAWY customer-path hardening and commerce-module sweep
+
+- Closed a stale TAHAWY helper branch that still supported customer-side tree rewards. The TAHAWY planner now fails closed if customer ancestry or customer entitlement is supplied; only merchant ancestry can receive the vertical TAHAWY pool.
+- Replaced the old dual customer/merchant TAHAWY test with merchant-only conservation and forged-customer-input rejection tests.
+- Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success.
+- Reviewed the remaining 18 of 40 commerce modules. No additional production currency writer was found; the TAHAWY unit helper still assumes a minor unit without immutable precision/release identity, and FX helpers only select/check quote evidence.
+- P0-A full SQL/caller/read-model/export/fixture inventory remains incomplete. No currency registry, precision migration, activation, backfill, payout, reserve release, or deployment occurred.
+
+
+## 2026-11-06 — route-file display inventory
+
+- Completed a read of all 12 route files. Financial UI remains limited to the previously inventoried storefront, merchant dashboard, and owner/developer dashboard. No other route performs currency/commission/TAHAWY/ledger formatting; no dedicated export/download route was found.
+- This closes route-file scope only; component and external consumer inventories remain open.
+- Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-06 — commission-rate writer audit
+
+- Verified new order path uses 250 basis points and 50/20/20/10 components. The old 100bp / 50-40-10 helper is deprecated and not used for new orders; migration 0151 retains legacy 100bp snapshots.
+- No direct user instruction authorizing retroactive historical recalculation/deletion was found; historical rows were not rewritten.
+- The commission rate/version snapshot does not provide currency minor-digit or definition-release provenance.
+- Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a: CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-09 — PR #72 exact-head verification and reversal boundary checkpoint
+
+- PR #72 remains Draft/open/unmerged. Its current exact head is `8abd46e540596820c9b1eec2eeb76ec002fe45e4`; GitHub reports CircleCI `ci/circleci: verify = success` for that exact SHA (job: https://app.circleci.com/workflow/fca572ee-1179-4759-ad98-f9663facfdb6/job/fbbf8221-d1f3-476b-b6df-17c267930d66).
+- The current PR scope includes the source-family boundary audit, reserve net-consumption prototype, Association paired-projection guards, and exact arbitrary-precision TAHAWY pool cap. These remain static/design or synthetic-fixture evidence where explicitly stated; the production partial-reversal writer, source-time currency-definition release provenance, actor/source-owner authorization, exact API replay, hosted D1 concurrency, and production reversal bridge are not implemented/proven.
+- Reconfirmed migration 0157 blocks new Association TAHAWY reversal transitions until paired minor-unit and TAHAWY reconciliation controls exist. Migration 0158 restores complete seller/eligibility context guards for both Association projections. Migration 0159 uses text-digit arithmetic to enforce the exact TAHAWY Association pool cap without SQLite 64-bit/REAL arithmetic.
+- The referral-reserve prototype correctly scopes itself to the referral bucket and uses the migration 0123 interpretation: consumed amount includes all reclassification rows, pending is a subset, and remaining capacity is gross minus total reclassified amount. It is not a production reserve writer.
+- P0-A remains open: full structured migration, caller, read-model, component/export, fixture, and populated-database reconciliation is not complete. No production financial schema/writer, ledger/source state, payout, reserve release, registry activation, deployment, merge, or money movement changed in this checkpoint.

@@ -55,11 +55,12 @@ test("order placement and fulfillment reconcile ambiguous outcomes on the first-
   expect(placement).toContain('const db = requireDb().withSession("first-primary")');
   expect(placement).toContain("created = await db.prepare");
   expect(fulfillment).toContain('const db = requireDb().withSession("first-primary")');
-  expect(fulfillment).toContain("Reconcile the exact allocation and every required ledger/evidence destination on the primary");
-  expect(fulfillment).toContain("commissionEventId,user.id,allocationId,order.id,user.id");
+  expect(fulfillment).toContain("Treat a replay as success only when the complete immutable financial and");
+  expect(fulfillment).toContain("route evidence for this exact fulfilled order can be read from the primary");
+  expect(fulfillment).toContain("commissionEventId,order.id,user.id,allocationId");
   expect(fulfillment).toContain("stockout_route_order_fulfillment_evidence");
   expect(fulfillment).toContain("stockout_route_fulfilled_evidence");
-  expect(fulfillment).toContain("تعذر التحقق من السجل الأساسي");
+  expect(fulfillment).toContain("تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي");
 });
 
 
@@ -74,6 +75,6 @@ test("fulfillment retries after a lost Worker response verify the already-commit
   expect(fulfillment).toContain("commission_allocated");
   expect(fulfillment).toContain("commission_component_accruals ca");
   expect(fulfillment).toContain("stockout_route_order_fulfillment_evidence");
-  expect(fulfillment).toContain("الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل");
+  expect(fulfillment).toContain("الطلب مكتمل ودفتر العمولة مؤكد");
   expect(fulfillment).toContain("تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي");
 });

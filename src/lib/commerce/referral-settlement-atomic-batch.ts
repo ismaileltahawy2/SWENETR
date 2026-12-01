@@ -109,15 +109,16 @@ export function assertReferralSettlementBatchOrder(
   const counts = new Map<ReferralSettlementBatchPhase, number>();
   let previousOrder = -1;
   for (const command of commands) {
-    if (!command || !(command.phase in PHASE_ORDER) || !command.statement) {
+    if (!command || !Object.prototype.hasOwnProperty.call(PHASE_ORDER, command.phase) || !command.statement) {
       throw new TypeError("referral settlement batch contains an invalid command");
     }
-    const order = PHASE_ORDER[command.phase];
+    const phase = command.phase as ReferralSettlementBatchPhase;
+    const order = PHASE_ORDER[phase];
     if (order < previousOrder) {
       throw new RangeError("referral settlement batch phases are out of order");
     }
     previousOrder = order;
-    counts.set(command.phase, (counts.get(command.phase) ?? 0) + 1);
+    counts.set(phase, (counts.get(phase) ?? 0) + 1);
   }
   if (counts.get("header") !== 1 || counts.get("audit") !== 1 || counts.get("commit") !== 1) {
     throw new RangeError("referral settlement batch requires exactly one header, audit event, and commit");

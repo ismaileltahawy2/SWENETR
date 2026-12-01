@@ -1,7 +1,6 @@
 import {
   loadVerifiedReferralAncestry,
   type ReferralEdgeReader,
-  type VerifiedReferralAncestry,
 } from "./referral-ancestry-loader";
 
 type D1Rows<T> = { results?: T[] };
@@ -23,7 +22,6 @@ type SourceRow = {
   transaction_referral_share_minor: number;
   referral_tree_share_tahawy: string;
   transaction_referral_share_tahawy: string;
-  customer_user_id: string | null;
   seller_user_id: string | null;
   has_route_intent: number;
 };
@@ -95,8 +93,9 @@ export type ReferralSettlementAttribution =
         ruleVersions: string[];
       }>;
       /**
-       * Distinct original and receiving merchants present in verified
-       * fulfilled-route evidence. Both roles are owner-approved beneficiaries.
+       * Distinct source/original merchants that referred the sale onward.
+       * The terminal receiving/executing merchant remains route evidence but
+       * is excluded from the horizontal beneficiary cohort.
        */
       eligibleMerchantIds: string[];
       routeIds: string[];
@@ -136,7 +135,7 @@ function isPositiveSafeInteger(value: unknown): value is number {
 
 function fail(
   reason: Extract<ReferralSettlementAttribution, { ok: false }>["reason"],
-): ReferralSettlementAttribution {
+): Extract<ReferralSettlementAttribution, { ok: false }> {
   return { ok: false, reason };
 }
 
@@ -169,17 +168,38 @@ async function resolveMerchantAncestries(
       ruleVersions: ancestry.ok ? ancestry.ruleVersions : [],
     });
   }
+
+  const referrerIds = [...new Set(ancestries.flatMap((item) => item.rootToLeafUserIds))];
+  if (referrerIds.length > 0) {
+    let roleRows: Array<{ id: string; role: string }>;
+    try {
+      const placeholders = referrerIds.map(() => "?").join(",");
+      const response = await db.prepare(
+        `SELECT id,role FROM users WHERE id IN (${placeholders})`,
+      ).bind(...referrerIds).all<{ id: string; role: string }>();
+      if (!Array.isArray(response.results)) return { ok: false, reason: "invalid_ancestry" };
+      roleRows = response.results;
+    } catch {
+      return { ok: false, reason: "invalid_ancestry" };
+    }
+    const roleById = new Map(roleRows.map((row) => [row.id, row.role]));
+    if (referrerIds.some((id) => roleById.get(id) !== "merchant")) {
+      return { ok: false, reason: "invalid_ancestry" };
+    }
+  }
+
   return { ok: true, ancestries };
 }
 
 /**
  * Read-only server-side attribution resolver for one held v2 referral reserve.
  *
- * It derives the customer ancestry from the persisted customer account and the
- * transaction-referral merchant set from fulfilled stockout route evidence.
- * It never accepts caller-supplied beneficiary IDs, writes ledger rows, or
- * changes reward/payout status. Missing attribution is represented by an empty
- * beneficiary set; malformed or incomplete evidence fails closed.
+ * It derives merchant registration ancestry and the transaction-referral
+ * merchant set from fulfilled stockout route evidence. Customer identity and
+ * customer registration ancestry are deliberately excluded. It never accepts
+ * caller-supplied beneficiary IDs, writes ledger rows, or changes reward/payout
+ * status. Missing attribution is represented by an empty beneficiary set;
+ * malformed or incomplete evidence fails closed.
  */
 export async function loadVerifiedReferralSettlementAttribution(
   db: ReferralSettlementAttributionReader,
@@ -200,7 +220,6 @@ export async function loadVerifiedReferralSettlementAttribution(
          a.transaction_referral_share_minor AS transaction_referral_share_minor,
          a.referral_tree_share_tahawy AS referral_tree_share_tahawy,
          a.transaction_referral_share_tahawy AS transaction_referral_share_tahawy,
-         o.customer_user_id AS customer_user_id,
          o.merchant_id AS seller_user_id,
          (EXISTS (
            SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id
@@ -245,7 +264,6 @@ export async function loadVerifiedReferralSettlementAttribution(
     || rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor
       !== rawSource.referral_share_minor
     || !Number.isSafeInteger(rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor)
-    || (rawSource.customer_user_id !== null && !isNonEmptyTrimmed(rawSource.customer_user_id))
     || (rawSource.seller_user_id !== null && !isNonEmptyTrimmed(rawSource.seller_user_id))
     || (rawSource.has_route_intent !== 0 && rawSource.has_route_intent !== 1)
   ) {
@@ -254,22 +272,8 @@ export async function loadVerifiedReferralSettlementAttribution(
 
   const source = rawSource as SourceRow;
 
-  let ancestry: VerifiedReferralAncestry = {
-    ok: false,
-    reason: "no_referral_attribution",
-    rootToLeafUserIds: [],
-    edgeIdsRootToLeaf: [],
-    ruleVersions: [],
-  };
-  if (source.customer_user_id !== null) {
-    ancestry = await loadVerifiedReferralAncestry(db, source.customer_user_id);
-  }
-  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
-    return fail(ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
-  }
-
-
-
+  // Customer ancestry is intentionally not loaded: customer accounts are buyers only
+  // and can never become referral beneficiaries or affect the vertical pool.
   let currentEvidenceRows: RouteEvidenceRow[];
   try {
     const response = await db.prepare(
@@ -347,15 +351,15 @@ export async function loadVerifiedReferralSettlementAttribution(
       transactionReferralShareMinor: source.transaction_referral_share_minor,
       referralTreeShareTahawy: source.referral_tree_share_tahawy,
       transactionReferralShareTahawy: source.transaction_referral_share_tahawy,
-      rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
-      ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
-      ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+      rootToLeafUserIds: [],
+      ancestryEdgeIdsRootToLeaf: [],
+      ancestryRuleVersions: [],
       sellerMerchantId: source.seller_user_id,
       merchantAncestries: merchantAncestryResult.ancestries,
       eligibleMerchantIds: [],
       routeIds: [],
       routeParticipants: [],
-      hasRegistrationAttribution: ancestry.ok,
+      hasRegistrationAttribution: false,
       hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
       hasTransactionAttribution: false,
     };
@@ -441,6 +445,7 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
 
   const merchantIds = new Set<string>();
+  const beneficiaryMerchantIds = new Set<string>();
   const routeIds = new Set<string>();
   const evidenceIds = new Set<string>();
   const routeParticipants: VerifiedRouteParticipantEvidence[] = [];
@@ -477,6 +482,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     }
     merchantIds.add(raw.original_merchant_id);
     merchantIds.add(raw.receiving_merchant_id);
+    beneficiaryMerchantIds.add(raw.original_merchant_id);
     routeIds.add(raw.route_id);
     routeParticipants.push({
       evidenceId: raw.evidence_id,
@@ -513,16 +519,19 @@ export async function loadVerifiedReferralSettlementAttribution(
     transactionReferralShareMinor: source.transaction_referral_share_minor,
     referralTreeShareTahawy: source.referral_tree_share_tahawy,
     transactionReferralShareTahawy: source.transaction_referral_share_tahawy,
-    rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
-    ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
-    ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
     sellerMerchantId: source.seller_user_id,
     merchantAncestries: merchantAncestryResult.ancestries,
-    eligibleMerchantIds: [...merchantIds].sort(),
+    // Only source merchants that routed the sale onward earn the horizontal pool.
+    // The terminal receiving/executing merchant is preserved in route evidence,
+    // but is not a referral beneficiary unless it was itself a source on an earlier hop.
+    eligibleMerchantIds: [...beneficiaryMerchantIds].sort(),
     routeIds: [...routeIds].sort(),
     routeParticipants,
-    hasRegistrationAttribution: ancestry.ok,
+    hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
-    hasTransactionAttribution: merchantIds.size > 0,
+    hasTransactionAttribution: beneficiaryMerchantIds.size > 0,
   };
 }

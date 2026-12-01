@@ -9,17 +9,14 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
-  for (
-    const file of readdirSync(migrationDir)
-      .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
-      .sort()
-  ) {
+  const appliedMigrations = readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
+    .sort();
+  for (const file of appliedMigrations) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-
-    if (migration.replace(/--.*$/gm, "").trim()) {
-      db.exec(migration);
-    }
+    if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
   }
+  const hasCommissionRateSnapshot = appliedMigrations.some((name) => name.startsWith("0151_commission_rate_250bp_versioned"));
 
   for (const [id, role] of [
     ["merchant-a", "merchant"],
@@ -135,22 +132,50 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       `test-fulfilled-idempotency-${index + 1}`,
     );
 
-    db.query(
-      `INSERT INTO commission_allocations
-        (id, order_id, idempotency_key, currency, gross_minor,
-         commission_minor, project_share_minor, referral_share_minor,
-         association_pool_minor)
-       VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
-    ).run(
-      `allocation-${index + 1}`,
-      id,
-      `test-commission-idempotency-${index + 1}`,
-    );
+    if (hasCommissionRateSnapshot) {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, project_share_minor, referral_share_minor,
+           association_pool_minor, commission_rate_basis_points, commission_rate_version)
+         VALUES (?, ?, ?, 'EGP', 10000, 250, 125, 100, 25, 250, 'commission-rate-v2-250bp')`,
+      ).run(`allocation-${index + 1}`, id, `test-commission-idempotency-${index + 1}`);
+    } else {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, project_share_minor, referral_share_minor, association_pool_minor)
+         VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
+      ).run(`allocation-${index + 1}`, id, `test-commission-idempotency-${index + 1}`);
+    }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
   }
 
   return db;
+}
+
+function referralSettlementSnapshot(
+  allocationId: string,
+  orderId: string,
+  reserveId: string,
+  sellerMerchantId: string,
+  merchantAncestry: { userIds: string[]; edgeIds: string[]; ruleVersions: string[] } = {
+    userIds: [], edgeIds: [], ruleVersions: [],
+  },
+) {
+  return JSON.stringify({
+    schemaVersion: 2,
+    allocationId,
+    orderId,
+    reserveId,
+    currency: "EGP",
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId,
+    merchantAncestry,
+    merchantAncestries: [{ merchantId: sellerMerchantId, ...merchantAncestry }],
+    transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
+  });
 }
 
 function insertRoute(
@@ -211,8 +236,9 @@ function insertFulfilledSales(db: Database, merchantId: string, productId: strin
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor)
-      VALUES (?,?,?,'EGP',10000,100,50,40,10)
+         project_share_minor,referral_share_minor,association_pool_minor,
+         commission_rate_basis_points,commission_rate_version)
+      VALUES (?,?,?,'EGP',10000,250,125,100,25,250,'commission-rate-v2-250bp')
     `).run(`${prefix}-allocation-${index}`,orderId,`${prefix}-allocation-key-${index}`);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
   }
@@ -444,6 +470,9 @@ test(
         attempt_no: 1,
       });
 
+      db.query(`INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+        VALUES ('origin-inflated-sales','merchant-a','Inflated Sales Origin',100,0,'active','canonical-1')`).run();
+
       expect(() =>
         insertRoute(db, {
           id: "route-stocked",
@@ -464,6 +493,7 @@ test(
         insertRoute(db, {
           id: "route-inflated-sales",
           idempotencyKey: "route-inflated-sales-key",
+          originalProductId: "origin-inflated-sales",
           confirmedFulfilledSales: 4,
         }),
       ).toThrow(/stockout route requires three real fulfilled sales of the exact canonical product/);
@@ -489,7 +519,7 @@ test("a caller-supplied sales count cannot replace three real fulfilled canonica
       INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key, verification_status, verified_at)
       VALUES ('canonical-no-sales', 'Fixture', 'No Sales', 'new',
-        'fixture-no-sales', 'verified', '2026-10-27T00:00:00Z')
+        '["fixture","no sales","2025","","","","","new","",""]', 'verified', '2026-10-27T00:00:00Z')
     `).run();
     db.query(`
       INSERT INTO products
@@ -815,7 +845,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "UPDATE user_notifications SET route_id='route-2' WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit identity is immutable/);
+    ).toThrow(/stockout notification audit fields are immutable/);
 
     expect(() =>
       db.query(
@@ -835,13 +865,13 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "UPDATE user_notifications SET user_id='merchant-b' WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit identity is immutable/);
+    ).toThrow(/stockout notification audit fields are immutable/);
 
     expect(() =>
       db.query(
         "DELETE FROM user_notifications WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit records cannot be deleted/);
+    ).toThrow(/stockout notification audit evidence cannot be deleted/);
 
     db.query(
       "UPDATE user_notifications SET read_at=datetime('now') WHERE id='notification-origin' AND user_id='merchant-a'",
@@ -900,12 +930,58 @@ test("the third notified referral may hide the listing and no fourth attempt is 
     expect(() =>
       insertRoute(db, {
         id: "route-4",
-        receivingProductId: "receiver-product-b",
+        receivingProductId: "receiver-product",
         receivingMerchantId: "merchant-b",
         attemptNo: 4,
         idempotencyKey: "route-idempotency-4",
       }),
     ).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0115 final-route listing pause failure rolls back the route terminal transition", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db, { id: "route-0115-attempt-1", attemptNo: 1, idempotencyKey: "route-0115-attempt-1-key" });
+    markRouteNotified(db, "route-0115-attempt-1");
+    insertRoute(db, { id: "route-0115-attempt-2", receivingProductId: "receiver-product-c", receivingMerchantId: "merchant-c", attemptNo: 2, idempotencyKey: "route-0115-attempt-2-key" });
+    markRouteNotified(db, "route-0115-attempt-2");
+    insertRoute(db, {
+      id: "route-0115-rollback",
+      receivingProductId: "receiver-product-d",
+      receivingMerchantId: "merchant-d",
+      attemptNo: 3,
+      idempotencyKey: "route-0115-rollback-key",
+    });
+    markRouteNotified(db, "route-0115-rollback");
+
+    db.exec(`
+      CREATE TRIGGER test_abort_origin_listing_pause
+      BEFORE UPDATE OF status, deleted_at ON products
+      WHEN OLD.id = 'origin-product'
+      BEGIN
+        SELECT RAISE(ABORT, 'injected origin listing pause failure');
+      END;
+    `);
+
+    expect(() => db.query(`
+      UPDATE stockout_referral_routes
+      SET route_status='listing_hidden'
+      WHERE id='route-0115-rollback'
+    `).run()).toThrow(/injected origin listing pause failure/);
+
+    expect(db.query(`
+      SELECT route_status FROM stockout_referral_routes
+      WHERE id='route-0115-rollback'
+    `).get()).toEqual({ route_status: "restock_notified" });
+
+    expect(db.query(`
+      SELECT status, deleted_at FROM products WHERE id='origin-product'
+    `).get()).toEqual({ status: "active", deleted_at: null });
   } finally {
     db.close();
   }
@@ -923,7 +999,7 @@ test("route order intent requires the exact receiving product and is append-only
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-1','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-1','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-key-1',NULL)`,
     ).run();
@@ -933,7 +1009,7 @@ test("route order intent requires the exact receiving product and is append-only
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-1','route-1','order-route-1','order-route-key-1','origin-product',
-         'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
     ).run();
 
     expect(() =>
@@ -965,7 +1041,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-key-mismatch','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-key-mismatch','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
          'canonical-1','actual-order-key',NULL)`,
     ).run();
@@ -976,7 +1052,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-key-mismatch','route-1','order-route-key-mismatch','different-intent-key',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
 
@@ -1000,7 +1076,7 @@ test("route order intent cannot be recorded before the route notification state 
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-unnotified','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-unnotified','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-key-unnotified',NULL)`,
     ).run();
@@ -1011,7 +1087,7 @@ test("route order intent cannot be recorded before the route notification state 
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-unnotified','route-1','order-route-unnotified','order-route-key-unnotified',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
   } finally {
@@ -1041,7 +1117,7 @@ test("route order intent rejects an order for the origin product", () => {
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-origin','route-1','order-route-origin','order-route-key-origin',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
   } finally {
@@ -1061,7 +1137,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-evidence','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-evidence-key',NULL)`,
     ).run();
@@ -1071,7 +1147,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-evidence','route-1','order-route-evidence','order-route-evidence-key',
-         'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
     ).run();
 
     db.query(
@@ -1092,7 +1168,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-before-fulfillment','route-1','order-route-evidence',
            'allocation-route-evidence','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-b')`,
+           'receiver-product','merchant-b')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1107,8 +1183,8 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
-         'Other delivery address',1,10000,10000,10000,'EGP','fulfilled',NULL,'not_applicable',
+       VALUES ('order-route-evidence-other','receiver-product','merchant-b','Other Customer','0123456788',
+         'Other delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-route-evidence-other-key',NULL)`,
     ).run();
     db.query(
@@ -1119,6 +1195,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          'EGP',10000,100,50,40,10)`,
     ).run();
 
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence-other'").run();
     db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
     ).run();
@@ -1130,7 +1207,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-wrong-allocation','route-1','order-route-evidence',
            'allocation-route-evidence-other','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-b')`,
+           'receiver-product','merchant-b')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1147,7 +1224,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-wrong-recipient','route-1','order-route-evidence',
            'allocation-route-evidence','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-a')`,
+           'receiver-product','merchant-a')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1180,7 +1257,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          receiving_product_id,receiving_merchant_id)
        VALUES ('evidence-route-1','route-1','order-route-evidence',
          'allocation-route-evidence','intent-evidence','canonical-1',
-         'receiver-product-b','merchant-b')`,
+         'receiver-product','merchant-b')`,
     ).run();
 
     expect(
@@ -1375,7 +1452,7 @@ test("referral reserve reclassification schema stays held until destinations rec
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-reserve-reclass','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-key',NULL)`,
     ).run();
@@ -1398,8 +1475,8 @@ test("referral reserve reclassification schema stays held until destinations rec
       `INSERT INTO commission_referral_settlements
         (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
        VALUES ('settlement-reclass','allocation-reserve-reclass','order-reserve-reclass',
-         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}')`,
-    ).run();
+         'reserve-reclass','settlement-reclass-key','EGP',?)`,
+    ).run(referralSettlementSnapshot("allocation-reserve-reclass", "order-reserve-reclass", "reserve-reclass", "merchant-b"));
 
     db.query(
       `INSERT INTO commission_reserve_reclassifications
@@ -1466,7 +1543,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-reserve-reclass-success','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-reserve-reclass-success','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-success-key',NULL)`,
     ).run();
@@ -1481,6 +1558,8 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'commission-split-v2-50-20-20-10',20,20)`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
+      .run("edge-merchant-a-b", "merchant-a", "merchant-b", "MERCHANTA", "verified", "tree-v1");
     db.query(
       `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
        VALUES ('reserve-reclass-success','allocation-reserve-reclass-success','referral',40,'held_for_review')`,
@@ -1491,8 +1570,14 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
        VALUES ('settlement-reclass-success','allocation-reserve-reclass-success',
          'order-reserve-reclass-success','reserve-reclass-success',
-         'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}')`,
-    ).run();
+         'settlement-reclass-success-key','EGP',?)`,
+    ).run(referralSettlementSnapshot(
+      "allocation-reserve-reclass-success",
+      "order-reserve-reclass-success",
+      "reserve-reclass-success",
+      "merchant-b",
+      { userIds: ["merchant-a"], edgeIds: ["edge-merchant-a-b"], ruleVersions: ["tree-v1"] },
+    ));
     db.query(
       `INSERT INTO commission_reserve_reclassifications
         (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
@@ -1506,9 +1591,21 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
          destination_id,amount_minor,currency,idempotency_key)
        VALUES ('reclass-transaction-success','settlement-reclass-success','allocation-reserve-reclass-success',
-         'reserve-reclass-success','transaction_referral','transaction_referral_reward',
-         'transaction-reward-reclass-success',20,'EGP','reclass-transaction-success-key')`,
+         'reserve-reclass-success','transaction_referral','budget_surplus',
+         'surplus-reclass-success',20,'EGP','reclass-transaction-success-key')`,
     ).run();
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('surplus-reclass-success','allocation-reserve-reclass-success','referral',20,'EGP',
+         'no_referral_attribution','surplus-reclass-success-key')`,
+    ).run();
+
+    const beneficiaryGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_beneficiary_in_snapshot'",
+    ).get() as { sql: string };
+    expect(beneficiaryGuard.sql).toContain("$.merchantAncestries");
+    expect(beneficiaryGuard.sql).not.toContain("$.ancestry.userIds");
 
     db.query(
       `INSERT INTO referral_tree_rewards
@@ -1519,14 +1616,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
          '{"source":"verified-test-fixture"}')`,
     ).run();
-    db.query(
-      `INSERT INTO transaction_referral_rewards
-        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
-         amount_minor,currency,rule_version,eligibility_snapshot)
-       VALUES ('transaction-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-c','merchant-b',20,'EGP',
-         'transaction-referral-v1','{"source":"verified-test-fixture"}')`,
-    ).run();
+
 
     db.query(
       "UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-reclass-success'",
@@ -1542,10 +1632,10 @@ test("full referral reserve can be atomically reclassified to exact held reward 
       db.query(
         `SELECT
            (SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id='allocation-reserve-reclass-success') AS tree_minor,
-           (SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id='allocation-reserve-reclass-success') AS transaction_minor,
+           (SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id='allocation-reserve-reclass-success' AND bucket_key='referral') AS surplus_minor,
            (SELECT SUM(amount_minor) FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-success') AS reclassified_minor`,
       ).get(),
-    ).toEqual({ tree_minor: 20, transaction_minor: 20, reclassified_minor: 40 });
+    ).toEqual({ tree_minor: 20, surplus_minor: 20, reclassified_minor: 40 });
 
     expect(() =>
       db.query(
@@ -1690,7 +1780,7 @@ test("durable stockout notification recipient cannot be reassigned", () => {
       db.query(
         "UPDATE user_notifications SET user_id='merchant-c' WHERE id='test-notification-route-1-0'",
       ).run(),
-    ).toThrow(/stockout notification identity is immutable/);
+    ).toThrow(/stockout notification audit fields are immutable/);
 
     expect(
       db.query(
@@ -1755,6 +1845,14 @@ test("durable stockout notification audit evidence cannot be deleted", () => {
     insertRoute(db);
     markRouteNotified(db, "route-1");
 
+    expect(
+      db.query(
+        `SELECT COUNT(*) AS count FROM sqlite_master
+         WHERE type='trigger' AND tbl_name='user_notifications'
+           AND upper(sql) LIKE '%BEFORE DELETE%'`,
+      ).get(),
+    ).toEqual({ count: 1 });
+
     expect(() =>
       db.query(
         "DELETE FROM user_notifications WHERE id='test-notification-route-1-0'",
@@ -1779,8 +1877,8 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
     insertRoute(db);
     db.query(
       `INSERT INTO user_notifications
-        (id,user_id,kind,title,message)
-       VALUES ('general-notification','merchant-a','general','Original title','Original message')`,
+        (id,user_id,kind,route_id,title,message)
+       VALUES ('general-notification','merchant-a','general',NULL,'Original title','Original message')`,
     ).run();
 
     expect(() =>
@@ -1915,7 +2013,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       WHERE order_id='order-terminal-c'
     `).get()).toEqual({ count: 2 });
 
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b'").run();
+    db.query("UPDATE orders SET status='accepted' WHERE id='order-terminal-b' AND status='pending'").run();
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -1923,6 +2021,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       VALUES ('allocation-terminal-b','order-terminal-b','allocation-terminal-b-key',
               'EGP',10000,100,50,40,10)
     `).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b' AND status='accepted'").run();
 
     db.query(`
       INSERT INTO stockout_route_order_fulfillment_evidence
@@ -2078,7 +2177,7 @@ test("order route snapshots reject mutation and fulfillment without the complete
               'canonical-1','2025','snapshot-guard-wrong-root-header-key')
     `).run()).toThrow(/complete verified route terminal/);
 
-        db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order'").run();
+    db.query("UPDATE orders SET status='accepted' WHERE id='snapshot-guard-order' AND status='pending'").run();
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -2086,6 +2185,7 @@ test("order route snapshots reject mutation and fulfillment without the complete
       VALUES ('snapshot-guard-allocation','snapshot-guard-order',
               'snapshot-guard-allocation-key','EGP',10000,100,50,40,10)
     `).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order' AND status='accepted'").run();
 
     expect(() => db.query(`
       INSERT INTO stockout_route_order_fulfillment_evidence
@@ -2130,6 +2230,7 @@ test("legacy route compatibility link binds only the exact verified sequential h
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('legacy-route-match','chain-legacy-link','legacy-link-hop')
     `).run();
+    markRouteNotified(db, "legacy-route-match");
 
     insertRoute(db, {
       id: "legacy-route-mismatch",
@@ -2141,7 +2242,7 @@ test("legacy route compatibility link binds only the exact verified sequential h
     expect(() => db.query(`
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('legacy-route-mismatch','chain-legacy-link','legacy-link-hop')
-    `).run()).toThrow(/exact sequential hop/);
+    `).run()).toThrow(/stockout legacy hop link identities cannot be replaced/);
   } finally {
     db.close();
   }
@@ -2302,6 +2403,305 @@ test("a product cannot start or join a second route chain", () => {
       .toEqual({ count: 2 });
     expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_hops").get())
       .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route source facts", () => {
+  const db = createDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    insertRoute(db);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_referral_routes
+      SELECT 'route-replacement',original_product_id,original_merchant_id,
+        receiving_product_id,receiving_merchant_id,canonical_product_id,
+        manufacturing_year,confirmed_fulfilled_sales,identity_verified,
+        original_stock_at_route,attempt_no,idempotency_key,route_status,created_at
+      FROM stockout_referral_routes WHERE id='route-1'`).run())
+      .toThrow(/stockout route identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_referral_routes
+      SELECT id,original_product_id,original_merchant_id,receiving_product_id,
+        receiving_merchant_id,canonical_product_id,manufacturing_year,
+        confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+        attempt_no,idempotency_key,route_status,created_at
+      FROM stockout_referral_routes WHERE id='route-1'`).run())
+      .toThrow(/stockout route identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_chains
+      (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+       created_by_user_id,creation_source,idempotency_key)
+      VALUES ('replace-chain','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','replace-chain-key')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_chains
+      SELECT 'chain-replacement',root_product_id,root_merchant_id,canonical_product_id,
+        manufacturing_year,created_by_user_id,creation_source,idempotency_key,created_at
+      FROM stockout_route_chains WHERE id='replace-chain'`).run())
+      .toThrow(/stockout route chain identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_hops
+      (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,
+       manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('replace-hop','replace-chain',1,NULL,'origin-product','merchant-a',
+        'receiver-product','merchant-b','canonical-1','2025','merchant-a','manual',
+        'replace-hop-key')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_hops
+      SELECT 'hop-replacement',chain_id,sequence_no,parent_hop_id,source_product_id,
+        source_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,
+        manufacturing_year,actor_user_id,creation_source,idempotency_key,created_at
+      FROM stockout_route_hops WHERE id='replace-hop'`).run())
+      .toThrow(/stockout route hop identities cannot be replaced/);
+
+    db.query(`INSERT INTO user_notifications
+      (id,user_id,kind,route_id,title,message)
+      VALUES ('replace-notification','merchant-a','stockout_referral','route-1',
+        'Stockout route','A route notification fixture')`).run();
+    expect(() => db.query(`INSERT OR REPLACE INTO user_notifications
+      (id,user_id,kind,route_id,title,message)
+      SELECT 'notification-replacement',user_id,kind,route_id,title,message
+      FROM user_notifications WHERE id='replace-notification'`).run())
+      .toThrow(/stockout notification audit identities cannot be replaced/);
+
+    const referralCode = db.query(
+      "SELECT referral_code FROM user_referral_codes WHERE user_id='merchant-a'",
+    ).get() as { referral_code: string };
+    expect(() => db.query(`INSERT OR REPLACE INTO user_referral_codes
+      (user_id,referral_code,status,created_at)
+      SELECT 'merchant-d',referral_code,status,created_at
+      FROM user_referral_codes WHERE user_id='merchant-a'`).run())
+      .toThrow(/referral code identities cannot be replaced/);
+
+    db.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence)
+      VALUES ('replace-edge','merchant-a','merchant-b',?,'held','test-evidence')`)
+      .run(referralCode.referral_code);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO referral_tree_edges
+      SELECT 'edge-replacement',parent_user_id,child_user_id,referral_code_snapshot,
+        status,verification_evidence,rule_version,created_at,verified_at
+      FROM referral_tree_edges WHERE id='replace-edge'`).run())
+      .toThrow(/referral ancestry edge identities cannot be replaced/);
+
+    expect(db.query("SELECT id,attempt_no FROM stockout_referral_routes").all())
+      .toEqual([{ id: "route-1", attempt_no: 1 }]);
+    expect(db.query("SELECT id,sequence_no FROM stockout_route_hops").all())
+      .toEqual([{ id: "replace-hop", sequence_no: 1 }]);
+    expect(db.query("SELECT id,child_user_id FROM referral_tree_edges").all())
+      .toEqual([{ id: "replace-edge", child_user_id: "merchant-b" }]);
+    expect(db.query("SELECT user_id,referral_code FROM user_referral_codes WHERE user_id='merchant-a'").get())
+      .toEqual({ user_id: "merchant-a", referral_code: referralCode.referral_code });
+
+    const replaceGuards = db.query(`
+      SELECT name FROM sqlite_schema
+      WHERE type='trigger' AND name IN (
+        'trg_user_referral_codes_no_replace',
+        'trg_referral_tree_edges_no_replace',
+        'trg_stockout_referral_routes_no_replace',
+        'trg_stockout_route_order_intents_no_replace',
+        'trg_stockout_route_fulfilled_evidence_no_replace',
+        'trg_stockout_route_chains_no_replace',
+        'trg_stockout_route_hops_no_replace',
+        'trg_stockout_route_legacy_hop_links_no_replace',
+        'trg_stockout_route_order_snapshots_no_replace',
+        'trg_stockout_route_order_snapshot_hops_no_replace',
+        'trg_stockout_route_order_fulfillment_evidence_no_replace',
+        'trg_canonical_product_identity_events_no_replace',
+        'trg_stockout_notifications_no_replace'
+      )
+    `).all() as Array<{ name: string }>;
+    expect(new Set(replaceGuards.map((row) => row.name))).toEqual(new Set([
+      'trg_user_referral_codes_no_replace',
+      'trg_referral_tree_edges_no_replace',
+      'trg_stockout_referral_routes_no_replace',
+      'trg_stockout_route_order_intents_no_replace',
+      'trg_stockout_route_fulfilled_evidence_no_replace',
+      'trg_stockout_route_chains_no_replace',
+      'trg_stockout_route_hops_no_replace',
+      'trg_stockout_route_legacy_hop_links_no_replace',
+      'trg_stockout_route_order_snapshots_no_replace',
+      'trg_stockout_route_order_snapshot_hops_no_replace',
+      'trg_stockout_route_order_fulfillment_evidence_no_replace',
+      'trg_canonical_product_identity_events_no_replace',
+      'trg_stockout_notifications_no_replace',
+    ]));
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfillment, and identity-audit evidence", () => {
+  const db = createDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+       referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+      VALUES ('order-intent-replace','receiver-product','merchant-b','Test Customer',
+        '0123456789','Test delivery address',1,100,100,100,'EGP','pending',
+        NULL,'not_applicable','canonical-1','order-intent-replace-key',NULL)`).run();
+
+    db.query(`INSERT INTO stockout_route_order_intents
+      (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+      VALUES ('intent-replace','route-1','order-intent-replace','order-intent-replace-key',
+        'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`).run();
+
+    db.query("UPDATE orders SET status='accepted' WHERE id='order-intent-replace' AND status='pending'").run();
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor)
+      VALUES ('allocation-intent-replace','order-intent-replace',
+        'allocation-intent-replace-key','EGP',100,10,5,4,1)`).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-intent-replace' AND status='accepted'").run();
+    db.query(`INSERT INTO stockout_route_fulfilled_evidence
+      (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+       receiving_product_id,receiving_merchant_id)
+      VALUES ('legacy-fulfilled-evidence','route-1','order-intent-replace',
+        'allocation-intent-replace','intent-replace','canonical-1',
+        'receiver-product','merchant-b')`).run();
+
+    function isolateNoReplace(table: string, guard: string) {
+      const rows = db.query(`
+        SELECT name FROM sqlite_schema
+        WHERE type='trigger' AND tbl_name=? AND upper(sql) LIKE '%BEFORE INSERT%'
+          AND name<>?
+      `).all(table, guard) as Array<{ name: string }>;
+      for (const row of rows) {
+        db.exec(`DROP TRIGGER "${row.name.replace(/"/g, '""')}"`);
+      }
+    }
+
+    isolateNoReplace("stockout_route_order_intents", "trg_stockout_route_order_intents_no_replace");
+    isolateNoReplace("stockout_route_fulfilled_evidence", "trg_stockout_route_fulfilled_evidence_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_fulfilled_evidence
+      SELECT 'legacy-fulfilled-replacement',route_id,order_id,allocation_id,
+        route_intent_id,canonical_product_id,receiving_product_id,
+        receiving_merchant_id,evidence_at
+      FROM stockout_route_fulfilled_evidence WHERE id='legacy-fulfilled-evidence'`).run())
+      .toThrow(/stockout fulfilled route evidence identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_intents
+      SELECT 'intent-replacement',route_id,order_id,idempotency_key,original_product_id,
+        original_merchant_id,receiving_product_id,receiving_merchant_id,
+        canonical_product_id,manufacturing_year,created_at
+      FROM stockout_route_order_intents WHERE id='intent-replace'`).run())
+      .toThrow(/stockout route order intent identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_chains
+      (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+       created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-replace-evidence','origin-product','merchant-a','canonical-1',
+        '2025','merchant-a','manual','chain-replace-evidence-key')`).run();
+
+    db.query(`INSERT INTO stockout_route_hops
+      (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,
+       manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-replace-evidence','chain-replace-evidence',1,NULL,'origin-product',
+        'merchant-a','receiver-product','merchant-b','canonical-1','2025',
+        'merchant-a','manual','hop-replace-evidence-key')`).run();
+
+    isolateNoReplace("stockout_route_legacy_hop_links", "trg_stockout_route_legacy_hop_links_no_replace");
+    db.query(`INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('route-1','chain-replace-evidence','hop-replace-evidence')`).run();
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_legacy_hop_links
+      SELECT route_id,chain_id,hop_id FROM stockout_route_legacy_hop_links
+      WHERE route_id='route-1'`).run())
+      .toThrow(/legacy hop link identities cannot be replaced/);
+
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+       canonical_product_id,idempotency_key,status)
+      VALUES ('order-snapshot-replace','receiver-product','merchant-b','Test Customer',
+        '01000000000','Test Address',1,10000,10000,10000,'EGP','canonical-1',
+        'order-snapshot-replace-key','pending')`).run();
+
+    db.query(`INSERT INTO stockout_route_order_snapshots
+      (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+       root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-replace','order-snapshot-replace','chain-replace-evidence',
+        'hop-replace-evidence',1,'origin-product','merchant-a','canonical-1',
+        '2025','snapshot-replace-key')`).run();
+
+    isolateNoReplace("stockout_route_order_snapshots", "trg_stockout_route_order_snapshots_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_snapshots
+      SELECT 'snapshot-replacement',order_id,chain_id,terminal_hop_id,hop_count,
+        root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+        idempotency_key,created_at
+      FROM stockout_route_order_snapshots WHERE id='snapshot-replace'`).run())
+      .toThrow(/stockout order snapshot identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_order_snapshot_hops
+      (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-snapshot-replace',1,'snapshot-replace',
+        'chain-replace-evidence','hop-replace-evidence')`).run();
+
+    isolateNoReplace("stockout_route_order_snapshot_hops", "trg_stockout_route_order_snapshot_hops_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_snapshot_hops
+      SELECT order_id,sequence_no,snapshot_id,chain_id,hop_id,created_at
+      FROM stockout_route_order_snapshot_hops
+      WHERE order_id='order-snapshot-replace'`).run())
+      .toThrow(/snapshot hop identities cannot be replaced/);
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-snapshot-replace'").run();
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor)
+      VALUES ('allocation-snapshot-replace','order-snapshot-replace',
+        'allocation-snapshot-replace-key','EGP',10000,100,50,40,10)`).run();
+
+    db.query(`INSERT INTO stockout_route_order_fulfillment_evidence
+      (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-replace','snapshot-replace','order-snapshot-replace',
+        'allocation-snapshot-replace','chain-replace-evidence',
+        'hop-replace-evidence',1)`).run();
+
+    isolateNoReplace("stockout_route_order_fulfillment_evidence",
+      "trg_stockout_route_order_fulfillment_evidence_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_fulfillment_evidence
+      SELECT 'fulfillment-replacement',snapshot_id,order_id,allocation_id,chain_id,
+        terminal_hop_id,hop_count,evidence_at
+      FROM stockout_route_order_fulfillment_evidence WHERE id='fulfillment-replace'`).run())
+      .toThrow(/stockout route fulfillment evidence identities cannot be replaced/);
+
+    db.query(`INSERT INTO canonical_product_identity_events
+      (id,canonical_product_id,actor_user_id,previous_status,new_status,note)
+      VALUES ('canonical-event-replace','canonical-1','merchant-a',
+        'verified','held','test identity review event')`).run();
+
+    isolateNoReplace("canonical_product_identity_events",
+      "trg_canonical_product_identity_events_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO canonical_product_identity_events
+      SELECT id,canonical_product_id,actor_user_id,
+        previous_status,new_status,note,created_at
+      FROM canonical_product_identity_events WHERE id='canonical-event-replace'`).run())
+      .toThrow(/canonical product identity audit events cannot be replaced/);
+
+    expect(db.query("SELECT id,order_id FROM stockout_route_order_intents").all())
+      .toEqual([{ id: "intent-replace", order_id: "order-intent-replace" }]);
+    expect(db.query("SELECT route_id,hop_id FROM stockout_route_legacy_hop_links").all())
+      .toEqual([{ route_id: "route-1", hop_id: "hop-replace-evidence" }]);
+    expect(db.query("SELECT id,order_id FROM stockout_route_order_snapshots").all())
+      .toEqual([{ id: "snapshot-replace", order_id: "order-snapshot-replace" }]);
+    expect(db.query("SELECT order_id,sequence_no,hop_id FROM stockout_route_order_snapshot_hops").all())
+      .toEqual([{ order_id: "order-snapshot-replace", sequence_no: 1, hop_id: "hop-replace-evidence" }]);
+    expect(db.query("SELECT id,allocation_id FROM stockout_route_order_fulfillment_evidence").all())
+      .toEqual([{ id: "fulfillment-replace", allocation_id: "allocation-snapshot-replace" }]);
+    expect(db.query("SELECT id,note FROM canonical_product_identity_events").all())
+      .toEqual([{ id: "canonical-event-replace", note: "test identity review event" }]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
   }

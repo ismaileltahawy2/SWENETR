@@ -37,18 +37,23 @@ function createD1Adapter(sqlite: Database, options: { throwAfterCommitOnce?: boo
   return adapter as unknown as D1Database;
 }
 
-function createDatabase() {
+function createDatabase(options: { customerUserId?: string } = {}) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   const migrations = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrations).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const sql = readFileSync(join(migrations, file), "utf8");
-    if (sql.trim()) sqlite.exec(sql);
+    if (sql.replace(/--.*$/gm, "").trim()) sqlite.exec(sql);
   }
 
   sqlite.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
+  if (options.customerUserId) {
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run(options.customerUserId, "Settlement Customer", `${options.customerUserId}@example.invalid`, "hash", "salt", "customer");
+  }
   sqlite.query(
     `INSERT INTO canonical_product_identities
       (id,brand,model,condition,canonical_key,verification_status,verified_at)
@@ -68,18 +73,21 @@ function createDatabase() {
        referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
      VALUES ('settlement-order','settlement-product','settlement-merchant','Customer',
        '01000000000','Fixture address',1,100000,100000,100000,'EGP','pending',
-       NULL,'not_applicable','settlement-canonical','settlement-order-key',NULL)`,
-  ).run();
+       NULL,'not_applicable','settlement-canonical','settlement-order-key',?)`,
+  ).run(options.customerUserId ?? null);
   sqlite.query("UPDATE orders SET status='accepted' WHERE id='settlement-order'").run();
-  sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        project_share_minor,referral_share_minor,association_pool_minor,
-       referral_tree_share_minor,transaction_referral_share_minor,rule_version)
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
+       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version)
      VALUES ('settlement-allocation','settlement-order','commission:settlement-order',
-       'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10')`,
+       'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10',
+       '100000000000','50000000000','20000000000','20000000000','10000000000','tahawy-v1')`,
   ).run();
+  sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
     "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
   ).run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
@@ -127,6 +135,38 @@ test("settles an unattributed held reserve atomically to private Budget Surplus 
   }
 });
 
+test("concurrent same-allocation settlement attempts commit one conserved destination set", async () => {
+  const sqlite = createDatabase();
+  try {
+    const db = createD1Adapter(sqlite);
+    const results = await Promise.all([
+      settleHeldReferralReserve(db, actor, allocationId),
+      settleHeldReferralReserve(db, actor, allocationId),
+    ]);
+
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.filter((result) => result.ok && result.repeated)).toHaveLength(1);
+    expect(results.filter((result) => result.ok && !result.repeated)).toHaveLength(1);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ count: 2 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral'",
+    ).get(allocationId)).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    expect(sqlite.query(
+      "SELECT status FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ status: "committed" });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("rolls back every settlement fact when the final audit insert fails, then permits exact retry", async () => {
   const sqlite = createDatabase();
   try {
@@ -148,7 +188,7 @@ test("rolls back every settlement fact when the final audit insert fails, then p
   }
 });
 
-test("resolves an acknowledgement lost after commit through exact primary readback", async () => {
+test("resolves an acknowledgement lost after the settlement commit and replays without duplicating evidence", async () => {
   const sqlite = createDatabase();
   try {
     const db = createD1Adapter(sqlite, { throwAfterCommitOnce: true });
@@ -156,6 +196,22 @@ test("resolves an acknowledgement lost after commit through exact primary readba
     expect(result).toMatchObject({ ok: true, repeated: true });
     expect(sqlite.query("SELECT status FROM commission_referral_settlements WHERE allocation_id=?").get(allocationId))
       .toEqual({ status: "committed" });
+
+    const countsAfterRecovery = {
+      settlements: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?").get(allocationId),
+      reclassifications: sqlite.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?").get(allocationId),
+      audits: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlement_audit_events WHERE allocation_id=?").get(allocationId),
+    };
+    expect(countsAfterRecovery.settlements).toEqual({ count: 1 });
+    expect(countsAfterRecovery.audits).toEqual({ count: 1 });
+
+    const retry = await settleHeldReferralReserve(db, actor, allocationId);
+    expect(retry).toMatchObject({ ok: true, repeated: true });
+    expect({
+      settlements: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?").get(allocationId),
+      reclassifications: sqlite.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?").get(allocationId),
+      audits: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlement_audit_events WHERE allocation_id=?").get(allocationId),
+    }).toEqual(countsAfterRecovery);
   } finally {
     sqlite.close();
   }
@@ -171,6 +227,95 @@ test("rejects non-merchant and non-owning actors before writing", async () => {
       .toEqual({ ok: false, reason: "source_not_eligible" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get())
       .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("rolls back reserve reclassification and every reward projection when a reward insert fails", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-referrer", "Settlement Referrer", "settlement-referrer@example.invalid", "hash", "salt", "merchant");
+    sqlite.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+      VALUES ('merchant-registration-edge','settlement-referrer','settlement-merchant',
+              'merchant-referral-code','verified','tree-v1')`).run();
+    sqlite.exec(`CREATE TRIGGER injected_reward_failure
+      BEFORE INSERT ON referral_tree_rewards
+      BEGIN SELECT RAISE(ABORT,'injected reward projection failure'); END`);
+
+    const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+
+    for (const table of [
+      "commission_referral_settlements",
+      "commission_reserve_reclassifications",
+      "budget_surplus_entries",
+      "referral_tree_rewards",
+      "referral_tree_reward_path_contributions",
+      "commission_referral_settlement_audit_events",
+    ]) {
+      expect(sqlite.query(`SELECT COUNT(*) AS count FROM ${table}`).get()).toEqual({ count: 0 });
+    }
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("settles vertical rewards from merchant ancestry only and ignores customer ancestry", async () => {
+  const sqlite = createDatabase({ customerUserId: "settlement-customer" });
+  try {
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-referrer", "Settlement Referrer", "settlement-referrer@example.invalid", "hash", "salt", "merchant");
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-customer-referrer", "Customer Referrer", "settlement-customer-referrer@example.invalid", "hash", "salt", "customer");
+
+    sqlite.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+      VALUES ('merchant-registration-edge','settlement-referrer','settlement-merchant',
+              'merchant-referral-code','verified','tree-v1')`).run();
+    sqlite.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+      VALUES ('customer-registration-edge','settlement-customer-referrer','settlement-customer',
+              'customer-referral-code','verified','tree-v1')`).run();
+
+    const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
+    expect(result).toMatchObject({
+      ok: true,
+      repeated: false,
+      treeRewardCount: 1,
+      transactionRewardCount: 0,
+      surplusEntryCount: 1,
+    });
+
+    expect(sqlite.query(
+      "SELECT beneficiary_user_id,amount_minor,status FROM referral_tree_rewards ORDER BY beneficiary_user_id",
+    ).all()).toEqual([
+      { beneficiary_user_id: "settlement-referrer", amount_minor: 200, status: "held" },
+    ]);
+    expect(sqlite.query(
+      "SELECT DISTINCT path_kind FROM referral_tree_reward_path_contributions",
+    ).all()).toEqual([{ path_kind: "merchant" }]);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE beneficiary_user_id IN ('settlement-customer','settlement-customer-referrer')",
+    ).get()).toEqual({ count: 0 });
+
+    const stored = sqlite.query(
+      "SELECT attribution_snapshot FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId) as { attribution_snapshot: string };
+    const snapshot = JSON.parse(stored.attribution_snapshot);
+    expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
+    expect(snapshot.merchantAncestries).toMatchObject([
+      { merchantId: "settlement-merchant", userIds: ["settlement-referrer"] },
+    ]);
   } finally {
     sqlite.close();
   }

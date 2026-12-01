@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { executeD1BatchWithReadback } from "./d1-batch-readback";
+import { buildReferralSettlementBulkInsertSql } from "./referral-settlement-sql";
 import {
   loadVerifiedReferralSettlementAttribution,
   type ReferralSettlementAttributionReader,
@@ -71,11 +72,11 @@ async function buildExpectedSettlement(
   if (!attribution.ok) return null;
 
   const order = await db.prepare(
-    `SELECT o.customer_user_id,o.merchant_id,o.status,a.currency,a.referral_share_minor
+    `SELECT o.merchant_id,o.status,a.currency,a.referral_share_minor
      FROM commission_allocations a JOIN orders o ON o.id=a.order_id
      WHERE a.id=? LIMIT 1`,
   ).bind(allocationId).first<{
-    customer_user_id: string | null; merchant_id: string | null; status: string;
+    merchant_id: string | null; status: string;
     currency: string; referral_share_minor: number;
   }>();
   if (!order || order.status !== "fulfilled" || order.merchant_id !== actor.id
@@ -94,7 +95,6 @@ async function buildExpectedSettlement(
     allocationReferralShareMinor: attribution.allocationReferralShareMinor,
     referralTreeShareMinor: attribution.referralTreeShareMinor,
     transactionReferralShareMinor: attribution.transactionReferralShareMinor,
-    verifiedCustomerRootToLeafUserIds: attribution.rootToLeafUserIds,
     verifiedMerchantAncestries: attribution.merchantAncestries.map((item) => ({
       merchantId: item.merchantId,
       rootToLeafUserIds: item.rootToLeafUserIds,
@@ -113,7 +113,6 @@ async function buildExpectedSettlement(
     settlementId,
     allocationId,
     orderId: attribution.orderId,
-    customerUserId: order.customer_user_id,
     currency: attribution.currency,
     rewardRuleVersion: TREE_RULE_VERSION,
     snapshot,
@@ -148,12 +147,10 @@ async function buildExpectedSettlement(
     const rewardId = aggregateRewardIds.get(aggregate.userId);
     const primary = resolvedTreePaths
       .filter((row) => row.aggregate_reward_id === rewardId)
-      .sort((a, b) => {
-        const kindOrder = (kind: unknown) => kind === "customer" ? 0 : 1;
-        return kindOrder(a.path_kind) - kindOrder(b.path_kind)
-          || String(a.subject_path_key).localeCompare(String(b.subject_path_key))
-          || Number(a.depth_from_root) - Number(b.depth_from_root);
-      })[0];
+      .sort((a, b) =>
+        String(a.subject_path_key).localeCompare(String(b.subject_path_key))
+        || Number(a.depth_from_root) - Number(b.depth_from_root),
+      )[0];
     if (!rewardId || !primary) return null;
     const primaryPathSnapshot = JSON.parse(String(primary.path_snapshot_json)) as {
       subjectId?: string;
@@ -467,7 +464,7 @@ async function exactReadback(
 }
 
 function makeStatements(db: Database, expected: ExpectedSettlement) {
-  const statements = [];
+  const statements: Array<ReturnType<Database["prepare"]>> = [];
   const expectedChanges: number[] = [];
   const add = (statement: ReturnType<Database["prepare"]>, changes: number) => {
     statements.push(statement);
@@ -483,9 +480,8 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
     if (new TextEncoder().encode(payload).byteLength > 1_800_000) {
       throw new RangeError("settlement evidence payload exceeds the safe D1 bound-value budget");
     }
-    const selected = columns.map((column) => `json_extract(value,'$.${column}')`).join(",");
     add(
-      db.prepare(`INSERT INTO ${table} (${columns.join(",")}) SELECT ${selected} FROM json_each(?)`).bind(payload),
+      db.prepare(buildReferralSettlementBulkInsertSql(table, columns)).bind(payload),
       rows.length,
     );
   };
@@ -540,8 +536,8 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
   add(db.prepare(
     `INSERT INTO commission_referral_settlement_audit_events
       (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,
-       to_status,idempotency_key)
-     VALUES (?,?,?,?,?,'committed','preparing','committed',?)`,
+       to_status,idempotency_key,created_at)
+     VALUES (?,?,?,?,?,'committed','preparing','committed',?,datetime('now'))`,
   ).bind(
     expected.audit.id,expected.audit.settlement_id,expected.audit.allocation_id,
     expected.audit.order_id,expected.audit.actor_user_id,expected.audit.idempotency_key,
@@ -577,7 +573,8 @@ export async function settleHeldReferralReserve(
   let expected: ExpectedSettlement | null;
   try {
     expected = await buildExpectedSettlement(db, actor, allocationId);
-  } catch {
+  } catch (error) {
+    console.error("SWENETR referral settlement attribution build diagnostic", error);
     return { ok: false, reason: "invalid_attribution" };
   }
   if (!expected) return { ok: false, reason: "source_not_eligible" };

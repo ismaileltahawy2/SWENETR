@@ -65,6 +65,36 @@ function seedThreeFulfilledAssociationSales(
   }
 }
 
+function emptyReferralSettlementSnapshot(
+  allocationId: string,
+  orderId: string,
+  reserveId: string,
+  currency: string,
+) {
+  return JSON.stringify({
+    schemaVersion: 2,
+    allocationId,
+    orderId,
+    reserveId,
+    currency,
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId: "merchant-1",
+    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    merchantAncestries: [{
+      merchantId: "merchant-1",
+      userIds: [],
+      edgeIds: [],
+      ruleVersions: [],
+    }],
+    transactionReferral: {
+      merchantIds: [],
+      beneficiaryMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+    },
+  });
+}
+
 test("SQLite migration guards reject fulfillment without a matching allocation", () => {
   const db = createMigratedDatabase();
   try {
@@ -1476,6 +1506,13 @@ test("Association reward insertion requires a fulfilled order", () => {
       .toEqual({ count: 0 });
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(
+      db,
+      "merchant-fulfillment-gate",
+      "product-fulfillment-gate",
+      "canonical-fulfillment-gate",
+      "fulfillment-gate-eligibility",
+    );
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-after-fulfillment", "allocation-fulfillment-gate", "order-1", "merchant-fulfillment-gate", "product-fulfillment-gate", 1, "EGP", "held", "{}");
     expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-after-fulfillment'").get())
@@ -1519,6 +1556,13 @@ test("commission reserves and ledger payout states remain blocked without review
     }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(
+      db,
+      "merchant-release-gate",
+      "product-release-gate",
+      "canonical-release-gate",
+      "release-gate-eligibility",
+    );
     // Probe direct payout-state insertion while the allocation still has its full
     // association pool; otherwise pool conservation masks the payout-control guard.
     for (const payoutStatus of ["payable", "paid"] as const) {
@@ -1559,8 +1603,24 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
     expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("order-unsafe-minor", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, unsafeMinor, unsafeMinor, unsafeMinor, "EGP", "pending"))
       .toThrow(/order money fields must be exact safe integers in minor units/);
-    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("allocation-unsafe-minor", "order-1", "commission:unsafe-minor", "EGP", unsafeMinor, 0, 0, 0, 0))
+    expect(() => db.query("INSERT INTO commission_allocations (
+      id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+      project_share_minor,referral_share_minor,association_pool_minor,
+      commission_rate_basis_points,commission_rate_version
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run(
+        "allocation-unsafe-minor",
+        "order-1",
+        "commission:unsafe-minor",
+        "EGP",
+        unsafeMinor,
+        90071992547410,
+        45035996273705,
+        36028797018964,
+        9007199254741,
+        100,
+        "commission-rate-v1-100bp",
+      ))
       .toThrow(/commission allocation amounts must be exact safe integer minor-unit amounts/);
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-unsafe-minor", "missing-allocation", "referral", unsafeMinor, "no_verified_referral"))
@@ -1615,7 +1675,12 @@ test("v2 referral settlement cannot commit while its reserve is unreclassified",
         "reserve-settlement-gate",
         "settlement:incomplete",
         "EGP",
-        "{\"verified\":false}",
+        emptyReferralSettlementSnapshot(
+          "allocation-settlement-gate",
+          "order-1",
+          "reserve-settlement-gate",
+          "EGP",
+        ),
       );
 
     expect(() => db.query(`UPDATE commission_referral_settlements
@@ -1666,7 +1731,12 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
         "reserve-surplus-settlement",
         "settlement:surplus",
         "EGP",
-        "{\"source\":\"no_referral_attribution\"}",
+        emptyReferralSettlementSnapshot(
+          "allocation-surplus-settlement",
+          "order-1",
+          "reserve-surplus-settlement",
+          "EGP",
+        ),
       );
 
     db.query(`INSERT INTO commission_reserve_reclassifications
@@ -1701,7 +1771,20 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
     expect(() => db.query(`INSERT INTO commission_referral_settlements
       (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
       VALUES (?,?,?,?,?,?,?)`)
-      .run("settlement-surplus-retry", "allocation-surplus-settlement", "order-1", "reserve-surplus-settlement", "settlement:surplus", "EGP", "{\"source\":\"no_referral_attribution\"}"))
+      .run(
+        "settlement-surplus-retry",
+        "allocation-surplus-settlement",
+        "order-1",
+        "reserve-surplus-settlement",
+        "settlement:surplus",
+        "EGP",
+        emptyReferralSettlementSnapshot(
+          "allocation-surplus-settlement",
+          "order-1",
+          "reserve-surplus-settlement",
+          "EGP",
+        ),
+      ))
       .toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-surplus-settlement'").get())
       .toEqual({ count: 1 });

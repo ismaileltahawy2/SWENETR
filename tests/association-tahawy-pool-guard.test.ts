@@ -187,7 +187,7 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects a single reward larger than the immutable pool", () => {
     expect(() => insertAssociationReward("1001")).toThrow(
-      /must fit the fulfilled order allocation pool/,
+      /TAHAWY Association rewards and surplus exceed the allocation pool/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -216,7 +216,7 @@ describe("TAHAWY Association pool context guard", () => {
       "held",
       "merchant-two-association",
       "association-product-2",
-    )).toThrow(/must fit the fulfilled order allocation pool/);
+    )).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 1 });
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy").get())
@@ -269,7 +269,7 @@ describe("TAHAWY Association pool context guard", () => {
       "held",
       "merchant-two-association",
       "association-product-large-2",
-    )).toThrow(/must fit the fulfilled order allocation pool/);
+    )).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy").get())
       .toEqual({ amount_tahawy: "6000000000000000000" });
   });
@@ -278,7 +278,7 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects zero-value Association rewards", () => {
     expect(() => insertAssociationReward("0")).toThrow(
-      /must fit the fulfilled order allocation pool/,
+      /TAHAWY Association reward must fit the fulfilled order allocation pool/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -286,7 +286,7 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects non-canonical leading-zero TAHAWY amounts", () => {
     expect(() => insertAssociationReward("01000")).toThrow(
-      /must fit the fulfilled order allocation pool/,
+      /TAHAWY Association rewards and surplus exceed the allocation pool/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -335,7 +335,7 @@ describe("TAHAWY Association pool context guard", () => {
     db.close();
     resetDatabase("1000", false);
     expect(() => insertAssociationReward("1000")).toThrow(
-      /must fit the fulfilled order allocation pool/,
+      /TAHAWY Association reward requires verified same-product eligibility/,
     );
     expect(db.query("SELECT status FROM orders WHERE id = 'association-order'").get())
       .toEqual({ status: "accepted" });
@@ -349,6 +349,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
     insertAssociationReward("333", "association-floor-first");
     insertUser("association-merchant-two", "merchant");
     insertUser("association-merchant-three", "merchant");
+    insertUser("association-merchant-four", "merchant");
     db.query(`
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-floor-product-2', 'association-merchant-two', 'Second matching product', 10000, 'EGP', 10, 'canonical-product')
@@ -357,6 +358,13 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-floor-product-3', 'association-merchant-three', 'Third matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-floor-product-4', 'association-merchant-four', 'Fourth matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
+    seedCompletedSalesForMerchant("association-merchant-two", "association-floor-product-2", "association-floor-two");
+    seedCompletedSalesForMerchant("association-merchant-three", "association-floor-product-3", "association-floor-three");
+    seedCompletedSalesForMerchant("association-merchant-four", "association-floor-product-4", "association-floor-four");
     insertAssociationReward("333", "association-floor-second", "held", "association-merchant-two", "association-floor-product-2");
     insertAssociationReward("333", "association-floor-third", "held", "association-merchant-three", "association-floor-product-3");
 
@@ -378,10 +386,348 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
     `).get()).toEqual({ first_share: "333", second_share: "333", third_share: "333", remainder: "1" });
 
     expect(() => insertAssociationReward(
-      "1", "association-floor-overallocation", "held", "association-merchant-two", "association-floor-product-2",
+      "1", "association-floor-overallocation", "held", "association-merchant-four", "association-floor-product-4",
     )).toThrow(/rewards and surplus exceed the allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 3 });
     expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder'").get())
       .toEqual({ amount_tahawy: "1" });
   });
+});
+
+describe("Association paired reversal gate", () => {
+  test("blocks a first TAHAWY reversal until paired minor-unit and TAHAWY controls exist", () => {
+    insertAssociationReward("400", "association-unpaired-reversal");
+
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-unpaired-reversal'",
+    ).run()).toThrow(
+      /Association TAHAWY reversal requires paired minor-unit and TAHAWY reconciliation controls/,
+    );
+
+    expect(db.query(
+      "SELECT status, amount_tahawy FROM association_reward_tahawy WHERE id = 'association-unpaired-reversal'",
+    ).get()).toEqual({ status: "held", amount_tahawy: "400" });
+  });
+});
+
+
+describe("Association TAHAWY mixed-length decimal aggregation regression (migration 0159)", () => {
+  function addSecondEligibleMerchant(merchantId: string, productId: string, prefix: string) {
+    insertUser(merchantId, "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES (?, ?, 'Mixed-length matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run(productId, merchantId);
+    seedCompletedSalesForMerchant(merchantId, productId, prefix);
+  }
+
+  test("accepts mixed-length reward amounts when carry crosses the shorter operand boundary", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    // Lexical IDs force 999 to be accumulated before the shorter amount 1.
+    insertAssociationReward("999", "a-large-reward");
+    addSecondEligibleMerchant("merchant-mixed-carry", "product-mixed-carry", "mixed-carry");
+    insertAssociationReward("1", "z-short-reward", "held", "merchant-mixed-carry", "product-mixed-carry");
+
+    const rows = db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all() as Array<{ amount_tahawy: string }>;
+    expect(rows.map((row) => row.amount_tahawy)).toEqual(["999", "1"]);
+    expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n)).toBe(1000n);
+  });
+
+  test("accepts mixed-length rewards when the shorter accumulated sum precedes the longer operand", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    // IDs force the one-digit sum to be accumulated before the three-digit amount.
+    // This exercises bounds on the accumulated sum_text, not only on the incoming amount.
+    insertAssociationReward("1", "a-short-reward");
+    addSecondEligibleMerchant("merchant-short-first", "product-short-first", "short-first");
+    insertAssociationReward("999", "z-large-reward", "held", "merchant-short-first", "product-short-first");
+
+    const rows = db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all() as Array<{ amount_tahawy: string }>;
+    expect(rows.map((row) => row.amount_tahawy)).toEqual(["1", "999"]);
+    expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n)).toBe(1000n);
+  });
+
+  test("rejects an over-cap mixed-length sum when the shorter accumulated sum precedes the longer operand", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    insertAssociationReward("1", "a-short-reward");
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'z-large-surplus', 'association-allocation', 'association', '1000',
+        'EGP', 'fractional_settlement_remainder', 'short-first-over-cap'
+      )
+    `).run()).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
+
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-short-reward'",
+    ).get()).toEqual({ amount_tahawy: "1" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE id='z-large-surplus'",
+    ).get()).toEqual({ count: 0 });
+  });
+
+  test("accepts a very large reward plus a one-digit amount without precision loss", () => {
+    db.close();
+    resetDatabase("10000000000000000000", true);
+
+    insertAssociationReward("9999999999999999999", "a-very-large-reward");
+    addSecondEligibleMerchant("merchant-large-plus-one", "product-large-plus-one", "large-plus-one");
+    insertAssociationReward("1", "z-one-unit-reward", "held", "merchant-large-plus-one", "product-large-plus-one");
+
+    const rows = db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all() as Array<{ amount_tahawy: string }>;
+    expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n))
+      .toBe(10000000000000000000n);
+  });
+
+  test("accepts mixed-length reward amounts without carry and rejects a one-unit overage", () => {
+    db.close();
+    resetDatabase("120", true);
+
+    insertAssociationReward("100", "a-hundred-reward");
+    addSecondEligibleMerchant("merchant-mixed-no-carry", "product-mixed-no-carry", "mixed-no-carry");
+    insertAssociationReward("20", "z-twenty-reward", "held", "merchant-mixed-no-carry", "product-mixed-no-carry");
+
+    addSecondEligibleMerchant("merchant-mixed-overage", "product-mixed-overage", "mixed-overage");
+    expect(() => insertAssociationReward(
+      "1",
+      "zz-over-cap",
+      "held",
+      "merchant-mixed-overage",
+      "product-mixed-overage",
+    )).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all()).toEqual([{ amount_tahawy: "100" }, { amount_tahawy: "20" }]);
+  });
+
+  test("accepts mixed-length reward plus exact TAHAWY surplus remainder", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    insertAssociationReward("999", "a-large-reward");
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'z-short-surplus', 'association-allocation', 'association', '1',
+        'EGP', 'fractional_settlement_remainder', 'mixed-length-association-remainder'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-large-reward') AS reward,
+        (SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='z-short-surplus') AS surplus
+    `).get()).toEqual({ reward: "999", surplus: "1" });
+  });
+
+  test("rejects mixed-length reward plus one-unit-over-cap surplus", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    insertAssociationReward("999", "a-large-reward");
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'z-over-cap-surplus', 'association-allocation', 'association', '2',
+        'EGP', 'fractional_settlement_remainder', 'mixed-length-association-over-cap'
+      )
+    `).run()).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
+
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-large-reward'",
+    ).get()).toEqual({ amount_tahawy: "999" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation' AND component_key='association'",
+    ).get()).toEqual({ count: 0 });
+  });
+});
+
+
+test("0164 rejects INSERT OR REPLACE for both Association reward projections", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+  insertAssociationReward("100", "replace-association-tahawy");
+
+  db.query(`INSERT INTO association_pool_rewards (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_minor,currency,status,eligibility_snapshot
+  ) VALUES ('replace-association-minor','association-allocation','association-order',
+    'association-merchant','association-product',1,'EGP','held','verified-product-and-membership')`).run();
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_reward_tahawy (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_tahawy,currency,rule_version,eligibility_snapshot,status
+  ) SELECT 'association-tahawy-replacement',allocation_id,order_id,merchant_id,
+    matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,status
+    FROM association_reward_tahawy WHERE id='replace-association-tahawy'`).run())
+    .toThrow(/TAHAWY Association reward identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_reward_tahawy (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_tahawy,currency,rule_version,eligibility_snapshot,status
+  ) SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
+    currency,rule_version,eligibility_snapshot,status
+    FROM association_reward_tahawy WHERE id='replace-association-tahawy'`).run())
+    .toThrow(/TAHAWY Association reward identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_pool_rewards (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_minor,currency,status,eligibility_snapshot
+  ) SELECT 'association-minor-replacement',allocation_id,order_id,merchant_id,
+    matched_product_id,amount_minor,currency,status,eligibility_snapshot
+    FROM association_pool_rewards WHERE id='replace-association-minor'`).run())
+    .toThrow(/Association reward identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_pool_rewards (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_minor,currency,status,eligibility_snapshot
+  ) SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
+    currency,status,eligibility_snapshot
+    FROM association_pool_rewards WHERE id='replace-association-minor'`).run())
+    .toThrow(/Association reward identities cannot be replaced/);
+
+  expect(db.query("SELECT id,amount_tahawy FROM association_reward_tahawy").all())
+    .toEqual([{ id: "replace-association-tahawy", amount_tahawy: "100" }]);
+  expect(db.query("SELECT id,amount_minor FROM association_pool_rewards").all())
+    .toEqual([{ id: "replace-association-minor", amount_minor: 1 }]);
+});
+
+
+test("0165 rejects INSERT OR REPLACE for exact TAHAWY component accrual and surplus facts", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+
+  db.query(`INSERT INTO commission_component_accruals (
+    id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,idempotency_key
+  ) VALUES (
+    'association-component-accrual','association-allocation','association-order',
+    'association','1000','EGP','commission-split-v2-50-20-20-10','association-component-key'
+  )`).run();
+
+  db.query(`INSERT INTO budget_surplus_tahawy_entries (
+    id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key
+  ) VALUES (
+    'association-tahawy-surplus','association-allocation','association','1',
+    'EGP','fractional_settlement_remainder','association-tahawy-surplus-key'
+  )`).run();
+
+  expect(() => db.query(`INSERT OR REPLACE INTO commission_component_accruals
+    SELECT 'component-accrual-replacement',allocation_id,order_id,component_key,
+      amount_tahawy,currency,rule_version,idempotency_key,status,created_at
+    FROM commission_component_accruals WHERE id='association-component-accrual'`).run())
+    .toThrow(/TAHAWY component accrual identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO commission_component_accruals
+    SELECT id,allocation_id,order_id,component_key,amount_tahawy,currency,
+      rule_version,idempotency_key,status,created_at
+    FROM commission_component_accruals WHERE id='association-component-accrual'`).run())
+    .toThrow(/TAHAWY component accrual identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO budget_surplus_tahawy_entries
+    SELECT 'surplus-replacement',allocation_id,component_key,amount_tahawy,currency,
+      reason,idempotency_key,created_at
+    FROM budget_surplus_tahawy_entries WHERE id='association-tahawy-surplus'`).run())
+    .toThrow(/TAHAWY Budget Surplus identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO budget_surplus_tahawy_entries
+    SELECT id,allocation_id,component_key,amount_tahawy,currency,reason,
+      idempotency_key,created_at
+    FROM budget_surplus_tahawy_entries WHERE id='association-tahawy-surplus'`).run())
+    .toThrow(/TAHAWY Budget Surplus identities cannot be replaced/);
+
+  expect(db.query(
+    "SELECT id,amount_tahawy,idempotency_key FROM commission_component_accruals WHERE allocation_id='association-allocation'",
+  ).all()).toEqual([{
+    id: "association-component-accrual",
+    amount_tahawy: "1000",
+    idempotency_key: "association-component-key",
+  }]);
+
+  expect(db.query(
+    "SELECT id,amount_tahawy,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation'",
+  ).all()).toEqual([{
+    id: "association-tahawy-surplus",
+    amount_tahawy: "1",
+    idempotency_key: "association-tahawy-surplus-key",
+  }]);
+});
+
+
+test("0167 rejects INSERT OR REPLACE for Association membership and canonical identity evidence", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+
+  const membershipBefore = db.query(
+    "SELECT merchant_id,status,policy_version,joined_at FROM merchant_association_memberships WHERE merchant_id='association-merchant'",
+  ).get();
+  expect(membershipBefore).toBeDefined();
+
+  expect(() => db.query(`
+    INSERT OR REPLACE INTO merchant_association_memberships
+      (merchant_id,status,policy_version,joined_at)
+    VALUES ('association-merchant','withdrawn','attacker-policy','2000-01-01T00:00:00Z')
+  `).run()).toThrow(/Association membership identities cannot be replaced/);
+
+  expect(db.query(
+    "SELECT merchant_id,status,policy_version,joined_at FROM merchant_association_memberships WHERE merchant_id='association-merchant'",
+  ).get()).toEqual(membershipBefore);
+
+  const identityBefore = db.query(
+    "SELECT id,brand,model,canonical_key,verification_status,verified_at FROM canonical_product_identities WHERE id='canonical-product'",
+  ).get();
+  expect(identityBefore).toBeDefined();
+
+  // Match the product-creation writer: an existing canonical key is a no-op,
+  // not a replacement, even though the identity now has a REPLACE guard.
+  db.query(`
+    INSERT INTO canonical_product_identities
+      (id,brand,model,variant,capacity_spec,memory_spec,color,condition,
+       region_version,barcode,canonical_key,verification_status)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM canonical_product_identities WHERE canonical_key=?
+    )
+    ON CONFLICT(canonical_key) DO NOTHING
+  `).run(
+    "ignored-canonical-id","Test","Model","","","","","new","","",
+    "test-model-new","test-model-new",
+  );
+  expect(db.query(
+    "SELECT id,brand,model,canonical_key,verification_status,verified_at FROM canonical_product_identities WHERE id='canonical-product'",
+  ).get()).toEqual(identityBefore);
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM canonical_product_identities WHERE id='ignored-canonical-id'",
+  ).get()).toEqual({ count: 0 });
+
+  expect(() => db.query(`
+    INSERT OR REPLACE INTO canonical_product_identities
+      (id,brand,model,condition,canonical_key,verification_status,verified_at)
+    VALUES ('canonical-product','Forged Brand','Forged Model','new',
+      'forged-replacement-key','verified','2000-01-01T00:00:00Z')
+  `).run()).toThrow(/canonical product identity records cannot be replaced/);
+
+  expect(() => db.query(`
+    INSERT OR REPLACE INTO canonical_product_identities
+      (id,brand,model,condition,canonical_key,verification_status)
+    VALUES ('replacement-canonical-id','Forged Brand','Forged Model','new',
+      'test-model-new','verified')
+  `).run()).toThrow(/canonical product identity records cannot be replaced/);
+
+  expect(db.query(
+    "SELECT id,brand,model,canonical_key,verification_status,verified_at FROM canonical_product_identities WHERE id='canonical-product'",
+  ).get()).toEqual(identityBefore);
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM canonical_product_identities WHERE id='replacement-canonical-id'",
+  ).get()).toEqual({ count: 0 });
 });

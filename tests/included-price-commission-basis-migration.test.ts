@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 function makeDb() {
@@ -55,7 +56,8 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
   }
 }
 
-function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+function insertHistoricalAllocation(db: Database, orderId: string, grossMinor: number) {
+  // This fixture is deliberately inserted before migration 0151 and preserves the historical 1% snapshot.
   const allocation = calculateCommissionAllocation(grossMinor);
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run(
@@ -70,6 +72,58 @@ function insertAllocation(db: Database, orderId: string, grossMinor: number) {
       allocation.associationPoolMinor,
       "pending",
     );
+}
+
+function insertCurrentAllocation(db: Database, orderId: string, grossMinor: number) {
+  const fee = calculateCurrentCommissionFee(grossMinor);
+  const split = calculateFixedCommissionComponents(fee.commissionMinor);
+  const referralShareMinor = split.referralTreeShareMinor + split.transactionReferralShareMinor;
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(
+      "allocation-" + orderId,
+      orderId,
+      "key-" + orderId,
+      "EGP",
+      grossMinor,
+      fee.commissionMinor,
+      split.projectShareMinor,
+      referralShareMinor,
+      split.associationPoolMinor,
+      split.referralTreeShareMinor,
+      split.transactionReferralShareMinor,
+      split.ruleVersion,
+      fee.rateBasisPoints,
+      fee.rateVersion,
+      "pending",
+    );
+}
+
+function insertCurrentAllocation(db: Database, orderId: string, grossMinor: number) {
+  const fee = calculateCurrentCommissionFee(grossMinor);
+  const split = calculateFixedCommissionComponents(fee.commissionMinor);
+  const referralShareMinor = split.referralTreeShareMinor + split.transactionReferralShareMinor;
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(
+      "allocation-" + orderId,
+      orderId,
+      "key-" + orderId,
+      "EGP",
+      grossMinor,
+      fee.commissionMinor,
+      split.projectShareMinor,
+      referralShareMinor,
+      split.associationPoolMinor,
+      split.referralTreeShareMinor,
+      split.transactionReferralShareMinor,
+      split.ruleVersion,
+      fee.rateBasisPoints,
+      fee.rateVersion,
+      "pending",
+    );
+}
+
+function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+  insertCurrentAllocation(db, orderId, grossMinor);
 }
 
 test("legacy order inserts preserve their previous payable-total commission basis", () => {
@@ -87,10 +141,10 @@ test("merchant-listed order accepts commission only on the exact listed sale tot
   const db = makeDb();
   try {
     insertAcceptedOrder(db, "listed-order", 50_500);
-    expect(() => insertAllocation(db, "listed-order", 50_000)).toThrow();
-    insertAllocation(db, "listed-order", 50_500);
+    expect(() => insertCurrentAllocation(db, "listed-order", 50_000)).toThrow();
+    insertCurrentAllocation(db, "listed-order", 50_500);
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order"))
-      .toEqual({ gross_minor: 50_500, commission_minor: 505, project_share_minor: 253, referral_share_minor: 202, association_pool_minor: 50 });
+      .toEqual({ gross_minor: 50_500, commission_minor: 1_263, project_share_minor: 631, referral_share_minor: 506, association_pool_minor: 126 });
   } finally {
     db.close();
   }
@@ -100,7 +154,7 @@ test("allocated order's commission basis cannot be rewritten", () => {
   const db = makeDb();
   try {
     insertAcceptedOrder(db, "immutable-order", 50_500);
-    insertAllocation(db, "immutable-order", 50_500);
+    insertCurrentAllocation(db, "immutable-order", 50_500);
     expect(() => db.query("UPDATE orders SET commission_basis_minor=50500 WHERE id='immutable-order'").run()).not.toThrow();
     expect(() => db.query("UPDATE orders SET commission_basis_minor=50499 WHERE id='immutable-order'").run()).toThrow();
   } finally {
@@ -114,7 +168,7 @@ test("migration backfills a populated pre-migration database without changing hi
   try {
     expect(db.query("SELECT total_minor,unit_price_minor,commission_basis_minor FROM orders WHERE id=?").get("historical-order"))
       .toEqual({ total_minor: 50_500, unit_price_minor: 50_500, commission_basis_minor: 50_500 });
-    insertAllocation(db, "historical-order", 50_500);
+    insertHistoricalAllocation(db, "historical-order", 50_500);
     expect(db.query("SELECT gross_minor FROM commission_allocations WHERE order_id=?").get("historical-order"))
       .toEqual({ gross_minor: 50_500 });
   } finally {
@@ -130,9 +184,9 @@ test("merchant-listed quantity-three order preserves listed total as commission 
     expect(db.query("SELECT quantity,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get("listed-order-qty-three"))
       .toEqual({ quantity: 3, unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 151_500 });
 
-    insertAllocation(db, "listed-order-qty-three", 151_500);
+    insertCurrentAllocation(db, "listed-order-qty-three", 151_500);
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order-qty-three"))
-      .toEqual({ gross_minor: 151_500, commission_minor: 1_515, project_share_minor: 758, referral_share_minor: 606, association_pool_minor: 151 });
+      .toEqual({ gross_minor: 151_500, commission_minor: 3_788, project_share_minor: 1_894, referral_share_minor: 1_515, association_pool_minor: 379 });
   } finally {
     db.close();
   }
@@ -144,14 +198,16 @@ test("current merchant-listed order SQL records the listed total and allocates c
   try {
     const orderId = "worker-contract-order";
     const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
-    const allocation = calculateCommissionAllocation(orderPrice.commissionBasisMinor);
+    const fee = calculateCurrentCommissionFee(orderPrice.commissionBasisMinor);
+    const split = calculateFixedCommissionComponents(fee.commissionMinor);
+    const allocation = { grossMinor: orderPrice.commissionBasisMinor, ...split, referralShareMinor: split.referralTreeShareMinor + split.transactionReferralShareMinor };
 
     const completeSale = db.transaction(() => {
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
         .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 3, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
 
-      const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?, ?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("worker-contract-allocation", orderId, "commission:" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, orderId, "seller-a", orderPrice.commissionBasisMinor, orderId);
+      const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("worker-contract-allocation", orderId, "commission:" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion, fee.rateBasisPoints, fee.rateVersion, orderId, "seller-a", orderPrice.commissionBasisMinor, orderId);
       expect(inserted.changes).toBe(1);
 
       const fulfilled = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
@@ -171,15 +227,18 @@ test("current merchant-listed order SQL records the listed total and allocates c
     });
     expect(result.allocation).toMatchObject({
       grossMinor: 150_000,
-      commissionMinor: 1_500,
-      projectShareMinor: 750,
-      referralShareMinor: 600,
-      associationPoolMinor: 150,
+      commissionMinor: 3_750,
+      projectShareMinor: 1_875,
+      referralShareMinor: 1_500,
+      associationPoolMinor: 375,
+      referralTreeShareMinor: 750,
+      transactionReferralShareMinor: 750,
+      ruleVersion: "commission-split-v2-50-20-20-10",
     });
     expect(db.query("SELECT status,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ status: "fulfilled", unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
-      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+      .toEqual({ gross_minor: 150_000, commission_minor: 3_750, project_share_minor: 1_875, referral_share_minor: 1_500, association_pool_minor: 375 });
   } finally {
     db.close();
   }
@@ -192,18 +251,15 @@ test("current merchant-listed order SQL preserves the listed total and allocates
   try {
     const orderId = "merchant-listed-order";
     const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
-    const allocation = calculateCommissionAllocation(orderPrice.commissionBasisMinor);
-
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
       .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
 
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", allocation.grossMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "pending");
+    insertCurrentAllocation(db, orderId, orderPrice.commissionBasisMinor);
 
     expect(db.query("SELECT unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
-      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+      .toEqual({ gross_minor: 150_000, commission_minor: 3_750, project_share_minor: 1_875, referral_share_minor: 1_500, association_pool_minor: 375 });
   } finally {
     db.close();
   }

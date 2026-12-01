@@ -67,14 +67,14 @@ function createEligibleAssociationRewardDatabase() {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run(saleOrderId, "association-eligible-product", "association-eligible-merchant", `Customer ${index}`, "0000000000", "Test Address", 1, 2000, 2000, "pending", "association-canonical-product");
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(saleOrderId);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 20, 10, 8, 2);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 50, 25, 20, 5, 250, "commission-rate-v2-250bp");
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
   }
   db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
   // Fulfillment is guarded by the ledger invariant, so seed its allocation first.
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 20, 10, 8, 2);
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 50, 25, 20, 5, 250, "commission-rate-v2-250bp");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
 
   return db;
@@ -85,6 +85,75 @@ WHEN NEW.status = 'released'
 BEGIN
   SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
 END;`;
+
+test("TAHAWY component accruals reject direct and first-update reversal", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')",
+    ).run("product-component-reversal", "merchant-reserve-test", "Component reversal fixture", 100000, "EGP", 5);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP','accepted')",
+    ).run(
+      "order-component-reversal",
+      "product-component-reversal",
+      "merchant-reserve-test",
+      "Component buyer",
+      "0000000000",
+      "Disposable component reversal fixture",
+      1,
+      100000,
+      100000,
+      100000,
+    );
+    db.query(`
+      INSERT INTO commission_allocations (
+        id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+        project_share_minor,referral_share_minor,association_pool_minor,
+        referral_tree_share_minor,transaction_referral_share_minor,
+        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
+        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
+        rule_version,commission_rate_basis_points,commission_rate_version
+      ) VALUES (
+        'allocation-component-reversal','order-component-reversal','commission:component-reversal',
+        'EGP',100000,2500,1250,1000,250,500,500,
+        '250000','125000','50000','50000','25000','tahawy-v1',
+        'commission-split-v2-50-20-20-10',250,'commission-rate-v2-250bp'
+      )
+    `).run();
+
+    db.query(`
+      INSERT INTO commission_component_accruals (
+        id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key
+      ) VALUES (
+        'component-held-reversal','allocation-component-reversal','order-component-reversal',
+        'project','125000','EGP','commission-split-v2-50-20-20-10','held','component:held-reversal'
+      )
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE commission_component_accruals SET status='reversed' WHERE id='component-held-reversal'",
+    ).run()).toThrow(/cannot be reversed before reviewed compensation controls exist/);
+    expect(db.query(
+      "SELECT status FROM commission_component_accruals WHERE id='component-held-reversal'",
+    ).get()).toEqual({ status: "held" });
+
+    expect(() => db.query(`
+      INSERT INTO commission_component_accruals (
+        id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key
+      ) VALUES (
+        'component-direct-reversed','allocation-component-reversal','order-component-reversal',
+        'referral_tree','50000','EGP','commission-split-v2-50-20-20-10','reversed','component:direct-reversed'
+      )
+    `).run()).toThrow(/must be created held; terminal insertion requires reviewed reconciliation/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_component_accruals WHERE id='component-direct-reversed'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 
 test("commission allocation rejects gross and currency mismatches with accepted orders", () => {
   const db = createMigratedDatabase();
@@ -329,7 +398,7 @@ test("exchange-rate snapshots and conversion records are immutable and currency-
     // A second row for the same logical conversion must be rejected even if the payload differs.
     expect(() => db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("fx-conversion-replay", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5001, "EGP", 2, 2, "half_up", "fx-minor-units-v1"))
-      .toThrow(/identity already exists/);
+      .toThrow(/identity already exists|currency conversion identities cannot be replaced/);
     expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE purpose='reporting' AND reference_type='commission' AND reference_id='commission-test-1' AND rate_snapshot_id='fx-usd-egp-1'").get())
       .toEqual({ count: 1 });
 
@@ -493,6 +562,57 @@ test("Association reward facts are immutable and payout states remain blocked", 
 });
 
 
+test("Association minor-unit rewards reject direct terminal INSERT and first UPDATE", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    for (const status of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        `association-direct-${status}`,
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "association-eligible-merchant",
+        "association-eligible-product",
+        1,
+        "EGP",
+        status,
+        "terminal-insert-fixture",
+      )).toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+    }
+
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-held-terminal-guard",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "held",
+      "terminal-update-fixture",
+    );
+
+    for (const status of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "UPDATE association_pool_rewards SET status=? WHERE id='association-held-terminal-guard'",
+      ).run(status)).toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+      expect(db.query(
+        "SELECT status FROM association_pool_rewards WHERE id='association-held-terminal-guard'",
+      ).get()).toEqual({ status: "held" });
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-direct-cancelled','association-direct-reversed')",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("Association reward writes cannot reward the selling merchant itself", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
@@ -517,6 +637,36 @@ test("Association reward writes cannot reward the selling merchant itself", () =
   }
 });
 
+
+function emptyReferralSettlementSnapshot(
+  allocationId: string,
+  orderId: string,
+  reserveId: string,
+  sellerMerchantId = "merchant-reserve-test",
+) {
+  return JSON.stringify({
+    schemaVersion: 2,
+    allocationId,
+    orderId,
+    reserveId,
+    currency: "EGP",
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId,
+    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    merchantAncestries: [{
+      merchantId: sellerMerchantId,
+      userIds: [],
+      edgeIds: [],
+      ruleVersions: [],
+    }],
+    transactionReferral: {
+      merchantIds: [],
+      beneficiaryMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+    },
+  });
+}
 
 test("Referral rewards and reserves cannot double-consume the aggregate referral share", () => {
   const db = createMigratedDatabase();
@@ -840,14 +990,14 @@ test("Association rewards and reserves share one finite allocation pool", () => 
       "verified-test-fixture",
     );
 
-    // The allocation's Association pool is 2 minor units; 1 is already rewarded.
+    // The current 250bp allocation produces a 5-minor-unit Association pool; 1 is already rewarded.
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
       "association-reserve-over-combined-pool",
       "allocation-reserve-test",
       "association",
-      2,
+      5,
       "no_eligible_merchants",
     )).toThrow(/association reserve exceeds remaining association pool/);
 
@@ -972,7 +1122,7 @@ test("Association reserve updates cannot consume amounts already assigned to Bud
 
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-with-surplus'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-with-surplus'",
     ).get()).toEqual({ amount_minor: 1, status: "reserved" });
@@ -1015,11 +1165,11 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
     const normalizedUpdateGuard = updateGuard?.sql.replace(/\s+/g, "").toLowerCase() ?? "";
     expect(normalizedUpdateGuard).toContain("beforeupdateofallocation_id,bucket_key,amount_minor");
 
-    // The pool is 2: one unit is rewarded and one is reserved. Raising the
-    // reserve to 2 must fail even though the bucket-only cap would allow it.
+    // The 250bp fixture has a 5-minor-unit pool. Reserve facts are append-only
+    // financial evidence, so an attempted rewrite must fail before pool arithmetic.
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-before-update'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
 
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-before-update'",
@@ -1143,7 +1293,7 @@ test("Association rewards cannot overdraw a pool already consumed by reserves", 
       "order-reserve-test",
       "association-eligible-merchant",
       "association-eligible-product",
-      2,
+      5,
       "EGP",
       "verified-test-fixture",
     )).toThrow(/association reward exceeds remaining association pool/);
@@ -1219,13 +1369,16 @@ test("commission and Association ledger rows cannot become payable or paid witho
 
     const rewardDb = createEligibleAssociationRewardDatabase();
     try {
-      rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, "accepted", "association-canonical-product");
+      rewardDb.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("allocation-direct-payout-reward", "order-direct-payout-reward", "commission:direct-payout-reward", "EGP", 2000, 20, 10, 8, 2);
+      rewardDb.query("UPDATE orders SET status='fulfilled' WHERE id='order-direct-payout-reward'").run();
       expect(() => rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         "association-reward-direct-payable",
-        "allocation-reserve-test",
+        "allocation-direct-payout-reward",
         "order-direct-payout-reward",
         "association-eligible-merchant",
         "association-eligible-product",
@@ -1759,6 +1912,7 @@ test("TAHAWY Association payout kill switch rejects every payout state on INSERT
       "trg_association_reward_tahawy_allocation_matches",
       "trg_association_reward_tahawy_eligibility_guard",
       "trg_association_reward_tahawy_pool_context",
+      "trg_association_reward_tahawy_context_guard",
     ];
     const saved = unrelatedGuards.map((name) => {
       const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
@@ -1948,12 +2102,12 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
 
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
-      1000, 10.5, 5, 4, 1,
+      1000, 10, 5.5, 3.5, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(() => insertAllocation.run(
       "allocation-unsafe-commission", "order-unsafe-commission", "commission:unsafe", "EGP",
-      1000, Number.MAX_SAFE_INTEGER + 1, 5, 4, 1,
+      1000, 10, Number.MAX_SAFE_INTEGER + 1, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
@@ -2028,6 +2182,9 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
 test("Association pool reward ledger rejects fractional and unsafe minor-unit amounts", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
+    const cap = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_pool_cap'").get() as { sql: string } | null;
+    if (!cap?.sql) throw new Error("Missing Association reward pool cap guard");
+    db.exec("DROP TRIGGER trg_association_reward_pool_cap");
     const insert = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)");
 
     expect(() => insert.run(
@@ -2042,6 +2199,7 @@ test("Association pool reward ledger rejects fractional and unsafe minor-unit am
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional-minor','association-reward-unsafe-minor')").get())
       .toEqual({ count: 0 });
+    db.exec(cap.sql);
   } finally {
     db.close();
   }
@@ -2051,11 +2209,17 @@ test("Association pool reward ledger rejects fractional and unsafe minor-unit am
 test("reversed transaction referrals and TAHAWY component accruals cannot be reopened", () => {
   const db = createMigratedDatabase();
   try {
-    const transactionCap = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_transaction_referral_reward_component_cap'",
-    ).get() as { sql: string } | null;
-    if (!transactionCap?.sql) throw new Error("Missing transaction referral component cap");
-    db.exec("DROP TRIGGER trg_transaction_referral_reward_component_cap");
+    const transactionGuardNames = [
+      "trg_transaction_referral_reward_component_cap",
+      "trg_transaction_referral_reward_no_terminal_insert",
+      "trg_transaction_referral_reward_no_unreviewed_terminal_update",
+    ];
+    const transactionGuards = transactionGuardNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing transaction referral fixture guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of transactionGuardNames) db.exec(`DROP TRIGGER "${name}"`);
     try {
       db.query(
         "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -2065,7 +2229,7 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
         "transaction-referral-test-v1", "historical-test-fixture", "reversed",
       );
     } finally {
-      db.exec(transactionCap.sql);
+      for (const sql of transactionGuards) db.exec(sql);
     }
 
     expect(() => db.query(
@@ -2075,11 +2239,17 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
       "SELECT status FROM transaction_referral_rewards WHERE id='transaction-referral-reversed-terminal'",
     ).get()).toEqual({ status: "reversed" });
 
-    const snapshotGuard = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_component_accrual_matches_snapshot'",
-    ).get() as { sql: string } | null;
-    if (!snapshotGuard?.sql) throw new Error("Missing TAHAWY component accrual snapshot guard");
-    db.exec("DROP TRIGGER trg_commission_component_accrual_matches_snapshot");
+    const accrualGuardNames = [
+      "trg_commission_component_accrual_matches_snapshot",
+      "trg_commission_component_accrual_no_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversal",
+    ];
+    const accrualGuards = accrualGuardNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing TAHAWY accrual fixture guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of accrualGuardNames) db.exec(`DROP TRIGGER "${name}"`);
     try {
       db.query(
         "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -2089,7 +2259,7 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
         "component-accrual:reversed-terminal",
       );
     } finally {
-      db.exec(snapshotGuard.sql);
+      for (const sql of accrualGuards) db.exec(sql);
     }
 
     expect(() => db.query(
@@ -2182,7 +2352,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
     ).run(
       "second-tree-beneficiary", "Second Tree Beneficiary", "second-tree@example.invalid",
-      "test-hash", "test-salt", "customer",
+      "test-hash", "test-salt", "merchant",
     );
     expect(() => insertTree.run(
       "tree-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
@@ -2814,7 +2984,15 @@ test("referral settlement headers enforce one settlement per allocation and glob
       .run("reserve-referral-header-a", "allocation-referral-header-a", "referral", 4, "held_for_review");
 
     const insertSettlement = db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)");
-    insertSettlement.run("settlement-referral-header-a", "allocation-referral-header-a", "order-referral-header-a", "reserve-referral-header-a", "settlement-key-global", "EGP", "{}");
+    insertSettlement.run(
+      "settlement-referral-header-a",
+      "allocation-referral-header-a",
+      "order-referral-header-a",
+      "reserve-referral-header-a",
+      "settlement-key-global",
+      "EGP",
+      emptyReferralSettlementSnapshot("allocation-referral-header-a", "order-referral-header-a", "reserve-referral-header-a"),
+    );
 
     expect(() => insertSettlement.run(
       "settlement-referral-header-a-replay",
@@ -2864,7 +3042,15 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
       .run("reserve-referral-settlement-guard", "allocation-referral-settlement-guard", "referral", 4, "held_for_review");
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
-      .run("settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "order-referral-settlement-guard", "reserve-referral-settlement-guard", "settlement-key-guard", "EGP", "{}");
+      .run(
+        "settlement-referral-settlement-guard",
+        "allocation-referral-settlement-guard",
+        "order-referral-settlement-guard",
+        "reserve-referral-settlement-guard",
+        "settlement-key-guard",
+        "EGP",
+        emptyReferralSettlementSnapshot("allocation-referral-settlement-guard", "order-referral-settlement-guard", "reserve-referral-settlement-guard"),
+      );
 
     expect(() => db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("reclass-referral-tree-over-cap", "settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "reserve-referral-settlement-guard", "referral_tree", "budget_surplus", "surplus-tree-over-cap", 3, "EGP", "reclass-key-tree-over-cap"))
@@ -2894,11 +3080,11 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
     const insertSettlement = db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)");
     for (const [suffix, key] of [
       ["space", " settlement-leading-space"],
-      ["tab", "\\tsettlement-leading-tab"],
-      ["newline", "settlement-trailing-newline\\n"],
-      ["vertical-tab", "settlement-trailing-vt\\v"],
-      ["form-feed", "settlement-trailing-ff\\f"],
-      ["carriage-return", "settlement-trailing-cr\\r"],
+      ["tab", "\tsettlement-leading-tab"],
+      ["newline", "settlement-trailing-newline\n"],
+      ["vertical-tab", "settlement-trailing-vt\v"],
+      ["form-feed", "settlement-trailing-ff\f"],
+      ["carriage-return", "settlement-trailing-cr\r"],
     ]) {
       expect(() => insertSettlement.run(
         `settlement-referral-canonical-${suffix}`,
@@ -2907,7 +3093,7 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
         "reserve-referral-canonical-key",
         key,
         "EGP",
-        "{}",
+        emptyReferralSettlementSnapshot("allocation-referral-canonical-key", "order-referral-canonical-key", "reserve-referral-canonical-key"),
       )).toThrow(/idempotency key must be canonical/);
     }
 
@@ -2918,17 +3104,17 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
       "reserve-referral-canonical-key",
       "settlement-canonical-valid",
       "EGP",
-      "{}",
+      emptyReferralSettlementSnapshot("allocation-referral-canonical-key", "order-referral-canonical-key", "reserve-referral-canonical-key"),
     );
 
     const insertReclassification = db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)");
     for (const [suffix, key] of [
       ["space", " reclass-leading-space"],
-      ["tab", "\\treclass-leading-tab"],
-      ["newline", "reclass-trailing-newline\\n"],
-      ["vertical-tab", "reclass-trailing-vt\\v"],
-      ["form-feed", "reclass-trailing-ff\\f"],
-      ["carriage-return", "reclass-trailing-cr\\r"],
+      ["tab", "\treclass-leading-tab"],
+      ["newline", "reclass-trailing-newline\n"],
+      ["vertical-tab", "reclass-trailing-vt\v"],
+      ["form-feed", "reclass-trailing-ff\f"],
+      ["carriage-return", "reclass-trailing-cr\r"],
     ]) {
       expect(() => insertReclassification.run(
         `reclass-referral-canonical-${suffix}`,
@@ -2950,6 +3136,86 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
       .toEqual({ count: 0 });
     expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-referral-canonical-key'").get())
       .toEqual({ status: "reserved" });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("Referral Tree held rewards reject unreviewed cancelled and reversed transitions", () => {
+  const db = createMigratedDatabase();
+  try {
+    const trigger = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_tree_reward_no_unreviewed_terminal_update'",
+    ).get() as { sql: string } | undefined;
+    expect(trigger?.sql).toContain("BEFORE UPDATE OF status ON referral_tree_rewards");
+    expect(trigger?.sql).toContain("NEW.status IN ('cancelled','reversed')");
+
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-reserve-test-terminal", "Terminal Merchant", "merchant-reserve-test-terminal@example.invalid", "hash", "salt", "merchant");
+    // The base fixture uses a legacy allocation without a v2 tree-share cap.
+    // Bypass only that cap while creating a held historical-style source row;
+    // restore it before exercising the 0160 terminal-transition guard.
+    const capTriggers = db.query(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='referral_tree_rewards' AND sql LIKE '%fixed 20% tree component%'",
+    ).all() as { name: string; sql: string }[];
+    if (capTriggers.length === 0) throw new Error("Missing referral tree component cap trigger");
+    for (const item of capTriggers) {
+      db.exec(`DROP TRIGGER "${item.name.replace(/"/g, '""')}"`);
+    }
+    try {
+      db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-terminal-guard-held",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "merchant-reserve-test",
+        "customer-reserve-test",
+        1,
+        1,
+        "EGP",
+        "referral-tree-v1-parent-half-child",
+        "immutable ancestry fixture",
+        "review pending fixture",
+      );
+
+      const terminalInsertGuard = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_tree_reward_no_terminal_insert'",
+      ).get() as { sql: string } | undefined;
+      expect(terminalInsertGuard?.sql).toContain("BEFORE INSERT ON referral_tree_rewards");
+      for (const terminalStatus of ["cancelled", "reversed"]) {
+        const id = `tree-terminal-insert-${terminalStatus}`;
+        expect(() => db.query(
+          "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        ).run(
+          id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test-terminal",
+          "customer-reserve-test", 1, 1, "EGP", "referral-tree-v1-parent-half-child",
+          "terminal insert must fail", "unreviewed terminal fixture", terminalStatus,
+        )).toThrow(/referral tree rewards must be created held; terminal insertion requires reviewed reconciliation/);
+        expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id=?").get(id))
+          .toEqual({ count: 0 });
+      }
+    } finally {
+      for (const item of capTriggers) db.exec(item.sql);
+    }
+
+    const before = db.query(
+      "SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,created_at FROM referral_tree_rewards WHERE id='tree-terminal-guard-held'",
+    ).get();
+    expect(before).toBeTruthy();
+    expect((before as { status: string }).status).toBe("held");
+
+    for (const terminalStatus of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "UPDATE referral_tree_rewards SET status=? WHERE id='tree-terminal-guard-held'",
+      ).run(terminalStatus)).toThrow(
+        /referral tree rewards cannot be cancelled or reversed before reviewed compensation controls exist/,
+      );
+      expect(db.query(
+        "SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,created_at FROM referral_tree_rewards WHERE id='tree-terminal-guard-held'",
+      ).get()).toEqual(before);
+    }
   } finally {
     db.close();
   }

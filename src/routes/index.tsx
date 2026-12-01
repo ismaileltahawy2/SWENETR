@@ -1049,8 +1049,8 @@ function HomePage() {
               </button>
               <p className="sw-form-foot">
                 {t(
-                  "لن يتم تحصيل أي مبلغ إلكتروني. ستُسجل بيانات الطلب لأغراض اختبار دورة التجارة فقط.",
-                  "No online payment will be collected. Request details are recorded for testing the commerce workflow only.",
+                  "تبلغ عمولة SWENETR الإجمالية 2.5% من قيمة البيع الإجمالية المؤهلة، موزعة بالتساوي: 1.25% على المشتري و1.25% على التاجر، وتظل منفصلة عن السعر المعروض. هذا طلب غير مدفوع؛ لا يجمع هذا النموذج أي مدفوعات إلكترونية. عند إغلاق بوابة العمولة يبقى الطلب معلّقًا في المتجر، وعند فتحها تُستكمل معالجة العمولة على الطلب نفسه بعد تسجيل السداد. لا يصدر إيصال للعميل قبل إثبات السداد.",
+                  "The total SWENETR commission is 2.5% of eligible gross sale value, split equally: 1.25% buyer-paid and 1.25% merchant-paid. It remains separate from the listed price. This request flow does not collect online payments. When the commission gate is closed, the order remains pending in the store; when the gate reopens, the same order proceeds after payment is recorded. No customer receipt is issued before payment evidence exists.",
                 )}
               </p>
             </form>

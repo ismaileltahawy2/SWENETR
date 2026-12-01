@@ -20,7 +20,7 @@ function routeAttribution(): VerifiedReferralSettlementAttribution {
     merchantAncestries: ["merchant-a", "merchant-b", "merchant-c"].map((merchantId) => ({
       merchantId, rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
     })),
-    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
     routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
       { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-1", chainId: "chain-1", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", orderId: "order-route", allocationId: "allocation-route", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
@@ -32,7 +32,7 @@ function routeAttribution(): VerifiedReferralSettlementAttribution {
   };
 }
 
-test("materializes A source, B receiver+source, and C terminal receiver roles", () => {
+test("materializes reward roles for A and B while retaining C only as terminal route evidence", () => {
   const attribution = routeAttribution();
   const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
   const plan = buildReferralSettlementPlan({
@@ -41,7 +41,7 @@ test("materializes A source, B receiver+source, and C terminal receiver roles", 
     transactionReferralShareMinor: 12,
     verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
-    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
   });
   const rows = materializeTransactionReferralRouteRoles({
     settlementId: "settlement-route",
@@ -53,7 +53,6 @@ test("materializes A source, B receiver+source, and C terminal receiver roles", 
     aggregateRewardIds: new Map([
       ["merchant-a", "reward-a"],
       ["merchant-b", "reward-b"],
-      ["merchant-c", "reward-c"],
     ]),
   });
 
@@ -61,9 +60,8 @@ test("materializes A source, B receiver+source, and C terminal receiver roles", 
     ["merchant-a", "source", 1],
     ["merchant-b", "receiver", 1],
     ["merchant-b", "source", 2],
-    ["merchant-c", "receiver", 2],
   ]);
-  expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(4);
+  expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(3);
   expect(rows.every((row) => row.pathIdentity === row.idempotencyKey)).toBe(true);
   expect(JSON.parse(rows[2].evidenceSnapshotJson)).toMatchObject({
     schemaVersion: 1,
@@ -78,12 +76,12 @@ test("does not create role evidence for merchants without positive aggregate rew
   const attribution = routeAttribution();
   const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
   const plan = buildReferralSettlementPlan({
-    allocationReferralShareMinor: 2,
+    allocationReferralShareMinor: 1,
     referralTreeShareMinor: 0,
-    transactionReferralShareMinor: 2,
+    transactionReferralShareMinor: 1,
     verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
-    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
   });
   expect(plan.transactionRewards).toEqual([]);
   const rows = materializeTransactionReferralRouteRoles({

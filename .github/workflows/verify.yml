@@ -3,7 +3,7 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency, feat/partial-reversal-on-referral-settlement-stack-20261104]
     paths-ignore:
       - 'docs/**'
       - 'README.md'

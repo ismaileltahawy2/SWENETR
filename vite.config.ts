@@ -44,7 +44,7 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       tsconfigPaths: true,
       alias: [
-        { find: /^@higgsfield-ai\\/icons(\\/.*)?$/, replacement: QUANTA_ICONS_SHIM },
+        { find: /^@higgsfield-ai\/icons(\/.*)?$/, replacement: QUANTA_ICONS_SHIM },
         ...(workerFaultTestEnabled
           ? [{ find: /bindings[.]server$/, replacement: FAULT_TEST_BINDINGS_MODULE }]
           : []),
@@ -85,8 +85,8 @@ export default defineConfig(({ command, mode }) => {
       external: cloudflareEnabled ? [] : ["cloudflare:workers"],
     },
     build: {
-      // Keep `cloudflare:*` external in the SSR rollup pass too — `noExternal`
-      // above would otherwise try to resolve+bundle it and fail.
+      // Keep `cloudflare:*` external in the SSR rollup pass too —
+      // `noExternal` above would otherwise try to resolve+bundle it and fail.
       rollupOptions: { external: [/^cloudflare:/] },
     },
     plugins: [

@@ -13,7 +13,7 @@ function createDatabase() {
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.trim()) db.exec(migration);
+    if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
   }
   return db;
 }
@@ -65,14 +65,15 @@ function insertAllocation(db: Database, input: {
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        project_share_minor,referral_share_minor,association_pool_minor,
-       referral_tree_share_minor,transaction_referral_share_minor,rule_version)
-     VALUES (?,?,?,'EGP',10000,100,50,40,10,?,?,?)`,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_rate_basis_points,commission_rate_version)
+     VALUES (?,?,?,'EGP',10000,250,125,100,25,?,?,?,250,'commission-rate-v2-250bp')`,
   ).run(
     input.id,
     input.orderId,
     `allocation-key-${input.id}`,
-    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 20 : 0,
-    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 20 : 0,
+    50,
+    50,
     input.ruleVersion,
   );
 }
@@ -141,7 +142,7 @@ function insertRouteOrderEvidence(db: Database, input: {
     input.receiverProductId,
     input.receiverMerchantId,
   );
-  fulfillOrder(db, input.orderId);
+  db.query("UPDATE orders SET status='accepted' WHERE id=? AND status='pending'").run(input.orderId);
   insertAllocation(db, {
     id: input.allocationId,
     orderId: input.orderId,
@@ -149,6 +150,7 @@ function insertRouteOrderEvidence(db: Database, input: {
       ? "commission-split-v2-50-20-20-10"
       : "commission-split-v1-50-40-10",
   });
+  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(input.orderId);
   db.query(
     `INSERT INTO stockout_route_fulfilled_evidence
       (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
@@ -186,6 +188,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
   try {
     for (const [id, role] of [
       ["origin-merchant", "merchant"],
+      ["merchant-a", "merchant"],
       ["merchant-b", "merchant"],
       ["merchant-c", "merchant"],
       ["merchant-d", "merchant"],
@@ -220,12 +223,19 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     }
 
     for (let index = 1; index <= 3; index += 1) {
+      const orderId = `origin-sale-${index}`;
       insertOrder(db, {
-        id: `origin-sale-${index}`,
+        id: orderId,
         productId: "origin-product",
         merchantId: "origin-merchant",
       });
-      fulfillOrder(db, `origin-sale-${index}`);
+      db.query("UPDATE orders SET status='accepted' WHERE id=? AND status='pending'").run(orderId);
+      insertAllocation(db, {
+        id: `allocation-origin-sale-${index}`,
+        orderId,
+        ruleVersion: "commission-split-v2-50-20-20-10",
+      });
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(orderId);
     }
 
     db.query(
@@ -307,7 +317,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       sellerMerchantId: "merchant-c",
       merchantAncestries: [{ merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }, { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root", "seller-middle"], edgeIdsRootToLeaf: ["edge-seller-root", "edge-seller-middle"], ruleVersions: ["tree-v1", "tree-v1"] }, { merchantId: "origin-merchant", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }],
       hasMerchantRegistrationAttribution: true,
-      eligibleMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
+      eligibleMerchantIds: ["origin-merchant"],
       routeIds: ["route-1", "route-2"],
       hasRegistrationAttribution: true,
       hasTransactionAttribution: true,
@@ -326,7 +336,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(crossBoundResult).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c", "origin-merchant"],
+      eligibleMerchantIds: ["origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
@@ -340,7 +350,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(receivingMerchantMismatch).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c", "merchant-d", "origin-merchant"],
+      eligibleMerchantIds: ["origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
@@ -444,12 +454,12 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       VALUES ('order-a-b-c',2,'snapshot-a-b-c','chain-a-b-c','hop-b-c')
     `).run();
 
-    fulfillOrder(db, "order-a-b-c");
     insertAllocation(db, {
       id: "allocation-a-b-c",
       orderId: "order-a-b-c",
       ruleVersion: "commission-split-v2-50-20-20-10",
     });
+    fulfillOrder(db, "order-a-b-c");
     db.query(`
       INSERT INTO stockout_route_order_fulfillment_evidence
         (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
@@ -459,7 +469,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     db.query(`
       INSERT INTO commission_reserves
         (id,allocation_id,bucket_key,amount_minor,reason)
-      VALUES ('reserve-a-b-c','allocation-a-b-c','referral',40,'held_for_review')
+      VALUES ('reserve-a-b-c','allocation-a-b-c','referral',100,'held_for_review')
     `).run();
 
     const attribution = await loadVerifiedReferralSettlementAttribution(
@@ -469,7 +479,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     expect(attribution).toMatchObject({
       ok: true,
       orderId: "order-a-b-c",
-      eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+      eligibleMerchantIds: ["merchant-a", "merchant-b"],
       routeIds: ["hop-a-b", "hop-b-c"],
       routeParticipants: [
         { evidenceId: "fulfillment-a-b-c:hop-a-b", routeId: "hop-a-b", attemptNo: 1 },
@@ -480,7 +490,58 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
 
     const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
     expect(snapshot.transactionReferral.beneficiaryMerchantIds)
-      .toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+      .toEqual(["merchant-a", "merchant-b"]);
+
+    // The final executing merchant remains route evidence but cannot be added
+    // to the horizontal reward cohort by forging the immutable snapshot.
+    const terminalBeneficiarySnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        beneficiaryMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+      },
+    };
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c",
+      "EGP",
+      JSON.stringify(terminalBeneficiarySnapshot),
+      "preparing",
+      null,
+    )).toThrow(/horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
+
+    // A valid v2 route snapshot must still fail closed if a caller injects
+    // customer registration ancestry into the legacy ancestry slot.
+    const customerAncestrySnapshot = {
+      ...snapshot,
+      ancestry: {
+        userIds: ["customer-user"],
+        edgeIds: ["customer-registration-edge"],
+        ruleVersions: ["tree-v1"],
+      },
+    };
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c",
+      "EGP",
+      JSON.stringify(customerAncestrySnapshot),
+      "preparing",
+      null,
+    )).toThrow(/new referral settlement snapshots must exclude customer registration ancestry/);
     expect(snapshot.transactionReferral.routeParticipants).toMatchObject([
       {
         fulfillmentEvidenceId: "fulfillment-a-b-c",
@@ -533,9 +594,8 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
        VALUES (?,?,?,?,?,?,?,?,?,'held')`,
     );
     const rewards = [
-      { id: "reward-a", beneficiary: "merchant-a", target: "merchant-b", amount: 7 },
-      { id: "reward-b", beneficiary: "merchant-b", target: "merchant-c", amount: 7 },
-      { id: "reward-c", beneficiary: "merchant-c", target: null, amount: 6 },
+      { id: "reward-a", beneficiary: "merchant-a", target: "merchant-b", amount: 10 },
+      { id: "reward-b", beneficiary: "merchant-b", target: "merchant-c", amount: 10 },
     ];
     for (const reward of rewards) {
       insertReclassification.run(
@@ -569,6 +629,9 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
         eligibilitySnapshot,
       )).not.toThrow();
     }
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b-c' AND beneficiary_merchant_id='merchant-c'",
+    ).get()).toEqual({ count: 0 });
 
     const insertRouteRole = db.query(
       `INSERT INTO transaction_referral_reward_route_participants
@@ -631,7 +694,6 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     addRole("role-a-source", "reward-a", "merchant-a", hopAB, "source");
     addRole("role-b-receiver", "reward-b", "merchant-b", hopAB, "receiver");
     addRole("role-b-source", "reward-b", "merchant-b", hopBC, "source");
-    addRole("role-c-receiver", "reward-c", "merchant-c", hopBC, "receiver");
     expect(db.query(
       `SELECT beneficiary_merchant_id,participant_role,hop_id
        FROM transaction_referral_reward_route_participants
@@ -640,7 +702,6 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       { beneficiary_merchant_id: "merchant-a", participant_role: "source", hop_id: "hop-a-b" },
       { beneficiary_merchant_id: "merchant-b", participant_role: "receiver", hop_id: "hop-a-b" },
       { beneficiary_merchant_id: "merchant-b", participant_role: "source", hop_id: "hop-b-c" },
-      { beneficiary_merchant_id: "merchant-c", participant_role: "receiver", hop_id: "hop-b-c" },
     ]);
     expect(() => db.query(
       "DELETE FROM transaction_referral_reward_route_participants WHERE id='role-b-source'",
@@ -867,7 +928,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     expect(terminalBAttribution).toMatchObject({
       ok: true,
       orderId: "order-a-b-terminal",
-      eligibleMerchantIds: ["merchant-a", "merchant-b"],
+      eligibleMerchantIds: ["merchant-a"],
       routeIds: ["hop-a-b-terminal"],
       routeParticipants: [{
         evidenceId: "fulfillment-a-b-terminal:hop-a-b-terminal",

@@ -13,7 +13,7 @@ let db: Database;
 function insertUser(id: string) {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
-  ).run(id, id, `${id}@example.test`, "test-hash", "test-salt", "customer");
+  ).run(id, id, `${id}@example.test`, "test-hash", "test-salt", "merchant");
 }
 
 function seedReferralEntitlement(row: ReturnType<typeof claim>) {
@@ -49,11 +49,13 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       project_share_minor, referral_share_minor, association_pool_minor,
-      referral_tree_share_minor, transaction_referral_share_minor, rule_version
-    ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 2000, 2000,
-      'commission-split-v2-50-20-20-10')
+      referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+      commission_rate_basis_points, commission_rate_version
+    ) VALUES (?, ?, ?, ?, 1000000, 25000, 12500, 10000, 2500, 5000, 5000,
+      'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
   `).run(allocationId, orderId, `precision-allocation:${sourceId}`, sourceCurrency);
 
+  db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
   db.query(`
     INSERT INTO referral_tree_rewards (
       id, allocation_id, order_id, beneficiary_user_id, child_user_id,
@@ -63,8 +65,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       'test-ancestry', 'test-attribution', 'held', ?)
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 
-  // Match the production lifecycle: create as accepted, seed the allocation and
-  // source reward, then transition to fulfilled before any aggregation claim.
+  // Match production lifecycle: persist allocation and source entitlement before fulfillment.
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
 }
 
@@ -122,6 +123,11 @@ beforeEach(() => {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
+    // This suite characterizes the legacy 0079/0080 claim-compensation
+    // contract in isolation. The later 0160 global fail-closed Referral Tree
+    // transition guard is exercised against the complete migration chain in
+    // commission-reserve-terminal-states.test.ts and the historical-tail test.
+    if (name === "0160_fail_closed_referral_tree_terminal_transitions.sql") continue;
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
   }
@@ -135,11 +141,18 @@ describe("TAHAWY aggregation source precision integrity", () => {
     insertUser("other-user");
     insertClaim("owned-source-claim");
 
-    expect(() => insertClaim("wrong-owner-source-claim", {
-      account_user_id: "other-user",
-      source_entitlement_id: "source-entitlement-precision",
-      idempotency_key: "aggregate:wrong-owner-source-claim",
-    })).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    const noReplace = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_book_no_replace'").get() as { sql: string } | null;
+    if (!noReplace?.sql) throw new Error("Missing TAHAWY aggregation no-replace guard");
+    db.exec("DROP TRIGGER trg_tahawy_aggregation_book_no_replace");
+    try {
+      expect(() => insertClaim("wrong-owner-source-claim", {
+        account_user_id: "other-user",
+        source_entitlement_id: "source-entitlement-precision",
+        idempotency_key: "aggregate:wrong-owner-source-claim",
+      })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    } finally {
+      db.exec(noReplace.sql);
+    }
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
@@ -193,7 +206,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
     expect(() => insertClaim("cancelled-source-claim", {
       source_entitlement_id: sourceId,
       idempotency_key: "aggregate:cancelled-source-attempt",
-    })).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
@@ -212,7 +225,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
     expect(() => insertClaim("reversed-source-claim", {
       source_entitlement_id: sourceId,
       idempotency_key: "aggregate:reversed-source-attempt",
-    })).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",

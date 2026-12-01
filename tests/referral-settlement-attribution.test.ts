@@ -47,6 +47,7 @@ function dbReader(options: {
   currentRows?: unknown[];
   participants?: unknown[];
   ancestryRows?: Row[];
+  userRoles?: Record<string, string>;
 } = {}): ReferralSettlementAttributionReader {
   const ancestryRows = options.ancestryRows ?? [
     { id: "edge-1", parent_user_id: "root", child_user_id: "customer-1", status: "verified", rule_version: "tree-v1" },
@@ -62,6 +63,14 @@ function dbReader(options: {
             async all<T>() {
               if (sql.includes("FROM commission_allocations a")) {
                 return { results: (options.sourceRows ?? [source]) as T[] };
+              }
+              if (sql.includes("FROM users WHERE id IN")) {
+                return {
+                  results: values.map((id) => ({
+                    id: String(id),
+                    role: options.userRoles?.[String(id)] ?? "merchant",
+                  })) as T[],
+                };
               }
               if (sql.includes("FROM referral_tree_edges WHERE child_user_id=?")) {
                 return { results: ancestryRows.filter((row) => row.child_user_id === values[0]).slice(0, 2) as T[] };
@@ -103,8 +112,8 @@ test("derives verified registration ancestry and distinct route merchants from p
     allocationId: "allocation-1",
     referralTreeShareTahawy: "200000000",
     transactionReferralShareTahawy: "200000000",
-    rootToLeafUserIds: ["middle", "root"],
-    ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
     sellerMerchantId: "merchant-c",
     merchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
@@ -112,13 +121,13 @@ test("derives verified registration ancestry and distinct route merchants from p
       { merchantId: "merchant-c", rootToLeafUserIds: ["c-root"], edgeIdsRootToLeaf: ["merchant-c-edge"], ruleVersions: ["tree-v1"] },
     ],
     hasMerchantRegistrationAttribution: true,
-    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
     routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
       { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
       { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
-    hasRegistrationAttribution: true,
+    hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: true,
   });
@@ -137,13 +146,14 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   if (!result.ok) throw new Error("Expected verified settlement attribution.");
   const snapshot = buildReferralSettlementAttributionSnapshot(result);
   expect(snapshot.schemaVersion).toBe(2);
+  expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
   expect(snapshot.merchantAncestries).toEqual([
     { merchantId: "merchant-a", userIds: [], edgeIds: [], ruleVersions: [] },
     { merchantId: "merchant-b", userIds: ["b-root"], edgeIds: ["merchant-b-edge"], ruleVersions: ["tree-v1"] },
     { merchantId: "merchant-c", userIds: ["c-root"], edgeIds: ["merchant-c-edge"], ruleVersions: ["tree-v1"] },
   ]);
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
-  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
     { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
     { evidenceId: "fulfillment-1:hop-b-c", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
@@ -185,13 +195,26 @@ test("fails closed when route evidence repeats an evidence identity", async () =
   expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
-test("rejects a held or otherwise unverified registration edge rather than skipping it", async () => {
+test("rejects a customer-role account inside a merchant registration ancestry", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    userRoles: { "b-root": "customer" },
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_ancestry" });
+});
+
+test("customer registration ancestry is ignored even when its edge is held or unverified", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
     ancestryRows: [
       { id: "edge-1", parent_user_id: "root", child_user_id: "customer-1", status: "held", rule_version: "tree-v1" },
     ],
   }), "allocation-1");
-  expect(result).toEqual({ ok: false, reason: "unverified_ancestry" });
+  expect(result).toMatchObject({
+    ok: true,
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
+    hasRegistrationAttribution: false,
+  });
 });
 
 test("a route intent without its fulfilled evidence cannot be reclassified as surplus", async () => {
@@ -252,13 +275,22 @@ test("fails closed if persisted route participants contain an attempt later than
 });
 
 
-test("snapshot rejects a beneficiary cohort that omits the original merchant", async () => {
+test("snapshot rejects a horizontal beneficiary cohort that includes the terminal executor", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
   if (!result.ok) throw new Error("Expected verified settlement attribution.");
   expect(() => buildReferralSettlementAttributionSnapshot({
     ...result,
-    eligibleMerchantIds: ["merchant-a", "merchant-b"],
-  })).toThrow(/must equal the distinct original and receiving merchants/);
+    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+  })).toThrow(/source merchants in verified route evidence, excluding the terminal executor/);
+});
+
+test("snapshot rejects a horizontal beneficiary cohort that omits a source merchant", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
+  if (!result.ok) throw new Error("Expected verified settlement attribution.");
+  expect(() => buildReferralSettlementAttributionSnapshot({
+    ...result,
+    eligibleMerchantIds: ["merchant-a"],
+  })).toThrow(/source merchants in verified route evidence, excluding the terminal executor/);
 });
 
 

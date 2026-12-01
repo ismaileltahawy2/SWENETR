@@ -78,7 +78,7 @@ test("owner policy audit idempotency keys cannot be reused", () => {
     const first = ["owner-policy-event-1", "project_share_exception", "owner-policy-owner", "enabled", 0, 1, 0, 1, "owner-policy-idem-1", "Owner explicitly approved project share exception", "2026-10-26T22:30:00.000Z"] as const;
     insert.run(...first);
     expect(() => insert.run("owner-policy-event-2", "project_share_exception", "owner-policy-owner", "enabled", 0, 1, 0, 1, "owner-policy-idem-1", "Duplicate idempotency key", "2026-10-26T22:31:00.000Z"))
-      .toThrow(/UNIQUE constraint failed: owner_policy_audit_events.idempotency_key/);
+      .toThrow(/owner policy audit identities cannot be replaced/);
   } finally {
     db.close();
   }
@@ -94,6 +94,62 @@ test("owner policy audit rows cannot claim a stale or fabricated prior state", (
 
     expect(db.query("SELECT COUNT(*) AS count FROM owner_policy_audit_events").get())
       .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0168 prevents replacement or deletion of owner policy state and replacement of its audit history", () => {
+  const db = migratedDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    const settingBefore = db.query(
+      "SELECT policy_key,enabled,version,updated_by,updated_at FROM owner_policy_settings WHERE policy_key='project_share_exception'",
+    ).get();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO owner_policy_settings
+      (policy_key,enabled,version,updated_by,updated_at)
+      VALUES ('project_share_exception',1,99,'owner-policy-owner','2026-11-09T21:00:00.000Z')`).run())
+      .toThrow(/owner policy setting identities cannot be replaced/);
+    expect(() => db.query(
+      "DELETE FROM owner_policy_settings WHERE policy_key='project_share_exception'",
+    ).run()).toThrow(/owner policy settings cannot be deleted/);
+    expect(db.query(
+      "SELECT policy_key,enabled,version,updated_by,updated_at FROM owner_policy_settings WHERE policy_key='project_share_exception'",
+    ).get()).toEqual(settingBefore);
+
+    const timestamp = "2026-11-09T21:00:00.000Z";
+    db.query(`INSERT INTO owner_policy_audit_events
+      (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,
+       previous_version,next_version,idempotency_key,reason,created_at)
+      VALUES ('owner-policy-replace-original','project_share_exception',
+        'owner-policy-owner','enabled',0,1,0,1,
+        'owner-policy-replace-key','Approved test state transition',?)`).run(timestamp);
+
+    // Isolate the append-only identity guard from the independent state-lineage guard.
+    db.exec("DROP TRIGGER trg_owner_policy_audit_matches_current_state");
+    expect(() => db.query(`INSERT OR REPLACE INTO owner_policy_audit_events
+      SELECT 'owner-policy-replacement',policy_key,actor_user_id,action,
+        previous_enabled,next_enabled,previous_version,next_version,
+        idempotency_key,reason,created_at
+      FROM owner_policy_audit_events WHERE id='owner-policy-replace-original'`).run())
+      .toThrow(/owner policy audit identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO owner_policy_audit_events
+      SELECT id,policy_key,actor_user_id,action,previous_enabled,next_enabled,
+        previous_version,next_version,idempotency_key,reason,created_at
+      FROM owner_policy_audit_events WHERE id='owner-policy-replace-original'`).run())
+      .toThrow(/owner policy audit identities cannot be replaced/);
+
+    expect(db.query(`SELECT id,policy_key,actor_user_id,idempotency_key,reason
+      FROM owner_policy_audit_events`).all()).toEqual([{
+      id: "owner-policy-replace-original",
+      policy_key: "project_share_exception",
+      actor_user_id: "owner-policy-owner",
+      idempotency_key: "owner-policy-replace-key",
+      reason: "Approved test state transition",
+    }]);
   } finally {
     db.close();
   }

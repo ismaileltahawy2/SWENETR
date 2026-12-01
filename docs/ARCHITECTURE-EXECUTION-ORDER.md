@@ -1,8 +1,9 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
+**Last reconciled:** 2026-11-09  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Working branch:** `fix/commission-reserve-terminal-states`  
+**Working branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft; PR #71 remains independent)  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
 ## Non-negotiable project guardrails
@@ -11,8 +12,8 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The platform commission is calculated separately as 1% of gross sale value and is not a merchant price uplift.
-- Commission allocation policy: 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. Apply the saved order-level commission snapshot and approved policy version; do not revive superseded 50/40/10 implementations.
+- Preserve the merchant-listed product price. The new-sale commission is 2.5% (250bp) of eligible gross sale value, calculated separately from the merchant-listed price and split equally between buyer and seller: 1.25% each. It is never embedded in or used to uplift the merchant-listed price. Historical 1% allocations remain unchanged.
+- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price; payer responsibility is 1.25% buyer + 1.25% seller. The resulting commission is allocated 50% project share, 20% horizontal transaction referral, 20% vertical registration referral, and 10% Merchant Association. Horizontal and vertical referral pools are independent; an absent horizontal path sends its 20% to Budget Surplus, never to vertical, and an absent vertical path sends its 20% to Budget Surplus. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
 - Stockout matching must be exact against trusted, pre-recorded product specifications. A similarity score or guessed match is insufficient.
@@ -57,7 +58,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate 1% from gross sale value using the approved rounding policy and safe integer bounds.
+1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price, with 1.25% payer responsibility for each of buyer and seller, using approved exact arithmetic and safe bounds. Preserve historical 1%/100bp allocations without recalculation.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
@@ -215,3 +216,722 @@ The local-only D1 harness now checks for the stockout route insert eligibility t
 ## 2026-10-28 — branch/PR inventory checkpoint
 
 GitHub API inventory returned 26 open pull requests, all drafts. Base/head branch relationships were captured; a complete changed-file overlap, check, conflict, and freshness review remains open. The largest dependent chain is #2 → #12 → #13 → #15/#17 → #18; #30 is based on #25; #8 is based on #7; #5 is based on #4. Separate overlapping candidates #15/#18/#21/#24/#25/#26/#30/#35 touch order, stock, pricing, and ledger invariants. #13 and #30/#29 contain historical rules that conflict with current approved policy (50/40/10 or automatic price uplift) and must not be integrated as written. #31's GitHub Actions workflow remains draft; CircleCI is the active path, and the planned GitHub Actions retest date remains 2026-11-02. No PR state was changed. The next Phase 0 task is file-level diff/migration dependency reconciliation before any integration.
+
+
+## 2026-11-04 — Currency precision and settlement source-inventory checkpoint
+
+- The ordered migration source inventory now covers all 155 SQL migration files in the current tree, in eight bounded batches. Duplicate historical prefixes and missing numeric prefixes are recorded; no migration was renamed or executed.
+- Static source review confirms the current fulfillment writer explicitly writes the 250bp rate/version and the 50/20/20/10 split. SQL defaults of 100bp/v1 remain for historical/omitted-field compatibility; do not treat those defaults as the active current writer behavior.
+- Static source review confirms the current referral planner's customer/merchant path split, geometric 1:2:4 weighting, equal horizontal merchant distribution, route target (next direct merchant or NULL for terminal), route-role evidence, reserve reclassification, D1 batch, and exact readback. This is source evidence, not test/CI/runtime acceptance.
+- P0-A inventory task is PARTIALLY COMPLETE: SQL migration inventory and key commerce writers/readers have been reviewed, but full schema-to-every-writer-to-every-reader/export/UI/test-fixture reconciliation, structured dependency analysis, and clean/populated D1 migration verification remain open.
+- Confirmed currency precision blocker: product/order/commission/referral/FX/TAHAWY descendants do not yet carry the complete immutable currency tuple; runtime ICU/Intl still supplies conversion precision. SIX Group is the approved external evidence source, but the raw byte-preserving artifact/checksum and an owner-approved internal release/activation are still outstanding.
+- Next ordered P0 work: reconcile the full currency-bearing source/read/write matrix; design the immutable internal registry and legacy-unknown handling; then propose one additive precision migration only after impact review and explicit owner authorization. Do not perform partial schema rollout, backfill, registry activation, settlement payout, merge, or deployment.
+- Keep PR #72 Draft/unmerged and PR #71 independent.
+
+
+## 2026-11-05 — P0 currency read-model and regression-test reconciliation
+
+- Read-model review added to the P0 currency work: catalog/order modal and merchant dashboard formatters remain EGP/2-only; owner Budget Surplus formatter derives digits from ICU/Intl; owner grouped totals use SQLite SUM and JavaScript Number without aggregate-boundary proof.
+- Preserve EGP-only product/order creation until a reviewed internal currency-definition release is separately approved. Reporting/comparison FX support is not authorization for multi-currency checkout.
+- Next ordered subtask: define a single precision-aware display contract taking amount-minor, currency code, minor digits, definition-release ID/status, and locale. Legacy unknown precision must display the stored minor integer plus a warning; it must not be converted to a major-unit amount.
+- In the same subtask, replace unsafe grouped Budget Surplus SUM/Number handling with exact BigInt aggregation and explicit database-range behavior; add tests for totals crossing MAX_SAFE_INTEGER and signed-64-bit boundaries.
+- Rewrite ICU/Intl precision tests around immutable internal registry fixtures only when that registry contract is implemented. Add order-to-descendant tuple equality, formatter, legacy-unknown, FX, TAHAWY, reversal, and populated-ledger regression tests.
+- No source-code or schema implementation is authorized by this documentation checkpoint. Complete the full read/write/consumer matrix and registry contract before proposing one additive migration; do not seed, activate, or backfill yet.
+
+
+## 2026-11-05 — Additional P0 reader and aggregate gates
+
+The writer/reader audit expanded the precision migration scope. These gates are ordered additions, not permission to start a partial migration:
+
+1. **Reader contract before UI changes:** extend catalog, merchant inventory, order history, stockout candidate, owner ledger, TAHAWY aggregation status and reporting projections to return the immutable `currency + minor digits + currency_definition_release_id` tuple and a legacy provenance state. Existing EGP-only product creation remains unchanged until the coordinated migration is approved.
+2. **Display contract:** replace fixed `/100` and current-ICU display inference only after verified tuple propagation. For legacy rows without provenance, show an explicit unverified state and do not guess the divisor.
+3. **Owner Budget Surplus read API:** preserve server-side owner authorization; replace SQL `SUM(amount_minor)` + JS Number with a paginated entry contract and exact BigInt aggregation serialized as canonical integer text. Return explicit page/has-more metadata for the 500-entry view. Group totals by currency, bucket and definition release; never mix TAHAWY strings with minor-unit totals.
+4. **TAHAWY and FX source binding:** source reward, claim, conversion and reporting rows must inherit or reference the immutable source/target release IDs. Runtime Intl/ICU may be diagnostic only; it must not choose financial precision at claim or reporting conversion time.
+5. **Only after 1–4:** prepare the coordinated additive schema/writer migration and migration replay fixtures; then implement source-specific partial reversals with source release IDs and the separately required TAHAWY full-reversal compatibility bridge.
+
+Acceptance evidence required before implementation approval: 0/2/3/4-digit formatter fixtures; exact totals across SQLite signed-64-bit and JS safe-integer boundaries; paginated-vs-all-time consistency; legacy unknown precision display/fail-closed tests; release-ID propagation and replay equality across order, allocation, descendants, FX and reversal. No step authorizes registry activation, historical backfill, payout, deployment, or merge.
+
+
+## 2026-11-05 — Schema-level precision provenance gate
+
+The source migration review confirms that currency codes and, in selected conversion/TAHAWY rows, minor digits exist without a dedicated immutable currency-definition release identity. This affects orders, allocations, reserves, association rewards, referral rewards, Budget Surplus, FX/gold conversions, TAHAWY source claims, referral settlement and path contributions.
+
+Before any precision DDL is authored:
+1. Finish the insert/update writer map and read-query map for every table family in the inventory; prove the origin of each financial amount and its currency context.
+2. Define one immutable currency-definition release table and normalized release ID contract. Do not overload commission rate/split, FX rule, gold price, or referral rule versions.
+3. Bind each order's frozen currency tuple to its product-price snapshot; propagate the same release identity into allocation and every descendant ledger row. Database guards must reject currency/release mismatch.
+4. FX and gold conversions must reference both source and target definition releases in addition to their independent rate/price snapshots. Same-currency identity must preserve identical release identity.
+5. TAHAWY source claims and reversals must preserve source release identity alongside source amount/currency/digits; retain the existing legacy terminal-state guard until a tested compatibility bridge exists.
+6. Keep legacy rows explicitly unverified until supported by auditable evidence. No guessed precision, automatic current-definition assignment, or partial backfill.
+
+This is a planning gate only. No migration, registry activation, data rewrite, payout, merge or deployment is authorized.
+
+
+## 2026-11-05 — Runtime writer propagation requirements
+
+The runtime writer trace now confirms the missing precision provenance at product/order creation, fulfillment allocation and TAHAWY accrual, referral settlement descendants, currency conversion, TAHAWY claim, and reporting conversion. See the writer table in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md.
+
+Implementation constraints added to the design gate:
+- Product-to-order precision provenance must be copied inside the existing atomic stock decrement/order creation batch and protected by the same product snapshot predicate.
+- Order-to-allocation and all fulfillment descendants must inherit the order's frozen release identity; never resolve current ICU metadata during fulfillment.
+- Referral settlement must persist and read back release identity across settlement header, rewards, path contributions, reserve reclassifications and Budget Surplus descendants, without weakening conservation/idempotency/atomicity.
+- Currency conversion must carry source and target release IDs in addition to rate snapshot and conversion-rule version.
+- TAHAWY claims must inherit the original entitlement's source release ID rather than calculate digits again at claim time.
+- Reporting conversions remain reporting evidence only; they do not authorize settlement or payout.
+- Preserve EGP-only product creation until coordinated registry-backed product/order migration is approved.
+
+This remains an audit/design update. It does not authorize code or schema migration, registry activation, backfill, payout, merge or deployment.
+
+
+## 2026-11-05 — Merchant dashboard aggregate and formatter gate
+
+The merchant dashboard sales KPI is an all-time SQL `SUM(total_minor)` returned as JS Number and rendered with a fixed two-digit `/100` formatter. The aggregate is not grouped by currency or immutable definition release. Although the current EGP-only product writer masks cross-currency mixing today, this query must not survive a multi-currency rollout unchanged. Its all-time aggregate also has SQLite signed-64-bit and JS safe-integer limits that are not bounded by per-order row validation.
+
+Ordered requirements added:
+1. Replace the scalar merchant `salesMinor` KPI with exact totals grouped by currency and currency-definition release; do not add minor amounts across currencies or releases.
+2. Serialize aggregate amounts as canonical integer strings and calculate them with exact BigInt from a bounded/pageable source strategy; preserve explicit all-time vs page-window semantics.
+3. Extend the dashboard order and inventory read models with the verified precision tuple and provenance state; use the same registry-backed formatter contract as catalog and owner ledger.
+4. Keep the illustrative scenario calculator separate: it is user-entered hypothetical data, not a persisted ledger or an authoritative financial aggregate.
+
+This is a source-audit design gate only; no code, schema, migration, test, registry activation, backfill, payout, merge or deployment is authorized.
+
+
+## 2026-11-05 — TAHAWY and owner-ledger provenance read gate
+
+The API trace confirms that TAHAWY aggregation status groups by currency code and minor digits but omits immutable currency-definition release identity. The claim writer recalculates digits through runtime currency metadata at claim time instead of inheriting the source entitlement's immutable currency definition. The owner Budget Surplus totals group by currency and bucket only and expose SQL SUM values as JS Number; the 500-row detail list is not an explicit pagination contract.
+
+Ordered additions to the reader/writer gate:
+1. TAHAWY aggregation status must return currency code, minor digits, immutable definition release ID, and provenance state; preserve exact TAHAWY integer strings and existing account authorization.
+2. TAHAWY claim must inherit the source entitlement/order release ID and source precision snapshot. It must not call runtime ICU/Intl to choose historical precision at claim time.
+3. Owner Budget Surplus totals must group by currency, bucket and release ID, use exact BigInt aggregation and canonical integer-text serialization, and expose explicit pagination/page metadata for detail rows. Keep the separate TAHAWY text ledger unchanged.
+4. Do not remove allocation-scoped fulfillment/referral conservation SUM checks as a side effect. They are single-allocation integrity checks, distinct from cross-currency reporting aggregates; preserve their guards and test their invariants during any coordinated schema change.
+
+This is an audit/design checkpoint only. No code, schema, migration, test, registry activation, backfill, payout, merge or deployment is authorized.
+
+
+## 2026-11-05 — Exact-head precision provenance reconciliation
+
+The exact-head source/migration recheck confirms the existing dependency order and adds no authorization to implement. Preserve this order:
+
+1. Complete the exhaustive writer/reader/correction/fixture inventory.
+2. Finalize the immutable currency-definition release contract and evidence requirements.
+3. Only after separate approval, implement registry schema and explicit activation controls.
+4. Propagate the verified tuple through product → atomic order snapshot → allocation → every financial descendant, retaining the current stock compare-and-swap and fulfillment atomicity.
+5. Extend TAHAWY claim/reversal guards with release identity while retaining exact amount/source equality and current single-reversal terminal constraints.
+6. Replace merchant/owner aggregate projections only with grouped, exact totals and explicit pagination; do not combine unlike currencies/releases or coerce large totals to Number.
+7. Run migration replay, populated-upgrade, Worker/D1, retry, concurrency, rollback, precision fixture and exact-head CI verification before any release review.
+
+Confirmed blockers at this checkpoint: no product/order release tuple, scalar merchant sales SUM, no release-ID equality in TAHAWY component/reversal guards. No isolated formatter, writer, or migration change is safe before the coordinated contract is approved.
+
+## 2026-11-05 — Partial reversal contract integration gate
+
+Before persistence implementation, align the pure validator and durable schema: the pure validator's `currencyDefinitionReleaseId` is caller-supplied equality context only and does not validate registry membership; current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare the approved immutable release ID. Existing tests already cover the same-currency/same-exponent/different-version mismatch at two prototype levels: `tests/partial-ledger-reversal.test.ts` rejects `EGP/2/egp-v2` against `EGP/2/egp-v1`, and `tests/partial-ledger-reversal-sqlite-prototype.test.ts` rejects the same mismatch in its synthetic SQLite schema. The exact-head full Bun CI suite has passed, so this prototype coverage is CI-verified; it is not a production database guard. The remaining gate is to persist and compare the source-time release ID in the actual claim/source schema and production writer before any partial reversal can be enabled. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
+
+## 2026-11-05 — Owner correction and immutable-ledger gate
+
+The bounded owner/admin source trace confirms that the current owner control center can read Budget Surplus and toggle the project-share policy, but does not expose a general monetary correction writer. Budget Surplus source entries are allocation-capped, idempotent, currency-matched, immutable and non-deletable; policy audit records are separate from monetary ledger facts.
+
+Before designing an owner correction capability:
+
+1. Keep original financial facts immutable. A correction must be a new compensating entry, never UPDATE/DELETE of the source row.
+2. Require owner authorization at the server boundary, explicit reason, actor identity, evidence reference, idempotency key, source-entry linkage, currency/precision-release equality and bounded amount/conservation checks.
+3. Separate policy-setting audit events from financial correction events and their ledger entries.
+4. Complete migration/seed/import/external integration inventory before concluding the current codebase has no other correction path.
+5. Extend the owner ledger with release-aware exact totals and explicit pagination; retain the 500-row page limit only as a page size, not as the entire ledger.
+
+This is an audit/design gate only. No correction endpoint, compensating schema, code, test, registry activation, backfill, payout, merge or deployment is authorized by this checkpoint.
+
+## 2026-11-05 — Existing referral reclassification is not general correction
+
+Migration `0122` and `referral-settlement-writer.ts` already implement a narrow, append-only reclassification of a held referral reserve into verified referral beneficiaries or a Budget Surplus destination. Exact reserve identity, currency, component caps, idempotency, complete destination conservation, actor audit and batch readback are enforced. Migration `0143` records who committed that settlement; it does not authorize payout or release.
+
+Do not reuse this path as a generic owner correction mechanism. Keep these contracts separate:
+- referral reserve settlement/reclassification;
+- TAHAWY source compensation/reversal;
+- owner policy-setting audit;
+- future manual financial correction by new compensating entry.
+
+The last item remains undesigned and unauthorized. Preserve all current immutable/no-delete controls.
+
+## 2026-11-05 — Prioritize unbounded owner aggregate separately
+
+The SQL migration cross-check found that the principal monetary `SUM` guards in the referral and Association ledgers are scoped to one allocation/reserve/settlement/reward and capped by a safe-integer source share. The TAHAWY Association cap uses digit-wise text arithmetic. These are not the same issue as a global reporting total.
+
+The confirmed reporting risk is the owner Budget Surplus endpoint: it sums every `amount_minor` row by currency/bucket in SQLite and returns the result as JavaScript Number. Safe individual rows do not prove an exact all-time aggregate. The 500-row detail limit has no pagination metadata, and the aggregate is not grouped by immutable currency-definition release.
+
+Before implementation, define one coordinated read contract:
+1. Return paginated source rows with an opaque cursor and explicit `has_more`.
+2. Keep exact minor-unit amounts as canonical integer text at the API boundary; aggregate with BigInt, never Number/REAL.
+3. Group totals by currency, immutable definition release and bucket; preserve unknown legacy release as an explicit unknown group.
+4. Keep all-time totals independent of the currently loaded page.
+5. Add boundary tests for JS safe-integer and SQLite signed-64-bit aggregate limits, multiple pages, multiple currencies/releases, empty groups and legacy unknown precision.
+
+Do not alter the immutable ledger or transaction-level conservation triggers as part of this read-model fix. This is an architecture gate only; no implementation or test execution is claimed.
+
+## 2026-11-05 — Complete financial reader contract before currency expansion
+
+Reader audit adds a separate merchant-dashboard defect to the owner aggregate issue:
+
+- Merchant analytics currently sums all fulfilled `total_minor` values into one scalar without currency grouping, then displays it as EGP. This must become exact totals grouped by currency and immutable definition release; do not aggregate currencies into one headline number.
+- Public catalog and merchant dashboard formatters currently assume minor digits = 2 by dividing by 100. Current product writer is EGP-only, so retain that scope; do not activate additional currencies to make the reader appear complete.
+- Owner formatting uses runtime Intl digits and JS Number, not the approved immutable registry + exact integer-string contract.
+- Public network stats are counts only; no public financial aggregation was identified in the inspected endpoint.
+
+The coordinated read-model migration must cover owner ledger, merchant dashboard, order detail and public catalog together with source-time precision tuple propagation. No isolated formatter patch, multi-currency activation, or backfill is authorized.
+
+## 2026-11-05 — FX / TAHAWY precision provenance dependency
+
+Before enabling a currency registry or adding currencies, include the FX conversion and TAHAWY aggregation paths in the same precision-provenance design:
+
+1. Runtime ICU currently supplies minor digits; replace it as the authority only when the approved immutable SWENETR registry and its release lifecycle are fully designed.
+2. FX conversion rows currently retain digits but not source/target definition-release IDs. Add both sides to the coordinated contract; exact BigInt conversion arithmetic and the settlement fail-closed guard must remain intact.
+3. TAHAWY aggregation retains source currency + digits but not definition-release identity. Extend its context key and source snapshot contract to include the immutable release ID; never merge distinct contexts based only on equal exponents.
+4. Keep reporting/comparison FX distinct from settlement; settlement remains blocked until its own reviewed controls exist.
+5. Preserve legacy rows with unknown release as unknown and block precision-dependent operations until audited resolution.
+
+No implementation or schema change is authorized by this audit entry. No tests run.
+
+
+## 2026-11-05 — Exact-head reader recheck and verification
+
+PR #72 head `308bb376711fbec2a996f45bfd050ada6f77628a` was rechecked and CircleCI `ci/circleci: verify` reported **success**; no GitHub Actions workflow runs were returned for that SHA. The source reread reconfirmed these coordinated read-model requirements:
+
+1. Merchant sales must be returned as exact totals grouped by currency and immutable definition release, never one scalar across currencies.
+2. Owner Budget Surplus must use exact integer-text API values, BigInt aggregation, release-aware grouping, and cursor pagination; all-time totals must remain independent of page size.
+3. Merchant order details and public catalog formatting must receive stored precision context; the current EGP-only product writer remains unchanged until the integrated registry/source-snapshot design is approved.
+4. TAHAWY claims and summaries must inherit the exact allocation's immutable currency-definition release rather than resolving mutable runtime Intl metadata.
+5. FX reporting conversion must retain exact BigInt arithmetic while binding source and target precision to immutable definition releases; settlement remains blocked.
+6. Preserve allocation-scoped conservation guards and all existing fail-closed legacy/reversal controls.
+
+This is a source/documentation checkpoint only. No isolated UI formatter, read-model schema, registry migration, currency activation, backfill, settlement, payout, merge or deployment is authorized. Any documentation commit created after this check requires its own exact-head CI result.
+
+
+## 2026-11-05 — Atomic order precision snapshot and retry gate
+
+The order writer's stock compare-and-swap, order INSERT, creation event and optional route snapshot are committed as one D1 batch. The order stores currency and minor amounts but no immutable currency-definition release ID. Early idempotent replay and concurrent unique-key reconciliation likewise have no release tuple to compare. Therefore the eventual precision snapshot is not a separate post-order update: it must be captured from the source product context, validated and inserted atomically with the order, then included in both retry readbacks and all immutable order projections.
+
+Preserve these constraints:
+1. Product price/currency edits affect only newly created orders; never rewrite historical order facts.
+2. The existing stock compare-and-swap, creation-event sentinel, route snapshot guards and rollback behavior remain in the same atomic batch.
+3. An idempotent retry reuses only the originally committed currency/release/exponent tuple; it must not consult a newer active registry release and silently reinterpret the prior order.
+4. Historical orders lacking authoritative release evidence remain unknown; do not infer a release from the currency code, current ICU, or present-day product value.
+5. Propagate the exact source tuple to commission allocation, FX evidence, TAHAWY claims/reversals and financial reports under the integrated registry design.
+
+This is an architecture requirement derived from static source inspection, not implementation authorization. No order writer, schema, test, registry, or historical row changed.
+
+## 2026-11-05 — Product/order/fulfillment currency-provenance workstream refinement
+
+The latest source trace extends the atomic order precision requirement into the complete fulfillment financial batch:
+
+1. Product creation remains EGP-only and hard-codes exponent 2; product schema has no precision/release tuple. Do not add currency selection or infer an activated egp-v1 registry row.
+2. Order placement copies product amount/currency into the immutable order snapshot and conditionally claims stock in the same batch. Extend that compare-and-swap to the complete product tuple; include the stored tuple in initial/concurrent idempotent readbacks. Existing orders keep their own tuple after future listing edits.
+3. Fulfillment copies the order sale basis/currency into commission_allocations, then writes component accruals, reserves, Association rewards, referral rewards, Budget Surplus, route evidence and audit evidence atomically. Propagate the same source tuple to every amount-bearing source/destination and enforce exact parent-child equality.
+4. Preserve all existing allocation-scoped conservation caps. The 2026-11-05 arithmetic review confirms their per-allocation SUMs are bounded by safe-integer allocation amounts; do not replace correct capped triggers merely because they use SUM. Unbounded all-time owner/merchant aggregates remain a separate exact-text/BigInt/pagination workstream.
+5. Extend the existing SQLite test harnesses: hand-built stock-claim tests, migration-running fulfillment/commerce/settlement tests, and staged legacy backfill tests. New post-migration writes need a valid test tuple; pre-migration history must remain NULL/unknown.
+
+**Hard dependency:** SIX is the owner-approved external evidence authority, but the byte-preserved source artifact and reviewed internal registry release/activation are still missing. Until that evidence and separate owner release approval exist, keep current EGP-only runtime behavior unchanged. The tuple migration may be designed, not activated or applied.
+
+This workstream remains P0-A/P1 financial correctness. The exact source trace, arithmetic qualification, fixture inventory and release hard gate are recorded in docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md and docs/EXECUTION-REGISTER.md. No production code, schema, migration, currency registry, financial state, merge or deployment is authorized by this plan entry.
+
+
+## 2026-11-05 — New commission-allocation rate guard (ordered hardening addition)
+
+**Priority:** P0 financial-policy enforcement, after the current exact-head CI checkpoint and before any new commission writer is introduced.
+
+The 2.5% policy is active for new eligible sales, and the sole production allocation writer found in the 190-file `src/` code inventory explicitly supplies 250bp / `commission-rate-v2-250bp`. Neither deprecated 1% helper has a production call site. However, migration `0151_commission_rate_250bp_versioned.sql` leaves the allocation columns with a 100bp/v1 default and its INSERT trigger accepts both 100bp/v1 and 250bp/v2. Since SQLite column defaults also apply to future inserts, a future writer that omits the rate fields—or a direct SQL insert that supplies the matching legacy pair—can still create a new 1% allocation. This is a schema-level fail-open gap even though the current application writer is explicit.
+
+**Ordered implementation tasks:**
+1. Inventory and classify every test fixture that inserts `commission_allocations` without rate columns. Separate true historical rows from generic post-migration ledger fixtures.
+2. Refactor the historical-default test to insert its 100bp row before migration 0151, then apply 0151 and prove that the pre-existing row retains 100bp/v1 unchanged.
+3. Convert ordinary post-0151 test fixtures to explicitly use 250bp/v2 and matching 2.5% fee arithmetic; do not use the legacy helper to create new allocations.
+4. Add a forward-only migration that rejects every new allocation unless it explicitly carries 250bp/v2. Existing 100bp/v1 rows must remain readable and immutable; no historical amount or rate snapshot is rewritten.
+5. Add database tests proving omitted fields (which would resolve to the old default) and explicit 100bp/v1 inserts fail, valid 250bp/v2 inserts pass, and pre-migration 100bp rows survive the upgrade.
+6. Run the complete CircleCI suite, local migration smoke test, Cloudflare Worker build/transport checks, and local Worker/D1 HTTP/RPC tests on the exact migration commit. No production migration, merge, payout, or deployment is implied.
+7. After the fixture conversion and database guard pass, remove the deprecated 1% calculation helpers/constants from runtime source modules if the final repository-wide reference scan confirms no production dependency. Historical 100bp snapshots remain as immutable data; any remaining historical arithmetic tests should use explicit test-only fixtures, not callable production helpers.
+
+**Dependency and boundary:** do not implement the new trigger until the fixture inventory/refactor is prepared as one coordinated change; otherwise the existing legacy-default fixtures will fail for reasons unrelated to production policy. Preserve 100bp historical snapshots only as immutable history. This workstream does not authorize retroactive recalculation or any change to the 2.5% / 50-20-20-10 current policy.
+
+**Current evidence:** production writer explicitly passes 250bp/v2; schema-level new-row 1% rejection is not implemented. The exact-head CI status for the immediately preceding documentation checkpoint was pending at the time this queue addition was drafted; verify the new exact head before marking any implementation task tested.
+
+
+### Fixture inventory refinement — 2026-11-05
+
+A read-only scan of all 76 `tests/*.test.ts` files found 20 test files with `INSERT INTO commission_allocations` statements. The line-level inventory identified at least 143 insert statement sites; only one of those lines explicitly supplies both `commission_rate_basis_points` and `commission_rate_version`. The remaining sites omit the rate fields and currently inherit migration 0151's 100bp/v1 defaults. This is why the new-row guard must not be added as an isolated migration: the fixtures first need classification into (a) genuine pre-0151 historical rows, (b) ordinary post-0151 ledger fixtures that should explicitly use 250bp/v2, and (c) intentional negative tests for omitted/legacy rates.
+
+The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928ca1b764c170d11157a5b6` reports `ci/circleci: verify = success`. This validates the currently configured branch workflow; it does not mean the proposed new-row 250bp database guard has been implemented. No production migration or commission behavior changed in this fixture inventory.
+
+
+## 2026-11-05 — Buyer-paid commission presentation and collection boundary
+
+**Approved policy:** the total commission is 2.5%, with 1.25% borne by the buyer and 1.25% by the seller. The merchant-listed product price remains unchanged; commission is a separate accounting amount.
+
+**Current implementation evidence:**
+- `src/routes/index.tsx` explicitly states that no electronic amount is collected and submits a request-only order. The product listing displays the merchant's recorded price; no separate commission line item is rendered in the inspected checkout flow.
+- `placeOrder` stores `orders.total_minor` as the merchant-listed subtotal and `commission_basis_minor` as the eligible gross basis. The order schema has no commission-fee amount or buyer-payable-total snapshot.
+- The 2.5% commission is calculated from the accepted merchant-listed gross value. The commission gate controls completion: when closed, the order may be created and retained in the store/holding state; reopening the gate activates the existing order rather than creating a replacement. A customer receipt is not issued until the required commission is paid.
+
+**Ordered work before claiming buyer collection is implemented:**
+1. Preserve three separate concepts in the order contract: merchant-listed subtotal, separately calculated buyer commission, and buyer-payable total. Do not overwrite the merchant-listed amount with a fee-inclusive amount.
+2. Decide the fee due point: order placement, merchant acceptance, or confirmed fulfillment. Define the cancellation/return/refund/partial-completion treatment and how fee snapshots are reversed without recalculating historical orders.
+3. Decide the collection channel while electronic payments are disabled (for example, a separately recorded offline collection workflow or a later payment integration). Do not assume a payment provider, cash flow, or collection authority that has not been approved.
+4. Add bilingual checkout disclosure and a separate fee line item only when the amount, currency/precision snapshot, payer, and due point are authoritative. Idempotent order replay must return the original fee/total snapshot, not recompute from a changed product or policy.
+5. Add acceptance tests for fee arithmetic, buyer total, no merchant-price mutation, duplicate checkout retries, cancelled/unfulfilled orders, refunds/reversals, and the explicit “not collected” state when no collection evidence exists.
+
+**Implementation boundary:** enforce the approved commission gate before completing the sale. Do not infer payment from an allocation row; persist auditable payment evidence before completion/receipt. If the gate is closed, preserve the original order and activate it when reopened; do not create a second order. No production collection, payout, settlement, or deployment is authorized by this architecture correction.
+
+No payment integration, checkout fee, order field, invoice, receipt, collection record, or financial movement was added in this checkpoint.
+
+
+### Exact commission-allocation fixture inventory — 2026-11-05 follow-up
+
+The lexical scan of all 76 `tests/*.test.ts` files was refined against the actual source lines at head `6e4460010dfadb54b07377f3d24218a010557655`:
+
+| Test file | Matching lines containing `INSERT INTO commission_allocations` |
+|---|---:|
+| `association-tahawy-pool-guard.test.ts` | 3 |
+| `budget-surplus-ledger.test.ts` | 2 |
+| `commerce-ledger-sqlite.test.ts` | 51 |
+| `commerce-security.test.ts` | 1 (static source assertion only; not an executable fixture) |
+| `commission-basis-invariants.test.ts` | 9 |
+| `commission-reserve-terminal-states.test.ts` | 23 |
+| `included-price-commission-basis-migration.test.ts` | 3 |
+| `migration-historical-backfill.test.ts` | 2 |
+| `order-fulfillment-idempotency.test.ts` | 9 |
+| `order-stock-safe-integer-migrations.test.ts` | 2 |
+| `referral-reserve-reclassification-migration.test.ts` | 5 |
+| `referral-settlement-attribution-sqlite.test.ts` | 1 |
+| `referral-settlement-writer-sqlite.test.ts` | 1 |
+| `referral-tree-path-contributions-migration.test.ts` | 1 |
+| `schema.test.ts` | 16 |
+| `stockout-referral-routes-migration.test.ts` | 8 |
+| `tahawy-aggregation-book.test.ts` | 3 |
+| `tahawy-aggregation-context-integrity.test.ts` | 1 |
+| `tahawy-claim-source-context.integration.test.ts` | 1 |
+| `transaction-referral-target-migration.test.ts` | 1 |
+
+This is 20 files and 143 matching source lines; one is a static assertion, leaving 142 executable SQL insert sites in 19 files. No fetch failures occurred in the 76-file scan. Of the executable sites, only one statement explicitly supplies both rate columns: the valid-current-rate fixture in `commission-basis-invariants.test.ts`. The two clearly historical commission-allocation inserts in `migration-historical-backfill.test.ts` are deliberately created before their later component migration and must retain the historical 100bp/50-40-10 snapshot. They are not candidates for conversion to 250bp.
+
+The inventory also proves a test-contract defect that must be addressed before the new-row guard: `commission-basis-invariants.test.ts` currently applies every migration first, then creates `legacy-rate-allocation` and expects the post-migration defaults to label it 100bp/v1. That row is not a historical pre-0151 row; it is a new insert using the permissive legacy default. Its historical-preservation assertion must be rewritten to create a row before 0151, apply 0151, and verify the row remains 100bp/v1. The same file's generic `insertAllocation` helper and its 1%-basis test also remain legacy-oriented after the full migration set.
+
+Additional obvious current-fixture debt: `included-price-commission-basis-migration.test.ts` imports the legacy 1% `calculateCommissionAllocation` helper and asserts 505/1,515 minor-unit fees for 50,500/151,500 gross bases; those are old-rate expectations in a test that otherwise applies the complete current migration set. `schema.test.ts` imports the same helper for a current fulfillment fixture, and its helper at lines 35–37 seeds 100bp. `commerce-ledger-sqlite.test.ts` has several 100bp seed rows (for example gross=10,000, commission=100) and mixes these with other current policy scenarios. These must be individually classified and converted with their dependent split/remainder assertions, not globally search-replaced.
+
+**Next safe sequence:** (1) finish per-file fixture classification, including migration cutoff and expected fee/split; (2) move true historical fixtures before migration 0151; (3) convert generic post-0151 fixtures to explicit 250bp/v2 plus 50/20/20/10 arithmetic; (4) update tests that import the legacy runtime helper to use test-local historical constants only where genuinely historical, and current helpers for new fixtures; (5) introduce the fail-closed 250bp-only insert trigger in a forward-only migration; (6) add omitted-rate, explicit-100bp, valid-250bp and historical-preservation migration tests; (7) run focused tests then full exact-head CI. No production migration or source change was made during this inventory pass.
+
+
+## 2026-11-06 — merchant-only referral decision reconciled with the P0 queue
+
+- The owner decision dated 2026-11-06 is a policy correction inside the existing referral-settlement workstream, not a new standalone feature and not an implicit reprioritization of the architecture queue. Customers remain buyers only; horizontal transaction referrals and vertical registration-referral entitlements are merchant-only.
+- Exact pre-checkpoint branch head: `9074e489dc11fd13be1b345a85821bbae5a6b33e`; CircleCI `ci/circleci: verify` reported **success** for that exact SHA. PR #72 remains Draft, open, and unmerged.
+- Recursive tree inspection at the current exact head confirms both migrations 0153 and 0154. Migration 0153 adds the independent empty-customer-ancestry insert guard, merchant-role ancestry-beneficiary guard, and merchant-only path-row guard. Migration 0154 deliberately replaces/extends the attribution snapshot validation trigger introduced in 0149 so v2 order-specific sequential-chain evidence remains validated. These are complementary migrations; neither is redundant. The earlier checkpoint's claim that 0154 was absent was incorrect and is superseded by this correction.
+- The path-ledger migration test already rejects customer path inserts and accepts only merchant path contributions; its test title was corrected to describe the assertions rather than imply customer-path retention.
+- This policy update does not supersede P0-A currency provenance. The candidate SIX List One file remains checksum-identified and structurally parsed, with normalized-row corroboration recorded separately; official raw-byte acquisition/authenticity and commercial-reuse permission remain open. The exhaustive monetary writer/reader/export/test-fixture matrix is also not yet accepted as complete.
+- Next ordered work remains P0-A Stage 0 evidence closure and full source/read-model reconciliation. Do not create or activate a registry release, add currency migrations, backfill history, or change financial writers until the source/licensing and separate owner-approval gates are satisfied.
+- No historical referral rows were rewritten. No payout, reserve release, production migration, deployment, merge, or money movement occurred.
+
+
+## 2026-11-06 — partial-reversal version mismatch coverage reconciled
+
+- The pure BigInt validator test already rejects a candidate with the same currency and exponent but a different definition version (`EGP / 2 / egp-v2` versus the original `EGP / 2 / egp-v1`).
+- The isolated SQLite prototype test independently rejects the same mismatch at its synthetic database trigger boundary.
+- Exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51` reports CircleCI `ci/circleci: verify = success`; the configured workflow includes the full Bun test suite. Therefore the pure and prototype regression tests are covered by that CI run, but they remain prototype evidence only.
+- The production TAHAWY claim/source tables still do not persist a source-time currency-definition release ID, and no production partial-reversal table or writer exists. The synthetic SQLite schema is not a substitute for a production-shaped Worker/D1 migration, writer, direct-SQL guard, retry/readback, or concurrency test.
+- Correction: the remaining task is not to add the same mismatch test again. It is to carry the already-tested release-version invariant into the actual source/claim schema and a coordinated production writer after P0-A currency provenance and owner approval gates are complete.
+
+
+## 2026-11-06 — migration 0154 existence correction
+
+A later exact-head recursive tree audit and direct file read confirm that `0154_customer_ancestry_snapshot_guard_update.sql` exists. It drops and recreates the attribution snapshot validation trigger introduced in 0149, retaining the v2 order-specific route evidence validation. Migration 0153 remains a separate policy guard for empty customer ancestry, verified merchant ancestry beneficiaries, and merchant-only path contributions. The earlier note claiming 0154 was absent was based on an incomplete/stale tree observation and is withdrawn. Both migrations remain in the ordered chain; no migration was run against production.
+
+
+## 2026-11-06 — exact-head verification after migration evidence correction
+
+- Exact PR #72 head `a90a6c2069b6d80b37bea6637213b17fe93edc90`: CircleCI `ci/circleci: verify = success`.
+- The current branch tree contains both migration 0153 (customer entitlement exclusion) and 0154 (v2 route-evidence snapshot guard update); direct reads confirm they are complementary and correctly sequenced after 0149.
+- Focused migration test fixtures apply every numbered SQL migration in sorted order. The customer-path test rejects customer contributions, and the SQLite attribution test covers accepted v2 sequential A-to-B-to-C route snapshots plus malformed/reordered route evidence. These are covered by the exact-head successful configured CI run; they are not a production deployment or live D1 verification.
+- The uploaded List One candidate's 47,491-byte size, SHA-256, XML parse, 280 rows, and EGP row were independently rechecked. Its 280 normalized rows had already been compared against official SIX endpoint content, but byte-identical official acquisition and commercial reuse permission remain unresolved.
+- P0-A Stage 0 remains in progress: repository-wide monetary writer/read-model/export/fixture reconciliation is incomplete. No currency registry release, migration, seed, activation, historical backfill, financial writer change, payout, reserve release, merge, or deployment occurred.
+
+
+## 2026-11-06 — customer-exclusion database boundary coverage
+
+The customer-only buyer policy now has direct database regression assertions in addition to resolver/snapshot tests: non-empty customer ancestry is rejected at settlement snapshot insertion, customer-role aggregate beneficiaries are rejected, and customer path rows are rejected. The exact branch head `d8cf756c964de0c277dbc124d368bbfa54782320` reports CircleCI success. This closes those branch-level regression gaps only; production D1 verification and all separate financial release/merge gates remain open.
+
+
+## 2026-11-06 — latest horizontal referral policy correction verified
+
+The 2026-11-05 owner rule excluding the final executing merchant is now enforced in the branch: only distinct route source merchants are horizontal beneficiaries; terminal executor remains in route evidence and merchant ancestry for the separate vertical component. Migration 0155 enforces the exact source-only beneficiary set. The planner, attribution resolver, snapshot builder, tests, and held writer use this rule. Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6` reports CircleCI success. This is a policy correction within the existing referral-settlement workstream, not a new priority stream; P0-A currency provenance remains the next architecture priority. No merge, production migration, payout, or reserve release.
+
+
+## 2026-11-06 — P0-A migration count refreshed
+
+The branch now contains 159 numbered SQL migrations through 0155 (the earlier 155-file inventory ended at 0151). The known duplicate prefixes remain 0116, 0117, 0118, 0119, 0122, and 0123. Migrations 0150–0155 received a targeted trigger/amount-contract review; no currency minor-digit or immutable definition-release tuple was added in this tail. Continue the full structured 159-file monetary-column/trigger/parent-child review before any currency schema proposal. Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550 has CircleCI success. This remains the next P0-A priority; no currency release, migration, activation, or backfill occurred.
+
+
+## 2026-11-06 — P0-A source-module sweep update
+
+A bounded source read now covers all 40 TypeScript modules under src/lib/commerce by combining the earlier writer inventory with the remaining 18 helper modules. No additional production currency writer was found in the latter group. TAHAWY units still assume the minor unit without immutable precision/release identity; FX helpers only validate/select quote evidence. The TAHAWY referral planner's stale customer path was removed and exact-head CI passed. Continue the full 159-migration structured review and exhaustive caller/read-model/export/fixture reconciliation before any currency precision schema proposal.
+
+
+## 2026-11-06 — route surface audit checkpoint
+
+All 12 route files were read. Monetary presentation is confined to the already inventoried storefront, merchant dashboard, and owner/developer dashboard; other routes are marketing/auth/policy/utility wrappers without monetary reads. No additional export/download route was found. Component and external consumer review remains open. Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad has CircleCI success. P0-A still requires the complete 159-migration structured review and remaining component/read-model/fixture reconciliation.
+
+
+## 2026-11-06 — commission rate/legacy boundary verified
+
+The active new-order path uses the current 250bp fee calculator and the 50/20/20/10 component allocator. The old 100bp / 50-40-10 helper is deprecated and retained only for historical compatibility; no retroactive historical rewrite is authorized by an explicit user instruction in the retrieved decision context. This does not close P0-A currency precision provenance: minor_digits and definition_release_id remain absent from the writer path. Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a has CircleCI success.
+
+
+## 2026-11-08 — ordered queue checkpoint after P0-A currency/UI trace
+
+- Phase 0/1 baseline remains: PR #72 is Draft/open/unmerged; exact-head CI must be checked for every new commit. No merge or deployment.
+- The partial-reversal workstream remains a safety design with fail-closed guards 0156/0157. It is not authorized to leapfrog P0-A currency provenance or become a production reversal writer. Transaction Referral, component accrual, and Association paired compensation remain blocked by source-specific evidence/provenance gaps.
+- Revalidated the archived SIX List One candidate bytes and parser evidence (47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; XML publication attribute 2026-09-17; 280 entries; EGP 818/minor unit 2). This does not establish byte-identical official acquisition or commercial reuse rights. No registry release is approved.
+- Closed one bounded P0-A slice: storefront, merchant dashboard, owner Budget Surplus, and user TAHAWY status server/read-model/UI contracts are now documented in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`. Current EGP-only creation remains the safety boundary; storefront/dashboard use /100 and two digits, merchant sales aggregate is not currency-grouped, owner minor ledger UI uses runtime Intl, and TAHAWY grouping lacks release identity.
+- **Next active task remains P0-A:** continue the exhaustive currency-bearing reader/export/fixture and component-consumer matrix; then reconcile FX snapshot provisioning and source licensing/authenticity. Do not add a registry migration, seed, release ID, historical backfill, multi-currency UI, or financial writer until the full product→order→allocation→descendant and read-model contract is reviewed and the release has explicit owner approval.
+- Exact current documentation head at this checkpoint: `33e96f5917d3648adc185e577e8a1f2150658ee7`; CircleCI `ci/circleci: verify` pending at the time of recording. This status must be refreshed before treating the checkpoint as tested.
+
+
+## 2026-11-08 — FX ingestion dependency added to P0-A gate
+
+The P0-A currency workstream now explicitly includes the missing production FX snapshot producer. The repository has immutable snapshot schema and downstream reporting conversion, but no production quote-ingestion adapter/job/writer was found. Therefore no live provider refresh can be claimed. Before any FX-dependent reporting workflow is operationally relied upon, design and test trusted server-side ingestion, source provenance, effective-time/freshness validation, immutable snapshot persistence, idempotent first-primary readback and provider-failure handling. Keep conversion purpose limited to reporting/comparison; settlement remains blocked.
+
+This dependency is ordered after completing the current amount-bearing source/read-model inventory and before multi-currency/FX runtime enablement. It does not authorize connecting a provider, adding secrets/schedules, or changing production configuration. No registry release or money movement is authorized.
+
+
+## 2026-11-08 — CBE rate semantics added to FX adapter requirements
+
+The Central Bank of Egypt official exchange-rates page is the preferred public-government source candidate, with IMF SDDS metadata as secondary methodology evidence. The future adapter must preserve the exact CBE publication side/type (buy, sell, or official interbank reference), quote direction, unit convention (including JPY per 100), publication/effective date and capture timestamp. The system must not collapse buy/sell into an assumed midpoint, invert rates, or synthesize cross-rates without recording the derivation and policy version. A third-party JSON mirror is not approved as source of record. This is a design constraint only; no endpoint integration or scrape has been enabled.
+
+
+## 2026-11-08 — Association paired-projection guard checkpoint
+
+Migration 0157 and the complete-migration SQLite regression tests close the unpaired Association TAHAWY first-transition path: no Association TAHAWY source can enter `reversed` until reviewed controls exist for both the minor-unit pool reward and TAHAWY projection. This does not implement reversal. Keep 0039 and 0079 intact; do not weaken either guard. A future paired writer must validate both source identities/amounts/currency contexts, append both compensation facts, transition both projections in one atomic transaction, authorize/audit the actor, and perform complete first-primary readback.
+
+Exact PR #72 head `b2ed3824f46c01a0b5a7478228478b6c4d544b8d` has CircleCI verify success. No production payout, deployment, or merge.
+
+
+## 2026-11-08 — CBE quote ingestion design artifact
+
+Created `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` as a design-only contract. It specifies a trusted server-side ingestion boundary, source evidence, exact published buy/sell/reference side and unit semantics, exact arithmetic, proposed immutable evidence linkage, idempotency/full readback, fail-closed parser behavior, test requirements, and legal/business approval gates. This does not authorize a provider integration or production schema change. Continue the P0-A currency source/read-model inventory and legal/source verification before implementation.
+
+
+## 2026-11-08 — hosting gate for FX ingestion
+
+Current `app.manifest.json` provisions D1 only. The deploy path regenerates Wrangler config from platform metadata and ignores the root local-dev `wrangler.jsonc`; the isolated Worker test config has no scheduled trigger. No production Cron Trigger capability is present in the reviewed repository contract. Do not add a cron declaration and infer that it is deployed. Any schedule requires separately approved platform provisioning. FX ingestion remains design-only.
+
+
+### Currency tuple terminology and product-edit boundary clarification — 2026-11-09
+
+Use the canonical tuple names `currency_minor_digits` and `currency_definition_release_id` throughout this execution order. Any earlier `currency_definition_version` wording is superseded as a field-name proposal; it must not become a second persisted column.
+
+The product row stores the merchant's current listing tuple and can be changed prospectively by an authorized product edit. The order captures the exact tuple under the stock/price compare-and-swap and is the immutable historical snapshot. Existing orders and descendants never follow later product edits. A legacy product with unknown provenance cannot create a new precision-dependent order until a reviewed prospective edit/revalidation supplies a verified tuple. This preserves the owner-approved prospective-only product edit decision and avoids an incompatible product immutability trigger.
+
+
+## 2026-11-09 — ordered security gate: Referral Tree first-terminal transitions
+
+**Dependency position:** Phase 2 schema/trigger integrity and Phase 4 commission-ledger safety. This is a documented security correction within the existing partial-reversal workstream; it does not reprioritize or bypass the active P0-A currency-provenance inventory.
+
+Static review of migrations 0064, 0066, 0079, 0080 and 0156 found that Referral Tree rewards are blocked from direct terminal insertion, and claimed sources retain the exact 0079 full-claim reversal requirement, but the reviewed migration set does not add a general guard against the first `held → cancelled/reversed` update when no TAHAWY claim exists. Transaction Referral and component accruals do have explicit first-terminal-transition update guards in 0156. Treat the Referral Tree path as a fail-closed security gap until the complete migrated schema proves otherwise.
+
+**Ordered work, after the active P0-A evidence closure and before any production partial-reversal writer:**
+
+1. Enumerate every trigger attached to `referral_tree_rewards` from a database created by applying the complete ordered migration set; do not rely on a partial migration-name inventory.
+2. Add focused SQLite regressions for both unclaimed transitions (`held → cancelled`, `held → reversed`) and assert rejection plus unchanged source row.
+3. Add claimed-source controls proving migration 0079 still requires one exact full reversal, rejects mismatched claim/reversal context, and does not silently accept a partial row as the legacy full reversal.
+4. Retain terminal immutability and historical-row compatibility tests; do not rewrite existing terminal history.
+5. Only after test evidence, specify the owner-approved source-family authorization/compensation policy and propose a forward-only trigger/writer design. Keep requester, approver, executor and auditor distinct; no role is inferred from the ordinary settlement or beneficiary-claim path.
+6. Require exact source/child-evidence conservation, immutable currency precision/release provenance, append-only compensation, idempotent replay, atomic Worker/D1 batch, exact first-primary readback and hosted D1 concurrency before production consideration.
+
+**Acceptance gate:** the focused SQLite tests and full exact-head CI pass; complete trigger inventory is attached; existing 0072/0079/0080/0156/0157 behavior remains intact. This gate does not authorize payout, reserve release, money movement, production deployment or merge.
+
+**Evidence status at entry:** static migration review only. No runtime SQL reproduction or test execution is claimed. The finding and test specification are recorded in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`; no production migration or writer has been added.
+
+
+### Evidence refresh — Referral Tree terminal-transition gate (2026-11-09)
+
+The complete migration-tail inventory now covers all 99 SQL migrations from 0064 through 0157. Since 0064 creates `referral_tree_rewards`, no earlier migration can define a trigger on that table. The later migration tail contains the 0066 payout-state gate, 0079 claim-scoped exact TAHAWY compensation gate, 0080 terminal immutability, and 0156 terminal-insert gate; it contains no general first-transition update gate for unclaimed Referral Tree rows.
+
+A minimal isolated SQLite reproduction of the reviewed trigger definitions accepted an unclaimed `held → cancelled` transition, rejected a claimed `held → reversed` transition without its claim reversal, and rejected reopening the cancelled row. This proves the reviewed trigger interaction in isolation, **not** the full migration-bootstrap result. The production-shaped regression still must use the existing `createMigratedDatabase()` harness in `tests/commission-reserve-terminal-states.test.ts`, then enumerate `sqlite_master` triggers for `referral_tree_rewards` after every migration has run.
+
+Do not implement a blanket terminal-transition trigger until the source-family cancellation/reversal authorization and future reviewed-compensation path are specified. No production migration, writer, or test-suite result is claimed by this evidence refresh. The detailed scan and reproduction boundary are recorded in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
+
+
+### Exact-head CI evidence refresh — Referral Tree gate (2026-11-09)
+
+CircleCI `ci/circleci: verify` reports **success** for exact PR #72 head `45bb6e2cb534ad2784578cde3d87927da8d09884` (status timestamp `2026-11-09T02:03:34Z`). This validates the configured CI run for that SHA only. The complete-migration SQLite regression and live `sqlite_master` trigger inventory for Referral Tree are still outstanding; do not mark that gate complete. PR #72 remains Draft/open/unmerged.
+
+
+## Owner-approved reversal authorization policy — 2026-11-09
+
+The owner approved a separated financial-control model. The canonical details are in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`.
+
+- Merchant/transaction participant may submit a reasoned request with evidence for a transaction they are legitimately associated with; they cannot approve or execute it.
+- Project owner or explicitly delegated financial approver decides approve/reject against the exact request payload.
+- Accounting agent executes only an approved, validated instruction through the authorized writer.
+- Independent audit agent checks source lineage, authorization, arithmetic, idempotency, conservation, and exact readback; it cannot mutate the ledger.
+- Original financial facts remain immutable. Reversal is append-only compensating evidence; duplicate execution is blocked; partial amount is bounded by verified net reversible capacity.
+- If a beneficiary has already been paid, no silent clawback or fabricated negative wallet balance is allowed. Recovery requires a separately approved and legally reviewed receivable/debt or settlement process.
+- High-risk second approval is possible only after an owner-controlled threshold and policy version are defined; no threshold is inferred here.
+
+**Dependency placement:** Phase 4 (commission facts, reserves, and ledgers), with mandatory Phase 2 schema/trigger integrity and Phase 8 legal/security review dependencies. This decision closes the human role-allocation question, but it does not authorize a production reversal writer or relax any source-family gate.
+
+**Acceptance sequence:** policy/version snapshot; reason/evidence taxonomy; server-derived actor and capability; source-family-specific append-only compensation evidence; exact-key replay and changed-payload conflict; post-commit lost-ack recovery; rollback and direct-SQL bypass protection; full migration-chain/trigger inventory; exact-head CI and independent review; hosted Worker/D1 evidence. No payout, reserve release, money movement, merge, or deployment is authorized.
+
+
+
+## 2026-11-09 — P0-A source-time currency precision audit
+
+Read-only inspection on code head `0d251b3e8bf7fecbc57183177cf539b909ce2259` confirms that `createProduct` is EGP/2 hard-coded; `placeOrder` snapshots currency and amounts but no precision/release tuple; fulfillment, commission allocations, component accruals, Association rewards, reserves and Budget Surplus inherit currency without that tuple; TAHAWY aggregation records digits from runtime Intl but no registry release; reporting FX conversion persists digits but no source/target registry release IDs. Migration 0050 validates currency-code shape only. The existing order snapshot guards therefore cannot protect precision provenance that is not stored.
+
+**P0-A remains IN PROGRESS and blocks reversal implementation.** Next work is exhaustive writer/read-model tracing and a coordinated registry + product/order/descendant/FX/TAHAWY schema contract. Do not make an isolated writer patch or infer a historical release. Preserve legacy unknown-provenance rows as readable but fail-closed for precision-dependent operations. No test execution or runtime/schema/financial mutation is claimed.
+
+
+### P0-A read-model dependency — 2026-11-09
+
+The storefront and merchant dashboard currently divide minor amounts by 100 and cap display at two digits; the developer ledger derives digits from current runtime Intl. Neither path is pinned to the historical source release. Include storefront, dashboard, owner ledger and reports in the coordinated precision propagation contract; no isolated formatter patch is safe before persisted source tuples exist.
+
+
+### P0-A reversal-validator contract alignment — 2026-11-09
+
+The pure partial-reversal validator now calls its provenance-context field `currencyDefinitionReleaseId`, aligned with the canonical persisted design vocabulary `currency_definition_release_id`. This is a vocabulary-only input field: it remains caller-supplied equality context and is not production provenance evidence or registry validation. Do not create parallel version/release columns.
+
+
+### P0-A API, test, and implementation-gate reconciliation — 2026-11-09
+
+The shared product/order API types and read queries currently expose amounts and currency without precision/release fields. TAHAWY aggregation status groups by currency and digits but not release. TAHAWY claim and reporting conversion writers resolve digits from current runtime Intl metadata; FX conversion persistence stores digits and conversion-rule version but no source/target registry release identity. Existing tests cover 0/2/3-digit examples, conversion idempotency and synthetic reversal provenance, but do not prove immutable registry release pinning. The partial-reversal SQLite prototype uses `currency_definition_version`, not the canonical `currency_definition_release_id`.
+
+The currency inventory now defines P0-A1 through P0-A8 gates: registry source/release; product tuple/edit; order snapshot/replay; descendant inheritance; FX release identity; TAHAWY source/grouping; API/read-model formatting; reversal vocabulary alignment. Do not start schema/writer changes before P0-A1 establishes a reviewed authoritative registry and release artifact. This remains documentation-only; no tests were executed and no currency or financial records were changed.
+
+
+### P0-A1 no-cost currency source shortlist — 2026-11-09
+
+Read-only research found SIX's official ISO 4217 Maintenance Agency page says current/historical currency lists, including minor units, are published online free of charge. Recommend List One for current currency + ISO minor unit and List Three for historical identities, subject to review of the actual list artifact and terms before ingestion. CLDR 49 is a free/open Unicode-licensed data source for locale display, but its specification allows fraction digits to differ from ISO minor units; do not use CLDR/Intl as the financial source of truth. Keep accounting precision distinct from cash rounding and display formatting.
+
+Sources: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html ; https://www.iso.org/iso-4217-currency-codes.html ; https://www.unicode.org/reports/tr35/dev/tr35-numbers.html ; https://github.com/unicode-org/cldr/blob/main/LICENSE
+
+No dataset was downloaded or imported, no registry release ID was created, and no ingestion schedule/API was configured. Automated ingestion, mirroring, and commercial republication remain subject to focused terms review. P0-A1 is still open.
+
+
+### P0-A exact commerce/owner read-model closure evidence — 2026-11-09
+
+A further branch-head source trace confirms the precision gap extends through the product/order API DTOs, stock compare-and-swap, order idempotent replay, Referral Tree/Transaction Referral reward and reclassification writers, owner Budget Surplus ledger query and formatter, FX conversion writer/replay, and TAHAWY context grouping. Storefront and merchant dashboard formatters use `/100` with two fractional digits; the owner ledger derives current runtime Intl digits. P0-A implementation must make the persisted source tuple available to every read model and make all monetary formatters consume it. TAHAWY remains a separate exact-integer domain.
+
+Acceptance includes stale tuple CAS rejection without stock/order/event mutation; replay equality including the tuple; exact descendant inheritance; FX source/target release-bound replay; TAHAWY release-aware grouping; owner/public/merchant historical formatting; and explicit unknown legacy precision. Static inspection only; no code/test/schema change.
+
+
+### P0-A schema lineage design refinement — 2026-11-09
+
+A targeted SQL trace maps the tuple propagation path: products → orders → commission_allocations → Association/Referral/Transaction Referral/component accrual/Surplus descendants; reserves inherit denomination through allocation; reserve reclassification links settlement/allocation/reserve; TAHAWY aggregation uses a polymorphic source entitlement; FX conversion uses source/target currency pairs. Existing triggers mostly prove currency-code equality and financial conservation, not source-time minor digits or release identity. Do not duplicate tuple columns on every child by default: use immutable FK ancestry where provable, but persist explicit source/target release IDs for polymorphic TAHAWY claims and FX pairs. Preserve migration 0098's narrow exception and all conservation/terminal-state guards. Static schema inspection only.
+
+
+### P0-A gold FX precision-release dependency — 2026-11-09
+
+Gold-reference snapshots already persist `minor_digits` and conversions link both exact price snapshots with currency/effective-time guards, but neither snapshot nor conversion pins the currency-definition release. Add source/target release provenance to the gold snapshot/conversion chain and align the pure helper payload before any production caller is introduced. Preserve same-currency identity and millisecond timestamp guards. Gold valuation remains reporting/FX evidence, not physical-gold settlement.
+
+
+### Owner decision gate: superseded release and existing listing eligibility
+
+A policy proposal was added to `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing verified listings remain orderable against their pinned prior release until an explicit owner-controlled suspension; new products/edits select the active release; legacy unknown-provenance listings remain fail-closed until prospective revalidation; historical orders/descendants retain their original tuple. This is a proposal only and does not activate currencies or authorize backfill. Owner confirmation is required before implementing release eligibility guards.
+
+
+### Owner-approved P0-A release lifecycle policy — 2026-11-09
+
+The owner approved the superseded-release policy recorded in `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing verified listings remain eligible against their pinned release after newer release activation; supersession is not a suspension; explicit owner-controlled suspension is required to stop new orders against that release; new products/prospective edits select the active release; unknown legacy provenance remains fail-closed; historical orders/descendants remain pinned. Implementation must carry the explicit suspension actor/reason/effective-time evidence and must not introduce a global active-release check that invalidates old listings.
+
+
+### P0-A execution gate refinement — product and order writer
+
+Exact `createProduct` source currently hardcodes EGP and exponent 2; no product edit handler is present. `placeOrder` CAS compares owner/price/currency/canonical identity/stock but not a precision-release tuple, and idempotent replay likewise lacks it. Next implementation unit is therefore not a currency UI: first design immutable release + release suspension evidence, then product tuple binding, then order tuple snapshot/CAS/replay under first-primary session, then descendants and read models. Keep release suspension separate from listing pause. Legacy unknown rows remain nullable/unknown and fail closed for new orders. No code or migrations authorized/executed.
+
+
+### P0-A release governance schema design dependency — 2026-11-09
+
+Before product/order tuple migration, specify immutable release and currency rows, purpose-scoped append-only governance events, active release pointer semantics, owner-only activation/suspension, and listing-pinned order eligibility. Keep `superseded` distinct from `suspended`; only effective suspension blocks new orders against a pinned release. All checks must be first-primary and part of the stock CAS/order batch. See `CURRENCY-PRECISION-REGISTRY-PLAN.md`. No implementation or activation yet.
+
+
+### P0-A descendant lineage refinement — FX, gold and TAHAWY
+
+After the product/order tuple, extend release lineage to exchange-rate snapshots and currency conversions (both legs), gold price snapshots/conversions (both quote legs), and TAHAWY aggregation FX evidence. The current FX writer uses runtime `Intl` digits; current conversion and gold rows persist no registry release IDs. Include both release IDs in idempotency, readback and grouping. Preserve settlement fail-closed migration 0052. No production conversion writer or settlement change until full tests.
+
+
+### Authorization-policy reconciliation — 2026-11-09
+
+The owner-approved role separation is now in force as a design contract (see `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`): an associated merchant/participant may request and substantiate; the owner/delegated financial approver decides; accounting executes; independent audit reviews. Therefore the earlier step 5 above must not be read as waiting for approval of those generic roles.
+
+The remaining Referral Tree design work is narrower and source-specific: define which exact source owner/participant may request a given unclaimed reward cancellation versus reversal; accepted reason/evidence categories; source eligibility and settlement timing conditions; whether the two terminal outcomes have distinct financial consequences; and how an approved decision is represented as immutable authorization evidence. The generic role separation does not itself answer those source predicates or permit a direct status update.
+
+**Updated sequence:** after P0-A evidence closure, complete full-chain trigger enumeration and regression tests; then bind the approved generic roles to the Referral Tree-specific requester/source relationship, reason/evidence and terminal-outcome contract. Only then design a forward-only database gate. Keep 0079 exact claim compensation and 0080 terminal immutability unchanged.
+
+### Referral reserve compensation — unified conservation and destination gate — 2026-11-09
+
+The reserve candidate now has a formal design boundary. A single gross reserve must conserve committed and pending reclassification, committed and pending compensation, and uncommitted capacity in one denomination/source identity. The 0123 pending amount is a subset of consumed reclassification, not an extra debit; the current 0123 projection is specific to reclassification-only settlement and cannot be extended by adding an isolated compensation ledger.
+
+Preserve the 0122 all-or-nothing settlement contract: exact component totals, full gross reserve reclassification, exact destination rows and complete readback. A compensation operation must not race a preparing settlement. After settlement commit, the reserve is fully reclassified and any correction belongs to the exact reward/surplus source family, not the reserve.
+
+**Blocking owner decision:** determine the approved financial destination and allocation reconciliation for a reduction of a held reserve (buyer commission refund, separate owner-controlled liability/exception, or another explicit destination). Also define source-specific requester eligibility, reason/evidence predicates and the consequences of `cancelled` versus `reversed`. The generic authorization policy does not decide these financial semantics.
+
+Until that decision is recorded, no reserve compensation schema/writer, 0122 commit-guard relaxation, 0029 status change, or money movement is permitted. See `COMMISSION-RESERVE-PARTIAL-REVERSAL-BOUNDARY-AUDIT.md` and `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static design review only; no tests or financial state changed.
+
+
+### Referral Tree claim compensation — exact-full legacy bridge — 2026-11-09
+
+The legacy TAHAWY aggregation book (0072) permits one immutable reversal that must exactly match the full original claim. Migration 0079 requires that compensation before a claimed Referral Tree reward enters `cancelled` or `reversed`; 0080 preserves terminal immutability. This is not a partial claim protocol. A partial reduction of a reward with a full TAHAWY claim cannot use the existing reversal row without over-compensating the claim. Keep claimed-source partial correction blocked until a separately versioned proportional claim-compensation contract exists.
+
+Migration 0156 blocks terminal reward inserts but does not block first terminal updates on existing unclaimed Referral Tree rewards. This is a known database guard gap, not permission to transition. Before a narrow guard is designed, define source-specific requester eligibility, reason/evidence, distinct `cancelled`/`reversed` consequences, and reserve/destination accounting. The current claim writer also lacks source-time currency release provenance, full-payload replay comparison and first-primary source/write/readback continuity; resolve P0-A lineage first.
+
+No blanket trigger, claim schema weakening, or production reversal writer is authorized. See `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only.
+
+
+### Association compensation — paired denomination pools — 2026-11-09
+
+Association's minor-unit pool (`association_pool_rewards` + Association reserve rows) and TAHAWY pool (`association_reward_tahawy` + Association TAHAWY surplus) are distinct conserved projections anchored to the same immutable allocation. 0032/0057 protect the minor-unit pool; 0159 protects the TAHAWY reward-plus-surplus pool using exact decimal-string arithmetic. A compensation protocol must pair both projections and reconcile any TAHAWY claim, exact claim reversal, reserves, both surplus ledgers and verified product/membership evidence atomically.
+
+Preserve 0038/0079/0157/0158/0159. The current TAHAWY claim reversal is exact-full only; do not use it for a partial reward correction. Association remains excluded from the generic partial-reversal writer until paired arithmetic, source-specific authorization, immutable evidence, replay and exact readback are designed. No implementation authorized.
+
+
+### Transaction Referral compensation — aggregate monetary unit, complete route evidence — 2026-11-09
+
+The compensation target is one aggregate `transaction_referral_rewards` row per allocation/beneficiary. The immutable route-participant children are explanatory source/receiver evidence, not monetary liabilities. Bind the full child set, settlement/allocation/order, order snapshot, chain/hops, fulfillment evidence, attribution snapshot, reserve reclassification and denomination release. Keep the terminal executing merchant excluded from the horizontal beneficiary cohort. Preserve 0150/0155/0156 and do not mutate role rows independently.
+
+Existing SQLite settlement tests cover full settlement recovery but not reversal. Transaction Referral remains excluded from generic partial reversal until source-specific requester/evidence and financial destination are approved and a multi-row atomic compensation protocol proves exact replay, rollback, concurrency and readback. No implementation authorized.
+
+
+### Owner-approved referral reserve reduction destination — 2026-11-09
+
+A valid reduction of a held referral reserve must be recorded in a separate owner-controlled referral settlement/exception liability ledger. It is segregated, not spendable, and is not project revenue/profit, Budget Surplus or a referral reward. Any later disposition requires separate authorization and independent audit. A buyer refund is allowed only through a distinct path when evidence establishes that the buyer is owed it; it is not the default destination.
+
+This closes the financial destination choice, not the implementation gate. Preserve 0029/0122/0123 and the exact-full-settlement contract. Do not add schema/writer, change reserve status, move money, pay out, or refund automatically. Serialize against preparing settlement; after commit, correct the exact reward/surplus destination. Source-specific requester eligibility, reason/evidence and cancelled-vs-reversed effects remain to be defined before implementation.
+
+
+### Owner-approved Association zero-minor / positive-TAHAWY policy — 2026-11-09
+
+The owner approved retaining a positive Association TAHAWY entitlement when the corresponding live-currency share rounds to zero minor units, provided the entitlement has a separate auditable pairing/claim identity. Never fabricate a zero-valued live-currency reward row, discard or redirect the TAHAWY entitlement, or cross-net the two denomination pools. The forward-only design must prove separate exact conservation, immutable allocation/order/product/beneficiary/eligibility/policy/denomination lineage, claim resolution without a positive minor-unit reward, zero-row conditional-insert detection, and complete final readback for both projections. Remainders remain denomination-specific. This is a business-policy decision, not schema or writer authorization.
+
+**Next ordered work:** (1) design the minimal pairing identity and its constraints; (2) design atomic fulfillment writes/readback for both pools; (3) design claim lookup/replay using that identity; (4) test small pools, eligibility races, duplicate requests, rollback, and incomplete projection failures on populated migration-tail fixtures; (5) only then seek implementation approval for forward-only migrations/writers. Preserve existing Association guards and keep Association excluded from generic partial reversal until paired compensation is designed. No implementation is authorized by this policy decision.
+
+
+### Association pairing model — design candidate and acceptance sequence — 2026-11-09
+
+A minimal candidate is an append-only, non-monetary pairing/evidence row per positive TAHAWY beneficiary entitlement. It binds exact allocation/order/beneficiary/matched-product/canonical-identity/policy evidence, a required positive TAHAWY reward FK, and an optional positive minor-unit reward FK. The optional FK is NULL only when the deterministic minor-unit share is exactly zero, with an explicit `minor_share_rounded_to_zero` evidence state. This is not a zero-valued minor reward or a third ledger. Claim resolution should use the exact TAHAWY entitlement plus pairing row, not require a positive minor reward row. No payable amount is stored in the pairing row.
+
+Acceptance must prove one frozen eligible cohort for both denominations; positive-only reward rows; exact independent minor and arbitrary-precision TAHAWY conservation; one pairing for every positive TAHAWY entitlement; no orphan/dangling/duplicate identities; exact conditional-write affected-row checks and final readback; eligibility-race rollback; exact idempotent replay; and full batch rollback. Source-time currency release provenance under P0-A remains mandatory before claims can be enabled. This design is a candidate only; no schema or writer is approved.
+
+
+### Association pairing constraints and atomicity — refined design — 2026-11-09
+
+Refined candidate: immutable pair table with a required UNIQUE FK to one positive `association_reward_tahawy` row, an optional UNIQUE FK to one positive `association_pool_rewards` row, and UNIQUE(allocation, beneficiary). The pair repeats allocation/order/beneficiary/product/canonical identity/rule/policy/eligibility provenance and carries exactly one state: positive minor row paired, or minor share deterministically rounded to zero. Insert guards must prove exact identity match; pair is append-only and contains no monetary amount or payout status.
+
+Atomic fulfillment sequence: positive minor rows; positive TAHAWY rows; pair rows; denomination-specific remainder/held destinations; final exact guard. Conditional insert affected-row counts must be reconciled against the frozen cohort; any eligibility race or missing pair fails the whole batch. Final guard requires exact TAHAWY reward count, one pair per positive TAHAWY reward, no orphan/dangling pair, optional minor semantics, and arbitrary-precision equality of TAHAWY rewards + remainder/approved held destination to allocation share. Existing 0159 is only an upper cap. Minor-currency conservation remains separate.
+
+Claim candidate: exact held TAHAWY reward ID + exactly one pair; optional minor source only when present; record source_amount_minor='0' for explicitly verified rounded-to-zero cases. Preserve 0152 exact-held-beneficiary guard. Full payload replay comparison and source-time currency-definition release provenance are required before enabling claims. These constraints remain design-only and do not authorize schema/writer changes.
+
+
+### Association exact cohort snapshot — additional P0 design gate — 2026-11-09
+
+A count/hash alone is insufficient to prove the denominator and exact beneficiary set. Design an immutable allocation-scoped cohort header plus append-only member evidence (or prove an equivalent DB-enforced exact-set mechanism). Both currency projections must derive from the same frozen cohort. Final validation compares exact member IDs and ensures all positive rewards and TAHAWY pairings map one-to-one to cohort members. Any eligibility race before commit aborts the whole batch; never shrink the cohort silently. Zero-floor members remain cohort evidence, not zero-value rewards. No schema/writer authorization.
+
+
+### Association physical-schema review — 2026-11-09
+
+The current Association monetary projections are independent tables with independent uniqueness keys: minor reward `UNIQUE(order_id,merchant_id)` and TAHAWY reward `UNIQUE(allocation_id,merchant_id)`. There is no persisted one-to-one FK relation between them. Keep the proposed pairing as a separate append-only non-monetary relation: one mandatory unique FK to the exact positive TAHAWY reward and one optional unique FK to the exact positive minor reward, nullable only for an explicitly proven zero-minor floor. Bind both to one immutable allocation-scoped cohort header/member set. The cohort must retain members whose floor share is zero in either denomination.
+
+Preserve the independent conservation equations: minor rewards + Association reserve + minor Budget Surplus = minor allocation pool; TAHAWY rewards + TAHAWY held remainder/approved Association TAHAWY surplus = TAHAWY allocation pool. Migration 0159 enforces only an upper bound on the latter, not exact equality or cohort completeness. The existing claim book can represent a zero minor snapshot, and 0152 validates exact held TAHAWY source/beneficiary, but the current claim SELECT's INNER JOIN still prevents the approved zero-minor case. No schema/writer/claim implementation is approved.
+
+**Next ordered static work:** review the existing Association historical migration fixture and test harness to determine the smallest safe populated-history fixture extension, including legacy diverged rows and new pair/cohort tables, before proposing any migration. Keep Association outside generic partial reversal until paired compensation is independently designed and authorized.
+
+
+### Association migration-fixture preparation — 2026-11-09
+
+The existing populated Association case in `tests/migration-historical-backfill.test.ts` is a useful legacy compatibility baseline: it seeds one minor reward, one TAHAWY reward and one claim before applying the remaining migration tail, then verifies immutable historical facts and 0157's paired-reversal block. Keep that baseline intact. It does not cover the proposed cohort/pair tables or the approved zero-minor case. After the schema is separately approved, add new post-migration cohort/pair fixtures for positive-TAHAWY/zero-minor, positive-minor/zero-TAHAWY, all-zero TAHAWY floor, exact membership/conservation, mismatch rejection, race rollback and legacy divergence preservation. Do not manufacture pairing/cohort rows for legacy data lacking evidence. No test or schema changes authorized.
+
+
+### Association fulfillment writer gate — 2026-11-09
+
+Before any pairing schema or claim change, close the current writer's exact-readback gap. The Association fulfillment path conditionally inserts TAHAWY rewards but derives expected counts from in-memory candidates; final fulfillment validation checks the minor pool and component accruals, not the exact persisted TAHAWY cohort, TAHAWY rewards/remainder/surplus equality, or pair completeness. The all-zero TAHAWY floor also lacks an explicit allocation-level held destination row in this branch. Design the cohort freeze, per-row sentinels, exact final ID-set reconciliation, independent arbitrary-precision TAHAWY conservation, and same-batch rollback first. This is a static finding, not a runtime failure reproduction. Do not implement until schema/writer authorization.
+
+
+### Mandatory normal-path Association reconciliation — 2026-11-09
+
+The batch-recovery helper performs its readback only after `db.batch()` rejects; a resolved batch returns immediately. The caller verifies allocation and order transition changes, but not individual Association reward writes, the TAHAWY remainder write, or the conditional fulfillment-guard marker. The recovery predicate itself checks minor Association conservation and component accruals, not the TAHAWY pool or exact beneficiary/pair set. Thus the future Association exact-reconciliation gate must run after every resolved batch as well as after ambiguous acknowledgement, using the same full predicate. It must assert exact persisted beneficiary/reward/pair IDs and both denomination equations before fulfillment success is reported. No implementation authorized.
+
+
+### Association TAHAWY remainder destination must be explicit — 2026-11-09
+
+The `commission_component_accruals` row is an immutable audit/accrual snapshot (migration 0068); its `held` status is not a separate allocation-level destination. Migration 0091 blocks payout transitions. Fulfillment creates a TAHAWY remainder surplus row only when at least one positive beneficiary floor reward is expected. Thus an empty cohort or a positive pool smaller than the cohort count can leave no beneficiary row and no remainder/held-destination row, despite the component snapshot recording the full amount. The future design must add an explicit held/remainder destination with approved accounting classification and exact independent TAHAWY conservation. The aggregate-cap triggers only prevent over-allocation; they do not require exact equality. No implementation authorized.
+
+
+### Association acceptance-test scope gate — 2026-11-09
+
+The current `association-tahawy-pool-guard` suite applies migrations in in-memory Bun SQLite and verifies selected row guards, the decimal upper cap, and a manually inserted floor/remainder example. It does not exercise the production fulfillment writer, conditional-insert affected counts, exact persisted cohort/reward/pair IDs, mandatory success-path readback, or all-zero/empty-cohort destination behavior. Treat it as schema-guard coverage only. Before enabling any Association writer change, add writer-level tests for all-zero floor, empty cohort, missing remainder, eligibility race, exact independent denomination totals, pair/cohort completeness, rollback, and ambiguous acknowledgement. No tests or runtime were changed in this review.
+
+
+### Mandatory unified fulfillment postcondition before Association writer changes — 2026-11-09
+
+Before modifying/enabling the Association fulfillment writer, define and test one exact final-state verifier shared by: (a) normal resolved-batch success, (b) retry of an already-fulfilled order, and (c) readback after ambiguous batch acknowledgement. The verifier must include exact frozen cohort identity, positive Association reward identities, TAHAWY reward-to-beneficiary pairing, separate minor-unit and TAHAWY conservation including an explicit held remainder, component accrual snapshots, route evidence and the required commission event. Check all conditional statement affected-row counts, including the final guard sentinel; a resolved batch alone is insufficient. Missing/extra/duplicate rows or an unmet condition must fail closed. This is an architecture/test gate only; no writer, schema, migration, payout, or ledger change is authorized by this note.
+
+
+### Existing TAHAWY ledgers are not interchangeable with a held-liability destination — 2026-11-09
+
+Schema review of migrations `0068`, `0072`, `0118`, and `0159` narrows the safe design boundary:
+
+- `commission_component_accruals` is the immutable source snapshot keyed by allocation/component; `held` is a lifecycle status on that accrual, not a separate destination entry. Migration `0091` blocks settlement/payout transitions, so it is not a payout-ready reserve.
+- `budget_surplus_tahawy_entries` is explicitly the owner Budget Surplus ledger. Its allowed reasons are `confirmed_unearned`, `fractional_settlement_remainder`, and `reviewed_correction`; inserting a still-unallocated liability there would misclassify it as surplus and violate the owner's separate-ledger policy.
+- `tahawy_aggregation_book_entries` is an account-holder claim/reversal book, limited to Association and Referral Tree source entitlements. It is not an allocation-level held balance and cannot stand in for one.
+- `commission_reserves` is denominated in live-currency minor units and cannot hold arbitrary-precision TAHAWY amounts.
+
+Therefore the future all-zero-floor/empty-cohort solution requires a separately approved TAHAWY held/remainder liability projection, not repurposing any of these existing tables. The design must define owner-control and disposition authority, append-only correction semantics, source allocation/component identity, currency-definition release provenance, arbitrary-precision positive amount, idempotency, exact cohort association, and independent conservation. This is a design requirement only; no table name, schema, migration, or money movement is approved here.
+
+
+### Association historical fixture review completed — 2026-11-09
+
+The ordered static review of the populated Association history fixture is complete. Preserve the existing 0078 historical test unchanged; it covers one same-identity minor/TAHAWY reward pair with different denomination amounts and an existing claim, but does not establish complete one-to-one historical coverage. The additive legacy-divergence and fresh post-migration pair/cohort test design is recorded in `docs/ASSOCIATION-HISTORICAL-PAIRING-FIXTURE-PLAN.md`.
+
+Next gate remains design/review only: finalize the exact immutable cohort and non-monetary pairing contracts, including treatment of legacy one-sided rows and the positive TAHAWY held/remainder liability destination. Do not backfill, create a migration, change claim lookup, or implement a writer until the schema and source-specific financial semantics are separately reviewed and approved. No schema/writer implementation is authorized by completion of this fixture review.
+
+
+### Association cohort, pairing, and held-liability design proposal — 2026-11-09
+
+Added `docs/ASSOCIATION-COHORT-PAIRING-HELD-LIABILITY-DESIGN.md` as a design-only proposal grounded in migrations 0005/0032/0039/0042/0068/0069/0072/0076/0078/0118/0152/0157/0159. It specifies an immutable allocation-scoped cohort including zero-floor members, non-monetary one-to-one pairing between positive TAHAWY rewards and optional positive minor-unit rewards (NULL only with an explicit zero-minor entitlement disposition), and a distinct positive TAHAWY held/review liability projection. It also defines exact destination conservation, atomic batch/readback requirements across normal success/replay/lost-ack recovery, and forward-only historical compatibility. The proposal explicitly lists unresolved owner/accounting, currency provenance, eligibility snapshot, and release-authority decisions. No migration, schema, writer, claim lookup, backfill, test, payout, release, deployment, or merge is authorized.
+
+
+### Association zero-minor claim-path source trace — 2026-11-09
+
+A read-only source trace confirms the current Association TAHAWY claim SELECT in `recordMyTahawyAggregationChoice` INNER JOINs `association_reward_tahawy` to `association_pool_rewards`. Both fulfillment projections skip zero-value reward inserts. Therefore an optional NULL minor-unit pair for a future zero-minor entitlement is not currently claimable through the application query, even though migration 0152's database guard checks the TAHAWY source independently. Keep this as a separate claim/read-model approval gate; do not change the INNER JOIN or claim behavior during the design stage. No source change authorized.
+
+
+### Association design dependency on currency precision provenance — 2026-11-09
+
+Read the existing currency precision contract and traced the current order/allocation schema. Confirmed that orders and commission allocations persist currency codes and minor-unit amounts but not a source-time minor-digit exponent or immutable currency-definition release ID; component accrual, Association TAHAWY reward, and TAHAWY surplus rows likewise do not establish that provenance. Runtime `Intl`/ICU precision lookup is not a historical source snapshot, and FX conversion digits are not a substitute for order provenance. Association cohort design now explicitly depends on the existing P0 currency precision workstream; it must not create a parallel registry or backfill legacy precision by assuming EGP/2. No registry, schema, writer, or financial record changed.
+
+
+### Association zero-minor claim database gate — 2026-11-09
+
+A follow-up migration review found the zero-minor claim constraint is enforced by both the application INNER JOIN and migration 0119: every Association TAHAWY claim must carry a non-NULL exact source minor amount proven through a matching `association_pool_rewards` row. Migration 0152's held-beneficiary check is additional, not a replacement. The cohort design now records that a NULL minor pair cannot be supported by an application-only change; a separately reviewed claim-book/source-amount contract is required. No claim, migration, or runtime behavior changed.
+
+
+### Association zero-minor claim candidate clarified — 2026-11-09
+
+The 0072 claim-book column permits canonical `source_amount_minor='0'`, while 0119 later requires a non-NULL value proven through a matching minor-unit reward. A design-only alternative is to retain the explicit string `'0'` and permit it only when immutable cohort/pair evidence proves the exact TAHAWY source and zero-minor entitlement; positive-minor claims continue to require the exact positive Association minor reward. Both the 0119 database guard and application INNER JOIN must be addressed together in a separately reviewed migration/read-model design. NULL is not accepted as a shortcut. No implementation is authorized.
+
+
+### Association legacy one-sided preservation boundary — 2026-11-09
+
+The migration-tail review distinguishes new-row guards from historical repair. Migration 0039 blocks new minor-unit terminal transitions; 0157 blocks new TAHAWY Association reversal transitions while preserving historical terminal facts; 0158 validates new inserts only; 0119 prevents new TAHAWY claims without a matching minor-unit reward. One-sided legacy rewards must remain unchanged and unpaired unless source-proven evidence and an owner/accounting-approved remediation contract exist. The next fixture work is separate minor-only and TAHAWY-only preservation cases, not synthetic counterpart creation or backfill.
+
+
+### Association one-sided fixture seed-point proof — 2026-11-09
+
+A read-only migration-by-migration review now establishes the exact historical fixture phases. Migrations 0039 and 0157 block terminal status transitions rather than requiring both projections at insert time. Migration 0158 independently validates each new minor-unit or TAHAWY Association row against its fulfilled order/allocation, active membership, beneficiary-owned active product, and verified canonical identity; it does not require an opposite-projection row. Migration 0159 changes the exact TAHAWY aggregate-cap triggers and adds no pair requirement. Thus one-sided legacy rows for a future migration appended after the current tail can be seeded after 0159 if each row independently satisfies the current context and cap guards.
+
+The TAHAWY claim case has a separate temporal boundary: 0075 validates beneficiary ownership and exact TAHAWY source amount/currency; 0119 later requires every newly inserted Association TAHAWY claim to have a non-NULL exact minor amount backed by association_pool_rewards. The 0119 trigger is insert-time, so an already-existing claim seeded before 0119 can be preserved through the migration tail, but a TAHAWY-only row seeded after 0159 cannot receive a new claim. The fixture plan records separate seed phases for these cases. This is static migration evidence only; no test, claim path, migration, schema, writer, backfill, payout, or financial state changed.
+
+
+### Association held-liability disposition controls — 2026-11-09
+
+The design proposal now specifies the held-liability disposition lifecycle as an append-only, source-linked accounting event rather than a mutable status bucket. Future disposition events must be bounded by the exact outstanding liability using arbitrary-precision arithmetic, idempotent per liability/operation, database-guarded against concurrent over-disposition, and tied to authenticated actor, evidence, and separately authorized approval for owner-sensitive reclassification. Initiator/approver separation and all release authority remain unresolved owner/accounting decisions. Until that authority matrix and classification policy are approved, held liabilities remain held and non-claimable. This is a design/security requirement only; no release endpoint, table, migration, writer, or financial transition is authorized.
+
+
+### Association held-liability authority alignment — 2026-11-09
+
+Reconciled the Association held-liability proposal with the owner-approved `OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`. The general request/approval/execution/independent-audit role separation is already approved and authoritative; it is not an open decision. Only Association-specific accounting classification and any permitted later disposition/release remain unresolved. The referral-reserve exception destination is source-family-specific and must not be generalized to Association TAHAWY. No implementation or financial transition is authorized.

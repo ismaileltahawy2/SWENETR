@@ -5,7 +5,8 @@
  * precision units and are not independently spendable. Keep values as bigint.
  */
 export const TAHAWY_PER_MINOR_UNIT = 100_000_000n;
-export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n; // 1% * 100,000,000
+/** @deprecated Historical 1% TAHAWY rate only; new accruals use CURRENT_COMMISSION_RATE_BASIS_POINTS_TAHAWY. */
+export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n;
 
 /** Current owner-approved 2.5% rate represented exactly in TAHAWY per minor unit. */
 export const CURRENT_COMMISSION_RATE_BASIS_POINTS_TAHAWY = 2_500_000n;
@@ -39,7 +40,7 @@ export function minorUnitsToTahawy(minorUnits: bigint): bigint {
   return minorUnits * TAHAWY_PER_MINOR_UNIT;
 }
 
-/** Calculate 1% of the eligible sale total in exact TAHAWY precision. */
+/** @deprecated Historical 1% TAHAWY compatibility only. New orders must use calculateCurrentCommissionTahawy. */
 export function calculateCommissionTahawy(grossMinor: bigint): bigint {
   assertNonNegativeBigInt(grossMinor, "grossMinor");
   return grossMinor * COMMISSION_RATE_BASIS_POINTS_TAHAWY;

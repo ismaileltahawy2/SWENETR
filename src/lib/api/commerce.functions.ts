@@ -48,7 +48,7 @@ function requestIp(): string | null {
   const ip = getRequestHeader("cf-connecting-ip");
   return ip && ip.trim() ? ip : null;
 }
-async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
+async function incrementRateLimit(db: Pick<ReturnType<typeof requireDb>, "prepare">, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
   await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
   await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
@@ -74,10 +74,9 @@ function requireDb() {
   if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
   return DB;
 }
-async function currentUser(): Promise<PublicUser | null> {
+async function currentUser(db: Pick<ReturnType<typeof requireDb>, "prepare"> = requireDb()): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
-  const db = requireDb();
   const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
@@ -212,7 +211,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   let canonicalProductId: string | null = null;
   if (data.brand && data.model) {
     const canonicalKey = createCanonicalProductKey(data);
-    await db.prepare("INSERT OR IGNORE INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
+    await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey).run();
     const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
     canonicalProductId = identity?.id ?? null;
   }
@@ -232,7 +231,7 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
-  const actor = await currentUser();
+  const actor = await currentUser(db);
   const customerUserId = actor?.role === "customer" ? actor.id : null;
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
@@ -420,9 +419,12 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   return { user, products: products.results ?? [], orders: orders.results ?? [], stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, salesMinor: stats?.salesMinor ?? 0 } };
 });
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+  // Resolve the authenticated session and perform every financial/order read
+  // on the same first-primary session so a stale replica cannot authorize a
+  // fulfillment or referral settlement after a session was revoked.
   const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
@@ -740,11 +742,11 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   orderId: z.string().trim().min(1).max(120),
   rateSnapshotId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
-  const user = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
   if (!user || user.role !== "merchant") {
     return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر مخوّل." };
   }
-  const db = requireDb();
   // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
   const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
     .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;status:string}>();
@@ -993,11 +995,12 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
  * issue SWENETR, transfer funds, or settle a live-currency conversion.
  */
 export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   if (!actor) {
     return { ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." };
   }
-  const rows = await requireDb().prepare(
+  const rows = await db.prepare(
     "SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits FROM tahawy_aggregation_book_entries WHERE account_user_id=? ORDER BY created_at,id"
   ).bind(actor.id).all<{
     entry_kind:"claim"|"reversal";
@@ -1052,7 +1055,8 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
     }
@@ -1064,9 +1068,8 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "اختيار التحويل إلى المحفظة النقدية يتطلب سجل قرار مستقلًا عند بلوغ العتبة؛ لم يُسجل أي اختيار أو تحويل." };
     }
 
-    const db = requireDb();
     const existing = await db.prepare(
-      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
+      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
     ).bind(data.idempotencyKey).first<{
       id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
       source_entitlement_id:string; amount_tahawy:string; source_currency:string;
@@ -1133,7 +1136,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     } catch {
       // A concurrent request may have won either the idempotency key or source claim.
       const retry = await db.prepare(
-        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
+        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
       ).bind(data.idempotencyKey).first<{
         id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
         source_entitlement_id:string; amount_tahawy:string; source_currency:string;
@@ -1167,15 +1170,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    // Resolve the authenticated actor and all route reads/writes on the same
+    // primary-backed session; a replica session lookup could outlive revocation.
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب تاجر لإنشاء إحالة نفاد المخزون." };
     }
-
-    // Keep preflight reads, the atomic D1 batch, and ambiguous-outcome
-    // reconciliation on one primary-backed sequentially consistent session.
-    // A replica read here could miss a committed batch after a lost response.
-    const db = requireDb().withSession("first-primary");
     const readExistingRoute = () => db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
               r.attempt_no,r.route_status,l.chain_id,h.sequence_no AS chain_sequence_no,

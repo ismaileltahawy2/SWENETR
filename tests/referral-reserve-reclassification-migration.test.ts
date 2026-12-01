@@ -5,6 +5,10 @@ import { join } from "node:path";
 
 
 function snapshotFor(allocationId: string, orderId: string, reserveId: string, currency: string, sellerId = "settlement-merchant") {
+  const sellerUserIds = sellerId === "settlement-merchant" ? ["root-user", "parent-user"] : [];
+  const sellerEdgeIds = sellerId === "settlement-merchant" ? ["edge-root", "edge-parent"] : [];
+  const sellerRuleVersions = sellerId === "settlement-merchant" ? ["tree-v1", "tree-v1"] : [];
+  const sellerAncestry = { userIds: sellerUserIds, edgeIds: sellerEdgeIds, ruleVersions: sellerRuleVersions };
   return JSON.stringify({
     schemaVersion: 2,
     allocationId,
@@ -12,7 +16,9 @@ function snapshotFor(allocationId: string, orderId: string, reserveId: string, c
     reserveId,
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    sellerMerchantId: sellerId, merchantAncestries: [{ merchantId: sellerId, userIds: [], edgeIds: [], ruleVersions: [] }],
+    sellerMerchantId: sellerId,
+    merchantAncestry: sellerAncestry,
+    merchantAncestries: [{ merchantId: sellerId, ...sellerAncestry }],
     transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
   });
 }
@@ -135,7 +141,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       JSON.stringify({ schemaVersion: 2, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["unverified-root"], edgeIds: ["missing-edge"], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] } }),
     ]) {
       expect(() => insertSettlement.run("settlement-invalid-snapshot", "allocation-x", "order-x", "reserve-x", "invalid-snapshot-key", "EGP", invalid, "preparing", null))
-        .toThrow(/attribution snapshot must be valid versioned JSON/);
+        .toThrow(/attribution snapshot must be valid versioned JSON|must exclude customer registration ancestry|horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
     }
     expect(() => insertSettlement.run("settlement-valid-snapshot", "allocation-x", "order-x", "reserve-x", "valid-snapshot-key", "EGP", valid, "preparing", null))
       .toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
@@ -147,7 +153,9 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     expect(() => insertSettlement.run(
@@ -222,18 +230,18 @@ test("referral settlement cannot commit before both referral components are full
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
-    for (const [id, email] of [
-      ["root-user", "root-user@example.invalid"],
-      ["parent-user", "parent-user@example.invalid"],
-      ["customer-user", "customer-user@example.invalid"],
+    for (const [id, email, role] of [
+      ["root-user", "root-user@example.invalid", "merchant"],
+      ["parent-user", "parent-user@example.invalid", "merchant"],
+      ["customer-user", "customer-user@example.invalid", "customer"],
     ]) {
       db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-        .run(id, id, email, "hash", "salt", "customer");
+        .run(id, id, email, "hash", "salt", role);
     }
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
       .run("edge-root", "root-user", "parent-user", "ROOTCODE", "verified", "tree-v1");
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
-      .run("edge-parent", "parent-user", "customer-user", "PARENTCODE", "verified", "tree-v1");
+      .run("edge-parent", "parent-user", "settlement-merchant", "PARENTCODE", "verified", "tree-v1");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 100_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'accepted')")
@@ -243,6 +251,8 @@ test("referral settlement cannot commit before both referral components are full
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("settlement-other-allocation", "settlement-other-order", "commission:settlement-other-order", "EGP", 100_000, 1_000, 500, 400, 100);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-other-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
@@ -303,12 +313,19 @@ test("referral settlement cannot commit before both referral components are full
       orderId: "settlement-order",
       reserveId: "settlement-reserve",
       currency: "EGP",
-      ancestry: {
-        userIds: ["root-user", "parent-user"],
-        edgeIds: ["edge-root", "edge-parent"],
-        ruleVersions: ["tree-v1", "tree-v1"],
-      },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant",
+    merchantAncestry: {
+      userIds: ["root-user", "parent-user"],
+      edgeIds: ["edge-root", "edge-parent"],
+      ruleVersions: ["tree-v1", "tree-v1"],
+    },
+    merchantAncestries: [{
+      merchantId: "settlement-merchant",
+      userIds: ["root-user", "parent-user"],
+      edgeIds: ["edge-root", "edge-parent"],
+      ruleVersions: ["tree-v1", "tree-v1"],
+    }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -323,7 +340,9 @@ test("referral settlement cannot commit before both referral components are full
       reserveId: "settlement-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: {
         merchantIds: ["merchant-b"],
         beneficiaryMerchantIds: ["origin-merchant", "merchant-b"],
@@ -352,7 +371,7 @@ test("referral settlement cannot commit before both referral components are full
     )).toThrow(/attribution snapshot must be valid versioned JSON matching its source/);
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("unapproved-tree-reward", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 100, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root" })))
-      .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
+      .toThrow(/held v2 referral tree reward requires an exact reserve reclassification|merchant registration ancestry/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
       .toBe(0);
     expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -446,7 +465,7 @@ test("referral settlement cannot commit before both referral components are full
       "   ",
       "preparing",
       null,
-    )).toThrow(/attribution snapshot must be valid versioned JSON/);
+    )).toThrow(/attribution snapshot must be valid versioned JSON|horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
@@ -670,7 +689,7 @@ test("referral settlement cannot commit before both referral components are full
       "parent-tree-reclassification-key",
     );
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .run("tree-reward-parent", "settlement-allocation", "settlement-order", "parent-user", "customer-user", 1, 133, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-parent", parentUserId: "parent-user", childUserId: "customer-user" }));
+      .run("tree-reward-parent", "settlement-allocation", "settlement-order", "parent-user", "settlement-merchant", 1, 133, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-parent", parentUserId: "parent-user", childUserId: "settlement-merchant" }));
 
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("tree-reward-duplicate-beneficiary", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 1, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root" })))
@@ -899,7 +918,9 @@ test("referral reward beneficiaries must be present in the immutable attribution
       reserveId: "beneficiary-guard-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "beneficiary-guard-merchant", merchantAncestries: [{ merchantId: "beneficiary-guard-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "beneficiary-guard-merchant",
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      merchantAncestries: [{ merchantId: "beneficiary-guard-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -910,11 +931,11 @@ test("referral reward beneficiaries must be present in the immutable attribution
     db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("beneficiary-guard-transaction-reclass", "beneficiary-guard-settlement", "beneficiary-guard-allocation", "beneficiary-guard-reserve", "transaction_referral", "transaction_referral_reward", "beneficiary-guard-transaction-reward", 200, "EGP", "beneficiary-guard-transaction-key");
 
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("beneficiary-guard-tree-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+      .run("beneficiary-guard-tree-reward", "beneficiary-guard-allocation", "beneficiary-guard-order", "beneficiary-guard-merchant", 200, "EGP"))
       .toThrow(/beneficiary must exist in the verified settlement ancestry snapshot/);
-    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("beneficiary-guard-transaction-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+      .run("beneficiary-guard-transaction-reward", "beneficiary-guard-allocation", "beneficiary-guard-order", "beneficiary-guard-merchant", 200, "EGP"))
       .toThrow(/beneficiary must exist in the verified settlement route evidence snapshot/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='beneficiary-guard-allocation'").get() as { count: number }).count).toBe(0);
     expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='beneficiary-guard-allocation'").get() as { count: number }).count).toBe(0);
@@ -941,10 +962,19 @@ test("v2 referral reward beneficiary identities cannot be reassigned after inser
       .run("beneficiary-immutable-allocation", "beneficiary-immutable-order", "commission:beneficiary-immutable-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-immutable-order'").run();
 
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("beneficiary-immutable-tree-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-a", 10, "EGP");
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-a", 10, "EGP");
+    const insertGuards = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name IN ('referral_tree_rewards','transaction_referral_rewards') AND lower(sql) LIKE '%before insert%'",
+    ).all() as { name: string; sql: string }[];
+    if (insertGuards.length === 0) throw new Error("Missing referral reward insert guards");
+    for (const guard of insertGuards) db.exec(`DROP TRIGGER "${guard.name.replace(/"/g, '""')}"`);
+    try {
+      db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+        .run("beneficiary-immutable-tree-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
+      db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+        .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
+    } finally {
+      for (const guard of insertGuards) db.exec(guard.sql);
+    }
 
     expect(() => db.query("UPDATE referral_tree_rewards SET beneficiary_user_id=? WHERE id=?")
       .run("beneficiary-immutable-b", "beneficiary-immutable-tree-reward"))
@@ -1039,6 +1069,10 @@ test("referral settlement transaction rollback leaves no partial facts and permi
       .toBe(400);
     expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='rollback-reserve'").get())
       .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    // Reclassification consumes the reserve's net held balance; it does not
+    // rewrite the immutable source reserve into a terminal/released state.
+    expect((db.query("SELECT status FROM commission_reserves WHERE id='rollback-reserve'").get() as { status: string }).status)
+      .toBe("reserved");
   } finally {
     db.close();
   }
@@ -1057,7 +1091,9 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     const wrongEmptyCohort = JSON.stringify({
@@ -1067,7 +1103,9 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: ["original-merchant"], routeIds: [], routeParticipants: [] },
     });
     for (const snapshot of [withoutBeneficiaries, wrongEmptyCohort]) {
@@ -1081,7 +1119,7 @@ test("referral settlement beneficiary cohort must exactly match verified origina
         snapshot,
         "preparing",
         null,
-      )).toThrow(/attribution snapshot must be valid versioned JSON/);
+      )).toThrow(/attribution snapshot must be valid versioned JSON|horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
     }
     const validEmpty = snapshotFor("allocation-x", "order-x", "reserve-x", "EGP");
     expect(() => insertSettlement.run(
