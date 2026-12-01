@@ -14,7 +14,7 @@ function createDatabase() {
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
+    if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
   }
   return db;
 }
