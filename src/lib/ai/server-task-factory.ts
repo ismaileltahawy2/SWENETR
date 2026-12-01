@@ -19,6 +19,7 @@ export function createSessionBoundAiTask(input: {
   capabilityId: AiUserCapability;
   now: string;
   idempotencyKey: string;
+  correlationId?: string;
   createId?: () => string;
   resourceId?: string;
 }): { task: AiTaskEnvelope; resource: AiTaskEnvelope["resourceScope"][number] } | null {
@@ -60,7 +61,7 @@ export function createSessionBoundAiTask(input: {
     capabilityIds: [input.capabilityId],
     idempotencyKey: input.idempotencyKey,
     policyVersion: "commerce-ai-v1",
-    correlationId: createId(),
+    correlationId: input.correlationId ?? createId(),
     createdAt: input.now,
     expiresAt: new Date(Date.parse(input.now) + 5 * 60_000).toISOString(),
   });

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
 
 const boundedId = z.string().trim().min(1).max(128);
-const isoTimestamp = z.string().datetime({ offset: true });
+const isoTimestamp = z.string().refine(isValidAiTaskTimestamp, "Expected a valid timezone-qualified ISO timestamp.");
 
 export const taskPrincipalSchema = z.object({
   kind: z.enum(["human", "system", "agent"]),
@@ -53,6 +54,13 @@ export const aiTaskEnvelopeSchema = z.object({
       message: "Execution tasks require an approval reference",
     });
   }
+  if (new Set(task.capabilityIds).size !== task.capabilityIds.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["capabilityIds"],
+      message: "A task cannot declare the same capability more than once",
+    });
+  }
   const resourceKeys = task.resourceScope.map((resource) => JSON.stringify([resource.type, resource.id]));
   if (new Set(resourceKeys).size !== resourceKeys.length) {
     context.addIssue({
@@ -90,6 +98,20 @@ export const agentDelegationEnvelopeSchema = z.object({
       message: "An agent cannot delegate a task to itself",
     });
   }
+  if (new Set(delegation.resourceIds).size !== delegation.resourceIds.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["resourceIds"],
+      message: "A delegation cannot repeat a resource identity",
+    });
+  }
+  if (new Set(delegation.capabilityIds).size !== delegation.capabilityIds.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["capabilityIds"],
+      message: "A delegation cannot repeat a capability identity",
+    });
+  }
 });
 
 export const AI_TASK_STATES = [
@@ -109,7 +131,7 @@ export type AiTaskState = (typeof AI_TASK_STATES)[number];
 
 const ALLOWED_TASK_TRANSITIONS: Readonly<Record<AiTaskState, readonly AiTaskState[]>> = {
   queued: ["policy_checked", "rejected", "cancelled"],
-  policy_checked: ["dispatched", "awaiting_approval", "rejected", "cancelled"],
+  policy_checked: ["dispatched", "awaiting_approval", "rejected", "failed", "cancelled"],
   dispatched: ["awaiting_approval", "executing", "succeeded", "rejected", "failed", "timed_out", "cancelled"],
   awaiting_approval: ["executing", "rejected", "cancelled", "timed_out"],
   executing: ["succeeded", "failed", "timed_out"],
@@ -120,10 +142,19 @@ const ALLOWED_TASK_TRANSITIONS: Readonly<Record<AiTaskState, readonly AiTaskStat
   cancelled: [],
 };
 
-export function canTransitionAiTask(from: AiTaskState, to: AiTaskState): boolean {
-  return ALLOWED_TASK_TRANSITIONS[from].includes(to);
+const AI_TASK_STATE_SET: ReadonlySet<string> = new Set(AI_TASK_STATES);
+
+export function isAiTaskState(value: unknown): value is AiTaskState {
+  return typeof value === "string" && AI_TASK_STATE_SET.has(value);
 }
 
-export function isTerminalAiTaskState(state: AiTaskState): boolean {
-  return ALLOWED_TASK_TRANSITIONS[state].length === 0;
+/** Runtime-safe transition guard for values loaded from persistence or external input. */
+export function canTransitionAiTask(from: unknown, to: unknown): boolean {
+  return isAiTaskState(from) && isAiTaskState(to) &&
+    ALLOWED_TASK_TRANSITIONS[from].includes(to);
+}
+
+/** Unknown persisted states are never treated as terminal. */
+export function isTerminalAiTaskState(state: unknown): boolean {
+  return isAiTaskState(state) && ALLOWED_TASK_TRANSITIONS[state].length === 0;
 }

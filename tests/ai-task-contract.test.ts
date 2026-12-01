@@ -4,6 +4,7 @@ import {
   aiTaskEnvelopeSchema,
   canTransitionAiTask,
   isTerminalAiTaskState,
+  isAiTaskState,
 } from "../src/lib/ai/task-contract";
 
 const task = {
@@ -49,6 +50,13 @@ describe("SWENETR AI task contracts", () => {
         { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v3" },
         { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v4" },
       ],
+    }).success).toBe(false);
+  });
+
+  test("rejects duplicate capability IDs instead of preserving ambiguous task intent", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
     }).success).toBe(false);
   });
 
@@ -109,8 +117,40 @@ describe("SWENETR AI task contracts", () => {
     }).success).toBe(false);
   });
 
+  test("rejects duplicate resource and capability entries in dormant delegation contracts", () => {
+    const delegation = {
+      schemaVersion: 1 as const,
+      parentTaskId: task.taskId,
+      delegatedByAgentId: "agent-a",
+      delegateAgentId: "agent-b",
+      tenantId: "tenant-1",
+      resourceIds: ["order-1"],
+      capabilityIds: ["orders.customer.read-own"],
+      expiresAt: "2026-11-13T10:05:00.000Z",
+      revocationRef: "revocation-1",
+    };
+    expect(agentDelegationEnvelopeSchema.safeParse({
+      ...delegation,
+      resourceIds: ["order-1", "order-1"],
+    }).success).toBe(false);
+    expect(agentDelegationEnvelopeSchema.safeParse({
+      ...delegation,
+      capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
+    }).success).toBe(false);
+  });
+
+  test("fails closed for unknown runtime lifecycle states", () => {
+    expect(isAiTaskState("queued")).toBe(true);
+    expect(isAiTaskState("completed")).toBe(false);
+    expect(isAiTaskState(null)).toBe(false);
+    expect(canTransitionAiTask("unknown", "queued")).toBe(false);
+    expect(canTransitionAiTask("queued", "unknown")).toBe(false);
+    expect(isTerminalAiTaskState("unknown")).toBe(false);
+  });
+
   test("enforces an explicit task lifecycle and terminal states", () => {
     expect(canTransitionAiTask("queued", "policy_checked")).toBe(true);
+    expect(canTransitionAiTask("policy_checked", "failed")).toBe(true);
     expect(canTransitionAiTask("awaiting_approval", "executing")).toBe(true);
     expect(canTransitionAiTask("succeeded", "executing")).toBe(false);
     expect(canTransitionAiTask("cancelled", "dispatched")).toBe(false);

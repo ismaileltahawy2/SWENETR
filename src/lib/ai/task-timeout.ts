@@ -1,6 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema } from "./task-contract";
-import { transitionAiTaskRun } from "./task-state-ledger";
+import { isValidAiTaskTimestamp, transitionAiTaskRun } from "./task-state-ledger";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
@@ -67,8 +67,8 @@ export async function timeoutUnfinishedAiTask(
   }
   if (row.result_json) return { timedOut: false, reason: "result_already_persisted" };
 
-  const now = Date.parse(input.now);
-  const expiresAt = Date.parse(task.expiresAt);
+  const now = isValidAiTaskTimestamp(input.now) ? Date.parse(input.now) : Number.NaN;
+  const expiresAt = isValidAiTaskTimestamp(task.expiresAt) ? Date.parse(task.expiresAt) : Number.NaN;
   if (!Number.isFinite(now) || !Number.isFinite(expiresAt) || now < expiresAt) {
     return { timedOut: false, reason: "not_expired" };
   }

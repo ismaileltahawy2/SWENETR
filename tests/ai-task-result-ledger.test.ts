@@ -251,6 +251,17 @@ describe("AI task result ledger", () => {
     db.close();
   });
 
+  test("rejects a late result after the task has reached timed_out", async () => {
+    const db = setup();
+    db.prepare("UPDATE ai_task_runs SET state='timed_out',version=2,updated_at=? WHERE task_id=?")
+      .run("2026-11-13T10:06:00.000Z", task.taskId);
+    expect(await persistAiTaskResult(db as never, { task, result }))
+      .toEqual({ persisted: false, reason: "task_missing_or_scope_mismatch" });
+    expect(db.prepare("SELECT count(*) AS count FROM ai_task_results").get())
+      .toEqual({ count: 0 });
+    db.close();
+  });
+
   test("result rows cannot be rewritten or deleted", async () => {
     const db = setup();
     await persistAiTaskResult(db as never, { task, result });

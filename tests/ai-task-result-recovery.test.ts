@@ -107,6 +107,29 @@ async function seedPersistedReadResult(
 }
 
 describe("persisted AI task result recovery", () => {
+  test("rejects impossible calendar timestamps before recovery transitions", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      await seedPersistedReadResult(db);
+      const outcome = await recoverPersistedAiTaskCompletion(db, {
+        taskId: readTask.taskId,
+        request: {
+          idempotencyKey: readTask.idempotencyKey,
+          capabilityId: readTask.capabilityIds[0],
+          principalId: readTask.principal.id,
+          tenantId: readTask.tenantId,
+          mode: "read",
+        },
+        now: "2026-02-30T10:00:00.000Z",
+      });
+      expect(outcome).toEqual({ recovered: false, reason: "request_mismatch" });
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(readTask.taskId)).toEqual({ state: "policy_checked", version: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("finishes a read task when result persistence succeeded but state transition was interrupted", async () => {
     const { sqlite, db } = makeDatabase();
     try {

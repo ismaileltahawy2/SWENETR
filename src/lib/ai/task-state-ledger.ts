@@ -1,4 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
+export { isValidAiTaskTimestamp } from "./task-timestamp";
 import { aiTaskEnvelopeSchema, canTransitionAiTask, type AiTaskState } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 
@@ -22,11 +24,6 @@ function isValidActor(actor: unknown): actor is Actor {
     && candidate.id.length <= 128;
 }
 
-function isValidTimestamp(value: unknown): value is string {
-  return typeof value === "string"
-    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    && Number.isFinite(Date.parse(value));
-}
 
 /**
  * Persists an immutable task envelope and its initial queued event.
@@ -43,10 +40,13 @@ export async function createAiTaskRun(
   const candidate = safeInput as typeof input;
   const parsed = aiTaskEnvelopeSchema.safeParse(candidate.task);
   const actor = candidate.actor;
-  if (!parsed.success || !isValidActor(actor) || !isValidTimestamp(candidate.now)) {
+  if (!parsed.success || !isValidActor(actor) || !isValidAiTaskTimestamp(candidate.now)) {
     return { ok: false, reason: "invalid_task" };
   }
   const task = parsed.data;
+  if (Date.parse(task.createdAt) > Date.parse(candidate.now)) {
+    return { ok: false, reason: "invalid_task" };
+  }
 
   const statements = [
     db.prepare(
@@ -57,7 +57,7 @@ export async function createAiTaskRun(
     ).bind(
       task.taskId, task.tenantId, task.principal.kind, task.principal.id,
       task.mode, task.idempotencyKey ?? null, task.approvalRef ?? null,
-      JSON.stringify(task), candidate.now, candidate.now,
+      JSON.stringify(task), task.createdAt, candidate.now,
     ),
     db.prepare(
       `INSERT INTO ai_task_state_events
@@ -101,7 +101,7 @@ export async function transitionAiTaskRun(
     || !Number.isSafeInteger(candidate.expectedVersion + 1)
     || typeof candidate.reasonCode !== "string" || !candidate.reasonCode.trim()
     || candidate.reasonCode.length > 128
-    || !isValidActor(candidate.actor) || !isValidTimestamp(candidate.now)
+    || !isValidActor(candidate.actor) || !isValidAiTaskTimestamp(candidate.now)
     || (candidate.allowDeadlineTimeout !== undefined && typeof candidate.allowDeadlineTimeout !== "boolean")) {
     return { ok: false, reason: "invalid_transition" };
   }
@@ -119,19 +119,35 @@ export async function transitionAiTaskRun(
       db.prepare(
         `UPDATE ai_task_runs
          SET state=?,version=?,updated_at=?
-         WHERE task_id=? AND state=? AND version=?`,
-      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion),
+         WHERE task_id=? AND state=? AND version=?
+           AND julianday(updated_at) <= julianday(?)
+           AND EXISTS (
+             SELECT 1 FROM ai_task_state_events prior
+             WHERE prior.task_id=ai_task_runs.task_id
+               AND prior.version=?
+               AND prior.to_state=?
+               AND julianday(prior.occurred_at) <= julianday(?)
+           )`,
+      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion, candidate.now, candidate.expectedVersion, candidate.from, candidate.now),
       db.prepare(
         `INSERT INTO ai_task_state_events
           (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
          SELECT ?,task_id,?, ?, ?, ?, ?, ?, ?
          FROM ai_task_runs
          WHERE task_id=? AND state=? AND version=?
-         ON CONFLICT(task_id,version) DO NOTHING`,
+           AND EXISTS (
+             SELECT 1 FROM ai_task_state_events prior
+             WHERE prior.task_id=ai_task_runs.task_id
+               AND prior.version=?
+               AND prior.to_state=?
+               AND julianday(prior.occurred_at) <= julianday(?)
+           )
+         `
       ).bind(
         stableEventId(candidate.taskId, nextVersion), nextVersion,
         candidate.from, candidate.to, actor.kind, actor.id,
         candidate.reasonCode, candidate.now, candidate.taskId, candidate.to, nextVersion,
+        candidate.expectedVersion, candidate.from, candidate.now,
       ),
     ]);
     if (results[0]?.meta.changes !== 1 || results[1]?.meta.changes !== 1) {

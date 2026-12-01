@@ -122,6 +122,28 @@ describe("SWENETR AI task authorization preflight", () => {
     })).toEqual({ allowed: false, reason: "resource_owner_unresolved" });
   });
 
+  test("ignores inherited resource-owner facts", () => {
+    const key = resourceOwnerLookupKey("merchant_order", "order-1");
+    const inheritedOwners = Object.create({ [key]: "user-1" }) as Record<string, string | null>;
+    expect(authorizeAiTask(task, { ...context, resourceOwners: inheritedOwners }))
+      .toEqual({ allowed: false, reason: "resource_owner_unresolved" });
+  });
+
+  test("does not invoke accessor-backed resource-owner facts", () => {
+    const key = resourceOwnerLookupKey("merchant_order", "order-1");
+    let getterCalls = 0;
+    const owners = Object.defineProperty({}, key, {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "user-1";
+      },
+    }) as Record<string, string | null>;
+    expect(authorizeAiTask(task, { ...context, resourceOwners: owners }))
+      .toEqual({ allowed: false, reason: "resource_owner_unresolved" });
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects owner mismatch and unresolved private-resource ownership", () => {
     expect(authorizeAiTask(task, {
       ...context,

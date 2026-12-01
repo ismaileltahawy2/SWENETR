@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import type { D1Database } from "@cloudflare/workers-types";
-import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
+import { createAiTaskRun, isValidAiTaskTimestamp, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 
 const task = {
   schemaVersion: 1,
@@ -38,6 +38,7 @@ function createDatabase() {
     "0204_ai_success_requires_persisted_result.sql",
     "0205_ai_task_runs_start_queued.sql",
     "0206_ai_persisted_result_completion_only.sql",
+    "0207_ai_policy_checked_failure_transition.sql",
   ]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
   }
@@ -61,6 +62,15 @@ const actor = { kind: "human" as const, id: "user-1" };
 const now = "2026-11-13T10:01:00.000Z";
 
 describe("durable AI task state ledger", () => {
+  test("validates real calendar dates and clock components, not only parseable strings", () => {
+    expect(isValidAiTaskTimestamp("2028-02-29T23:59:59.999Z")).toBe(true);
+    expect(isValidAiTaskTimestamp("2027-02-29T10:00:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-02-30T10:00:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-11-14T24:00:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-11-14T10:60:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-11-14T10:00:00+25:00")).toBe(false);
+  });
+
   test("creates one queued task and an initial immutable event", async () => {
     const { sqlite, db } = createDatabase();
     try {
@@ -69,6 +79,8 @@ describe("durable AI task state ledger", () => {
       });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
         .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+      expect(sqlite.query("SELECT created_at,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ created_at: task.createdAt, updated_at: now });
       expect(sqlite.query("SELECT from_state,to_state,version FROM ai_task_state_events WHERE task_id=?")
         .get(task.taskId)).toEqual({ from_state: null, to_state: "queued", version: 0 });
       expect(await createAiTaskRun(db, { task, now, actor })).toEqual({
@@ -97,6 +109,46 @@ describe("durable AI task state ledger", () => {
       )).toThrow("AI task runs must start queued at version zero");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_runs").get())
         .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("records a handler failure directly from policy_checked as a terminal failure", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "task_policy_authorized",
+        now,
+      })).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "policy_checked",
+        to: "failed",
+        expectedVersion: 1,
+        actor: { kind: "system", id: "agent-orchestrator" },
+        reasonCode: "agent_handler_failed",
+        now,
+      })).toEqual({
+        ok: true,
+        taskId: task.taskId,
+        state: "failed",
+        version: 2,
+        repeated: false,
+      });
+      expect(sqlite.query("SELECT to_state,version FROM ai_task_state_events WHERE task_id=? ORDER BY version")
+        .all(task.taskId)).toEqual([
+          { to_state: "queued", version: 0 },
+          { to_state: "policy_checked", version: 1 },
+          { to_state: "failed", version: 2 },
+        ]);
     } finally {
       sqlite.close();
     }
@@ -281,6 +333,114 @@ describe("durable AI task state ledger", () => {
       sqlite.close();
     }
   });
+  test("rejects a transition timestamp earlier than the last committed task timestamp", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor,
+        reasonCode: "out_of_order_transition",
+        now: "2026-11-13T09:59:59.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("does not advance state when the prior audit event has a different state", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_events_no_update");
+      sqlite.query("UPDATE ai_task_state_events SET to_state='rejected' WHERE task_id=? AND version=0")
+        .run(task.taskId);
+      sqlite.exec(`CREATE TRIGGER trg_ai_task_state_events_no_update
+        BEFORE UPDATE ON ai_task_state_events
+        BEGIN SELECT RAISE(ABORT, 'AI task state events are append-only'); END;`);
+
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "prior_state_mismatch",
+        now: "2026-11-13T10:01:30.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("does not mutate task state when its preceding audit event is missing", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_events_no_delete");
+      sqlite.query("DELETE FROM ai_task_state_events WHERE task_id=? AND version=0").run(task.taskId);
+
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "missing_prior_event",
+        now: "2026-11-13T10:01:30.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects a transition earlier than its preceding audit event and rolls back state", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      // Simulate a legacy/corrupt audit timestamp that is ahead of the task row.
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_events_no_update");
+      sqlite.query("UPDATE ai_task_state_events SET occurred_at=? WHERE task_id=? AND version=0")
+        .run("2026-11-13T10:02:00.000Z", task.taskId);
+      sqlite.exec(`CREATE TRIGGER trg_ai_task_state_events_no_update
+        BEFORE UPDATE ON ai_task_state_events
+        BEGIN SELECT RAISE(ABORT, 'AI task state events are append-only'); END;`);
+
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "out_of_order_audit_event",
+        now: "2026-11-13T10:01:30.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("advances state with optimistic version and appends a matching event", async () => {
     const { sqlite, db } = createDatabase();
     try {
@@ -472,4 +632,39 @@ describe("durable AI task state ledger", () => {
       sqlite.close();
     }
   });
+  test("rolls back a state update when its audit event version is already occupied", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      // Simulate a corrupted/pre-existing future event. The normal insert guard
+      // prevents this state; removing it lets this test exercise the unique-key
+      // conflict path and prove the state update is rolled back with the event.
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_event_matches_current_state");
+      sqlite.query(`INSERT INTO ai_task_state_events
+        (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`).run(
+          "ai-task-event:" + task.taskId + ":1", task.taskId, 1,
+          "queued", "policy_checked", "system", "corrupt-fixture",
+          "preexisting_conflict", now,
+        );
+
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "policy_preflight_passed",
+        now,
+      })).toEqual({ ok: false, reason: "state_conflict" });
+
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 2 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
 });

@@ -21,31 +21,39 @@ import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-e
 import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-conservation";
 import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
-import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
-import { getPublicPlatformStats } from "../commerce/public-stats-queries";
-import { getMerchantDashboardReadModel, listMerchantOrderTimeline } from "../commerce/merchant-dashboard-queries";
-import { listMerchantInventory } from "../commerce/merchant-inventory-queries";
-import { listMerchantOrders } from "../commerce/merchant-order-queries";
+import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorization";
-import { AGENT_CAPABILITIES } from "../ai/capability-registry";
+import { AGENT_CAPABILITIES, listAgentCapabilities } from "../ai/capability-registry";
+import { listRegisteredAgents } from "../ai/agent-registry";
+import { summarizeAiControlPlaneTasks } from "../ai/control-plane-metrics";
+import { evaluateAgentConfigurationReadiness, summarizeAgentCapabilityCoverage } from "../ai/agent-configuration-readiness";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer, projectAiPublicMerchantSummary, projectAiPublicPlatformStats } from "../ai/commerce-read-projections";
+import { planPersistedMissionReconciliation } from "../ai/mission-persisted-reconciliation";
+import { projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
+import { buildAiConversationAnswer } from "../ai/conversation-answer";
+import { aiConversationRequestSchema, parseAiConversationRequest } from "../ai/conversation-request-contract";
+import { prepareAiConversationTask } from "../ai/conversation-task-preparation";
+import { classifyAiConversationIntentSafely, defaultAiConversationIntentClassifier } from "../ai/conversation-intent-classifier";
+import { getAiConversationClarificationMessage } from "../ai/conversation-clarification";
+import { AI_AGENT_ECOSYSTEM, validateAgentEcosystemCatalog } from "../ai/agent-ecosystem-catalog";
 import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
 import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
+import { dispatchServerCommerceRead } from "../ai/server-commerce-read-dispatch";
+import type { AgentDispatchResult } from "../ai/agent-orchestrator";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -521,20 +529,27 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
  * collections; SQL query functions still enforce ownership independently.
  * This adapter intentionally has no write/dispatch path.
  */
-export const readAiCommerceResource = createServerFn({ method: "POST" })
-  .validator(z.object({
-    capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId),
-    requestId: z.string().uuid(),
-    orderId: z.string().trim().min(1).max(120).optional(),
-  }).strict().superRefine((request, context) => {
-    if ((request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") && !request.orderId) {
-      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
-    }
-    if (request.capabilityId !== "orders.customer.timeline.read-own" && request.capabilityId !== "orders.merchant.timeline.read-own" && request.orderId !== undefined) {
-      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
-    }
-  }))
-  .handler(async ({ data: request }) => {
+const aiReadCommerceResourceInputSchema = z.object({
+  capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId),
+  requestId: z.string().uuid(),
+  orderId: z.string().trim().min(1).max(120).optional(),
+  correlationId: z.string().uuid().optional(),
+  locale: z.enum(["ar", "en"]).optional(),
+}).strict().superRefine((request, context) => {
+  if ((request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") && !request.orderId) {
+    context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
+  }
+  if (request.capabilityId !== "orders.customer.timeline.read-own" && request.capabilityId !== "orders.merchant.timeline.read-own" && request.orderId !== undefined) {
+    context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
+  }
+});
+type AiReadCommerceResourceInput = z.infer<typeof aiReadCommerceResourceInputSchema>;
+
+async function executeAiCommerceResourceRead(
+  request: AiReadCommerceResourceInput,
+  preparedTask?: import("../ai/task-contract").AiTaskEnvelope,
+) {
+
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
@@ -549,15 +564,22 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       ).bind(request.orderId, actor.id).first<{ id: string }>();
       if (!ownedOrder) return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
-    const generated = createSessionBoundAiTask({
-      actor: { id: actor.id, role: actor.role },
-      capabilityId: request.capabilityId,
-      idempotencyKey: request.requestId,
-      resourceId: request.orderId,
-      now: new Date().toISOString(),
-    });
+    const generated = preparedTask
+      ? { task: preparedTask, resource: preparedTask.resourceScope[0] }
+      : createSessionBoundAiTask({
+          actor: { id: actor.id, role: actor.role },
+          capabilityId: request.capabilityId,
+          idempotencyKey: request.requestId,
+          correlationId: request.correlationId,
+          resourceId: request.orderId,
+          now: new Date().toISOString(),
+        });
     if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
     const data = generated.task;
+    if (data.idempotencyKey !== request.requestId ||
+        (request.correlationId !== undefined && data.correlationId !== request.correlationId)) {
+      return { ok: false as const, reason: "task_request_mismatch" as const };
+    }
     if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
       return { ok: false as const, reason: "human_session_required" as const };
     }
@@ -576,8 +598,12 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     }
 
     const now = new Date().toISOString();
-    const authorization = authorizeAiTask(data, {
-      authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
+    const authorizationContext = {
+      authenticated: true,
+      actorId: actor.id,
+      role: actor.role,
+      tenantId: actor.id,
+      now,
       resourceOwners: {
         [resourceOwnerLookupKey("customer_order", actor.id)]: actor.id,
         ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
@@ -587,7 +613,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         [resourceOwnerLookupKey("merchant_order", actor.id)]: actor.id,
         [resourceOwnerLookupKey("merchant_inventory", actor.id)]: actor.id,
       },
-    });
+    };
+    const authorization = authorizeAiTask(data, authorizationContext);
     if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
 
     const created = await createAiTaskRun(db, {
@@ -682,6 +709,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           taskId: replay.taskId,
           resource: replayResource,
           data: replay.result.output,
+          answer: buildAiConversationAnswer(recovery.task, recovery.result, request.locale ?? "ar"),
           replayed: true as const,
         };
       } catch {
@@ -695,19 +723,35 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     });
     if (!checked.ok) return { ok: false as const, reason: checked.reason };
 
+    const recordAgentDispatchFailure = async (result: AgentDispatchResult) => {
+      const timedOut = result.status === "timed_out";
+      const handlerFailed = result.status === "failed";
+      const terminalState = timedOut ? "timed_out" : handlerFailed ? "failed" : "rejected";
+      await transitionAiTaskRun(db, {
+        taskId: data.taskId,
+        from: "policy_checked",
+        to: terminalState,
+        expectedVersion: 1,
+        actor: { kind: "system", id: "swenetr-ai-agent-orchestrator" },
+        reasonCode: timedOut ? "agent_dispatch_timed_out"
+          : handlerFailed ? "agent_handler_failed" : "agent_dispatch_rejected",
+        now: new Date().toISOString(),
+        ...(timedOut ? { allowDeadlineTimeout: true } : {}),
+      });
+      return { ok: false as const, reason: "read_adapter_failed" as const };
+    };
+
     const completeRead = async <T,>(resourceName: string, resultData: T) => {
       const resultAt = new Date().toISOString();
-      const persisted = await persistAiTaskResult(db, {
-        task: data,
-        result: {
-          schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
-          status: "completed",
-          summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة.",
-          evidence: [{ resourceType: resource.type, resourceId: resource.id }],
-          warnings: [], producedAt: resultAt, sideEffectsPerformed: false,
-          output: resultData,
-        },
-      });
+      const result = {
+        schemaVersion: 1 as const, taskId: data.taskId, tenantId: data.tenantId,
+        status: "completed" as const,
+        summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة.",
+        evidence: [{ resourceType: resource.type, resourceId: resource.id }],
+        warnings: [] as string[], producedAt: resultAt, sideEffectsPerformed: false as const,
+        output: resultData,
+      };
+      const persisted = await persistAiTaskResult(db, { task: data, result });
       if (!persisted.persisted) {
         await transitionAiTaskRun(db, {
           taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
@@ -728,69 +772,118 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         reasonCode: "read_result_persisted", now: new Date().toISOString(),
       });
       if (!succeeded.ok) return { ok: false as const, reason: succeeded.reason };
-      return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData };
+      const answer = buildAiConversationAnswer(data, result, request.locale ?? "ar");
+      return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData, answer };
     };
 
     try {
     switch (capabilityId) {
-      case "catalog.public.read":
+      case "catalog.public.read": {
         if (resource.type !== "public_catalog_product") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const catalog = await listPublicCatalogOffers(db);
-        return await completeRead("public_catalog", {
-          products: catalog.products.map(projectAiPublicCatalogOffer),
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data,
+          authorization: authorizationContext,
         });
-      case "platform.public.stats.read":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("public_catalog", dispatched.result.output);
+      }
+      case "platform.public.stats.read": {
         if (resource.type !== "public_platform_stats") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("public_platform_stats", {
-          stats: projectAiPublicPlatformStats(await getPublicPlatformStats(db)),
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data,
+          authorization: authorizationContext,
         });
-      case "merchants.public.directory.read":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("public_platform_stats", dispatched.result.output);
+      }
+      case "merchants.public.directory.read": {
         if (resource.type !== "public_merchant_summary") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("public_merchants", {
-          merchants: (await listPublicMerchantSummaries(db)).merchants
-            .map(projectAiPublicMerchantSummary),
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data, authorization: authorizationContext,
         });
-      case "orders.merchant.timeline.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("public_merchants", dispatched.result.output);
+      }
+      case "orders.merchant.timeline.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("merchant_order_timeline", {
-          events: (await listMerchantOrderTimeline(db, actor.id, request.orderId)).events
-            .map(projectAiOrderTimelineEvent),
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data, authorization: authorizationContext,
         });
-      case "orders.customer.timeline.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("merchant_order_timeline", dispatched.result.output);
+      }
+      case "orders.customer.timeline.read-own": {
         if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("customer_order_timeline", {
-          events: (await listCustomerOrderTimeline(db, actor.id, request.orderId)).events
-            .map(projectAiOrderTimelineEvent),
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data, authorization: authorizationContext,
         });
-      case "orders.customer.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("customer_order_timeline", dispatched.result.output);
+      }
+      case "orders.customer.read-own": {
         if (actor.role !== "customer" || resource.type !== "customer_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("customer_orders", {
-          orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder),
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data, authorization: authorizationContext,
         });
-      case "orders.merchant.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("customer_orders", dispatched.result.output);
+      }
+      case "orders.merchant.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("merchant_orders",
-          (await listMerchantOrders(db, actor.id)).orders.map(projectAiMerchantOrder));
-      case "inventory.merchant.read-own":
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data, authorization: authorizationContext,
+        });
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("merchant_orders", dispatched.result.output);
+      }
+      case "inventory.merchant.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("merchant_inventory",
-          (await listMerchantInventory(db, actor.id)).products.map(projectAiMerchantInventory));
+        const dispatched = await dispatchServerCommerceRead({
+          db,
+          task: data, authorization: authorizationContext,
+        });
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return await recordAgentDispatchFailure(dispatched);
+        }
+        return await completeRead("merchant_inventory", dispatched.result.output);
+      }
       default: {
         // Compile-time exhaustiveness: every registered read capability must have
         // an explicit server adapter before it can be shipped.
@@ -824,6 +917,90 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       }
       return { ok: false as const, reason: "read_adapter_failed" as const };
     }
+}
+
+export const readAiCommerceResource = createServerFn({ method: "POST" })
+  .validator(aiReadCommerceResourceInputSchema)
+  .handler(async ({ data: request }) => executeAiCommerceResourceRead(request));
+
+/**
+ * Authenticated message-to-answer flow. The intent proposal is untrusted and
+ * grants no authority: the server resolves it against the role-bound registry,
+ * creates the task from the session, and passes that exact task to the existing
+ * ownership checks, specialist dispatcher, and persisted-result composer.
+ */
+export const submitAiConversationRead = createServerFn({ method: "POST" })
+  .validator(z.object({
+    request: aiConversationRequestSchema,
+  }).strict())
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    const conversationRateKey = await digestKey("ai-conversation:" + actor.id);
+    if (await incrementRateLimit(db, conversationRateKey) > 60) {
+      return { ok: false as const, reason: "rate_limited" as const };
+    }
+
+    const parsed = parseAiConversationRequest(data.request);
+    if (!parsed.accepted) {
+      return { ok: false as const, reason: "invalid_conversation_request" as const };
+    }
+    const idempotencyKey = parsed.request.requestId ?? uuid();
+    const intentProposal = await classifyAiConversationIntentSafely(
+      defaultAiConversationIntentClassifier,
+      {
+        message: parsed.request.message,
+        authenticatedRole: actor.role,
+      },
+    );
+    const prepared = prepareAiConversationTask({
+      requestInput: parsed.request,
+      classifierProposal: intentProposal,
+      actor: { id: actor.id, role: actor.role },
+      now: new Date().toISOString(),
+      idempotencyKey,
+    });
+
+    if (prepared.status === "invalid_request") {
+      return { ok: false as const, reason: "invalid_conversation_request" as const };
+    }
+    if (prepared.status === "rejected") {
+      return { ok: false as const, reason: prepared.reason };
+    }
+    if (prepared.status === "clarification_required") {
+      const message = getAiConversationClarificationMessage(
+        prepared.resolution.reason,
+        prepared.request.locale,
+      );
+      return {
+        ok: true as const,
+        status: "needs_input" as const,
+        locale: prepared.request.locale,
+        correlationId: prepared.request.correlationId,
+        message,
+      };
+    }
+
+    const task = prepared.task;
+    const capabilityId = task.intent as ReadCapabilityId;
+    const isTimeline = capabilityId === "orders.customer.timeline.read-own"
+      || capabilityId === "orders.merchant.timeline.read-own";
+    const execution = await executeAiCommerceResourceRead({
+      capabilityId,
+      requestId: task.idempotencyKey ?? idempotencyKey,
+      ...(isTimeline ? { orderId: task.resourceScope[0].id } : {}),
+      correlationId: task.correlationId,
+      locale: prepared.request.locale,
+    }, task);
+    if (!execution.ok) return execution;
+    return {
+      ok: true as const,
+      taskId: execution.taskId,
+      resource: execution.resource,
+      answer: execution.answer,
+      ...("replayed" in execution && execution.replayed ? { replayed: true as const } : {}),
+    };
   });
 
 /**
@@ -2656,6 +2833,53 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
 });
 
 
+/**
+ * Owner-scoped, read-only mission status. The persisted plan is revalidated
+ * against the current server registry; no child work is created or dispatched.
+ */
+export const getMyAiMissionStatus = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+
+    // Staleness is an observation threshold only; it never triggers a retry,
+    // timeout write, cancellation, dispatch, or parent-state mutation.
+    const now = new Date().toISOString();
+    const planned = await planPersistedMissionReconciliation(db, {
+      parentTaskId: data.taskId,
+      tenantId: actor.id,
+      principalId: actor.id,
+      role: actor.role,
+      now,
+      staleAfterMs: 5 * 60 * 1000,
+    });
+    if (!planned.accepted) {
+      return {
+        ok: false as const,
+        reason: planned.reason,
+        detail: planned.detail,
+        executable: false as const,
+        childDispatchEnabled: false as const,
+      };
+    }
+    return {
+      ok: true as const,
+      taskId: planned.snapshot.parentTaskId,
+      state: planned.snapshot.parentState,
+      version: planned.snapshot.parentVersion,
+      childCount: planned.snapshot.childCount,
+      plan: planned.snapshot.plan,
+      progress: planned.progress,
+      unresolvedStepIds: planned.unresolvedStepIds,
+      reconciliation: planned.reconciliation,
+      cancellation: planned.cancellation,
+      executable: false as const,
+      childDispatchEnabled: false as const,
+    };
+  });
+
 /** Read the append-only transition history for one task owned by the current human principal. */
 export const listMyAiTaskStateEvents = createServerFn({ method: "GET" })
   .validator(z.object({ taskId: z.string().uuid() }))
@@ -2903,6 +3127,61 @@ export const getAiTaskAudit = createServerFn({ method: "GET" })
     };
   });
 
+
+/** Owner-only, read-only view of the registered agent and capability control plane. */
+export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const, agents: [], capabilities: [] };
+  }
+
+  const rows = await db.prepare(
+    "SELECT envelope_json,state FROM ai_task_runs ORDER BY created_at DESC LIMIT 500",
+  ).all<{ envelope_json: string; state: string }>();
+  const metrics = summarizeAiControlPlaneTasks(rows.results ?? []);
+  const metricsByCapability = metrics.byCapability;
+  const capabilityCoverage = summarizeAgentCapabilityCoverage(listRegisteredAgents(), listAgentCapabilities());
+
+  const capabilities = listAgentCapabilities().map((capability) => ({
+    id: capability.id,
+    domain: capability.domain,
+    mode: capability.mode,
+    risk: capability.risk,
+    scope: capability.scope,
+    allowedRoles: capability.allowedRoles,
+    resourceTypes: capability.resourceTypes,
+    executionEnabled: capability.executionEnabled,
+    description: capability.description,
+    recentTasks: metricsByCapability[capability.id] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
+  }));
+  const registeredAgents = listRegisteredAgents();
+  const readinessByAgent = new Map(evaluateAgentConfigurationReadiness(registeredAgents, listAgentCapabilities()).map((entry) => [entry.agentId, entry]));
+  const agents = registeredAgents.map((agent) => ({
+    ...agent,
+    configurationReadiness: readinessByAgent.get(agent.id) ?? { agentId: agent.id, configurationReady: false, issues: ["capability_missing"], checkedCapabilityCount: 0 },
+    recentTasks: metrics.byAgent[agent.id] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
+    capabilities: agent.capabilityIds.map((capabilityId) => ({
+      capabilityId,
+      metrics: metricsByCapability[capabilityId] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
+    })),
+  }));
+
+  return {
+    ok: true as const,
+    agents,
+    capabilities,
+    capabilityCoverage,
+    ecosystem: AI_AGENT_ECOSYSTEM,
+    ecosystemIntegrity: validateAgentEcosystemCatalog(),
+    metricsWindow: "latest_500_tasks" as const,
+    sampledTaskCount: metrics.sampledTaskCount,
+    validTaskCount: metrics.validTaskCount,
+    malformedEnvelopeCount: metrics.malformedEnvelopeCount,
+    unknownStateCount: metrics.unknownStateCount,
+  };
+});
 
 /** Admin-only index of recent AI tasks across all persisted lifecycle states. */
 export const listRecentAiTasks = createServerFn({ method: "GET" }).handler(async () => {

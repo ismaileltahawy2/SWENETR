@@ -17,6 +17,17 @@ const base = {
 };
 
 describe("SWENETR agent capability registry", () => {
+  test("keeps capability policies, role/resource arrays and registry snapshots immutable", () => {
+    const entries = listAgentCapabilities();
+    expect(Object.isFrozen(AGENT_CAPABILITIES)).toBe(true);
+    expect(Object.isFrozen(entries)).toBe(true);
+    for (const entry of entries) {
+      expect(Object.isFrozen(entry)).toBe(true);
+      expect(Object.isFrozen(entry.allowedRoles)).toBe(true);
+      expect(Object.isFrozen(entry.resourceTypes)).toBe(true);
+    }
+  });
+
   test("starts with read and prepare capabilities only; execution is disabled", () => {
     const entries = listAgentCapabilities();
     expect(entries.length).toBeGreaterThan(0);
