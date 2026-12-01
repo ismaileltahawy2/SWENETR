@@ -38,7 +38,6 @@ import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mis
 import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
 import { readAgentRuntimeHealth } from "../src/lib/agents/read-agent-runtime-health.server";
 import { readAgentTaskReviewInbox } from "../src/lib/agents/read-agent-task-review-inbox.server";
-import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
