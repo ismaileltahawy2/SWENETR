@@ -199,6 +199,8 @@ test("referral settlement cannot commit before both referral components are full
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("settlement-customer", "Settlement Customer", "settlement-customer@example.invalid", "hash", "salt", "customer");
     const currency = currentEgpCurrencySnapshot(db);
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',?,?)")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 40_000, 10, currency.minor_unit_precision, currency.id);
