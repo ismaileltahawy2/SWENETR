@@ -2482,7 +2482,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
        verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
        observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
       VALUES ('snapshot:verifier-review','case:verifier-review','task:verifier-review','mission:test',
-       'tenant:test',1,'outcome_unknown',? ,?,'policy-v1',1,1,0,1,'{}',?,?,?,?,'snapshot:verifier-review:idem')`)
+       'tenant:test',1,'no_effects_prepared',? ,?,'policy-v1',0,0,0,0,'{}',?,?,?,?,'snapshot:verifier-review:idem')`)
       .run("2".repeat(64),now,"e".repeat(64),now,now,now);
     const priorSnapshot=db.query(
       "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id='snapshot:verifier-review'",
@@ -2662,7 +2662,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
        verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
        observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
       VALUES ('snapshot:attempt-review','case:attempt-review','task:attempt-review','mission:test',
-       'tenant:test',1,'outcome_unknown',? ,?,'policy-v1',1,1,0,1,'{}',?,?,?,?,'snapshot:attempt-review:idem')`)
+       'tenant:test',1,'no_effects_prepared',? ,?,'policy-v1',0,0,0,0,'{}',?,?,?,?,'snapshot:attempt-review:idem')`)
       .run("1".repeat(64),now,"e".repeat(64),now,now,now);
     db.query("UPDATE agent_effect_execution_attempts SET status='outcome_unknown',finished_at_epoch_seconds=?,outcome_sha256=? WHERE attempt_id=?")
       .run(now,"b".repeat(64),execution.attemptId);
@@ -2895,7 +2895,7 @@ describe("HR4 read-only reconciliation review detail", () => {
   test("shows missing and blocked evidence without granting a resolution path", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    seedReviewTask(now,"none");
+    seedReviewTask(now);
     const reviewExecution=await startTaskForTest("task:review-detail","review-detail");
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
@@ -2952,7 +2952,7 @@ describe("HR4 read-only reconciliation review detail", () => {
     expect(result.status).toBe("available");
     if(result.status!=="available") return;
     expect(result.detail.task).toMatchObject({
-      taskId:"task:review-detail",taskKey:"read-one",missionId:"mission:test",
+      taskId:"task:review-detail",taskKey:"review-detail",missionId:"mission:test",
       capabilityKey:"task.review",status:"needs_human_review",
     });
     expect(result.detail.reconciliation).toMatchObject({
@@ -3635,14 +3635,24 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .run(insertedLeaseId);
     // Effect intents are immutable; the post-request insert itself is the source change.
 
-    const attemptId="attempt:cancel-invalidation:second";
-    db.query(`INSERT INTO agent_effect_execution_attempts
-      (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,payload_sha256,
-       idempotency_key,status,started_at_epoch_seconds)
-      VALUES (?,?, 'workload:test',?,2,?,?,?,'started',?)`)
-      .run(attemptId,insertedEffectId,insertedLeaseId,"c".repeat(64),"b".repeat(64),attemptId+":idem",now);
+    const postRequestAuthorization=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),{
+      authenticated:true as const,workloadId:"workload:test",agentId:"agent:test",
+    },{
+      effectId:insertedEffectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"authorize:cancel-invalidation:second",
+    });
+    expect(postRequestAuthorization.status).toBe("authorized");
+    if(postRequestAuthorization.status!=="authorized") return;
+    const postRequestExecution=await beginAgentEffectExecution(makeD1Adapter(db),{
+      authenticated:true as const,workloadId:"workload:test",agentId:"agent:test",
+    },{
+      effectId:insertedEffectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"attempt:cancel-invalidation:second",
+    });
+    expect(postRequestExecution.status).toBe("started");
+    if(postRequestExecution.status!=="started") return;
     db.query("UPDATE agent_effect_execution_attempts SET status='outcome_unknown',finished_at_epoch_seconds=?,outcome_sha256=? WHERE attempt_id=?")
-      .run(now+1,"d".repeat(64),attemptId);
+      .run(now+1,"d".repeat(64),postRequestExecution.attemptId);
 
     db.query(`INSERT INTO agent_verifier_registry
       (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
@@ -3662,7 +3672,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,
        evidence_sha256,created_at_epoch_seconds,idempotency_key,verifier_grant_id)
       VALUES (?, ?, ?, ?, ?, 'inconclusive','verifier:test','1','test-source',NULL,?,?,?,?,'verifier-grant:cancel-invalidation')`)
-      .run("verification:cancel-invalidation:second",attemptId,insertedEffectId,
+      .run("verification:cancel-invalidation:second",postRequestExecution.attemptId,insertedEffectId,
         "c".repeat(64),"b".repeat(64),now+1,"e".repeat(64),now+1,
         "verification:cancel-invalidation:second:idem");
     const invalidations=db.query(`SELECT source_table,operation FROM agent_mission_cancellation_request_invalidations
