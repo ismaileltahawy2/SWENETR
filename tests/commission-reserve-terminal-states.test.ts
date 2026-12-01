@@ -1194,7 +1194,7 @@ test("Association reward updates cannot overdraw the shared pool", () => {
     ).get()).toEqual({ amount_minor: 1 });
     expect(db.query(
       "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
-    )).get()).toEqual({ amount: 1 });
+    ).get()).toEqual({ amount: 1 });
   } finally {
     db.close();
   }
@@ -1275,7 +1275,7 @@ test("Association rewards cannot overdraw a pool already consumed by reserves", 
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-over-reserved-pool'").get())
       .toEqual({ count: 0 });
-    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'")).get()).toEqual({ amount: 4 });
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'").get()).toEqual({ amount: 4 });
   } finally {
     db.close();
   }
