@@ -2,6 +2,13 @@
 -- route-linked, immutable audit evidence. Migration 0114 narrowed the shared inbox
 -- table to stockout rows; 0119/0127 intended to preserve unrelated notification rows.
 
+-- Detach the route status trigger before replacing user_notifications. The
+-- trigger lives on stockout_referral_routes, so dropping the inbox table alone
+-- would leave an invalid cross-table reference while the migration rebuilds it.
+-- Migration 0239 recreates the exact guard after the replacement table exists.
+DROP TRIGGER IF EXISTS trg_stockout_route_status_requires_both_notifications;
+
+
 CREATE TABLE user_notifications_rebuilt (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
