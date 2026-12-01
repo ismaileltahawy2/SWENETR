@@ -2,6 +2,14 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Registration weighting source traceability correction
+
+- Source inspection on `fix/termux-issue-200-full-suite-20261127` confirms the isolated implementation defines V1 as child-double-parent (1:2:4:8...), preserves V2 as historical root-heavy (4:2:1...), captures V1 on new order placement, and dispatches the persisted order version through allocation and settlement evidence.
+- The versioned settlement planner requires an explicit persisted weighting version; the horizontal transaction-referral allocator remains separate and equal-share.
+- Migration 0161's header comment claiming current order writers snapshot V2 is stale relative to the inspected source and migration regression fixture, which explicitly records that current `placeOrder` writes V1. The migration SQL itself retains V1 defaults and immutable order/allocation/reward/settlement equality guards.
+- Corrected the roadmap to classify the remaining issue as integration into `main` and exact-head acceptance, not absence of an isolated implementation.
+- No application source, migration, test, production database, financial posting, deployment or release behavior changed in this documentation update.
+
 ## 2026-12-02 — Exact-head architecture evidence reconciliation
 
 - Corrected the roadmap's PR #218 evidence to the current exact head `fc00033b78c48dd28b55571e51b9d78356f93305`.
