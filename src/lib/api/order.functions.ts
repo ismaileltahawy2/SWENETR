@@ -92,7 +92,7 @@ function hasNoCommissionOrderSnapshot(row: {
   commission_payer_tahawy_snapshot_sha256: string | null;
 }): boolean {
   return row.commission_snapshot_required === 0
-    && row.commission_basis_minor === null
+    && row.commission_basis_minor === 0
     && row.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1
     && row.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1
     && row.commission_destination_policy_version === null
@@ -289,8 +289,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;
   const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;
   // Merchant gross remains in the immutable unit-price and total fields.
-  // The commission-only basis stays NULL until the protected launch gate is ON.
-  const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;
+  // A zero basis is the schema-compatible no-commission-snapshot sentinel while the launch gate is OFF.
+  // The merchant gross remains independently immutable in total_minor; activation changes zero to that gross.
+  const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0;
   let buyerCommissionPrice: ReturnType<typeof snapshotCommissionOrderPayers>["orderLine"] | null = null;
   let payerTahawyOrderSnapshot: ReturnType<typeof snapshotCommissionOrderPayers>["tahawyPayer"] | null = null;
   let payerTahawySnapshotJson: string | null = null;
