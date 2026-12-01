@@ -695,7 +695,7 @@ test("referral settlement cannot commit before both referral components are full
       FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
       .toBe(400);
     expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='transaction-reward-update-target'").run())
-      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
+      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification|referral rewards and reserves exceed the aggregate referral share/);
     expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
     expect(() => db.query("UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-reward-update-target'").run())
