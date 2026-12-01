@@ -3651,8 +3651,13 @@ describe("read-only task reconciliation evidence aggregation", () => {
     });
     expect(postRequestExecution.status).toBe("started");
     if(postRequestExecution.status!=="started") return;
-    db.query("UPDATE agent_effect_execution_attempts SET status='outcome_unknown',finished_at_epoch_seconds=?,outcome_sha256=? WHERE attempt_id=?")
-      .run(now+1,"d".repeat(64),postRequestExecution.attemptId);
+    const reconciledAttempt = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),{
+      authenticated:true as const,identity:"scheduler:cancel-invalidation",
+    },{
+      attemptId:postRequestExecution.attemptId,
+      idempotencyKey:"recovery:cancel-invalidation:attempt",
+    });
+    expect(reconciledAttempt.status).toBe("reconciled_unknown");
 
     db.query(`INSERT INTO agent_verifier_registry
       (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
@@ -4283,7 +4288,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query(`INSERT INTO agent_capability_definitions
       (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
        approval_class,policy_version,status)
-      VALUES ('cap:effect-cancel','record.annotate','record','write','internal',1,'human','policy-v1','active'),
+      VALUES ('cap:effect-cancel','record.annotate','record','write','internal',1,'none','policy-v1','active'),
              ('cap:cancel-approve','mission.cancel.approve','mission','approve_cancellation',
               'internal',1,'human','policy-v1','active')`).run();
     db.query(`INSERT INTO agent_capability_grants
@@ -4311,16 +4316,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
        'tenant:test','record','record:1','read','policy-v1','{}',?,'v1',?,
        'task:cancel-queued:idem',?,?)`)
       .run("b".repeat(64),now-1,now-1,now-1,"c".repeat(64),now-1,now-1,now-1);
-
-    const reviewerGrantNow=Math.floor(Date.now()/1000);
-    db.query(`INSERT INTO agent_reviewer_grants
-      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
-       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
-       created_at_epoch_seconds,idempotency_key)
-      VALUES ('reviewer-grant:effect-cancel','user:effect-reviewer','tenant:test','cap:effect-cancel',
-       'record','record:effect-cancel','write','policy-v1','active',?,?, 'user:owner',?,
-       'reviewer-grant:effect-cancel:idem')`)
-      .run(reviewerGrantNow-1,reviewerGrantNow+3600,reviewerGrantNow-1);
 
     const sourceRevision=()=> (db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number}).source_revision;
     let lastSourceRevision=sourceRevision();
@@ -4361,21 +4356,16 @@ describe("read-only task reconciliation evidence aggregation", () => {
       payload:{annotation:"verified external annotation"},
       expiresAtEpochSeconds:effectExpiry,idempotencyKey:"effect:cancel-preserve:idem",
     });
-    expect(prepared.status).toBe("approval_pending");
+    expect(prepared.status).toBe("prepared");
     expectSourceRevisionAdvance();
-    if(prepared.status!=="approval_pending") return;
-    const approvalNow=Math.floor(Date.now()/1000);
-    const approvalId="approval:effect-cancel";
-    db.query(`INSERT INTO agent_approval_records
-      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
-       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
-       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-      SELECT ?,'agent','workload:test','user:effect-reviewer','human',NULL,
-       effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:effect-cancel'
-      FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,approvalNow,effectExpiry,"approval:effect-cancel:idem",prepared.effectId);
+    if(prepared.status!=="prepared") return;
+    const effectAuthorization=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),workload,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"authorize:effect-cancel:idem",
+    });
+    expect(effectAuthorization.status).toBe("authorized");
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?")
-      .get(prepared.effectId)).toEqual({status:"authorized",approval_id:approvalId});
+      .get(prepared.effectId)).toEqual({status:"authorized",approval_id:null});
     expectSourceRevisionAdvance();
 
     const execution=await beginAgentEffectExecution(makeD1Adapter(db),workload,{
