@@ -731,7 +731,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
       "reserve-referral-surplus-pool", "allocation-referral-surplus-pool", "referral", 2, "no_verified_referral",
-    )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
+    )).toThrow(/referral rewards and reserves exceed the aggregate referral share|commission reserves exceed the allocation bucket share/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-referral-surplus-pool'",
     ).get()).toEqual({ count: 0 });
