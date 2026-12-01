@@ -63,25 +63,36 @@ function createDatabaseAfterChannelMigrations() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     applyTestMigration(db, file, sql);
   }
-  seedApprovedEgpCurrencyFixture(db);
+  const currencyDefinitionId = seedApprovedEgpCurrencyFixture(db);
   db.query(`UPDATE products
-    SET currency_minor_unit_precision=2,currency_definition_version_id='egp-v1'
-    WHERE currency='EGP' AND currency_definition_version_id IS NULL`).run();
+    SET currency_minor_unit_precision=2,currency_definition_version_id=?
+    WHERE currency='EGP' AND currency_definition_version_id IS NULL`).run(currencyDefinitionId);
   return db;
 }
 
 function insertOrder(db: Database, id: string, customerUserId?: string) {
   const fields = Object.keys(SNAPSHOT);
   const values = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
+  const orderColumns = new Set(
+    (db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map((row) => row.name),
+  );
+  const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision")
+    && orderColumns.has("currency_definition_version_id");
+  const currencyDefinitionId = hasCurrencySnapshot
+    ? (db.query("SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'")
+        .get() as { definition_version_id: string }).definition_version_id
+    : null;
   const columns = [
     "id", "product_id", "merchant_id", ...(customerUserId ? ["customer_user_id"] : []), "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
-    "commission_basis_minor", "currency", "currency_minor_unit_precision",
-    "currency_definition_version_id", "status", ...fields,
+    "commission_basis_minor", "currency",
+    ...(hasCurrencySnapshot ? ["currency_minor_unit_precision", "currency_definition_version_id"] : []),
+    "status", ...fields,
   ];
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
     id, "channel-product", "channel-merchant", ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
-    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP", 2, "egp-v1", "accepted", ...values,
+    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP",
+    ...(hasCurrencySnapshot ? [2, currencyDefinitionId] : []), "accepted", ...values,
   );
 }
 
