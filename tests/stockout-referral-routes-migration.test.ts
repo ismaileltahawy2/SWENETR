@@ -196,8 +196,12 @@ function seedThreeCanonicalFulfilledSales(db: Database) {
 function seedLegacyBudgetSurplusAllocations(db: Database) {
   // These rows are pre-0133 historical allocations. Bypass the current-new-row
   // policy guard only while constructing this migration's legacy source data.
-  db.exec("DROP TRIGGER IF EXISTS trg_commission_allocations_new_rows_require_current_policy");
-  for (const index of [1, 2, 3]) {
+  const currentPolicyGuard = db.query(
+    "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_commission_allocations_new_rows_require_current_policy'",
+  ).get() as {sql:string} | null;
+  if(currentPolicyGuard) db.exec("DROP TRIGGER trg_commission_allocations_new_rows_require_current_policy");
+  try {
+    for (const index of [1, 2, 3]) {
     const orderId = `fulfilled-order-${index}`;
     db.query(`
       INSERT INTO orders (
@@ -213,6 +217,9 @@ function seedLegacyBudgetSurplusAllocations(db: Database) {
       ) VALUES (?, ?, ?, 'EGP', 25000, 250, 125, 100, 25, 'commission-split-v1-50-40-10')
     `).run(`allocation-${index}`, orderId, `legacy-allocation-key-${index}`);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    }
+  } finally {
+    if(currentPolicyGuard?.sql) db.exec(currentPolicyGuard.sql);
   }
 }
 
