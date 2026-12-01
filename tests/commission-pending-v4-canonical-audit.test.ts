@@ -439,6 +439,27 @@ test("audit rejects canonical journal rows whose order identity drifted from the
   expect(tahawyResult.reasons).toContain("tahawy_units:journal_provenance_or_disposition_mismatch:v4-tahawy-1");
 });
 
+test("referral classifier evidence takes precedence over a colliding non-referral source ID", () => {
+  const invalid = fixture();
+  invalid.nonReferralCurrencySourceIds = ["project-destination"];
+  invalid.journalEntries = [
+    invalid.journalEntries[0],
+    {
+      ...invalid.journalEntries[0],
+      id: "commission-entry:classifier-collision",
+      source_table: "commission_pending_vault",
+      source_id: "project-destination",
+      line_id: "unknown-referral-line",
+      account_code: "vertical_merchant",
+      component: "vertical",
+    },
+    invalid.journalEntries[1],
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:unmatched_journal_entries");
+});
+
 test("referral line identity takes precedence over a colliding non-referral journal source ID", () => {
   const invalid = fixture();
   invalid.nonReferralCurrencySourceIds = ["project-destination"];
