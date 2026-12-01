@@ -18,7 +18,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
 
     if (migration.replace(/--.*$/gm, "").trim()) {
-      applyTestMigration(db, file, migration);
+      applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
     }
   }
 
