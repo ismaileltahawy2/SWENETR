@@ -540,7 +540,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     );
 
     expect(() => db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
     ).run(
       "tree-referral-shared-pool", "allocation-referral-shared-pool", "order-referral-shared-pool",
       "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
@@ -548,7 +548,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
 
     db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
     ).run(
       "tree-referral-shared-pool-valid", "allocation-referral-shared-pool", "order-referral-shared-pool",
       "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
@@ -623,7 +623,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "EGP", 1100, 28, 14, 6, 3, 3, 3, "commission-split-v2-50-20-20-10",
     );
     db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
     ).run(
       "tree-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
       "merchant-reserve-test", "customer-reserve-test", 1, 3, "EGP",
@@ -664,7 +664,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "reserve-referral-transaction-update", "allocation-referral-transaction-update", "referral", 3, "no_verified_referral",
     );
     db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
     ).run(
       "tree-referral-transaction-update", "allocation-referral-transaction-update", "order-referral-transaction-update",
       "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
@@ -1632,7 +1632,7 @@ test("referral reward ledgers reject zero-value entries", () => {
     for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
     try {
       expect(() => db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?,?)",
       ).run(
         "tree-zero-reward", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 1, 0, "EGP",
@@ -1707,7 +1707,7 @@ test("referral ledgers cannot transition into payout states before review contro
     for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
     try {
       db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?,?)",
       ).run(
         "tree-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP",
@@ -1988,7 +1988,7 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
     });
     for (const name of capNames) db.exec(`DROP TRIGGER "${name}"`);
     try {
-      const insertTree = db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+      const insertTree = db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)");
       const insertTransaction = db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)");
 
       for (const [id, amount] of [
@@ -2148,7 +2148,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
     );
 
     const insertTree = db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
     );
     insertTree.run(
       "tree-cap-v2-valid", "allocation-referral-cap-v2", "order-referral-cap-v2",
@@ -2352,7 +2352,7 @@ test("referral reward ledgers reject direct payout-state inserts as well as tran
     try {
       for (const status of ["eligible", "payable", "paid"] as const) {
         expect(() => db.query(
-          "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?,?)",
         ).run(
           `tree-direct-payout-${status}`, "allocation-reserve-test", "order-reserve-test",
           "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
@@ -2438,7 +2438,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
     for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
     try {
       expect(() => db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
       ).run(
         "tree-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
         "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP",
@@ -2455,7 +2455,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
 
       // Validly attributed rows must remain bound to the same order and currency after insertion.
       db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
       ).run(
         "tree-update-binding", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
@@ -2683,7 +2683,7 @@ test("referral reward ledger entries cannot be deleted to erase financial histor
     }
     try {
       db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)",
       ).run(
         "tree-reward-no-delete",
         "allocation-reserve-test",
@@ -2757,7 +2757,7 @@ test("referral reserve and beneficiary rewards cannot consume the same pool (res
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-conservation-a", "allocation-referral-conservation-a", "referral", 4, "no_verified_referral");
 
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)")
       .run("tree-reward-double-count-a", "allocation-referral-conservation-a", "order-referral-conservation-a", "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP", "commission-split-v2-50-20-20-10", "{}", "{}"))
       .toThrow();
 
@@ -2784,7 +2784,7 @@ test("referral rewards cannot be followed by a reserve that double-counts the po
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,'commission-rate-v2-250bp',?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
       .run("allocation-referral-conservation-b", "order-referral-conservation-b", "commission:referral-conservation-b", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
 
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,'registration-tree-v1-child-double-parent',?,?)")
       .run("tree-reward-conservation-b", "allocation-referral-conservation-b", "order-referral-conservation-b", "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP", "commission-split-v2-50-20-20-10", "{}", "{}");
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
