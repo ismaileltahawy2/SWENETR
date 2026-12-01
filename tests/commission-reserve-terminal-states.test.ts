@@ -990,14 +990,14 @@ test("Association rewards and reserves share one finite allocation pool", () => 
       "verified-test-fixture",
     );
 
-    // The allocation's Association pool is 2 minor units; 1 is already rewarded.
+    // The current 250bp allocation produces a 5-minor-unit Association pool; 1 is already rewarded.
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
       "association-reserve-over-combined-pool",
       "allocation-reserve-test",
       "association",
-      2,
+      5,
       "no_eligible_merchants",
     )).toThrow(/association reserve exceeds remaining association pool/);
 
@@ -1122,7 +1122,7 @@ test("Association reserve updates cannot consume amounts already assigned to Bud
 
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-with-surplus'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-with-surplus'",
     ).get()).toEqual({ amount_minor: 1, status: "reserved" });
@@ -1165,11 +1165,11 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
     const normalizedUpdateGuard = updateGuard?.sql.replace(/\s+/g, "").toLowerCase() ?? "";
     expect(normalizedUpdateGuard).toContain("beforeupdateofallocation_id,bucket_key,amount_minor");
 
-    // The pool is 2: one unit is rewarded and one is reserved. Raising the
-    // reserve to 2 must fail even though the bucket-only cap would allow it.
+    // The 250bp fixture has a 5-minor-unit pool. Reserve facts are append-only
+    // financial evidence, so an attempted rewrite must fail before pool arithmetic.
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-before-update'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
 
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-before-update'",
@@ -1293,7 +1293,7 @@ test("Association rewards cannot overdraw a pool already consumed by reserves", 
       "order-reserve-test",
       "association-eligible-merchant",
       "association-eligible-product",
-      2,
+      5,
       "EGP",
       "verified-test-fixture",
     )).toThrow(/association reward exceeds remaining association pool/);
@@ -2182,6 +2182,9 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
 test("Association pool reward ledger rejects fractional and unsafe minor-unit amounts", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
+    const cap = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_pool_cap'").get() as { sql: string } | null;
+    if (!cap?.sql) throw new Error("Missing Association reward pool cap guard");
+    db.exec("DROP TRIGGER trg_association_reward_pool_cap");
     const insert = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)");
 
     expect(() => insert.run(
@@ -2196,6 +2199,7 @@ test("Association pool reward ledger rejects fractional and unsafe minor-unit am
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional-minor','association-reward-unsafe-minor')").get())
       .toEqual({ count: 0 });
+    db.exec(cap.sql);
   } finally {
     db.close();
   }
@@ -3076,11 +3080,11 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
     const insertSettlement = db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)");
     for (const [suffix, key] of [
       ["space", " settlement-leading-space"],
-      ["tab", "\\tsettlement-leading-tab"],
-      ["newline", "settlement-trailing-newline\\n"],
-      ["vertical-tab", "settlement-trailing-vt\\v"],
-      ["form-feed", "settlement-trailing-ff\\f"],
-      ["carriage-return", "settlement-trailing-cr\\r"],
+      ["tab", "\tsettlement-leading-tab"],
+      ["newline", "settlement-trailing-newline\n"],
+      ["vertical-tab", "settlement-trailing-vt\v"],
+      ["form-feed", "settlement-trailing-ff\f"],
+      ["carriage-return", "settlement-trailing-cr\r"],
     ]) {
       expect(() => insertSettlement.run(
         `settlement-referral-canonical-${suffix}`,
@@ -3106,11 +3110,11 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
     const insertReclassification = db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)");
     for (const [suffix, key] of [
       ["space", " reclass-leading-space"],
-      ["tab", "\\treclass-leading-tab"],
-      ["newline", "reclass-trailing-newline\\n"],
-      ["vertical-tab", "reclass-trailing-vt\\v"],
-      ["form-feed", "reclass-trailing-ff\\f"],
-      ["carriage-return", "reclass-trailing-cr\\r"],
+      ["tab", "\treclass-leading-tab"],
+      ["newline", "reclass-trailing-newline\n"],
+      ["vertical-tab", "reclass-trailing-vt\v"],
+      ["form-feed", "reclass-trailing-ff\f"],
+      ["carriage-return", "reclass-trailing-cr\r"],
     ]) {
       expect(() => insertReclassification.run(
         `reclass-referral-canonical-${suffix}`,
@@ -3147,6 +3151,8 @@ test("Referral Tree held rewards reject unreviewed cancelled and reversed transi
     expect(trigger?.sql).toContain("BEFORE UPDATE OF status ON referral_tree_rewards");
     expect(trigger?.sql).toContain("NEW.status IN ('cancelled','reversed')");
 
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-reserve-test-terminal", "Terminal Merchant", "merchant-reserve-test-terminal@example.invalid", "hash", "salt", "merchant");
     // The base fixture uses a legacy allocation without a v2 tree-share cap.
     // Bypass only that cap while creating a held historical-style source row;
     // restore it before exercising the 0160 terminal-transition guard.
@@ -3183,7 +3189,7 @@ test("Referral Tree held rewards reject unreviewed cancelled and reversed transi
         expect(() => db.query(
           "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         ).run(
-          id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test",
+          id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test-terminal",
           "customer-reserve-test", 1, 1, "EGP", "referral-tree-v1-parent-half-child",
           "terminal insert must fail", "unreviewed terminal fixture", terminalStatus,
         )).toThrow(/referral tree rewards must be created held; terminal insertion requires reviewed reconciliation/);
