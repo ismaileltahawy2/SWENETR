@@ -141,6 +141,102 @@ export function seedTestApprovedEgpCurrency(db: Database): void {
       WHERE id=NEW.id;
     END;
   `);
+
+  // Test fixtures written before currency snapshots existed may omit both order
+  // metadata fields. Resolve that shorthand only from the referenced product's
+  // current approved registry pointer. Explicit partial or mismatched snapshots
+  // remain rejected, and the completed snapshot is immutable thereafter.
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_currency_snapshot_insert_guard");
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot");
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_currency_snapshot_immutable");
+  db.exec("DROP TRIGGER IF EXISTS trg_test_orders_currency_snapshot_default");
+  db.exec(`
+    CREATE TRIGGER trg_orders_require_approved_currency_snapshot
+    BEFORE INSERT ON orders
+    WHEN NOT EXISTS (
+      SELECT 1
+      FROM products p
+      JOIN currency_definition_registry_current c
+        ON c.currency_code=p.currency AND c.registry_status='active'
+      JOIN currency_definition_versions d
+        ON d.id=c.definition_version_id AND d.id=p.currency_definition_version_id
+      WHERE p.id=NEW.product_id
+        AND p.currency=NEW.currency
+        AND p.currency_minor_unit_precision=d.minor_unit_precision
+        AND d.currency_code=NEW.currency
+        AND d.approval_status='approved'
+        AND (
+          (NEW.currency_minor_unit_precision IS NULL AND NEW.currency_definition_version_id IS NULL)
+          OR (NEW.currency_minor_unit_precision=d.minor_unit_precision
+            AND NEW.currency_definition_version_id=d.id)
+        )
+    )
+    BEGIN
+      SELECT RAISE(ABORT,'every new order requires the current approved product currency precision snapshot');
+    END;
+  `);
+  db.exec(`
+    CREATE TRIGGER trg_orders_currency_snapshot_immutable
+    BEFORE UPDATE OF currency_minor_unit_precision,currency_definition_version_id ON orders
+    WHEN (
+      OLD.currency_minor_unit_precision IS NOT NEW.currency_minor_unit_precision
+      OR OLD.currency_definition_version_id IS NOT NEW.currency_definition_version_id
+    )
+    AND NOT (
+      OLD.currency_minor_unit_precision IS NULL
+      AND OLD.currency_definition_version_id IS NULL
+      AND EXISTS (
+        SELECT 1
+        FROM products p
+        JOIN currency_definition_registry_current c
+          ON c.currency_code=p.currency AND c.registry_status='active'
+        JOIN currency_definition_versions d
+          ON d.id=c.definition_version_id AND d.id=p.currency_definition_version_id
+        WHERE p.id=NEW.product_id
+          AND p.currency=NEW.currency
+          AND p.currency_minor_unit_precision=d.minor_unit_precision
+          AND NEW.currency_minor_unit_precision=d.minor_unit_precision
+          AND NEW.currency_definition_version_id=d.id
+          AND d.approval_status='approved'
+      )
+    )
+    BEGIN
+      SELECT RAISE(ABORT,'order currency precision snapshot is immutable');
+    END;
+  `);
+  db.exec(`
+    CREATE TRIGGER trg_test_orders_currency_snapshot_default
+    AFTER INSERT ON orders
+    WHEN NEW.currency_minor_unit_precision IS NULL
+      AND NEW.currency_definition_version_id IS NULL
+    BEGIN
+      UPDATE orders
+      SET currency_minor_unit_precision=(
+        SELECT p.currency_minor_unit_precision
+        FROM products p
+        JOIN currency_definition_registry_current c
+          ON c.currency_code=p.currency AND c.registry_status='active'
+        JOIN currency_definition_versions d
+          ON d.id=c.definition_version_id AND d.id=p.currency_definition_version_id
+        WHERE p.id=NEW.product_id AND p.currency=NEW.currency
+          AND p.currency_minor_unit_precision=d.minor_unit_precision
+          AND d.approval_status='approved'
+      ),
+      currency_definition_version_id=(
+        SELECT d.id
+        FROM products p
+        JOIN currency_definition_registry_current c
+          ON c.currency_code=p.currency AND c.registry_status='active'
+        JOIN currency_definition_versions d
+          ON d.id=c.definition_version_id AND d.id=p.currency_definition_version_id
+        WHERE p.id=NEW.product_id AND p.currency=NEW.currency
+          AND p.currency_minor_unit_precision=d.minor_unit_precision
+          AND d.approval_status='approved'
+      )
+      WHERE id=NEW.id;
+    END;
+  `);
+
 }
 
 /**
