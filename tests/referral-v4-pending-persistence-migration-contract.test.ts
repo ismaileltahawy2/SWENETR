@@ -73,7 +73,7 @@ test("pure V4 planner preserves the canonical evidence and separate unit-domain 
 test("design keeps currency projections and TAHAWY source-pool evidence explicitly separated", () => {
   expect(design).toContain("TAHAWY remains excluded");
   expect(design).toContain("independent immutable source-pool snapshot");
-  expect(design).toContain("one-to-one projection");
+  expect(design).toContain("every V4 surplus line has exactly one matching mirror");
   expect(design).toContain("unfunded");
   expect(planner).toContain("totalInputTahawy !== totalAccountedTahawy");
 });
