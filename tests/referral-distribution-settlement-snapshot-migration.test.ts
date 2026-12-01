@@ -46,6 +46,9 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
        referral_channel_rule_version)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       "legacy-policy-allocation", "legacy-policy-order", "commission:legacy-policy-order", "EGP", 40_000, 1_000,
+      "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
+      "commission-split-v2-50-20-20-10", "referral-channel-v1-fixed-10-10",
+    );
     db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-policy-order'").run();
 
     let applyRest = false;
