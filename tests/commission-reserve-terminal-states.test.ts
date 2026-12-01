@@ -670,7 +670,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run(
       "tree-referral-shared-pool", "allocation-referral-shared-pool", "order-referral-shared-pool",
       "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
-      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+      "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
 
     db.query(
@@ -678,7 +678,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run(
       "tree-referral-shared-pool-valid", "allocation-referral-shared-pool", "order-referral-shared-pool",
       "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
-      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+      "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     );
     expect(() => db.query(
       "UPDATE referral_tree_rewards SET amount_minor=2 WHERE id='tree-referral-shared-pool-valid'",
@@ -722,7 +722,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run(
       "transaction-referral-surplus-pool", "allocation-referral-surplus-pool", "order-referral-surplus-pool",
       "merchant-reserve-test", "customer-reserve-test", 2, "EGP",
-      "commission-split-v2-50-20-20-10", "test reroute evidence",
+      "transaction-referral-v1", "test reroute evidence",
     )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='transaction-referral-surplus-pool'",
@@ -753,14 +753,14 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run(
       "tree-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
       "merchant-reserve-test", "customer-reserve-test", 1, 3, "EGP",
-      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+      "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     );
     db.query(
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
       "transaction-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
       "merchant-reserve-test", "customer-reserve-test", 3, "EGP",
-      "commission-split-v2-50-20-20-10", "test reroute evidence",
+      "transaction-referral-v1", "test reroute evidence",
     );
     expect(() => db.query(
       "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
@@ -794,14 +794,14 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run(
       "tree-referral-transaction-update", "allocation-referral-transaction-update", "order-referral-transaction-update",
       "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
-      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+      "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     );
     db.query(
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
       "transaction-referral-update-cap", "allocation-referral-transaction-update", "order-referral-transaction-update",
       "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
-      "commission-split-v2-50-20-20-10", "test reroute evidence",
+      "transaction-referral-v1", "test reroute evidence",
     );
     expect(() => db.query(
       "UPDATE transaction_referral_rewards SET amount_minor=2 WHERE id='transaction-referral-update-cap'",
@@ -2306,7 +2306,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
     insertTree.run(
       "tree-cap-v2-valid", "allocation-referral-cap-v2", "order-referral-cap-v2",
       "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
-      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+      "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     );
     // Updating a valid reward must not bypass the component cap enforced on inserts.
     expect(() => db.query(
@@ -2339,7 +2339,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
     expect(() => insertTree.run(
       "tree-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
       "second-tree-beneficiary", "merchant-reserve-test", 2, 1, "EGP",
-      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+      "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     )).toThrow(/referral tree rewards exceed the fixed 20% tree component/);
 
     const insertTransaction = db.query(
@@ -2348,7 +2348,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
     insertTransaction.run(
       "transaction-cap-v2-valid", "allocation-referral-cap-v2", "order-referral-cap-v2",
       "merchant-reserve-test", "customer-reserve-test", 2, "EGP",
-      "commission-split-v2-50-20-20-10", "test reroute evidence",
+      "transaction-referral-v1", "test reroute evidence",
     );
     // The aggregate referral-share trigger can run before the independent
     // transaction-component cap when both limits are reached at the same time.
@@ -2363,7 +2363,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       expect(() => insertTransaction.run(
         "transaction-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
         "customer-reserve-test", "merchant-reserve-test", 1, "EGP",
-        "commission-split-v2-50-20-20-10", "test reroute evidence",
+        "transaction-referral-v1", "test reroute evidence",
       )).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
     } finally {
       db.exec(aggregateTransactionInsertGuard.sql);
