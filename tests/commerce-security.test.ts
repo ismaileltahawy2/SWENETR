@@ -539,7 +539,8 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(handler).toContain("!results[routeInsertIndex]?.meta?.changes");
   expect(handler).toContain("!results[originNotificationIndex]?.meta?.changes");
   expect(handler).toContain("!results[receiverNotificationIndex]?.meta?.changes");
-  expect(handler).toContain("(finalAttempt && !results[4]?.meta?.changes)");
+  expect(handler).toContain("const routeStatusIndex = linkInsertIndex + 3");
+  expect(handler).toContain("(finalAttempt && !results[routeStatusIndex + 1]?.meta?.changes)");
 });
 
 
