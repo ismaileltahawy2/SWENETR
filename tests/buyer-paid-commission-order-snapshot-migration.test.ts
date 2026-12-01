@@ -318,7 +318,12 @@ test("database fulfillment guard independently validates the complete buyer-paid
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-corrupt'").run();
     insertCurrentCommissionAllocation(db, "buyer-fee-fulfillment-corrupt", "buyer-fee-fulfillment-corrupt-allocation");
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
-    db.query("DROP TRIGGER IF EXISTS trg_orders_activated_v5_commission_snapshot_immutable").run();
+    const activationGuards = db.query(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND instr(sql,'activated v5 commission snapshot is immutable')>0",
+    ).all() as Array<{ name: string }>;
+    for (const { name } of activationGuards) {
+      db.exec(`DROP TRIGGER "${name.replaceAll('"','""')}"`);
+    }
     db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
       .toThrow(/fulfillment requires a complete immutable commission payer snapshot/);
