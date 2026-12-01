@@ -37,7 +37,7 @@ export async function runScheduledMissionRecovery(
   const candidates=await db.prepare(
     `SELECT kind,task_id,target_id FROM (
        SELECT 'dispatch' AS kind,task.task_id AS task_id,
-         dispatch.dispatch_id AS target_id,
+         dispatch.dispatch_id AS target_id,task.tenant_id AS tenant_id,
          dispatch.expires_at_epoch_seconds AS expires_at
        FROM agent_task_dispatches dispatch
        JOIN agent_tasks task ON task.task_id=dispatch.task_id
