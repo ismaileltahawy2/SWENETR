@@ -259,20 +259,18 @@ export async function recoverAgentEffectExecutionAttempt(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         VALUES (
-           CASE WHEN EXISTS (
-             SELECT 1
-             FROM agent_effect_execution_attempts attempt
-             JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
-             WHERE attempt.attempt_id=? AND attempt.status='outcome_unknown'
-               AND attempt.outcome_sha256=?
-               AND effect.status='outcome_unknown' AND effect.outcome_sha256=?
-           ) THEN ? ELSE NULL END,
-           'system',?,'agent.effect.execution_outcome_unknown',
+         SELECT ?,'system',?,'agent.effect.execution_outcome_unknown',
            'agent_effect_execution_attempt',?,?,?, ?,?
+         WHERE EXISTS (
+           SELECT 1
+           FROM agent_effect_execution_attempts attempt
+           JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+           WHERE attempt.attempt_id=? AND attempt.status='outcome_unknown'
+             AND attempt.outcome_sha256=?
+             AND effect.status='outcome_unknown' AND effect.outcome_sha256=?
          )`,
-      ).bind(row.attempt_id,evidenceHash,evidenceHash,crypto.randomUUID(),principal.identity,
-        row.attempt_id,evidence,evidenceHash,input.idempotencyKey+":audit",now),
+      ).bind(crypto.randomUUID(),principal.identity,row.attempt_id,evidence,evidenceHash,
+        input.idempotencyKey+":audit",now,row.attemptId??row.attempt_id,evidenceHash,evidenceHash),
     ]);
     const allWritesCommitted = results.every(result=>result.success===true &&
       (result.meta?.changes??0)===1);
