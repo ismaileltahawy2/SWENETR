@@ -771,7 +771,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       for (const statement of statements as readonly {run():unknown}[]) statement.run();
     };
     runStatements(buildCommissionPendingDestinationStatements({
-      db:writerDb as never,vault:pendingVault,
+      db:writerDb as never,vault:pendingVault as never,
       destination:{
         orderId,currency:"EGP",
         currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
@@ -805,7 +805,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy),
       orderEvidence,treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
       verticalMerchantRecipients:[],verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
-    },pendingVault);
+    },pendingVault as never);
     runStatements(v4Tahawy.statements);
     const guard = buildVaultFulfillmentGuard({
       db: {
