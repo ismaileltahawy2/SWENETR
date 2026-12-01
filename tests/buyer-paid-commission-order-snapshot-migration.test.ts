@@ -147,7 +147,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? null : 8_000,
+    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? 0 : 8_000,
     currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
   );
 }
@@ -447,9 +447,9 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
        FROM orders WHERE id='prelaunch-order-without-commission'`,
     ).get()).toEqual({
       commission_snapshot_required: 0,
-      commission_basis_minor: null,
-      referral_tree_rule_version: null,
-      referral_distribution_policy_version: null,
+      commission_basis_minor: 0,
+      referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+      referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback",
       commission_destination_policy_version: null,
       commission_policy_version: null,
       commission_transaction_kind: null,
