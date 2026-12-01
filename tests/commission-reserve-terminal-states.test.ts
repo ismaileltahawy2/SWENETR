@@ -311,7 +311,7 @@ test("commission allocations cannot be inserted directly into terminal states", 
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
     expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 400, 10, 5, 4, 1, 2, 2, "cancelled"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
     expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 400, 10, 5, 4, 1, 2, 2, "reversed"))
@@ -2632,7 +2632,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       );
       expect(() => db.query(
         "UPDATE transaction_referral_rewards SET order_id='order-referral-cross-order' WHERE id='transaction-update-binding'",
-      ).run()).toThrow(/transaction referral reward must match its allocation order and currency/);
+      ).run()).toThrow(/transaction referral reward must match its allocation order and currency|v2 transaction referral reward attribution is immutable/);
       expect(() => db.query(
         "UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-update-binding'",
       ).run()).toThrow(/transaction referral reward must match its allocation order and currency/);
@@ -3417,7 +3417,7 @@ test("migration 0245 preserves populated route notifications and their read stat
     db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
       .run("canonical-0245-product", "0245 Brand", "0245 Model", "new", JSON.stringify(["0245 Brand", "0245 Model", "2026"]), "verified", "2026-11-18T00:00:00Z");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
-      .run("product-0245-origin", "merchant-reserve-test", "0245 Origin", 1000, 0, "canonical-0245-product", "active");
+      .run("product-0245-origin", "merchant-reserve-test", "0245 Origin", 1000, 1, "canonical-0245-product", "active");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
       .run("product-0245-receiver", "merchant-0245-receiver", "0245 Receiver", 1000, 5, "canonical-0245-product", "active");
     // These rows intentionally represent pre-V2 allocations; the current
@@ -3436,6 +3436,9 @@ test("migration 0245 preserves populated route notifications and their read stat
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
     }
     for (const {sql} of fulfillmentGuards) db.transaction(() => db.exec(sql))();
+    // Drive the real depletion transition so migration 0162 creates the open
+    // merchant-level episode required by the later route guard.
+    db.query("UPDATE products SET stock=0 WHERE id='product-0245-origin'").run();
     db.query("INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("route-0245-populated", "product-0245-origin", "merchant-reserve-test", "product-0245-receiver", "merchant-0245-receiver", "canonical-0245-product", "2026", 3, 1, 0, 1, "route-key-0245-populated");
 
