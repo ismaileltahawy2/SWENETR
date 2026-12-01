@@ -142,7 +142,7 @@ function insertRouteOrderEvidence(db: Database, input: {
     input.receiverProductId,
     input.receiverMerchantId,
   );
-  fulfillOrder(db, input.orderId);
+  db.query("UPDATE orders SET status='accepted' WHERE id=? AND status='pending'").run(input.orderId);
   insertAllocation(db, {
     id: input.allocationId,
     orderId: input.orderId,
@@ -150,6 +150,7 @@ function insertRouteOrderEvidence(db: Database, input: {
       ? "commission-split-v2-50-20-20-10"
       : "commission-split-v1-50-40-10",
   });
+  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(input.orderId);
   db.query(
     `INSERT INTO stockout_route_fulfilled_evidence
       (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
@@ -187,6 +188,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
   try {
     for (const [id, role] of [
       ["origin-merchant", "merchant"],
+      ["merchant-a", "merchant"],
       ["merchant-b", "merchant"],
       ["merchant-c", "merchant"],
       ["merchant-d", "merchant"],
@@ -221,12 +223,19 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     }
 
     for (let index = 1; index <= 3; index += 1) {
+      const orderId = `origin-sale-${index}`;
       insertOrder(db, {
-        id: `origin-sale-${index}`,
+        id: orderId,
         productId: "origin-product",
         merchantId: "origin-merchant",
       });
-      fulfillOrder(db, `origin-sale-${index}`);
+      db.query("UPDATE orders SET status='accepted' WHERE id=? AND status='pending'").run(orderId);
+      insertAllocation(db, {
+        id: `allocation-origin-sale-${index}`,
+        orderId,
+        ruleVersion: "commission-split-v2-50-20-20-10",
+      });
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(orderId);
     }
 
     db.query(
