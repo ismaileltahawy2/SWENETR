@@ -329,33 +329,19 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
 
 
 
-test("exchange-rate snapshots and conversion records are immutable and currency-matched", () => {
+test("exchange-rate snapshots remain immutable while reporting conversions stay disabled", () => {
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO exchange_rate_snapshots (id,source_currency,target_currency,rate_scaled,rate_source,source_reference,effective_at,captured_at) VALUES (?,?,?,?,?,?,?,?)")
       .run("fx-usd-egp-1", "USD", "EGP", 5000000000, "official-reference", "test-reference", "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
 
-    db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("fx-conversion-valid", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5000, "EGP", 2, 2, "half_up", "fx-minor-units-v1");
-
-
-    // A second row for the same logical conversion must be rejected even if the payload differs.
     expect(() => db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("fx-conversion-replay", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5001, "EGP", 2, 2, "half_up", "fx-minor-units-v1"))
-      .toThrow(/identity already exists/);
-    expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE purpose='reporting' AND reference_type='commission' AND reference_id='commission-test-1' AND rate_snapshot_id='fx-usd-egp-1'").get())
-      .toEqual({ count: 1 });
+      .run("fx-conversion-disabled", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5000, "EGP", 2, 2, "half_up", "fx-minor-units-v1"))
+      .toThrow(/new reporting\/comparison FX conversions are disabled/);
+    expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get()).toEqual({ count: 0 });
 
     expect(() => db.query("UPDATE exchange_rate_snapshots SET rate_scaled=6000000000 WHERE id='fx-usd-egp-1'").run()).toThrow();
     expect(() => db.query("DELETE FROM exchange_rate_snapshots WHERE id='fx-usd-egp-1'").run()).toThrow();
-    expect(() => db.query("UPDATE currency_conversions SET target_amount_minor=6000 WHERE id='fx-conversion-valid'").run()).toThrow();
-    expect(() => db.query("DELETE FROM currency_conversions WHERE id='fx-conversion-valid'").run()).toThrow();
-
-    expect(() => db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("fx-conversion-wrong-pair", "fx-usd-egp-1", "reporting", "commission", "commission-test-2", 100, "USD", 5000, "SAR", 2, 2, "half_up", "fx-minor-units-v1")).toThrow();
-
-    expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE id='fx-conversion-wrong-pair'").get())
-      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
