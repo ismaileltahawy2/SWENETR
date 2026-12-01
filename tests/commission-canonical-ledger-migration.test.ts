@@ -68,8 +68,8 @@ test("new canonical journal rows retain the immutable source-vault payload diges
 });
 
 test("commission snapshots preserve the 0279 all-currency policy without weakening currency precision controls", () => {
-  expect(allCurrencyMigration).toContain("DROP TRIGGER trg_orders_buyer_commission_snapshot_insert_guard");
-  expect(allCurrencyMigration).toContain("DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot");
+  expect(allCurrencyMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_buyer_commission_snapshot_insert_guard");
+  expect(allCurrencyMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot");
   expect(allCurrencyMigration).toContain("Preserve 0279's support for both immutable v4 historical and v5 shared snapshots");
   const originalAllCurrencyGuard = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
   expect(originalAllCurrencyGuard).toContain("OR NEW.currency IS NULL OR length(NEW.currency)<>3");
@@ -94,7 +94,8 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_tahawy_source_context_guard");
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_plan_commits");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
-  expect(tahawyMigration).toContain("unit_domain,amount_tahawy,direction");
+  expect(tahawyMigration).toContain("unit_domain,amount_tahawy,source_currency");
+  expect(tahawyMigration).toContain("direction,commission_policy_version");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_pending_tahawy_commit_guard");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_order_events_require_tahawy_commission_commit");
   expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");
