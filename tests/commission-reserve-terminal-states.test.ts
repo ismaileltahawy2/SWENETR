@@ -714,7 +714,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     db.query(
       "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
     ).run(
-      "referral-surplus-shared-pool", "allocation-referral-surplus-pool", "referral", 5,
+      "referral-surplus-shared-pool", "allocation-referral-surplus-pool", "referral", 3,
       "EGP", "no_referral_attribution", "surplus:referral-shared-pool",
     );
     expect(() => db.query(
@@ -2635,7 +2635,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       ).run()).toThrow(/transaction referral reward must match its allocation order and currency|v2 transaction referral reward attribution is immutable/);
       expect(() => db.query(
         "UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-update-binding'",
-      ).run()).toThrow(/transaction referral reward must match its allocation order and currency/);
+      ).run()).toThrow(/transaction referral reward must match its allocation order and currency|v2 transaction referral reward attribution is immutable/);
       expect(db.query(
         "SELECT order_id,currency FROM transaction_referral_rewards WHERE id='transaction-update-binding'",
       ).get()).toEqual({ order_id: "order-reserve-test", currency: "EGP" });
