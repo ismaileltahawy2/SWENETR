@@ -255,6 +255,8 @@ test("current merchant-listed order SQL records the listed total and allocates c
     expect(result.orderPrice).toEqual({
       baseUnitMinor: 50_000,
       payableUnitMinor: 50_000,
+      merchantUnitGrossMinor: 50_000,
+      merchantGrossTotalMinor: 150_000,
       quantity: 3,
       commissionBasisMinor: 150_000,
       payableTotalMinor: 150_000,
@@ -293,7 +295,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
         commission_payer,commission_split_rule_version,commission_total_minor,
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'EGP',2,
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,2,
         (SELECT currency_definition_version_id FROM products WHERE id='product-a'),'accepted',1,
         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
