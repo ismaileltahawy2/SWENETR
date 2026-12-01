@@ -5,6 +5,10 @@ import { join } from "node:path";
 
 
 function snapshotFor(allocationId: string, orderId: string, reserveId: string, currency: string, sellerId = "settlement-merchant") {
+  const sellerUserIds = sellerId === "settlement-merchant" ? ["root-user", "parent-user"] : [];
+  const sellerEdgeIds = sellerId === "settlement-merchant" ? ["edge-root", "edge-parent"] : [];
+  const sellerRuleVersions = sellerId === "settlement-merchant" ? ["tree-v1", "tree-v1"] : [];
+  const sellerAncestry = { userIds: sellerUserIds, edgeIds: sellerEdgeIds, ruleVersions: sellerRuleVersions };
   return JSON.stringify({
     schemaVersion: 2,
     allocationId,
@@ -13,8 +17,8 @@ function snapshotFor(allocationId: string, orderId: string, reserveId: string, c
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
     sellerMerchantId: sellerId,
-    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    merchantAncestries: [{ merchantId: sellerId, userIds: [], edgeIds: [], ruleVersions: [] }],
+    merchantAncestry: sellerAncestry,
+    merchantAncestries: [{ merchantId: sellerId, ...sellerAncestry }],
     transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
   });
 }
@@ -149,7 +153,9 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     expect(() => insertSettlement.run(
@@ -334,7 +340,9 @@ test("referral settlement cannot commit before both referral components are full
       reserveId: "settlement-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: {
         merchantIds: ["merchant-b"],
         beneficiaryMerchantIds: ["origin-merchant", "merchant-b"],
@@ -910,7 +918,9 @@ test("referral reward beneficiaries must be present in the immutable attribution
       reserveId: "beneficiary-guard-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "beneficiary-guard-merchant", merchantAncestries: [{ merchantId: "beneficiary-guard-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "beneficiary-guard-merchant",
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      merchantAncestries: [{ merchantId: "beneficiary-guard-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -1072,7 +1082,9 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     const wrongEmptyCohort = JSON.stringify({
@@ -1082,7 +1094,9 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "settlement-merchant",
+      merchantAncestry: { userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] },
+      merchantAncestries: [{ merchantId: "settlement-merchant", userIds: ["root-user", "parent-user"], edgeIds: ["edge-root", "edge-parent"], ruleVersions: ["tree-v1", "tree-v1"] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: ["original-merchant"], routeIds: [], routeParticipants: [] },
     });
     for (const snapshot of [withoutBeneficiaries, wrongEmptyCohort]) {
