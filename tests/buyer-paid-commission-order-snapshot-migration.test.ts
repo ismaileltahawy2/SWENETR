@@ -185,6 +185,13 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
     ).get(orderId) as { commission_destination_policy_version: string | null } | null;
     values.push(destination?.commission_destination_policy_version ?? null);
   }
+  for (const policyColumn of ["referral_tree_rule_version", "referral_distribution_policy_version"]) {
+    if (!available.has(policyColumn)) continue;
+    const policy = db.query(`SELECT ${policyColumn} FROM orders WHERE id=?`)
+      .get(orderId) as Record<string, string | null> | null;
+    columns.push(policyColumn);
+    values.push(policy?.[policyColumn] ?? null);
+  }
   db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...values);
 }
 
