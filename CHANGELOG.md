@@ -2,6 +2,16 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Exact-head evidence refresh and verification repairs
+
+- Updated the existing Knowledge Base source index and architecture roadmap to current branch heads and CI evidence; historical results remain scoped to their original SHAs.
+- PR #218 current head `7c14d5373b7d9e49b461e6b2d2bae7ca9d93d31b`: CircleCI succeeds; GitHub Actions run `46770028992` has passed setup, dependency installation, UI/adaptation contracts, lint and typecheck and is running the full Bun suite. The preceding full-suite run had one trigger-order-sensitive assertion failure; its expectation now verifies rejection without requiring a specific SQLite trigger message.
+- Termux Issue #215 targets the exact PR #218 head above. No Android execution result or exit code 0 has been published.
+- PR #169 current head `726115661283583648372611c0b07f3ecac00b15`: CircleCI succeeds; focused Actions run `46769991928` passes 64 tests across 7 files. Two fixture defects were corrected: absent TAHAWY vertical paths now provide empty recipient arrays, and terminal-state tests verify same-terminal idempotency rather than an invalid terminal-state transition. Full Actions run `46769991808` remains in progress; no full-suite pass is claimed.
+- PR #202 remains non-mergeable at `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`; CircleCI is failing and its branch is 123 ahead / 42 behind the current payer-split base.
+- PR #226 documentation branch is at `57fd1f0c54211fe93efa2920aa383bcc29da4d51`, 20 commits ahead / 0 behind main; its new CircleCI check is pending.
+- No merge, production migration, commission collection, funded promotion, reserve release, settlement, payout, wallet transfer, deployment or public publication occurred or was authorized.
+
 ## 2026-12-02 — Registration weighting migration-comment correction and targeted test repairs
 
 - Confirmed the isolated order API `placeOrder` imports `REGISTRATION_TREE_RULE_V1` and persists V1 when the commission launch gate is ON; snapshotless OFF orders persist no weighting version. The migration 0161 V1 defaults and compatibility triggers match this behavior.
