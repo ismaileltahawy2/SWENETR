@@ -35,7 +35,7 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,status)
-      VALUES (?,?,?,?,?,?,?,?,?,'fulfilled')`).run(
+      VALUES (?,?,?,?,?,?,?,?,?,'accepted')`).run(
       "legacy-policy-order", "legacy-policy-product", "legacy-policy-merchant", "Legacy Buyer",
       "0000000001", "Legacy fixture address", 1, 40_000, 40_000,
     );
@@ -50,6 +50,7 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
       "commission-split-v2-50-20-20-10", "registration-tree-v1-child-double-parent",
       "referral-channel-v1-fixed-10-10",
     );
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-policy-order'").run();
 
     let applyRest = false;
     for (const file of files) {
