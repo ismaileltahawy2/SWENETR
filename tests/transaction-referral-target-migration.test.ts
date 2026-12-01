@@ -95,7 +95,8 @@ test("table rebuild preserves existing scalar target values without historical b
     const files = readdirSync(migrationDir)
       .filter((name) => /^\d+_.*\.sql$/.test(name)
         && name !== "0150_transaction_referral_target_and_route_roles.sql"
-        && name !== "0156_fail_closed_terminal_source_transitions.sql")
+        && name !== "0156_fail_closed_terminal_source_transitions.sql"
+        && name !== "0162_transaction_referral_route_participants_no_replace.sql")
       .sort();
     for (const file of files) {
       const sql = readFileSync(join(migrationDir, file), "utf8");
@@ -149,6 +150,10 @@ test("table rebuild preserves existing scalar target values without historical b
       "utf8",
     );
     db.exec(targetMigration);
+    db.exec(readFileSync(
+      join(migrationDir, "0162_transaction_referral_route_participants_no_replace.sql"),
+      "utf8",
+    ));
     db.exec(readFileSync(
       join(migrationDir, "0156_fail_closed_terminal_source_transitions.sql"),
       "utf8",
@@ -225,6 +230,10 @@ test("0162 rejects INSERT OR REPLACE against immutable route-role evidence with 
     );
 
     expect(() => db.query(`INSERT OR REPLACE INTO transaction_referral_reward_route_participants
+      (id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
+       order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
+       participant_role,source_merchant_id,receiving_merchant_id,rule_version,
+       evidence_snapshot_json,path_identity,idempotency_key)
       SELECT 'route-role-replacement',reward_id,settlement_id,allocation_id,order_id,
              beneficiary_merchant_id,order_snapshot_id,chain_id,fulfillment_evidence_id,
              hop_id,sequence_no,participant_role,source_merchant_id,receiving_merchant_id,
@@ -233,6 +242,10 @@ test("0162 rejects INSERT OR REPLACE against immutable route-role evidence with 
       .toThrow(/identities cannot be replaced/);
 
     expect(() => db.query(`INSERT OR REPLACE INTO transaction_referral_reward_route_participants
+      (id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
+       order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
+       participant_role,source_merchant_id,receiving_merchant_id,rule_version,
+       evidence_snapshot_json,path_identity,idempotency_key)
       SELECT id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
              order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
              participant_role,source_merchant_id,receiving_merchant_id,rule_version,
