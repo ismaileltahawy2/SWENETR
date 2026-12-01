@@ -575,7 +575,7 @@ function pendingVaultTahawyFixture(db: Database, orderId: string) {
   };
 }
 
-test("0279 permits a matching pending vault as the atomic fulfillment anchor and blocks later allocation posting", () => {
+test("0279 permits a matching pending vault as the atomic fulfillment anchor and blocks later allocation posting", async () => {
   const db = createDatabase();
   const orderId = "buyer-fee-vault-fulfilled";
   const vaultId = "buyer-fee-vault-row";
@@ -780,7 +780,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       },plan:destinationPlan,
     }));
     runStatements(buildCommissionPendingTahawyStatements({
-      db:writerDb as never,vault:pendingVault,plan:tahawyPlan,
+      db:writerDb as never,vault:pendingVault as never,plan:tahawyPlan,
       sellerMerchantId:"buyer-fee-merchant",customerId:"buyer-fee-customer",
       planSha256:tahawyPlanSha256,evidenceSha256:tahawyEvidenceSha256,
     }));
