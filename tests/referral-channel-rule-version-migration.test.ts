@@ -72,7 +72,20 @@ function createDatabaseAfterChannelMigrations() {
 
 function insertOrder(db: Database, id: string, customerUserId?: string) {
   const fields = Object.keys(SNAPSHOT);
-  const values = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
+  const sharedPayerGuardInstalled = Boolean(db.query(
+    "SELECT 1 AS found FROM sqlite_schema WHERE type='trigger' AND name='trg_orders_buyer_commission_snapshot_insert_guard'",
+  ).get());
+  const snapshot = sharedPayerGuardInstalled ? {
+    ...SNAPSHOT,
+    commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commission_payer_rule_version: "commission-payer-v2-shared-125bp",
+    commission_payer: "shared",
+    buyer_commission_minor: 100,
+    seller_commission_minor: 100,
+    buyer_payable_total_minor: 8_100,
+    seller_net_minor: 7_900,
+  } : SNAPSHOT;
+  const values = fields.map((field) => snapshot[field as keyof typeof snapshot]);
   const orderColumns = new Set(
     (db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map((row) => row.name),
   );
