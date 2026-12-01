@@ -164,6 +164,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
     }
 
+    // Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation.
     type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; status:string; amount_minor:string; order_status:string };
     let source: Source | null;
     if (data.sourceEntitlementType === "referral_tree_reward") {
