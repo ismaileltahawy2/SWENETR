@@ -653,10 +653,10 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "Test Customer", "0000000000", "Referral shared pool fixture", 1, 440, 440, "accepted",
     );
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-shared-pool", "order-referral-shared-pool", "commission:referral-shared-pool",
-      "EGP", 440, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, "commission-rate-v2-250bp", 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
 
     db.query(
@@ -2954,8 +2954,8 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-referral-settlement-guard", "product-reserve-test", "merchant-reserve-test", "Settlement Customer", "0000000000", "Settlement fixture address", 1, 400, 400, "accepted");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
-      .run("allocation-referral-settlement-guard", "order-referral-settlement-guard", "commission:referral-settlement-guard", "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
+      .run("allocation-referral-settlement-guard", "order-referral-settlement-guard", "commission:referral-settlement-guard", "EGP", 400, 10, "commission-rate-v2-250bp", 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-settlement-guard'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-settlement-guard", "allocation-referral-settlement-guard", "referral", 4, "held_for_review");
@@ -3317,7 +3317,7 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     );
     const insertAllocation = db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     );
     const insertReserve = db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
@@ -3333,7 +3333,7 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
       const orderId = `order-0246-${suffix}`;
       const allocationId = `allocation-0246-${suffix}`;
       insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "0246 Fixture", "0000000000", "Disposable 0246 fixture", 1, 400, 400, "accepted");
-      insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 400, 10, "commission-rate-v2-250bp", 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
       insertReserve.run(`reserve-0246-${suffix}`, allocationId, "referral", 4, "held_for_review");
       insertSettlement.run(`settlement-0246-${suffix}`, allocationId, orderId, `reserve-0246-${suffix}`, `settlement-key-0246-${suffix}`, "EGP", `{"source":"${suffix}"}`, "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
