@@ -143,7 +143,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
 
     expect(() => insertClaim("wrong-owner-source-claim", {
       account_user_id: "other-user",
-      source_entitlement_id: "source-entitlement-precision",
+      source_entitlement_id: "source-entitlement-wrong-owner",
       idempotency_key: "aggregate:wrong-owner-source-claim",
     })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
 
