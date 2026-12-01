@@ -813,7 +813,7 @@ test("Association reward eligibility cannot be bypassed by a direct database ins
       1,
       "EGP",
       "unverified-direct-write",
-    )).toThrow(/requires a fulfilled order and matching allocation, currency, and eligibility/);
+    )).toThrow(/Association reward requires complete timestamped canonical eligibility/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-ineligible-direct'").get())
       .toEqual({ count: 0 });
