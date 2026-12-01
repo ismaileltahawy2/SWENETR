@@ -44,9 +44,11 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id");
   const orderPolicyColumns = ["referral_tree_rule_version", "referral_distribution_policy_version", "commission_destination_policy_version"]
     .filter(column => orderColumns.has(column));
-  const orderPolicyValues = orderPolicyColumns.map(column => column === "referral_distribution_policy_version"
-    ? "referral-distribution-v2-dual-vertical-independent-channels"
-    : "commission-destination-v2-project50-association10-horizontal20-vertical20");
+  const orderPolicyValues = orderPolicyColumns.map(column => column === "referral_tree_rule_version"
+    ? "registration-tree-v1-child-double-parent"
+    : column === "referral_distribution_policy_version"
+      ? "referral-distribution-v2-dual-vertical-independent-channels"
+      : "commission-destination-v2-project50-association10-horizontal20-vertical20");
   if (hasCurrencySnapshot) {
     const reserveCurrency = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='product-reserve-test'").get() as { currency_minor_unit_precision: number; currency_definition_version_id: string };
     const baseColumns = [
