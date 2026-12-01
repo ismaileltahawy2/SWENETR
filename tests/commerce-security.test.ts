@@ -94,8 +94,8 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("snapshotCommissionOrderPayers({");
   expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== merchantGrossTotalMinor");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
-  expect(handler).toContain("payerTahawyOrderSnapshot.buyerCommissionTahawy");
-  expect(handler).toContain("payerTahawyOrderSnapshot.sellerCommissionTahawy");
+  expect(handler).toContain("payerTahawyOrderSnapshot?.buyerCommissionTahawy");
+  expect(handler).toContain("payerTahawyOrderSnapshot?.sellerCommissionTahawy");
   expect(handler).toContain("buyerCommissionPrice?.buyerCommissionMinor");
   expect(handler).toContain("buyerCommissionPrice?.sellerCommissionMinor");
   expect(handler).toContain("buyerCommissionPrice?.buyerPayableTotalMinor");
@@ -151,7 +151,9 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
   expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR (o.buyer_payable_total_minor IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL))");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain("o.commission_payer_tahawy_snapshot_sha256");
+  expect(handler).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain("o.commission_destination_policy_version");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
