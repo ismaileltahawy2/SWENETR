@@ -146,6 +146,43 @@ function createEligibleAssociationRewardDatabase() {
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active','EGP',2,?)")
     .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 2000, 5, "association-canonical-product", approvedEgpDefinitionId);
 
+  const allocationPolicyColumns = ["referral_distribution_policy_version", "commission_destination_policy_version"]
+    .filter(column => new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{name:string}>).map(row=>row.name)).has(column));
+  const insertFixtureAllocation = (
+    allocationId: string,
+    orderId: string,
+    grossMinor: number,
+    commissionMinor: number,
+    projectShareMinor: number,
+    referralShareMinor: number,
+    associationPoolMinor: number,
+    verticalShareMinor: number,
+    horizontalShareMinor: number,
+  ) => {
+    const orderPolicy = allocationPolicyColumns.length > 0
+      ? db.query(`SELECT ${allocationPolicyColumns.join(",")} FROM orders WHERE id=?`).get(orderId) as Record<string,string|null> | null
+      : null;
+    if (allocationPolicyColumns.length > 0
+      && (!orderPolicy || allocationPolicyColumns.some(column => !orderPolicy[column]))) {
+      throw new Error(`Association fixture order ${orderId} is missing immutable commission policy snapshots`);
+    }
+    const columns = [
+      "id","order_id","idempotency_key","currency","gross_minor","commission_minor",
+      "commission_rate_rule_version","project_share_minor","referral_share_minor","association_pool_minor",
+      "rule_version","referral_tree_share_minor","transaction_referral_share_minor","referral_channel_rule_version",
+      ...allocationPolicyColumns,
+    ];
+    const values: unknown[] = [
+      allocationId,orderId,`commission:${orderId}`,"EGP",grossMinor,commissionMinor,
+      "commission-rate-v2-250bp",projectShareMinor,referralShareMinor,associationPoolMinor,
+      "commission-split-v2-50-20-20-10",verticalShareMinor,horizontalShareMinor,
+      "referral-channel-v2-full-share-to-sole-verified-path",
+      ...allocationPolicyColumns.map(column => orderPolicy?.[column] ?? null),
+    ];
+    db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`)
+      .run(...values);
+  };
+
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
 
@@ -156,14 +193,12 @@ function createEligibleAssociationRewardDatabase() {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run(saleOrderId, "association-eligible-product", "association-eligible-merchant", `Customer ${index}`, "0000000000", "Test Address", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(saleOrderId);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 50, "commission-rate-v2-250bp", 25, 20, 5, "commission-split-v2-50-20-20-10", 10, 10, "referral-channel-v2-full-share-to-sole-verified-path");
+    insertFixtureAllocation(`allocation-${saleOrderId}`,saleOrderId,2000,50,25,20,5,10,10);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
   }
   db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
   // Fulfillment is guarded by the ledger invariant, so seed its allocation first.
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 50, "commission-rate-v2-250bp", 25, 20, 5, "commission-split-v2-50-20-20-10", 10, 10, "referral-channel-v2-full-share-to-sole-verified-path");
+  insertFixtureAllocation("allocation-reserve-test","order-reserve-test",2000,50,25,20,5,10,10);
   db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
 
   return db;
