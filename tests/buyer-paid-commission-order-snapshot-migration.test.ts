@@ -587,6 +587,10 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       customerUserId: null,
       currency: "EGP",
       unitPriceMinor: 4_000,
+      originalQuantity: 2,
+      cancelledQuantity: 0,
+      quantityAdjustmentIds: [],
+      quantityAdjustmentsSha256: "0".repeat(64),
       quantity: 2,
       grossMinor: 8_000,
       commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
@@ -722,7 +726,7 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       payerTahawy.row.seller_commission_tahawy,payerTahawy.row.budget_surplus_remainder_tahawy,
       payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
       "0".repeat(64),payloadJson,"0".repeat(64),"buyer-fee-vault-invalid-guard",
-    )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation/);
+    )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation|pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation/);
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE order_id=?").get(orderId))
       .toEqual({count:0});
