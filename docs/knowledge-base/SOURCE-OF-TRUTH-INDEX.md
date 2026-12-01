@@ -57,18 +57,20 @@ The policy files below are pinned to an implementation-history commit so that th
 
 ## 5. Active implementation and verification evidence
 
-Snapshot date: **2026-11-30**. Branches are intentionally isolated. Do not combine their check results.
+Snapshot refreshed: **2026-12-01**. Each row is independent evidence for the named exact head.
 
 | Workstream | Ref / exact SHA | Evidence | Interpretation |
 |---|---|---|---|
-| Integrated Issue #200 / PR #202 | `fix/termux-issue-200-full-suite-20261127` @ `d0523937c935a9f14a1bd2f37ce3802e17a5cd91` | [CircleCI success](https://app.circleci.com/workflow/1e265c3a-a8ed-45b0-9c0c-6e97b8c65a8e/job/825d781e-2eeb-441d-858d-226f153fe9a0) | Hosted CI green on this exact head; PR still Draft/open |
-| Architecture baseline / PR #220 | `docs/architecture-control-plane-20261129` @ `009e44df4348bef8640f6c5beb8c5f5f8d2e77c8` | [CircleCI failure](https://app.circleci.com/workflow/716be13a-ff23-4879-9dbd-46863b17cbdb/job/2e5ddf53-be8f-4eb0-b538-da522f65e8f5); preceding `edf1080e002f6a8e004b3680522b8f279953957d` was green | Latest recorded run failed; exact cause is not proven because authenticated CircleCI logs are unavailable through this connection |
-| V4 reconciliation / PR #218 | @ `76e78dfaec0321a9e90353ccf8021532db4470da` | [CircleCI failure](https://app.circleci.com/workflow/eb448585-f84c-4644-ad7a-f61ff8450fbc/job/e6c22eb4-e743-4b3d-a6e0-991a6a8ad19e) | Current PR head is not CI-accepted |
-| Source/migration repair / PR #224 | @ `9137ed1372c79c939f3cffb5d04729a2e94f430a` | [CircleCI failure](https://app.circleci.com/workflow/4e3d4b2c-43d8-4286-a33f-d435760c7bb7/job/640234d9-423b-4942-b6af-919ade9dc2a7) | Current PR head is not CI-accepted |
-| Six-domain implementation branch | `feat/six-domain-unification-20261130` @ `58efcadd74166f3b1c5b735728747dff70ffb32c` | [CircleCI failure](https://app.circleci.com/workflow/c43e9b37-9edf-45c5-82aa-82775a5a4275/job/fe2a7201-7a4f-4f41-b06b-5d803acf038b) | Implementation is not accepted on this exact head |
-| Device verification / Issue #215 | Issue open; latest requested run has no posted result/comment | No exact Termux exit code 0 | Device acceptance remains open |
+| Architecture baseline / PR #220 | Merged to `main`; merge commit `663bea31c13fef748ae6dcd969ac8d1e31b00a22` | GitHub confirms merge on 2026-11-30 | Architecture Control Plane, Roadmap, Knowledge Base, Business Model and IP baseline are integrated documentation; source implementation is still separately gated |
+| V4 read-only reconciliation / PR #218 | `feat/issue-217-v4-pending-promotion-20261128` @ `3f955dfce781c5751a3d2468ef232ae1e2656fe8` | CircleCI success on this exact SHA; GitHub Actions run `46557130986` in progress. Setup, dependencies, UI/adaptation, lint and typecheck passed; full Bun test suite is running | Hosted verification incomplete until the Actions run and downstream D1/Worker/security/build steps finish; Termux remains unverified |
+| Integrated Issue #200 / PR #202 | `fix/termux-issue-200-full-suite-20261127` @ `2f7e7ecf03e719a8a857cf9886164a0d14ef8f28` | CircleCI failure on this exact SHA | Not accepted; failure must be diagnosed on this head |
+| Shared payer split / PR #169 | `fix/shared-commission-payer-split-20261124` @ `3d9c74f57e84de1645e2ef8add4000cbd4c57fdf` | CircleCI failure on this exact SHA | Not accepted; stacked dependency, not an independent merge target |
+| Termux verification defects / PR #97 | `fix/termux-verification-defects-20261122` @ `a7793adcd7302e012163980dd5657685d02bffb4` | CircleCI success on this exact SHA; PR remains mergeable=false | CI success does not resolve branch ancestry or authorize merge |
+| PR #224 | Closed unmerged, superseded by #218 | Duplicate migration/reconciliation path consolidated into #218; synthetic guest identity excluded | Historical only; do not reopen |
+| PR #225 | Closed unmerged; final head `e1ca7bd15599d33c4e6b8434c9ccf45fe13f9252` | CircleCI failure on final head | Historical rejected candidate |
+| Device verification / Issue #215 | No posted result for current #218 head | No exact Termux exit code 0 | Device acceptance remains open |
 
-A successful run on PR #202 does not certify PR #218, #220, #224 or the six-domain implementation branch. The failure pages did not expose diagnostic logs through the available repository connection; no failure root cause is invented here.
+A successful run on PR #218 does not certify #202, #169, #97 or any other branch. The architecture PR #220 is merged and must not be listed as isolated/unmerged. A CircleCI failure status without accessible diagnostic logs does not identify a root cause; do not invent one. The current #218 GitHub Actions run is still executing the full test suite and downstream checks.
 
 ## 6. Decision and artifact requirements
 
