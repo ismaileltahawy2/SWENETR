@@ -74,8 +74,23 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
   }
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 1000, 25, "commission-rate-v2-250bp", 13, 10, 2, "commission-split-v2-50-20-20-10", 5, 5, "referral-channel-v2-full-share-to-sole-verified-path", "commission-destination-v2-project50-association10-horizontal20-vertical20");
+  const allocationPolicyColumns = ["referral_distribution_policy_version", "commission_destination_policy_version"]
+    .filter(column => new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{name:string}>).map(row=>row.name)).has(column));
+  const allocationPolicyValues = allocationPolicyColumns.map(column =>
+    (db.query(`SELECT ${column} FROM orders WHERE id='order-reserve-test'`).get() as Record<string,string|null> | null)?.[column] ?? null);
+  const allocationColumns = [
+    "id","order_id","idempotency_key","currency","gross_minor","commission_minor",
+    "commission_rate_rule_version","project_share_minor","referral_share_minor","association_pool_minor",
+    "rule_version","referral_tree_share_minor","transaction_referral_share_minor","referral_channel_rule_version",
+    ...allocationPolicyColumns,
+  ];
+  const allocationValues = [
+    "allocation-reserve-test","order-reserve-test","commission:reserve-test","EGP",1000,25,
+    "commission-rate-v2-250bp",13,10,2,"commission-split-v2-50-20-20-10",5,5,
+    "referral-channel-v2-full-share-to-sole-verified-path",...allocationPolicyValues,
+  ];
+  db.query(`INSERT INTO commission_allocations (${allocationColumns.join(",")}) VALUES (${allocationColumns.map(() => "?").join(",")})`)
+    .run(...allocationValues);
 
   return db;
 }
