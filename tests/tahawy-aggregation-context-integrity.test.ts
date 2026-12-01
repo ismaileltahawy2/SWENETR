@@ -141,11 +141,18 @@ describe("TAHAWY aggregation source precision integrity", () => {
     insertUser("other-user");
     insertClaim("owned-source-claim");
 
-    expect(() => insertClaim("wrong-owner-source-claim", {
-      account_user_id: "other-user",
-      source_entitlement_id: "source-entitlement-wrong-owner",
-      idempotency_key: "aggregate:wrong-owner-source-claim",
-    })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    const noReplace = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_book_no_replace'").get() as { sql: string } | null;
+    if (!noReplace?.sql) throw new Error("Missing TAHAWY aggregation no-replace guard");
+    db.exec("DROP TRIGGER trg_tahawy_aggregation_book_no_replace");
+    try {
+      expect(() => insertClaim("wrong-owner-source-claim", {
+        account_user_id: "other-user",
+        source_entitlement_id: "source-entitlement-precision",
+        idempotency_key: "aggregate:wrong-owner-source-claim",
+      })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    } finally {
+      db.exec(noReplace.sql);
+    }
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
