@@ -2562,6 +2562,9 @@ test("database rejects referral ancestry cycles while preserving the first edge"
 test("referral reward ledgers reject cross-order allocation attribution", () => {
   const db = createMigratedDatabase();
   try {
+    const allocationTreeRule = db.query(
+      "SELECT referral_tree_rule_version FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get() as { referral_tree_rule_version: string };
     db.query(
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
@@ -2587,7 +2590,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       ).run(
         "tree-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
         "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP",
-        "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
+        allocationTreeRule.referral_tree_rule_version, "test ancestry", "test attribution",
       )).toThrow(/referral tree reward must match its allocation order and currency/);
 
       expect(() => db.query(
@@ -2604,7 +2607,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       ).run(
         "tree-update-binding", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
-        "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
+        allocationTreeRule.referral_tree_rule_version, "test ancestry", "test attribution",
       );
       expect(() => db.query(
         "UPDATE referral_tree_rewards SET order_id='order-referral-cross-order' WHERE id='tree-update-binding'",
