@@ -1839,6 +1839,14 @@ test("durable stockout notification audit evidence cannot be deleted", () => {
     insertRoute(db);
     markRouteNotified(db, "route-1");
 
+    expect(
+      db.query(
+        `SELECT COUNT(*) AS count FROM sqlite_master
+         WHERE type='trigger' AND tbl_name='user_notifications'
+           AND upper(sql) LIKE '%BEFORE DELETE%'`,
+      ).get(),
+    ).toEqual({ count: 1 });
+
     expect(() =>
       db.query(
         "DELETE FROM user_notifications WHERE id='test-notification-route-1-0'",
