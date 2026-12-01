@@ -186,12 +186,17 @@ END;`);
 test("commission allocations cannot be inserted directly into terminal states", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
-    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 25, 13, 10, 2, "cancelled"))
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','referral-channel-v2-full-share-to-sole-verified-path','commission-destination-v2-project50-association10-horizontal20-vertical20')")
+      .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "EGP");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,status,referral_tree_rule_version,referral_channel_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    const insertTerminal = (id: string, status: "cancelled" | "reversed") => insertAllocation.run(
+      id,"order-direct-terminal-allocation",`commission:${id}`,"EGP",1000,25,"commission-rate-v2-250bp",13,10,2,
+      "commission-split-v2-50-20-20-10",5,5,status,"registration-tree-v1-child-double-parent",
+      "referral-channel-v2-full-share-to-sole-verified-path","referral-distribution-v2-dual-vertical-independent-channels",
+    );
+    expect(() => insertTerminal("allocation-direct-cancelled","cancelled"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
-    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 25, 13, 10, 2, "reversed"))
+    expect(() => insertTerminal("allocation-direct-reversed","reversed"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-direct-cancelled','allocation-direct-reversed')").get())
       .toEqual({ count: 0 });
@@ -294,9 +299,9 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-overflow", "allocation-reserve-test", "referral", 1, "no_eligible_merchants")).toThrow();
 
-    // Association share is only 1 minor unit; a reserve cannot claim more.
+    // Association share is 2 minor units; a reserve cannot claim more than the full bucket.
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-association-overflow", "allocation-reserve-test", "association", 2, "no_eligible_merchants")).toThrow();
+      .run("reserve-association-overflow", "allocation-reserve-test", "association", 3, "no_eligible_merchants")).toThrow();
 
     // Rounding is not a separately allocated share; never borrow the project bucket.
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
