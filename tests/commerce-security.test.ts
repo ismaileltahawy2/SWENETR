@@ -211,15 +211,22 @@ test("fulfillment reports success only after both allocation and order transitio
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
   const batchStart = handler.indexOf("const batchOutcome = await executeFulfillmentBatchWithRecovery(");
-  const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
-  const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
-  const successResponse = handler.indexOf("return { ok: true as const", batchStart);
+  const recoveredBranch = handler.indexOf('if (batchOutcome.kind === "recovered")', batchStart);
+  const normalResults = handler.indexOf("const results = batchOutcome.value as Array", recoveredBranch);
+  const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", normalResults);
+  const transitionFailure = handler.indexOf("if (!results[fulfillmentTransitionResultIndex]?.meta?.changes)", normalResults);
+  const successResponse = handler.indexOf("return { ok: true as const", transitionFailure);
 
   expect(batchStart).toBeGreaterThanOrEqual(0);
-  expect(allocationFailure).toBeGreaterThan(batchStart);
+  expect(recoveredBranch).toBeGreaterThan(batchStart);
+  expect(normalResults).toBeGreaterThan(recoveredBranch);
+  expect(allocationFailure).toBeGreaterThan(normalResults);
   expect(transitionFailure).toBeGreaterThan(allocationFailure);
   expect(successResponse).toBeGreaterThan(transitionFailure);
-  expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
+  expect(handler.slice(batchStart, recoveredBranch)).toContain("executeFulfillmentBatchWithRecovery");
+  expect(handler.slice(recoveredBranch, normalResults)).toContain("batchOutcome.settlementPending");
+  expect(handler.slice(recoveredBranch, normalResults)).toContain("دون صرف");
+  expect(handler.slice(normalResults, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
   expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
   // The event ID is allocated before the atomic batch is assembled; assert its declaration
   // and its use in the commission-allocation audit statement independently of batch execution.
@@ -355,7 +362,7 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("await db.batch([");
   expect(handler).toContain("UPDATE products SET stock=stock-?");
   expect(handler).toContain("WHERE changes()=1");
-  expect(handler).toContain("'order_creation_guard',NULL");
+  expect(handler).toContain("'order_creation_guard',''");
   expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e");
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("let created: { id: string } | null;");
@@ -373,20 +380,23 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(migration).toContain("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key");
   expect(migration).toContain("ALTER TABLE orders ADD COLUMN idempotency_key TEXT");
   expect(handler).toContain("data.idempotencyKey");
-  expect(handler).toContain("prior.customer_name === data.customerName");
-  expect(handler).toContain("prior.customer_phone === data.phone");
-  expect(handler).toContain("prior.delivery_address === data.address");
-  expect(handler).toContain("prior.quantity === data.quantity");
-  expect(handler).toContain("prior.referral_code === (data.referralCode || null)");
-  expect(handler).toContain("concurrent.product_id === data.productId");
-  expect(handler).toContain("concurrent.customer_name === data.customerName");
-  expect(handler).toContain("concurrent.customer_phone === data.phone");
-  expect(handler).toContain("concurrent.delivery_address === data.address");
-  expect(handler).toContain("concurrent.quantity === data.quantity");
-  expect(handler).toContain("concurrent.referral_code === (data.referralCode || null)");
-  expect(handler).toContain("o.referral_code,o.customer_user_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?");
-  expect(handler).toContain("concurrent.customer_user_id === customerUserId");
-  expect(handler).toContain("مفتاح الطلب مستخدم لبيانات مختلفة");
+  expect(handler).toContain("matchesOrderPlacementRequest(prior, {");
+  expect(handler).toContain("matchesOrderPlacementRequest(concurrent, {");
+  const identityHelper = readFileSync(new URL("../src/lib/commerce/order-placement-idempotency.ts", import.meta.url), "utf8");
+  for (const identity of [
+    "stored.product_id === request.productId",
+    "stored.customer_name === request.customerName",
+    "stored.customer_phone === request.phone",
+    "stored.delivery_address === request.address",
+    "stored.quantity === request.quantity",
+    "stored.referral_code === request.referralCode",
+    "stored.customer_user_id === request.customerUserId",
+    "stored.stockout_route_id === request.stockoutRouteId",
+  ]) expect(identityHelper).toContain(identity);
+  expect(handler).toContain("(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id");
+  expect(handler).toContain("EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot");
+  expect(handler).toContain("EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event");
+  expect(handler).toContain("مفتاح المحاولة مرتبط بطلب ببيانات مختلفة");
   expect(handler).toContain("concurrent.has_created_event === 1");
   expect(handler).toContain("لم يُخصم المخزون مرة أخرى");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
@@ -396,8 +406,12 @@ test("storefront keeps one idempotency key for retries and rotates it for a new 
   expect(storefront).toContain("const orderIdempotencyKey = useRef<string | null>(null)");
   expect(storefront).toContain("const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID()");
   expect(storefront).toContain("idempotencyKey,");
-  expect(storefront).toContain("orderIdempotencyKey.current = crypto.randomUUID(); setSelectedProduct(product);");
-  expect(storefront).toContain("orderIdempotencyKey.current = null; setSelectedProduct(null);");
+  expect(storefront).toContain("orderIdempotencyKey.current = idempotencyKey;");
+  expect(storefront).toContain('window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey)');
+  expect(storefront).toContain("pendingOrderProductId.current = selectedProduct.id;");
+  expect(storefront).toContain("orderIdempotencyKey.current = null;");
+  expect(storefront).toContain("setSelectedProduct(null);");
+  expect(storefront).not.toContain("orderIdempotencyKey.current = crypto.randomUUID(); setSelectedProduct(product);");
 });
 
 
