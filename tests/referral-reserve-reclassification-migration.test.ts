@@ -520,7 +520,7 @@ test("referral settlement cannot commit before both referral components are full
       -1,
       "EGP",
       "negative-amount-reclassification-key",
-    )).toThrow(/CHECK constraint failed: amount_minor > 0/);
+    )).toThrow(/CHECK constraint failed: amount_minor > 0|referral reserve reclassification source, component cap, or destination identity is invalid/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
       .toBe(0);
 
