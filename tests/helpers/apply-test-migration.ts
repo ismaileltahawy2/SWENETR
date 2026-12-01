@@ -161,11 +161,16 @@ export function seedApprovedEgpCurrencyFixture(db: Database): string {
 export function installLegacyV4OrderFixtureTrigger(db: Database): void {
   const columns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
   const required = [
-    "commission_snapshot_required","commission_basis_minor","currency_minor_unit_precision",
-    "currency_definition_version_id","commission_policy_version","commission_transaction_kind",
-    "commission_rate_rule_version","commission_rate_basis_points","commission_payer_rule_version",
-    "commission_payer","commission_split_rule_version","commission_total_minor",
-    "buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+    "idempotency_key","commission_snapshot_required","commission_basis_minor",
+    "currency_minor_unit_precision","currency_definition_version_id","commission_policy_version",
+    "commission_transaction_kind","commission_rate_rule_version","commission_rate_basis_points",
+    "commission_payer_rule_version","commission_payer","commission_split_rule_version",
+    "commission_total_minor","buyer_commission_minor","seller_commission_minor",
+    "buyer_payable_total_minor","seller_net_minor","commission_destination_policy_version",
+    "commission_payer_tahawy_rule_version","commission_total_tahawy","buyer_commission_tahawy",
+    "seller_commission_tahawy","budget_surplus_remainder_tahawy",
+    "commission_payer_tahawy_snapshot_json","commission_payer_tahawy_snapshot_sha256",
+    "referral_tree_rule_version","referral_distribution_policy_version",
   ];
   if (!required.every(column => columns.has(column))) return;
   db.exec(`
@@ -177,25 +182,58 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
         OR NEW.commission_basis_minor IS NULL)
     BEGIN
       INSERT INTO orders (
-        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        id,idempotency_key,product_id,merchant_id,customer_name,customer_phone,delivery_address,
         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,canonical_product_id,
-        referral_code,customer_user_id,commission_status,
-        currency_minor_unit_precision,currency_definition_version_id,status,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+        referral_code,customer_user_id,commission_status,currency_minor_unit_precision,
+        currency_definition_version_id,status,commission_snapshot_required,
+        commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+        commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+        commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+        seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        referral_tree_rule_version,referral_distribution_policy_version,
+        commission_destination_policy_version,commission_payer_tahawy_rule_version,
+        commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,
+        budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,
+        commission_payer_tahawy_snapshot_sha256
       )
-      SELECT NEW.id,NEW.product_id,NEW.merchant_id,NEW.customer_name,NEW.customer_phone,
-        NEW.delivery_address,NEW.quantity,NEW.unit_price_minor,NEW.total_minor,NEW.total_minor,
-        NEW.currency,NEW.canonical_product_id,NEW.referral_code,NEW.customer_user_id,NEW.commission_status,
-        p.currency_minor_unit_precision,p.currency_definition_version_id,NEW.status,
-        1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
-        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+      SELECT NEW.id,'test-current-v5-fixture:' || NEW.id,NEW.product_id,NEW.merchant_id,
+        NEW.customer_name,NEW.customer_phone,NEW.delivery_address,NEW.quantity,
+        NEW.unit_price_minor,NEW.total_minor,NEW.total_minor,NEW.currency,
+        NEW.canonical_product_id,NEW.referral_code,NEW.customer_user_id,NEW.commission_status,
+        p.currency_minor_unit_precision,p.currency_definition_version_id,NEW.status,1,
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
         'commission-split-v2-50-20-20-10',
         CAST((NEW.total_minor*250+5000)/10000 AS INTEGER),
-        CAST((NEW.total_minor*250+5000)/10000 AS INTEGER),0,
-        NEW.total_minor+CAST((NEW.total_minor*250+5000)/10000 AS INTEGER),NEW.total_minor
+        CAST((CAST((NEW.total_minor*250+5000)/10000 AS INTEGER)+1)/2 AS INTEGER),
+        CAST(CAST((NEW.total_minor*250+5000)/10000 AS INTEGER)/2 AS INTEGER),
+        NEW.total_minor+CAST((CAST((NEW.total_minor*250+5000)/10000 AS INTEGER)+1)/2 AS INTEGER),
+        NEW.total_minor-CAST(CAST((NEW.total_minor*250+5000)/10000 AS INTEGER)/2 AS INTEGER),
+        'registration-tree-v1-child-double-parent',
+        'referral-distribution-v2-dual-vertical-independent-channels',
+        'commission-destination-v2-project50-association10-horizontal20-vertical20',
+        'commission-payer-v3-equal-125bp-tahawy',
+        CAST(NEW.total_minor*2500000 AS TEXT),
+        CAST(NEW.total_minor*1250000 AS TEXT),
+        CAST(NEW.total_minor*1250000 AS TEXT),
+        '0',
+        json_object(
+          'schemaVersion',1,
+          'payerRuleVersion','commission-payer-v3-equal-125bp-tahawy',
+          'lineId','test-current-v5-fixture:' || NEW.id,
+          'merchantId',NEW.merchant_id,
+          'unitPriceMinor',NEW.unit_price_minor,
+          'quantity',NEW.quantity,
+          'grossMinor',NEW.total_minor,
+          'currency',NEW.currency,
+          'currencyMinorUnitPrecision',p.currency_minor_unit_precision,
+          'currencyDefinitionVersionId',p.currency_definition_version_id,
+          'commissionTahawy',CAST(NEW.total_minor*2500000 AS TEXT),
+          'buyerCommissionTahawy',CAST(NEW.total_minor*1250000 AS TEXT),
+          'sellerCommissionTahawy',CAST(NEW.total_minor*1250000 AS TEXT),
+          'budgetSurplusRemainderTahawy','0'
+        ),
+        printf('%064d',0)
       FROM products p WHERE p.id=NEW.product_id AND p.owner_id=NEW.merchant_id;
       SELECT RAISE(IGNORE);
     END;
