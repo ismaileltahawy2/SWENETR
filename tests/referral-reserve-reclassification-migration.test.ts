@@ -924,8 +924,8 @@ test("referral reward beneficiaries must be present in the immutable attribution
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
       .run("beneficiary-guard-tree-reward", "beneficiary-guard-allocation", "beneficiary-guard-order", "beneficiary-guard-merchant", 200, "EGP"))
       .toThrow(/beneficiary must exist in the verified settlement ancestry snapshot/);
-    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("beneficiary-guard-transaction-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+      .run("beneficiary-guard-transaction-reward", "beneficiary-guard-allocation", "beneficiary-guard-order", "beneficiary-guard-merchant", 200, "EGP"))
       .toThrow(/beneficiary must exist in the verified settlement route evidence snapshot/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='beneficiary-guard-allocation'").get() as { count: number }).count).toBe(0);
     expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='beneficiary-guard-allocation'").get() as { count: number }).count).toBe(0);
