@@ -73,7 +73,7 @@ function createDatabaseAfterChannelMigrations() {
 function insertOrder(db: Database, id: string, customerUserId?: string) {
   const fields = Object.keys(SNAPSHOT);
   const sharedPayerGuardInstalled = Boolean(db.query(
-    "SELECT 1 AS found FROM sqlite_schema WHERE type='trigger' AND name='trg_orders_buyer_commission_snapshot_insert_guard'",
+    "SELECT 1 AS found FROM sqlite_schema WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation'",
   ).get());
   const snapshot = sharedPayerGuardInstalled ? {
     ...SNAPSHOT,
