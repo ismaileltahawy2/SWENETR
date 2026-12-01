@@ -127,6 +127,7 @@ export async function dispatchAgentTask(
       operation:row.operation,
       policyVersion:row.policy_version,
       idempotencyKey:policyIdempotencyKey,
+      deferApprovalToEffect:true,
     });
   } catch {
     return { status: "conflict" };
