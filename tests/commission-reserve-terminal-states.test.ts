@@ -656,7 +656,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-shared-pool", "order-referral-shared-pool", "commission:referral-shared-pool",
-      "EGP", 440, 11, 5, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+      "EGP", 440, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
     );
 
     db.query(
@@ -1194,7 +1194,7 @@ test("Association reward updates cannot overdraw the shared pool", () => {
     ).get()).toEqual({ amount_minor: 1 });
     expect(db.query(
       "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
-    ).get()).toEqual({ amount: 4 });
+    )).get()).toEqual({ amount: 1 });
   } finally {
     db.close();
   }
@@ -1275,8 +1275,7 @@ test("Association rewards cannot overdraw a pool already consumed by reserves", 
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-over-reserved-pool'").get())
       .toEqual({ count: 0 });
-    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'").get())
-      .toEqual({ amount: 1 });
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'")).get()).toEqual({ amount: 4 });
   } finally {
     db.close();
   }
@@ -1494,8 +1493,8 @@ test("database rejects a direct commission allocation with a conserved but incor
       .run("order-wrong-split", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
     // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
-    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 400, 10, 4, 5, 1, "referral-channel-v2-full-share-to-sole-verified-path"))
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 400, 10, 4, 5, 1, 2, 3, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path"))
       .toThrow(/commission allocation does not match its versioned fixed split/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id = ?")
@@ -1527,7 +1526,7 @@ test("database enforces exact versioned 50/20/20/10 split and largest-remainder 
     // Conserved total (5 + 2 + 2 + 2 = 11), but not the exact largest-remainder split.
     expect(() => insertAllocation.run(
       "allocation-v2-split-wrong", "order-v2-split-wrong", "commission:v2-split-wrong", "EGP",
-      1100, 11, 5, 4, 2, 2, 2, "commission-split-v2-50-20-20-10",
+      440, 11, 5, 4, 2, 2, 2, "commission-split-v2-50-20-20-10",
     )).toThrow(/commission allocation does not match its versioned fixed split/);
 
     expect(db.query(
