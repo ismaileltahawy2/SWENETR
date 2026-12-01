@@ -160,8 +160,8 @@ WHEN OLD.commission_snapshot_required=0
    OR OLD.status<>'accepted'
    OR NEW.status IS NOT OLD.status
    OR OLD.commission_basis_minor IS NOT 0
-   OR OLD.referral_tree_rule_version IS NOT NULL
-   OR OLD.referral_distribution_policy_version IS NOT NULL
+   OR OLD.referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
+   OR OLD.referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback'
    OR OLD.commission_destination_policy_version IS NOT NULL
    OR OLD.commission_policy_version IS NOT NULL
    OR OLD.commission_transaction_kind IS NOT NULL
@@ -254,8 +254,8 @@ WHEN NOT EXISTS (
       OR
       (o.commission_snapshot_required=0
         AND o.commission_basis_minor IS NOT 0
-        AND o.referral_tree_rule_version IS NULL
-        AND o.referral_distribution_policy_version IS NULL
+        AND o.referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
+        AND o.referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback'
         AND o.commission_destination_policy_version IS NULL
         AND o.commission_policy_version IS NULL
         AND o.commission_transaction_kind IS NULL
