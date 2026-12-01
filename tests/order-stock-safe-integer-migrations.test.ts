@@ -165,7 +165,7 @@ test("real commerce migrations reject an unsafe reserve amount with the monetary
         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent',
         'referral-distribution-v2-dual-vertical-independent-channels',
         'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-    ).run("stock-bound-allocation", "stock-bound-order", "commission:stock-bound-order", "EGP", 100, 3, 2, 1, 0, 1, 0);
+    ).run("stock-bound-allocation", "stock-bound-order", "commission:stock-bound-order", "EGP", 100, 3, 1, 2, 0, 1, 1);
 
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
