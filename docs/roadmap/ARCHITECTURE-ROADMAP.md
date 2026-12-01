@@ -61,19 +61,21 @@ Do not run two branches that independently rewrite the same migration sequence, 
 
 ## 4. Current candidate branches and evidence
 
-This is an evidence snapshot for **2026-11-30**, not an acceptance claim for the repository as a whole.
+This is a live evidence snapshot refreshed **2026-12-01**. Statuses are tied to the exact refs below; a green result never transfers between branches.
 
-| Scope | Last checked head | Current evidence | State |
+| Scope | Exact head / state | Current evidence | State |
 |---|---|---|---|
-| PR #202 — integrated Issue #200 source | `d0523937c935a9f14a1bd2f37ce3802e17a5cd91` | CircleCI `ci/circleci: verify` success on this exact head | Hosted CI success; PR remains Draft/open |
-| PR #220 — architecture baseline | `ac63186e27aa7889514d43dd793c0bb36566f564` | CircleCI `ci/circleci: verify` success on this exact head after removing an unrelated Claude workflow from the documentation branch | Hosted CI success on last checked head; this evidence-table refresh requires its own exact-head check |
-| PR #218 — V4 read-only reconciliation | `effcf7315e5781c2b283459fb17345b6e8ecf218` | CircleCI success; GitHub Actions full verification run `46456728702` passed UI/adaptation, lint and TypeScript and remains in the full automated test suite | Hosted CircleCI success; GitHub Actions suite in progress; Termux/device acceptance remains separate and unverified |
-| PR #224 — source/migration repair stack | `8192fa720dbbc46011111c6580b430cc21410f5a` | Closed as superseded by PR #218; not merged | Historical duplicate integration path; do not reopen as a parallel merge target |
-| PR #225 — typed referral distribution and login role narrowing | `02028e12887edc2db140e0529672161b61f3656c` | Latest CircleCI `ci/circleci: verify` failure on this exact head; authenticated failure output unavailable | Open; not CI-accepted; no merge |
-| `feat/six-domain-unification-20261130` | `58efcadd74166f3b1c5b735728747dff70ffb32c` | CircleCI failure on exact head | Active implementation branch; not accepted |
-| Issue #215 — Termux/device full suite | Requested run does not have a posted result/comment | No device exit code 0 established | Open; device verification pending |
+| Architecture control plane / PR #220 | Merged to `main` on 2026-11-30; merge commit `663bea31c13fef748ae6dcd969ac8d1e31b00a22` | GitHub confirms merged; control plane, roadmap, Knowledge Base, business-model and IP baseline are now in main | **Integrated documentation baseline**; implementation and cross-domain traceability remain open |
+| V4 read-only reconciliation / PR #218 | `feat/issue-217-v4-pending-promotion-20261128` @ `3f955dfce781c5751a3d2468ef232ae1e2656fe8`; Draft/open | CircleCI `ci/circleci: verify` success on this exact SHA. GitHub Actions run `46557130986` is in progress: install, UI/adaptation checks, lint and typecheck passed; full Bun suite is running | **Hosted CI partially verified**; do not claim full Actions completion or device acceptance |
+| Integrated Issue #200 / PR #202 | `fix/termux-issue-200-full-suite-20261127` @ `2f7e7ecf03e719a8a857cf9886164a0d14ef8f28`; Draft/open | CircleCI `ci/circleci: verify` failure on this exact SHA | **Not accepted**; diagnose exact-head failure before integration |
+| Shared payer split / PR #169 | `fix/shared-commission-payer-split-20261124` @ `3d9c74f57e84de1645e2ef8add4000cbd4c57fdf`; Draft/open | CircleCI `ci/circleci: verify` failure on this exact SHA | **Not accepted**; remains a dependency of #202, not an independent merge target |
+| Termux verification defects / PR #97 | `fix/termux-verification-defects-20261122` @ `a7793adcd7302e012163980dd5657685d02bffb4`; Draft/open | CircleCI `ci/circleci: verify` success on this exact SHA; GitHub reports mergeable=false | **Hosted CI green, ancestry/mergeability unresolved**; no merge |
+| PR #224 | Closed unmerged; superseded by #218 | Migration and V4 reconciliation work consolidated into #218; synthetic guest identity intentionally excluded | Historical duplicate integration path; do not reopen |
+| PR #225 | Closed unmerged; final head `e1ca7bd15599d33c4e6b8434c9ccf45fe13f9252` | CircleCI failure on exact final head | Historical rejected candidate; do not merge |
+| PR #220 | Merged to main | Merge commit `663bea31c13fef748ae6dcd969ac8d1e31b00a22` | Integrated; do not describe as isolated or unmerged |
+| Issue #215 — Termux/device full suite | No posted runner result for the current #218 head | No device exit code 0 established | Device acceptance remains open |
 
-The PR #218 migration repair preserves the original initial migration and moves the table rebuild to forward-only migration 0315. CircleCI success is hosted evidence only; it does not replace Termux/device verification. PR #220 is documentation-only after removal of the unrelated workflow. PR #225 remains red on its exact head. CircleCI failure logs were not accessible through the current repository connection, so no root cause is asserted from status alone. PR #224 is closed as superseded by #218; no duplicate migration integration path remains open.
+The #218 audit is intentionally read-only. Its CircleCI green status does not establish that the currently running GitHub Actions full suite has passed, nor does it replace Termux/device acceptance. The architecture baseline from #220 is already integrated into main; the remaining architecture work is source-to-domain traceability and resolution of implementation/evidence gaps, not creation of another architecture branch.
 
 PR #223 contains a superseded 1% commission policy and must not be treated as the current policy baseline or merged as a policy source.
 
