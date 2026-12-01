@@ -9,6 +9,8 @@ import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/ap
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
+  referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+  referral_distribution_policy_version: "referral-distribution-v2-dual-vertical-independent-channels",
   commission_destination_policy_version: "commission-destination-v2-project50-association10-horizontal20-vertical20",
   commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
   commission_transaction_kind: "ordinary_sale",
@@ -81,8 +83,9 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
     buyer_payable_total_minor: null,
     seller_net_minor: null,
     commission_destination_policy_version: null,
-    referral_tree_rule_version: null,
-    referral_distribution_policy_version: null,
+    // Referral lineage policy snapshots exist independently of commission activation.
+    referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+    referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback",
     commission_payer_tahawy_rule_version: null,
     commission_total_tahawy: null,
     buyer_commission_tahawy: null,
