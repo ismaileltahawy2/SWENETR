@@ -156,6 +156,36 @@ test("audit rejects orphan referral journal rows and wrong source-table or unit-
   expect(auditPendingReferralV4CanonicalProjection(wrongDomain).reasons).toContain("currency_minor:one_to_one_count_mismatch");
 });
 
+test("audit retains a referral journal row when unit domain, source table, source ID, and classifiers are all corrupted", () => {
+  const invalid = fixture();
+  invalid.journalEntries = [
+    {
+      ...invalid.journalEntries[0],
+      source_table: "damaged_source_table",
+      source_id: "damaged-source-id",
+      line_id: "dest-cash-1",
+      entry_kind: "fee",
+      account_code: "commission_pending",
+      component: "commission",
+      unit_domain: "tahawy_units",
+      currency: null,
+      currency_minor_unit_precision: null,
+      currency_definition_version_id: null,
+      amount_minor: null,
+      amount_tahawy: "100",
+      source_currency: "EGP",
+      source_currency_minor_unit_precision: 2,
+      source_currency_definition_version_id: "egp-v1",
+      source_amount_minor: "8000",
+    },
+    invalid.journalEntries[1],
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:journal_entry_missing_or_ambiguous:v4-cash-1");
+  expect(result.reasons).toContain("tahawy_units:one_to_one_count_mismatch");
+});
+
 test("audit includes malformed referral rows with a non-entitlement entry kind", () => {
   const invalid = fixture();
   invalid.journalEntries = [
