@@ -772,6 +772,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     };
     runStatements(buildCommissionPendingDestinationStatements({
       db:writerDb as never,
+      vault:pendingVault as never,
       vaultId,
       orderId,
       currency:"EGP",
