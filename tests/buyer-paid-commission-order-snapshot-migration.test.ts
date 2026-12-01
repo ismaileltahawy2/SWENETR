@@ -686,7 +686,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       effective_payer_snapshot_json,effective_payer_snapshot_sha256,
       snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,destination_policy_status,
       destination_policy_version,destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?)`).run(
       vaultId,orderId,"buyer-fee-merchant","EGP",payerTahawy.row.currency_minor_unit_precision,
       payerTahawy.row.currency_definition_version_id,8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
