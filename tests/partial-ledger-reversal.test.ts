@@ -36,7 +36,7 @@ describe("exact partial ledger reversal validation", () => {
       original,
       priorReversals: [{ amount: "100.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" }],
       candidate: { amount: "0.01", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
-    })).toThrow(/already exceed/);
+    })).toThrow(/Cumulative reversals cannot exceed the original earning/);
   });
 
   test("rejects cumulative partial reversals above the original earning", () => {
@@ -55,7 +55,7 @@ describe("exact partial ledger reversal validation", () => {
         { amount: "40.01", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
       ],
       candidate: { amount: "0.01", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
-    })).toThrow(/already exceed/);
+    })).toThrow(/Cumulative reversals cannot exceed the original earning/);
   });
 
   test("rejects currency and source-precision context mismatches", () => {
@@ -77,13 +77,13 @@ describe("exact partial ledger reversal validation", () => {
       original,
       priorReversals: [],
       candidate: { amount: "1.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v2" },
-    })).toThrow(/currency definition version/);
+    })).toThrow(/currency definition release ID/);
 
     expect(() => validatePartialLedgerReversal({
       original,
       priorReversals: [{ amount: "1.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v2" }],
       candidate: { amount: "1.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
-    })).toThrow(/currency definition version/);
+    })).toThrow(/currency definition release ID/);
 
     expect(() => validatePartialLedgerReversal({
       original: { amount: "100.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: " " },
