@@ -1773,7 +1773,7 @@ test("referral reward ledgers reject zero-value entries", () => {
         "test-v1", "test eligibility", "held",
       )).toThrow(/transaction referral rewards must have a positive amount/);
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const {sql} of isolatedGuards) db.transaction(() => db.exec(sql))();
     }
 
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-zero-reward'").get())
@@ -2493,17 +2493,11 @@ test("referral reward ledgers reject direct payout-state inserts as well as tran
   try {
     // Isolate the payout-state kill switches from allocation-share caps, since
     // this base fixture is intentionally a historical v1 allocation.
-    const capNames = [
-      "trg_referral_tree_reward_component_cap",
-      "trg_transaction_referral_reward_component_cap",
-      "trg_referral_tree_reward_tree_rule_matches_allocation",
-    ];
-    const saved = capNames.map((name) => {
-      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
-      if (!row?.sql) throw new Error(`Missing referral component cap: ${name}`);
-      return row.sql;
-    });
-    for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
+    const isolatedGuards = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND ((tbl_name='referral_tree_rewards' AND (instr(lower(sql),'referral_tree_rule_version')>0 OR instr(lower(sql),'component_cap')>0)) OR (tbl_name='transaction_referral_rewards' AND instr(lower(sql),'component_cap')>0))",
+    ).all() as Array<{name:string;sql:string}>;
+    if (isolatedGuards.length===0) throw new Error("Missing referral reward policy guards");
+    for (const {name} of isolatedGuards) db.exec(`DROP TRIGGER "${name.replaceAll('"','""')}"`);
     try {
       for (const status of ["eligible", "payable", "paid"] as const) {
         expect(() => db.query(
