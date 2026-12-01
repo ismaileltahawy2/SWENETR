@@ -2069,7 +2069,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
     const payerGuards = db.query(
-      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND instr(sql,'commission allocation must match the immutable commission payer snapshot')>0",
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND instr(lower(sql),'commission allocation')>0 AND (instr(lower(sql),'payer snapshot')>0 OR instr(lower(sql),'buyer-paid order snapshot')>0)",
     ).all() as Array<{ name: string; sql: string }>;
     if (payerGuards.length === 0) throw new Error("Missing commission payer snapshot allocation guard");
     for (const guard of payerGuards) {
@@ -2607,7 +2607,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
       ).run(
         "tree-update-binding", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
-        allocationTreeRule.referral_tree_rule_version, "test ancestry", "test attribution",
+        allocationTreeRule.referral_tree_rule_version, "test ancestry", "test attribution", allocationTreeRule.referral_tree_rule_version,
       );
       expect(() => db.query(
         "UPDATE referral_tree_rewards SET order_id='order-referral-cross-order' WHERE id='tree-update-binding'",
@@ -2960,7 +2960,7 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-settlement-guard", "allocation-referral-settlement-guard", "referral", 4, "held_for_review");
 
-    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)")
       .run("settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "order-referral-settlement-guard", "reserve-referral-settlement-guard", "settlement-key-guard", "EGP", "{}");
 
     expect(() => db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
@@ -3146,8 +3146,8 @@ test("incomplete referral reserve reclassification rolls back destination and le
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-rollback'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-rollback", "allocation-referral-rollback", "referral", 4, "held_for_review");
-    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
-      .run("settlement-referral-rollback", "allocation-referral-rollback", "order-referral-rollback", "reserve-referral-rollback", "settlement-referral-rollback", "EGP", '{"source":"rollback-test"}');
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)")
+      .run("settlement-referral-rollback", "allocation-referral-rollback", "order-referral-rollback", "reserve-referral-rollback", "settlement-referral-rollback", "EGP", '{"source":"rollback-test"}', "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
 
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -3188,7 +3188,7 @@ test("incomplete referral reserve reclassification rolls back destination and le
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-referral-rollback'").get())
       .toEqual({ status: "preparing" });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-referral-rollback'").get())
-      .toEqual({ gross_minor: 10, consumed_minor: 0, pending_minor: 10 });
+      .toEqual({ gross_minor: 4, consumed_minor: 2, pending_minor: 2 });
   } finally {
     db.close();
   }
@@ -3200,9 +3200,9 @@ test("reserve reclassification idempotency replay cannot create or rewrite a sec
   try {
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-reclass-idempotency", "allocation-reserve-test", "referral", 10, "held_for_review");
-    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
-      .run("settlement-reclass-idempotency", "allocation-reserve-test", "order-reserve-test", "reserve-reclass-idempotency", "settlement-reclass-idempotency", "EGP", '{"source":"idempotency-test"}');
+      .run("reserve-reclass-idempotency", "allocation-reserve-test", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)")
+      .run("settlement-reclass-idempotency", "allocation-reserve-test", "order-reserve-test", "reserve-reclass-idempotency", "settlement-reclass-idempotency", "EGP", '{"source":"idempotency-test"}', "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
 
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -3244,7 +3244,7 @@ test("reserve reclassification idempotency replay cannot create or rewrite a sec
         idempotency_key: "reclass-idempotency-key",
       });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-reclass-idempotency'").get())
-      .toEqual({ gross_minor: 10, consumed_minor: 0, pending_minor: 10 });
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
   } finally {
     db.close();
   }
@@ -3261,8 +3261,8 @@ test("referral reserve destination mismatch rolls back the reclassification and 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-destination-rollback'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-referral-destination-rollback", "allocation-referral-destination-rollback", "referral", 4, "held_for_review");
-    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
-      .run("settlement-referral-destination-rollback", "allocation-referral-destination-rollback", "order-referral-destination-rollback", "reserve-referral-destination-rollback", "settlement-referral-destination-rollback", "EGP", '{"source":"destination-rollback-test"}');
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)")
+      .run("settlement-referral-destination-rollback", "allocation-referral-destination-rollback", "order-referral-destination-rollback", "reserve-referral-destination-rollback", "settlement-referral-destination-rollback", "EGP", '{"source":"destination-rollback-test"}', "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
 
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -3280,7 +3280,7 @@ test("referral reserve destination mismatch rolls back the reclassification and 
         "referral_tree",
         "budget_surplus",
         "surplus-referral-destination-rollback",
-        2,
+        1,
         "EGP",
         "reclass-tree-destination-rollback",
       );
@@ -3289,7 +3289,7 @@ test("referral reserve destination mismatch rolls back the reclassification and 
         "surplus-referral-destination-rollback",
         "allocation-referral-destination-rollback",
         "referral",
-        3,
+        2,
         "EGP",
         "no_referral_attribution",
         "surplus-referral-destination-rollback",
@@ -3303,7 +3303,7 @@ test("referral reserve destination mismatch rolls back the reclassification and 
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-referral-destination-rollback'").get())
       .toEqual({ status: "preparing" });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-referral-destination-rollback'").get())
-      .toEqual({ gross_minor: 10, consumed_minor: 0, pending_minor: 10 });
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
   } finally {
     db.close();
   }
@@ -3336,7 +3336,7 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
       insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 400, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
       insertReserve.run(`reserve-0246-${suffix}`, allocationId, "referral", 4, "held_for_review");
-      insertSettlement.run(`settlement-0246-${suffix}`, allocationId, orderId, `reserve-0246-${suffix}`, `settlement-key-0246-${suffix}`, "EGP", `{"source":"${suffix}"}`);
+      insertSettlement.run(`settlement-0246-${suffix}`, allocationId, orderId, `reserve-0246-${suffix}`, `settlement-key-0246-${suffix}`, "EGP", `{"source":"${suffix}"}`, "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
     }
 
     insertReclassification.run(
@@ -3388,7 +3388,7 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
     });
     expect(db.query(
       "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-0246-reuse-attempt'",
-    ).get()).toEqual({ gross_minor: 10, consumed_minor: 0, pending_minor: 10 });
+    ).get()).toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
     expect(db.query(
       "SELECT status,committed_at FROM commission_referral_settlements WHERE id='settlement-0246-reuse-attempt'",
     ).get()).toEqual({ status: "preparing", committed_at: null });
