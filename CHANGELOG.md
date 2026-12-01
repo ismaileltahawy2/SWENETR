@@ -2,6 +2,15 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Exact-head architecture evidence reconciliation
+
+- Corrected the roadmap's PR #218 evidence to the current exact head `fc00033b78c48dd28b55571e51b9d78356f93305`.
+- Recorded that current-head GitHub Actions and DroidRunner/Termux checks are queued, not completed; Issue #215 targets this SHA and has no published device result or exit code 0.
+- Removed stale transfer of earlier CircleCI success to the current head. Older exact-SHA results remain historical evidence only.
+- Clarified that the V4 audit remains read-only and does not authorize duplicate journal posting, funded promotion, collection, reserve release, settlement, payout, deployment or publication.
+- Updated the architecture gate wording to distinguish integrated architecture documentation from still-open source-to-domain traceability and implementation acceptance.
+- Documentation-only change. No application source, migration, test, financial runtime, production database, deployment or public-release behavior changed.
+
 ## 2026-11-30 — Architecture reconciliation and six-domain control baseline
 
 - Reconciled the architecture control plane against the current owner-approved commission, payer, destination, referral, Association, launch-gate and TAHAWY boundaries.
