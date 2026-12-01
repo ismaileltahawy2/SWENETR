@@ -5,7 +5,7 @@ type TriggerRow = {
   sql: string;
 };
 
-function seedTestApprovedEgpCurrency(db: Database): void {
+export function seedTestApprovedEgpCurrency(db: Database): void {
   const registryExists = db.query(
     "SELECT 1 AS present FROM sqlite_schema WHERE type='table' AND name='currency_definition_registry_current'",
   ).get() as { present: number } | null;
@@ -152,13 +152,19 @@ function seedTestApprovedEgpCurrency(db: Database): void {
  * stored trigger SQL. This is a test-harness compatibility shim only; it does
  * not alter the production migration or its D1 execution path.
  */
-export function applyTestMigration(db: Database, filename: string, sql: string): void {
+export function applyTestMigration(
+  db: Database,
+  filename: string,
+  sql: string,
+  options: { seedApprovedEgpCurrency?: boolean } = {},
+): void {
   if (!sql.replace(/--.*$/gm, "").trim()) return;
 
   if (filename !== "0133_versioned_commission_rate_rebuild.sql") {
     try {
       db.transaction(() => db.exec(sql))();
-      if (filename === "0284_currency_registry_current_version_and_lifecycle.sql") {
+      if (options.seedApprovedEgpCurrency
+        && filename === "0284_currency_registry_current_version_and_lifecycle.sql") {
         seedTestApprovedEgpCurrency(db);
       }
     } catch (error) {
