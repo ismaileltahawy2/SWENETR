@@ -3667,13 +3667,16 @@ describe("read-only task reconciliation evidence aggregation", () => {
       VALUES ('verifier-grant:cancel-invalidation','verifier:test','1','test-source','tenant:test',
        'record','record:1','read','record.annotation.prepare','active',?,?, 'user:owner',?,
        'verifier-grant:cancel-invalidation:idem')`).run(now-1,now+120,now-1);
+    const postRequestDigests=db.query(
+      "SELECT effect_sha256,payload_sha256 FROM agent_effect_intents WHERE effect_id=?",
+    ).get(insertedEffectId) as {effect_sha256:string;payload_sha256:string};
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,
        evidence_sha256,created_at_epoch_seconds,idempotency_key,verifier_grant_id)
       VALUES (?, ?, ?, ?, ?, 'inconclusive','verifier:test','1','test-source',NULL,?,?,?,?,'verifier-grant:cancel-invalidation')`)
       .run("verification:cancel-invalidation:second",postRequestExecution.attemptId,insertedEffectId,
-        "c".repeat(64),"b".repeat(64),now+1,"e".repeat(64),now+1,
+        postRequestDigests.effect_sha256,postRequestDigests.payload_sha256,now+1,"e".repeat(64),now+1,
         "verification:cancel-invalidation:second:idem");
     const invalidations=db.query(`SELECT source_table,operation FROM agent_mission_cancellation_request_invalidations
       WHERE request_id=? ORDER BY source_table,operation`).all(request.requestId);
