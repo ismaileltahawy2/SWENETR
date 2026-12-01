@@ -35,7 +35,7 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,status)
-      VALUES (?,?,?,?,?,?,?,?,?,'fulfilled')`).run(
+      VALUES (?,?,?,?,?,?,?,?,?,'accepted')`).run(
       "legacy-policy-order", "legacy-policy-product", "legacy-policy-merchant", "Legacy Buyer",
       "0000000001", "Legacy fixture address", 1, 40_000, 40_000,
     );
@@ -49,6 +49,9 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
       "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
       "commission-split-v2-50-20-20-10", "referral-channel-v1-fixed-10-10",
     );
+    // The historical fulfilled-order guard requires its allocation to exist
+    // before the terminal status transition, even in this pre-V2 fixture.
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-policy-order'").run();
 
     let applyRest = false;
     for (const file of files) {
