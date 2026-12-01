@@ -10,6 +10,7 @@ const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_
 const activationMigration = readFileSync("migrations/0305_existing_order_commission_snapshot_activation.sql", "utf8");
 const activationGuardsMigration = readFileSync("migrations/0310_existing_order_commission_snapshot_activation_guards.sql", "utf8");
 const zeroSentinelMigration = readFileSync("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", "utf8");
+const zeroSentinelMigration = readFileSync("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", "utf8");
 
 test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
   expect(isCommissionLaunchEnabled(undefined)).toBe(false);
@@ -57,7 +58,7 @@ test("new order API uses protected server setting and rejects stale page state a
 });
 
 test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fields", () => {
-  expect(orderApi).toContain("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null");
+  expect(orderApi).toContain("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0");
   expect(orderApi).toContain("commission_basis_minor === null");
   expect(orderApi).toContain("buyerCommissionPrice?.commissionPolicyVersion ?? null");
   expect(orderApi).toContain("payerTahawyOrderSnapshot?.payerRuleVersion ?? null");
@@ -95,6 +96,10 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(activationGuardsMigration).toContain("trg_order_commercial_snapshot_immutable");
   expect(activationGuardsMigration).toContain("trg_orders_merchant_gross_snapshot_immutable");
   expect(activationGuardsMigration).toContain("AND NOT (OLD.commission_snapshot_required=0 AND NEW.commission_snapshot_required=1)");
+  expect(zeroSentinelMigration).toContain("NEW.commission_basis_minor=0");
+  expect(zeroSentinelMigration).toContain("commission_snapshot_required IS 0");
+  expect(fulfillmentApi).toContain("order.commission_basis_minor !== 0");
+  expect(fulfillmentApi).toContain("AND commission_snapshot_required=0 AND commission_basis_minor=0 AND commission_policy_version IS NULL");
   expect(zeroSentinelMigration).toContain("OLD.commission_basis_minor IS NOT 0");
   expect(fulfillmentApi).toContain("order.commission_basis_minor !== 0");
   expect(fulfillmentApi).toContain("AND commission_snapshot_required=0 AND commission_basis_minor=0 AND commission_policy_version IS NULL");
