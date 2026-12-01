@@ -222,7 +222,7 @@ test("V4 TAHAWY SQLite batch rolls back plan and line when a canonical projectio
   try{
     const ids=seed(db,"rollback");
     const tx=db.transaction(()=>{
-      const value=insertPlan(db,ids,"99");
+      const value=insertPlan(db,ids,"100");
       insertLine(db,ids,value,"99");
       insertCommit(db,ids,value);
     });
