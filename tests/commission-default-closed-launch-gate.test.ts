@@ -10,7 +10,6 @@ const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_
 const activationMigration = readFileSync("migrations/0305_existing_order_commission_snapshot_activation.sql", "utf8");
 const activationGuardsMigration = readFileSync("migrations/0310_existing_order_commission_snapshot_activation_guards.sql", "utf8");
 const zeroSentinelMigration = readFileSync("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", "utf8");
-const zeroSentinelMigration = readFileSync("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", "utf8");
 
 test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
   expect(isCommissionLaunchEnabled(undefined)).toBe(false);
