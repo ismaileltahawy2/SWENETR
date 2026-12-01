@@ -247,18 +247,25 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
   const allocationColumns = db.query("PRAGMA table_info(commission_allocations)")
     .all() as Array<{ name: string }>;
   const allocationColumnNames = allocationColumns.map(column => column.name);
-  const snapshotColumns = [
-    "referral_tree_rule_version",
-    "referral_distribution_policy_version",
-    "commission_destination_policy_version",
-  ].filter(column => allocationColumnNames.includes(column));
-  if (snapshotColumns.includes("commission_destination_policy_version")) {
+  const allocationSnapshotSourceColumns: Record<string, string> = {
+    commission_rate_rule_version: "commission_rate_rule_version",
+    referral_tree_rule_version: "referral_tree_rule_version",
+    referral_distribution_policy_version: "referral_distribution_policy_version",
+    commission_destination_policy_version: "commission_destination_policy_version",
+    rule_version: "commission_split_rule_version",
+  };
+  const fixtureSnapshotColumns = Object.keys(allocationSnapshotSourceColumns)
+    .filter(column => allocationColumnNames.includes(column));
+  if (fixtureSnapshotColumns.includes("commission_destination_policy_version")) {
     const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
     const columns = allocationColumnNames.map(quote);
-    const values = allocationColumnNames.map(column => snapshotColumns.includes(column)
-      ? `COALESCE(NEW.${quote(column)},(SELECT o.${quote(column)} FROM orders o WHERE o.id=NEW.order_id))`
-      : `NEW.${quote(column)}`);
-    const missingSnapshot = snapshotColumns
+    const values = allocationColumnNames.map(column => {
+      const sourceColumn = allocationSnapshotSourceColumns[column];
+      return sourceColumn
+        ? `COALESCE(NEW.${quote(column)},(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id))`
+        : `NEW.${quote(column)}`;
+    });
+    const missingSnapshot = fixtureSnapshotColumns
       .map(column => `NEW.${quote(column)} IS NULL`)
       .join(" OR ");
     db.exec(`
