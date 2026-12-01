@@ -137,7 +137,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       JSON.stringify({ schemaVersion: 2, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["unverified-root"], edgeIds: ["missing-edge"], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] } }),
     ]) {
       expect(() => insertSettlement.run("settlement-invalid-snapshot", "allocation-x", "order-x", "reserve-x", "invalid-snapshot-key", "EGP", invalid, "preparing", null))
-        .toThrow(/attribution snapshot must be valid versioned JSON|must exclude customer registration ancestry/);
+        .toThrow(/attribution snapshot must be valid versioned JSON|must exclude customer registration ancestry|horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
     }
     expect(() => insertSettlement.run("settlement-valid-snapshot", "allocation-x", "order-x", "reserve-x", "valid-snapshot-key", "EGP", valid, "preparing", null))
       .toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
