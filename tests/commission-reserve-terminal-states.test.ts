@@ -3104,7 +3104,7 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
       "reserve-referral-canonical-key",
       "settlement-canonical-valid",
       "EGP",
-      "{}",
+      emptyReferralSettlementSnapshot("allocation-referral-canonical-key", "order-referral-canonical-key", "reserve-referral-canonical-key"),
     );
 
     const insertReclassification = db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)");
