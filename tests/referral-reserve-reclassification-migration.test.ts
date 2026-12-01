@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture, installLegacyV4OrderFixtureTrigger } from "./helpers/apply-test-migration";
 import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
 
 function createDatabase() {
@@ -17,6 +17,7 @@ function createDatabase() {
     if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
   }
   seedApprovedEgpCurrencyFixture(db);
+  installLegacyV4OrderFixtureTrigger(db);
   return db;
 }
 
