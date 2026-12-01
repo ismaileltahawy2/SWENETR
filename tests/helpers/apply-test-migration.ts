@@ -273,7 +273,16 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
       return `CASE WHEN ${needsSnapshot} THEN (SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id) ELSE NEW.${quote(column)} END`;
     });
     const missingSnapshot = fixtureSnapshotColumns
-      .map(column => `NEW.${quote(column)} IS NULL`)
+      .map(column => {
+        const legacyDefault = column === "commission_rate_rule_version"
+          ? "'commission-rate-v1-100bp'"
+          : column === "rule_version"
+            ? "'commission-split-v1-50-40-10'"
+            : null;
+        return legacyDefault
+          ? `NEW.${quote(column)} IS NULL OR NEW.${quote(column)}=${legacyDefault}`
+          : `NEW.${quote(column)} IS NULL`;
+      })
       .join(" OR ");
     db.exec(`
       CREATE TRIGGER IF NOT EXISTS test_current_v5_allocation_policy_snapshot_fixture
