@@ -1590,9 +1590,10 @@ test("referral reserve reclassification schema stays held until destinations rec
 
     db.query(
       `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,referral_distribution_policy_version)
        VALUES ('settlement-reclass','allocation-reserve-reclass','order-reserve-reclass',
-         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}')`,
+         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}',
+         'referral-distribution-v2-dual-vertical-independent-channels')`,
     ).run();
 
     db.query(
@@ -1679,9 +1680,10 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
     ).run();
     db.query(
       `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,referral_distribution_policy_version)
        VALUES ('settlement-reclass-contract','allocation-reclass-contract','order-reclass-contract',
-         'reserve-reclass-contract','settlement-reclass-contract-key','EGP','{"source":"verified-test-fixture"}')`,
+         'reserve-reclass-contract','settlement-reclass-contract-key','EGP','{"source":"verified-test-fixture"}',
+         'referral-distribution-v2-dual-vertical-independent-channels')`,
     ).run();
 
     const insert = (id: string, component: string, destinationKind: string, amount: number, currency = "EGP", key = id) =>
@@ -1751,10 +1753,11 @@ test("full referral reserve can be atomically reclassified to exact held reward 
 
     db.query(
       `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,referral_distribution_policy_version)
        VALUES ('settlement-reclass-success','allocation-reserve-reclass-success',
          'order-reserve-reclass-success','reserve-reclass-success',
-         'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}')`,
+         'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}',
+         'referral-distribution-v2-dual-vertical-independent-channels')`,
     ).run();
     db.query(
       `INSERT INTO commission_reserve_reclassifications
