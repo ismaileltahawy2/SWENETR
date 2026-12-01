@@ -111,7 +111,7 @@ test("V4 TAHAWY keeps the vertical and horizontal pools independent and routes a
   data.orderEvidence.verticalCustomer = { state: "verified_absent", orderId: "order-v4",
     subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.fulfilled_order",
     evidenceIds: ["complete-no-customer-ancestry"], beneficiaryIds: [], snapshotDigest: digest("e"), authoritativeComplete: true };
-  const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalMerchantRecipients: [], verticalCustomerRecipients: [], verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
   expect(plan.poolTransfers).toEqual([]);
   expect(plan.lines).toContainEqual(expect.objectContaining({
     mechanism: "vertical", disposition: "budget_surplus", amountTahawy: "700",
