@@ -2098,7 +2098,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     for (const guard of payerGuards) db.exec(`DROP TRIGGER "${guard.name.replaceAll('"', '""')}"`);
     try {
-      expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')").run(
+      expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')").run(
         "allocation-fractional-referral-components", "order-fractional-referral-components", "commission:fractional-referral-components", "EGP",
         400, 10, "commission-rate-v2-250bp", 5, 4, 1, 1.5, 2.5,
       )).toThrow(/exact safe integer minor-unit amounts/);
