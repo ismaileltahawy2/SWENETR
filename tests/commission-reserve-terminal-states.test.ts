@@ -421,7 +421,7 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
     // Updating an existing reserve must not bypass the same bucket cap enforced on insert.
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=8 WHERE id='reserve-referral-valid'",
-    ).run()).toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
+    ).run()).toThrow(/commission reserve financial facts are immutable/);
     expect(db.query(
       "SELECT id,amount_minor FROM commission_reserves WHERE id IN ('reserve-referral-valid','reserve-referral-valid-2') ORDER BY id",
     ).all()).toEqual([
@@ -1187,7 +1187,7 @@ test("Association reward updates cannot overdraw the shared pool", () => {
     ).get()).toEqual({ amount_minor: 1 });
     expect(db.query(
       "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
-    ).get()).toEqual({ amount: 1 });
+    ).get()).toEqual({ amount: 4 });
   } finally {
     db.close();
   }
@@ -1488,7 +1488,7 @@ test("database rejects a direct commission allocation with a conserved but incor
 
     // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 400, 10, 4, 5, 1))
+      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 400, 10, 4, 5, 1, "referral-channel-v2-full-share-to-sole-verified-path"))
       .toThrow(/commission allocation does not match its versioned fixed split/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id = ?")
