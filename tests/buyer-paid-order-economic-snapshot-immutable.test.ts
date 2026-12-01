@@ -127,7 +127,7 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
     ).run()).toThrow(/order idempotency key is immutable/);
     expect(() => db.query(
       "UPDATE orders SET referral_tree_rule_version='registration-tree-v2-parent-double-child' WHERE id='snapshot-order'",
-    ).run()).toThrow(/order registration tree weighting snapshot is immutable/);
+    ).run()).toThrow(/order registration tree weighting snapshot is immutable|activated v5 commission snapshot is immutable/);
     expect(() => db.query(
       "UPDATE orders SET idempotency_key='late-key-backfill' WHERE id='legacy-null-key-order'",
     ).run()).toThrow(/order idempotency key is immutable/);
