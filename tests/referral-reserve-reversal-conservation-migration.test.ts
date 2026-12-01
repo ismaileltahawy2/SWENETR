@@ -337,7 +337,8 @@ test("referral reward destinations replace their exact pending reclassifications
     db.query(
       `INSERT INTO commission_allocations
         (id, referral_share_minor, referral_tree_share_minor,
-         transaction_referral_share_minor, association_pool_minor, project_share_minor)
+         transaction_referral_share_minor, association_pool_minor, project_share_minor,
+         rule_version, currency)
        VALUES ('allocation-rewards', 100, 60, 40, 0, 0,
          'commission-split-v2-50-20-20-10', 'EGP')`,
     ).run();
