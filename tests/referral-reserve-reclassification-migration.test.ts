@@ -962,10 +962,19 @@ test("v2 referral reward beneficiary identities cannot be reassigned after inser
       .run("beneficiary-immutable-allocation", "beneficiary-immutable-order", "commission:beneficiary-immutable-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-immutable-order'").run();
 
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
-      .run("beneficiary-immutable-tree-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
-      .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
+    const insertGuards = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name IN ('referral_tree_rewards','transaction_referral_rewards') AND lower(sql) LIKE '%before insert%'",
+    ).all() as { name: string; sql: string }[];
+    if (insertGuards.length === 0) throw new Error("Missing referral reward insert guards");
+    for (const guard of insertGuards) db.exec(`DROP TRIGGER "${guard.name.replace(/"/g, '""')}"`);
+    try {
+      db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+        .run("beneficiary-immutable-tree-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
+      db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?,?)")
+        .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-order", "beneficiary-immutable-a", 10, "EGP");
+    } finally {
+      for (const guard of insertGuards) db.exec(guard.sql);
+    }
 
     expect(() => db.query("UPDATE referral_tree_rewards SET beneficiary_user_id=? WHERE id=?")
       .run("beneficiary-immutable-b", "beneficiary-immutable-tree-reward"))
