@@ -2064,11 +2064,11 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
 test("commission allocations reject fractional and unsafe minor-unit snapshots", () => {
   const db = createMigratedDatabase();
   try {
-    const insertOrder = db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)");
+    const insertOrder = db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_snapshot_required,commission_basis_minor) VALUES (?,?,?,?,?,?,?,?,?,?,0,0)");
     insertOrder.run("order-fractional-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
     const payerGuards = db.query(
       "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND instr(lower(sql),'commission allocation')>0 AND (instr(lower(sql),'payer snapshot')>0 OR instr(lower(sql),'buyer-paid order snapshot')>0)",
     ).all() as Array<{ name: string; sql: string }>;
@@ -2079,12 +2079,12 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     try {
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
-      400, 10.5, 5, 4, 1,
+      400, 10.5, "commission-rate-v2-250bp", 5, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(() => insertAllocation.run(
       "allocation-unsafe-commission", "order-unsafe-commission", "commission:unsafe", "EGP",
-      400, Number.MAX_SAFE_INTEGER + 1, 5, 4, 1,
+      400, Number.MAX_SAFE_INTEGER + 1, "commission-rate-v2-250bp", 5, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
           expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
