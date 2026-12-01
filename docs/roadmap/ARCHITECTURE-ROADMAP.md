@@ -2,7 +2,7 @@
 
 **Status:** Dependency-ordered planning baseline with current workstream evidence  
 **Authority:** docs/architecture/CONTROL-PLANE.md  
-**Last reconciled:** 2026-11-30  
+**Last reconciled:** 2026-12-02  
 **Rule:** A roadmap item is not complete because it is documented or because a different branch passed CI.
 
 ## 1. Release gates
@@ -12,12 +12,12 @@ These gates apply before any public release or production financial behavior:
 | Gate | Required evidence | Current disposition |
 |---|---|---|
 | Product/source parity | Complete source/config/binding migration from the current Higgsfield project; tracked-file and approved-feature comparison | **Open** — README still states full source migration is incomplete |
-| Architecture and policy | Owner decisions mapped to canonical domain contracts; no unresolved active-policy contradictions | **In progress** — isolated architecture branch; vertical weighting implementation gap explicitly remains |
+| Architecture and policy | Owner decisions mapped to canonical domain contracts; no unresolved active-policy contradictions | **In progress** — architecture baseline is integrated; source-to-domain traceability and exact implementation/evidence reconciliation remain open |
 | Legal, provider and privacy | Jurisdiction-specific activity classification, contracts, licensed payment-provider roles, privacy/consumer/tax review | **Open** — design boundary documented; no professional clearance claimed |
 | Security and authorization | Least privilege, scoped roles, abuse controls, secrets handling, audit and negative authorization tests | **Open** — must be verified on the final source head |
 | D1 and migrations | Disposable isolated D1, ordered migration, rollback, interrupted migration and backup/restore evidence | **Open** — local emulator evidence is not equivalent to real isolated D1 acceptance |
 | Runtime and platform | Worker SSR/build, HTTP/RPC security, currency runtime, anonymous/static access and auth journey | **Open** — hosted/environment acceptance is not established |
-| Full test suite | Full Bun suite and workspace suites green on exact candidate head | **Open** — current feature head is red; Termux result absent |
+| Full test suite | Full Bun suite and workspace suites green on exact candidate head | **Open** — current PR #218 exact head has no completed full-suite result; Termux result absent |
 | Device acceptance | Full requested device run with exact SHA, logs and exit code 0 | **Open** — Issue #215 has no posted runner result |
 | UI/design readiness | Approved design system, complete Arabic/English journeys, responsive/accessibility checks and final design QA | **Open** — this architecture PR does not implement UI |
 | Owner release command | Explicit owner command after all required gates | **Not authorized** |
@@ -61,12 +61,12 @@ Do not run two branches that independently rewrite the same migration sequence, 
 
 ## 4. Current candidate branches and evidence
 
-This is a live evidence snapshot refreshed **2026-12-01**. Statuses are tied to the exact refs below; a green result never transfers between branches.
+This is a live evidence snapshot refreshed **2026-12-02**. Statuses are tied to the exact refs below; a green result never transfers between branches.
 
 | Scope | Exact head / state | Current evidence | State |
 |---|---|---|---|
 | Architecture control plane / PR #220 | Merged to `main` on 2026-11-30; merge commit `663bea31c13fef748ae6dcd969ac8d1e31b00a22` | GitHub confirms merged; control plane, roadmap, Knowledge Base, business-model and IP baseline are now in main | **Integrated documentation baseline**; implementation and cross-domain traceability remain open |
-| V4 read-only reconciliation / PR #218 | `feat/issue-217-v4-pending-promotion-20261128` @ `1480ed77e4138cad26c115f424edf66c5c4b7789`; Draft/open | CircleCI `ci/circleci: verify` success on this exact SHA; the configured job runs full Bun/package suites, UI/adaptation, lint, typecheck, D1 rollback/backup-restore, Worker/security/currency runtime and production build. GitHub Actions retries were cancelled before completion; duplicate test binding corrected on current head | **Hosted exact-head verification green**; Termux/device acceptance remains separate |
+| V4 read-only reconciliation / PR #218 | `feat/issue-217-v4-pending-promotion-20261128` @ `fc00033b78c48dd28b55571e51b9d78356f93305`; Draft/open | PR body reports current-head GitHub Actions and DroidRunner/Termux checks queued, neither complete. Earlier CircleCI/lint/typecheck results are not transferable to this SHA. Termux Issue #215 targets this exact SHA; no device result or exit code 0 is posted. | **Current exact-head acceptance pending**; do not claim full-suite, D1, Worker, security, currency or production-build success |
 | Integrated Issue #200 / PR #202 | `fix/termux-issue-200-full-suite-20261127` @ `2f7e7ecf03e719a8a857cf9886164a0d14ef8f28`; Draft/open | CircleCI `ci/circleci: verify` failure on this exact SHA | **Not accepted**; diagnose exact-head failure before integration |
 | Shared payer split / PR #169 | `fix/shared-commission-payer-split-20261124` @ `3d9c74f57e84de1645e2ef8add4000cbd4c57fdf`; Draft/open | CircleCI `ci/circleci: verify` failure on this exact SHA | **Not accepted**; remains a dependency of #202, not an independent merge target |
 | Termux verification defects / PR #97 | `fix/termux-verification-defects-20261122` @ `a7793adcd7302e012163980dd5657685d02bffb4`; Draft/open | CircleCI `ci/circleci: verify` success on this exact SHA; GitHub reports mergeable=false | **Hosted CI green, ancestry/mergeability unresolved**; no merge |
@@ -75,7 +75,7 @@ This is a live evidence snapshot refreshed **2026-12-01**. Statuses are tied to 
 | PR #220 | Merged to main | Merge commit `663bea31c13fef748ae6dcd969ac8d1e31b00a22` | Integrated; do not describe as isolated or unmerged |
 | Issue #215 — Termux/device full suite | No posted runner result for the current #218 head | No device exit code 0 established | Device acceptance remains open |
 
-The #218 audit is intentionally read-only. Its CircleCI green status does not establish that the currently running GitHub Actions full suite has passed, nor does it replace Termux/device acceptance. The architecture baseline from #220 is already integrated into main; the remaining architecture work is source-to-domain traceability and resolution of implementation/evidence gaps, not creation of another architecture branch.
+The #218 audit is intentionally read-only. Its current exact head `fc00033b78c48dd28b55571e51b9d78356f93305` has no completed full-suite or device result in the latest PR evidence. Earlier green checks on older SHAs do not transfer to this head. The current source-level financial boundary remains read-only: no duplicate journal posting, funded promotion, collection, reserve release, settlement, payout, deployment or publication. The architecture baseline from #220 is already integrated into main; the remaining architecture work is source-to-domain traceability and resolution of implementation/evidence gaps, not creation of another architecture branch.
 
 PR #223 contains a superseded 1% commission policy and must not be treated as the current policy baseline or merged as a policy source.
 
