@@ -208,6 +208,8 @@ test("referral settlement cannot commit before both referral components are full
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer",
         "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP",
+        "registration-tree-v1-child-double-parent",
+        "referral-distribution-v2-dual-vertical-independent-channels",
         2_500, 2_500, 102_500, 100_000);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-other-allocation","settlement-other-order","commission:settlement-other-order","EGP",
