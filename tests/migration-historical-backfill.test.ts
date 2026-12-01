@@ -457,15 +457,15 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
     insertUser(db, "association-history-seller", "merchant");
     insertUser(db, "association-history-recipient", "merchant");
 
-    db.query(\`
+    db.query(`
       INSERT INTO canonical_product_identities
         (id,brand,model,condition,canonical_key,verification_status,verified_at)
       VALUES
         ('association-history-canonical','Test','Association history','new',
          'association-history-canonical-key','verified','2026-11-01T00:00:00Z')
-    \`).run();
+    `).run();
 
-    db.query(\`
+    db.query(`
       INSERT INTO products
         (id,owner_id,title,price_minor,currency,stock,canonical_product_id)
       VALUES
@@ -473,9 +473,9 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          10000,'EGP',10,'association-history-canonical'),
         ('association-history-recipient-product','association-history-recipient','Matching product',
          10000,'EGP',10,'association-history-canonical')
-    \`).run();
+    `).run();
 
-    db.query(\`
+    db.query(`
       INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
@@ -485,9 +485,9 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-history-seller','Association history buyer','01000000002',
          'Association history address',1,10000,10000,10000,'EGP','fulfilled',
          'association-history-canonical')
-    \`).run();
+    `).run();
 
-    db.query(\`
+    db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          project_share_minor,referral_share_minor,association_pool_minor,
@@ -500,11 +500,11 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-history-allocation-key','EGP',10000,100,50,40,10,20,20,
          '10000','5000','2000','2000','1000','tahawy-v1',
          'commission-split-v2-50-20-20-10')
-    \`).run();
+    `).run();
 
     for (let index = 1; index <= 3; index += 1) {
-      const orderId = \`association-history-recipient-sale-\${index}\`;
-      db.query(\`
+      const orderId = `association-history-recipient-sale-${index}`;
+      db.query(`
         INSERT INTO orders
           (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
            quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
@@ -513,17 +513,17 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
           (?, 'association-history-recipient-product','association-history-recipient',
            ?, '01000000003','Association history address',1,10000,10000,10000,
            'EGP','fulfilled','association-history-canonical')
-      \`).run(orderId, \`Association history customer \${index}\`);
-      db.query(\`
+      `).run(orderId, `Association history customer ${index}`);
+      db.query(`
         INSERT INTO commission_allocations
           (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
            project_share_minor,referral_share_minor,association_pool_minor)
         VALUES (?, ?, ?, 'EGP',10000,100,50,40,10)
-      \`).run(\`association-history-sale-allocation-\${index}\`,orderId,
-        \`association-history-sale-key-\${index}\`);
+      `).run(`association-history-sale-allocation-${index}`,orderId,
+        `association-history-sale-key-${index}`);
     }
 
-    db.query(\`
+    db.query(`
       INSERT INTO association_pool_rewards
         (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
          currency,status,eligibility_snapshot)
@@ -532,9 +532,9 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-history-order','association-history-recipient',
          'association-history-recipient-product',1,'EGP','held',
          'verified-canonical-product-and-three-sales')
-    \`).run();
+    `).run();
 
-    db.query(\`
+    db.query(`
       INSERT INTO association_reward_tahawy
         (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
          currency,rule_version,eligibility_snapshot,status)
@@ -544,9 +544,9 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-history-recipient-product','400','EGP',
          'commission-split-v2-50-20-20-10',
          'verified-canonical-product-and-three-sales','held')
-    \`).run();
+    `).run();
 
-    db.query(\`
+    db.query(`
       INSERT INTO tahawy_aggregation_book_entries
         (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
          source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
@@ -557,7 +557,7 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-history-tahawy-reward','400','1','EGP',2,
          '2026-11-01T12:00:00.000Z','association-history-policy-v1',
          'association-history-claim-key')
-    \`).run();
+    `).run();
 
 
     // Preserve one-sided historical projections independently. These are seeded
@@ -626,11 +626,11 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
       if (name > "0078_association_tahawy_aggregate_pool_cap.sql") applyMigration(db, name);
     }
 
-    expect(db.query(\`
+    expect(db.query(`
       SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
              currency,status,eligibility_snapshot
       FROM association_pool_rewards WHERE id='association-history-minor-reward'
-    \`).get()).toEqual({
+    `).get()).toEqual({
       id: "association-history-minor-reward",
       allocation_id: "association-history-allocation",
       order_id: "association-history-order",
@@ -642,11 +642,11 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
       eligibility_snapshot: "verified-canonical-product-and-three-sales",
     });
 
-    expect(db.query(\`
+    expect(db.query(`
       SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
              currency,rule_version,eligibility_snapshot,status
       FROM association_reward_tahawy WHERE id='association-history-tahawy-reward'
-    \`).get()).toEqual({
+    `).get()).toEqual({
       id: "association-history-tahawy-reward",
       allocation_id: "association-history-allocation",
       order_id: "association-history-order",
@@ -659,12 +659,12 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
       status: "held",
     });
 
-    expect(db.query(\`
+    expect(db.query(`
       SELECT id,account_user_id,entry_kind,source_entitlement_type,
              source_entitlement_id,amount_tahawy,source_amount_minor,
              source_currency,source_minor_digits,choice_policy_version
       FROM tahawy_aggregation_book_entries WHERE id='association-history-claim'
-    \`).get()).toEqual({
+    `).get()).toEqual({
       id: "association-history-claim",
       account_user_id: "association-history-recipient",
       entry_kind: "claim",
@@ -735,7 +735,7 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-tahawy-only-new-claim-key')
     `).run()).toThrow();
 
-    expect(() => db.query(\`
+    expect(() => db.query(`
       INSERT INTO tahawy_aggregation_book_entries
         (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
          source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
@@ -746,7 +746,7 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
          'association-history-tahawy-reward','400','1','EGP',2,
          '2026-11-01T12:01:00.000Z','association-history-policy-v1',
          'association-history-duplicate-claim-key')
-    \`).run()).toThrow();
+    `).run()).toThrow();
 
     expect(() => db.query(
       "UPDATE tahawy_aggregation_book_entries SET amount_tahawy='401' WHERE id='association-history-claim'",
