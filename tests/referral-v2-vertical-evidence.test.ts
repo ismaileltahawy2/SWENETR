@@ -259,12 +259,6 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
         id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
         amount_minor INTEGER NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL
       );
-      CREATE TABLE commission_referral_held_components (
-        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
-        reserve_id TEXT NOT NULL, component_key TEXT NOT NULL, amount_minor INTEGER NOT NULL,
-        currency TEXT NOT NULL, reason TEXT NOT NULL, evidence_sha256 TEXT NOT NULL,
-        idempotency_key TEXT NOT NULL
-      );
       CREATE TABLE referral_tree_edges (
         id TEXT PRIMARY KEY, parent_user_id TEXT NOT NULL, child_user_id TEXT NOT NULL,
         status TEXT NOT NULL CHECK (status IN ('held','verified','rejected','reversed'))
