@@ -270,7 +270,7 @@ export async function recoverAgentEffectExecutionAttempt(
              AND effect.status='outcome_unknown' AND effect.outcome_sha256=?
          )`,
       ).bind(crypto.randomUUID(),principal.identity,row.attempt_id,evidence,evidenceHash,
-        input.idempotencyKey+":audit",now,row.attempt_id,evidenceHash,evidenceHash),
+        input.idempotencyKey+":outcome-unknown:audit",now,row.attempt_id,evidenceHash,evidenceHash),
     ]);
     const allWritesCommitted = results.every(result=>result.success===true &&
       (result.meta?.changes??0)===1);
@@ -292,7 +292,7 @@ export async function recoverAgentEffectExecutionAttempt(
          FROM agent_effect_execution_attempts attempt
          JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
          WHERE attempt.attempt_id=?`,
-      ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":audit",row.attempt_id).first<{
+      ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":outcome-unknown:audit",row.attempt_id).first<{
         attempt_status:string;outcome_sha256:string|null;
         effect_status:string;effect_outcome_sha256:string|null;audit_recorded:number;
       }>();
@@ -322,7 +322,7 @@ export async function recoverAgentEffectExecutionAttempt(
        FROM agent_effect_execution_attempts attempt
        JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
        WHERE attempt.attempt_id=?`,
-    ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":audit",row.attempt_id).first<{
+    ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":outcome-unknown:audit",row.attempt_id).first<{
       attempt_status:string;outcome_sha256:string|null;
       effect_status:string;effect_outcome_sha256:string|null;audit_recorded:number;
     }>();
