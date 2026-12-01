@@ -9,6 +9,7 @@ const tahawyGateMigration = readFileSync("migrations/0302_commission_snapshot_la
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
 const activationMigration = readFileSync("migrations/0305_existing_order_commission_snapshot_activation.sql", "utf8");
 const activationGuardsMigration = readFileSync("migrations/0310_existing_order_commission_snapshot_activation_guards.sql", "utf8");
+const zeroSentinelMigration = readFileSync("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", "utf8");
 
 test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
   expect(isCommissionLaunchEnabled(undefined)).toBe(false);
@@ -94,6 +95,9 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(activationGuardsMigration).toContain("trg_order_commercial_snapshot_immutable");
   expect(activationGuardsMigration).toContain("trg_orders_merchant_gross_snapshot_immutable");
   expect(activationGuardsMigration).toContain("AND NOT (OLD.commission_snapshot_required=0 AND NEW.commission_snapshot_required=1)");
+  expect(zeroSentinelMigration).toContain("OLD.commission_basis_minor IS NOT 0");
+  expect(fulfillmentApi).toContain("order.commission_basis_minor !== 0");
+  expect(fulfillmentApi).toContain("AND commission_snapshot_required=0 AND commission_basis_minor=0 AND commission_policy_version IS NULL");
 });
 
 test("exact TAHAWY API response does not expose rounded integer-minor projections", () => {
