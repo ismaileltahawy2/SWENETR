@@ -15,7 +15,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   for (const file of files) {
     if (file === stopBeforeMigration) break;
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -43,7 +43,7 @@ function createEligibleAssociationRewardDatabase() {
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
   }
 
   const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
@@ -3282,7 +3282,7 @@ test("migration 0245 preserves populated route notifications and their read stat
       join(new URL("../migrations/", import.meta.url).pathname, "0245_general_notifications_with_scoped_stockout_audit.sql"),
       "utf8",
     );
-    applyTestMigration(db, "0245_general_notifications_with_scoped_stockout_audit.sql", migration);
+    applyTestMigration(db, "0245_general_notifications_with_scoped_stockout_audit.sql", migration, { seedApprovedEgpCurrency: true });
 
     expect(db.query(
       "SELECT id,user_id,kind,route_id,title,message,created_at,read_at FROM user_notifications ORDER BY id",
