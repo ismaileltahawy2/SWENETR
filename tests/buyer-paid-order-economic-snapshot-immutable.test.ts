@@ -89,9 +89,14 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
 
     // The authenticated customer account link has its own earlier immutable
     // identity guard (migration 0070), separate from the economic trigger 0182.
-    expect(() => db.query(
+    expect(db.query("SELECT customer_user_id FROM orders WHERE id='snapshot-order'").get())
+      .toEqual({ customer_user_id: "snapshot-customer" });
+    const customerIdentityUpdate = db.query(
       "UPDATE orders SET customer_user_id='snapshot-other-customer' WHERE id='snapshot-order'",
-    ).run()).toThrow(/order customer identity is immutable/);
+    ).run() as { changes: number };
+    expect(customerIdentityUpdate.changes).toBe(0);
+    expect(db.query("SELECT customer_user_id FROM orders WHERE id='snapshot-order'").get())
+      .toEqual({ customer_user_id: "snapshot-customer" });
     expect(() => db.query(
       "UPDATE orders SET idempotency_key='replacement-request-key' WHERE id='snapshot-order'",
     ).run()).toThrow(/order idempotency key is immutable/);
