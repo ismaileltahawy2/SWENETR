@@ -775,7 +775,7 @@ test("referral settlement cannot commit before both referral components are full
     expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='v2-transaction-reward-crossing-boundary'").run())
       .toThrow(/v2 transaction referral reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM transaction_referral_rewards WHERE id='v2-transaction-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
-      .toEqual({ allocation_id: "v2-cross-target-allocation", order_id: "settlement-other-order" });
+      .toEqual({ allocation_id: "v2-cross-target-allocation", order_id: "settlement-cross-target-order" });
     expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation' WHERE id='v2-transaction-reward-crossing-boundary'").run())
       .toThrow(/v2 transaction referral reward attribution is immutable/);
     expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
