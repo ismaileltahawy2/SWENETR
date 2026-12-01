@@ -2068,9 +2068,13 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
-    const payerGuard = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_buyer_paid_order_snapshot'").get() as { sql: string } | null;
-    if (!payerGuard?.sql) throw new Error("Missing payer snapshot guard");
-    db.exec("DROP TRIGGER trg_commission_allocation_matches_buyer_paid_order_snapshot");
+    const payerGuards = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND instr(sql,'commission allocation must match the immutable commission payer snapshot')>0",
+    ).all() as Array<{ name: string; sql: string }>;
+    if (payerGuards.length === 0) throw new Error("Missing commission payer snapshot allocation guard");
+    for (const guard of payerGuards) {
+      db.exec(`DROP TRIGGER "${guard.name.replaceAll('"', '""')}"`);
+    }
     try {
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
@@ -2085,7 +2089,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
           expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
         .toEqual({ count: 0 });
     } finally {
-      db.exec(payerGuard.sql);
+      for (const guard of payerGuards) db.transaction(() => db.exec(guard.sql))();
     }
 
     insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
@@ -2157,20 +2161,31 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
 test("Association pool reward ledger rejects fractional and unsafe minor-unit amounts", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
-    const insert = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)");
+    const eligibilityGuards = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND (instr(lower(sql),'association reward exceeds remaining association pool')>0 OR instr(lower(sql),'association reward requires complete timestamped canonical eligibility')>0)",
+    ).all() as Array<{ name: string; sql: string }>;
+    if (eligibilityGuards.length === 0) throw new Error("Missing Association eligibility/cap guards");
+    for (const guard of eligibilityGuards) {
+      db.exec(`DROP TRIGGER "${guard.name.replaceAll('"', '""')}"`);
+    }
+    try {
+      const insert = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)");
 
-    expect(() => insert.run(
-      "association-reward-fractional-minor", "allocation-reserve-test", "order-reserve-test",
-      "association-eligible-merchant", "association-eligible-product", 0.5, "EGP", "{}",
-    )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount|association reward exceeds remaining association pool/);
+      for (const [id, amount] of [
+        ["association-reward-fractional-minor", 0.5],
+        ["association-reward-unsafe-minor", Number.MAX_SAFE_INTEGER + 1],
+      ] as const) {
+        expect(() => insert.run(
+          id, "allocation-reserve-test", "order-reserve-test",
+          "association-eligible-merchant", "association-eligible-product", amount, "EGP", "verified-test-fixture",
+        )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount/);
+      }
 
-    expect(() => insert.run(
-      "association-reward-unsafe-minor", "allocation-reserve-test", "order-reserve-test",
-      "association-eligible-merchant", "association-eligible-product", Number.MAX_SAFE_INTEGER + 1, "EGP", "{}",
-    )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount/);
-
-    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional-minor','association-reward-unsafe-minor')").get())
-      .toEqual({ count: 0 });
+      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional-minor','association-reward-unsafe-minor')").get())
+        .toEqual({ count: 0 });
+    } finally {
+      for (const guard of eligibilityGuards) db.transaction(() => db.exec(guard.sql))();
+    }
   } finally {
     db.close();
   }
