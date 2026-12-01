@@ -104,7 +104,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("buyerCommissionPrice.sellerNetMinor");
   expect(handler).toContain("commission_snapshot_required,commission_policy_version");
   expect(handler).toContain("buyer_payable_total_minor");
-  expect(handler).toContain("total_minor,commission_basis_minor,currency,status");
+  expect(handler).toContain("total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status");
   expect(handler).toContain("catch {");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
 
@@ -152,7 +152,7 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
   expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR o.buyer_payable_total_minor IS NOT NULL)");
   expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version,o.idempotency_key");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
@@ -271,7 +271,7 @@ test("fulfillment requires the complete immutable shared commission snapshot", (
   expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("seller_net_minor");
   expect(handler).toContain("commission_basis_minor");
-  expect(handler).toContain("لقطة عمولة المشتري غير موجودة");
+  expect(handler).toContain("لقطة العمولة المشتركة غير موجودة");
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
   const snapshotValidationIndex = handler.indexOf("hasValidBuyerPaidCommissionOrderSnapshot");
   const allocationWriterIndex = handler.indexOf("const allocationId = uuid()");
@@ -617,7 +617,7 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
   const start = orderPlacementSource.indexOf("export const placeOrder");
   const handler = orderPlacementSource.slice(start);
 
-  expect(handler).toContain("canonical_product_id,deleted_at FROM products WHERE id=?");
+  expect(handler).toContain("p.canonical_product_id,p.deleted_at FROM products p");
   expect(handler).toContain('product.deleted_at !== null');
   expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
 });
@@ -637,17 +637,17 @@ test("fulfilled-order reporting FX endpoint is disabled under the display-only F
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/);
 });
 
-test("product creation is EGP-only and snapshots two minor digits at the write boundary", () => {
+test("product creation requires an approved currency and snapshots its minor precision at the write boundary", () => {
   const start = productSource.indexOf("export const createProduct");
   const end = productSource.indexOf("export const deleteMerchantProduct", start + 1);
   const handler = productSource.slice(start, end);
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  expect(handler).toContain("majorToMinorUnits(price, 2)");
+  expect(handler).toContain("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)");
   expect(handler).toContain("price_minor,currency,stock,status,canonical_product_id");
-  expect(handler).toContain("'EGP'");
-  expect(handler).not.toContain("data.currency");
+  expect(handler).toContain("currencyDefinition.minor_unit_precision");
+  expect(handler).toContain("data.currency");
   expect(handler).not.toContain("currency: z.");
 });
 
