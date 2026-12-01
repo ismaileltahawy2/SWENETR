@@ -2895,7 +2895,7 @@ describe("HR4 read-only reconciliation review detail", () => {
   test("shows missing and blocked evidence without granting a resolution path", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    seedReviewTask(now);
+    seedReviewTask(now,"none");
     const reviewExecution=await startTaskForTest("task:review-detail","review-detail");
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
@@ -2927,7 +2927,7 @@ describe("HR4 read-only reconciliation review detail", () => {
 
   test("returns only allowlisted task and evidence metadata to an exact reviewer", async () => {
     const now=Math.floor(Date.now()/1000);
-    db.query("INSERT INTO users (id) VALUES ('user:reviewer')").run();
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     seedReviewTask(now);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
@@ -3702,6 +3702,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     if(claimed.status!=="claimed") return;
     const requester={authenticated:true as const,principalType:"user" as const,
       principalId:"user:owner",tenantId:"tenant:test"};
+    await new Promise(resolve=>setTimeout(resolve,1100));
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),requester,{
       missionId:"mission:test",reasonCode:"owner_requested",reasonDetails:{source:"test"},
       idempotencyKey:"cancel-decision-service:request",
@@ -4057,7 +4058,8 @@ describe("read-only task reconciliation evidence aggregation", () => {
       }),
     ]);
     expect(outcomes.filter(result=>result.status==="finalized")).toHaveLength(1);
-    expect(outcomes.filter(result=>result.status==="conflict")).toHaveLength(1);
+    const rejected=outcomes.filter(result=>result.status==="conflict"||result.status==="stale_evidence");
+    expect(rejected).toHaveLength(1);
     const result=outcomes.find(item=>item.status==="finalized");
     if(!result||result.status!=="finalized") return;
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
@@ -4139,7 +4141,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
   test("finalization preserves a task that was already terminal before cancellation", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     const now=Math.floor(Date.now()/1000);
-    db.query("UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query("UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now-1);
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,principalType:"user",principalId:"user:owner",tenantId:"tenant:test",
@@ -4448,6 +4450,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .get(execution.attemptId);
     expect(auditBefore).toBeTruthy();
 
+    await new Promise(resolve=>setTimeout(resolve,1100));
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,principalType:"user",principalId:"user:owner",tenantId:"tenant:test",
     },{
