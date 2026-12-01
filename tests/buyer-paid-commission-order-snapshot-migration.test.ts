@@ -671,6 +671,95 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     });
     const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
     const snapshotSha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+    // Narrow diagnostic guards identify which journal projection diverges from
+    // the immutable vault row, while leaving the production canonical guard intact.
+    db.exec(`
+      CREATE TRIGGER test_diag_commission_hold_source
+      BEFORE INSERT ON commission_ledger_entries
+      WHEN NEW.id LIKE 'commission-hold:%' AND NOT EXISTS (
+        SELECT 1 FROM commission_pending_vault v
+        WHERE NEW.id='commission-hold:'||v.id AND NEW.source_table='commission_pending_vault'
+          AND NEW.source_id=v.id AND NEW.order_id IS v.order_id AND NEW.line_id IS NULL
+          AND NEW.entry_kind='commission_hold' AND NEW.account_code='commission_pending'
+          AND NEW.component='commission_total' AND NEW.recipient_id IS NULL
+          AND NEW.disposition=v.state AND NEW.reason IS NULL
+          AND NEW.unit_domain='currency_minor' AND NEW.currency IS v.currency
+          AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
+          AND NEW.currency_definition_version_id IS v.currency_definition_version_id
+          AND NEW.amount_minor IS v.commission_total_minor AND NEW.amount_tahawy IS NULL
+          AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+          AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+          AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+          AND NEW.destination_policy_version IS v.destination_policy_version
+          AND NEW.source_sha256 IS v.payload_sha256
+          AND NEW.idempotency_key='commission-ledger:hold:'||v.id AND NEW.created_at IS v.created_at
+      )
+      BEGIN SELECT RAISE(ABORT,'diagnostic: cash commission hold projection mismatch'); END;
+      CREATE TRIGGER test_diag_commission_buyer_source
+      BEFORE INSERT ON commission_ledger_entries
+      WHEN NEW.id LIKE 'commission-buyer-payer:%' AND NOT EXISTS (
+        SELECT 1 FROM commission_pending_vault v
+        WHERE NEW.id='commission-buyer-payer:'||v.id AND NEW.source_table='commission_pending_vault'
+          AND NEW.source_id=v.id||':buyer' AND NEW.order_id IS v.order_id AND NEW.line_id IS NULL
+          AND NEW.entry_kind='entitlement' AND NEW.account_code='buyer_commission'
+          AND NEW.component='buyer_payer' AND NEW.recipient_id IS NULL
+          AND NEW.disposition=v.state AND NEW.reason IS NULL
+          AND NEW.unit_domain='currency_minor' AND NEW.currency IS v.currency
+          AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
+          AND NEW.currency_definition_version_id IS v.currency_definition_version_id
+          AND NEW.amount_minor IS v.buyer_commission_minor AND NEW.amount_tahawy IS NULL
+          AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+          AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+          AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+          AND NEW.destination_policy_version IS v.destination_policy_version
+          AND NEW.source_sha256 IS v.payload_sha256
+          AND NEW.idempotency_key='commission-ledger:buyer-payer:'||v.id AND NEW.created_at IS v.created_at
+      )
+      BEGIN SELECT RAISE(ABORT,'diagnostic: buyer payer projection mismatch'); END;
+      CREATE TRIGGER test_diag_commission_seller_source
+      BEFORE INSERT ON commission_ledger_entries
+      WHEN NEW.id LIKE 'commission-seller-payer:%' AND NOT EXISTS (
+        SELECT 1 FROM commission_pending_vault v
+        WHERE NEW.id='commission-seller-payer:'||v.id AND NEW.source_table='commission_pending_vault'
+          AND NEW.source_id=v.id||':seller' AND NEW.order_id IS v.order_id AND NEW.line_id IS NULL
+          AND NEW.entry_kind='entitlement' AND NEW.account_code='seller_commission'
+          AND NEW.component='seller_payer' AND NEW.recipient_id IS NULL
+          AND NEW.disposition=v.state AND NEW.reason IS NULL
+          AND NEW.unit_domain='currency_minor' AND NEW.currency IS v.currency
+          AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
+          AND NEW.currency_definition_version_id IS v.currency_definition_version_id
+          AND NEW.amount_minor IS v.seller_commission_minor AND NEW.amount_tahawy IS NULL
+          AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+          AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+          AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+          AND NEW.destination_policy_version IS v.destination_policy_version
+          AND NEW.source_sha256 IS v.payload_sha256
+          AND NEW.idempotency_key='commission-ledger:seller-payer:'||v.id AND NEW.created_at IS v.created_at
+      )
+      BEGIN SELECT RAISE(ABORT,'diagnostic: seller payer projection mismatch'); END;
+      CREATE TRIGGER test_diag_commission_tahawy_hold_source
+      BEFORE INSERT ON commission_ledger_entries
+      WHEN NEW.id LIKE 'commission-tahawy-hold:%' AND NOT EXISTS (
+        SELECT 1 FROM commission_pending_vault v
+        WHERE NEW.id='commission-tahawy-hold:'||v.id AND NEW.source_table='commission_pending_vault'
+          AND NEW.source_id=v.id||':tahawy:hold' AND NEW.order_id IS v.order_id AND NEW.line_id IS NULL
+          AND NEW.entry_kind='commission_hold' AND NEW.account_code='commission_pending'
+          AND NEW.component='tahawy' AND NEW.recipient_id IS NULL
+          AND NEW.disposition='policy_review' AND NEW.reason IS NULL
+          AND NEW.unit_domain='tahawy_units' AND NEW.currency IS NULL
+          AND NEW.currency_minor_unit_precision IS NULL AND NEW.currency_definition_version_id IS NULL
+          AND NEW.amount_minor IS NULL AND NEW.amount_tahawy IS v.commission_tahawy
+          AND NEW.source_currency IS v.currency
+          AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+          AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+          AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+          AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+          AND NEW.destination_policy_version IS v.destination_policy_version
+          AND NEW.source_sha256 IS v.payload_sha256
+          AND NEW.idempotency_key='commission-ledger:tahawy-hold:'||v.id AND NEW.created_at IS v.created_at
+      )
+      BEGIN SELECT RAISE(ABORT,'diagnostic: TAHAWY hold projection mismatch'); END;
+    `);
     db.query(`INSERT INTO commission_pending_vault (
       id,order_id,merchant_id,currency,currency_minor_unit_precision,currency_definition_version_id,
       gross_minor,commission_total_minor,buyer_commission_minor,
