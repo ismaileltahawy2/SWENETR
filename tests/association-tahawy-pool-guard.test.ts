@@ -33,11 +33,11 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
 
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('sold-product', 'seller', 'Test Product', 10000, 'EGP', 10, 'canonical-product')
+    VALUES ('sold-product', 'seller', 'Test Product', 4000, 'EGP', 10, 'canonical-product')
   `).run();
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('association-product', 'association-merchant', 'Same Test Product', 10000, 'EGP', 10, 'canonical-product')
+    VALUES ('association-product', 'association-merchant', 'Same Test Product', 4000, 'EGP', 10, 'canonical-product')
   `).run();
 
   db.query(`
@@ -47,7 +47,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       status, canonical_product_id
     ) VALUES (
       'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
-      'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product'
+      'Test Address', 1, 4000, 4000, 'EGP', 'accepted', 'canonical-product'
     )
   `).run();
 
@@ -58,12 +58,12 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       referral_tree_share_minor, transaction_referral_share_minor,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
-      tahawy_rule_version, rule_version
+      tahawy_rule_version, rule_version, commission_rate_basis_points, commission_rate_version
     ) VALUES (
       'association-allocation', 'association-order', 'association-allocation-key',
-      'EGP', 10000, 100, 50, 40, 10, 20, 20,
+      'EGP', 4000, 100, 50, 40, 10, 20, 20,
       ?, ?, ?, ?, ?,
-      'tahawy-v1', 'commission-split-v2-50-20-20-10'
+      'tahawy-v1', 'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp'
     )
   `).run(
     commissionTahawy,
@@ -86,13 +86,16 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
           delivery_address, quantity, unit_price_minor, total_minor, currency,
           status, canonical_product_id
         ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
-          'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product')
+          'Test Address', 1, 4000, 4000, 'EGP', 'accepted', 'canonical-product')
       `).run(saleOrderId, `Customer ${index}`);
       db.query(`
         INSERT INTO commission_allocations (
           id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-          project_share_minor, referral_share_minor, association_pool_minor
-        ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+          project_share_minor, referral_share_minor, association_pool_minor,
+          referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+          commission_rate_basis_points, commission_rate_version
+        ) VALUES (?, ?, ?, 'EGP', 4000, 100, 50, 40, 10, 20, 20,
+          'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
       `).run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`);
       db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
     }
@@ -107,14 +110,17 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
         id, product_id, merchant_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         status, canonical_product_id
-      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000,
+      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 4000, 4000,
         'EGP', 'accepted', 'canonical-product')
     `).run(orderId, productId, merchantId, `Customer ${index}`);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-        project_share_minor, referral_share_minor, association_pool_minor
-      ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+        project_share_minor, referral_share_minor, association_pool_minor,
+        referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+        commission_rate_basis_points, commission_rate_version
+      ) VALUES (?, ?, ?, 'EGP', 4000, 100, 50, 40, 10, 20, 20,
+        'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
     `).run(`allocation-${orderId}`, orderId, `commission:${orderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(orderId);
   }
@@ -172,6 +178,28 @@ describe("TAHAWY Association pool context guard", () => {
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
     `).run()).toThrow(/three fulfilled sales of the exact canonical product/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects Association rewards when the exact matching product is out of stock", () => {
+    db.query("UPDATE products SET stock = 0 WHERE id = 'association-product'").run();
+
+    expect(() => insertAssociationReward("100", "out-of-stock-tahawy-reward")).toThrow(
+      /TAHAWY Association reward requires an active in-stock matching product/,
+    );
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'out-of-stock-minor-reward', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    `).run()).toThrow(/Association reward requires an active in-stock matching product/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -724,4 +752,293 @@ test("0167 rejects INSERT OR REPLACE for Association membership and canonical id
   expect(db.query(
     "SELECT COUNT(*) AS count FROM canonical_product_identities WHERE id='replacement-canonical-id'",
   ).get()).toEqual({ count: 0 });
+});
+
+
+describe("Association in-stock guard rejects invalid listing ownership and state", () => {
+  test.each([
+    ["inactive listing", "UPDATE products SET status = 'inactive' WHERE id = 'association-product'"],
+    ["soft-deleted listing", "UPDATE products SET deleted_at = '2026-11-12T00:00:00Z' WHERE id = 'association-product'"],
+    ["listing owned by another merchant", "UPDATE products SET owner_id = 'other-merchant' WHERE id = 'association-product'"],
+  ])("rejects both ledgers for an otherwise eligible merchant with a %s", (_label, updateSql) => {
+    if (updateSql.includes("other-merchant")) insertUser("other-merchant", "merchant");
+    db.query(updateSql).run();
+
+    expect(() => insertAssociationReward("100", "invalid-listing-tahawy-reward")).toThrow(
+      /TAHAWY Association reward requires an active in-stock matching product/,
+    );
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'invalid-listing-minor-reward', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    `).run()).toThrow(/Association reward requires an active in-stock matching product/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+  });
+});
+
+
+describe("Association minor-unit shared-pool conservation", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  test("counts Budget Surplus and reserves before accepting a new Association reward", () => {
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason
+      ) VALUES (
+        'association-existing-surplus', 'association-allocation',
+        'association', 6, 'EGP', 'no_eligible_merchants'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-over-cap-after-surplus', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        5, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run()).toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='association-existing-surplus'").get())
+      .toEqual({ amount_minor: 6 });
+  });
+
+  test("counts Association reserves before accepting a new reward", () => {
+    db.query(`
+      INSERT INTO commission_reserves (
+        id, allocation_id, bucket_key, amount_minor, reason, status
+      ) VALUES (
+        'association-existing-reserve', 'association-allocation',
+        'association', 6, 'held_for_review', 'reserved'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-over-cap-after-reserve', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        5, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run()).toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='association-existing-reserve'").get())
+      .toEqual({ amount_minor: 6 });
+  });
+});
+
+
+describe("Association reserve reverse-direction pool guards", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  test("rejects a reserve insert that would overrun already recorded rewards", () => {
+    db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-existing-minor-reward', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        6, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO commission_reserves (
+        id, allocation_id, bucket_key, amount_minor, reason, status
+      ) VALUES (
+        'association-over-cap-reserve', 'association-allocation',
+        'association', 5, 'held_for_review', 'reserved'
+      )
+    `).run()).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='association-over-cap-reserve'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='association-existing-minor-reward'").get())
+      .toEqual({ amount_minor: 6 });
+  });
+
+  test("rejects a reserve update that would overrun existing rewards and surplus", () => {
+    db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-existing-minor-reward', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        6, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves (
+        id, allocation_id, bucket_key, amount_minor, reason, status
+      ) VALUES (
+        'association-existing-reserve', 'association-allocation',
+        'association', 3, 'held_for_review', 'reserved'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason
+      ) VALUES (
+        'association-existing-surplus', 'association-allocation',
+        'association', 1, 'EGP', 'no_eligible_merchants'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      UPDATE commission_reserves SET amount_minor = 5
+      WHERE id = 'association-existing-reserve'
+    `).run()).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='association-existing-reserve'").get())
+      .toEqual({ amount_minor: 3 });
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='association-existing-surplus'").get())
+      .toEqual({ amount_minor: 1 });
+  });
+});
+
+
+describe("Association minor-unit equal split and remainder settlement evidence", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  function addEligibleMerchant(merchantId: string, productId: string, prefix: string) {
+    insertUser(merchantId, "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES (?, ?, 'Exact canonical match', 4000, 'EGP', 10, 'canonical-product')
+    `).run(productId, merchantId);
+    seedCompletedSalesForMerchant(merchantId, productId, prefix);
+  }
+
+  test("conserves an odd minor-unit pool across equal merchant awards and its exact remainder", () => {
+    addEligibleMerchant("association-equal-two", "association-equal-product-two", "association-equal-two");
+    addEligibleMerchant("association-equal-three", "association-equal-product-three", "association-equal-three");
+
+    for (const [merchantId, productId, amount] of [
+      ["association-merchant", "association-product", 3],
+      ["association-equal-two", "association-equal-product-two", 3],
+      ["association-equal-three", "association-equal-product-three", 3],
+    ] as const) {
+      db.query(`
+        INSERT INTO association_pool_rewards (
+          id, allocation_id, order_id, merchant_id, matched_product_id,
+          amount_minor, currency, status, eligibility_snapshot
+        ) VALUES (?, 'association-allocation', 'association-order', ?, ?, ?, 'EGP',
+          'held', 'verified-product-and-membership')
+      `).run(`equal-share-${merchantId}`, merchantId, productId, amount);
+    }
+
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason, idempotency_key
+      ) VALUES (
+        'association-equal-remainder', 'association-allocation', 'association',
+        1, 'EGP', 'fractional_minor_unit_remainder', 'association-equal-remainder-key'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='association-allocation') AS rewards,
+        (SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id='association-allocation' AND bucket_key='association') AS surplus,
+        (SELECT COUNT(DISTINCT merchant_id) FROM association_pool_rewards WHERE allocation_id='association-allocation') AS merchants
+    `).get()).toEqual({ rewards: 9, surplus: 1, merchants: 3 });
+
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-equal-overflow', 'association-allocation', 'association-order',
+        'association-equal-two', 'association-equal-product-two', 1, 'EGP',
+        'held', 'verified-product-and-membership'
+      )
+    `).run()).toThrow(/association reward exceeds remaining association pool/);
+  });
+
+  test("allows the complete Association pool in Budget Surplus when there are no eligible recipients", () => {
+    db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
+
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-recipient-surplus', 'association-allocation', 'association',
+        10, 'EGP', 'no_eligible_merchants', 'association-no-recipient-key'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT COALESCE(SUM(amount_minor),0) FROM association_pool_rewards WHERE allocation_id='association-allocation') AS rewards,
+        (SELECT COALESCE(SUM(amount_minor),0) FROM commission_reserves WHERE allocation_id='association-allocation' AND bucket_key='association') AS reserves,
+        (SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id='association-allocation' AND bucket_key='association') AS surplus
+    `).get()).toEqual({ rewards: 0, reserves: 0, surplus: 10 });
+
+    expect(() => db.query(`
+      INSERT INTO commission_reserves (id, allocation_id, bucket_key, amount_minor, reason)
+      VALUES ('association-no-recipient-overflow', 'association-allocation', 'association', 1, 'held_for_review')
+    `).run()).toThrow(/association reserve exceeds remaining association pool/);
+  });
+});
+
+
+describe("Association TAHAWY no-recipient surplus conservation", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  test("records the complete TAHAWY Association component in its separate surplus ledger when no merchant is eligible", () => {
+    db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
+
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-recipient-tahawy-surplus', 'association-allocation',
+        'association', '1000', 'EGP', 'no_eligible_merchants',
+        'budget-surplus-tahawy:association-allocation:association-no-eligible-merchants'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT COALESCE(SUM(CAST(amount_tahawy AS INTEGER)),0)
+          FROM association_reward_tahawy WHERE allocation_id='association-allocation') AS rewards,
+        (SELECT amount_tahawy FROM budget_surplus_tahawy_entries
+          WHERE id='association-no-recipient-tahawy-surplus') AS surplus,
+        (SELECT COUNT(*) FROM budget_surplus_tahawy_entries
+          WHERE allocation_id='association-allocation' AND component_key='association') AS surplus_entries
+    `).get()).toEqual({ rewards: 0, surplus: "1000", surplus_entries: 1 });
+
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-recipient-tahawy-overflow', 'association-allocation',
+        'association', '1', 'EGP', 'no_eligible_merchants',
+        'budget-surplus-tahawy:association-allocation:association-no-eligible-merchants-overflow'
+      )
+    `).run()).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
+
+    expect(db.query(`
+      SELECT amount_tahawy FROM budget_surplus_tahawy_entries
+      WHERE id='association-no-recipient-tahawy-surplus'
+    `).get()).toEqual({ amount_tahawy: "1000" });
+  });
 });

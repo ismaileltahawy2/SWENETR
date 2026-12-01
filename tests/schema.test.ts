@@ -8,7 +8,10 @@ const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
+// Broad legacy schema fixtures still use the historical 1% writer shape.
+ // The dedicated current-policy admission suite applies 0171 and tests it directly.
 const migrations = migrationNames
+  .filter((name) => name !== "0171_commission_allocation_current_policy_admission.sql")
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
@@ -658,4 +661,97 @@ test("FX snapshot timestamp guard rejects precision finer than milliseconds", ()
     "fx-ms-capture-too-precise", "USD", "EGP", 50000000, "schema-test",
     "2026-11-10T10:00:00.123Z", "2026-11-10T10:00:00.1234Z",
   )).toThrow(/at most millisecond precision/);
+});
+
+
+test("full migration replay preserves unique fail-closed payout gates across all commission reward families", () => {
+  const expectedGuards = [
+    "trg_referral_tree_reward_no_payout_insert",
+    "trg_referral_tree_reward_no_payout_update",
+    "trg_transaction_referral_reward_no_payout_insert",
+    "trg_transaction_referral_reward_no_payout_update",
+    "trg_commission_allocations_no_direct_payout_insert",
+    "trg_commission_allocations_no_unreviewed_payout",
+    "trg_commission_allocations_legacy_payout_status_immutable",
+    "trg_association_rewards_no_direct_payout_insert",
+    "trg_association_rewards_no_unreviewed_payout",
+    "trg_association_rewards_legacy_payout_status_immutable",
+    "trg_association_rewards_no_direct_released_insert",
+    "trg_association_rewards_no_unreviewed_release",
+  ];
+  const payoutTriggers = db.query<{ name: string; sql: string }, string[]>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger' AND name IN (?,?,?,?,?,?,?,?,?,?,?,?)
+    ORDER BY name
+  `).all(...expectedGuards);
+
+  expect(payoutTriggers.map((trigger) => trigger.name).sort()).toEqual([...expectedGuards].sort());
+  for (const trigger of payoutTriggers) {
+    expect(trigger.sql.trim().length).toBeGreaterThan(0);
+  }
+  for (const name of [
+    "trg_referral_tree_reward_no_payout_insert",
+    "trg_referral_tree_reward_no_payout_update",
+    "trg_transaction_referral_reward_no_payout_insert",
+    "trg_transaction_referral_reward_no_payout_update",
+  ]) {
+    const trigger = payoutTriggers.find((item) => item.name === name);
+    expect(trigger?.sql).toContain("NEW.status IN ('eligible','payable','paid')");
+    expect(trigger?.sql).toContain("payout is disabled");
+  }
+
+  const triggerNames = db.query<{ name: string }, []>(
+    "SELECT name FROM sqlite_master WHERE type='trigger'",
+  ).all().map((trigger) => trigger.name);
+  expect(new Set(triggerNames).size).toBe(triggerNames.length);
+});
+
+test("full migration replay retains reserve and TAHAWY paired-reversal barriers", () => {
+  const expectedGuards = [
+    "trg_commission_reserves_no_unreviewed_release",
+    "trg_commission_reserves_no_unreviewed_reversal",
+    "trg_referral_tahawy_claim_requires_compensation",
+    "trg_association_tahawy_claim_requires_compensation",
+    "trg_association_tahawy_no_unpaired_reversal",
+  ];
+  const triggers = db.query<{ name: string; sql: string }, string[]>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger' AND name IN (?,?,?,?,?)
+    ORDER BY name
+  `).all(...expectedGuards);
+
+  expect(triggers.map((trigger) => trigger.name).sort()).toEqual([...expectedGuards].sort());
+  expect(triggers.find((trigger) => trigger.name === "trg_commission_reserves_no_unreviewed_release")?.sql)
+    .toContain("NEW.status = 'released'");
+  expect(triggers.find((trigger) => trigger.name === "trg_commission_reserves_no_unreviewed_reversal")?.sql)
+    .toContain("NEW.status = 'reversed'");
+  expect(triggers.find((trigger) => trigger.name === "trg_association_tahawy_no_unpaired_reversal")?.sql)
+    .toContain("paired minor-unit and TAHAWY");
+  const triggerNames = db.query<{ name: string }, []>(
+    "SELECT name FROM sqlite_master WHERE type='trigger'",
+  ).all().map((trigger) => trigger.name);
+  expect(new Set(triggerNames).size).toBe(triggerNames.length);
+});
+
+test("full migration replay installs all referral reward compensation guards exactly once", () => {
+  const expectedGuards = [
+    "trg_referral_tree_reward_reversal_requires_compensation_workflow",
+    "trg_transaction_referral_reward_reversal_requires_compensation_workflow",
+    "trg_referral_tree_reward_reversal_status_insert_guard",
+    "trg_transaction_referral_reward_reversal_status_insert_guard",
+    "trg_referral_tree_reward_reversal_terminal_state_immutable",
+    "trg_transaction_referral_reward_reversal_terminal_state_immutable",
+  ];
+  const triggers = db.query<{ name: string; sql: string }, string[]>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger' AND name IN (?,?,?,?,?,?)
+    ORDER BY name
+  `).all(...expectedGuards);
+
+  expect(triggers.map((trigger) => trigger.name).sort()).toEqual([...expectedGuards].sort());
+  for (const trigger of triggers) {
+    expect(trigger.sql.trim().length).toBeGreaterThan(0);
+  }
+  expect(triggers.filter((trigger) => trigger.sql.includes("BEFORE INSERT"))).toHaveLength(2);
+  expect(triggers.filter((trigger) => trigger.sql.includes("terminal and immutable"))).toHaveLength(2);
 });

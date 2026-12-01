@@ -1,0 +1,393 @@
+{
+  "catalog_id": "SWENETR-CORE-ENTITY-AGGREGATE-CATALOG",
+  "version": "0.1.0",
+  "status": "target_model_owner_review_required",
+  "date": "2026-11-13",
+  "rules": [
+    "Stable opaque immutable IDs; never derive identity from mutable labels or personal identifiers.",
+    "One owning bounded context and authorized write path per aggregate.",
+    "Commands validate actor, scope, policy, preconditions, idempotency and expected version.",
+    "Events record facts; they are not commands or proof beyond their declared evidence.",
+    "Corrections use linked compensating facts; historical facts are not silently rewritten.",
+    "Source-confirmed implementation and target architecture remain separately labelled."
+  ],
+  "aggregates": [
+    {
+      "id": "account",
+      "owner": "Identity & Access",
+      "identity": "user_id",
+      "invariant": "Authentication identity separate from business verification and permissions.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "session",
+      "owner": "Identity & Access",
+      "identity": "session_id",
+      "invariant": "Expiry and revocation enforced server-side; token is not a public identifier.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "business_entity",
+      "owner": "Merchant & Business Workspace",
+      "identity": "business_entity_id",
+      "invariant": "Legal identity and verification separate from login; multiple scoped memberships supported.",
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "business_membership",
+      "owner": "Identity & Access",
+      "identity": "membership_id",
+      "invariant": "Account-to-business scope is explicit, revocable and auditable.",
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "merchant_profile",
+      "owner": "Merchant & Business Workspace",
+      "identity": "merchant_id",
+      "invariant": "Merchant identity is not inferred from display name; ownership and operating status are explicit.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "canonical_product_identity",
+      "owner": "Product & Catalog",
+      "identity": "canonical_product_id",
+      "invariant": "Exact trusted specification identity; missing required attributes fail closed; price and currency excluded.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/canonical-product-identity.ts",
+        "src/lib/commerce/stockout-referral-eligibility.ts"
+      ]
+    },
+    {
+      "id": "product_listing",
+      "owner": "Product & Catalog",
+      "identity": "product_id",
+      "invariant": "Listing belongs to an authorized seller; edits do not rewrite order snapshots.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "inventory_position",
+      "owner": "Inventory & Availability",
+      "identity": "inventory_position_id",
+      "invariant": "Seller/location/channel scoped stock; no negative availability; reservation operations replay-safe.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "stock_reservation",
+      "owner": "Inventory & Availability",
+      "identity": "reservation_id",
+      "invariant": "Reserve/release/consume bounded by order and attempt; exactly-once effect under retry.",
+      "status": "target_architecture",
+      "evidence": [
+        "src/lib/commerce/order-placement-idempotency.ts"
+      ]
+    },
+    {
+      "id": "customer_demand",
+      "owner": "Demand & Customer",
+      "identity": "demand_request_id",
+      "invariant": "Demand is not an order or purchase commitment; expiry, quantity, location and consent explicit.",
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "order",
+      "owner": "Order Management",
+      "identity": "order_id",
+      "invariant": "Immutable commercial snapshot; guarded lifecycle; terminal states cannot reopen.",
+      "status": "partially_present",
+      "evidence": [
+        "migrations/0009_order_snapshot_integrity.sql",
+        "migrations/0010_order_state_machine.sql",
+        "migrations/0062_order_snapshot_immutable.sql"
+      ]
+    },
+    {
+      "id": "order_event",
+      "owner": "Order Management",
+      "identity": "order_event_id",
+      "invariant": "Append-only; actor, event type, timestamp and order identity retained.",
+      "status": "partially_present",
+      "evidence": [
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "transaction_route_chain",
+      "owner": "Route & Fulfillment",
+      "identity": "route_chain_id",
+      "invariant": "One active route; immutable route attempts; bounded hop count.",
+      "status": "partially_present",
+      "evidence": [
+        "migrations/0108_stockout_referral_routes.sql",
+        "src/lib/commerce/order-placement-idempotency.ts"
+      ]
+    },
+    {
+      "id": "route_hop",
+      "owner": "Route & Fulfillment",
+      "identity": "route_hop_id",
+      "invariant": "Parent/next-hop and sequence immutable; failed hops remain visible.",
+      "status": "partially_present",
+      "evidence": [
+        "migrations/0108_stockout_referral_routes.sql",
+        "src/lib/commerce/order-placement-idempotency.ts"
+      ]
+    },
+    {
+      "id": "fulfillment_evidence",
+      "owner": "Route & Fulfillment",
+      "identity": "fulfillment_evidence_id",
+      "invariant": "Completion requires trusted evidence and authorized transition; UI action alone is insufficient.",
+      "status": "target_architecture",
+      "evidence": [
+        "migrations/0010_order_state_machine.sql"
+      ]
+    },
+    {
+      "id": "currency_definition_release",
+      "owner": "Pricing & Currency",
+      "identity": "currency_release_id",
+      "invariant": "Source artifact, effective time and precision tuple immutable; old orders never resolve against current registry.",
+      "status": "target_architecture",
+      "evidence": [
+        "migrations/0184_product_order_currency_precision_snapshot.sql"
+      ]
+    },
+    {
+      "id": "price_snapshot",
+      "owner": "Pricing & Currency",
+      "identity": "price_snapshot_id",
+      "invariant": "Amount, currency, minor digits and source definition version pinned; product edits affect future snapshots only.",
+      "status": "partially_present",
+      "evidence": [
+        "migrations/0184_product_order_currency_precision_snapshot.sql"
+      ]
+    },
+    {
+      "id": "commission_policy_version",
+      "owner": "Attribution & Commission",
+      "identity": "commission_policy_version_id",
+      "invariant": "Rate, basis, split, applicability and effective interval versioned independently.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/commission-allocation.ts"
+      ]
+    },
+    {
+      "id": "attribution_record",
+      "owner": "Attribution & Commission",
+      "identity": "attribution_id",
+      "invariant": "Registration ancestry and transaction route contribution are separate evidence families.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/referral-distribution.ts",
+        "src/lib/api/commerce.functions.ts"
+      ]
+    },
+    {
+      "id": "commission_allocation",
+      "owner": "Attribution & Commission",
+      "identity": "allocation_id",
+      "invariant": "Computed once from eligible order and policy; exact gross basis and component conservation retained.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/commission-allocation.ts",
+        "src/lib/api/commerce.functions.ts"
+      ]
+    },
+    {
+      "id": "ledger_entry",
+      "owner": "Financial Ledger & Settlement",
+      "identity": "ledger_entry_id",
+      "invariant": "Append-only, source-family-specific, currency/precision aware, idempotent and reconcilable.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/lib/commerce/referral-settlement-writer.ts"
+      ]
+    },
+    {
+      "id": "reserve_component",
+      "owner": "Financial Ledger & Settlement",
+      "identity": "reserve_component_id",
+      "invariant": "Held amount is not payout; each component has source family, lifecycle and conservation rules.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/referral-settlement-writer.ts"
+      ]
+    },
+    {
+      "id": "tahawy_source_entry",
+      "owner": "TAHAWY & Association",
+      "identity": "tahawy_source_entry_id",
+      "invariant": "Canonical integer TAHAWY units; source amount/currency context remains separate; no live-currency conversion.",
+      "status": "partially_present",
+      "evidence": [
+        "migrations/0183_tahawy_source_currency_precision_snapshot.sql",
+        "src/lib/commerce/tahawy-aggregation.ts"
+      ]
+    },
+    {
+      "id": "aggregation_claim",
+      "owner": "TAHAWY & Association",
+      "identity": "aggregation_claim_id",
+      "invariant": "Exact eligible source set, source context preserved, idempotent and cannot double-consume a source.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/tahawy-aggregation.ts"
+      ]
+    },
+    {
+      "id": "association_cohort",
+      "owner": "TAHAWY & Association",
+      "identity": "association_cohort_id",
+      "invariant": "Exact canonical product identity, qualifying sales, seller exclusion, cohort snapshot and paired reward semantics.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/stockout-referral-eligibility.ts"
+      ]
+    },
+    {
+      "id": "fx_quote_snapshot",
+      "owner": "Pricing & Currency",
+      "identity": "fx_quote_id",
+      "invariant": "Provider/source/target/time/rate/provenance immutable; reporting conversion cannot mutate commission accounting.",
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/currency-conversion-writer.ts"
+      ]
+    },
+    {
+      "id": "agent_run",
+      "owner": "Intelligence & Agent Orchestration",
+      "identity": "agent_run_id",
+      "invariant": "Model/provider, actor, context, policy, tool plan, approval, result and verification auditable.",
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "connector_capability",
+      "owner": "Integration Gateway",
+      "identity": "connector_capability_id",
+      "invariant": "Provider, jurisdiction, permitted operations, legal status, scopes, limits and fallback explicit.",
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "audit_record",
+      "owner": "Independent Assurance",
+      "identity": "audit_record_id",
+      "invariant": "Evidence append-only and independently reviewable; actor cannot approve own sensitive action.",
+      "status": "target_architecture",
+      "evidence": []
+    }
+  ],
+  "current_order_state_machine": {
+    "states": [
+      "pending",
+      "accepted",
+      "fulfilled",
+      "cancelled"
+    ],
+    "transitions": [
+      [
+        "pending",
+        "accepted"
+      ],
+      [
+        "pending",
+        "cancelled"
+      ],
+      [
+        "accepted",
+        "fulfilled"
+      ],
+      [
+        "accepted",
+        "cancelled"
+      ]
+    ],
+    "terminal_states": [
+      "fulfilled",
+      "cancelled"
+    ],
+    "evidence": [
+      "migrations/0010_order_state_machine.sql"
+    ]
+  },
+  "current_stockout_route_state_machine": {
+    "states": [
+      "created",
+      "restock_notified",
+      "listing_hidden"
+    ],
+    "transitions": [
+      [
+        "created",
+        "created"
+      ],
+      [
+        "created",
+        "restock_notified"
+      ],
+      [
+        "created",
+        "listing_hidden"
+      ],
+      [
+        "restock_notified",
+        "restock_notified"
+      ],
+      [
+        "restock_notified",
+        "listing_hidden"
+      ],
+      [
+        "listing_hidden",
+        "listing_hidden"
+      ]
+    ],
+    "max_attempts": 3,
+    "evidence": [
+      "migrations/0108_stockout_referral_routes.sql"
+    ]
+  },
+  "unresolved_decisions": [
+    "Business membership cardinality and delegation.",
+    "First-stage inventory position/location/channel granularity.",
+    "Substitution and customer-consent representation without rewriting order snapshot.",
+    "Return/refund/dispute/chargeback/compensation state machines.",
+    "Category-specific canonical product identity versioning.",
+    "Currency registry authority, source artifact integrity/licensing, effective-time and release identity.",
+    "Persistence ownership of referral ancestry, transaction attribution, ledger families, TAHAWY/Association and FX ingestion.",
+    "Exact agent autonomy matrix.",
+    "Connector-specific jurisdiction/legal/commercial capabilities."
+  ],
+  "implementation_authorized": false,
+  "schema_migrations_authorized": false,
+  "financial_writes_authorized": false,
+  "production_release_authorized": false
+}

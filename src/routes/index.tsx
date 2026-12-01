@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
+import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants, getAccount } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
@@ -17,6 +18,7 @@ type Product = {
   category: string;
   price_minor: number;
   currency: string;
+  currency_minor_digits?: number | null;
   stock: number;
   status: string;
   created_at: string;
@@ -129,13 +131,6 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-function money(minor: number, currency = "EGP", locale = "ar-EG") {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(minor / 100);
-}
 function Icon({
   name,
 }: {
@@ -221,6 +216,7 @@ function HomePage() {
     stockoutRoutes: initialStockoutRoutes,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [accountRole, setAccountRole] = useState<"customer" | "merchant" | "supplier" | null>(null);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
   const [stockoutRoutes, setStockoutRoutes] = useState<PublicStockoutRoute[]>(initialStockoutRoutes);
   const [storeSearch, setStoreSearch] = useState("");
@@ -231,6 +227,15 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getAccount().then(({ user }) => {
+      if (active) setAccountRole(user?.role ?? null);
+    }).catch(() => {
+      if (active) setAccountRole(null);
+    });
+    return () => { active = false; };
+  }, []);
   const orderIdempotencyKey = useRef<string | null>(null);
   const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
   const pendingOrderProductId = useRef<string | null>(null);
@@ -491,6 +496,7 @@ function HomePage() {
           <a href="#catalog">{t("المتجر", "Store")}</a>
           <a href="#how">{copy.navHow}</a>
           <a href="#counters">{copy.navMetrics}</a>
+          <a href="/ai">{t("المساعد الذكي", "AI assistant")}</a>
         </nav>
         <div className="sw-nav-actions">
           <div className="sw-language-control">
@@ -520,9 +526,15 @@ function HomePage() {
           <a className="sw-nav-cta sw-nav-join-merchant" href="/login?role=merchant">
             {t("انضم كتاجر", "Join as merchant")} <Icon name="arrow" />
           </a>
-          <a className="sw-nav-cta sw-nav-join-customer" href="/login?role=customer">
-            {t("انضم كعميل", "Join as customer")} <Icon name="arrow" />
-          </a>
+          {accountRole === "customer" ? (
+            <a className="sw-nav-cta sw-nav-join-customer" href="/orders">
+              {t("طلباتي", "My orders")} <Icon name="arrow" />
+            </a>
+          ) : (
+            <a className="sw-nav-cta sw-nav-join-customer" href="/login?role=customer">
+              {t("انضم كعميل", "Join as customer")} <Icon name="arrow" />
+            </a>
+          )}
         </div>
       </header>
 
@@ -648,7 +660,7 @@ function HomePage() {
                 "List available products and receive demand from a wider network.",
               )}
             </p>
-            <a href="#merchant">
+            <a href="/login?role=supplier">
               {t("انضم كمورد", "Join as a supplier")} <Icon name="arrow" />
             </a>
           </article>
@@ -737,11 +749,12 @@ function HomePage() {
                   <p>{product.description}</p>
                   <div className="sw-product-buy">
                     <strong>
-                      {money(
+                      {formatMinorCurrency(
                         listedPriceMinor(product.price_minor),
                         product.currency,
+                        product.currency_minor_digits,
                         language === "ar" ? "ar-EG" : "en-EG",
-                      )}
+                      ) ?? (language === "ar" ? "السعر غير متاح — دقة العملة غير محددة" : "Price unavailable — currency precision unknown")}
                     </strong>
                     <button
                       disabled={product.stock < 1}
@@ -971,11 +984,12 @@ function HomePage() {
             <div className="sw-modal-product">
               <span>{selectedProduct.category}</span>
               <strong>
-                {money(
+                {formatMinorCurrency(
                   listedPriceMinor(selectedProduct.price_minor),
                   selectedProduct.currency,
+                  selectedProduct.currency_minor_digits,
                   language === "ar" ? "ar-EG" : "en-EG",
-                )}
+                ) ?? (language === "ar" ? "السعر غير متاح — دقة العملة غير محددة" : "Price unavailable — currency precision unknown")}
               </strong>
             </div>
             <form className="sw-form" onSubmit={handleOrder}>

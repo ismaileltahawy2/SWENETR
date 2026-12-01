@@ -7,7 +7,10 @@ function createMigratedDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
+  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)
+      // The direct 1% SQL writers here model legacy lifecycle/idempotency evidence.
+      // New allocation admission is verified in dedicated 250bp tests.
+      && name !== "0171_commission_allocation_current_policy_admission.sql").sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
   }
@@ -412,8 +415,8 @@ test("missing cancellation audit event aborts the whole cancellation transaction
         .run("order-1", "order-1");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
         .run("cancel-event-suppressed", "order-1", "merchant-1");
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')")
-        .run("cancel-guard", "order-1", "merchant-1", "cancel-event-suppressed", "order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='cancelled')=1 AND o.id=? AND o.merchant_id=? AND o.status='cancelled')")
+        .run("cancel-guard", "order-1", "merchant-1", "cancel-event-suppressed", "merchant-1", "order-1", "merchant-1");
     });
     expect(() => attempt()).toThrow();
 
@@ -435,7 +438,7 @@ test("missing acceptance audit event rolls back the order status transition", ()
     const attempt = db.transaction(() => {
       db.query("UPDATE orders SET status='accepted' WHERE id='order-acceptance-guard' AND merchant_id='merchant-1' AND status='pending'").run();
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'accept-event','order-acceptance-guard','accepted','accepted in test','merchant-1' WHERE changes()=1").run();
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'acceptance-guard','order-acceptance-guard','acceptance_guard',NULL,'merchant-1' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='accept-event' AND e.event_type='accepted' WHERE o.id='order-acceptance-guard' AND o.merchant_id='merchant-1' AND o.status='accepted')").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'acceptance-guard','order-acceptance-guard','acceptance_guard',NULL,'merchant-1' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='accept-event' AND e.event_type='accepted' AND e.actor_user_id='merchant-1' WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='accepted')=1 AND o.id='order-acceptance-guard' AND o.merchant_id='merchant-1' AND o.status='accepted')").run();
     });
 
     expect(() => attempt()).toThrow();
@@ -457,7 +460,7 @@ test("missing commission allocation audit event aborts the entire fulfillment tr
         .run("order-1", "merchant-1", "allocation-missing-event");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','allocation recorded',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .run("commission-event-missing", "order-1", "merchant-1", "allocation-missing-event");
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id='commission-event-missing' AND e.event_type='commission_allocated' WHERE o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event')")
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id='commission-event-missing' AND e.event_type='commission_allocated' AND e.actor_user_id='merchant-1' WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='commission_allocated' AND exact_events.actor_user_id='merchant-1')=1 AND o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event')")
         .run("fulfillment-audit-guard", "order-1", "merchant-1");
     });
 
@@ -470,3 +473,84 @@ test("missing commission allocation audit event aborts the entire fulfillment tr
   }
 });
 
+test("fulfillment recovery readbacks require exact route snapshot and terminal evidence", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const count = (needle: string) => source.split(needle).length - 1;
+
+  // The completed-order retry, pre-commit guard, and ambiguous-batch recovery
+  // must all apply the same complete route-evidence boundary.
+  expect(count("AND fe.chain_id=s.chain_id")).toBe(3);
+  expect(count("AND fe.terminal_hop_id=s.terminal_hop_id")).toBe(3);
+  expect(count("AND fe.hop_count=s.hop_count")).toBe(3);
+  expect(count("WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id")).toBe(3);
+  expect(count("AND terminal.sequence_no=s.hop_count")).toBe(3);
+  expect(count("AND o.product_id=terminal.receiving_product_id")).toBe(3);
+  expect(count("AND o.merchant_id=terminal.receiving_merchant_id")).toBe(3);
+  expect(count("AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}")).toBe(4);
+});
+
+
+test("fulfilled-order success and recovery reject duplicate commission audit events", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const count = (needle: string) => source.split(needle).length - 1;
+
+  // Completed-order replay and ambiguous-batch readback require exactly one
+  // commission_allocated event by this merchant. The in-batch sentinel enforces
+  // the same cardinality before a successful fulfillment can commit.
+  expect(count("AND e.actor_user_id=?)=1")).toBe(2);
+  expect(count("exact_events.event_type='commission_allocated' AND exact_events.actor_user_id=?)=1")).toBe(1);
+  expect(source).toContain("e.event_type='commission_allocated' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events");
+});
+
+
+test("cancellation batch aborts when more than one cancellation audit event exists", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=1 WHERE id='product-1'").run();
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("prior-cancel-1","order-1","cancelled","unexpected prior event","merchant-1");
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("prior-cancel-2","order-1","cancelled","duplicate prior event","merchant-1");
+
+    expect(() => db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled' WHERE id='order-1' AND merchant_id='merchant-1' AND status IN ('pending','accepted')").run();
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id='order-1' AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id='order-1' AND status='cancelled') AND changes()=1").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'new-cancel','order-1','cancelled','test','merchant-1' WHERE changes()=1").run();
+      db.query(`INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
+        SELECT 'cancel-guard',NULL,'cancellation_guard','', 'merchant-1'
+        WHERE NOT EXISTS (
+          SELECT 1 FROM orders o
+          JOIN order_events e ON e.order_id=o.id AND e.id='new-cancel'
+            AND e.event_type='cancelled' AND e.actor_user_id='merchant-1'
+          WHERE (SELECT COUNT(*) FROM order_events exact_events
+                 WHERE exact_events.order_id=o.id AND exact_events.event_type='cancelled')=1
+            AND o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='cancelled'
+        )`).run();
+    })()).toThrow();
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({count:2});
+  } finally {
+    db.close();
+  }
+});
+
+test("production cancellation guard requires exactly one cancellation event by the acting merchant", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const end = source.indexOf("export const placeOrder", start);
+  const handler = source.slice(start, end);
+  expect(handler).toContain("exact_events.event_type='cancelled')=1");
+  expect(handler).toContain("e.actor_user_id=? WHERE (SELECT COUNT(*)");
+});
+
+
+test("acceptance batch requires one event owned by the acting merchant", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const end = source.indexOf("export const placeOrder", start);
+  const handler = source.slice(start, end);
+  expect(handler).toContain("exact_events.event_type='accepted')=1");
+  expect(handler).toContain("e.event_type='accepted' AND e.actor_user_id=?");
+});

@@ -12,10 +12,25 @@ function createMigratedDatabase() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) sqlite.exec(sql);
   }
+  sqlite.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run("fx-writer-merchant", "FX Writer Merchant", "fx-writer@example.invalid", "hash", "salt", "merchant");
+  sqlite.query(
+    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)",
+  ).run("fx-writer-product", "fx-writer-merchant", "FX Writer Product", 1000, "EGP", 5, "active");
+  sqlite.query(`
+    INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+    VALUES
+      ('order-writer-1','fx-writer-product','fx-writer-merchant',
+       'FX Buyer','01000000000','FX Writer Address',1,1000,1000,1000,'EGP','fulfilled',
+       'fx-writer-order-key')
+  `).run();
   sqlite.query(`INSERT INTO exchange_rate_snapshots
     (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      "fx-writer-usd-egp", "USD", "EGP", 5000000000, 100000000,
+      "fx-writer-egp-usd", "EGP", "USD", 2000000, 100000000,
       "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
     );
 
@@ -44,11 +59,11 @@ const request = {
   purpose: "reporting" as const,
   referenceType: "order",
   referenceId: "order-writer-1",
-  rateSnapshotId: "fx-writer-usd-egp",
+  rateSnapshotId: "fx-writer-egp-usd",
   sourceAmountMinor: 1000n,
-  sourceCurrency: "USD",
-  targetAmountMinor: 50000n,
-  targetCurrency: "EGP",
+  sourceCurrency: "EGP",
+  targetAmountMinor: 20n,
+  targetCurrency: "USD",
   sourceMinorDigits: 2,
   targetMinorDigits: 2,
   roundingRule: "half_up" as const,
@@ -66,6 +81,36 @@ describe("persistCurrencyConversion", () => {
       expect(retry.record.id).toBe(first.record.id);
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("requires source amount, currency, and precision to match the fulfilled order snapshot", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceAmountMinor: 1001n,
+      })).rejects.toThrow(/does not match its fulfilled order snapshot/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceCurrency: "USD",
+      })).rejects.toThrow(/does not match its fulfilled order snapshot/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceMinorDigits: 3,
+      })).rejects.toThrow(/does not match its fulfilled order snapshot/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        targetMinorDigits: 3,
+      })).rejects.toThrow(/precision or currency pair/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        referenceType: "invoice",
+      })).rejects.toThrow(/requires an order source snapshot/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
     } finally {
       sqlite.close();
     }
@@ -94,8 +139,8 @@ describe("persistCurrencyConversion", () => {
         persistCurrencyConversion(db, request),
         persistCurrencyConversion(db, {
           ...request,
-          sourceAmountMinor: 1001n,
-          targetAmountMinor: 50050n,
+          sourceAmountMinor: 1000n,
+          targetAmountMinor: 21n,
         }),
       ]);
 
@@ -105,10 +150,7 @@ describe("persistCurrencyConversion", () => {
         "SELECT CAST(source_amount_minor AS TEXT) AS source_amount_minor, CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions",
       ).all<{ source_amount_minor: string; target_amount_minor: string }>();
       expect(stored).toHaveLength(1);
-      expect(
-        stored[0].source_amount_minor === "1000" && stored[0].target_amount_minor === "50000" ||
-        stored[0].source_amount_minor === "1001" && stored[0].target_amount_minor === "50050",
-      ).toBe(true);
+      expect(stored).toEqual([{ source_amount_minor: "1000", target_amount_minor: "20" }]);
     } finally {
       sqlite.close();
     }

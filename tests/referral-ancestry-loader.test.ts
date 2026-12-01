@@ -93,8 +93,8 @@ test("fails closed when the persisted ancestry read throws", async () => {
 });
 
 
-test("fails closed when ancestry exceeds the 64-edge safety bound", async () => {
-  const edges: Row[] = Array.from({ length: 65 }, (_, index) => row(
+test("fails closed when ancestry exceeds the persisted 53-edge beneficiary ceiling", async () => {
+  const edges: Row[] = Array.from({ length: 54 }, (_, index) => row(
     `edge-${index}`,
     `user-${index + 1}`,
     index === 0 ? "customer" : `user-${index}`,
@@ -102,11 +102,11 @@ test("fails closed when ancestry exceeds the 64-edge safety bound", async () => 
   const calls: string[] = [];
   const result = await loadVerifiedReferralAncestry(reader(edges, calls), "customer");
   expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
-  expect(calls).toHaveLength(65);
+  expect(calls).toHaveLength(54);
 });
 
-test("accepts an exactly 64-edge verified ancestry after confirming the root has no parent", async () => {
-  const edges: Row[] = Array.from({ length: 64 }, (_, index) => row(
+test("accepts exactly 53 ancestry edges (depth indexes 0..52) after confirming the root has no parent", async () => {
+  const edges: Row[] = Array.from({ length: 53 }, (_, index) => row(
     `edge-${index}`,
     `user-${index + 1}`,
     index === 0 ? "customer" : `user-${index}`,
@@ -115,11 +115,11 @@ test("accepts an exactly 64-edge verified ancestry after confirming the root has
   const result = await loadVerifiedReferralAncestry(reader(edges, calls), "customer");
   expect(result).toMatchObject({ ok: true });
   if (result.ok) {
-    expect(result.rootToLeafUserIds).toHaveLength(64);
-    expect(result.edgeIdsRootToLeaf).toHaveLength(64);
-    expect(result.ruleVersions).toHaveLength(64);
+    expect(result.rootToLeafUserIds).toHaveLength(53);
+    expect(result.edgeIdsRootToLeaf).toHaveLength(53);
+    expect(result.ruleVersions).toHaveLength(53);
   }
-  expect(calls).toHaveLength(65);
+  expect(calls).toHaveLength(54);
 });
 
 

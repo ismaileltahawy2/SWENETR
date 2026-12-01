@@ -56,6 +56,34 @@ test("missing verified beneficiaries send each component to the same truthful su
   expect(plan.totalReclassifiedMinor).toBe(40);
 });
 
+test("an exhausted horizontal cohort redirects only the transaction pool to Budget Surplus", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    verifiedMerchantAncestries: [{
+      merchantId: "seller-merchant",
+      rootToLeafUserIds: ["seller-root", "seller-leaf"],
+    }],
+    // The route remains auditable, but all source merchants have consumed
+    // their three entitlements for this restock epoch.
+    verifiedEligibleMerchantIds: [],
+  });
+
+  expect(plan.merchantTreePaths).toHaveLength(1);
+  expect(plan.merchantTreePaths[0].merchantId).toBe("seller-merchant");
+  expect(plan.transactionRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.transactionSurplusMinor).toBe(20);
+  expect(plan.surplusByReason).toEqual([
+    { reason: "no_referral_attribution", amountMinor: 20 },
+  ]);
+  expect(plan.surplusReclassifications).toEqual([
+    { componentKey: "transaction_referral", reason: "no_referral_attribution", amountMinor: 20 },
+  ]);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
 test("tree attribution failure and transaction fractional remainder stay separated by reason", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 40,
@@ -91,6 +119,34 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
     ...base,
     verifiedMerchantAncestries: [{ merchantId: " seller-merchant", rootToLeafUserIds: ["seller-root"] }],
   })).toThrow(/merchant ancestry ids must be non-empty trimmed strings/);
+});
+
+test("settlement planner supports all 53 persisted beneficiary positions without losing exact weights", () => {
+  const ancestry = Array.from({ length: 53 }, (_, index) => `ancestor-${index}`);
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: Number.MAX_SAFE_INTEGER,
+    referralTreeShareMinor: Number.MAX_SAFE_INTEGER,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ancestry }],
+    verifiedEligibleMerchantIds: [],
+  });
+  const rewards = plan.merchantTreePaths[0].rewards;
+  expect(rewards).toHaveLength(53);
+  expect(rewards[52]).toMatchObject({
+    userId: "ancestor-52", depthFromRoot: 52, weight: 1n << 52n, amountMinor: 2 ** 52,
+  });
+  expect(plan.totalReclassifiedMinor).toBe(Number.MAX_SAFE_INTEGER);
+});
+
+test("settlement planner rejects ancestry beyond the persisted 53-position depth ceiling", () => {
+  const ancestry = Array.from({ length: 54 }, (_, index) => `ancestor-${index}`);
+  expect(() => buildReferralSettlementPlan({
+    allocationReferralShareMinor: 20,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ancestry }],
+    verifiedEligibleMerchantIds: [],
+  })).toThrow("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
 });
 
 test("settlement planner conserves small aggregate referral pools across missing and present attribution", () => {

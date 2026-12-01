@@ -717,4 +717,95 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
       db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-held'").get(),
     ).toEqual({ status: "held" });
   });
+
+
+  test("a compensating book reversal is visible to the claim replay retirement predicate", () => {
+    insertClaim({
+      id: "claim-replay-retired",
+      sourceId: "referral-held",
+    });
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+        source_minor_digits,choice_confirmed_at,choice_policy_version,
+        idempotency_key,compensates_entry_id
+      ) VALUES (
+        'reversal-claim-replay-retired','beneficiary-1','reversal','swenetr_threshold',
+        'referral_tree_reward','referral-held','100000','100','EGP',2,
+        '2026-11-06T00:00:00Z','tahawy-aggregation-choice-v1',
+        'reversal-claim-replay-retired-key','claim-replay-retired'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT EXISTS(
+        SELECT 1 FROM tahawy_aggregation_book_entries reversal
+        WHERE reversal.entry_kind='reversal'
+          AND reversal.compensates_entry_id=claim.id
+      ) AS has_reversal
+      FROM tahawy_aggregation_book_entries claim
+      WHERE claim.id='claim-replay-retired' AND claim.entry_kind='claim'
+    `).get()).toEqual({ has_reversal: 1 });
+  });
+
+
+  test("claim acceptance and later compensation remain separate immutable events", () => {
+    insertClaim({
+      id: "claim-linearized-first",
+      sourceId: "referral-held",
+    });
+
+    const activeBeforeCompensation = db.query(`
+      SELECT EXISTS(
+        SELECT 1 FROM tahawy_aggregation_book_entries claim
+        WHERE claim.id='claim-linearized-first'
+          AND claim.entry_kind='claim'
+          AND NOT EXISTS (
+            SELECT 1 FROM tahawy_aggregation_book_entries reversal
+            WHERE reversal.entry_kind='reversal'
+              AND reversal.compensates_entry_id=claim.id
+          )
+      ) AS active
+    `).get();
+    expect(activeBeforeCompensation).toEqual({ active: 1 });
+
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+        source_minor_digits,choice_confirmed_at,choice_policy_version,
+        idempotency_key,compensates_entry_id
+      ) VALUES (
+        'reversal-linearized-later','beneficiary-1','reversal','swenetr_threshold',
+        'referral_tree_reward','referral-held','100000','100','EGP',2,
+        '2026-11-12T00:00:00Z','tahawy-aggregation-choice-v1',
+        'reversal-linearized-later-key','claim-linearized-first'
+      )
+    `).run();
+
+    const activeAfterCompensation = db.query(`
+      SELECT EXISTS(
+        SELECT 1 FROM tahawy_aggregation_book_entries claim
+        WHERE claim.id='claim-linearized-first'
+          AND claim.entry_kind='claim'
+          AND NOT EXISTS (
+            SELECT 1 FROM tahawy_aggregation_book_entries reversal
+            WHERE reversal.entry_kind='reversal'
+              AND reversal.compensates_entry_id=claim.id
+          )
+      ) AS active
+    `).get();
+    expect(activeAfterCompensation).toEqual({ active: 0 });
+    expect(db.query(`
+      SELECT entry_kind FROM tahawy_aggregation_book_entries
+      WHERE id IN ('claim-linearized-first','reversal-linearized-later')
+      ORDER BY CASE entry_kind WHEN 'claim' THEN 0 ELSE 1 END
+    `).all()).toEqual([{ entry_kind: "claim" }, { entry_kind: "reversal" }]);
+    expect(db.query(`
+      SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries
+      WHERE id IN ('claim-linearized-first','reversal-linearized-later')
+    `).get()).toEqual({ count: 2 });
+  });
+
 });

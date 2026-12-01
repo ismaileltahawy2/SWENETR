@@ -356,3 +356,39 @@ These functions are presentation helpers, not financial writers. The currently r
 **Required before any non-EGP commerce activation:** replace fixed division by 100 with a formatter driven by the exact currency-definition precision context of the displayed record; preserve locale-specific grouping/symbol presentation without changing the stored integer amount. Add UI/formatter tests for EGP (2), JPY-like (0), KWD-like (3), and any approved four-digit currency, including product, order, and dashboard display. Do not enable additional transaction currencies based on this inventory alone.
 
 **Scope:** static UI/source inventory and documentation only. No formatter, UI, currency policy, product/order data, schema, runtime writer, test, registry release, settlement, payout, or deployment changed.
+
+
+## Official SIX / ISO source-use checkpoint — 2026-11-10
+
+The official-source review is recorded in detail in `CURRENCY-PRECISION-MIGRATION-CONTRACT.md`. The distinction is important:
+
+- SIX confirms its ISO 4217 Maintenance Agency role and free online availability of List One, but its general Terms of Use restrict reproduction/reuse/commercial use of website content without expressly resolving the downloadable XML's scope.
+- ISO expressly permits free-of-charge use of ISO currency-code facts; that statement does not clearly grant a blanket right to mirror or redistribute the complete SIX XML or derived full dataset.
+- A third-party mirror's own PDDL licence applies to that maintainer's transformation, not automatically to the SIX/ISO source dataset.
+
+**Current disposition:** retain the user-supplied XML privately as an internal parser/schema fixture. Do not vendor the full file, seed the registry, or publish a derived full table. A narrowly scoped factual supported-currency proposal may be prepared for legal review, but no production release or activation follows from this checkpoint. P0-A1 remains open until the exact intended use is reviewed and the initial release is separately approved.
+
+
+## Official-source page recheck — 2026-11-12
+
+The current official SIX Financial Data Standards page was re-opened during the P0-A1 evidence pass:
+
+- Official page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- SIX identifies itself as the official ISO 4217 Maintenance Agency/Secretariat and states that it maintains the currency code lists and makes them available online free of charge.
+- The page links the current Currency & Funds List One as XLS and XML, and separately links the historical List Three formats. It also displays an amendment effective 2026-01-01 for Bulgaria's EUR/BGN transition, confirming that the page carries dated change context.
+- The official List One XML target exposed by the page is `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`.
+
+**Acquisition limitation:** the browser retrieval endpoint rejected the XML response because it is `application/xml`, and a direct binary download attempt in the current working environment failed. No official-origin XML bytes were captured in this pass; no SHA-256, response headers, retrieval timestamp tied to those bytes, or byte-for-byte parser comparison is claimed.
+
+**Rights limitation:** SIX's statement that its lists are available online free of charge establishes availability, not by itself a blanket redistribution, mirroring, commercial reuse, or derivative-dataset licence. The ISO page separately states that ISO 4217 currency-code facts may be used free of charge, but that statement does not establish a general right to reproduce the complete SIX XML or its presentation/content. Legal/use review remains open for the exact proposed internal storage, derivation, display and redistribution scope.
+
+**Disposition:** source authority and official download target reconfirmed from the official SIX page; artifact integrity and use-rights gates remain open. Do not vendor, seed, publish, or activate a registry release from this page-only evidence. No code, schema, source artifact, release, currency row, or production data changed.
+
+
+## Owner-authorized SIX / ISO use-rights evidence review — 2026-11-12
+
+The owner authorized continued legal/use review and a fresh official-origin artifact capture on 2026-11-12. The bounded public-source findings are recorded in `docs/PDSE-SIX-LIST-ONE-LEGAL-USE-EVIDENCE-REVIEW-20261112.md`.
+
+Current evidence confirms SIX's official Maintenance Agency role and free online availability of List One. ISO separately states that ISO 4217 currency codes may be used free of charge. However, SIX's published terms restrict reproduction/reuse/commercial use of website content, and ISO's page also contains copyright/reproduction conditions. Neither reviewed terms page conclusively states whether the complete SIX downloadable XML/XLS dataset and a transformed full table are covered by a reuse grant.
+
+The official XML link was followed on 2026-11-12, but the retrieval interface rejected `application/xml`; no original bytes, SHA-256, byte length or response metadata were captured. Rights and byte evidence therefore remain OPEN. Do not vendor, seed, publish or commercially reuse the full dataset; do not create or activate any registry release. See the evidence review memo for exact questions and exit criteria.

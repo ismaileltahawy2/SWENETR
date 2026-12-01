@@ -1,0 +1,413 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.8.0",
+  "title": "PDSE Source Evidence Inventory",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "inventory_id",
+    "version",
+    "mode",
+    "consumer_assignment",
+    "review_state",
+    "implementation_authorized",
+    "scanned_roots",
+    "identifiers_found",
+    "files",
+    "files_scanned_with_evidence",
+    "consumer_markers_found",
+    "consumer_marker_summary",
+    "module_references_found",
+    "resolved_module_references",
+    "unresolved_module_references",
+    "external_module_references",
+    "builtin_module_references",
+    "module_reference_kind_summary",
+    "reachable_identifier_candidates_found",
+    "files_with_reachable_identifiers",
+    "module_reference_resolution_summary"
+  ],
+  "properties": {
+    "inventory_id": {
+      "const": "PDSE-SOURCE-EVIDENCE-INVENTORY"
+    },
+    "version": {
+      "const": "1.8.0"
+    },
+    "mode": {
+      "const": "read_only_discovery"
+    },
+    "consumer_assignment": {
+      "const": "not_performed"
+    },
+    "review_state": {
+      "const": "evidence_pending_owner_review"
+    },
+    "implementation_authorized": {
+      "const": false
+    },
+    "scanned_roots": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "identifiers_found": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "bytes",
+          "identifiers",
+          "consumer_markers",
+          "module_references",
+          "reachable_identifier_candidates"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "identifiers": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "value",
+                "line",
+                "column"
+              ],
+              "properties": {
+                "field": {
+                  "enum": [
+                    "contract_id",
+                    "contractId",
+                    "registry_id",
+                    "$id"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "consumer_markers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "consumer_id",
+                "line",
+                "column"
+              ],
+              "properties": {
+                "consumer_id": {
+                  "enum": [
+                    "GOV",
+                    "ARC",
+                    "FIN",
+                    "DB",
+                    "BE",
+                    "API",
+                    "DSN",
+                    "UX",
+                    "UI",
+                    "SEC",
+                    "EXT",
+                    "QA",
+                    "DOC",
+                    "REL",
+                    "INT"
+                  ]
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "module_references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "specifier",
+                "kind",
+                "line",
+                "column",
+                "resolution",
+                "target_path"
+              ],
+              "properties": {
+                "specifier": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Literal module specifier as written in source; nonliteral expressions are not emitted."
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "resolution": {
+                  "enum": [
+                    "resolved",
+                    "relative_specifier_unresolved",
+                    "path_alias_unresolved",
+                    "runtime_alias_unresolved",
+                    "external_package_unresolved",
+                    "builtin_module"
+                  ]
+                },
+                "target_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+",
+                  "description": "Repository-relative resolved target; null when the resolver does not establish a safe in-repository target."
+                },
+                "kind": {
+                  "enum": [
+                    "import",
+                    "import_type",
+                    "export",
+                    "export_type",
+                    "import_type_query",
+                    "import_equals",
+                    "require_call",
+                    "dynamic_import"
+                  ],
+                  "description": "Syntax-level edge category: import, import_type, export, export_type, import_type_query, import_equals, require_call, or dynamic_import. dynamic_import is emitted only when the import() argument is a string literal."
+                }
+              }
+            }
+          },
+          "reachable_identifier_candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_path",
+                "field",
+                "value",
+                "module_chain"
+              ],
+              "properties": {
+                "source_path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"
+                },
+                "field": {
+                  "enum": [
+                    "contract_id",
+                    "contractId",
+                    "registry_id",
+                    "$id"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "module_chain": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"
+                  },
+                  "description": "Deterministic shortest discovered repository-relative module path from the origin file to source_path. The inventory records one representative chain per reachable file, not every possible route."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "files_scanned_with_evidence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consumer_markers_found": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consumer_marker_summary": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "consumer_id",
+          "sightings"
+        ],
+        "properties": {
+          "consumer_id": {
+            "enum": [
+              "GOV",
+              "ARC",
+              "FIN",
+              "DB",
+              "BE",
+              "API",
+              "DSN",
+              "UX",
+              "UI",
+              "SEC",
+              "EXT",
+              "QA",
+              "DOC",
+              "REL",
+              "INT"
+            ]
+          },
+          "sightings": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "module_references_found": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "resolved_module_references": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unresolved_module_references": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "external_module_references": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "builtin_module_references": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "module_reference_kind_summary": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "references"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "import",
+              "import_type",
+              "export",
+              "export_type",
+              "import_type_query",
+              "import_equals",
+              "require_call",
+              "dynamic_import"
+            ]
+          },
+          "references": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "description": "Deterministic count for each supported module-reference syntax kind, including kinds with zero references. Counts reconcile to module_references_found.",
+      "uniqueItems": true
+    },
+    "reachable_identifier_candidates_found": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "files_with_reachable_identifiers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "module_reference_resolution_summary": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "description": "Deterministic count for each module resolution outcome, including zero-count outcomes. Counts reconcile to module_references_found.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resolution",
+          "references"
+        ],
+        "properties": {
+          "resolution": {
+            "enum": [
+              "resolved",
+              "relative_specifier_unresolved",
+              "path_alias_unresolved",
+              "runtime_alias_unresolved",
+              "external_package_unresolved",
+              "builtin_module"
+            ]
+          },
+          "references": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

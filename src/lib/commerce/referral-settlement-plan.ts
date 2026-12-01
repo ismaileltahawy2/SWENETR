@@ -124,6 +124,11 @@ export function buildReferralSettlementPlan(
   if (new Set(merchantIds).size !== merchantIds.length) {
     throw new TypeError("merchant ancestry ids must be distinct");
   }
+  for (const ancestry of verifiedMerchantAncestries) {
+    if (!Array.isArray(ancestry.rootToLeafUserIds) || ancestry.rootToLeafUserIds.length > 53) {
+      throw new RangeError("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
+    }
+  }
   const activeMerchantAncestries = [...verifiedMerchantAncestries]
     .filter((item) => item.rootToLeafUserIds.length > 0)
     .sort((a, b) => a.merchantId.localeCompare(b.merchantId));

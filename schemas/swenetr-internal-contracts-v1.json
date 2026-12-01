@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/schemas/swenetr-internal-contracts-v1.json",
+  "title": "SWENETR Internal Command Query Event Contract Model",
+  "description": "Draft architecture model; descriptive and non-authorizing.",
+  "version": "1.0.0",
+  "status": "draft_target_architecture",
+  "contract_kinds": [
+    "command",
+    "query",
+    "event"
+  ],
+  "envelope_fields": {
+    "command": [
+      "command_id",
+      "command_type",
+      "schema_version",
+      "actor_principal",
+      "tenant_id",
+      "resource_ref",
+      "idempotency_key",
+      "expected_version",
+      "payload",
+      "policy_version",
+      "correlation_id",
+      "causation_id",
+      "requested_at",
+      "deadline"
+    ],
+    "query": [
+      "query_id",
+      "query_type",
+      "schema_version",
+      "actor_principal",
+      "tenant_id",
+      "resource_scope",
+      "filters",
+      "consistency",
+      "projection_version",
+      "correlation_id",
+      "requested_at"
+    ],
+    "event": [
+      "event_id",
+      "event_type",
+      "schema_version",
+      "aggregate_type",
+      "aggregate_id",
+      "aggregate_version",
+      "tenant_id",
+      "occurred_at",
+      "recorded_at",
+      "correlation_id",
+      "causation_id",
+      "policy_version",
+      "payload_or_reference"
+    ]
+  },
+  "command_outcomes": [
+    "accepted",
+    "completed",
+    "rejected",
+    "conflict",
+    "pending",
+    "outcome_unknown"
+  ],
+  "query_consistency": [
+    "strong",
+    "read_your_writes",
+    "eventual"
+  ],
+  "error_codes": [
+    "VALIDATION_FAILED",
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "CONFLICT",
+    "IDEMPOTENCY_CONFLICT",
+    "RATE_LIMITED",
+    "DEPENDENCY_UNAVAILABLE",
+    "DEADLINE_EXCEEDED",
+    "OUTCOME_UNKNOWN",
+    "POLICY_BLOCKED",
+    "APPROVAL_REQUIRED",
+    "INTERNAL_ERROR"
+  ],
+  "delivery_semantics": {
+    "target": "at_least_once",
+    "consumer_deduplication_required": true,
+    "exactly_once_claim_allowed": false
+  },
+  "outbox": {
+    "preferred_pattern": "transactional_outbox",
+    "atomicity_required_with_domain_write": true,
+    "fallback_requires_documented_crash_windows": true
+  },
+  "invariants": [
+    "One authoritative write owner per aggregate",
+    "Commands express intent; events record committed facts",
+    "Queries have no domain side effects",
+    "Authorization and tenant/resource scope are revalidated by the owning module",
+    "Idempotency key plus same canonical request returns original outcome",
+    "Idempotency key reused with different request is rejected",
+    "Concurrent duplicates are guarded by durable atomic uniqueness",
+    "Event consumer deduplication commits atomically with its local effect",
+    "External side effects are not assumed to share local database transactions",
+    "Money uses exact integer or decimal arithmetic",
+    "Historical order, price, currency and policy snapshots remain immutable",
+    "Read models never replace financial or inventory source of truth",
+    "Unknown side-effect outcome requires reconciliation before retry"
+  ],
+  "aggregate_ownership_target": [
+    {
+      "aggregate": "identity_membership",
+      "owner": "identity"
+    },
+    {
+      "aggregate": "canonical_product_offer",
+      "owner": "catalog"
+    },
+    {
+      "aggregate": "inventory_reservation",
+      "owner": "inventory"
+    },
+    {
+      "aggregate": "order",
+      "owner": "order"
+    },
+    {
+      "aggregate": "route_attempt",
+      "owner": "route_coordination"
+    },
+    {
+      "aggregate": "price_currency_snapshot",
+      "owner": "pricing_provenance"
+    },
+    {
+      "aggregate": "commission_allocation",
+      "owner": "commission_allocation"
+    },
+    {
+      "aggregate": "reserve_liability",
+      "owner": "reserve_liability"
+    },
+    {
+      "aggregate": "financial_ledger",
+      "owner": "ledger"
+    },
+    {
+      "aggregate": "settlement",
+      "owner": "settlement"
+    },
+    {
+      "aggregate": "read_model_projection",
+      "owner": "projection"
+    }
+  ],
+  "task_states": [
+    "drafted",
+    "source_inventory_required",
+    "contract_defined",
+    "prototype",
+    "verified",
+    "approved_for_limited_rollout"
+  ],
+  "unresolved_decisions": [
+    "Current order_events guarantees and owner",
+    "D1 transactional outbox feasibility",
+    "Existing write paths bypassing owner/idempotency",
+    "Canonical TypeScript package boundary",
+    "Read-model consistency requirements",
+    "Event retention/replay/deletion policy"
+  ],
+  "non_authorization": true
+}

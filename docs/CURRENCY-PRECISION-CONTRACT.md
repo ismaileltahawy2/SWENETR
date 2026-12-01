@@ -45,3 +45,95 @@
 - Migration `0119_tahawy_aggregation_source_amount_required.sql` enforces source amount/currency matching for new claims.
 - The current aggregation book persists `source_minor_digits`, but not a registry/policy version that can reproduce its provenance.
 - The exact approved initial registry data source and evidence-backed treatment of historical rows remain open. Do not bypass these gates by using an invented ICU version.
+
+## 2026-11-12 implementation checkpoint — partial numeric snapshot only
+
+The repository now contains migration 0183 and source-writer/API changes that preserve `source_minor_digits` on newly created Association minor-unit rewards, Association TAHAWY rewards, and Referral Tree rewards. The exponent is immutable on those source rows; TAHAWY claim validation, replay, and ambiguous retry use the stored exponent. Existing rows remain NULL and fail closed for new precision-dependent claims. These changes passed CircleCI on the exact commits recorded in `docs/DAILY-PROGRESS-REPORT.md`.
+
+The pure TAHAWY aggregation helper now requires and partitions by `source_currency_definition_release_id`, and returns that release identity in each context. This prevents same-code/same-exponent entries from different releases from being combined by the helper. The helper does not resolve IDs; callers must supply them from trusted persisted source evidence.
+
+**This checkpoint does not satisfy the versioned registry contract in this document.** The current source writers still obtain the numeric exponent from runtime `Intl`/ICU and do not persist a release ID. Migration 0183 stores only a number, not the release that justified it. The source-to-order-to-allocation chain remains incomplete, and no persisted read model can yet supply the new helper's release identity. The SIX raw-byte artifact, SHA-256, parser validation, reuse/licensing review, registry schema, reviewed EGP release, and explicit activation remain open. No legacy backfill or financial activation is authorized.
+
+## SIX ISO 4217 source reconnaissance — 2026-11-12 (candidate edition, not activated)
+
+The current SIX Financial Data Standards page identifies SIX as the ISO 4217 Maintenance Agency and describes its current and historical currency lists as available online free of charge. It links List One (current currencies and funds) in XML and List Three (historical currencies and funds) in XML. The page states that the lists change when a currency is created, withdrawn, or altered.
+
+- Official SIX standards page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Official List One XML endpoint linked by that page: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- Official List Three XML endpoint linked by that page: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-three.xml
+
+A secondary public repository, `unitsml/iso4217`, describes `raw/list-one.xml` as a verbatim SIX List One snapshot published `2026-09-17`, and its fetch script points to the same official SIX List One URL above. The fetched mirror text begins with XML root metadata `Pblshd="2026-09-17"`. This is useful source-chain reconnaissance and identifies a candidate edition for byte-level comparison; it is **not** proof that the mirror bytes equal the official endpoint response retrieved on this date.
+
+- Secondary snapshot description: https://github.com/unitsml/iso4217/blob/main/README.adoc
+- Secondary fetch script: https://github.com/unitsml/iso4217/blob/main/scripts/fetch.sh
+- Secondary raw snapshot: https://github.com/unitsml/iso4217/blob/main/raw/list-one.xml
+
+No official response body was captured as a binary artifact in this work session. No official response headers, exact byte length, SHA-256, or byte-for-byte comparison with the secondary mirror were established. The secondary repository reports its license as `NOASSERTION`; SIX's statement that lists are available free of charge does not, by itself, settle redistribution or derivative-database licensing. Therefore:
+- do not seed a production registry from the mirror;
+- do not treat `2026-09-17` as an activated SWENETR currency-definition release;
+- do not invent a release identity or backfill historical source precision;
+- keep legal/reuse review, official-byte capture, parser validation, and explicit owner activation as separate release gates.
+
+This source reconnaissance narrows the acquisition path but does not close the provenance or licensing gate.
+
+### Conversion-record provenance gap — 2026-11-12
+
+A further schema/writer cross-check confirms the same missing release identity exists in the FX conversion ledger:
+
+- Migration `0018_currency_conversion_snapshots.sql` stores `source_minor_digits` and `target_minor_digits` on immutable `currency_conversions` rows, but neither field references a currency-definition release. `exchange_rate_snapshots` stores rate source and timestamps, not the ISO currency-definition edition used for the two exponents.
+- `src/lib/commerce/currency-conversion-writer.ts` resolves both exponents from the current runtime `Intl`/ICU metadata and compares them to caller-provided numeric values before writing. This correctly avoids trusting caller precision, but it does not make the metadata edition reproducible.
+- Migration `0052_currency_conversion_settlement_fail_closed.sql` blocks settlement-purpose conversion rows, and the current writer accepts only reporting/comparison. No settlement capability is introduced here.
+
+Thus TAHAWY source rows and reporting/comparison conversion rows preserve numeric precision snapshots, but neither yet persists a verified currency-definition release identity. Do not infer a release from the FX rate snapshot ID or conversion-rule version; those identify different evidence domains. A future registry migration must cover both source-entitlement precision and conversion source/target precision, while preserving existing conversion rows as provenance-unknown rather than backfilling from current runtime metadata.
+
+### Product-to-order precision lineage gap — 2026-11-12
+
+The writer inventory identified an earlier point in the price lifecycle that still lacks a precision snapshot:
+
+- `products` stores `price_minor` and `currency`, but no `currency_minor_digits` or currency-definition release ID.
+- The current `createProduct` endpoint is EGP-only: it inserts currency `EGP` and calls `majorToMinorUnits(data.price, 2)`. The two-decimal input policy is present in application code, not persisted as product metadata.
+- `placeOrder` copies the product's integer price and currency into the order, but `orders` likewise has no minor-unit exponent or definition-release identity. Its immutable monetary snapshot is therefore amount + currency, not amount + currency + precision provenance.
+- Association reward creation and Referral Tree settlement currently resolve `getCurrencyMinorDigits(order.currency)` / `getCurrencyMinorDigits(attribution.currency)` at fulfillment/settlement time. Migration 0183 then freezes that observed number on reward rows. This is a source-reward-time snapshot, not proof of the precision used when the product price or order was originally created.
+- The current product creation path only writes EGP, but database schemas permit other three-letter currencies. Do not generalize the EGP two-digit application path to non-EGP products or backfill unknown non-EGP rows.
+
+**Numeric product-to-order precision snapshots are now implemented in migration 0184.** The migration adds nullable `currency_minor_digits` to products and orders, backfills existing EGP rows to 2 based on the historical EGP-only product writer, and leaves all other currencies NULL. EGP product creation persists the runtime-resolved numeric exponent; order placement copies the exact product exponent and rechecks it in the stock-reservation predicate. Database triggers preserve the product/order snapshots, reject currency changes after the snapshot, and reject orders whose product has no known precision. Fulfillment's Association reward writer and Referral Tree settlement writer now consume the immutable order precision instead of resolving it again at fulfillment time. Order idempotent replay also requires a valid stored precision.
+
+Migration tests cover populated legacy EGP rows, preservation of legacy USD product/order precision as NULL, new EGP product/order inserts, rejection of a new order for an unregistered USD product, and attempts to mutate precision/currency. The local D1 smoke script checks the new columns and guards. CircleCI `verify` passed on branch head `f7cf17a8a6c8ac9ab08cc2076170d364f7bc55ee`.
+
+This closes the **numeric precision continuity** gap for the current EGP product/order path, but does not satisfy the full versioned registry contract: product creation still obtains EGP digits from runtime `Intl`/ICU, and no currency-definition release ID is persisted. Non-EGP products/orders remain precision-null and fail closed.
+
+The reporting/comparison conversion writer now re-reads its fulfilled order source and requires the requested amount, currency, and source precision to match the immutable order snapshot. It no longer re-resolves the source exponent from current runtime metadata. The target exponent is still resolved from runtime `Intl`/ICU, and neither source nor target definition-release IDs are stored on `currency_conversions`. The registry/release layer and official SIX byte-level provenance remain open.
+
+### Reporting conversion source-boundary checkpoint — 2026-11-12
+
+`createOrderReportingConversion` now reads `orders.currency_minor_digits` from the owned fulfilled order and fails closed if it is missing or invalid. `persistCurrencyConversion` independently re-reads the fulfilled order by reference ID and verifies exact source amount, source currency, and source precision before writing. It currently accepts only `referenceType="order"`; unsupported source-reference types fail closed rather than relying on caller-supplied precision. Target precision is still resolved from runtime `Intl`/ICU and compared with the requested target precision.
+
+The writer tests now use a migrated EGP order as the source and verify rejection of changed source amount, currency, precision, unsupported reference type, and target precision mismatch. CircleCI `verify` passed on commit `35cda6b38c1e4feb447f000c18481ae00e8721a3`. This is source-snapshot binding, not a versioned registry release; no settlement conversion is enabled.
+
+The local Worker/D1 HTTP/RPC suite additionally places a routed order through the real `placeOrder` endpoint and reads back both `orders.currency_minor_digits` and its source `products.currency_minor_digits`; the test requires the exact `2|2` EGP pair. CircleCI `verify` passed with this assertion on `09163536c945524061898dc8bb3ff09caac01e39`.
+
+The legacy order backfill was narrowed after review: an EGP order receives the numeric value `2` only when its linked product is also EGP and that product was backfilled to precision `2`. An EGP order with a missing/mismatched product lineage is not assigned precision by the migration and remains fail-closed. CircleCI `verify` passed on commit `849f57063353479fdc47a6c92dcfb1e8f7b4a9ab`, including the populated legacy USD preservation case.
+
+
+## 7. PDSE source-to-migration trace checkpoint (2026-11-13)
+
+The source evidence map now pins migrations 0183/0184 and the populated migration test by exact Git blob SHA. The financial lineage validator recognizes an explicit `schema_migration` node type and verifies each referenced file's repository path and source line range.
+
+The seven-flow map now connects:
+- product/order precision migration 0184 to the checkout/order writer and its populated EGP/USD migration test;
+- TAHAWY source precision migration 0183 to the TAHAWY claim writer and populated migration-tail evidence.
+
+Test classifications remain conservative: the 0184 test directly asserts legacy/new EGP snapshots, unknown USD precision, order rejection, and immutability; the migration-tail test demonstrates preservation through the migration tail but is not treated as a dedicated assertion of every 0183 column. No release IDs are inferred from numeric digits.
+
+
+## 8. Commission allocation and descendant precision checkpoint (2026-11-13)
+
+The P0-A lineage inventory now follows the validated order precision into fulfillment and the financial descendants. Static source inspection confirms:
+
+- Fulfillment rejects an order without a valid stored `currency_minor_digits` before creating the commission allocation.
+- The `commission_allocations` insert persists the currency and monetary components, but does not persist an explicit minor-digit or currency-definition release ID.
+- Association minor-unit rewards and Association TAHAWY rewards copy the order's numeric precision into `source_minor_digits`; migration 0183 makes that numeric field immutable.
+- Referral Tree reward materialization reads the order's stored numeric precision and writes it to `source_minor_digits`.
+- Transaction-referral reward materialization stores amount and currency without an explicit precision/release tuple. Its provenance must remain anchored to the immutable order/allocation rather than a fresh runtime lookup.
+
+This establishes numeric precision inheritance on selected descendants, not complete currency-definition provenance. The remaining allocation/descendant release identity is represented as an explicit gap in the executable lineage map. No allocation schema, reward writer, referral writer, reserve, surplus or settlement behavior was changed.

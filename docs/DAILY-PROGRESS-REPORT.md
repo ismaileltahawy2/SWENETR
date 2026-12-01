@@ -900,3 +900,1010 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Reconfirmed migration 0157 blocks new Association TAHAWY reversal transitions until paired minor-unit and TAHAWY reconciliation controls exist. Migration 0158 restores complete seller/eligibility context guards for both Association projections. Migration 0159 uses text-digit arithmetic to enforce the exact TAHAWY Association pool cap without SQLite 64-bit/REAL arithmetic.
 - The referral-reserve prototype correctly scopes itself to the referral bucket and uses the migration 0123 interpretation: consumed amount includes all reclassification rows, pending is a subset, and remaining capacity is gross minus total reclassified amount. It is not a production reserve writer.
 - P0-A remains open: full structured migration, caller, read-model, component/export, fixture, and populated-database reconciliation is not complete. No production financial schema/writer, ledger/source state, payout, reserve release, registry activation, deployment, merge, or money movement changed in this checkpoint.
+
+
+## 2026-11-10 — PDSE architecture adoption checkpoint
+
+- **Decision:** Owner approved the Parallel Development & Synchronization Engine.
+- **Branch:** docs/parallel-development-engine-20261110 (isolated from the active PR stack).
+- **Recorded artifacts:** ADR-001, staged execution plan, JSON Schema change manifest, and owner-approved change manifest.
+- **Repository baseline observed:** PR #72 is open/Draft/unmerged; PR #71 is open/Draft/unmerged and explicitly marked superseded by PR #72. No PR was merged or retargeted.
+- **CI:** Not yet verified for the new documentation branch/HEAD. Do not infer a passing result from earlier PR checks.
+- **Completion:** PDSE architecture documentation is recorded; runtime and automation are not implemented. Project-wide completion remains **Baseline pending audit**; this work does not justify changing the whole-project percentage.
+- **Next:** Finish branch/PR inventory and build the evidence-linked domain/source/consumer dependency map. No financial/runtime write, migration, payout, merge, or deployment occurred in this checkpoint.
+
+## 2026-11-10 — PDSE implementation continuation
+
+- Added the initial evidence-linked domain/dependency map and complete head/base metadata for all 53 open Draft PRs across the 70-branch snapshot.
+- Added a read-only PDSE impact analyzer command (`pdse:impact`) and tests for deterministic scheduling, dependency-cycle rejection, finance/data/backend ordering, sensitive-action gates, and rejected/superseded change blocking.
+- Updated PR #74 as a Draft stacked on PR #72's head; PR #72 and the financial stack remain unchanged.
+- Latest checked CircleCI status for PDSE head `c64a7814fb8cd9c085534336f66374473e09eddb` is **PENDING**. Tests have not been independently executed here; no pass is claimed.
+- No production migration, financial writer, ledger state, reserve release, payout, merge, deployment, or public exposure occurred.
+
+- **CI update:** latest checked CircleCI status for PDSE HEAD `c68952ed241e207a3216978e47db5a27d5751a28` is **FAILURE**. The job URL requires CircleCI authentication and the GitHub status endpoint exposes no test/step detail. Exact cause is unknown; no speculative fix or pass claim.
+
+
+## 2026-11-12 — referral reserve, payout and compensation boundary audit
+
+- Reconciled the earlier 2026-10-27 historical checkpoints with the current branch: referral settlement is no longer design-only. The production code path now includes verified ancestry/route attribution, atomic reserve-to-held-destination reclassification, append-only settlement/path/route/entitlement evidence, exact primary readback, and bounded retry only after a confirmed absent settlement header. The old entries above remain historical records of the state at their dates.
+- Clarified the critical state semantics: `commission_referral_settlements.status='committed'` means the accounting reclassification batch committed and passed exact readback. Vertical and horizontal beneficiary reward rows remain `held`; reserve consumed= gross and pending=0 means the reserve was reclassified into held destination rows, not paid to a beneficiary.
+- Audited the production API call path: fulfillment and the merchant-only `settleMyFulfilledReferralReserve` endpoint invoke the held-reserve writer. No beneficiary payout, withdrawal, disbursement, provider receipt/reconciliation, or referral refund/chargeback writer was established in the reviewed production API. This is a scoped source audit, not a claim that no external/unreviewed provider path exists.
+- Reversal boundary: `partial-ledger-reversal.ts` is a pure BigInt validator; its SQLite prototype is isolated test evidence. Neither is an integrated production compensation writer. Referral reward status-only cancellation/reversal remains blocked; horizontal entitlement slots remain consumed until genuine restock creates a new epoch.
+- Corrected `docs/SWENETR-MASTER-PLAN.md` so it no longer says referral attribution is only a text code or that no settlement path exists. It now distinguishes the implemented held-reserve settlement path from absent live payment, payout, refund/dispute and production-release capabilities.
+- Corrected the historical vertical payout-gap assessment: migration 0066 already contained both vertical and horizontal insert/update payout gates. Migration 0180 is a replay-safe trigger refresh, not the creation of a previously absent vertical policy. The first draft's duplicate trigger-name collision was fixed by explicitly dropping/recreating the existing vertical trigger names.
+- Added full sorted migration-history SQLite coverage for reserve release/reversal and TAHAWY paired-projection reversal barriers in `tests/schema.test.ts`. CircleCI passed for test commit `81cdb3f`.
+- CircleCI passed for the updated compensation/reserve lifecycle design `9d20429` and master-plan correction `4eb1dec`. Earlier focused full-history checks also passed: `4019313`, `1327225`, `917f6c0`, and `0013c97`.
+- No production DB access, historical financial mutation, payout, refund, production migration, merge to main, or public deployment occurred. Cloudflare D1 cross-session concurrency remains unproven; SQLite and configured CI evidence do not substitute for that verification.
+- **Next:** continue the repository-wide write-path audit across non-commerce source packages and admin/worker surfaces, then map each destination/reward family to a future payout or compensation proof contract. Keep all payout/reversal gates closed.
+
+
+## 2026-11-12 — full repository financial boundary and policy-copy audit
+
+- Rechecked CircleCI after the previous checkpoint: `9e51cee` compensation design, `ab19221` master-plan historical interpretation, and `5fc2f60` compensation-design FNF-wallet boundary all passed.
+- Full source-tree inventory confirms the app has two server-function modules: `src/lib/api/commerce.functions.ts` and a read-only example `example.functions.ts`. `src/server.ts` is the SSR/security-header wrapper; `src/lib/bindings.server.ts` exposes only D1/R2/KV/container and protected owner/admin IDs. No separate finance/admin worker or payout API surface was found in the reviewed tree.
+- Distinguished `packages/fnf/src/profile` workspace subscription/purchased/on-demand credits (backend credit-cents for FNF service usage) from SWENETR live-currency wallets and commission/reward ledgers. Updated both master plan and compensation design to prevent conflating these systems. Commits `ab19221` and `5fc2f60` passed CircleCI.
+- Reviewed the current merchant and storefront copy: dashboard displays 2.5% gross sale value, buyer-paid as a separate item, with 50/20/20/10 split; storefront explicitly states no electronic payment is collected now. Existing `tests/commission-policy-ui-copy.test.ts` enforces these labels and rejects old 1% / 50-40-10 copy.
+- Added an explicit supersession note to the master plan: the 2026-10-20 1% / 50-40-10 text is historical only; current policy is 2.5% / 50-20-20-10, buyer-paid separately. Retroactive policy approval does not mean historical rows were rewritten; production recalculation remains blocked pending its separate reviewed adjustment contract and release gates. Commit `5c008f8` is pending CircleCI.
+- No code or schema changes in this checkpoint; no production DB access, payout, refund, live wallet movement, historical financial mutation, merge, or deployment.
+- **Next:** verify the latest master-plan correction CI, then continue checking whether any read model/export or UI presents held referral rewards as spendable/paid. Correct any semantic status leakage with focused tests.
+
+
+## 2026-11-12 — held reward read-model and TAHAWY choice audit
+
+- Reviewed every current route with financial copy. Merchant dashboard and storefront show the current 2.5% buyer-paid separate commission and 50/20/20/10 split; storefront states no electronic payment is collected now. Existing `tests/commission-policy-ui-copy.test.ts` protects the wording.
+- Reviewed the only production reward-specific read path in `commerce.functions.ts`: the account-scoped TAHAWY aggregation status read returns planning-only figures, forces `choiceThresholdReached=false`, and keeps issuance, live-currency settlement and market trading disabled.
+- Reviewed `recordMyTahawyAggregationChoice`: source identity, beneficiary, amount, currency, precision and order state are derived server-side; source must be beneficiary-owned, order fulfilled, and reward still `held`. `direct_live_currency` is rejected before any record is created. The accepted threshold-path choice is bookkeeping only and does not mutate the held reward, issue SWENETR, credit a cash wallet, or settle currency.
+- Existing integration tests assert exact held-source checks, reject already eligible/reversed/cancelled sources, and verify payout states remain blocked. Developer wallets/integrations UI explicitly says disabled/no transfers; Budget Surplus UI warns against spending/settlement pending verification and reconciliation.
+- Added the evidence and limits to `PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md` in commit `8fb0848`; CircleCI pending at this update.
+- Master-plan historical interpretation commit `ab19221` and current 2.5% policy supersession commit `5c008f8` both passed CircleCI. Daily report update `4b39fef` also passed.
+- No source code change, financial write, production DB access, payout, live-currency transfer, merge, or deployment.
+- **Next:** check CI for the new read-model audit, then continue tracing any exports/reports and direct SQL consumers that could mislabel held or planning-only balances.
+
+
+### Follow-up evidence — 2026-11-12 07:xx
+
+- CircleCI passed for read-model audit doc `8fb0848` and daily report commit `d818e3d`.
+- The merchant dashboard query returns products, orders and gross sales statistics only; it does not query referral reward balances or mark held rewards as payable. The merchant dashboard UI renders order lifecycle and route information, not a cashable commission balance.
+- The developer interface's wallet/integrations placeholder is explicitly disabled; its description says no financial transfers are made. The Budget Surplus read model is owner-only and is described as ledger inspection, not a spending interface.
+- No commission/reward export or download route was found in the current route/API inventory. This conclusion is scoped to the inspected route files and current server-function modules.
+- No new implementation was needed: current read models do not expose held referral reward rows as spendable funds. Continue to keep beneficiary payout and refund/dispute workflows disabled.
+
+
+### Follow-up evidence — commerce API classification — 2026-11-12
+
+- CircleCI passed for merchant/owner reporting-boundary documentation commit `c2bb556` after an initial transient failure/pending transition.
+- Classified all 27 exported functions in `commerce.functions.ts`. The money-adjacent functions are fulfillment/allocation, held-referral reserve reclassification, owner Budget Surplus read, owner project-share policy metadata, TAHAWY planning/choice bookkeeping, and FX reporting conversion. No beneficiary payout/release, withdrawal, or general referral refund/chargeback writer was found in this API surface.
+- Clarified that `createOrderReportingConversion` writes an FX reporting record from a saved rate snapshot; it explicitly uses `purpose: "reporting"` and does not settle or transfer money.
+- Added this classification to the compensation design in commit `0d64b80`; CircleCI pending at this update.
+
+
+### Follow-up evidence — FX reporting isolation — 2026-11-12
+
+- CircleCI passed for full commerce API classification commit `0d64b80` and its daily report entry `e1a08de`.
+- Inspected `currency-conversion-writer.ts` and its tests: the shared writer accepts only `reporting` or `comparison`; it rejects `settlement` before database access. SQL-level migration guards independently reject settlement-purpose rows for both ordinary and gold-reference conversions. Tests also cover immutable snapshots, exact amounts and idempotent retries.
+- Added this two-layer reporting-vs-settlement boundary to the compensation design in commit `101021c`; CircleCI pending at this update.
+- No changes to FX arithmetic, quote sources, settlement behavior or financial records.
+
+
+
+### Follow-up evidence — PDSE parallel surface/journey gap enforcement — 2026-11-12
+
+- Added a regression test in `tests/pdse-impact-analyzer.test.ts` proving that architecture and API-contract changes with no explicitly mapped user journey are not silently omitted: the analyzer emits distinct UI/UX mapping-gap review tasks and places UI/UX in the dependency plan.
+- The test also asserts review-task assignment integrity and preserves the read-only boundary (`execution_authorized=false`, `write_operations=false`). This is an implementation-level guard, not a claim that those mappings have been resolved or that UI/UX work has been executed.
+- Commit `11d8d8a` is awaiting CircleCI verification at this report update.
+- Earlier TAHAWY arithmetic/version contract test commit `b376943` passed CircleCI.
+- No consumer mappings were approved by inference; no financial policy, production data, migration, merge, or deployment was changed.
+
+
+
+### Follow-up implementation — API contract to user-journey propagation — 2026-11-12
+
+- Converted the API-contract domain's previously detected journey gap into explicit evidence-backed mappings to the five existing journeys whose source routes are already mapped to API-affected surfaces: customer browse/order, customer checkout, merchant order management, merchant inventory/fulfillment, and owner accounting review.
+- Versioned `PDSE-UI-SURFACE-CONTRACT` from `1.1.0` to `1.2.0` for the mapping change. Architecture remains intentionally unmapped pending a source-backed decision; the analyzer continues to emit explicit UI and UX mapping-gap review tasks for it rather than guessing.
+- Added regression assertions that API changes produce all five journey impacts, architecture remains an explicit mapping gap, review tasks are assigned exactly once, and no implementation/write authorization is inferred.
+- Implementation commits: `56499c5` (mapping), `8f5b6e5` (contract version), `2458c66` (version and impact tests). CircleCI was pending for the latest test commit at this report update; do not treat this as verified until the check completes.
+- PDSE mapping-gap enforcement test commit `11d8d8a` passed CircleCI; this verifies explicit review-task propagation, not execution of UI/UX changes.
+- No automatic code generation, financial policy change, production migration, merge, or deployment occurred.
+
+
+### Follow-up verification — API journey propagation — 2026-11-12 08:xx
+
+- Re-polled CircleCI for the API-to-journey mapping commit `56499c5e8325801da4248b73c1eece13f6fb1ee0`, surface-contract version commit `8f5b6e5e3bf0d3fee9afdf1a0ebc5726a776ba67`, regression-test commit `2458c66f979bf033e7ee7c41d9c0ccf5052e5eb4`, and this report's predecessor `804e71da419f284b87f0e4e331aa77d475f2f971`. All four report `ci/circleci: verify = success`.
+- Updated `PDSE-CONTRACT-CONSUMER-INVENTORY-20261111.md` to reflect the current `PDSE-UI-SURFACE-CONTRACT@1.2.0` and its five source-backed API journey mappings. The document explicitly distinguishes journey-impact mappings from the still-unreviewed consumer-to-contract prerequisite registry.
+- Architecture remains unmapped pending a source-backed owner decision; UI/UX mapping-gap review tasks remain the explicit fallback. The 15 consumer entries remain unreviewed, and consumer-scoped gate migration remains diagnostic-only.
+- No local Bun execution, finance mutation, production DB access, migration, payout, merge, or deployment occurred.
+- **Next:** build a read-only source-evidence inventory for the 15 consumer workstreams, recording only exact repository paths and contract identifiers found in source; do not promote any consumer to reviewed without explicit owner review.
+
+
+### PDSE source evidence inventory — 2026-11-12
+
+- Added `scripts/pdse-source-evidence-inventory.mjs` and command `bun run pdse:inventory`. The command emits deterministic read-only JSON to stdout; it does not write repository files.
+- Discovery captures exact `contract_id`, `contractId`, `registry_id`, and qualifying schema `$id` values with source-relative path, line/column, byte count, and SHA-256.
+- Scan is bounded to known source/documentation roots; it skips symlinks, dependency/build/cache directories, and files over 1 MB, and rejects roots outside the repository.
+- Added tests for identifier extraction, line/column evidence, deterministic ordering, ignored paths, root containment, and source immutability.
+- CircleCI `ci/circleci: verify` passed for the scanner, test, regex correction, package command registration, documentation, and coordinate implementation commits. The latest assertion update and final report refresh are awaiting their own CI result at this entry's creation.
+- The inventory output schema is now committed at `schemas/pdse-source-evidence-inventory.schema.json`. CI passed for the schema and schema-boundary test, and the final documentation commit also reports success. The inventory is evidence discovery only: no automatic consumer-to-contract assignment, approval, requirement promotion, or gate migration. All 15 consumers remain unreviewed; implementation authorization remains false.
+- No finance mutation, production database access, migration, payout, merge, or deployment was performed.
+
+
+### Final CI confirmation — source evidence inventory — 2026-11-12
+
+- `ci/circleci: verify` is confirmed successful for the inventory schema commit `51142ff02aa90df24d46455d8ef631c998ca7ba7`, schema-boundary test commit `5f9406cb90fb5fc352f19374924f577c8ca6b72d`, and documentation commit `67e675ec4f25f87259774c1294cb774acd6fca84`.
+- The latest source-evidence test commit `9a0ea4cc9c5b96163f12074403cc37220043530c` and final inventory documentation commits also report success.
+- Scanner implementation, command registration, regression tests, output schema, and documentation are present on `docs/parallel-development-engine-20261110`.
+- Runtime evidence remains CI-only; no claim is made that the inventory command was run locally against the repository to generate and inspect its full output.
+
+
+### Explicit consumer marker evidence — 2026-11-12
+
+- Extended the read-only source inventory to capture exact `consumer_id` field sightings limited to the registry's 15 allowed IDs, with source line and column.
+- Consumer marker sightings are reported separately from contract identifiers. The scanner does not infer a consumer-to-contract relationship from co-occurrence in the same file.
+- Updated the output schema to support evidence-only files, marker counts, and location records while preserving `consumer_assignment: not_performed` and `implementation_authorized: false`.
+- Added regression coverage for marker-only files and unknown consumer IDs; all relevant scanner/schema/test commits report CircleCI success. The final documentation update is awaiting CI.
+- This improves evidence collection but does not complete review of any of the 15 consumers or authorize consumer-scoped gate migration.
+
+
+### Consumer marker summary extension — 2026-11-12
+
+- The source inventory now reports a 15-entry `consumer_marker_summary`, with an explicit sighting count for every allowed consumer ID, including zero.
+- This summary counts exact `consumer_id` field sightings only. It is not a count of contract dependencies, workstream ownership, or reviewed requirements.
+- Updated the inventory JSON Schema and regression tests for the summary. CircleCI verification passed for the scanner, output schema, and summary assertions. The inventory design documentation update is awaiting CI.
+- All 15 consumer registry entries remain unreviewed; no mapping or implementation authorization was created by this discovery output.
+
+
+### Relative module-reference evidence — 2026-11-12
+
+- Extended the read-only inventory to capture static relative imports, re-exports, and type-only imports with source coordinates.
+- References are deliberately left unresolved and labeled `relative_specifier_unresolved`; aliases, package exports, runtime loading, and transitive reachability are not inferred.
+- Updated the JSON Schema, regression tests, and consumer inventory documentation.
+- No consumer-to-contract assignment, authorization, migration, or runtime behavior changed.
+
+
+### Module-reference output integration correction — 2026-11-12
+
+- Corrected the scanner traversal so files containing only relative import/re-export references are retained in the evidence output.
+- Each retained file now includes its `module_references` array, including an empty array where applicable; this matches the JSON Schema contract.
+- Tightened regression assertions to verify line coordinates for import, re-export, and type-only import records, and to verify that module-only evidence does not create consumer or contract assignments.
+- This correction closes an integration gap between the extraction helper and the inventory output. CI is the verification gate; no local Bun execution is claimed.
+
+
+### Conservative relative-module resolution — 2026-11-12
+
+- Added deterministic resolution for relative imports/re-exports using exact paths, common source extensions, and conventional index files.
+- Resolved edges record repository-relative target paths; unresolved edges remain explicit with null targets.
+- Resolution is constrained to repository paths and excludes symlink targets. Aliases, package exports, bundler-specific rules, and runtime reachability remain outside scope.
+- Added fixtures covering resolved imports, re-exports, type-only imports, and an unresolved reference. No consumer assignment or implementation authorization is inferred.
+
+
+### Full inventory CLI execution regression — 2026-11-12
+
+- Added a CI test that invokes the real repository inventory CLI, parses its JSON output, and checks the non-authorizing boundary and complete per-file evidence arrays.
+- The test also requires at least one resolved relative module edge in the repository scan, proving that the full CLI path is exercised rather than only the collector helper.
+- Output is captured in test memory and is not committed or uploaded as an artifact. The scan remains read-only.
+- The CLI regression is awaiting CI; local Bun execution is not claimed.
+
+
+### Resolver path-safety and full CLI CI evidence — 2026-11-12
+
+- Hardened relative resolution to reject candidates whose real path differs from their lexical repository path, including symlinked parent paths.
+- Added a regression fixture requiring a symlink import to remain unresolved.
+- The full repository CLI execution regression passed CircleCI at commit `44fec403031d2d0adf22d797138288a441113433`; the later symlink-specific test is awaiting CI.
+- The inventory output is validated in CI memory only and is not stored as a repository artifact.
+
+
+### Module-edge summary counters — 2026-11-12
+
+- Added aggregate counters for all discovered relative module references, successfully resolved targets, and unresolved targets.
+- The JSON Schema and regression tests enforce the counters and the arithmetic invariant: total = resolved + unresolved.
+- These totals are static source evidence only; they do not establish runtime reachability or approved consumer dependencies.
+
+
+### Resolver coverage and security hardening — 2026-11-12
+
+- Expanded candidate extensions to modern TypeScript/JavaScript modules and declaration files.
+- Canonical-path containment checks now reject targets outside the repository and imports traversing symlink ancestors.
+- Regression fixtures cover extensionless `.mts`, `.jsx`, and `.d.ts` resolution, missing modules, direct symlinks, and symlink-directory traversal.
+- Resolution remains bounded and does not implement TypeScript path aliases, package exports/main, bundler rules, or runtime-computed imports. This is source evidence, not an authoritative dependency graph.
+
+
+### Transitive identifier reachability evidence — 2026-11-12
+
+- Added deterministic breadth-first traversal over resolved relative module references.
+- Each inventoried file now reports reachable exact identifier candidates with the identifier-bearing file and the source-module chain.
+- Cycle protection and sorted traversal keep output stable; unresolved and unsafe edges are excluded from reachability.
+- This remains static candidate evidence only. It does not authorize consumer-to-contract mappings or implementation.
+
+
+### Static import scope clarification — 2026-11-12
+
+- Replaced regex extraction with the installed TypeScript compiler API for static imports, type-only imports, re-exports, and type-level `import("./module").Type` references.
+- Executable dynamic `import()` calls and computed/runtime imports remain explicitly excluded; regression coverage confirms they do not enter the static evidence list.
+- AST parsing improves syntax fidelity; TypeScript path aliases and full TypeScript/bundler resolution remain unimplemented.
+
+### Reachability traversal boundedness — 2026-11-12
+
+- De-duplicated module targets at enqueue time to bound queue growth across repeated edges and cyclic imports.
+- Added a cyclic-import regression fixture while retaining deterministic shortest discovered module-chain evidence.
+
+
+### Verification ledger — 2026-11-12 (current PDSE source-evidence slice)
+
+**CircleCI verified green**
+- Relative-module resolver and modern extension coverage: `e2967ec592acfc63cc1678e2f0d7f180500d9cf6`.
+- Repository CLI execution and evidence-shape checks: `37c750386570ca5e3b7ce830fe2b09453e57b463`.
+- Static-only import extraction scope and its regression fixture: `d3fc09e353210462ebcc72808beee81c2216935c`.
+- Reachability traversal queue de-duplication: `7e7e022dcf15fd1324aefebd147f24da6cd8e84a`.
+- Cyclic module reachability fixture: `81a4616cf4e5eb78aa89ecdb41dbf1b4aa67b053`.
+- Inventory and master-plan documentation updates: `47804cbe3c0c1d5f2d6369efcf1f4e7f9803308c`, `eb2827433c6a356b286458c3f9ccb3f462795e0f`, and `68f35728f39fb93921e418b092d53430926b0954`.
+
+**Not claimed / remaining**
+- No local Bun execution was performed in this session.
+- The full inventory JSON is exercised and parsed in CI memory; no generated inventory artifact has been persisted or manually reviewed.
+- Consumer-to-contract mappings remain unreviewed and unapproved; no contract freeze or implementation authorization follows from source reachability.
+- bare package imports and package exports/main, Vite-only aliases not mirrored in tsconfig, dynamic imports and runtime reachability remain out of scope; TypeScript AST parsing is used for the supported static forms.
+
+
+### Scan-root symbolic-link hardening — 2026-11-12
+
+- Added component-wise symbolic-link checks for caller-supplied scan roots before directory traversal.
+- Added regression coverage for a scan root that is itself a symlink; the scanner rejects it rather than following it.
+- Source extraction uses the TypeScript compiler API AST for static imports, exports, and literal import types; executable dynamic imports remain excluded.
+
+
+### Optional-root regression — 2026-11-12
+
+- Corrected the scan-root symlink guard so missing optional roots remain skippable instead of being misclassified as symbolic links.
+- Added regression coverage for absent `schemas`, `migrations`, and `drizzle` roots.
+
+
+### tsconfig path-alias support — 2026-11-12
+
+- Resolver now loads compiler options from the repository `tsconfig.json` and resolves only explicitly declared `compilerOptions.paths` aliases in addition to relative specifiers.
+- Alias targets use TypeScript's resolver and remain subject to repository-root and symlink safety checks.
+- Added a regression fixture proving an `@/*` alias produces a reachable identifier candidate. Bare package imports and aliases absent from tsconfig remain outside the evidence set.
+
+
+### Exact-head verification — 2026-11-12 (path aliases and scan-root safety)
+
+**CircleCI verified green**
+- TypeScript `compilerOptions.paths` resolver implementation: `3aab79fd1998fe03ec4275c9adee1c75554f48e6`.
+- Alias-resolution regression fixture: `03cfb2fd05b2eb0dcd4f847f83950b2f7722d04e`.
+- Alias fixture aligned with Bundler module settings: `5d2d1c5ce31c97e29e1c6858c55d0f113bb3b3ae`.
+- Repository CLI test asserts checked-in `@/*` / `@higgsfield-ai/icons/*` aliases resolve: `064f412870382ccafd908070711f69b397cefc87`.
+- Inventory scope and master-plan documentation: `748fa197096647bdbb20d7000f25c162aed57b30`, `d7aa1a92caf7a492140730f1608a7305623e1073`, and `715daf4c6e39ac9930c7f98c4bd9997a61364338`.
+
+**Current limits**
+- Alias resolution is based only on declared `tsconfig.json` `compilerOptions.paths`; it does not infer Vite-only aliases or bare package dependencies.
+- Local Bun execution was not performed. CI runs the repository test workflow; no claim is made that the inventory artifact was manually exported or independently reviewed.
+- Consumer-to-contract assignments remain unreviewed and unauthorized.
+
+
+### Inventory counter contract — 2026-11-12
+
+The CLI integration test continues to verify complete evidence-record shape and consistent module-reference totals. Exact count behavior is also covered by the focused synthetic fixture (identifier and consumer-marker totals, including zero-sighting consumer summaries). A redundant second pass over the full repository output was removed to keep the integration test focused.
+
+**CircleCI:** the current test cleanup commit `99f85eee54083cf2cddcc4ef3778fd3e843c8b1f` passed `ci/circleci: verify`. The repository CLI alias coverage remains green at `064f412870382ccafd908070711f69b397cefc87`.
+
+
+### Alias and serialized-path safety regression — 2026-11-12
+
+- Added an alias-through-symlink fixture; TypeScript alias resolution refuses the target.
+- Tightened the JSON Schema so module target paths, identifier source paths, and module-chain entries cannot be absolute or contain parent-directory traversal segments.
+- CircleCI passed the alias-symlink test, path-schema constraints, and reference-shape assertions: `3be548571741fc82ee7195f429cf38485b2dcb0f`, `046683f04c7fae46abf2a8ad7d7536ceea905b6a`, and `dcee08c49f8c2a34c98382d9d8ed4fdc794944f3`.
+
+
+### Workspace package coverage — 2026-11-12
+
+- Added the repository's `packages` workspace tree to default inventory roots, based on the root package manifest's `packages/*` workspace declaration.
+- CLI integration coverage asserts the workspace root is included; absent workspace roots remain safely skippable.
+
+
+### Module-edge kind classification — 2026-11-12
+
+- Bumped the source-evidence payload and schema to `1.1.0` for an explicit module-edge `kind` field.
+- Classified ordinary imports, type-only imports, re-exports, type-only re-exports, and type-level `import(...).Type` references separately.
+- Regression coverage verifies classification and deterministic ordering. CircleCI passed implementation `01b84cc24df0a9d3c2fb95f627155c15a6fd15c0`, schema `b2652958e2e4bfb9ea912f685e2dcc6d5a8639f7`, version `49ed168f83fed7d6fefcbdd75694733c8a66edc1`, tests `73749497ae2038eec83145c0cf9fad202f354fc0`, and kind coverage `4fa5864e975e44e58c4214932f40cf0ec25cb3a5`. Final deterministic-sort commit is awaiting CI.
+
+
+### Module parser input and declaration coverage — 2026-11-12
+
+- Restricted AST import parsing to TypeScript/JavaScript source extensions; Markdown, SQL, and JSON files remain eligible for identifier evidence but cannot emit module edges.
+- Added resolver support and regression coverage for `.d.mts` and `.d.cts` declaration modules.
+- CircleCI verified green for source-extension restriction `907f90bde038373df4d92020847261d510632cdd`, documentation/SQL negative fixture `4a9d4d1d8387b2b8e1263e7ad8974e167d2600c4`, declaration resolver `ccb84f653ca4deee284f0f1450aa20ec111d22bb`, and declaration tests `75b2e21e7e1958985ee63bc2d6d07066c2482a81`.
+
+
+### Inventory schema 1.2.0 and path-pattern correction — 2026-11-12
+
+- Corrected JSON Schema path patterns so runtime regex evaluation rejects absolute paths and parent-directory traversal segments; regression tests now execute each pattern against valid and invalid examples.
+- Bumped inventory schema and payload to `1.2.0` to add the `import_equals` module-reference kind.
+- Added AST classification for TypeScript external-module import assignments and inline all-type named imports.
+- CircleCI passed schema correction `d5c7be21406bf1e7d3062fe6028afae9f610e5e8`, executable path-pattern assertions `ba68412900d4a3d15264fd9641142495c8b6ceee`, import parser `4fe048761f13843dc3dc1c7bb991410389207fc3`, schema version `21d256304ddcc4ce5f934d4e51de3ceb3f78f97d`, and import-kind fixture `e257362fbe02b4e696e63a87e78db2b457c43c17`. The fixture newline correction `b3dd44567c23f92ced6937605ce46d22d0a30fee` is awaiting CI.
+
+
+### Local workspace package export resolution — 2026-11-12
+
+- Added TypeScript resolution mappings from direct string `exports` entries in local `packages/*/package.json` manifests, covering package roots, named subpaths, and single-wildcard subpaths.
+- The resolver skips symlinked package directories/manifests and rejects export targets that escape their package directory.
+- Synthetic coverage verifies root/subpath/wildcard exports and an attempted parent traversal target.
+- CircleCI passed workspace resolver implementation `e82c241b18b4a2f74a4e4ad76461d5c25f579b4f`, no-tsconfig fallback `f8d2342b788f4c61a3773fd2a1d029325b1b2439`, workspace test `174f224309a148ebbffdb603b575260aebbc8b1a`, and newline fixture correction `d6f713e9263843f86a4edbd57e58b53cc51ad4d8`. Package-export traversal rejection test `50c2a13e24ad7f710ec9643a61081f70a2fa6969` is awaiting CI.
+
+
+### Workspace resolver repository-level verification — 2026-11-12
+
+- Added full-repository CLI assertions for actual `@higgsfield/fnf/media` and `@higgsfield/quanta/avatar` imports; both must resolve to workspace source paths.
+- CircleCI passed the repository-level assertions: `1611d143bfb6a1d8fff0aefdce01ce2ea1506e80`.
+- Workspace export path traversal rejection test passed: `50c2a13e24ad7f710ec9643a61081f70a2fa6969`.
+- Current implementation covers direct string export targets only. Conditional export objects, external package imports, and Vite-only runtime resolution remain outside scope.
+
+
+### TypeScript resolver and scan-root normalization — 2026-11-12
+
+- Replaced hand-maintained relative extension/index probing with `ts.resolveModuleName`, retaining repository-root, realpath, and symlink checks. This aligns candidate resolution with the repository's TypeScript module-resolution semantics.
+- Enabled JavaScript module resolution for inventory evidence and preserved symlink paths for safety checks.
+- Deduplicated repeated and overlapping caller-supplied scan roots and added a regression test to prevent duplicate file/hash/evidence records.
+- CircleCI passed the TypeScript resolver refactor `75635fdc6a72f4fa3de8552126c7953e7513008b` and scan-root deduplication implementation `fd47dc5bc8ce08d68ee65c89faaaa3e59c0f654a`. Overlapping-root regression `51a40f4a4d0e1c5aaab00b98557f2e0b7765255f` is awaiting CI.
+
+
+### External and built-in module evidence — schema 1.3.0
+
+- Expanded static module extraction to retain bare external package specifiers and Node built-ins rather than silently dropping them.
+- Added distinct resolution states for unresolved tsconfig aliases, runtime aliases, external packages, and built-in modules; all non-file references retain `target_path: null`.
+- Added separate external and builtin aggregate counters; unresolved count now counts only statuses ending in `_unresolved`, so built-ins are not misreported as unresolved.
+- Bumped payload/schema to `1.3.0`. CircleCI passed extractor `5c28f0ae1aa2080c779b0f44eff428848632d299`, schema `392a852a3f3da703c6d87a2e11ab2965702d2609`, and alias-state correction `7aeeaf047ff55af8435656c8747a299a72c9d03c`. The new external/builtin fixture `7ea749f7db4fb52122719763ad3a04a4a560b664` is awaiting CI.
+
+
+**CI follow-up:** external/builtin module fixture passed at `7ea749f7db4fb52122719763ad3a04a4a560b664`; configured-alias symlink fixture updated to the explicit `path_alias_unresolved` state and passed at `aa4d2f22e5c0b8d9c2064bc01622d57f32235b4b`.
+
+### CommonJS require evidence — schema 1.4.0
+
+- Added literal one-argument `require("specifier")` extraction as `require_call`, including local relative modules, external packages, and Node built-ins.
+- Dynamic `import()` remains excluded; non-literal `require(variable)` is not inferred.
+- Bumped inventory payload/schema to `1.4.0`. CircleCI passed extractor `68b1c9c99ac4396214bd6bc719c6ad7a0e6496a6` and schema `90e9634a9e2762cb534a8d4a42ba9e6232e5c87b`. The combined require/external/builtin fixture `202023fc105c1cc33cc70f62e2ee86c3a405d78d` is awaiting CI.
+
+
+### Static module edge coverage — inventory 1.5.0
+
+- Added literal dynamic import detection, including import calls with attributes; nonliteral dynamic import expressions remain excluded.
+- Extended CommonJS evidence to both direct `require()` and `module.require()` calls.
+- Added regression coverage for dynamic imports, import attributes, nonliteral expressions, and both CommonJS call forms.
+- CircleCI passed the literal dynamic-import parser and schema contract: `0be233f30a9b058f4078f011dc2eef0ec2e7bbf2`, `95ac421655940a6fe264cde7f0fd3cdeb846ee29`, `2397793dcdfbf1fdeccebeeee57ed5461a6021d7`, `45ec127aa59b4653c03928787d79cbaceea799bc`, and `cd32ed8b17e0e51c514bfc21503d216932d39c0e`. CommonJS visitor/test corrections and final schema description update are awaiting exact-head CI.
+
+
+### Module-reference kind summary — 2026-11-12
+
+- Bumped the inventory contract to `1.6.0` and added a deterministic eight-kind summary, including zero-count kinds.
+- Added schema and CLI integration assertions proving the kind counters sum exactly to `module_references_found` and retain a stable kind order.
+- CircleCI passed scanner implementation `8856af729ab5276dd21e0cb251f5e4b3d1f57589`, schema `86e5c13c33a8e37ebfcbe2eb05eb26af08e25af4`, and regression/CLI assertions `7020e02acb22221595d68360160d0c3cc3d70a87`.
+
+
+### Reachability semantics clarification — 2026-11-12
+
+- Documented that transitive identifier reachability stores one deterministic shortest discovered module chain per reachable evidence-bearing file, rather than enumerating every possible route.
+- Schema uniqueness and representative-chain semantics are regression-tested. CircleCI passed schema clarification `5af87b149185fac8a56f1696e5a38af2880a7218` and test `ac2e80fe0de060920f92201c40dd0b1ed586e79d`.
+
+
+### Reachable identifier summary — 2026-11-12
+
+- Bumped the inventory contract to `1.7.0` with top-level counts for reachable identifier candidates and files containing at least one candidate.
+- Added schema and repository CLI assertions that both counters reconcile exactly with per-file evidence arrays.
+- CircleCI passed scanner implementation `4aa66ed7ccabef97067fb3d1c9054e22402aad0c`, schema `0dbbb43af7ebd1816ae07e1dfeb8ebd0bb3ac8b5`, and CLI regression tests `c327f0f0e2c589844aa5d45f84b2c50e108c8d34`.
+
+
+### Config-file boundary hardening — 2026-11-12
+
+- Added a pre-read symlink guard for root `tsconfig.json`; external config files cannot be pulled into resolver setup through a symlinked repository entry.
+- Added regression coverage for a symlink pointing to a config file outside the repository.
+- CircleCI passed scanner guard `e6d95331795dd0ca8aea3cf31c649921e9b743a5` and regression test `db269297eb4bff17d571d720dcba5e5f8575d6bc`.
+
+
+### Module-resolution summary — 2026-11-12
+
+- Bumped the source-evidence contract to `1.8.0` and added a six-outcome resolution summary, including zero-count outcomes.
+- Added schema and CLI assertions that all resolution outcomes appear in deterministic order and their counts sum to the total module-reference count.
+- CircleCI passed scanner implementation `1a7fa96c78b29e063a3b7e59da7c3bb1d2b2d302`, schema `3915b4a69919cd68057669fee9aeced80e3ec1d9`, and regression tests `cfa86967b2f002904f71f05819354cb9b4bc1da6`.
+
+
+### Scan-root canonicalization — 2026-11-12
+
+- Canonicalized scan roots, collapsed equivalent paths and descendant roots, and retained deterministic ordering.
+- Prevented explicit scan-root arguments from bypassing excluded-directory policy (including `node_modules`).
+- CircleCI passed implementation `3a178f45a55d2b2dcbb840ef399b5fc5191952a2` and regression coverage `380b7ae7059afb1fab88524ce00257c8b9bfd057`.
+
+## 2026-11-12 — PDSE consumer resolver strict-record boundary
+
+- **Active branch:** `docs/parallel-development-engine-20261110`
+- **Resolver change:** commit `6617d08127769b1f10b274afc5786a845e528222`; CircleCI `ci/circleci: verify` passed.
+- **Regression tests:** commit `6db9f89396396c1cc43454d003e6ce7c4b07483f`; CircleCI was pending when this snapshot was written. Do not count these tests as CI-verified until the run completes.
+- **Inventory documentation:** commit `25fc0479878e204b138d8b2642d22836f68e1d14`; CI status not yet checked at snapshot time.
+- **Scope:** runtime validation now rejects undeclared keys on the registry root, selected consumer record, and prerequisite record. Unrelated consumer entries remain isolated in the single-consumer resolver; the migration-parity evaluator continues to enforce whole-registry inventory integrity.
+- **Safety:** no consumer mapping was approved, no contract prerequisite was inferred, `implementation_authorized` remains false, and no migration, payout, production write, merge, or deployment was performed.
+- **Completion reporting:** overall SWENETR percentage remains **Baseline pending audit**; this narrow PDSE change is not a defensible basis for a project-wide completion percentage.
+- **Next:** poll the exact CI run for the regression-test commit, then continue targeted resolver/analyzer regression review.
+
+### CI status correction — 2026-11-12
+
+The daily-report documentation commit `24eeb7e93dae9ee0880e34f498ad7b837fd10b76` subsequently completed with **CircleCI failure**, not success. The connector exposes only the failed status and job URL; the failure log is not available in this session, so its cause is unclassified. The preceding resolver implementation, resolver regression-test, and consumer-inventory documentation commits each have observed CircleCI success. Do not infer that the daily-report commit failure invalidates those earlier green commits, and do not label the overall branch green.
+
+## 2026-11-12 — impact evidence realpath containment
+
+- **Implementation:** impact analyzer now canonicalizes referenced evidence files with filesystem real paths and rejects symlink targets outside the repository root.
+- **Regression:** added a temporary-directory symlink escape test plus an in-root positive control.
+- **CI evidence:** `3a8a49403634b02d236007333829a579a5605044`, `eec0b9acf604be1d0e024551c94192bca8578650`, and `9a992bdabf7e4a054d1a9f14b60c88ca66d8b44e` each returned CircleCI `success`.
+- **Documentation:** source reconciliation blueprint updated in `b3a9ac7145af72f6448fa3f7e2c45e74aab30060`; its CI state was not yet checked when recorded.
+- **Limit:** this guards resolved evidence paths; it is not a claim of complete filesystem sandboxing or race-free access.
+- **Authorization:** analyzer remains read-only; consumer mappings remain unreviewed; no implementation, migration, financial mutation, merge, or deployment was authorized.
+
+
+## 2026-11-12 — change-manifest timestamp schema parity
+
+- **Finding:** the manifest schema declares RFC 3339 date-time values, while the runtime validator imposed an additional ISO-8601 offset ceiling of 14:00. RFC 3339 numeric offsets permit hour values through 23 and minute values through 59; this created a schema/runtime acceptance mismatch.
+- **Correction:** runtime offset validation now accepts offsets through 23:59 and continues rejecting out-of-range hour/minute values.
+- **Regression coverage:** valid +23:59 and -23:59 timestamps are checked across created_at and approval.approved_at; invalid +24:00 and +23:60 values are rejected.
+- **Commits:** implementation cf1d759c72647e217e67e11ef5d26d338765912e; tests 3670d143e47bbf87324915c19fcef0c1f7f956a1.
+- **Verification:** CircleCI status for these two new commits has not yet been checked; no local Bun execution was performed. Do not mark the regression verified until exact-head CI completes.
+- **Scope:** no change to approval semantics, sensitive-action gates, execution authorization, financial behavior, or production data. The analyzer remains read-only.
+
+
+### CI status correction — 2026-11-12 (timestamp-parity documentation)
+
+The documentation-only blueprint commit 558d64e12ab7318b4bf402653b50f37a72f58160 returned CircleCI failure. Its diff contains only the ten-line timestamp-parity note; the CircleCI job details were not accessible in this session, so the failure cause is unclassified. The separate daily-report documentation commit ac8d66652671fbd6444143dd09f438a32bf45119 subsequently returned CircleCI success. The runtime and test commits cf1d759c72647e217e67e11ef5d26d338765912e and 3670d143e47bbf87324915c19fcef0c1f7f956a1 each returned CircleCI success. Do not treat the failed documentation check as a code-test failure, and do not infer an overall branch-green state from the individual successful commits.
+
+
+## 2026-11-12 — impact analyzer input and evidence boundary follow-up
+
+- **Configuration/engine reads:** impact analyzer now resolves the consumer registry, UI surface contract, and every engine file through the same canonical repository-containment check used for affected source evidence.
+- **Regression coverage:** existing symlink escape test remains; additional assertions reject both absolute external paths and relative traversal paths while preserving an in-root positive control.
+- **Timestamp parity:** runtime now accepts RFC 3339 offsets through 23:59 and lowercase t/z separators. Existing tests that encoded the former 14-hour restriction were corrected to the RFC 3339 range; invalid +24:00 and +23:60 remain rejected.
+- **Verified CircleCI:** configuration/engine containment implementation 6c8da665c8582277986e0e35b6279e9ef92113a0; cleanup 932b70987d81112734d4104e9f5862002f77a5e7; lowercase timestamp implementation fceda06f71a4f83b5352427f01d57b90601b3377; lowercase timestamp tests a223ba255f2df38746f512cc6ca91469d5b31d8e.
+- **Pending exact-head CI:** absolute/traversal path regression 48eb35003d52c25493e7601c9c7dd47e98892dbd; final RFC 3339 legacy-case alignment 60af20863015bd382445cb33a297e7991facd3a1. No local Bun execution was performed.
+- **Safety:** analyzer remains read-only, execution_authorized and write_operations remain false, and no financial, migration, merge, deployment, or production action was performed.
+
+
+## 2026-11-12 — correction after source-level reinspection
+
+A subsequent direct source inspection found that the lowercase RFC 3339 regex edit had an incorrectly placed closing delimiter. This is a source defect regardless of the previously reported CI status on the earlier commits. The regex delimiter is corrected in commit 96ce839dae548bcd09356e3cba240e17639b7508. Exact-head CircleCI was pending at the time of this note; therefore the correction is not yet marked verified. Earlier CI-success statuses are retained as raw status observations, but are not treated as proof that the malformed source was valid. Local Bun tests were not run.
+
+
+## 2026-11-12 — consumer registry timestamp parity
+
+The consumer resolver had a second independent mismatch with the RFC 3339 date-time format: it accepted only uppercase T/Z and restricted offsets to 14:00, while the consumer-map schema declares date-time format. The resolver now accepts case-insensitive T/Z and numeric offsets through 23:59, while rejecting invalid hour/minute bounds and impossible calendar dates.
+
+- Resolver implementation: 316267213b1dd527118f718ee7740cd56de7d27e — CircleCI success.
+- Regression tests: b64f3fc8ba4f05c1c67e6a25969e074803502bb8 — CircleCI success on subsequent status poll (an earlier poll had reported failure; latest observed status is success).
+- Coverage includes +14:01, +23:59, -23:59, lowercase t/z, +24:00, +23:60, timezone omission, invalid calendar date and invalid clock hour.
+- This changes validation parity only. Consumer records remain unreviewed; no consumer-to-contract mappings were invented, and implementation authorization remains false.
+
+
+### Verification follow-up — 2026-11-12
+
+The corrected impact-analyzer regex commit 96ce839dae548bcd09356e3cba240e17639b7508 is now CircleCI-successful. Consumer resolver timestamp implementation 316267213b1dd527118f718ee7740cd56de7d27e and its expanded regression test commit b64f3fc8ba4f05c1c67e6a25969e074803502bb8 are also CircleCI-successful. The earlier pending status for the consumer test commit changed to success on a subsequent poll. The daily-report commit e94bf2fc77f928e9490d18b24de0edd89c6533cc also now reports CircleCI success. No local Bun run was performed.
+
+
+### Documentation CI exception — 2026-11-12
+
+The blueprint-only update 43f0006c38a9fc59de515e145705a3b8f88b3b7a returned CircleCI failure. Its diff is limited to the nine-line consumer timestamp-parity note; the job details were not accessible, so the failure cause remains unknown. This is recorded as a documentation-check failure, not as evidence that the resolver implementation or its regression tests failed. The implementation and test commits listed above independently report CircleCI success.
+
+
+
+### Consumer timestamp capture correction — 2026-11-12
+
+A deeper source-to-test review found that the consumer resolver's timestamp regex retained an outer timezone capture and a sign capture, while its destructuring skipped one capture too many. As a result, the numeric offset minute was assigned as the offset hour and the minute became undefined; valid numeric-offset review timestamps were rejected despite the existing regression cases. The resolver now uses non-capturing timezone/sign syntax and captures only the numeric offset hour and minute.
+
+- Fix: 36742f97e70ccd227bf0c5b0fb3eafa9169d8734 — exact commit reports CircleCI verify success.
+- Targeted Node runtime probe passed for +05:30, -04:00, +23:59, -23:59, lowercase t/z, and rejected +24:00, +23:60, impossible calendar date, and missing timezone.
+- The earlier green status on the test-only commit b64f3fc8ba4f05c1c67e6a25969e074803502bb8 did not reconcile with the source behavior observed during this review. The reason is not established; do not treat that earlier status alone as proof that those numeric-offset assertions executed against the defective source.
+- Full local Bun suite was not run. Consumer mappings remain unreviewed and no implementation authorization was granted.
+
+
+
+### Consumer-gate migration evaluator hardening — 2026-11-12
+
+Source review found a vacuous-parity edge case: an empty parity scope and an empty legacy blocked set could previously compare equal and return `parity_confirmed`. The evaluator now rejects an empty parity scope. A second validation hardening rejects whitespace-padded required consumer IDs and legacy blocked IDs so identifier normalization cannot be silently assumed.
+
+- Empty parity-scope guard: implementation `ea8949e20bc417e0196b99eed9a91426dd62224a` and regression test `a4e4fe969ff0971ed8f7cdc2df047a7cc00adb4a`; both exact commits report CircleCI verify success.
+- Canonical identifier guard: implementation `2084a38a4f99c7860df743c550546d2c5e2877a2` and regression test `773646c895720c8bb1a329735196d4f7eeacd9d8`; both exact commits report CircleCI verify success. The test commit had an earlier transient failure/pending observation before the latest status poll reported success.
+- These are evaluator input-validation safeguards only. The checked-in 15-consumer registry remains `inventory_pending` with all entries `unreviewed`; no contract mappings were created and implementation authorization remains false.
+- The legacy global contract gate remains authoritative. No merge, migration, deployment, or production write was performed.
+
+
+
+### Manifest RFC 3339 boundary regression coverage — 2026-11-12
+
+Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's timestamp behavior at RFC 3339 offset boundaries: accepts +23:59 and -23:59, accepts lowercase `t/z` UTC designators for both `created_at` and `approval.approved_at`, and rejects ±24:00 and ±23:60. Existing leap-day, invalid-calendar-date, invalid-clock, and ordinary offset assertions remain.
+
+- Regression-test commit: 087c2d8af2e33e3b4c6935cbe044cc1cd62da78e — CircleCI `verify` success.
+- This was a test-coverage expansion; no manifest policy, schema, gate behavior, or authorization rule changed.
+- Full local Bun suite remains unrun. CI status is the available automated evidence for this commit.
+- The consumer registry remains inventory_pending with all 15 consumers unreviewed; consumer migration remains diagnostic-only and implementation authorization remains false.
+
+
+### PDSE contract-version fingerprint regression — 2026-11-12
+
+- **Review finding:** change-manifest contract entries are pinned by exact contract ID and semantic version in the consumer resolver; a different observed version does not satisfy a consumer's required version. The impact fingerprint includes the canonical manifest hash, so changing a declared contract version changes the fingerprint.
+- **Regression test:** added paired ORDER-API@1.0.0 and ORDER-API@2.0.0 plans and asserted that both manifest SHA-256 and impact fingerprint differ. The frozen state does not authorize execution; execution_authorized and write_operations remain false.
+- **Commit:** [dcb2e1e3bf44c655685cdea7ac2b8b6bbc6b815b](https://github.com/ismaileltahawy2/SWENETR/commit/dcb2e1e3bf44c655685cdea7ac2b8b6bbc6b815b) — CircleCI ci/circleci: verify subsequently reported success for this exact commit.
+- **Related CI follow-up:** consumer prerequisite duplicate-ID regression a56405627dee3977185273a9033d14435693ef9e also subsequently reported CircleCI success.
+- **Limits:** this is version/fingerprint regression coverage, not a historical-plan database, automatic invalidation service, or complete JSON Schema validation. Local Bun suite was not run.
+- **Authorization:** no consumer mapping was approved; the registry remains inventory_pending; no implementation, migration, financial mutation, merge, or deployment was authorized.
+
+
+### Consumer-to-contract evidence boundary audit — 2026-11-12
+
+- Re-read the checked-in consumer map, JSON Schema, consumer resolver, migration evaluator, source-evidence inventory, and impact analyzer.
+- The registry remains intentionally `inventory_pending`; all 15 consumers are `unreviewed` with empty prerequisite lists. No consumer-contract relationship can be inferred from that empty inventory.
+- Source inventory identifiers and reachable module-chain candidates are discovery evidence only. They are not semantic proof that a consumer depends on a contract, and must not be copied into `required_contracts` without a human-reviewed source and exact version.
+- The impact analyzer's current `observedContractEvidence` is assembled from the change manifest's declared contract records plus the UI surface contract. It is not an independent scan of canonical contract definitions. Accordingly, a consumer diagnostic marked `clear_for_independent_review` means only that the declared prerequisites matched the supplied manifest evidence; it does not establish repository-wide contract existence or authorize implementation.
+- The existing warnings and gates preserve this distinction: consumer diagnostics remain diagnostic-only, the legacy global contract gate remains authoritative, and both `execution_authorized` and `write_operations` remain false. No runtime defect was confirmed in this audit, so no speculative mapping or code change was made.
+- **Verification:** the preceding daily-report update `e4a9adde6f973da972d8755ebcac1869a3ea279b` now reports CircleCI `ci/circleci: verify` success. This new audit note is documentation-only and awaits its own exact-commit CI result.
+
+
+### UI route inventory and source-to-contract regression — 2026-11-12
+
+- Audited the file-based route directory against `schemas/pdse-ui-surface-contract.json`. The route source inventory contained 12 files, while the prior contract represented only selected UI surfaces and did not classify every route.
+- Added contract version `1.3.0` with an explicit 12-entry `route_inventory`, distinguishing user-facing UI routes, the legacy `/app` redirect to `/dashboard`, the root shell, and the `robots.txt` / `sitemap.xml` machine endpoints. The existing six UI surfaces remain separately mapped to their source files and journeys.
+- Added regression coverage that compares the inventory against the actual route-directory file set, rejects duplicate route/path entries, checks each declared route source, and ensures each UI route points to its corresponding surface. This prevents new file-based routes from silently remaining outside the contract.
+- Review finding: `src/routes/developer.tsx` exists and declares `/developer`, but the checked-in generated `src/routeTree.gen.ts` snapshot did not list it. `typecheck` and `build` run `tsr generate` before compilation; the generated file is not manually edited. The route inventory now preserves the source-level route and owner dashboard surface, while generated-tree freshness remains governed by the TanStack generation step.
+- The first CI attempt for the inventory regression failed; the test was corrected for the contract version and route-extension matcher, then the corrected commit `1175ef2108fe97b90df998aadd8b4eb6866432a4` reported CircleCI success. A follow-up assertion that verifies the declared `createFileRoute(...)` path was added in `e10818189ab5631c66698aa251f45a8724a0e1c8`; its CI status is pending at the time of this report.
+- No business behavior, route implementation, finance logic, consumer mapping, or execution authorization changed. No merge or deployment occurred. Local Bun tests were not run.
+
+
+
+### UI journey navigation and server-side role boundary audit — 2026-11-12
+
+- Reviewed all nine journey definitions in `PDSE-UI-SURFACE-CONTRACT@1.3.0` against their declared source files, storefront navigation, merchant workspace section links, login role selection, public-information navigation, and the server functions invoked by protected surfaces.
+- Confirmed the storefront exposes customer and merchant login entry points, the four public-information pages are linked in the storefront footer and shared public-page footer, and the merchant dashboard exposes its twelve in-page workspace sections. The dashboard redirects unauthenticated users to login and non-merchant users to the public storefront; these client redirects are treated only as navigation behavior, not as an authorization boundary.
+- Server-side evidence: merchant dashboard data is filtered by the authenticated merchant ID; merchant order/product mutations check the authenticated role and bind records to the actor's merchant ID. The owner ledger read and owner policy write independently require the authenticated actor to match the configured `SWENETR_OWNER_USER_ID` through the fail-closed `canReadBudgetSurplus` helper. Missing owner configuration denies access.
+- Added `tests/pdse-ui-journey-navigation.test.ts` to pin the nine journey/source inventory, public and role entry links, merchant section navigation, redirect behavior, merchant server-side ownership checks, and owner-only fail-closed access checks.
+- Test commit: `8e53d92b74a1e4a3890d19c8fdd7eebc2904db1d`. At report preparation, its exact CircleCI `verify` status was pending; do not treat the new regression suite as passed until a later exact-commit poll reports success.
+- Scope limits: this is static source-contract regression coverage, not browser-level end-to-end testing, a live session/role penetration test, or a proof that every API function in the repository is correctly authorized. No route behavior, role policy, finance logic, consumer mapping, or production configuration was changed. Local Bun tests were not run; no merge or deployment occurred.
+
+
+### Login-role contract drift correction — 2026-11-12
+
+- The journey review found a concrete source-to-contract mismatch: the login surface contract listed `person`, `customer`, and `merchant`, while the actual registration validator and login role selector support `customer`, `merchant`, and `supplier`. The supplier role was therefore omitted from the UI surface role inventory, and `person` was not an account role in the current server type.
+- Corrected `PDSE-UI-SURFACE-CONTRACT` from `1.3.0` to `1.4.0`, aligned the login surface roles and evidence with the registration/server implementation, and updated the existing version-pinned regression assertions.
+- Added an explicit regression assertion that the login contract role set is exactly customer, merchant, and supplier.
+- Changes: contract commit `244c52e9fa3bd3abe783b12c0720925e1d7f3b13`; version assertion update `a67c0392fb74207c6c3f2c80611ab29379c9fcd5`; login-role regression update `58c2ab7451e1fe8e972cb47487cfe25a57983383`.
+- The navigation/authorization regression commit `8e53d92b74a1e4a3890d19c8fdd7eebc2904db1d` independently reports CircleCI `verify` success. The contract correction and its updated tests are newer commits and await their own CI result.
+- This is a contract inventory correction only. It does not add a supplier dashboard, grant supplier access to merchant controls, or change login/registration behavior. Suppliers continue to land on the public storefront after authentication; merchant dashboard access remains merchant-only and owner ledger access remains separately owner-bound.
+
+
+### Supplier registration journey correction — 2026-11-12
+
+- A deeper review of the actual storefront feature cards found that the supplier card's “Join as a supplier” CTA incorrectly linked to the generic `#merchant` section. The section's registration entry did not preserve a supplier role, so the user could arrive at the default merchant registration state instead of supplier registration.
+- Corrected the supplier CTA to `/login?role=supplier`, matching the login route's validated role query and supplier radio selection.
+- Added a regression assertion to `tests/pdse-ui-journey-navigation.test.ts` that the storefront exposes the supplier-specific registration URL. The exact test commit is `21cc5a506dc55129e79fdfec9fd9959dc51e3207`; CircleCI was pending at the time of this report entry and must be polled before claiming it passed.
+- This is a narrow navigation correction. It does not create supplier-specific operational tools or grant merchant dashboard permissions to suppliers.
+
+
+### Owner-surface authorization identity correction — 2026-11-12
+
+- The source audit confirmed that the application account role union is customer/merchant/supplier. Owner ledger access is not granted by a generic `developer` role: it requires an authenticated user whose ID exactly matches `SWENETR_OWNER_USER_ID`, and missing configuration fails closed. Canonical-product identity review is a separate privileged action requiring the authenticated ID to match `SWENETR_ADMIN_USER_ID`.
+- Corrected `PDSE-UI-SURFACE-CONTRACT` to version `1.5.0`; the owner accounting surface is now explicitly labelled “Owner-only accounting controls”, with the evidence describing the configured owner-ID binding and the role marker `configured_owner`. This avoids implying that a generic developer account role exists or can access owner accounting.
+- Extended the journey regression test to pin the configured-owner surface marker and separately assert the admin-ID boundary for canonical identity review.
+- Contract commit: `c925ad1f9b4543afe49305c2f0adab4757fd1a28`; regression update: `fac42e9d20c0e9f301643ada13971365d2412428`. CI for these latest commits is pending at report preparation; poll the exact commits before marking them successful.
+- The supplier CTA correction remains separately covered by commit `21cc5a506dc55129e79fdfec9fd9959dc51e3207`, whose CircleCI `verify` status reported success. No owner/admin authorization logic was changed.
+
+
+### Contract-version assertion follow-up — 2026-11-12
+
+- The first CI run after the owner-surface contract bump reported failure on regression commit `fac42e9d20c0e9f301643ada13971365d2412428`. Source review found two remaining assertions in `tests/pdse-impact-analyzer.test.ts` still pinned to `1.4.0`; the contract had already advanced to `1.5.0`.
+- Updated both stale assertions to `1.5.0` in `d40e0cd5ed44ec055646e63f15780628e2f26a3a`. This is the identified source-level mismatch behind the version bump regression; the corrected commit still requires its own CI result before the suite is considered green.
+
+
+- Extended the authentication regression one step further to compare the login surface's customer/merchant/supplier role set with the server-side `registerAccount` Zod enum and `UserRole` union. This guards against future UI/API role drift; commit `035bc5af1fa89c99546aeb6fad4a32a176652b9f` awaits exact-commit CI.
+
+### Full commerce server-function authorization inventory — 2026-11-12
+
+- Enumerated all 27 exported `createServerFn` handlers in `src/lib/api/commerce.functions.ts` and traced their entry authorization, role checks, actor-scoped SQL predicates, and public/private data boundaries.
+- Confirmed merchant product creation, replenishment, deletion, dashboard reads, order transitions, reporting conversions, and stockout referral mutations require an authenticated merchant; product/order/referral operations bind records or route ownership to the authenticated actor. Order fulfillment transitions from accepted state and binds the order to the actor's merchant ID; commission allocation, order transition, route evidence, and conservation guards are written as one guarded batch with readback/recovery handling.
+- Confirmed the canonical-product review endpoint separately requires an authenticated actor matching configured `SWENETR_ADMIN_USER_ID`; owner Budget Surplus reads and project-share policy writes require the configured owner identity through the fail-closed owner access helper. TAHAWY aggregation reads/choices are account-scoped; notification reads and acknowledgements are scoped to the authenticated user.
+- Classified account registration/login/logout/session lookup, public product/merchant listings, public stockout route options, public contact/suggestion submission, and aggregate public counters as intentionally public or session-oriented entry points. Public message submission has an IP rate limit; registration/login also have rate limits. These classifications are source-review conclusions, not penetration-test results.
+- No confirmed authorization defect was established in this pass; no permission, financial rule, or runtime code was changed. This does not prove absence of vulnerabilities, validate every database constraint, or replace authenticated D1/browser end-to-end testing.
+- Exact CI follow-up: role-parity regression commit `035bc5af1fa89c99546aeb6fad4a32a176652b9f` and report commit `69322decc1fb1b0bfa090e58174cf1ae3d0ede07` both now report CircleCI `ci/circleci: verify` **success**. Branch comparison against baseline `5e4bc94b53bfe376f3fb6f6f86f24b5a7b4066a7`: 36 commits ahead, 0 behind.
+- Local Bun tests were not run. No merge, deployment, production write, or financial settlement was performed.
+
+### Commission policy admission and commerce migration-chain audit — 2026-11-12
+
+- Inspected the migration inventory through `0180_referral_tree_reward_payout_disabled.sql`, the current commission helper, policy-admission tests, stockout route migration tests, order idempotency/concurrency tests, referral settlement SQLite tests, and the read-only retroactive commission analyzer.
+- **New-allocation policy gate confirmed:** migration `0151` snapshots the gross-sale rate/version and validates fee arithmetic; migration `0171` rejects every new allocation unless it uses 250 basis points, `commission-rate-v2-250bp`, and `commission-split-v2-50-20-20-10`. Dedicated tests cover historical 1% row preservation, rejection of new legacy/mixed/omitted policy versions, and acceptance of the current policy. Historical allocation facts remain immutable; the 1% helper is explicitly deprecated compatibility code, not the current new-order path.
+- **Retroactive policy gap remains:** `retroactive-commission-readonly.ts` computes a 250bp/four-component comparison for fully evidenced historical rows, but its report hard-codes `financialActionAuthorized: false` and labels differences as raw minor units that are not payable, collectible, or a balance. This is a diagnostic population scan only. It does not create compensating ledger entries or collect/pay any historical difference. Preserve original order/allocation snapshots; any approved retroactive adjustment must be a separately auditable compensating workflow, not an overwrite of historical facts.
+- **Stockout and order controls evidenced:** route migration tests cover durable restock epoch snapshots, notification pair/recipient checks, route commit sentinels, and route status guards. Migration `0174` caps horizontal entitlements at three per merchant/canonical product/restock epoch and ties them to exact route/order fulfillment evidence; `0178` blocks settlement commit when required entitlement evidence is absent. Migration `0155` excludes terminal executor merchants from horizontal beneficiaries. Order tests cover conditional final-unit claims, idempotent fulfillment, one-time stock restoration, cancellation/fulfillment mutual exclusion, and rollback on ledger/event failures.
+- **Referral settlement safety:** SQLite tests cover atomic reserve reclassification, same-key replay, concurrent settlement attempts, lost acknowledgements, rollback on reward/audit insert failure, merchant-only vertical ancestry, and conservation. Migration `0180` keeps referral-tree payout transitions disabled pending proof and reconciliation controls. These are checked-in test/source evidence; this review did not execute Bun locally or independently run D1/browser end-to-end tests.
+- **No runtime change made:** no confirmed defect was established in the inspected migration/test contracts. The material remaining work is the separately authorized retroactive compensation design/approval and execution-grade end-to-end verification; no money movement, migration deployment, merge, or public release occurred.
+
+### Retroactive commission evidence pipeline boundary audit — 2026-11-12
+
+- Re-read `retroactive-commission-readonly.ts`, its regression tests, and the descendant coverage/query-plan modules. The root analyzer accepts caller-supplied pages and a caller-supplied scan proof; it validates cursor continuity, duplicate allocation identities, and expected/scanned row-count equality, but it does not acquire a database snapshot or independently establish the expected population count.
+- The descendant family validator checks a declared inventory of 33 logical families, shared snapshot IDs, page/cursor continuity, row identities, allocation scope, and reviewed discriminator/cursor metadata. Its own module contract explicitly states that it validates coverage metadata only and does not execute SQL or prove database snapshot isolation.
+- The closed query-plan builder emits read-only, non-executable descriptors only. The three currently blocked families remain `gold_reference_price_snapshots`, `gold_reference_conversion_records`, and `external_payment_liability_evidence`; tests correctly require these to remain explicit blockers rather than synthetic zero-row results.
+- Inspected `src/lib/api/commerce.functions.ts`: it does not import or expose the retroactive analyzer. No executable loader, operator endpoint, or writer integration was established in the reviewed source. Accordingly, this pass does not claim an operational end-to-end historical population scan; the existing modules are validation/planning primitives, not a production data pipeline.
+- **Required next engineering boundary:** before any operational report, implement a separately reviewed read-only D1 loader that obtains a consistent snapshot (or an explicitly bounded repeatable snapshot strategy), derives expected counts from the same snapshot, executes every approved family plan with stable composite keyset pagination and exact lineage/discriminator filters, and records per-family query/count/cursor evidence. Keep the three unverified families blocking reconciliation until schema/lineage/provider evidence is proven. Any future compensation writer remains a separate approval-gated project and must never mutate original allocation/order snapshots.
+- No source/runtime/financial behavior changed in this audit. No D1 query was executed, no Bun test was run locally, and no financial action, migration deployment, merge, or public release occurred. The prior report commit `ab375ecd3497ddb7ae8cdb943a718006eb10b155` now reports CircleCI `verify` success.
+
+### Order cancellation ambiguous-commit recovery — 2026-11-12
+
+- Source review found that merchant cancellation previously caught every rejected D1 batch and returned a rollback message without a primary readback. Because a rejected D1 batch acknowledgement does not prove rollback, this could misreport a cancellation that had committed; the existing conditional stock restoration prevented a second restoration, but the outcome was not reconciled.
+- Added a fail-closed cancellation evidence predicate requiring terminal `cancelled` state, exactly one cancellation audit event, and the exact event identity/merchant actor for the attempted write. The cancellation handler now reads prior terminal cancellations before retry, wraps the atomic status/stock/event batch in primary-session readback recovery, confirms a commit-after-ack-loss only from the exact durable event, and otherwise reports an unverified outcome without repeating the stock update.
+- Added regression tests for the exact success evidence and for rejection of missing, duplicate, wrong-actor/event, and non-terminal evidence. Existing SQLite migration tests continue to cover double-cancellation stock restoration exactly once and cancellation/fulfillment mutual exclusion.
+- Code commits: predicate `e4a35209eaea6e6ede685aabd3c979d4c8d3f046`; predicate tests `0d0a85b039aa659bff1719ba8563ec86f4540ec9`; handler integration `513d69498c7b881b864287fb107a99c76db4727c`. The handler integration's exact CircleCI status was pending at report preparation; poll that commit before marking it successful.
+- This correction does not alter commission policy, order eligibility, or the cancellation state machine. No production D1 write, local Bun run, merge, deployment, or public release occurred.
+
+### Horizontal referral settlement evidence contract coverage — 2026-11-12
+
+- Reviewed the referral settlement writer's expected-row construction and exact readback against migrations `0174` and `0178`. The writer derives one entitlement per transaction-referral beneficiary from the unique matching route participant, includes product/canonical identity, restock epoch, route/chain/hop, order snapshot, and fulfillment evidence, and compares the full persisted entitlement rows during readback.
+- Added `tests/referral-settlement-horizontal-entitlement-contract.test.ts` to lock the writer-to-migration contract: unique source participant, complete entitlement identity, reward-trigger materialization, settlement commit guard, and reward/audit/commit ordering.
+- **Coverage boundary:** the existing `referral-settlement-attribution-sqlite.test.ts` already builds a real sequential A→B→C route fixture, exercises entitlement materialization and the three-per-restock-epoch cap, and invokes `settleHeldReferralReserve` in the missing-materializer case to prove the atomic settlement is rejected and rolled back. The new source-contract test is an additional guard over writer-to-migration field parity and ordering, not a replacement for those SQLite integration cases. The general writer SQLite fixture remains focused on non-routed settlement cases.
+- Test commit `ec3b4edc81827c0868cfd5bb22242bfee99e39c4` had CircleCI `verify` pending when this report entry was written. No payout, reserve release, live D1 write, migration deployment, merge, or public release occurred.
+
+### Fulfillment route-evidence readback hardening — 2026-11-12
+
+- Reviewed all three fulfillment completion boundaries in `src/lib/api/commerce.functions.ts`: replay of an already-fulfilled order, the in-batch fulfillment guard, and recovery after an ambiguous D1 batch acknowledgement.
+- The route-evidence predicates previously required a matching snapshot ID and hop count, but did not independently compare the fulfillment evidence chain and terminal hop to the immutable snapshot, count the persisted ordered snapshot-hop rows, or confirm that the snapshot terminal hop receives the fulfilled order's exact product and merchant.
+- Strengthened all three predicates with those exact checks. This is defense in depth around migration `0146`'s immutable snapshot/evidence model and its insert-time evidence validation; it does not replace the database constraints.
+- Added a regression contract test to `tests/order-fulfillment-idempotency.test.ts` requiring all three paths to retain the same chain, terminal-hop, hop-count, child-row-count, and terminal receiver checks.
+- Commits: implementation `a9c775f71c6aa52971e20e1cc30b0da597990f4a` — CircleCI `verify` success; regression test `762c9e82bc8c303d26e10d60335aff4cf72b43cb` — CircleCI `verify` success. Branch comparison against `5e4bc94b53bfe376f3fb6f6f86f24b5a7b4066a7`: 48 commits ahead, 0 behind.
+- The regression addition is a source-contract test; it does not claim a new D1/browser end-to-end execution. No local Bun run, production D1 write, financial payout, migration deployment, merge, or public release occurred.
+
+### Fulfillment replay route-snapshot contract alignment — 2026-11-12
+
+- A deeper comparison against the shared `ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL` showed that the fulfillment recovery predicates, although strengthened in the preceding pass, still checked only the snapshot header, hop count, and terminal receiver. They did not reuse the full placement-time proof for the exact snapshot idempotency key, chain/root/canonical identity, contiguous ordered child hops, and the matching route intent plus legacy-hop link.
+- Reused the existing shared complete-snapshot SQL contract in all three fulfillment readback paths (completed-order replay, in-batch fulfillment guard, and ambiguous-batch recovery). The guard statement was changed to a template literal so the same SQL contract is evaluated rather than duplicated or approximated.
+- Extended the fulfillment source-contract regression test to require the shared predicate at the placement path and all three fulfillment paths, in addition to the individual chain/terminal assertions.
+- Commits: implementation `76a87e9d8121dca0442db610ac9f6f81e66c8bc7`; regression test `a645aa62ca03c96caf441b650856b9b9f832e5ee` (assertion count corrected in `a72d66ad952506a40159672c66072f2a08331f24`). At report preparation, CircleCI `verify` for `a72d66a` was pending; earlier implementation commit `76a87e9` had `verify` success. Do not mark the final test commit successful until its status is polled.
+- No local Bun run, production D1 write, financial payout, migration deployment, merge, or public release occurred.
+
+### Fulfillment recovery settlement-predicate fail-closed guard — 2026-11-12
+
+- Audited `executeFulfillmentBatchWithRecovery` and its caller. The helper already failed closed for missing/incomplete primary readback and retained a pending state when settlement execution failed.
+- Found one uncovered exception boundary: `needsSettlement(readback)` was evaluated outside a guard. If the settlement-eligibility predicate itself failed, the exception escaped the recovery outcome instead of returning a controlled unverified state. Treating that failure as “no settlement required” would be unsafe; the helper now returns `unverified` and does not call settlement.
+- Added a regression test asserting predicate failure cannot claim successful recovery or invoke settlement.
+- Commit `c202b2cfaa344069ee8444c5283f3f85e055282b` contains the helper guard; `f71408cda1a78844a440c3749fcf7bdca1b2b1e8` contains the regression test. CircleCI `verify` for `f71408c`: success.
+- This is helper-level failure-path coverage; it does not claim a new production D1 or browser E2E run. No local Bun execution, production write, payout, migration deployment, merge, or public release occurred.
+
+### Concurrent merchant cancellation readback reconciliation — 2026-11-12
+
+- Reviewed the cancellation handler's ambiguous-batch recovery for two same-merchant requests racing on the same pending/accepted order.
+- Found that the losing request's readback was keyed to its own newly generated cancellation event ID. If the competing request had already committed the one valid cancellation event, the loser could fail to recognize the durable winner because its generated event ID was never inserted.
+- Changed the ambiguous-outcome readback to require the cancelled terminal state, exactly one cancellation event, and that event's actor to be the authenticated order-owning merchant. It no longer requires the losing request's unused event ID. This remains fail-closed for duplicate events, wrong actors, and non-cancelled states through `isCompleteOrderCancellationReadback`.
+- Added a regression test for the concurrent retry evidence shape. Commit `ce6648e6209f2ee2902b62a31bafec343b7eac4a` contains the readback correction; `6168198eea3cd4810265e82579ecd448de72b1fe` adds the test. CircleCI `verify` for `6168198`: success.
+- The test validates the evidence predicate, not a live concurrent D1 race. No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
+
+### Referral settlement and stockout-route lifecycle audit — 2026-11-12
+
+- Re-audited the settlement writer, attribution resolver, route-role projection, entitlement migrations, and SQLite integration coverage after the concurrent-cancellation work.
+- Confirmed the routed-settlement race test is a real database-level contention fixture: two competing allocations consume the remaining merchant/product/restock-epoch entitlement slots between the losing allocation's first attribution read and its batch. The losing settlement rolls back, rebuilds attribution from the primary-backed reader, and conserves its referral reserve in Budget Surplus without creating a reward or entitlement. This is stronger than a synthetic batch-error-only test.
+- Confirmed settlement readback compares exact expected rows across reserve reclassifications, vertical rewards and path contributions, transaction rewards, horizontal entitlements, route-role evidence, Budget Surplus, audit identity, reserve balance, and aggregate conservation. The settlement commit guard independently requires exact horizontal entitlement evidence.
+- Audited sequential route lifecycle guards: chain sequence (not the legacy per-source attempt counter) determines the final third-hop listing hide; route rows and hop rows preserve source restock-epoch evidence; route products cannot fork into another chain. Existing migration tests explicitly cover the third sequential hop even when each source product's legacy attempt counter is one.
+- No additional code defect was established in this pass, so no speculative implementation change was made. This audit does not claim a production D1 race test or payout test. No local Bun run, production write, payout, migration deployment, merge, or public release occurred.
+
+### Partial ledger reversal / reserve terminal-state audit — 2026-11-12
+
+- Rechecked `partial-ledger-reversal.ts` and its tests. The helper performs exact BigInt decimal validation, preserves source currency/precision/definition-release equality, and caps cumulative reversals at the original earning. It explicitly does not authorize, persist, or settle a reversal; the caller-supplied release ID is not registry-membership proof.
+- The disposable SQLite prototype test is not a production migration or writer. It models an isolated `reserve_sources` table, append-only reversal rows, source-context guards, and cumulative caps. Its source status intentionally remains unchanged; it does not prove an integrated production ledger reversal path or concurrent D1 serialization.
+- Confirmed migration 0179 blocks status-only cancelled/reversed transitions and terminal-state reopening for both vertical and transaction referral rewards. Migration 0079 requires a compensating TAHAWY aggregation-book reversal before changing a claimed vertical reward; migration 0157 separately blocks Association TAHAWY reversal until paired minor-unit and TAHAWY controls exist.
+- Confirmed the referral settlement ledger (0122/0123) is a reserve reclassification/settlement mechanism, not a partial reversal writer. No production persistence endpoint or transactionally serialized partial-reversal workflow was established by this review.
+- Safe boundary: retain the pure validator as a validation primitive; do not expose it as an operational financial action. A production implementation still needs a server-resolved immutable source record, currency-definition registry membership proof, source-scoped idempotency/readback, concurrency-safe cumulative cap, append-only compensation facts, paired TAHAWY/minor-unit treatment where applicable, and audit evidence in one atomic transaction. Keep reward terminal transitions blocked until those controls exist.
+- No payout, financial mutation, migration deployment, merge, or public release occurred. No local Bun execution was performed.
+
+- Additional TAHAWY aggregation-book check: migration 0072 permits one immutable reversal row per original claim and requires exact equality of beneficiary, route, entitlement identity, amount, currency, source precision, FX snapshot/context, and policy version. This is a full-claim compensating record, not a partial-reversal ledger. The database also explicitly disclaims payout/minting/conversion behavior. Migration 0152 tightens claim eligibility to an exact held beneficiary, and 0117 requires the source order to be fulfilled.
+
+### TAHAWY currency-context threshold isolation — 2026-11-12
+
+- Re-audited the pure aggregation planner, currency-context summarizer, aggregation-book migrations, and SQLite migration tests.
+- Identified a misleading regression assertion: the mixed-currency test summed raw TAHAWY values from USD/EUR/SAR contexts into one scalar, despite the module contract forbidding cross-currency aggregation. Replaced it with a stronger threshold-isolation fixture: each currency independently holds 5,000,000,000 TAHAWY (50 provisional units), while a hypothetical cross-currency sum would exceed the 100-unit threshold. The test now asserts all three contexts remain separate and none independently unlocks the threshold.
+- The implementation already partitions by source currency and minor precision; no production behavior change was necessary. This was a test-contract correction, not proof of a live wallet or conversion path.
+- Confirmed migration 0072 is an immutable claim/compensation evidence book with one source claim and one full matching reversal; 0116/0152 enforce held-source reservation and exact beneficiary matching; 0164 blocks replacement semantics. These controls do not mint SWENETR, pay live currency, or enable conversion.
+- Important architecture boundary: the helper's 100,000,000 TAHAWY-per-planned-SWENETR-unit ratio is explicitly provisional and must not be treated as the approved TAHAWY denomination. The approved precision rule is 100,000,000 TAHAWY per smallest live-currency unit; any future SWENETR-unit denomination/threshold remains disabled pending separate legal and accounting approval. No cross-currency pooling or FX conversion is authorized.
+- No live aggregation workflow, payout, minting, conversion, production mutation, migration deployment, merge, or public release was performed. No local Bun execution was performed.
+
+### Association stock-availability eligibility guard — 2026-11-12
+
+- The fulfillment-time Association candidate query and its guarded reward insert previously required an active, verified, exact-canonical-product listing and three fulfilled sales, but did not require current positive stock. The database context guards likewise did not reject a matching product whose stock had reached zero.
+- Updated candidate discovery and the guarded insert predicate to require `p.stock > 0`, so an out-of-stock matching listing is not counted as an eligible Association recipient.
+- Added migration 0180 with independent insert-time guards for both the minor-unit Association ledger and the TAHAWY Association ledger. This prevents future/direct write paths from bypassing the availability rule.
+- Added SQLite regression coverage proving both reward ledgers reject an otherwise eligible merchant when the exact matching product is out of stock, with no reward row persisted.
+- This change implements the existing rule that an out-of-stock merchant does not receive an Association share; it does not alter the separate transaction-referral path or the commission percentages.
+- CI status is pending at report authoring time. No local Bun run, production migration deployment, financial payout, merge, or public release occurred.
+
+
+### Association listing-state regression expansion — 2026-11-12
+
+- Extended `tests/association-tahawy-pool-guard.test.ts` beyond the zero-stock case to cover three independent invalid listing states: inactive listing, soft-deleted listing, and listing ownership changed to another merchant.
+- Each scenario attempts both the minor-unit Association reward insert and the TAHAWY Association reward insert, then asserts that neither ledger persists a row. The fixtures retain the otherwise valid fulfilled order, exact canonical product, active membership, and three-sale eligibility context, isolating the listing-state guard.
+- Test commit: `1e2915572a2e126a1af586cba4a0166ff7b57e0f`. CircleCI `verify` was pending at report update time; do not treat this regression as passed until the check completes.
+- This is SQLite migration-history test coverage only. No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
+
+
+### Association fulfillment write-predicate alignment — 2026-11-12
+
+- The Association candidate query already selected only active, non-deleted, positive-stock exact-canonical listings. Migration 0180 also independently rejected out-of-stock rows in both Association ledgers.
+- The deeper fulfillment-handler review found two application-level recheck predicates that had not been updated with the stock condition: the minor-unit insert's second eligibility EXISTS clause and the TAHAWY reward insert's eligibility EXISTS clause. The minor-unit snapshot subquery already included positive stock; the missing second predicate could still cause a zero-row/trigger-rejected write under a stock change, and the TAHAWY predicate relied solely on the database trigger.
+- Added `p.stock>0` to both missing write-boundary predicates so candidate discovery, snapshot evidence, and both ledger insert predicates express the same availability rule. The database trigger remains the independent final guard.
+- Added `tests/association-fulfillment-stock-contract.test.ts` to lock the candidate, minor-unit snapshot/recheck, and TAHAWY recheck predicates together.
+- Implementation commit: `f7372268a9bbfd227b5ef77ca4693cc4a95e58c8`; source-contract test commit: `6e044c90fde9bbc1fe837df910deabaae0c54be6`. CI status must be checked on the latest report commit before this work is called verified.
+- No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
+
+
+### Association minor-unit reserve/surplus conservation regression coverage — 2026-11-12
+
+- Reviewed migration 0063 and confirmed the Association minor-unit INSERT caps include existing Association rewards, commission reserves, and Budget Surplus entries; migration 0102 separately keeps the UPDATE reward cap aligned with Budget Surplus.
+- Added SQLite migration-history tests proving a new minor-unit Association reward is rejected when an existing Association Budget Surplus entry or Association reserve would cause the shared allocation pool to be exceeded.
+- The tests assert the attempted reward leaves no row and the pre-existing reserve/surplus fact remains unchanged.
+- Test commit: `e2d319e02a1c63c3725dd184ddfce2c14d9f75a5`. CI status is pending until confirmed by the provider.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### Association reserve reverse-direction conservation tests — 2026-11-12
+
+- Extended the Association minor-unit pool regression suite to test the opposite write direction: reserve insertion after an existing reward, and reserve amount update in the presence of both an existing reward and Budget Surplus.
+- Both cases assert the over-cap write is rejected and the pre-existing ledger facts remain unchanged.
+- Test commit: `e45c3b06acf416cc5c1f76e160cf2bda276d4771`. CI must be checked separately; the prior report-only commit `bdd9e90` had a failing CircleCI status, while the underlying test commit `e2d319e` was green.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### Association equal-split and no-recipient pool conservation — 2026-11-12
+
+- Added SQLite migration-history coverage for a three-merchant Association allocation: equal held awards of 3 minor units each plus the exact 1-unit indivisible remainder in the Association Budget Surplus ledger.
+- The test verifies three distinct recipient merchants, exact 9 + 1 conservation against the 10-unit allocation pool, and rejection of any additional reward after the pool is fully accounted for.
+- Added the no-eligible-recipient case: the complete 10-unit Association pool is recorded in the Association Budget Surplus bucket, with zero reward/reserve balance; a subsequent reserve overrun is rejected.
+- Test commit: `c89b50e64152c95548c7d5d8e520496f83d31275`. CI status must be confirmed separately.
+- This validates the SQLite migration constraints and ledger arithmetic, not the live D1 fulfillment handler or production settlement. No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### TAHAWY Association full-pool no-recipient routing — 2026-11-12
+
+- Found a concrete asymmetry in the fulfillment allocation path: the live-currency Association pool already routes the full amount to its Association Budget Surplus bucket when there are no eligible merchants, but the parallel TAHAWY allocation path only recorded floor-division remainder when eligible rewards existed. With zero eligible merchants, the TAHAWY component had no corresponding recipient or TAHAWY-surplus entry.
+- Updated the fulfillment batch builder to add the entire positive TAHAWY Association component to `budget_surplus_tahawy_entries` with reason `no_eligible_merchants`, guarded by the allocation identity, absence of Association TAHAWY rewards, absence of an existing Association TAHAWY surplus entry, and a stable allocation-scoped idempotency key.
+- Added SQLite migration-history coverage proving the full pool is recorded in the separate TAHAWY surplus ledger and that a further amount above the pool is rejected by the exact-arithmetic database guard.
+- Implementation commit: `76928da3d577c1cc5e1c8144e7ff8097378ea0cf`; test commit: `c2d85fd8816c3ffe1949b37a3d2c972f5ba9d3fe`. CI status to be checked.
+- The test validates ledger constraints and arithmetic, not a live D1 fulfillment batch. No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### Association TAHAWY primary-readback conservation — 2026-11-12
+
+- Extended the ambiguous-fulfillment primary readback to retrieve every Association TAHAWY reward amount and every Association TAHAWY Budget Surplus amount alongside the immutable allocation component.
+- Added an arbitrary-precision BigInt validator. It rejects malformed rows and any projected total above the Association component. It deliberately permits a lower projected total: amounts not yet awarded or moved to surplus remain held in the component accrual while eligibility is unresolved or integer-floor allocation produces no positive reward.
+- Added focused tests for exact conservation, a held/unprojected balance, over-allocation, values beyond signed 64-bit range, malformed values, and source-contract wiring from the fulfillment readback to both ledgers.
+- This readback runs on the recovery path after an ambiguous/rejected fulfillment batch; it does not establish an independent post-acknowledgement audit of every successful batch. Database triggers remain the write-time cap. No claim of end-to-end TAHAWY claim settlement is made.
+- Implementation/helper commits: `49f032a9463a61aa0d2ba7a55e6b01cb08caa662`, `90232ee39dadcb83eb074eb413f8b8ead2c1b6a4`, `4d2da1e845bf41986407824a60d03fdaaf455bfc`, `3adab9c58effa4e877e99e0442f1e10183d1a887`. Test commits: `084201ea597a6199ba7a1c163459e27164be2ffe`, `a1ac2d62e9f940382686c39b3f9f8d06c8571a5d`, `2ba395c4d0bacbc83437631ac5255f98bffc837f`. CI status checked separately per commit.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### TAHAWY aggregation claim primary readback and replay verification — 2026-11-12
+
+- Added an exact claim-evidence predicate covering claim ID, account owner, entry kind, route, source family and ID, TAHAWY amount, source currency, currency precision, and idempotency key.
+- The new-claim endpoint now reads the inserted row back through its first-primary session and acknowledges success only when every persisted field matches the server-derived source evidence.
+- Hardened both replay paths: a pre-existing idempotency claim is checked against the current source entitlement and canonical currency precision; an ambiguous insert retry must match the complete expected claim evidence, not merely owner/route/source identifiers.
+- Added unit tests for missing evidence, wrong entry kind, and every identity/amount/context mismatch, plus source-contract tests proving the endpoint wires exact readback into new, idempotent, and concurrent retry outcomes.
+- The aggregation workflow remains a record-only route choice. SWENETR issuance, live-currency settlement, direct-live-currency route choice, and market trading remain disabled. No payout or conversion was introduced.
+- Helper commit: `64646eddb33ccfa3b12fc44149623375f8e85c04`; endpoint commits: `398ee8dac1f80d86817ddef06e2d12d3ab38390b`, `d6db3899b5ba842428ff0984bcd2f6160e979d9b`, `944e7659944ac110e59d0c8845b41bb6f8c6c262`; test commits: `7e275b3d11c2186e121f309dd3e1997edbe476bf`, `148b4a3e578ba8c73989a5833a94d644e6ca2d89`, `a4efade1670491ae043616fa7c5309c330d70b45`. CI checked separately; final statuses pending at report authoring.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+- Follow-up hardening: the exact claim evidence now also includes `source_amount_minor`, with server-derived minor-unit amount compared on initial insertion readback, idempotent replay, and ambiguous-insert retry. This closes the gap between the TAHAWY amount/currency snapshot and the original sale-currency amount. Added a mismatch regression case. Commits: `d9061a74a4743cd16bcecf9053cfc3bb1e8d144d`, `4f014b02659fe044203ca0045d31fc14762aefa8`, `721bcdd1fa385ae08f5b4273b287de7f32993e33`. CI status checked separately; latest test commit pending at this report update.
+
+
+### TAHAWY claim replay: active source and paired Association ledger — 2026-11-12
+
+- Audit found that an idempotent replay verified claim identity and copied source amounts, but did not re-confirm that the source order remained fulfilled and the source entitlement remained held. For Association, it also did not re-check that the paired minor-unit reward remained held.
+- Updated the replay source reads to include source status and order status; Association reads now also include the paired `association_pool_rewards.status`. Replays fail closed unless the source is still held, its order is fulfilled, and the paired Association row is held.
+- Applied the same paired-held requirement to first-time Association claims, in addition to the existing database-side exact owner/amount/currency/source and fulfilled-order guards.
+- Added a source-contract regression test for replay and initial Association paired-state checks.
+- Implementation commit: `2a8a35f4954883771e4397498345ac15c10c9ce5`; test commit: `30bd6644c0e8d4b22f9aa3dc0e24ef1cf415134f`. CI checked separately; test commit pending at report authoring.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### TAHAWY concurrent retry evidence completeness — 2026-11-12
+
+- A focused review of the newly added exact-evidence predicate found that the ambiguous-insert retry SELECT/type did not yet include `entry_kind`, and its expected evidence omitted `source_amount_minor`. That would prevent the retry path from satisfying the same exact predicate used by the initial readback.
+- Corrected the retry primary read to select the full claim evidence, including entry kind and original minor-unit amount; supplied the server-derived source amount to the predicate.
+- Added a source-contract regression asserting that every field required by the predicate is selected and compared on the retry path.
+- Implementation: `fd2ccdec459f14901f7d3ac451bdfef4a9c8ffb8`; test: `4275884853ad104f2dcf1b03e2db2e45cf535882`. CircleCI verify succeeded on both commits.
+- This closes a retry-evidence completeness gap; it does not establish a live concurrent D1 race test or enable settlement.
+- No production writes, payouts, migrations deployment, merge, or public release.
+
+
+### TAHAWY compensated-claim replay retirement — 2026-11-12
+
+- Follow-up audit compared the idempotent claim replay path with migration 0072's append-only reversal model. The original claim row remains present after compensation, so checking only that the source reward is still held and the claim evidence matches could incorrectly acknowledge a previously reversed claim.
+- Updated all three acknowledgement paths (existing idempotency replay, ambiguous-insert retry, and initial primary readback) to query whether an exact reversal row references the claim's ID. Any compensated claim is now rejected for replay/acknowledgement; the historical claim and reversal rows remain untouched.
+- Added an API source-contract regression and a SQLite integration regression using the actual migration-backed TAHAWY book schema to prove the compensating row is detected.
+- Implementation commit: `ce8554ec5deaadea57d052e6ab040791ea89dd6b`; test commits: `7980e4a9319d89f541e9fffd1fcaecd6fe7c9def`, `429d109323612d3aa7b3d5deeeaba19493dcd655`. CI for the latest integration-test commit was pending at report authoring; do not treat this work as CI-verified until the check completes.
+- This prevents replay acknowledgement of an already-compensated claim. It does not implement a serialized claim/reversal transaction, a production compensation writer, or any payout/settlement. No production writes, migration deployment, merge, or public release.
+
+### TAHAWY ambiguous-insert retry source revalidation — 2026-11-12
+
+- Audit found that the claim endpoint's ambiguous-insert retry path verified the existing claim row and absence of a compensating reversal, but reused the pre-insert source snapshot. Unlike the normal idempotent replay path, it did not re-read the entitlement's beneficiary/status/order status or the paired Association ledger state.
+- Updated the retry path to re-read the source from the first-primary session after an ambiguous insert failure. It now requires the same authenticated beneficiary, a still-held source, a fulfilled order, and (for Association) a still-held paired minor-unit reward before exact claim evidence can acknowledge the retry. Currency precision and source minor amount are derived again from the fresh source row.
+- Added a regression contract test covering the fresh source read and each fail-closed condition.
+- Implementation commit: `a089a2de6fcd5b3931dbb475aeaac33c9c2f23aa`; test commit: `cb3919d29737ecef690dfab12ea25c687898e1ae`. CircleCI `verify` succeeded on both commits. The report update commit also passed CircleCI.
+- This closes stale-source acknowledgement in the ambiguous-insert retry path. It does not serialize claim creation against a concurrent reversal transaction, add a production compensation writer, or enable payouts/settlement. No production writes, migration deployment, merge, or public release.
+
+### CI reconciliation and remaining claim/reversal race boundary — 2026-11-12
+
+- Follow-up status polling confirmed CircleCI `verify` success for the compensating-reversal integration test commit `429d109323612d3aa7b3d5deeeaba19493dcd655`, the earlier report commit `5426bff6f67e9209481004fea23cce2c4216058d`, and the current report head `8d449b248152e7a035927d018f27adf4fe1722f9`. This supersedes the earlier “pending at report authoring” note for those exact commits.
+- Re-reviewed migration `0072`: claim/reversal book rows are append-only; reversal must exactly match its original claim; each claim can have at most one reversal. Migration `0152` enforces exact held beneficiary at claim insertion; `0117` requires a fulfilled order. Association source reversal remains blocked by `0157`; Referral Tree terminal status changes remain fail-closed under the later reviewed-controls guard.
+- Remaining concurrency boundary: the API's source read, claim/reversal existence check, and response are not one demonstrated serializable transaction. A compensating reversal could theoretically be appended after the readback predicate and before the acknowledgement returns. The current code has no production compensation writer or transactionally serialized claim/reversal coordinator, and the available tests do not prove production D1 race ordering. Do not claim this race is closed.
+- Next safe work is to specify and test a single source-scoped transaction/serialization contract before implementing any compensation writer. Until that exists, keep the current fail-closed terminal-state guards and keep payouts, conversions, and production ledger mutations disabled.
+
+### TAHAWY claim/compensation event-order contract — 2026-11-12
+
+- Added `docs/PDSE-TAHAWY-CLAIM-REVERSAL-LINEARIZATION-CONTRACT-20261112.md` as a design-only contract.
+- It defines the successful exact first-primary claim readback as the claim acceptance linearization point. A compensation committed after that point is a subsequent immutable event that retires the claim for current-active reads; it does not erase the historical acceptance. If compensation is visible before the acceptance readback, the claim must fail closed.
+- The contract requires all future compensation legs, paired Association projections, permitted source transition, authorization/audit evidence, and conservation controls to share one atomic write unit, followed by exact primary readback. It also defines deterministic ordering, duplicate/conflicting replay, over-compensation, partial Association, and lost-ack test cases.
+- Documentation commit: `0152a2282f3d9f16943cd8e846ab14d9bcc22013`.
+- This is not a production concurrency fix and does not claim hosted D1 race verification. A compensation writer remains blocked pending owner-approved accounting/authorization decisions, source-time currency provenance, and a hosted D1 execution-model test. No migration, endpoint, ledger mutation, payout, deployment, merge, or public release was made.
+
+### Deterministic claim-then-compensation history regression — 2026-11-12
+
+- Extended the migration-backed TAHAWY source-context integration suite with a deterministic ordered-event fixture: a claim is initially active; an exact later reversal retires it for current-active queries; both immutable rows remain present and linked in history.
+- This tests event ordering and historical preservation in SQLite only. It is not a simultaneous D1 race test, does not prove Worker transaction isolation, and does not implement a compensation writer.
+- Test commit: `59b2d64062ebf113913da8744397a9c679546e6c`. CircleCI status is pending at report authoring; verification is not claimed until the check completes.
+
+### Association TAHAWY paired-projection claim lock — 2026-11-12
+
+- Added migration `0181_tahawy_association_claim_locks_paired_projection.sql`.
+- The database now rejects a new Association TAHAWY aggregation claim unless the exact matching minor-unit reward exists and is held, with matching allocation/order/merchant/currency and exact source minor amount; the TAHAWY source amount/currency must also match the claim.
+- While an active TAHAWY claim exists, the paired Association minor-unit reward cannot transition away from `held`. This closes the paired-ledger read-then-insert/status-change gap at the SQL boundary; it does not authorize paired reversal or payout.
+- Added migration-backed regression cases for valid exact pairing, attempted paired status transition after claim, non-held pair before claim, and mismatched amounts.
+- Migration commit `208f9da0c96203f640d2d1d13d789d44d2202acc` — CircleCI verify passed.
+- Test commit `32fe789816adbfb851bdf4bffbcf36edbe4c619c` — CircleCI verify pending at report authoring. No test success is claimed yet.
+- This guard does not solve missing source-time currency-definition release provenance, and does not prove hosted D1 concurrent execution. No compensation writer, live financial mutation, payout, migration deployment, merge, or public release was performed.
+
+### Exact source-snapshot enforcement for both TAHAWY claim families — 2026-11-12
+
+- Added migration `0182_tahawy_referral_claim_exact_source_snapshot.sql`. A Referral Tree claim must now match the exact held source beneficiary, TAHAWY amount, source minor-unit amount, and currency at the database insert boundary.
+- Together with migration 0181, the two source families now have DB-level exact claim binding: Referral Tree source snapshot; Association TAHAWY source plus exact held paired minor-unit projection. Association paired status is also locked while its TAHAWY claim remains active.
+- Regression coverage exercises valid Referral Tree evidence and rejects mismatched TAHAWY amount, source minor amount, and currency. Test commit `685fa1835190e8cd5cb31f9a99bff0fca79f9d2a` is pending CircleCI at report authoring.
+- CI verify passed for 0181 migration `208f9da0c96203f640d2d1d13d789d44d2202acc`, its paired-projection test `32fe789816adbfb851bdf4bffbcf36edbe4c619c`, report update `866f814bee027836df161874aff388afbf959390`, and 0182 migration `623924c2c9509071fffc461000bc878f049f46c8`.
+- These insert guards bind immutable source snapshots but do not supply source-time currency-definition release provenance, an approved compensation writer, or hosted D1 race evidence. No payout or production mutation was performed.
+
+### Association paired-lock hardening after claim reversal — 2026-11-12
+
+- Follow-up review found that the paired minor-unit status lock must remain in force even after a TAHAWY-book reversal is appended: migration 0157 still blocks the Association source transition, and a TAHAWY-only reversal is not proof that the paired minor-unit projection was compensated.
+- Corrected migration 0181 so any historical Association TAHAWY claim continues to lock its matching minor-unit row until a future reviewed paired workflow exists; the lock no longer disappears merely because a TAHAWY reversal row exists.
+- Added regression coverage that inserts an exact TAHAWY claim and its exact book reversal, then proves the paired minor-unit row remains held and cannot transition independently.
+- Correction commit `ff2a2b6a1fd5c7fa8653d27176135b882769f10a`; regression commit `d656c46836fb7da82bb3a5333300f9ed5e599d02`. CI was pending/not yet reported when this note was written.
+- The prior report-only commit `be0a9f7c4626616ec5f8bd3a1ce0cb03976c0eda` has a failed CircleCI verify status; its commit changes only this report file. The available GitHub status response does not expose the failure reason. The preceding code/test commit `685fa1835190e8cd5cb31f9a99bff0fca79f9d2a` passed. Do not treat the failed report commit as code verification.
+
+### D1 execution-model evidence and contract refinement — 2026-11-12
+
+- Cross-checked the TAHAWY ordering contract against Cloudflare's current official D1 documentation:
+  - D1 FAQ states each individual D1 database is single-threaded and processes queries one at a time: https://developers.cloudflare.com/d1/reference/faq/
+  - Workers Binding API states `batch()` statements execute sequentially/non-concurrently as one SQL transaction and a failed statement rolls back the batch: https://developers.cloudflare.com/d1/worker-api/d1-database/#batch
+  - `withSession("first-primary")` directs the first query to primary and subsequent session queries are sequentially consistent; it is not a transaction over the entire session.
+- Updated `PDSE-TAHAWY-CLAIM-REVERSAL-LINEARIZATION-CONTRACT-20261112.md` to reflect these exact guarantees. The current one-statement claim INSERT relies on database BEFORE INSERT guards for atomic source validation; the later readback defines whether the claim or a concurrent reversal is first in the observed event order.
+- Future multi-ledger compensation must use a single D1 `batch()` for all dependent writes, then exact primary/session-consistent readback. Hosted D1 testing remains required before implementing or releasing that writer.
+- Contract update commit `86ef59203a66d9294c49cf280d47517328fb4baa` was pending CircleCI at report authoring.
+
+### Order/source lifecycle cross-check — 2026-11-12
+
+- Extended the linearization contract with the verified order lifecycle guards: 0010 makes `fulfilled` terminal, and 0012 blocks cancellation once a commission allocation exists. Since a TAHAWY claim requires a fulfilled allocated order, the order cannot later be cancelled through the database state machine.
+- The contract now maps the full DB boundary: 0010/0012 order lifecycle; 0077/0117/0152 source eligibility; 0079/0160 source terminal-state protection; 0181 exact Association paired-projection claim and lock; 0182 exact Referral Tree source snapshot.
+- Contract update commit `31802f0a1b90ce9af20161761ff33394571f5ea3` had no CI status returned at report authoring; status is unverified, not treated as success.
+
+### TAHAWY source-time currency precision snapshot — 2026-11-12
+
+- Added migration `0183_tahawy_source_currency_precision_snapshot.sql`: nullable, constrained `source_minor_digits` snapshots on `association_reward_tahawy` and `referral_tree_rewards`, immutable after insertion. Existing rows remain NULL because historical creation-time precision cannot be reconstructed safely from current runtime metadata.
+- Updated Association fulfillment reward creation to persist the resolved exponent with the source entitlement.
+- Updated Referral Tree settlement reward creation to persist the resolved exponent and include it in exact primary readback.
+- Updated TAHAWY claim initial read, idempotent replay, ambiguous-insert retry, and claim/source matching to use the stored source-time exponent instead of recalculating it from current Intl metadata.
+- Updated migrations 0181/0182 to require exact source precision equality at claim insertion. Legacy NULL precision sources fail closed for new claims.
+- Added tests for legacy unknown precision rejection, precision immutability, Referral Tree and Association precision mismatch rejection, and source writer/API contract coverage.
+- CI verify passed for migration and code/test commits: `5ddbc96`, `e470cc9`, `26a1580`, `8602b7e`, `3365a65`, `d156262`, `cd26d81`, `b643c21`, `f3fde62`, `bfbe1c4`, `b94adf0`, and `f5fafff`.
+- Contract update commit `67bf24b443f5d90eb6d58cfa8f364ce6e9817668` records the new source-time evidence and explicitly retains the missing versioned ISO/ICU metadata provenance as a release gate. CI status was pending at report authoring.
+- No guessed backfill for legacy rows, no compensation writer, no live financial movement, no migration deployment, merge, or public release.
+
+### Paired Association precision snapshot extension — 2026-11-12
+
+- Extended migration 0183 to add immutable source-time precision to `association_pool_rewards` as well as `association_reward_tahawy` and `referral_tree_rewards`.
+- Association fulfillment now writes the same resolved exponent to both the minor-unit and TAHAWY projections. Migration 0181 requires both stored exponents to match the aggregation claim.
+- Claim initial validation, replay, and ambiguous retry now read and compare the paired minor-unit exponent against the TAHAWY source exponent; missing or divergent pair metadata fails closed.
+- Added regression coverage for mismatched paired precision and API/writer source contracts. CI verify passed for `5c1c476`, `f9b1e00`, `cd34a78`, `cd0e5a2`, `4987892`, and `29e8ec6`. Static contract test commit `bd9a4c2b7038d27562ec5d4f3c59ca6fb1a63211` was pending when this note was written.
+- Updated the linearization contract in `470d4ce5c113d1c4b3a95c532857795889ce8644`; no CI result was available at report authoring.
+
+### Paired Association minor-unit precision parity — 2026-11-12
+
+- Extended migration 0183 with immutable `source_minor_digits` on `association_pool_rewards`, so the minor-unit and TAHAWY projections both retain the exponent resolved at fulfillment.
+- Association fulfillment now writes that same exponent to both reward rows. Migration 0181 requires the claim exponent to match both rows; the API checks pair parity during initial validation, replay, and ambiguous retry.
+- Added a mismatch regression and a precision immutability regression for the paired Association row. CI verify passed for migration `5c1c476`, guard `f9b1e00`, writer `cd34a78`, API parity `cd0e5a2`, fixture `4987892`, mismatch test `29e8ec6`, and source-contract test `bd9a4c2`. The report update `38d4c1f` also passed.
+- The paired precision immutability test commit `bf7bc6235eabdc136e17b6e8af7d540531b23c55` had no CI status yet at report authoring; its result is not claimed.
+- Current limitation remains: exponent is now immutable per new source, but the exact ISO/ICU currency metadata release is not versioned. Legacy NULL rows remain unclaimable; no speculative backfill.
+
+### Currency release provenance and TAHAWY context continuation — 2026-11-12
+
+- Reconciled the implementation-gap record with migration 0183: the persisted exponent is an immutable numeric snapshot from runtime metadata at reward creation, **not** a versioned ISO/registry provenance proof. Release identity and full product → order → allocation → descendant tuple remain absent.
+- Tightened `summarizeTahawyAggregationByCurrencyContext` to require a non-empty, trimmed `source_currency_definition_release_id`; grouping, returned context and deterministic ordering now include the release ID. This prevents the pure helper from combining equal currency/exponent values from different future releases. It does not resolve or fabricate IDs and is not yet wired to persisted source rows.
+- CI verify passed for helper commit `cc57afa02454b886d4a4e35a2cb38b6487c656a4`, regression tests `8ca13c9c3c0ba9e60768fbb8397238d5474976b1`, and gap-document update `85f0481ca8603d06259a5c3657c0493b8174de19`.
+- Added a populated migration-tail assertion proving a legacy Referral Tree reward retains `source_minor_digits = NULL` after migration 0183. An intermediate test edit placed the assertion before the column existed and failed CI (`01b0401)); the assertion was moved to the post-0183 check. Corrected commit `470902a35a89943cae93b8bfd38c4e6f840f67c0` passed CircleCI verify.
+- Attempted another byte-preserving retrieval of the official SIX List One XML from the execution environment; download failed. No original bytes, response headers, byte length, or SHA-256 were obtained. The earlier extracted XML text remains structural reconnaissance only and is not upgraded to raw-source evidence.
+- No registry table/seed/release, no source-release backfill, no currency activation, no FX/settlement/payout writer, no production D1 test, no merge, and no deployment.
+
+### Local D1 migration smoke coverage for TAHAWY precision — 2026-11-12
+
+- Extended `scripts/test-d1-local.sh` (local-only Wrangler D1 emulator; no remote/preview flags) to assert `source_minor_digits` exists and remains nullable on `association_pool_rewards`, `association_reward_tahawy`, and `referral_tree_rewards`.
+- The same local D1 smoke script now requires all three precision immutability triggers. This checks the actual Wrangler-applied migration result, not only SQLite unit-test fixtures.
+- CI verify passed on the final script commit `66f5167eb1bc7bf5df1b7a53dc25ad1760c6f138`. Intermediate smoke-check commits `b474ebf` and `cef0a1c` also passed.
+- A proposed extension to the separate HTTP/RPC harness was reverted because its CI result was failure and its assertion was not sufficiently isolated from the already-claimed-source unique constraint. The revert commit `036ac0e9bfe9e9d57aa61194e5c79ff3aaeca912` passed CI. No unverified HTTP/RPC harness change remains.
+- The current D1 test gap remains deterministic claim-readback vs compensation ordering and single-statement claim acknowledgement loss. Existing local Worker tests cover claim authorization/idempotency but do not establish that race; no production-hosted D1 test is claimed.
+
+### TAHAWY claim single-statement D1 lost-ack recovery — 2026-11-12
+
+- Extended the test-only Worker binding adapter to inject a one-shot acknowledgement loss **after** the real `INSERT INTO tahawy_aggregation_book_entries` statement commits. The fault requires both the local-only Wrangler environment variable and an explicit test request header; production bindings are not aliased to this adapter.
+- Extended the HTTP/RPC integration test to submit the beneficiary's TAHAWY claim through that injected fault, require the Worker log marker, and require the endpoint's primary-readback retry to return success for the exact durable claim.
+- Added `docs/parallel-development-engine-20261110` to the CircleCI Cloudflare fault-test allowlist. This causes the branch's CI to build the test Worker, run server-transport checks, and execute the HTTP/RPC suite against disposable local D1.
+- CircleCI verify passed on `15ba6af82feba048a0c4d90278b36dc986f6e91c`, after the worker adapter, script, and CI allowlist changes were all present. This is evidence for the local Worker/D1 claim statement lost-ack case, not hosted production D1.
+- The separate compensation-before-final-readback race remains unimplemented. The current test adapter does not synthesize compensation or add a production writer; no live D1, payout, or settlement behavior was introduced.
+- The local migration smoke additions for nullable precision columns and immutability triggers passed on `66f5167eb1bc7bf5df1b7a53dc25ad1760c6f138`. The release-aware pure aggregation helper and its distinct-release tests passed on `cc57afa` and `8ca13c9`.
+
+### TAHAWY claim/reversal ordering integration coverage — 2026-11-12
+
+- Extended the test-only Worker D1 adapter with a deterministic, local-only event-order hook for the TAHAWY claim INSERT. After the real claim statement commits, the adapter reads that exact row and inserts a fully matching compensating reversal before returning to the API handler. The hook requires the dedicated local Wrangler variable and an explicit request header; it is not present in the production binding build.
+- Added a distinct Referral Tree fixture from the successful combined-attribution settlement path. The RPC must reject active success when its final primary readback sees the reversal. The test then replays the same idempotency key and verifies that replay remains rejected and the claim/reversal pair remains exactly one row each.
+- Retained the separate Association claim lost-ack case: the claim INSERT commits, its acknowledgement is synthetically lost, and the API recovers by exact primary readback.
+- CircleCI `verify` passed on test commit `ce784e04b078e8f7a53bfa27a9c51bd44f1d401a`. That branch run executes the Cloudflare fault-test Worker build, server-transport validation, and HTTP/RPC suite against disposable Wrangler local D1.
+- The event-order test inserts a compensating row only through the test adapter to schedule the race; it does not add a production compensation writer, update source status, transition the paired Association projection, or enable payouts.
+- The contract and this report distinguish tested behavior from remaining gaps: the local harness tests reversal-before-final-readback and lost-ack recovery. A later reversal after an already-completed successful readback is specified by the contract but is not yet separately injected. No hosted production D1 race, production migration, deployment, or financial operation is claimed.
+
+### ISO 4217 source acquisition reconnaissance — 2026-11-12
+
+- Verified SIX's current Financial Data Standards page identifies SIX as the ISO 4217 Maintenance Agency, links current List One XML and historical List Three XML, and states that the lists are made available online free of charge and change when currencies are created, withdrawn, or altered.
+- Recovered the official List One XML endpoint from the SIX page. A secondary public mirror (`unitsml/iso4217`) describes its `raw/list-one.xml` as a verbatim snapshot published 2026-09-17 and its fetch script downloads from the same SIX endpoint; the fetched mirror XML root reports `Pblshd="2026-09-17"`.
+- This is candidate-edition/source-chain reconnaissance only. No official response binary, response headers, byte length, SHA-256, or byte-for-byte mirror comparison was obtained. The mirror repository reports `NOASSERTION` for its license; free online availability does not by itself establish reuse/redistribution rights.
+- No registry release, seed, activation, or historical backfill was created. The mirror is not promoted to authoritative artifact evidence. Official byte capture, comparison, parser validation, licensing review, and owner activation remain separate gates.
+
+### Currency precision lifecycle inventory — 2026-11-12
+
+- Inspected the product/order schema and current writers. `products` and `orders` persist integer minor amounts and currency codes but do not persist the minor-unit exponent or a currency-definition release ID.
+- The current `createProduct` endpoint is EGP-only and hardcodes both `EGP` and `majorToMinorUnits(price, 2)`. `placeOrder` snapshots the product's price and currency, but not the exponent.
+- Association reward creation and Referral Tree settlement resolve precision from current runtime `Intl` metadata at fulfillment/settlement time. Migration 0183 makes that observed reward-time exponent immutable, but it cannot prove the exponent used when the product price or order was first recorded.
+- Added the product-to-order lineage gap and required additive migration sequence to `docs/CURRENCY-PRECISION-CONTRACT.md`. No schema or financial data was changed in this checkpoint; no legacy backfill was performed.
+- Next implementation slice: add a nullable numeric precision snapshot to products and orders, preserve it from product creation through order placement, and make fulfillment/settlement writers consume the order snapshot. Keep non-EGP or otherwise unproven historical rows NULL and fail closed. A versioned currency-definition release ID remains a separate required layer; the SIX mirror is not an activated source.
+
+### Product → order numeric currency precision snapshots — 2026-11-12
+
+- Added migration `0184_product_order_currency_precision_snapshot.sql`: nullable `currency_minor_digits` on products and orders; EGP-only historical backfill to 2; non-EGP remains NULL; immutable product/order precision guards; order creation must inherit a known matching product precision; product currency cannot change after precision is snapshotted.
+- Updated `createProduct` to persist the server-resolved EGP exponent and use it for major-to-minor conversion. Updated `placeOrder` to require the product precision snapshot, recheck it in the stock decrement predicate, and copy it into the immutable order row.
+- Updated fulfillment Association reward creation and Referral Tree settlement to consume `orders.currency_minor_digits` rather than re-resolve current runtime metadata at fulfillment time. Complete order replay now requires a valid persisted precision snapshot.
+- Added populated migration coverage for legacy EGP product/order backfill, new EGP product/order insertion, unknown USD precision remaining NULL, rejection of an order against that unknown currency, and rejection of precision/currency mutation.
+- Extended local D1 smoke checks for product/order precision columns and immutability/matching triggers.
+- CircleCI `verify` passed on the complete code/test commit chain through `f7cf17a8a6c8ac9ab08cc2076170d364f7bc55ee`.
+- Remaining provenance limitation: EGP digits are still resolved from runtime `Intl` at product creation; no versioned currency-definition release ID is stored. Reporting/comparison FX conversion precision also remains runtime-derived. No non-EGP precision is guessed, and no currency registry release was activated.
+
+### Order-bound reporting FX conversion precision — 2026-11-12
+
+- Updated `createOrderReportingConversion` to load the fulfilled order's persisted `currency_minor_digits`, reject missing/invalid precision, and use that exact source exponent for conversion arithmetic.
+- Hardened `persistCurrencyConversion`: it currently accepts only order references, re-reads the fulfilled order, and verifies exact source amount, currency, and precision against the persisted order snapshot before inserting a conversion. Caller-supplied source precision is no longer accepted as the source of truth.
+- Target precision remains runtime `Intl`/ICU-derived and must match the requested target digits. Neither source nor target currency-definition release IDs are yet stored on `currency_conversions`; this remains a registry-provenance gap. Settlement conversions remain blocked.
+- Updated writer integration tests to use a migrated EGP order and reject changed source amount/currency/precision, unsupported reference types, and target precision mismatch.
+- CircleCI `verify` passed on code/test commit `35cda6b38c1e4feb447f000c18481ae00e8721a3`.
+
+### Worker/D1 order precision copy verification — 2026-11-12
+
+- Extended the local HTTP/RPC Worker suite to place a routed order through the actual `placeOrder` endpoint and query the persisted product/order pair. The test requires `products.currency_minor_digits=2` and `orders.currency_minor_digits=2` for the EGP fixture, proving the endpoint copies the product snapshot rather than relying only on the migration trigger.
+- CircleCI `verify` passed on `09163536c945524061898dc8bb3ff09caac01e39`; this includes the migration suite, order placement integration, local D1 migration smoke checks, TAHAWY lost-ack/reversal ordering scenarios, and conversion writer source-snapshot tests.
+
+### Precision backfill scope tightened — 2026-11-12
+
+- Narrowed migration 0184's legacy order backfill: an EGP order receives precision 2 only when its linked product is also EGP and has the matching product precision snapshot. Historical non-EGP products/orders remain NULL; mismatched EGP order/product lineage also remains NULL.
+- Added populated-migration coverage for a legacy USD product/order pair, proving both remain precision-unknown after migration, alongside the existing fail-closed test for new orders against unknown-currency products.
+- CircleCI `verify` passed on `849f57063353479fdc47a6c92dcfb1e8f7b4a9ab`.
+
+
+### Architecture-first continuation — 2026-11-12
+
+- Rechecked the exact branch head before continuing: `13bc68d064f1194df8fcf06813ff6a893e1836f5` had CircleCI `ci/circleci: verify = success`.
+- Reconciled the PDSE consumer architecture against existing repository artifacts. Confirmed that the 15-workstream consumer registry and its pure advisory resolver already exist, but all registry entries remain `unreviewed`; the registry resolver is not the manifest-v2 package/workstream/domain binding resolver. The existing v2 field map, migration gate, dual-evaluation matrix, resolver architecture and I/O contracts remain the canonical design basis.
+- Marked the simplified package-only proposal created during the initial review as superseded. Added `docs/PDSE-ARCHITECTURE-REVIEW-RECONCILIATION-20261112.md` and aligned the architecture governance queue to prevent duplicate or conflicting consumer models.
+- Performed a current-head static read-model/UI audit. Confirmed: merchant sales KPI remains a cross-currency scalar sum; merchant order display still divides by 100 and fixes two digits despite the persisted order precision field; owner Budget Surplus API aggregates omit precision/release identity and owner UI derives scaling from runtime Intl. Recorded exact source paths and line ranges in `docs/PDSE-CURRENT-HEAD-MONETARY-READ-MODEL-UI-GAP-AUDIT-20261112.md`.
+- These findings establish that numeric product/order snapshots are not yet propagated through read models and UI. The next safe design task is a shared DTO/formatter contract with explicit unknown provenance and exact aggregate semantics; no route-local formatter should be implemented ahead of that contract.
+- Documentation-only changes in this continuation: no runtime source, manifest, schema, test, migration, financial policy, production data, payout, merge or deployment changed. No local Bun/D1 or hosted D1 result is claimed. Exact-head CircleCI for the newest documentation commit is pending at report authoring; recheck before claiming success.
+
+
+### PDSE source-evidence inventory CI execution — 2026-11-12
+
+- Added a read-only `bun run pdse:inventory` step to CircleCI verify after the full test suite and local D1 migration smoke test; the JSON output is configured for CircleCI artifact storage under `pdse/pdse-source-evidence-inventory.json`.
+- Exact workflow commit: `6c428507ad7da1b470250209c7295110bf334953`.
+- CircleCI `ci/circleci: verify` returned **success** for that exact commit, so the configured inventory command and artifact step completed within the successful job. The artifact URL/content has not been independently downloaded in this review.
+- The inventory remains read-only evidence discovery. It does not approve consumer assignments, resolve runtime reachability, or authorize PDSE execution. All 15 registry consumers remain unreviewed.

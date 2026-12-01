@@ -1,0 +1,38 @@
+{
+  "change_id": "SWN-20261111-S0-DRAFT",
+  "title": "Synthetic legacy analyzer baseline",
+  "source": {
+    "kind": "defect",
+    "reference": "S0 test fixture only"
+  },
+  "approval": {
+    "status": "proposed",
+    "approved_by": null
+  },
+  "created_at": "2026-11-11T00:00:00Z",
+  "scope": {
+    "in_scope": [
+      "synthetic data and backend impact"
+    ],
+    "out_of_scope": [
+      "production changes",
+      "financial policy"
+    ]
+  },
+  "domains": [
+    "data_schema",
+    "commerce_backend"
+  ],
+  "risk_tier": "R1",
+  "dependencies": [],
+  "acceptance": [
+    "Characterize current legacy contract gate behavior"
+  ],
+  "contracts": [
+    {
+      "contract_id": "UNRELATED-DOC-CONTRACT",
+      "version": "1.0.0",
+      "state": "draft"
+    }
+  ]
+}

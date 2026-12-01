@@ -1,0 +1,83 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+test("merchant product creation authenticates and writes on the same first-primary session", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const replenishMerchantProductStock", start);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain('const db = requireDb().withSession("first-primary")');
+  expect(handler).toContain("const user = await currentUser(db)");
+  expect(handler).not.toContain("await currentUser()");
+  expect(handler).not.toContain("const db = requireDb();");
+  expect(handler).toContain("db.prepare(\"INSERT INTO canonical_product_identities");
+  expect(handler).toContain("db.prepare(\"INSERT INTO products");
+});
+
+test("merchant product deletion authorizes ownership and mutates on the same first-primary session", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const deleteMerchantProduct");
+  const end = api.indexOf("export const listPublicMerchants", start);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain('const db = requireDb().withSession("first-primary")');
+  expect(handler).toContain("const user = await currentUser(db)");
+  expect(handler).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(handler).toContain("db.prepare(");
+  expect(handler).not.toContain("await currentUser()");
+  expect(handler).not.toContain("requireDb().prepare(");
+});
+
+
+test("registration and login read identity and write sessions on the first-primary session", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const registerStart = api.indexOf("export const registerAccount");
+  const loginStart = api.indexOf("export const loginAccount", registerStart);
+  const logoutStart = api.indexOf("export const logoutAccount", loginStart);
+  const register = api.slice(registerStart, loginStart);
+  const login = api.slice(loginStart, logoutStart);
+
+  expect(register).toContain('requireDb().withSession("first-primary")');
+  expect(register).toContain("db.prepare(\"SELECT id FROM users WHERE email=?\")");
+  expect(register).toContain("db.batch(statements)");
+  expect(register).not.toContain("const db = requireDb();");
+  expect(login).toContain('requireDb().withSession("first-primary")');
+  expect(login).toContain("db.prepare(\"SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?\")");
+  expect(login).toContain("db.prepare(\"INSERT INTO sessions");
+  expect(login).not.toContain("const db = requireDb();");
+});
+
+test("logout revokes the session on the primary database", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const logoutAccount");
+  const end = api.indexOf("export const getAccount", start);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain('requireDb().withSession("first-primary")');
+  expect(handler).toContain("DELETE FROM sessions WHERE id=?");
+  expect(handler).not.toContain("requireDb().prepare(");
+});
+
+
+test("authenticated notification and stockout read/write handlers share primary sessions", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const markers = [
+    ["export const getAccount", "export const listProducts"],
+    ["export const getMerchantDashboard", "export const updateOrderStatus"],
+    ["export const listStockoutReferralCandidates", "export const listMyStockoutReferrals"],
+    ["export const listMyStockoutReferrals", "export const listMyNotifications"],
+    ["export const listMyNotifications", "export const markMyNotificationRead"],
+    ["export const markMyNotificationRead", "export const settleMyFulfilledReferralReserve"],
+  ];
+  for (const [startMarker, endMarker] of markers) {
+    const start = api.indexOf(startMarker);
+    const end = api.indexOf(endMarker, start);
+    const handler = api.slice(start, end);
+    expect(handler).toContain("first-primary");
+    expect(handler).toContain("currentUser(");
+    expect(handler).not.toContain("currentUser()");
+    expect(handler).not.toContain("requireDb().prepare(");
+  }
+});

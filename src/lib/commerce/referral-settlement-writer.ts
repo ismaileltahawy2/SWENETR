@@ -31,6 +31,7 @@ type ExpectedSettlement = {
   treeRewards: Array<Record<string, string | number | null>>;
   treePaths: Array<Record<string, string | number | null>>;
   transactionRewards: Array<Record<string, string | number | null>>;
+  horizontalEntitlements: Array<Record<string, string | number | null>>;
   routeRoles: Array<Record<string, string | number | null>>;
   surplusEntries: Array<Record<string, string | number | null>>;
   reclassifications: Array<Record<string, string | number | null>>;
@@ -72,15 +73,19 @@ async function buildExpectedSettlement(
   if (!attribution.ok) return null;
 
   const order = await db.prepare(
-    `SELECT o.merchant_id,o.status,a.currency,a.referral_share_minor
+    `SELECT o.merchant_id,o.status,a.currency,a.referral_share_minor,o.currency_minor_digits
      FROM commission_allocations a JOIN orders o ON o.id=a.order_id
      WHERE a.id=? LIMIT 1`,
   ).bind(allocationId).first<{
     merchant_id: string | null; status: string;
-    currency: string; referral_share_minor: number;
+    currency: string; referral_share_minor: number; currency_minor_digits: number | null;
   }>();
   if (!order || order.status !== "fulfilled" || order.merchant_id !== actor.id
     || order.currency !== attribution.currency
+    || typeof order.currency_minor_digits !== "number"
+    || !Number.isInteger(order.currency_minor_digits)
+    || order.currency_minor_digits < 0
+    || order.currency_minor_digits > 4
     || order.referral_share_minor !== attribution.allocationReferralShareMinor
     || !Number.isSafeInteger(order.referral_share_minor) || order.referral_share_minor < 0) {
     return null;
@@ -167,6 +172,7 @@ async function buildExpectedSettlement(
       depth_from_root: primary.depth_from_root,
       amount_minor: aggregate.totalAmountMinor,
       currency: attribution.currency,
+      source_minor_digits: order.currency_minor_digits,
       rule_version: TREE_RULE_VERSION,
       ancestry_snapshot: JSON.stringify({
         schemaVersion: 1,
@@ -208,6 +214,7 @@ async function buildExpectedSettlement(
         currency: attribution.currency,
         ruleVersion: COMMISSION_RULE_VERSION,
         targetSemantics: "first-outgoing-hop-or-null-terminal-v1",
+        horizontalEntitlementRequired: true,
         beneficiaryMerchantId: share.merchantId,
         referredToMerchantId: target,
         routeParticipants: snapshot.transactionReferral.routeParticipants,
@@ -256,6 +263,34 @@ async function buildExpectedSettlement(
         idempotency_key: role.idempotencyKey,
       });
     }
+  }
+
+  // The entitlement ledger is the durable three-per-restock-epoch counter.
+  // Model its exact expected rows so a successful batch/readback cannot silently
+  // accept a reward whose AFTER INSERT entitlement trigger failed to materialize.
+  const horizontalEntitlements: Array<Record<string, string | number | null>> = [];
+  for (const reward of transactionRewards) {
+    const beneficiaryId = String(reward.beneficiary_merchant_id);
+    const sourceParticipants = attribution.routeParticipants.filter(
+      (participant) => participant.originalMerchantId === beneficiaryId,
+    );
+    if (sourceParticipants.length !== 1) return null;
+    const participant = sourceParticipants[0];
+    horizontalEntitlements.push({
+      id: `horizontal-entitlement:${String(reward.id)}`,
+      reward_id: String(reward.id),
+      allocation_id: allocationId,
+      order_id: attribution.orderId,
+      beneficiary_merchant_id: beneficiaryId,
+      source_product_id: participant.sourceProductId,
+      canonical_product_id: participant.canonicalProductId,
+      restock_epoch: participant.sourceRestockEpoch,
+      route_id: participant.legacyRouteId,
+      chain_id: participant.chainId,
+      hop_id: participant.hopId,
+      order_snapshot_id: participant.orderSnapshotId,
+      fulfillment_evidence_id: participant.fulfillmentEvidenceId,
+    });
   }
 
   const surplusIds = new Map<string, string>();
@@ -321,6 +356,7 @@ async function buildExpectedSettlement(
     treeRewards,
     treePaths: resolvedTreePaths,
     transactionRewards,
+    horizontalEntitlements,
     routeRoles,
     surplusEntries,
     reclassifications,
@@ -358,7 +394,7 @@ async function exactReadback(
       || header.status !== "committed"
       || typeof header.committed_at !== "string") return false;
 
-    const [reclasses, treeRewards, treePaths, transactionRewards, routeRoles, surplus, audit, reserve, totals] =
+    const [reclasses, treeRewards, treePaths, transactionRewards, horizontalEntitlements, routeRoles, surplus, audit, reserve, totals] =
       await Promise.all([
         db.prepare(
           `SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
@@ -367,7 +403,7 @@ async function exactReadback(
         ).bind(expected.settlement.id).all<Record<string, unknown>>(),
         db.prepare(
           `SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
-                  amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status
+                  amount_minor,currency,source_minor_digits,rule_version,ancestry_snapshot,attribution_evidence,status
            FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`,
         ).bind(expected.settlement.allocation_id).all<Record<string, unknown>>(),
         db.prepare(
@@ -389,6 +425,12 @@ async function exactReadback(
                   evidence_snapshot_json,path_identity,idempotency_key
            FROM transaction_referral_reward_route_participants WHERE settlement_id=? ORDER BY id`,
         ).bind(expected.settlement.id).all<Record<string, unknown>>(),
+        db.prepare(
+          `SELECT id,reward_id,allocation_id,order_id,beneficiary_merchant_id,
+                  source_product_id,canonical_product_id,restock_epoch,route_id,chain_id,hop_id,
+                  order_snapshot_id,fulfillment_evidence_id
+           FROM stockout_horizontal_entitlements WHERE allocation_id=? ORDER BY id`,
+        ).bind(expected.settlement.allocation_id).all<Record<string, unknown>>(),
         db.prepare(
           `SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key
            FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral' ORDER BY id`,
@@ -425,9 +467,10 @@ async function exactReadback(
 
     const keys = {
       reclasses: ["id","settlement_id","allocation_id","reserve_id","component_key","destination_kind","destination_id","amount_minor","currency","idempotency_key"],
-      treeRewards: ["id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root","amount_minor","currency","rule_version","ancestry_snapshot","attribution_evidence","status"],
+      treeRewards: ["id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root","amount_minor","currency","source_minor_digits","rule_version","ancestry_snapshot","attribution_evidence","status"],
       treePaths: ["id","settlement_id","allocation_id","order_id","aggregate_reward_id","beneficiary_user_id","path_kind","subject_merchant_id","subject_path_key","child_user_id","depth_from_root","weight_numerator","amount_minor","currency","rule_version","ordered_edge_ids_json","ordered_rule_versions_json","path_snapshot_json","path_identity","idempotency_key"],
       transactionRewards: ["id","allocation_id","order_id","beneficiary_merchant_id","referred_to_merchant_id","amount_minor","currency","rule_version","eligibility_snapshot","status"],
+      horizontalEntitlements: ["id","reward_id","allocation_id","order_id","beneficiary_merchant_id","source_product_id","canonical_product_id","restock_epoch","route_id","chain_id","hop_id","order_snapshot_id","fulfillment_evidence_id"],
       routeRoles: ["id","reward_id","settlement_id","allocation_id","order_id","beneficiary_merchant_id","order_snapshot_id","chain_id","fulfillment_evidence_id","hop_id","sequence_no","participant_role","source_merchant_id","receiving_merchant_id","rule_version","evidence_snapshot_json","path_identity","idempotency_key"],
       surplus: ["id","allocation_id","bucket_key","amount_minor","currency","reason","idempotency_key"],
     } as const;
@@ -435,6 +478,7 @@ async function exactReadback(
       || !sameRows(treeRewards.results ?? [], expected.treeRewards, keys.treeRewards)
       || !sameRows(treePaths.results ?? [], expected.treePaths, keys.treePaths)
       || !sameRows(transactionRewards.results ?? [], expected.transactionRewards, keys.transactionRewards)
+      || !sameRows(horizontalEntitlements.results ?? [], expected.horizontalEntitlements, keys.horizontalEntitlements)
       || !sameRows(routeRoles.results ?? [], expected.routeRoles, keys.routeRoles)
       || !sameRows(surplus.results ?? [], expected.surplusEntries, keys.surplus)) return false;
 
@@ -511,7 +555,7 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
 
   addBulk("referral_tree_rewards", [
     "id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root",
-    "amount_minor","currency","rule_version","ancestry_snapshot","attribution_evidence","status",
+    "amount_minor","currency","source_minor_digits","rule_version","ancestry_snapshot","attribution_evidence","status",
   ], expected.treeRewards);
 
   addBulk("transaction_referral_rewards", [
@@ -570,71 +614,96 @@ export async function settleHeldReferralReserve(
     return { ok: false, reason: "source_not_eligible" };
   }
 
-  let expected: ExpectedSettlement | null;
-  try {
-    expected = await buildExpectedSettlement(db, actor, allocationId);
-  } catch (error) {
-    console.error("SWENETR referral settlement attribution build diagnostic", error);
-    return { ok: false, reason: "invalid_attribution" };
-  }
-  if (!expected) return { ok: false, reason: "source_not_eligible" };
-
-  const existing = await db.prepare(
-    "SELECT idempotency_key FROM commission_referral_settlements WHERE allocation_id=? LIMIT 1",
-  ).bind(allocationId).first<{ idempotency_key: string }>();
-  if (existing) {
-    if (existing.idempotency_key !== expected.settlement.idempotency_key
-      || !(await exactReadback(db, expected))) {
-      return { ok: false, reason: "settlement_conflict" };
+  // A concurrent allocation can consume the last horizontal entitlement slot
+  // after attribution is read but before this allocation's batch commits. On a
+  // confirmed rollback (no settlement header persisted), rebuild attribution
+  // once from the primary session so the newly capped merchant is redirected
+  // to the existing no-attribution Budget Surplus path.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let expected: ExpectedSettlement | null;
+    try {
+      expected = await buildExpectedSettlement(db, actor, allocationId);
+    } catch (error) {
+      console.error("SWENETR referral settlement attribution build diagnostic", error);
+      return { ok: false, reason: "invalid_attribution" };
     }
-    return {
-      ok: true,
-      repeated: true,
-      settlementId: expected.settlement.id,
-      treeRewardCount: expected.treeRewards.length,
-      transactionRewardCount: expected.transactionRewards.length,
-      surplusEntryCount: expected.surplusEntries.length,
-    };
+    if (!expected) return { ok: false, reason: "source_not_eligible" };
+
+    let existing: { idempotency_key: string } | null;
+    try {
+      existing = await db.prepare(
+        "SELECT idempotency_key FROM commission_referral_settlements WHERE allocation_id=? LIMIT 1",
+      ).bind(allocationId).first<{ idempotency_key: string }>();
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    if (existing) {
+      if (existing.idempotency_key !== expected.settlement.idempotency_key
+        || !(await exactReadback(db, expected))) {
+        return { ok: false, reason: "settlement_conflict" };
+      }
+      return {
+        ok: true,
+        repeated: true,
+        settlementId: expected.settlement.id,
+        treeRewardCount: expected.treeRewards.length,
+        transactionRewardCount: expected.transactionRewards.length,
+        surplusEntryCount: expected.surplusEntries.length,
+      };
+    }
+
+    let batchPlan: ReturnType<typeof makeStatements>;
+    try {
+      batchPlan = makeStatements(db, expected);
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    const outcome = await executeD1BatchWithReadback(
+      () => db.batch(batchPlan.statements),
+      async () => exactReadback(db, expected),
+    );
+
+    if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
+
+    if (outcome.kind === "readback" && outcome.value) {
+      return {
+        ok: true,
+        repeated: true,
+        settlementId: expected.settlement.id,
+        treeRewardCount: expected.treeRewards.length,
+        transactionRewardCount: expected.transactionRewards.length,
+        surplusEntryCount: expected.surplusEntries.length,
+      };
+    }
+
+    const results = outcome.kind === "batch"
+      ? outcome.value as Array<{ meta?: { changes?: number } }>
+      : [];
+    const allStatementsChanged = results.length === batchPlan.expectedChanges.length
+      && results.every((result, index) => result.meta?.changes === batchPlan.expectedChanges[index]);
+    if (await exactReadback(db, expected)) {
+      return {
+        ok: true,
+        repeated: !allStatementsChanged,
+        settlementId: expected.settlement.id,
+        treeRewardCount: expected.treeRewards.length,
+        transactionRewardCount: expected.transactionRewards.length,
+        surplusEntryCount: expected.surplusEntries.length,
+      };
+    }
+
+    // Never rebuild after an ambiguous commit. A successful primary read that
+    // confirms no settlement header is the minimum proof required to retry.
+    let header: { id: string } | null;
+    try {
+      header = await db.prepare(
+        "SELECT id FROM commission_referral_settlements WHERE allocation_id=? LIMIT 1",
+      ).bind(allocationId).first<{ id: string }>();
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    if (header || attempt === 1) return { ok: false, reason: "settlement_unverified" };
   }
 
-  let batchPlan: ReturnType<typeof makeStatements>;
-  try {
-    batchPlan = makeStatements(db, expected);
-  } catch {
-    return { ok: false, reason: "settlement_unverified" };
-  }
-  const outcome = await executeD1BatchWithReadback(
-    () => db.batch(batchPlan.statements),
-    async () => exactReadback(db, expected),
-  );
-
-  if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
-
-  if (outcome.kind === "readback") {
-    if (!outcome.value) return { ok: false, reason: "settlement_unverified" };
-    return {
-      ok: true,
-      repeated: true,
-      settlementId: expected.settlement.id,
-      treeRewardCount: expected.treeRewards.length,
-      transactionRewardCount: expected.transactionRewards.length,
-      surplusEntryCount: expected.surplusEntries.length,
-    };
-  }
-
-  const results = outcome.value as Array<{ meta?: { changes?: number } }>;
-  const allStatementsChanged = results.length === batchPlan.expectedChanges.length
-    && results.every((result, index) => result.meta?.changes === batchPlan.expectedChanges[index]);
-  if (!(await exactReadback(db, expected))) {
-    return { ok: false, reason: "settlement_unverified" };
-  }
-
-  return {
-    ok: true,
-    repeated: !allStatementsChanged,
-    settlementId: expected.settlement.id,
-    treeRewardCount: expected.treeRewards.length,
-    transactionRewardCount: expected.transactionRewards.length,
-    surplusEntryCount: expected.surplusEntries.length,
-  };
+  return { ok: false, reason: "settlement_unverified" };
 }

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/schemas/swenetr-financial-writer-source-trace-v1.json",
+  "title": "SWENETR Financial Writer Source Trace",
+  "description": "Static source lineage and invariant map. No financial authority is granted.",
+  "version": "1.0.0",
+  "status": "partial_static_source_trace",
+  "source_paths": [
+    "src/lib/api/commerce.functions.ts",
+    "src/lib/commerce/commission-allocation.ts",
+    "src/lib/commerce/commission-tahawy.ts",
+    "src/lib/commerce/referral-settlement-writer.ts",
+    "src/lib/commerce/fulfillment-batch-recovery.ts",
+    "src/lib/commerce/d1-batch-readback.ts",
+    "migrations/0060_order_request_idempotency.sql",
+    "migrations/0151_commission_rate_250bp_versioned.sql",
+    "migrations/0164_financial_ledgers_no_replace.sql",
+    "migrations/0171_commission_allocation_current_policy_admission.sql"
+  ],
+  "fulfillment_sequence": [
+    "primary_session_authentication",
+    "accepted_order_and_currency_snapshot_validation",
+    "calculate_250bp_commission",
+    "calculate_50_20_20_10_split",
+    "calculate_exact_tahawy_components",
+    "resolve_association_eligibility",
+    "atomic_d1_allocation_fulfillment_batch",
+    "primary_readback_recovery",
+    "settle_verified_held_referral_destinations"
+  ],
+  "financial_families": [
+    {
+      "id": "commission_allocation",
+      "record": "commission_allocations",
+      "status": "source_confirmed"
+    },
+    {
+      "id": "tahawy_component_accrual",
+      "record": "commission_component_accruals",
+      "status": "source_confirmed"
+    },
+    {
+      "id": "referral_reserve",
+      "record": "commission_reserves",
+      "status": "source_confirmed"
+    },
+    {
+      "id": "association_entitlement",
+      "record": "association_pool_rewards; association_reward_tahawy",
+      "status": "source_confirmed"
+    },
+    {
+      "id": "budget_surplus",
+      "record": "budget_surplus_entries; budget_surplus_tahawy_entries",
+      "status": "source_confirmed"
+    },
+    {
+      "id": "referral_destination_settlement",
+      "record": "commission_referral_settlements; referral_tree_rewards; transaction_referral_rewards; settlement audit",
+      "status": "source_confirmed"
+    },
+    {
+      "id": "cash_payout",
+      "record": "external payout rail",
+      "status": "not_performed_by_inspected_writer"
+    }
+  ],
+  "policy": {
+    "rate_basis_points": 250,
+    "split": {
+      "project": 50,
+      "referral_tree": 20,
+      "transaction_referral": 20,
+      "association": 10
+    },
+    "historical_1_percent_compatibility": "deprecated_only"
+  },
+  "critical_invariants": [
+    "gross_sale_basis",
+    "immutable_policy_version",
+    "seller_executor_exclusion",
+    "exact_verified_product_identity",
+    "three_fulfilled_sales_association_gate",
+    "four_exact_tahawy_component_accruals",
+    "destination_conservation",
+    "append_only_financial_records",
+    "primary_readback_after_ambiguous_batch",
+    "pending_state_when_referral_settlement_unverified",
+    "no_cash_payout_in_referral_writer"
+  ],
+  "test_files": [
+    "tests/commission-allocation.test.ts",
+    "tests/commission-fixed-split-v2.test.ts",
+    "tests/commission-allocation-current-policy-admission.test.ts",
+    "tests/commission-basis-invariants.test.ts",
+    "tests/commission-reserve-terminal-states.test.ts",
+    "tests/order-fulfillment-idempotency.test.ts",
+    "tests/fulfillment-batch-recovery.test.ts",
+    "tests/referral-settlement-writer-sqlite.test.ts",
+    "tests/referral-settlement-atomic-batch.test.ts",
+    "tests/association-tahawy-conservation.test.ts",
+    "tests/association-tahawy-pool-guard.test.ts",
+    "tests/budget-surplus-ledger.test.ts"
+  ],
+  "execution_status": "not_verified_by_this_static_review",
+  "non_authorization": true
+}

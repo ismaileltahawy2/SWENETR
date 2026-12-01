@@ -37,6 +37,7 @@ const currentEvidence = {
   original_product_id: "origin-product",
   original_merchant_id: "merchant-a",
   receiving_merchant_id: "merchant-c",
+  terminal_product_id: "terminal-product",
   canonical_product_id: "canonical-1",
   manufacturing_year: "2025",
   attempt_no: 2,
@@ -86,13 +87,23 @@ function dbReader(options: {
                 return { results: participantRows.map((row) => {
                   const participant = row as Record<string, unknown>;
                   const evidenceId = String(participant.evidence_id ?? "");
+                  const sequenceNo = Number(participant.attempt_no);
                   return {
                     ...participant,
                     fulfillment_evidence_id: evidenceId.split(":")[0],
                     snapshot_id: "snapshot-order-1",
                     chain_id: "chain-a-b-c",
                     hop_id: participant.route_id,
-                    sequence_no: participant.attempt_no,
+                    sequence_no: sequenceNo,
+                    route_record_id: participant.route_record_id ?? `legacy-route-${sequenceNo}`,
+                    source_product_id: participant.source_product_id ?? (sequenceNo === 1 ? "origin-product" : "intermediate-product"),
+                    receiving_product_id: participant.receiving_product_id ?? (sequenceNo === 1 ? "intermediate-product" : "terminal-product"),
+                    canonical_product_id: participant.canonical_product_id ?? "canonical-1",
+                    manufacturing_year: participant.manufacturing_year ?? "2025",
+                    confirmed_fulfilled_sales: participant.confirmed_fulfilled_sales ?? 3,
+                    actual_fulfilled_sales: participant.actual_fulfilled_sales ?? 3,
+                    source_restock_epoch: participant.source_restock_epoch ?? 0,
+                    existing_horizontal_entitlements: participant.existing_horizontal_entitlements ?? 0,
                   };
                 }) as T[] };
               }
@@ -124,8 +135,8 @@ test("derives verified registration ancestry and distinct route merchants from p
     eligibleMerchantIds: ["merchant-a", "merchant-b"],
     routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
-      { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
-      { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", legacyRouteId: "legacy-route-1", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+      { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", legacyRouteId: "legacy-route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
     hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: true,
@@ -155,8 +166,8 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
-    { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
-    { evidenceId: "fulfillment-1:hop-b-c", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", legacyRouteId: "legacy-route-1", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+    { evidenceId: "fulfillment-1:hop-b-c", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, routeId: "hop-b-c", legacyRouteId: "legacy-route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
   ]);
 });
 
@@ -183,6 +194,81 @@ test("preserves original and receiving merchant roles for every fulfilled route 
       },
     ],
   });
+});
+
+
+
+test("horizontal beneficiaries at the three-entitlement restock-epoch cap are excluded", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, existing_horizontal_entitlements: 3 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2, existing_horizontal_entitlements: 2 },
+    ],
+  }), "allocation-1");
+  expect(result.ok).toBe(true);
+  if (result.ok) expect(result.eligibleMerchantIds).toEqual(["merchant-b"]);
+});
+
+test("all exhausted horizontal beneficiaries leave no merchant entitlement cohort", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, existing_horizontal_entitlements: 3 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2, existing_horizontal_entitlements: 3 },
+    ],
+  }), "allocation-1");
+  expect(result.ok).toBe(true);
+  if (result.ok) expect(result.eligibleMerchantIds).toEqual([]);
+});
+
+test("fails closed when a route hop has fewer than three confirmed fulfilled sales", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, confirmed_fulfilled_sales: 2, actual_fulfilled_sales: 3 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "incomplete_route_evidence" });
+});
+
+test("fails closed when persisted confirmed sales exceed real fulfilled sales", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, confirmed_fulfilled_sales: 4, actual_fulfilled_sales: 3 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "incomplete_route_evidence" });
+});
+
+test("fails closed when a hop eligibility record does not match its source merchant or product identity", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, source_product_id: "different-product" },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
+});
+
+
+test("fails closed when adjacent hops do not continue from the exact prior receiving product and merchant", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2, source_product_id: "unrelated-product" },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
+});
+
+test("fails closed when a hop lacks its linked legacy route eligibility record", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, route_record_id: "" },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
 test("fails closed when route evidence repeats an evidence identity", async () => {

@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
+import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
   createStockoutReferral,
   deleteMerchantProduct,
+  replenishMerchantProductStock,
   getMerchantDashboard,
   listMyNotifications,
   listMyStockoutReferrals,
@@ -56,10 +59,12 @@ function DashboardPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [candidateProducts, setCandidateProducts] = useState<Awaited<ReturnType<typeof listStockoutReferralCandidates>>["candidates"]>([]);
+  const [candidateLoading, setCandidateLoading] = useState(false);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
+  const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
   const [scenarioPrice, setScenarioPrice] = useState("500");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
@@ -68,6 +73,9 @@ function DashboardPage() {
   const [categorySub, setCategorySub] = useState<string>(PRODUCT_CATEGORIES[0].subs[0]);
   const [customCategory, setCustomCategory] = useState(false);
   const hasLoadedData = useRef(false);
+  const candidateRequestVersion = useRef(0);
+  const referralIdempotencyKeys = useRef(new Map<string, string>());
+  const restockIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -87,7 +95,7 @@ function DashboardPage() {
         setRouteHistory([]);
       }
       if (!d.user) window.location.replace("/login");
-      else if (d.user.role !== "merchant") window.location.replace("/");
+      else if (d.user.role !== "merchant") window.location.replace(workspacePathForRole(d.user.role));
     } catch {
       if (!hasLoadedData.current) setLoadError(true);
       setMessage("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.");
@@ -97,6 +105,7 @@ function DashboardPage() {
   }, []);
   useEffect(() => {
     void refresh();
+    return () => { candidateRequestVersion.current += 1; };
   }, [refresh]);
   async function addProduct(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -145,6 +154,42 @@ function DashboardPage() {
       setBusy(false);
     }
   }
+  async function replenishProductStock(productId: string) {
+    const quantity = Number(restockQuantities[productId] ?? "");
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) {
+      setMessage("كمية الإضافة يجب أن تكون عددًا صحيحًا من 1 إلى 1,000,000.");
+      return;
+    }
+    const requestIdentity = JSON.stringify([productId, quantity]);
+    let idempotencyKey = restockIdempotencyKeys.current.get(requestIdentity);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      restockIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await replenishMerchantProductStock({
+        data: { productId, quantity, idempotencyKey },
+      });
+      if (result.ok) {
+        restockIdempotencyKeys.current.delete(requestIdentity);
+        setRestockQuantities((items) => ({ ...items, [productId]: "" }));
+        setMessage(result.repeated
+          ? "تم التحقق من إضافة المخزون السابقة دون تكرارها."
+          : result.restockEpochStarted
+            ? "تمت إضافة المخزون وبدء دورة إعادة توافر جديدة."
+            : "تمت إضافة المخزون بنجاح.");
+        await refresh();
+      } else {
+        setMessage(result.message);
+      }
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر تأكيد إضافة المخزون. أعد المحاولة بنفس البيانات.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function removeProduct(id: string, title: string) {
     if (!window.confirm(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`)) return;
     setBusy(true);
@@ -172,10 +217,13 @@ function DashboardPage() {
     }
   }
   async function loadReferralCandidates(originalProductId: string) {
+    const requestVersion = ++candidateRequestVersion.current;
     setCandidateProducts([]);
+    setCandidateLoading(Boolean(originalProductId));
     if (!originalProductId) return;
     const chainIds = activeRouteChainIds(routeHistory, originalProductId);
     if (chainIds.length > 1) {
+      setCandidateLoading(false);
       setMessage("يوجد أكثر من مسار إحالة نشط لهذا المنتج. لم نعرض مستقبِلين حتى يتم تحديد السلسلة الصحيحة.");
       return;
     }
@@ -183,6 +231,7 @@ function DashboardPage() {
       route.original_product_id === originalProductId || route.receiving_product_id === originalProductId
     );
     if (alreadyInChain && chainIds.length === 0) {
+      setCandidateLoading(false);
       setMessage("هذا المنتج مرتبط بسلسلة إحالة سابقة لا يمكن تغييرها أو بدء مسار بديل منها.");
       return;
     }
@@ -190,9 +239,13 @@ function DashboardPage() {
       const result = await listStockoutReferralCandidates({
         data: { originalProductId, ...(chainIds[0] ? { routeChainId: chainIds[0] } : {}) },
       });
+      if (requestVersion !== candidateRequestVersion.current) return;
       setCandidateProducts(result.candidates);
+      setCandidateLoading(false);
     } catch {
+      if (requestVersion !== candidateRequestVersion.current) return;
       setCandidateProducts([]);
+      setCandidateLoading(false);
       setMessage("تعذر تحميل التجار المطابقين. لم يتم إنشاء أي إحالة.");
     }
   }
@@ -215,6 +268,12 @@ function DashboardPage() {
       return;
     }
     const routeChainId = activeChainIds[0];
+    const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId]);
+    let idempotencyKey = referralIdempotencyKeys.current.get(requestIdentity);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      referralIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -223,11 +282,12 @@ function DashboardPage() {
           originalProductId: routeOriginId,
           receivingProductId: routeReceiverId,
           ...(routeChainId ? { routeChainId } : {}),
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey,
         },
       });
       setMessage(result.ok ? result.message ?? "تم تسجيل الإحالة." : result.message);
       if (result.ok) {
+        referralIdempotencyKeys.current.delete(requestIdentity);
         setRouteOriginId("");
         setRouteReceiverId("");
         await refresh();
@@ -400,8 +460,16 @@ function DashboardPage() {
                 </article>
                 <article>
                   <span>المبيعات المكتملة</span>
-                  <strong>{money(data.stats.salesMinor)}</strong>
-                  <small>الطلبات المنفذة فقط</small>
+                  <strong>
+                    {data.stats.salesByCurrency.length > 0
+                      ? data.stats.salesByCurrency.map((entry) => (
+                          <span key={`${entry.currency}:${entry.currency_minor_digits ?? "unknown"}`} className="sw-dashboard-sales-total">
+                            {formatMinorCurrency(entry.salesMinor, entry.currency, entry.currency_minor_digits) ?? `قيمة غير معروضة — دقة ${entry.currency} غير محددة`}
+                          </span>
+                        ))
+                      : "لا توجد مبيعات مكتملة"}
+                  </strong>
+                  <small>مجمعة بشكل مستقل لكل عملة ودقتها</small>
                 </article>
                 <article>
                   <span>وحدات المخزون</span>
@@ -423,7 +491,7 @@ function DashboardPage() {
                 <form className="sw-form" onSubmit={createReferral}>
                   <label>
                     المنتج النافد من متجرك
-                    <select value={routeOriginId} onChange={(event) => { const id = event.target.value; setRouteOriginId(id); setRouteReceiverId(""); void loadReferralCandidates(id); }} required>
+                    <select value={routeOriginId} onChange={(event) => { const id = event.target.value; setRouteOriginId(id); setRouteReceiverId(""); void loadReferralCandidates(id); }} required disabled={busy}>
                       <option value="">اختر المنتج</option>
                       {(data.products ?? []).filter((product) => product.stock === 0 && Boolean(product.canonical_product_id) && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).map((product) => (
                         <option key={product.id} value={product.id}>{product.title}</option>
@@ -432,10 +500,10 @@ function DashboardPage() {
                   </label>
                   <label>
                     التاجر المستقبِل — منتج مطابق متوفر
-                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId}>
-                      <option value="">اختر المنتج المطابق</option>
+                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={busy || !routeOriginId || candidateLoading}>
+                      <option value="">{candidateLoading ? "جارٍ البحث عن منتجات مطابقة..." : "اختر المنتج المطابق"}</option>
                       {candidateProducts.map((product) => (
-                        <option key={product.id} value={product.id}>{product.title} — {money(product.price_minor, product.currency)}</option>
+                        <option key={product.id} value={product.id}>{product.title} — {formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</option>
                       ))}
                     </select>
                   </label>
@@ -446,7 +514,7 @@ function DashboardPage() {
                 {(data.products ?? []).filter((product) => product.stock === 0 && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).length === 0 ? (
                   <p className="sw-form-hint">لا يوجد حاليًا منتج نافد يستوفي شروط الإحالة. يلزم توثيق الهوية، وتسجيل سنة الصنع، وثلاث مبيعات مكتملة على الأقل.</p>
                 ) : null}
-                {routeOriginId && candidateProducts.length === 0 ? (
+                {routeOriginId && !candidateLoading && candidateProducts.length === 0 ? (
                   <p className="sw-form-hint">لم نعثر على تاجر آخر لديه المنتج نفسه متوفرًا. لم تُنشأ إحالة.</p>
                 ) : null}
               </section>
@@ -602,7 +670,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><label>إضافة كمية<input aria-label={`كمية مخزون إضافية للمنتج ${p.title}`} type="number" min="1" max="1000000" step="1" value={restockQuantities[p.id] ?? ""} disabled={busy || p.status !== "active"} onChange={(event) => setRestockQuantities((items) => ({ ...items, [p.id]: event.target.value }))} /></label><button type="button" disabled={busy || p.status !== "active" || !restockQuantities[p.id]} onClick={() => void replenishProductStock(p.id)}>إضافة للمخزون</button><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
@@ -619,7 +687,7 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {money(o.total_minor, o.currency)}
+                          {o.customer_name} · {o.quantity} قطعة · {formatMinorCurrency(o.total_minor, o.currency, o.currency_minor_digits) ?? "الإجمالي — دقة العملة غير محددة"}
                         </span>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}

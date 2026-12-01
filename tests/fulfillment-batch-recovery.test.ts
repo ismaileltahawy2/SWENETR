@@ -116,3 +116,17 @@ test("zero referral share recovers fulfillment without invoking settlement", asy
   });
   expect(settlementCalls).toBe(0);
 });
+
+test("settlement policy evaluation failure fails closed without claiming settlement is unnecessary", async () => {
+  let settlementCalls = 0;
+  const outcome = await executeFulfillmentBatchWithRecovery(
+    async () => { throw new Error("acknowledgement lost after commit"); },
+    async () => ({ ...completeEvidence }),
+    isComplete,
+    () => { throw new Error("settlement evidence unavailable"); },
+    async () => { settlementCalls += 1; return { ok: true }; },
+  );
+
+  expect(outcome).toEqual({ kind: "unverified" });
+  expect(settlementCalls).toBe(0);
+});

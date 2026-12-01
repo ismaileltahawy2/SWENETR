@@ -139,3 +139,44 @@ Continue core commerce, user-facing owner/merchant/customer modules, integration
 ## 2026-11-06 — P0-A execution pointer reconciled
 
 The 2026-11-06 customer-referral exclusion is a binding owner policy implemented as a narrow change inside the existing referral-settlement workstream. It does not replace or reorder the active P0-A currency-provenance dependency. P0-A remains partially complete: the uploaded List One candidate has a recorded SHA-256 and successful XML parse, and its normalized rows were previously compared against the official SIX endpoint; however, byte-preserving official-source acquisition/authenticity, commercial reuse permission, and the complete writer/read-model/export/test-fixture inventory remain open. Continue Stage 0 evidence closure before any registry schema, source tuple writer, historical backfill, or currency activation. Preserve the existing EGP-only runtime behavior and all historical financial snapshots.
+
+
+## 2026-11-10 — Owner-approved PDSE coordination architecture
+
+The owner approved the SWENETR Parallel Development & Synchronization Engine. This is an additive coordination decision, not a replacement for the existing P0-A financial/source-provenance order or any prior approved business rule.
+
+Authoritative records:
+- docs/ADR-PARALLEL-DEVELOPMENT-SYNCHRONIZATION-ENGINE.md
+- docs/PARALLEL-DEVELOPMENT-EXECUTION-PLAN.md
+- schemas/change-manifest.schema.json
+- changes/SWN-20261110-PDSE-001.json
+
+**Priority:** first complete the evidence-based branch/PR/governance inventory and domain/dependency graph. Then freeze contracts and implement a deterministic read-only impact analyzer. Only then consider dry-run task orchestration. UI/design/UX/test planning can run concurrently after stable contracts; shared financial schema/writers, currency provenance, ledger/reversal and authorization work remain gated and sequential. No merge, deployment, migration, payout, reserve release or money movement is authorized by this architecture decision.
+
+## PDSE baseline and dependency map — 2026-11-10
+
+The initial branch/PR metadata inventory and evidence-linked domain dependency map are recorded in:
+- docs/PDSE-REPOSITORY-BASELINE-20261110.md
+- docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md
+
+This coordination work is additive. It does not reorder Phase 0/P0-A currency provenance, alter the financial backlog, or authorize any financial writer, migration, payout, reserve release, merge, or deployment. All 53 open PRs were found to be Draft/unmerged at the snapshot. Major stacks are documented; full SHA/patch reconciliation remains open.
+
+
+## 2026-11-12 — Owner-directed architecture review before test expansion
+
+The owner directed that architecture review and dependency priority must precede further test expansion. The review is recorded in `docs/ARCHITECTURE-REVIEW-PRIORITY-RESET-20261112.md` against exact HEAD `fb4ed156dede87ac85b367034b82b1461e0885af` on `docs/parallel-development-engine-20261110`; CircleCI `ci/circleci: verify` was success at review time.
+
+Immediate order is: (1) reconcile stale branch/commit pointers in active governance records; (2) prepare the PDSE package-to-functional-contract consumer model for owner review before changing analyzer semantics; (3) continue the evidence-backed monetary source/writer/ledger/read-model/API/export/UI/test matrix; (4) reconcile/freeze evidence-backed UI surfaces and journeys; (5) complete security, migration-chain and disposable Worker/D1 acceptance inventory; (6) resume the already-defined TAHAWY race matrix only after P0 architecture prerequisites are closed.
+
+The PDSE remains advisory: no executor, task dispatch, autonomous writes, or UI code generation is authorized. The UI surface contract remains draft. The currency-definition release provenance and exhaustive consumer matrix remain open. Further TAHAWY race-test expansion is deferred, not cancelled. No policy, financial writer, migration, payout, production data, branch protection, merge or deployment is authorized by this review.
+
+
+## 2026-11-12 — PDSE artifact reconciliation correction
+
+The architecture review reconciliation is recorded in `docs/PDSE-ARCHITECTURE-REVIEW-RECONCILIATION-20261112.md`. The earlier simplified package-only consumer proposal is superseded; the existing registry/schema/resolver and the richer manifest-v2 migration design remain the canonical basis.
+
+Important distinction: the 15-workstream consumer registry and its pure resolver exist, but all registry consumers remain unreviewed. That resolver does not implement the manifest-v2 exact consumer binding model. The current manifest schema/analyzer remain legacy. Do not infer assignments or exemptions, and do not cut over the global legacy gate until explicit owner adoption, versioned schema/validator, parity and migration acceptance are complete.
+
+Next P0 work is to reconcile exact source hashes and current branch pointers, review consumer evidence individually, resolve existing v2 migration decisions, and continue the source-backed monetary writer/read-model/export/UI lineage inventory. The 3,299-line currency writer inventory is explicitly partial and carries a historical branch/checkpoint header; its size must not be treated as completeness or current-head verification. The 0184 numeric precision snapshot does not establish currency-definition release provenance.
+
+No runtime behavior, financial policy, migration, manifest, test, production data, merge, or deployment was changed by this documentation reconciliation.

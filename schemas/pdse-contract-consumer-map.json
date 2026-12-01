@@ -1,0 +1,82 @@
+{
+  "registry_id": "PDSE-CONTRACT-CONSUMER-MAP",
+  "version": "1.0.0",
+  "status": "inventory_pending",
+  "consumers": [
+    {
+      "consumer_id": "GOV",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "ARC",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "FIN",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "DB",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "BE",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "API",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "DSN",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "UX",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "UI",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "SEC",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "EXT",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "QA",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "DOC",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "REL",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    },
+    {
+      "consumer_id": "INT",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    }
+  ]
+}

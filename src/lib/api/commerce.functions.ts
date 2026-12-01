@@ -9,7 +9,7 @@ import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
+import { assessOrderPlacementReplay, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
@@ -17,11 +17,41 @@ import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-
 import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
 import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
 import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
+import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
+import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-conservation";
+import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
+import { listPublicCatalogOffers } from "../commerce/catalog-queries";
+import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
+import { getPublicPlatformStats } from "../commerce/public-stats-queries";
+import { getMerchantDashboardReadModel, listMerchantOrderTimeline } from "../commerce/merchant-dashboard-queries";
+import { listMerchantInventory } from "../commerce/merchant-inventory-queries";
+import { listMerchantOrders } from "../commerce/merchant-order-queries";
+import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
+import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
+import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorization";
+import { AGENT_CAPABILITIES } from "../ai/capability-registry";
+import { getAiActionCommand } from "../ai/action-command-registry";
+import { validateAiActionManifest } from "../ai/action-manifest-contract";
+import { aiTaskEnvelopeSchema } from "../ai/task-contract";
+import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer, projectAiPublicMerchantSummary, projectAiPublicPlatformStats } from "../ai/commerce-read-projections";
+import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
+import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
+
+import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
+import { persistAiTaskResult } from "../ai/task-result-ledger";
+import { validateAiTaskResult } from "../ai/task-result-contract";
+import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
+import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
+import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
+import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
+import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
+import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
-type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
-type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_digits?: number | null; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; currency_minor_digits?: number | null; status: string; referral_code: string | null; commission_status: string; created_at: string };
 type StockoutReferralReadback = {
   id: string;
   original_product_id: string;
@@ -84,7 +114,7 @@ const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: 
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   const ipKey = await digestKey("register:" + ip);
   if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const email = data.email.toLowerCase();
@@ -123,7 +153,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
   // key lets an attacker bypass throttling by cycling through many email addresses.
   const ipRateKey = await digestKey("login-ip:" + ip);
@@ -149,64 +179,24 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
 });
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
   const token = cookieValue();
-  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+  if (token) await requireDb().withSession("first-primary").prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
   setSessionCookie("", 0);
   return { ok: true };
 });
-export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser(requireDb().withSession("first-primary")) }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  return { products: products.results ?? [] };
+  return listPublicCatalogOffers(requireDb());
 });
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const rows = await db.prepare(
-    `SELECT r.id AS route_id,
-            r.receiving_product_id,
-            origin.title AS original_product_title,
-            original_owner.full_name AS original_merchant_name,
-            r.attempt_no
-     FROM stockout_referral_routes r
-     JOIN products receiving
-       ON receiving.id=r.receiving_product_id
-      AND receiving.owner_id=r.receiving_merchant_id
-      AND receiving.status='active'
-      AND receiving.deleted_at IS NULL
-      AND receiving.stock>0
-     JOIN products origin ON origin.id=r.original_product_id
-     JOIN users original_owner
-       ON original_owner.id=r.original_merchant_id
-      AND original_owner.role='merchant'
-     JOIN canonical_product_identities c
-       ON c.id=r.canonical_product_id
-      AND c.verification_status='verified'
-     WHERE r.route_status IN ('restock_notified','listing_hidden')
-       AND (
-         r.route_status='listing_hidden'
-         OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
-         OR EXISTS (
-           SELECT 1 FROM stockout_referral_routes terminal
-           WHERE terminal.original_product_id=r.original_product_id
-             AND terminal.route_status='listing_hidden'
-         )
-       )
-     ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
-     LIMIT 300`,
-  ).all<{
-    route_id: string;
-    receiving_product_id: string;
-    original_product_title: string;
-    original_merchant_name: string;
-    attempt_no: number;
-  }>();
-  return { routes: rows.results ?? [] };
+  return queryPublicStockoutRouteOptions(requireDb());
 });
+
+
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
-  const user = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
-  const db = requireDb();
   const id = uuid();
   let canonicalProductId: string | null = null;
   if (data.brand && data.model) {
@@ -215,19 +205,109 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
     canonicalProductId = identity?.id ?? null;
   }
-  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId).run();
+  const currencyMinorDigits = getCurrencyMinorDigits("EGP");
+  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, currencyMinorDigits),currencyMinorDigits,data.stock,canonicalProductId).run();
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
 });
+/**
+ * Explicit merchant replenishment is the only application path that starts a
+ * restock epoch. Order cancellation restores reserved stock through its own
+ * audited order transition and never writes this ledger.
+ */
+export const replenishMerchantProductStock = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    quantity: z.number().int().min(1).max(1000000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة مخزون." };
+    }
+    const existing = await db.prepare(
+      `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+       FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+    ).bind(data.idempotencyKey).first<{
+      id: string; product_id: string; merchant_id: string;
+      quantity_added: number; event_kind: string; restock_epoch: number;
+    }>();
+
+    if (existing) {
+      if (existing.product_id !== data.productId
+        || existing.merchant_id !== actor.id
+        || existing.quantity_added !== data.quantity) {
+        return { ok: false as const, message: "مفتاح العملية مستخدم لبيانات مختلفة؛ لم يتم تعديل المخزون." };
+      }
+      return {
+        ok: true as const,
+        repeated: true,
+        eventId: existing.id,
+        restockEpoch: existing.restock_epoch,
+        restockEpochStarted: existing.event_kind === "restock_epoch_started",
+      };
+    }
+
+    const eventId = uuid();
+    try {
+      const result = await db.prepare(INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL)
+        .bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
+          data.productId,actor.id,data.quantity).run();
+
+      if (!result.meta.changes) {
+        return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
+      }
+    } catch {
+      const committed = await db.prepare(
+        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+      ).bind(data.idempotencyKey).first<{
+        id: string; product_id: string; merchant_id: string;
+        quantity_added: number; event_kind: string; restock_epoch: number;
+      }>();
+      if (committed && committed.product_id === data.productId
+        && committed.merchant_id === actor.id
+        && committed.quantity_added === data.quantity) {
+        return {
+          ok: true as const,
+          repeated: true,
+          eventId: committed.id,
+          restockEpoch: committed.restock_epoch,
+          restockEpochStarted: committed.event_kind === "restock_epoch_started",
+        };
+      }
+      return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
+    }
+
+    const saved = await db.prepare(
+      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+    ).bind(eventId,data.productId,actor.id).first<{
+      id: string; restock_epoch: number; event_kind: string;
+    }>();
+    if (!saved) {
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+    }
+    return {
+      ok: true as const,
+      repeated: false,
+      eventId: saved.id,
+      restockEpoch: saved.restock_epoch,
+      restockEpochStarted: saved.event_kind === "restock_epoch_started",
+    };
+  });
+
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
-  const user = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
+  const result = await db.prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
   if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
   return { ok: true as const };
 });
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
-  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
-  return { merchants: rows.results ?? [] };
+  return listPublicMerchantSummaries(requireDb());
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
@@ -236,9 +316,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
+  const prior = await db.prepare(`SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.currency_minor_digits,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;currency_minor_digits:number|null;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_any_route_snapshot:number;has_created_event:number}>();
   if (prior) {
-    const sameRequest = matchesOrderPlacementRequest(prior, {
+    const replay = assessOrderPlacementReplay(prior, {
       productId: data.productId,
       customerName: data.customerName,
       phone: data.phone,
@@ -248,9 +328,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
-    if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
-    if (!prior.merchant_id || prior.has_created_event !== 1
-      || (prior.stockout_route_id !== null && prior.has_route_snapshot !== 1)) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    if (!replay.matchesRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
+    if (!replay.complete) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
@@ -259,35 +338,14 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
+  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"currency_minor_digits"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
   // Seed/demo products have no merchant owner; never create an orphan order for them.
   if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
-  let routeIntent: {
-    id: string; original_product_id: string; original_merchant_id: string;
-    receiving_product_id: string; receiving_merchant_id: string;
-    canonical_product_id: string; manufacturing_year: string; route_status: string;
-    chain_id: string; hop_id: string; sequence_no: number;
-    root_product_id: string; root_merchant_id: string;
-  } | null = null;
+  let routeIntent: Awaited<ReturnType<typeof findValidStockoutRouteIntent>> = null;
   if (data.stockoutRouteId) {
-    routeIntent = await db.prepare(
-      `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
-              r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,
-              h.chain_id,h.id AS hop_id,h.sequence_no,ch.root_product_id,ch.root_merchant_id
-       FROM stockout_referral_routes r
-       JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
-       JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
-       JOIN stockout_route_chains ch ON ch.id=h.chain_id
-       WHERE r.id=? LIMIT 1`,
-    ).bind(data.stockoutRouteId).first<{
-      id:string;original_product_id:string;original_merchant_id:string;
-      receiving_product_id:string;receiving_merchant_id:string;
-      canonical_product_id:string;manufacturing_year:string;route_status:string;
-      chain_id:string;hop_id:string;sequence_no:number;
-      root_product_id:string;root_merchant_id:string;
-    }>();
+    routeIntent = await findValidStockoutRouteIntent(db, data.stockoutRouteId);
     if (!routeIntent || !["restock_notified","listing_hidden"].includes(routeIntent.route_status)
       || routeIntent.receiving_product_id !== product.id
       || routeIntent.receiving_merchant_id !== product.owner_id
@@ -299,6 +357,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     if (verifiedIdentity?.verification_status !== "verified") {
       return { ok: false as const, message: "هوية المنتج المرتبط بالمسار تحتاج إلى تحقق؛ لم يتم حجز المخزون." };
     }
+  }
+  if (typeof product.currency_minor_digits !== "number" || !Number.isInteger(product.currency_minor_digits)
+    || product.currency_minor_digits < 0 || product.currency_minor_digits > 4) {
+    return { ok: false as const, message: "لا توجد دقة عملة موثقة لسعر المنتج؛ لم يتم إنشاء الطلب." };
   }
   if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
     return { ok: false as const, message: "تعذر التحقق من سعر المنتج بشكل آمن. تواصل مع التاجر." };
@@ -323,8 +385,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const routeSnapshotId = routeIntent ? uuid() : null;
   try {
     await db.batch([
-    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
+    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND currency_minor_digits=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.currency_minor_digits,product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_digits,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,product.currency_minor_digits,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     ...(routeIntent && routeSnapshotId ? [
       db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id),
@@ -353,39 +415,42 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     db.prepare(`INSERT INTO order_events (id,order_id,event_type,note)
       SELECT ?,NULL,'route_snapshot_guard',''
       WHERE ? IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM stockout_route_order_snapshots s
-        WHERE s.id=? AND s.order_id=?
-          AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops h
-               WHERE h.snapshot_id=s.id AND h.order_id=s.order_id
-                 AND h.chain_id=s.chain_id)=s.hop_count
-      )`).bind(uuid(),routeSnapshotId,routeSnapshotId,orderId)
+        SELECT 1 FROM orders o
+        WHERE o.id=? AND o.idempotency_key=?
+          AND EXISTS (SELECT 1 FROM stockout_route_order_snapshots s
+                      WHERE s.id=? AND s.order_id=o.id)
+          AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}
+      )`).bind(uuid(),routeSnapshotId,orderId,data.idempotencyKey,routeSnapshotId)
     ]);
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
   }
   // Do not infer success from an order row alone after a batch error. Confirm this
   // request's exact creation event and merchant-owned order before reporting success.
-  let created: { id: string } | null;
+  let created: {
+    id: string; product_id: string; merchant_id: string | null;
+    customer_name: string; customer_phone: string; delivery_address: string;
+    quantity: number; total_minor: number; currency: string;
+    referral_code: string | null; customer_user_id: string | null;
+    stockout_route_id: string | null; has_complete_route_snapshot: number;
+    has_any_route_snapshot: number; has_created_event: number;
+  } | null;
   try {
-    created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
+    created = await db.prepare(`SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,
+      o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,
+      (SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,
+      ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS has_complete_route_snapshot,
+      EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,
+      ${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event
+      FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created'
+      WHERE o.id=? AND o.merchant_id=?`).bind(creationEventId,orderId,product.owner_id).first<NonNullable<typeof created>>();
   } catch {
     // If reconciliation itself is unavailable, the commit outcome is unknown.
     // Do not encourage an immediate retry that could create a duplicate order.
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (created) {
-    return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
-  }
-  // A concurrent retry may have won the unique-key race while this batch rolled
-  // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_route_snapshot: number; has_created_event: number } | null;
-  try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
-  } catch {
-    return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
-  }
-  if (concurrent) {
-    const sameRequest = matchesOrderPlacementRequest(concurrent, {
+    const replay = assessOrderPlacementReplay(created, {
       productId: data.productId,
       customerName: data.customerName,
       phone: data.phone,
@@ -395,28 +460,614 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
-    if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1
-      && (concurrent.stockout_route_id === null || concurrent.has_route_snapshot === 1)) {
+    if (replay.matchesRequest && replay.complete) {
+      return { ok: true as const, orderId, totalMinor: created.total_minor, currency: created.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+    }
+    return { ok: false as const, message: "تم رصد سجل طلب غير مكتمل أو غير متطابق بعد محاولة التسجيل؛ لا تعِد الإرسال قبل مراجعة حالة الطلب." };
+  }
+  // A concurrent retry may have won the unique-key race while this batch rolled
+  // back. Reconcile by the stable client key and verify the full request payload.
+  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_complete_route_snapshot: number; has_any_route_snapshot: number; has_created_event: number } | null;
+  try {
+    concurrent = await db.prepare(`SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_any_route_snapshot:number;has_created_event:number}>();
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
+  }
+  if (concurrent) {
+    const replay = assessOrderPlacementReplay(concurrent, {
+      productId: data.productId,
+      customerName: data.customerName,
+      phone: data.phone,
+      address: data.address,
+      quantity: data.quantity,
+      referralCode: data.referralCode || null,
+      customerUserId,
+      stockoutRouteId: data.stockoutRouteId ?? null,
+    });
+    if (replay.matchesRequest && replay.complete) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
-    if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
+    if (!replay.matchesRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
   return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
 });
+
+export const getMyCustomerOrders = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
+  if (!user || user.role !== "customer") {
+    return { user, orders: [] as Awaited<ReturnType<typeof listCustomerOrders>>["orders"] };
+  }
+  const history = await listCustomerOrders(db, user.id);
+  return { user, ...history };
+});
+
+export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
+  .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const user = await currentUser(db);
+    if (!user || user.role !== "customer") {
+      return { user, events: [] as Awaited<ReturnType<typeof listCustomerOrderTimeline>>["events"] };
+    }
+    const timeline = await listCustomerOrderTimeline(db, user.id, data.orderId);
+    return { user, ...timeline };
+  });
+
+
+/**
+ * Authenticated, read-only bridge from AI task contracts to the existing
+ * commerce read models. Resource IDs are collection-owner IDs for scoped
+ * collections; SQL query functions still enforce ownership independently.
+ * This adapter intentionally has no write/dispatch path.
+ */
+export const readAiCommerceResource = createServerFn({ method: "POST" })
+  .validator(z.object({
+    capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId),
+    requestId: z.string().uuid(),
+    orderId: z.string().trim().min(1).max(120).optional(),
+  }).strict().superRefine((request, context) => {
+    if ((request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") && !request.orderId) {
+      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
+    }
+    if (request.capabilityId !== "orders.customer.timeline.read-own" && request.capabilityId !== "orders.merchant.timeline.read-own" && request.orderId !== undefined) {
+      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
+    }
+  }))
+  .handler(async ({ data: request }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    if (request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") {
+      const requiredRole = request.capabilityId === "orders.customer.timeline.read-own" ? "customer" : "merchant";
+      if (actor.role !== requiredRole || !request.orderId) {
+        return { ok: false as const, reason: "resource_scope_mismatch" as const };
+      }
+      const ownershipColumn = requiredRole === "customer" ? "customer_user_id" : "merchant_id";
+      const ownedOrder = await db.prepare(
+        `SELECT id FROM orders WHERE id=? AND ${ownershipColumn}=? LIMIT 1`,
+      ).bind(request.orderId, actor.id).first<{ id: string }>();
+      if (!ownedOrder) return { ok: false as const, reason: "resource_scope_mismatch" as const };
+    }
+    const generated = createSessionBoundAiTask({
+      actor: { id: actor.id, role: actor.role },
+      capabilityId: request.capabilityId,
+      idempotencyKey: request.requestId,
+      resourceId: request.orderId,
+      now: new Date().toISOString(),
+    });
+    if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
+    const data = generated.task;
+    if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
+      return { ok: false as const, reason: "human_session_required" as const };
+    }
+    if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1 || data.intent !== data.capabilityIds[0] || data.capabilityIds[0] !== request.capabilityId) {
+      return { ok: false as const, reason: "unsupported_read_request" as const };
+    }
+
+    const resource = data.resourceScope[0];
+    const capabilityId: ReadCapabilityId = request.capabilityId;
+    const collectionResourceId = resource.type === "public_catalog_product" ? "catalog"
+      : resource.type === "public_merchant_summary" ? "merchants"
+        : resource.type === "public_platform_stats" ? "platform"
+          : (capabilityId === "orders.customer.timeline.read-own" || capabilityId === "orders.merchant.timeline.read-own") ? request.orderId : actor.id;
+    if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
+      return { ok: false as const, reason: "resource_scope_mismatch" as const };
+    }
+
+    const now = new Date().toISOString();
+    const authorization = authorizeAiTask(data, {
+      authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
+      resourceOwners: {
+        [resourceOwnerLookupKey("customer_order", actor.id)]: actor.id,
+        ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
+          ? { [resourceOwnerLookupKey("customer_order", request.orderId)]: actor.id } : {}),
+        ...(capabilityId === "orders.merchant.timeline.read-own" && request.orderId
+          ? { [resourceOwnerLookupKey("merchant_order", request.orderId)]: actor.id } : {}),
+        [resourceOwnerLookupKey("merchant_order", actor.id)]: actor.id,
+        [resourceOwnerLookupKey("merchant_inventory", actor.id)]: actor.id,
+      },
+    });
+    if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
+
+    const created = await createAiTaskRun(db, {
+      task: data, now, actor: { kind: "human", id: actor.id },
+    });
+    if (!created.ok) {
+      if (created.reason !== "task_conflict") return { ok: false as const, reason: created.reason };
+      // A retry may only replay the exact immutable task's stored read result.
+      // It must never dispatch the read adapter again under an existing task ID.
+      const existing = await db.prepare(
+        `SELECT r.task_id,r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,
+                x.result_json
+         FROM ai_task_runs r
+         LEFT JOIN ai_task_results x
+           ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+         WHERE r.tenant_id=? AND r.idempotency_key=?
+           AND r.principal_kind='human' AND r.principal_id=?
+         LIMIT 1`,
+      ).bind(actor.id, request.requestId, actor.id).first<{
+        task_id: string; envelope_json: string; tenant_id: string; principal_kind: string;
+        principal_id: string; state: string; result_json: string | null;
+      }>();
+      if (!existing || existing.tenant_id !== actor.id
+        || existing.principal_kind !== "human" || existing.principal_id !== actor.id) {
+        return { ok: false as const, reason: "task_conflict" as const };
+      }
+      if (!existing.result_json) {
+        const timeout = await timeoutUnfinishedAiTask(db, {
+          taskId: existing.task_id,
+          principalId: actor.id,
+          tenantId: actor.id,
+          now: new Date().toISOString(),
+        });
+        if (timeout.timedOut) {
+          return { ok: false as const, reason: "task_expired" as const };
+        }
+        if (timeout.reason !== "result_already_persisted") {
+          return { ok: false as const, reason: "task_in_progress" as const };
+        }
+      }
+      try {
+        const recovery = await recoverPersistedAiTaskCompletion(db, {
+          taskId: existing.task_id,
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            resourceId: request.orderId,
+            principalId: actor.id,
+            tenantId: actor.id,
+            mode: "read",
+          },
+          now: new Date().toISOString(),
+        });
+        if (!recovery.recovered) {
+          return {
+            ok: false as const,
+            reason: recovery.reason === "request_mismatch" ? "task_conflict" as const
+              : recovery.reason === "result_missing_or_invalid" || recovery.reason === "state_not_recoverable"
+                ? "task_result_not_replayable" as const : "task_in_progress" as const,
+          };
+        }
+        const replay = evaluateAiTaskIdempotencyReplay({
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            resourceId: request.orderId,
+            principalId: actor.id,
+            tenantId: actor.id,
+          },
+          storedTask: recovery.task,
+          storedResult: recovery.result,
+          state: recovery.state,
+        });
+        if (!replay.replayed) {
+          return {
+            ok: false as const,
+            reason: replay.reason === "capability_mismatch" ? "task_conflict" as const
+              : replay.reason === "result_not_replayable" ? "task_result_not_replayable" as const
+                : "task_conflict" as const,
+          };
+        }
+        const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
+          : capabilityId === "merchants.public.directory.read" ? "public_merchants"
+            : capabilityId === "platform.public.stats.read" ? "public_platform_stats"
+              : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
+            : capabilityId === "orders.merchant.timeline.read-own" ? "merchant_order_timeline"
+              : capabilityId === "orders.customer.read-own" ? "customer_orders"
+            : capabilityId === "orders.merchant.read-own" ? "merchant_orders"
+              : "merchant_inventory";
+        return {
+          ok: true as const,
+          taskId: replay.taskId,
+          resource: replayResource,
+          data: replay.result.output,
+          replayed: true as const,
+        };
+      } catch {
+        return { ok: false as const, reason: "task_result_not_replayable" as const };
+      }
+    }
+    const checked = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+      actor: { kind: "system", id: "swenetr-ai-policy" },
+      reasonCode: "task_policy_authorized", now: new Date().toISOString(),
+    });
+    if (!checked.ok) return { ok: false as const, reason: checked.reason };
+
+    const completeRead = async <T,>(resourceName: string, resultData: T) => {
+      const resultAt = new Date().toISOString();
+      const persisted = await persistAiTaskResult(db, {
+        task: data,
+        result: {
+          schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
+          status: "completed",
+          summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة.",
+          evidence: [{ resourceType: resource.type, resourceId: resource.id }],
+          warnings: [], producedAt: resultAt, sideEffectsPerformed: false,
+          output: resultData,
+        },
+      });
+      if (!persisted.persisted) {
+        await transitionAiTaskRun(db, {
+          taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
+          actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+          reasonCode: "result_persistence_rejected", now: new Date().toISOString(),
+        });
+        return { ok: false as const, reason: "result_persistence_failed" as const };
+      }
+      const dispatched = await transitionAiTaskRun(db, {
+        taskId: data.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+        actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+        reasonCode: "read_adapter_completed", now: new Date().toISOString(),
+      });
+      if (!dispatched.ok) return { ok: false as const, reason: dispatched.reason };
+      const succeeded = await transitionAiTaskRun(db, {
+        taskId: data.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
+        actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+        reasonCode: "read_result_persisted", now: new Date().toISOString(),
+      });
+      if (!succeeded.ok) return { ok: false as const, reason: succeeded.reason };
+      return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData };
+    };
+
+    try {
+    switch (capabilityId) {
+      case "catalog.public.read":
+        if (resource.type !== "public_catalog_product") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        const catalog = await listPublicCatalogOffers(db);
+        return await completeRead("public_catalog", {
+          products: catalog.products.map(projectAiPublicCatalogOffer),
+        });
+      case "platform.public.stats.read":
+        if (resource.type !== "public_platform_stats") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("public_platform_stats", {
+          stats: projectAiPublicPlatformStats(await getPublicPlatformStats(db)),
+        });
+      case "merchants.public.directory.read":
+        if (resource.type !== "public_merchant_summary") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("public_merchants", {
+          merchants: (await listPublicMerchantSummaries(db)).merchants
+            .map(projectAiPublicMerchantSummary),
+        });
+      case "orders.merchant.timeline.read-own":
+        if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("merchant_order_timeline", {
+          events: (await listMerchantOrderTimeline(db, actor.id, request.orderId)).events
+            .map(projectAiOrderTimelineEvent),
+        });
+      case "orders.customer.timeline.read-own":
+        if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("customer_order_timeline", {
+          events: (await listCustomerOrderTimeline(db, actor.id, request.orderId)).events
+            .map(projectAiOrderTimelineEvent),
+        });
+      case "orders.customer.read-own":
+        if (actor.role !== "customer" || resource.type !== "customer_order") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("customer_orders", {
+          orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder),
+        });
+      case "orders.merchant.read-own":
+        if (actor.role !== "merchant" || resource.type !== "merchant_order") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("merchant_orders",
+          (await listMerchantOrders(db, actor.id)).orders.map(projectAiMerchantOrder));
+      case "inventory.merchant.read-own":
+        if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("merchant_inventory",
+          (await listMerchantInventory(db, actor.id)).products.map(projectAiMerchantInventory));
+      default: {
+        // Compile-time exhaustiveness: every registered read capability must have
+        // an explicit server adapter before it can be shipped.
+        const unsupportedCapability: never = capabilityId;
+        void unsupportedCapability;
+        await transitionAiTaskRun(db, {
+          taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
+          actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+          reasonCode: "capability_denied", now: new Date().toISOString(),
+        });
+        return { ok: false as const, reason: "capability_denied" as const };
+      }
+    }
+    } catch {
+      const current = await db.prepare(
+        `SELECT r.state,r.version,x.task_id AS result_task_id
+         FROM ai_task_runs r LEFT JOIN ai_task_results x ON x.task_id=r.task_id
+         WHERE r.task_id=? LIMIT 1`,
+      ).bind(data.taskId).first<{ state: string; version: number; result_task_id: string | null }>();
+      if (current && !current.result_task_id
+        && (current.state === "policy_checked" || current.state === "dispatched")) {
+        await transitionAiTaskRun(db, {
+          taskId: data.taskId,
+          from: current.state,
+          to: "rejected",
+          expectedVersion: current.version,
+          actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+          reasonCode: "read_adapter_failed",
+          now: new Date().toISOString(),
+        });
+      }
+      return { ok: false as const, reason: "read_adapter_failed" as const };
+    }
+  });
+
+/**
+ * Supplier workspace preparation bridge.
+ * Produces an in-memory onboarding/readiness proposal from the authenticated
+ * supplier account only. It does not create supplier records, offers, stock,
+ * orders, or approval evidence.
+ */
+export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
+  .validator(z.object({ capabilityId: z.literal("supplier.workspace.prepare"), requestId: z.string().uuid() }))
+  .handler(async ({ data: request }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    const generated = createSessionBoundAiTask({
+      actor: { id: actor.id, role: actor.role },
+      capabilityId: request.capabilityId as AiUserCapability,
+      idempotencyKey: request.requestId,
+      now: new Date().toISOString(),
+    });
+    if (!generated || generated.task.mode !== "prepare") {
+      return { ok: false as const, reason: "supplier_identity_required" as const };
+    }
+    const data = generated.task;
+    if (actor.role !== "supplier" || data.principal.kind !== "human" || data.principal.id !== actor.id) {
+      return { ok: false as const, reason: "supplier_identity_required" as const };
+    }
+    if (data.mode !== "prepare" || data.resourceScope.length !== 1 ||
+        data.capabilityIds.length !== 1 || data.capabilityIds[0] !== "supplier.workspace.prepare" ||
+        data.intent !== "supplier.workspace.prepare") {
+      return { ok: false as const, reason: "unsupported_prepare_request" as const };
+    }
+
+    const resource = data.resourceScope[0];
+    if (resource.type !== "supplier_workspace" || resource.id !== actor.id ||
+        resource.tenantId !== actor.id) {
+      return { ok: false as const, reason: "resource_scope_mismatch" as const };
+    }
+
+    const now = new Date().toISOString();
+    const authorization = authorizeAiTask(data, {
+      authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
+      resourceOwners: { [resourceOwnerLookupKey("supplier_workspace", actor.id)]: actor.id },
+    });
+    if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
+    if (authorization.effect !== "prepare_only") {
+      return { ok: false as const, reason: "capability_mode_mismatch" as const };
+    }
+
+    const created = await createAiTaskRun(db, {
+      task: data, now, actor: { kind: "human", id: actor.id },
+    });
+    if (!created.ok) {
+      if (created.reason !== "task_conflict") return { ok: false as const, reason: created.reason };
+      const existing = await db.prepare(
+        `SELECT r.task_id,r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,x.result_json
+         FROM ai_task_runs r
+         LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+         WHERE r.tenant_id=? AND r.idempotency_key=?
+           AND r.principal_kind='human' AND r.principal_id=?
+         LIMIT 1`,
+      ).bind(actor.id, request.requestId, actor.id).first<{
+        task_id: string; envelope_json: string; tenant_id: string; principal_kind: string;
+        principal_id: string; state: string; result_json: string | null;
+      }>();
+      if (!existing) {
+        return { ok: false as const, reason: "task_in_progress" as const };
+      }
+      if (!existing.result_json) {
+        const timeout = await timeoutUnfinishedAiTask(db, {
+          taskId: existing.task_id,
+          principalId: actor.id,
+          tenantId: actor.id,
+          now: new Date().toISOString(),
+        });
+        if (timeout.timedOut) {
+          return { ok: false as const, reason: "task_expired" as const };
+        }
+        if (timeout.reason !== "result_already_persisted") {
+          return { ok: false as const, reason: "task_in_progress" as const };
+        }
+      }
+      try {
+        const recovery = await recoverPersistedAiTaskCompletion(db, {
+          taskId: existing.task_id,
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            principalId: actor.id,
+            tenantId: actor.id,
+            mode: "prepare",
+          },
+          now: new Date().toISOString(),
+        });
+        if (!recovery.recovered) {
+          return {
+            ok: false as const,
+            reason: recovery.reason === "request_mismatch" ? "task_conflict" as const
+              : recovery.reason === "result_missing_or_invalid" || recovery.reason === "state_not_recoverable"
+                ? "task_result_not_replayable" as const : "task_in_progress" as const,
+          };
+        }
+        const replay = evaluateAiTaskPrepareReplay({
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            principalId: actor.id,
+            tenantId: actor.id,
+          },
+          storedTask: recovery.task,
+          storedResult: recovery.result,
+          state: recovery.state,
+        });
+        if (!replay.replayed) {
+          return { ok: false as const, reason: "task_conflict" as const };
+        }
+        return {
+          ok: true as const,
+          taskId: replay.taskId,
+          resource: "supplier_workspace" as const,
+          persisted: false as const,
+          requiresHumanApproval: true as const,
+          replayed: true as const,
+          workspace: {
+            account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
+            readiness: "profile_only" as const,
+            availableActions: ["review_account_profile"] as const,
+            blockedActions: [
+              "create_supplier_offer",
+              "change_supplier_stock",
+              "accept_or_fulfill_order",
+              "change_price_or_commercial_terms",
+            ] as const,
+            blockers: [
+              "Supplier offer and inventory ownership contracts are not implemented.",
+              "Supplier onboarding evidence and approval workflow are not connected.",
+            ] as const,
+          },
+        };
+      } catch {
+        return { ok: false as const, reason: "task_result_not_replayable" as const };
+      }
+    }
+    const checked = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+      actor: { kind: "system", id: "swenetr-ai-policy" },
+      reasonCode: "supplier_prepare_policy_authorized", now: new Date().toISOString(),
+    });
+    if (!checked.ok) return { ok: false as const, reason: checked.reason };
+
+    try {
+    const workspace = {
+      account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
+      readiness: "profile_only" as const,
+      availableActions: ["review_account_profile"] as const,
+      blockedActions: [
+        "create_supplier_offer",
+        "change_supplier_stock",
+        "accept_or_fulfill_order",
+        "change_price_or_commercial_terms",
+      ] as const,
+      blockers: [
+        "Supplier offer and inventory ownership contracts are not implemented.",
+        "Supplier onboarding evidence and approval workflow are not connected.",
+      ] as const,
+    };
+
+    const persisted = await persistAiTaskResult(db, {
+      task: data,
+      result: {
+        schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
+        status: "needs_input",
+        summary: "Supplier workspace preparation is limited to profile review; commercial capabilities remain blocked.",
+        evidence: [{ resourceType: resource.type, resourceId: resource.id }],
+        warnings: [
+          "Supplier offer and inventory ownership contracts are not implemented.",
+          "Supplier onboarding evidence and approval workflow are not connected.",
+        ],
+        producedAt: new Date().toISOString(),
+        sideEffectsPerformed: false,
+      },
+    });
+    if (!persisted.persisted) {
+      await transitionAiTaskRun(db, {
+        taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
+        actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+        reasonCode: "result_persistence_rejected", now: new Date().toISOString(),
+      });
+      return { ok: false as const, reason: "result_persistence_failed" as const };
+    }
+
+    const dispatched = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+      actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+      reasonCode: "supplier_prepare_proposal_generated", now: new Date().toISOString(),
+    });
+    if (!dispatched.ok) return { ok: false as const, reason: dispatched.reason };
+    const succeeded = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
+      actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+      reasonCode: "supplier_prepare_result_persisted", now: new Date().toISOString(),
+    });
+    if (!succeeded.ok) return { ok: false as const, reason: succeeded.reason };
+
+    return {
+      ok: true as const,
+      taskId: data.taskId,
+      resource: "supplier_workspace" as const,
+      persisted: false as const,
+      requiresHumanApproval: true as const,
+      workspace,
+    };
+    } catch {
+      try {
+        const current = await db.prepare(
+          `SELECT r.state,r.version,x.task_id AS result_task_id
+           FROM ai_task_runs r LEFT JOIN ai_task_results x ON x.task_id=r.task_id
+           WHERE r.task_id=? LIMIT 1`,
+        ).bind(data.taskId).first<{ state: string; version: number; result_task_id: string | null }>();
+        if (current && !current.result_task_id
+          && (current.state === "policy_checked" || current.state === "dispatched")) {
+          await transitionAiTaskRun(db, {
+            taskId: data.taskId,
+            from: current.state as "policy_checked" | "dispatched",
+            to: "rejected",
+            expectedVersion: current.version,
+            actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+            reasonCode: "supplier_prepare_failed",
+            now: new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Preserve the original failure if the ledger is unavailable.
+      }
+      return { ok: false as const, reason: "supplier_prepare_failed" as const };
+    }
+  });
+
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesMinor: 0 } };
-  const db = requireDb();
-  const [products, orders, stats] = await Promise.all([
-    db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.stock,p.status,p.created_at,p.canonical_product_id,
-        (SELECT COUNT(*) FROM orders o WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales,
-        (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
-        (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
-        FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(user.id).all<Product>(),
-    db.prepare("SELECT orders.*, products.title AS product_title FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50").bind(user.id).all<Order>(),
-    db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END) AS salesMinor FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;salesMinor:number|null}>()
-  ]);
-  return { user, products: products.results ?? [], orders: orders.results ?? [], stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, salesMinor: stats?.salesMinor ?? 0 } };
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
+  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinor:number}> } };
+  const readModel = await getMerchantDashboardReadModel(db, user.id);
+  return { user, ...readModel };
 });
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
   // Resolve the authenticated session and perform every financial/order read
@@ -428,35 +1079,78 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    // A single atomic batch enforces valid transitions, restores stock once, and records the event.
-    // The final sentinel must fail the batch unless this exact attempt recorded its cancellation
-    // event. This also detects a missing product/stock-restoration update before commit.
+    // A previously committed cancellation is a successful idempotent replay
+    // only when its unique audit event belongs to this merchant.
+    const priorCancellation = await db.prepare(
+      `SELECT o.status,
+              (SELECT COUNT(*) FROM order_events e
+               WHERE e.order_id=o.id AND e.event_type='cancelled') AS cancellation_event_count,
+              EXISTS (SELECT 1 FROM order_events e
+                      WHERE e.order_id=o.id AND e.event_type='cancelled'
+                        AND e.actor_user_id=?) AS has_exact_cancellation_event
+       FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
+    ).bind(user.id,data.orderId,user.id).first<{
+      status:string; cancellation_event_count:number; has_exact_cancellation_event:number;
+    }>();
+    if (priorCancellation?.status === "cancelled") {
+      if (isCompleteOrderCancellationReadback(priorCancellation)) {
+        return { ok: true as const, repeated: true as const,
+          message: "الطلب ملغى بالفعل، وتم التحقق من سجل الإلغاء؛ لم تتم إعادة المخزون مرة أخرى." };
+      }
+      return { ok: false as const,
+        message: "الطلب مسجل كملغى لكن سجل الإلغاء غير مكتمل أو غير مطابق؛ يلزم مراجعته قبل أي إجراء آخر." };
+    }
+
+    // The order transition, one-time stock restoration, and audit event commit
+    // atomically. A rejected batch acknowledgement is ambiguous, so reconcile
+    // the exact event on the same first-primary session before reporting failure.
     const cancellationEventId = uuid();
-    let results;
-    try {
-      results = await db.batch([
+    const batchOutcome = await executeD1BatchWithReadback(
+      () => db.batch([
         db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
         db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(cancellationEventId,data.orderId,data.status,eventNote,user.id),
-        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'cancellation_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')").bind(uuid(),user.id,cancellationEventId,data.orderId,user.id)
-      ]);
-    } catch {
-      return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'cancellation_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='cancelled')=1 AND o.id=? AND o.merchant_id=? AND o.status='cancelled')").bind(uuid(),user.id,cancellationEventId,user.id,data.orderId,user.id)
+      ]),
+      () => db.prepare(
+        `SELECT o.status,
+                (SELECT COUNT(*) FROM order_events e
+                 WHERE e.order_id=o.id AND e.event_type='cancelled') AS cancellation_event_count,
+                EXISTS (SELECT 1 FROM order_events e
+                        WHERE e.order_id=o.id
+                          AND e.event_type='cancelled' AND e.actor_user_id=?) AS has_exact_cancellation_event
+         FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
+      ).bind(user.id,data.orderId,user.id).first<{
+        status:string; cancellation_event_count:number; has_exact_cancellation_event:number;
+      }>(),
+    );
+    if (batchOutcome.kind === "unavailable") {
+      return { ok: false as const,
+        message: "تعذر تأكيد نتيجة الإلغاء من السجل الأساسي؛ لم نكرر تعديل المخزون. راجع حالة الطلب قبل إعادة المحاولة." };
     }
-    result = results[0];
+    if (batchOutcome.kind === "readback") {
+      if (isCompleteOrderCancellationReadback(batchOutcome.value)) {
+        return { ok: true as const, repeated: true as const,
+          message: "تم تأكيد الإلغاء وسجل التدقيق بعد فقدان تأكيد العملية؛ لم تتم إعادة المخزون مرة أخرى." };
+      }
+      return { ok: false as const,
+        message: "لم يثبت اكتمال الإلغاء في السجل الأساسي؛ راجع حالة الطلب والمخزون قبل إعادة المحاولة." };
+    }
+    result = batchOutcome.value[0];
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
+      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,currency_minor_digits,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;currency_minor_digits:number|null;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
       if (order?.status === "fulfilled") {
         // A caller may lose the successful HTTP response after the Worker committed.
         // Treat a replay as success only when the complete immutable financial and
         // route evidence for this exact fulfilled order can be read from the primary.
         try {
           const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
-            EXISTS (SELECT 1 FROM order_events e
-                    WHERE e.order_id=o.id AND e.event_type='commission_allocated'
-                      AND e.actor_user_id=?)
+            (SELECT COUNT(*) FROM order_events e
+             WHERE e.order_id=o.id AND e.event_type='commission_allocated'
+               AND e.actor_user_id=?)=1
+            AND o.currency_minor_digits BETWEEN 0 AND 4
             AND (SELECT COUNT(*) FROM commission_component_accruals ca
                  WHERE ca.allocation_id=a.id)=4
             AND EXISTS (SELECT 1 FROM commission_component_accruals ca
@@ -498,7 +1192,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                             JOIN stockout_route_order_snapshots s
                               ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
                             WHERE fe.order_id=o.id AND fe.allocation_id=a.id
-                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+                              AND fe.snapshot_id=s.id
+                              AND fe.chain_id=s.chain_id
+                              AND fe.terminal_hop_id=s.terminal_hop_id
+                              AND fe.hop_count=s.hop_count
+                              AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+                                   WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                                     AND sh.chain_id=s.chain_id)=s.hop_count
+                              AND EXISTS (SELECT 1 FROM stockout_route_hops terminal
+                                          WHERE terminal.id=s.terminal_hop_id
+                                            AND terminal.chain_id=s.chain_id
+                                            AND terminal.sequence_no=s.hop_count
+                                            AND o.product_id=terminal.receiving_product_id
+                                            AND o.merchant_id=terminal.receiving_merchant_id
+                                            AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL})))
             THEN 1 ELSE 0 END AS complete
             FROM orders o JOIN commission_allocations a ON a.order_id=o.id
             WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
@@ -523,6 +1230,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مسجل كمكتمل، لكن تعذر إثبات اكتمال دفتر العمولة وأدلة الإحالة؛ لم نعتبر إعادة المحاولة نجاحًا." };
       }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (typeof order.currency_minor_digits !== "number" || !Number.isInteger(order.currency_minor_digits)
+        || order.currency_minor_digits < 0 || order.currency_minor_digits > 4) {
+        return { ok: false as const, message: "تعذر إثبات دقة عملة الطلب من لقطة المنتج الأصلية؛ لم يتم تسجيل دفتر العمولة." };
+      }
       const allocationId = uuid();
       // The customer-facing merchant-listed total is unchanged. Snapshot the
       // owner-approved 2.5% fee separately, with exact minor-unit and TAHAWY arithmetic.
@@ -535,7 +1246,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
         : null;
       const candidates = identity?.verification_status === "verified" && order.canonical_product_id
-        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=p.owner_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3 GROUP BY p.owner_id ORDER BY p.owner_id")
+        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=p.owner_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3 GROUP BY p.owner_id ORDER BY p.owner_id")
             .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
         : { results: [] as Array<{merchant_id:string;product_id:string}> };
       const candidateRows = candidates.results ?? [];
@@ -584,11 +1295,17 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (reward.amountMinor <= 0 || !matchedProductId) continue;
         // Re-check eligibility at the write boundary. Candidate discovery above is advisory;
         // a membership suspension, product deletion, or identity review may race with fulfillment.
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,source_minor_digits,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,order.currency_minor_digits,reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
       }
       // Split the Association's exact TAHAWY pool equally across every verified distinct
       // same-product merchant. Any eligibility race remains held in the parent component pool.
       const associationCount = BigInt(distribution.eligibleMerchantIds.length);
+      // If there are no eligible merchants, the complete TAHAWY Association
+      // component belongs in its own Budget Surplus ledger. Keep it separate
+      // from live-currency surplus and make the write idempotent.
+      if (associationCount === 0n && tahawyAllocation.associationTahawy > 0n) {
+        statements.push(db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?,'no_eligible_merchants',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND NOT EXISTS (SELECT 1 FROM association_reward_tahawy r WHERE r.allocation_id=a.id) AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association')").bind(uuid(),allocationId,tahawyAllocation.associationTahawy.toString(),order.currency,"budget-surplus-tahawy:"+allocationId+":association-no-eligible-merchants",allocationId));
+      }
       // Owner policy: equal integer-unit shares always round down. Never give
       // remainder units to merchants based on array order or merchant ID.
       const associationBaseTahawy = associationCount > 0n ? tahawyAllocation.associationTahawy / associationCount : 0n;
@@ -600,7 +1317,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // Zero-value rewards are forbidden by the schema. If the base is zero,
         // leave the pool held until a reviewed path can prove the full eligible set.
         if (amountTahawy <= 0n) continue;
-        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,source_minor_digits,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,order.currency_minor_digits,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
       }
       // Send only a mathematically confirmed floor-division remainder to the
       // separate TAHAWY surplus ledger. If eligibility changes during the batch,
@@ -629,11 +1346,27 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
       // Require the exact commission event as well as the allocation and fulfilled transition;
       // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b JOIN commission_reserves r ON r.id=b.reserve_id WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe JOIN stockout_route_order_snapshots s ON s.id=fe.snapshot_id AND s.order_id=fe.order_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count)) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId));
+      statements.push(db.prepare(`INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='commission_allocated' AND exact_events.actor_user_id=?)=1 AND o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b JOIN commission_reserves r ON r.id=b.reserve_id WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe JOIN stockout_route_order_snapshots s ON s.id=fe.snapshot_id AND s.order_id=fe.order_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.snapshot_id=s.id
+                              AND fe.chain_id=s.chain_id
+                              AND fe.terminal_hop_id=s.terminal_hop_id
+                              AND fe.hop_count=s.hop_count
+                              AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+                                   WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                                     AND sh.chain_id=s.chain_id)=s.hop_count
+                              AND EXISTS (SELECT 1 FROM stockout_route_hops terminal
+                                          WHERE terminal.id=s.terminal_hop_id
+                                            AND terminal.chain_id=s.chain_id
+                                            AND terminal.sequence_no=s.hop_count
+                                            AND o.product_id=terminal.receiving_product_id
+                                            AND o.merchant_id=terminal.receiving_merchant_id
+                                            AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}))) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))`).bind(uuid(),user.id,commissionEventId,user.id,user.id,order.id,user.id,allocationId));
       const batchOutcome = await executeFulfillmentBatchWithRecovery(
         () => db.batch(statements),
         () => db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
           o.status='fulfilled'
+          AND (SELECT COUNT(*) FROM order_events e
+               WHERE e.order_id=o.id AND e.event_type='commission_allocated'
+                 AND e.actor_user_id=?)=1
           AND EXISTS (SELECT 1 FROM order_events e
                       WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
                         AND e.actor_user_id=?)
@@ -678,14 +1411,34 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                           JOIN stockout_route_order_snapshots s
                             ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
                           WHERE fe.order_id=o.id AND fe.allocation_id=a.id
-                            AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
-          THEN 1 ELSE 0 END AS complete
+                            AND fe.snapshot_id=s.id
+                              AND fe.chain_id=s.chain_id
+                              AND fe.terminal_hop_id=s.terminal_hop_id
+                              AND fe.hop_count=s.hop_count
+                              AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+                                   WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                                     AND sh.chain_id=s.chain_id)=s.hop_count
+                              AND EXISTS (SELECT 1 FROM stockout_route_hops terminal
+                                          WHERE terminal.id=s.terminal_hop_id
+                                            AND terminal.chain_id=s.chain_id
+                                            AND terminal.sequence_no=s.hop_count
+                                            AND o.product_id=terminal.receiving_product_id
+                                            AND o.merchant_id=terminal.receiving_merchant_id
+                                            AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL})))
+          THEN 1 ELSE 0 END AS complete,
+          (SELECT json_group_array(amount_tahawy) FROM (
+             SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id=a.id
+             UNION ALL
+             SELECT amount_tahawy FROM budget_surplus_tahawy_entries
+              WHERE allocation_id=a.id AND component_key='association'
+           )) AS association_tahawy_amounts,
+          CAST(a.association_share_tahawy AS TEXT) AS association_share_tahawy
           FROM orders o JOIN commission_allocations a
             ON a.order_id=o.id AND a.id=?
           WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
-          .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-          .first<{complete:number;allocation_id:string;referral_share_minor:number}>(),
-        (committed) => committed.complete === 1,
+          .bind(user.id,commissionEventId,user.id,allocationId,order.id,user.id).first<{complete:number;allocation_id:string;referral_share_minor:number;association_share_tahawy:string;association_tahawy_amounts:string}>(),
+        (committed) => committed.complete === 1
+          && isWithinAssociationTahawyPool(committed.association_share_tahawy, committed.association_tahawy_amounts),
         (committed) => committed.referral_share_minor > 0,
         (committed) => settleHeldReferralReserve(db,user,committed.allocation_id),
       );
@@ -725,7 +1478,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(acceptanceEventId,data.orderId,data.status,eventNote,user.id),
         // Conditional inserts can silently affect zero rows. Require the exact accepted
         // event and state so an audit-event failure rolls the state transition back.
-        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='accepted' WHERE o.id=? AND o.merchant_id=? AND o.status='accepted')").bind(uuid(),user.id,acceptanceEventId,data.orderId,user.id)
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='accepted' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='accepted')=1 AND o.id=? AND o.merchant_id=? AND o.status='accepted')").bind(uuid(),user.id,acceptanceEventId,user.id,data.orderId,user.id)
       ]);
     } catch {
       return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
@@ -748,11 +1501,15 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر مخوّل." };
   }
   // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
-  const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
-    .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;status:string}>();
+  const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,currency_minor_digits,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
+    .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;currency_minor_digits:number|null;status:string}>();
   const maxSqliteInteger = (1n << 63n) - 1n;
   if (!order || !/^(0|[1-9][0-9]*)$/.test(order.total_minor)) {
     return { ok: false as const, message: "الطلب غير موجود ضمن طلباتك المكتملة أو أن قيمته غير آمنة للتحويل." };
+  }
+  if (typeof order.currency_minor_digits !== "number" || !Number.isInteger(order.currency_minor_digits)
+    || order.currency_minor_digits < 0 || order.currency_minor_digits > 4) {
+    return { ok: false as const, message: "دقة عملة الطلب غير مثبتة في لقطة الطلب؛ تم رفض التحويل." };
   }
   const sourceAmountMinor = BigInt(order.total_minor);
   if (sourceAmountMinor > maxSqliteInteger) {
@@ -764,7 +1521,7 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     return { ok: false as const, message: "لقطة سعر الصرف غير موجودة أو لا تطابق عملة الطلب الأصلية." };
   }
   try {
-    const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
+    const sourceMinorDigits = order.currency_minor_digits;
     const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
     const rateScaled = BigInt(snapshot.rate_scaled);
     const rateScale = BigInt(snapshot.rate_scale);
@@ -805,12 +1562,12 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   status: z.enum(["verified","held","rejected"]),
   note: z.string().trim().min(5).max(500),
 })).handler(async ({ data }) => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
   if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
     return { ok: false as const, message: "مراجعة هوية المنتج متاحة للمراجع المخوّل فقط." };
   }
-  const db = requireDb();
   const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
@@ -852,9 +1609,7 @@ export const submitPublicMessage = createServerFn({ method: "POST" }).validator(
 
 /** Public, aggregate-only counters. Never exposes user or order-level data. */
 export const getPublicStats = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const row = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL) AS products, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM orders WHERE status='fulfilled') AS completed").first<{registrations:number;products:number;orders:number;completed:number}>();
-  return { registrations: row?.registrations ?? 0, products: row?.products ?? 0, orders: row?.orders ?? 0, completed: row?.completed ?? 0 };
+  return getPublicPlatformStats(requireDb());
 });
 
 
@@ -864,21 +1619,33 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
  * or role-based dashboards.
  */
 export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
     return { ok: false as const, message: "دفتر فائض الميزانية متاح لصاحب المشروع فقط." };
   }
-  const db = requireDb();
   const rows = await db.prepare(
-    "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key,created_at FROM budget_surplus_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+    `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
+            e.reason,e.idempotency_key,e.created_at
+     FROM budget_surplus_entries e
+     JOIN commission_allocations a ON a.id=e.allocation_id
+     JOIN orders o ON o.id=a.order_id
+     ORDER BY e.created_at DESC,e.id DESC LIMIT 500`
   ).all<{
     id: string; allocation_id: string; bucket_key: string; amount_minor: number;
-    currency: string; reason: string; idempotency_key: string; created_at: string;
+    currency: string; currency_minor_digits: number | null; reason: string;
+    idempotency_key: string; created_at: string;
   }>();
   const totals = await db.prepare(
-    "SELECT currency,bucket_key,SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
-  ).all<{currency:string;bucket_key:string;amount_minor:number;entries:number}>();
+    `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
+            SUM(e.amount_minor) AS amount_minor,COUNT(*) AS entries
+     FROM budget_surplus_entries e
+     JOIN commission_allocations a ON a.id=e.allocation_id
+     JOIN orders o ON o.id=a.order_id
+     GROUP BY e.currency,e.bucket_key,o.currency_minor_digits
+     ORDER BY e.currency,e.bucket_key,o.currency_minor_digits`
+  ).all<{currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;entries:number}>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -924,13 +1691,13 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
     confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع"),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
       return { ok: false as const, code: "forbidden" as const, message: "إعداد استثناء حصة المشروع متاح لصاحب المشروع فقط." };
     }
 
-    const db = requireDb();
     const prior = await db.prepare(
       "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
     ).bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
@@ -970,6 +1737,30 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
         db.prepare(
           "UPDATE owner_policy_settings SET enabled=?,version=?,updated_by=?,updated_at=? WHERE policy_key='project_share_exception' AND enabled=? AND version=? AND EXISTS (SELECT 1 FROM owner_policy_audit_events e WHERE e.id=? AND e.policy_key='project_share_exception' AND e.actor_user_id=? AND e.next_enabled=? AND e.next_version=?)"
         ).bind(nextEnabled, nextVersion, actor.id, timestamp, current.enabled, current.version, eventId, actor.id, nextEnabled, nextVersion),
+        // Conditional UPDATEs can report zero rows without throwing. Require the
+        // exact new state and its audit event; otherwise this NULL reason violates
+        // NOT NULL and rolls the preceding audit insert back with the batch.
+        db.prepare(
+          `INSERT INTO owner_policy_audit_events
+             (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,
+              previous_version,next_version,idempotency_key,reason,created_at)
+           SELECT ?, 'project_share_exception', ?, ?, ?, ?, ?, ?, ?, NULL, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM owner_policy_settings s
+             WHERE s.policy_key='project_share_exception'
+               AND s.enabled=? AND s.version=? AND s.updated_by=? AND s.updated_at=?
+               AND EXISTS (
+                 SELECT 1 FROM owner_policy_audit_events e
+                 WHERE e.id=? AND e.actor_user_id=? AND e.action=?
+                   AND e.previous_enabled=? AND e.next_enabled=?
+                   AND e.previous_version=? AND e.next_version=?
+                   AND e.idempotency_key=? AND e.reason=? AND e.created_at=?
+               )
+           )`,
+        ).bind(uuid(), actor.id, action, current.enabled, nextEnabled, current.version,
+          nextVersion, data.idempotencyKey, timestamp, nextEnabled, nextVersion,
+          actor.id, timestamp, eventId, actor.id, action, current.enabled, nextEnabled,
+          current.version, nextVersion, data.idempotencyKey, data.reason, timestamp),
       ]);
     } catch {
       const replay = await db.prepare(
@@ -1010,14 +1801,16 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     source_minor_digits:number;
   }>();
 
-  let currencyContexts;
-  try {
-    // Never add TAHAWY totals from different source currencies into one threshold.
-    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results ?? []);
-  } catch {
-    // Fail closed if stored ledger facts are malformed or net to an impossible balance.
+  const aggregationEntries = rows.results ?? [];
+  if (aggregationEntries.length > 0) {
+    // Migration 0072 does not persist a trusted currency-definition release ID.
+    // Do not cast incomplete DB rows or synthesize an ID to satisfy the stricter
+    // context summarizer; keep non-empty legacy books explicitly fail-closed.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
+
+  // An empty book has no monetary context to aggregate and is safe to report as empty.
+  const currencyContexts = summarizeTahawyAggregationByCurrencyContext([]);
   return {
     ok: true as const,
     currencyContexts: currencyContexts.map(({ sourceCurrency, sourceMinorDigits, summary }) => ({
@@ -1069,14 +1862,18 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
 
     const existing = await db.prepare(
-      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+      "SELECT e.id,e.account_user_id,e.entry_kind,e.route_choice,e.source_entitlement_type,e.source_entitlement_id,e.amount_tahawy,e.source_amount_minor,e.source_currency,e.source_minor_digits,e.idempotency_key,EXISTS(SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=e.id) AS has_reversal FROM tahawy_aggregation_book_entries e WHERE e.idempotency_key=? AND e.entry_kind='claim' LIMIT 1"
     ).bind(data.idempotencyKey).first<{
-      id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
-      source_entitlement_id:string; amount_tahawy:string; source_currency:string;
-      source_minor_digits:number; idempotency_key:string;
+      id:string; account_user_id:string; entry_kind:string; route_choice:string; source_entitlement_type:string;
+      source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
+      source_minor_digits:number; idempotency_key:string; has_reversal:number;
     }>();
 
     if (existing) {
+      // A compensating book row permanently retires the original claim for replay purposes.
+      if (existing.has_reversal !== 0) {
+        return { ok: false as const, message: "تم تعويض قيد الاختيار السابق؛ لا يمكن إعادة تأكيد مطالبة معكوسة." };
+      }
       const sameRequest = existing.account_user_id === actor.id
         && existing.route_choice === data.routeChoice
         && existing.source_entitlement_type === data.sourceEntitlementType
@@ -1084,21 +1881,46 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       if (!sameRequest) {
         return { ok: false as const, message: "مفتاح التكرار مستخدم لطلب مختلف؛ تم رفض التغيير." };
       }
+      const replaySource = data.sourceEntitlementType === "referral_tree_reward"
+        ? await db.prepare(
+          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,o.status AS order_status,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;source_minor_digits:number|null;status:string;order_status:string;amount_minor:string}>()
+        : await db.prepare(
+          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,o.status AS order_status,p.source_minor_digits AS paired_minor_digits,p.status AS paired_status,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;source_minor_digits:number|null;status:string;order_status:string;paired_status:string;paired_minor_digits:number|null;amount_minor:string}>();
+      
+      if (!replaySource || replaySource.beneficiary_user_id !== actor.id
+        || replaySource.status !== "held" || replaySource.order_status !== "fulfilled"
+        || (data.sourceEntitlementType === "association_reward_tahawy" && (replaySource.paired_status !== "held" || replaySource.paired_minor_digits !== replaySource.source_minor_digits))
+        || !isExactTahawyAggregationClaimReadback(existing, {
+          id: existing.id,
+          account_user_id: actor.id,
+          route_choice: data.routeChoice,
+          source_entitlement_type: data.sourceEntitlementType,
+          source_entitlement_id: data.sourceEntitlementId,
+          amount_tahawy: replaySource.amount_tahawy,
+          source_amount_minor: replaySource.amount_minor,
+          source_currency: replaySource.currency,
+          source_minor_digits: replaySource.source_minor_digits ?? -1,
+          idempotency_key: data.idempotencyKey,
+        })) {
+        return { ok: false as const, message: "قيد الاختيار السابق لا يطابق مصدر الاستحقاق الحالي؛ تم إيقاف إعادة التأكيد لحين مراجعة السجل." };
+      }
       return { ok: true as const, repeated: true as const, entryId: existing.id,
         routeChoice: existing.route_choice, amountTahawy: existing.amount_tahawy,
         sourceCurrency: existing.source_currency, sourceMinorDigits: existing.source_minor_digits,
         issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
     }
 
-    type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; status:string; amount_minor:string; order_status:string };
+    type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; source_minor_digits:number|null; status:string; amount_minor:string; order_status:string; paired_status?:string; paired_minor_digits?:number|null };
     let source: Source | null;
     if (data.sourceEntitlementType === "referral_tree_reward") {
       source = await db.prepare(
-        "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     } else {
       source = await db.prepare(
-        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status,p.source_minor_digits AS paired_minor_digits,p.status AS paired_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     }
 
@@ -1112,15 +1934,15 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     if (source.order_status !== "fulfilled") {
       return { ok: false as const, message: "لا يمكن اختيار مسار قبل اكتمال البيع وتأكيد الطلب؛ لم يُسجل أي اختيار." };
     }
-    if (source.status !== "held") {
-      return { ok: false as const, message: "لا يمكن تجميع الاستحقاق إلا وهو محجوز وغير مصروف؛ لم يُسجل أي اختيار." };
+    if (source.status !== "held"
+      || (data.sourceEntitlementType === "association_reward_tahawy" && (source.paired_status !== "held" || source.paired_minor_digits !== source.source_minor_digits))) {
+      return { ok: false as const, message: "لا يمكن تجميع الاستحقاق إلا إذا كان قيد TAHAWY والقيد المقابل بالعملة الأصلية محجوزين؛ لم يُسجل أي اختيار." };
     }
 
-    let sourceMinorDigits: number;
-    try {
-      sourceMinorDigits = getCurrencyMinorDigits(source.currency);
-    } catch {
-      return { ok: false as const, message: "تعذر التحقق من دقة العملة الأصلية؛ لم يُسجل الاختيار." };
+    const sourceMinorDigits = source.source_minor_digits;
+    if (!Number.isInteger(sourceMinorDigits) || sourceMinorDigits === null
+      || sourceMinorDigits < 0 || sourceMinorDigits > 4) {
+      return { ok: false as const, message: "لا توجد دقة عملة موثقة وقت إنشاء الاستحقاق؛ لم يُسجل الاختيار." };
     }
 
     const entryId = uuid();
@@ -1136,16 +1958,42 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     } catch {
       // A concurrent request may have won either the idempotency key or source claim.
       const retry = await db.prepare(
-        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+        "SELECT e.id,e.account_user_id,e.entry_kind,e.route_choice,e.source_entitlement_type,e.source_entitlement_id,e.amount_tahawy,e.source_amount_minor,e.source_currency,e.source_minor_digits,e.idempotency_key,EXISTS(SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=e.id) AS has_reversal FROM tahawy_aggregation_book_entries e WHERE e.idempotency_key=? AND e.entry_kind='claim' LIMIT 1"
       ).bind(data.idempotencyKey).first<{
-        id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
-        source_entitlement_id:string; amount_tahawy:string; source_currency:string;
-        source_minor_digits:number; idempotency_key:string;
+        id:string; account_user_id:string; entry_kind:string; route_choice:string; source_entitlement_type:string;
+        source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
+        source_minor_digits:number; idempotency_key:string; has_reversal:number;
       }>();
-      if (retry && retry.account_user_id === actor.id
-        && retry.route_choice === data.routeChoice
-        && retry.source_entitlement_type === data.sourceEntitlementType
-        && retry.source_entitlement_id === data.sourceEntitlementId) {
+      const retrySource = data.sourceEntitlementType === "referral_tree_reward"
+        ? await db.prepare(
+          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,o.status AS order_status,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{
+          id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;
+          order_status:string;amount_minor:string;
+        }>()
+        : await db.prepare(
+          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,o.status AS order_status,p.source_minor_digits AS paired_minor_digits,p.status AS paired_status,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{
+          id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;
+          order_status:string;paired_status:string;paired_minor_digits:number|null;amount_minor:string;
+        }>();
+      
+      if (retry && retry.has_reversal === 0 && retrySource
+        && retrySource.beneficiary_user_id === actor.id
+        && retrySource.status === "held" && retrySource.order_status === "fulfilled"
+        && (data.sourceEntitlementType !== "association_reward_tahawy" || (retrySource.paired_status === "held" && retrySource.paired_minor_digits === retrySource.source_minor_digits))
+        && isExactTahawyAggregationClaimReadback(retry, {
+          id: retry.id,
+          account_user_id: actor.id,
+          route_choice: data.routeChoice,
+          source_entitlement_type: data.sourceEntitlementType,
+          source_entitlement_id: retrySource.id,
+          amount_tahawy: retrySource.amount_tahawy,
+          source_amount_minor: retrySource.amount_minor,
+          source_currency: retrySource.currency,
+          source_minor_digits: retrySource.source_minor_digits ?? -1,
+          idempotency_key: data.idempotencyKey,
+        })) {
         return { ok: true as const, repeated: true as const, entryId: retry.id,
           routeChoice: retry.route_choice, amountTahawy: retry.amount_tahawy,
           sourceCurrency: retry.source_currency, sourceMinorDigits: retry.source_minor_digits,
@@ -1154,9 +2002,31 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "تعذر تسجيل الاختيار؛ ربما استُخدم الاستحقاق بالفعل أو حدث تعارض متزامن. لم تُنفذ أي تسوية." };
     }
 
+    const savedClaim = await db.prepare(
+      "SELECT e.id,e.account_user_id,e.entry_kind,e.route_choice,e.source_entitlement_type,e.source_entitlement_id,e.amount_tahawy,e.source_amount_minor,e.source_currency,e.source_minor_digits,e.idempotency_key,EXISTS(SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=e.id) AS has_reversal FROM tahawy_aggregation_book_entries e WHERE e.id=? AND e.idempotency_key=? LIMIT 1"
+    ).bind(entryId,data.idempotencyKey).first<{
+      id:string; account_user_id:string; entry_kind:string; route_choice:string;
+      source_entitlement_type:string; source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string;
+      source_currency:string; source_minor_digits:number; idempotency_key:string; has_reversal:number;
+    }>();
+    if (savedClaim?.has_reversal !== 0 || !isExactTahawyAggregationClaimReadback(savedClaim, {
+      id: entryId,
+      account_user_id: actor.id,
+      route_choice: data.routeChoice,
+      source_entitlement_type: data.sourceEntitlementType,
+      source_entitlement_id: source.id,
+      amount_tahawy: source.amount_tahawy,
+      source_amount_minor: source.amount_minor,
+      source_currency: source.currency,
+      source_minor_digits: sourceMinorDigits,
+      idempotency_key: data.idempotencyKey,
+    })) {
+      return { ok: false as const, message: "تم إرسال اختيار التجميع لكن تعذر إثبات تطابق القيد من السجل الأساسي؛ لم تُنفذ أي تسوية. يلزم مراجعة السجل قبل إعادة المحاولة." };
+    }
+
     return { ok: true as const, repeated: false as const, entryId,
-      routeChoice: data.routeChoice, amountTahawy: source.amount_tahawy,
-      sourceCurrency: source.currency, sourceMinorDigits,
+      routeChoice: data.routeChoice, amountTahawy: savedClaim.amount_tahawy,
+      sourceCurrency: savedClaim.source_currency, sourceMinorDigits: savedClaim.source_minor_digits,
       issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
   });
 
@@ -1222,14 +2092,18 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o
                WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
-                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales
+                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
+              COALESCE((SELECT MAX(re.restock_epoch)
+                        FROM product_inventory_restock_events re
+                        WHERE re.merchant_id=p.owner_id
+                          AND re.canonical_product_id IS p.canonical_product_id),0) AS source_restock_epoch
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
     ).bind(data.originalProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string; deleted_at:string|null;
       canonical_product_id:string; verification_status:string;
-      manufacturing_year:string|null; fulfilled_sales:number;
+      manufacturing_year:string|null; fulfilled_sales:number; source_restock_epoch:number;
     }>();
 
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
@@ -1297,20 +2171,25 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     }
 
     const receiver = await db.prepare(
-      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id
+      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id,
+              (SELECT COUNT(*) FROM orders prior
+               WHERE prior.merchant_id=p.owner_id
+                 AND prior.canonical_product_id=p.canonical_product_id
+                 AND prior.status='fulfilled') AS fulfilled_sales
        FROM products p
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.id=? LIMIT 1`,
     ).bind(data.receivingProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string;
-      deleted_at:string|null; canonical_product_id:string|null;
+      deleted_at:string|null; canonical_product_id:string|null; fulfilled_sales:number;
     }>();
 
     if (!receiver || !receiver.owner_id || receiver.owner_id === actor.id
       || receiver.stock < 1 || receiver.status !== "active"
       || receiver.deleted_at !== null
-      || receiver.canonical_product_id !== origin.canonical_product_id) {
-      return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، ونفس هوية المنتج الموثقة." };
+      || receiver.canonical_product_id !== origin.canonical_product_id
+      || receiver.fulfilled_sales < 3) {
+      return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، مطابق الهوية، وللتاجر 3 مبيعات مكتملة سابقة على الأقل من المنتج نفسه." };
     }
 
     const previous = await db.prepare(
@@ -1350,21 +2229,22 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         `INSERT INTO stockout_route_hops
           (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,
-           manufacturing_year,actor_user_id,creation_source,idempotency_key)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?)`,
+           manufacturing_year,actor_user_id,creation_source,idempotency_key,
+           source_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?,?)`,
       ).bind(hopId,routeChainId,chainSequenceNo,parentHopId,origin.id,actor.id,
         receiver.id,receiver.owner_id,origin.canonical_product_id,origin.manufacturing_year,
-        actor.id,"route-hop:"+data.idempotencyKey),
+        actor.id,"route-hop:"+data.idempotencyKey,origin.source_restock_epoch),
       db.prepare(
         `INSERT INTO stockout_referral_routes
           (id,original_product_id,original_merchant_id,receiving_product_id,
            receiving_merchant_id,canonical_product_id,manufacturing_year,
            confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-           attempt_no,idempotency_key)
-         VALUES (?,?,?,?,?,?,?,?,1,0,?,?)`,
+           attempt_no,idempotency_key,source_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?)`,
       ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
         origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-        attemptNo,data.idempotencyKey),
+        attemptNo,data.idempotencyKey,origin.source_restock_epoch),
       db.prepare(
         "INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id) VALUES (?,?,?)",
       ).bind(routeId,routeChainId,hopId),
@@ -1468,11 +2348,11 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     routeChainId: z.string().trim().min(1).max(120).optional(),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor || actor.role !== "merchant") {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
     }
-    const db = requireDb();
     const origin = await db.prepare(
       `SELECT p.id,p.canonical_product_id,p.stock,p.status,p.deleted_at,
               c.verification_status,
@@ -1494,7 +2374,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
     }
     if (data.routeChainId) {
       const chain = await db.prepare(
@@ -1515,7 +2395,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
         || chain.last_receiving_merchant_id !== actor.id
         || chain.canonical_product_id !== origin.canonical_product_id
         || chain.manufacturing_year !== origin.manufacturing_year) {
-        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
       }
     } else {
       const existingLineage = await db.prepare(
@@ -1527,17 +2407,21 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
          LIMIT 1`,
       ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
       if (existingLineage) {
-        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
       }
     }
 
     const rows = await db.prepare(
-      `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
+      `SELECT p.id,p.title,p.price_minor,p.currency,p.currency_minor_digits,p.stock
        FROM products p
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.canonical_product_id=? AND p.owner_id<>?
          AND p.stock>0 AND p.status='active'
          AND p.deleted_at IS NULL
+         AND (SELECT COUNT(*) FROM orders prior
+              WHERE prior.merchant_id=p.owner_id
+                AND prior.canonical_product_id=p.canonical_product_id
+                AND prior.status='fulfilled') >= 3
          AND NOT EXISTS (
            SELECT 1 FROM stockout_referral_routes r
            WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
@@ -1549,7 +2433,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
          ))
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
     ).bind(origin.canonical_product_id,actor.id,origin.id,data.routeChainId ?? null,data.routeChainId ?? null).all<{
-      id:string;title:string;price_minor:number;currency:string;stock:number;
+      id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
   });
@@ -1558,7 +2442,8 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
 
 /** Read only route records in which the signed-in merchant is an origin or recipient. */
 export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   if (!actor || actor.role !== "merchant") {
     return { routes: [] as Array<{
       id:string; original_product_id:string; receiving_product_id:string;
@@ -1568,7 +2453,7 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
       route_status:string; created_at:string; direction:"origin"|"recipient"|"chain_owner";
     }> };
   }
-  const rows = await requireDb().prepare(
+  const rows = await db.prepare(
     `SELECT r.id,r.original_product_id,r.receiving_product_id,
             origin.title AS original_product_title,
             original_merchant.full_name AS original_merchant_name,
@@ -1604,12 +2489,13 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
 });
 
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   if (!actor) return { notifications: [] as Array<{
     id:string; kind:string; route_id:string; title:string; message:string;
     created_at:string; read_at:string|null;
   }> };
-  const rows = await requireDb().prepare(
+  const rows = await db.prepare(
     "SELECT id,kind,route_id,title,message,created_at,read_at FROM user_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
   ).bind(actor.id).all<{
     id:string; kind:string; route_id:string; title:string; message:string;
@@ -1622,9 +2508,10 @@ export const listMyNotifications = createServerFn({ method: "GET" }).handler(asy
 export const markMyNotificationRead = createServerFn({ method: "POST" })
   .validator(z.object({ notificationId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
-    const result = await requireDb().prepare(
+    const result = await db.prepare(
       "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
     ).bind(data.notificationId,actor.id).run();
     if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
@@ -1646,3 +2533,424 @@ export const settleMyFulfilledReferralReserve = createServerFn({ method: "POST" 
     if (actor.role !== "merchant") return { ok: false as const, reason: "forbidden" as const };
     return settleHeldReferralReserve(db, actor, data.allocationId);
   });
+
+
+/**
+ * Owner/admin approval endpoint. The approver identity and approval timestamp
+ * are derived server-side; neither is accepted from the browser or AI agent.
+ * The configured admin binding is required and fails closed when absent.
+ */
+export const approveAiTask = createServerFn({ method: "POST" }).validator(z.object({
+  taskId: z.string().uuid(),
+  approvalId: z.string().trim().min(1).max(160),
+  resourceType: z.string().trim().min(1).max(160),
+  resourceId: z.string().trim().min(1).max(160),
+  policyVersion: z.string().trim().min(1).max(160),
+  expiresAt: z.string().datetime({ offset: true }),
+})).handler(async ({ data }) => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const };
+  }
+
+  const taskRow = await db.prepare(
+    "SELECT envelope_json FROM ai_task_runs WHERE task_id=? LIMIT 1",
+  ).bind(data.taskId).first<{ envelope_json: string }>();
+  if (!taskRow) return { ok: false as const, reason: "task_not_found" as const };
+
+  let task: unknown;
+  try { task = JSON.parse(taskRow.envelope_json); } catch {
+    return { ok: false as const, reason: "invalid_task" as const };
+  }
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(task);
+  if (!parsedTask.success || parsedTask.data.approvalRef !== data.approvalId ||
+      parsedTask.data.policyVersion !== data.policyVersion ||
+      parsedTask.data.resourceScope.length !== 1 ||
+      parsedTask.data.resourceScope[0].type !== data.resourceType ||
+      parsedTask.data.resourceScope[0].id !== data.resourceId ||
+      parsedTask.data.principal.id === actor.id) {
+    return { ok: false as const, reason: "approval_scope_mismatch" as const };
+  }
+
+  const manifest = await db.prepare(
+    `SELECT manifest_digest,tenant_id,requester_id,resource_type,resource_id,policy_version
+     FROM ai_action_manifests WHERE task_id=? LIMIT 1`,
+  ).bind(data.taskId).first<{
+    manifest_digest: string; tenant_id: string; requester_id: string;
+    resource_type: string; resource_id: string; policy_version: string;
+  }>();
+  if (!manifest || manifest.tenant_id !== parsedTask.data.tenantId
+    || manifest.requester_id !== parsedTask.data.principal.id
+    || manifest.resource_type !== data.resourceType || manifest.resource_id !== data.resourceId
+    || manifest.policy_version !== data.policyVersion) {
+    return { ok: false as const, reason: "action_manifest_missing" as const };
+  }
+
+  const approvedAt = new Date().toISOString();
+  const actionDigest = manifest.manifest_digest;
+  if (Date.parse(data.expiresAt) <= Date.parse(approvedAt) ||
+      Date.parse(data.expiresAt) > Date.parse(parsedTask.data.expiresAt)) {
+    return { ok: false as const, reason: "invalid_approval_window" as const };
+  }
+
+  const recorded = await recordTaskHumanApproval(db, {
+    taskId: data.taskId,
+    approval: {
+      schemaVersion: 1,
+      approvalId: data.approvalId,
+      actionDigest,
+      resourceType: data.resourceType,
+      resourceId: data.resourceId,
+      requesterId: parsedTask.data.principal.id,
+      approverId: actor.id,
+      policyVersion: data.policyVersion,
+      status: "approved",
+      approvedAt,
+      expiresAt: data.expiresAt,
+    },
+    authenticatedApproverId: actor.id,
+    now: approvedAt,
+  });
+  if (!recorded.recorded) {
+    return { ok: false as const, reason: recorded.reason };
+  }
+  return { ok: true as const, approvalId: recorded.approvalId, taskId: recorded.taskId };
+});
+
+
+/** Authenticated task history limited to the current human principal and tenant. */
+export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  if (!actor) return { ok: false as const, reason: "unauthenticated" as const, tasks: [] };
+
+  const rows = await db.prepare(
+    `SELECT r.task_id,r.mode,r.state,r.version,r.created_at AS task_created_at,r.updated_at,
+            json_extract(r.envelope_json,'$.intent') AS intent,
+            CASE WHEN r.state IN ('succeeded','failed','rejected') THEN x.status ELSE NULL END AS result_status
+     FROM ai_task_runs r
+     LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+     WHERE r.principal_kind='human' AND r.principal_id=? AND r.tenant_id=?
+     ORDER BY r.created_at DESC LIMIT 25`,
+  ).bind(actor.id, actor.id).all<{
+    task_id: string; mode: string; state: string; version: number;
+    task_created_at: string; updated_at: string; intent: string | null;
+    result_status: string | null;
+  }>();
+
+  return {
+    ok: true as const,
+    tasks: (rows.results ?? []).map((row) => ({
+      taskId: row.task_id,
+      intent: row.intent ?? "unknown",
+      mode: row.mode,
+      state: row.state,
+      version: row.version,
+      createdAt: row.task_created_at,
+      updatedAt: row.updated_at,
+      resultStatus: row.result_status,
+    })),
+  };
+});
+
+
+/** Read the append-only transition history for one task owned by the current human principal. */
+export const listMyAiTaskStateEvents = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const, events: [] };
+
+    const events = await listOwnedAiTaskStateEvents(db, {
+      taskId: data.taskId,
+      tenantId: actor.id,
+      principalId: actor.id,
+    });
+    return { ok: true as const, events };
+  });
+
+/** Return a persisted result only to the human principal and tenant that own its task. */
+export const getMyAiTaskResult = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+
+    const row = await db.prepare(
+      `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,x.result_json
+       FROM ai_task_runs r
+       LEFT JOIN ai_task_results x
+         ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+       WHERE r.task_id=? AND r.tenant_id=?
+         AND r.principal_kind='human' AND r.principal_id=?
+       LIMIT 1`,
+    ).bind(data.taskId, actor.id, actor.id).first<{
+      envelope_json: string; tenant_id: string; principal_kind: string;
+      principal_id: string; state: string; result_json: string | null;
+    }>();
+
+    if (!row) return { ok: false as const, reason: "task_not_found" as const };
+    if (!["succeeded", "failed", "rejected"].includes(row.state) || !row.result_json) {
+      return { ok: false as const, reason: "result_not_available" as const };
+    }
+
+    try {
+      const task = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
+      if (task.taskId !== data.taskId || task.tenantId !== actor.id
+        || task.principal.kind !== "human" || task.principal.id !== actor.id
+        || row.tenant_id !== actor.id || row.principal_kind !== "human"
+        || row.principal_id !== actor.id) {
+        return { ok: false as const, reason: "task_scope_mismatch" as const };
+      }
+      const decision = validateAiTaskResult(task, JSON.parse(row.result_json));
+      if (!decision.accepted) {
+        return { ok: false as const, reason: "stored_result_invalid" as const };
+      }
+      const readback = projectOwnedAiTaskResultReadback(task, row.state, decision.result);
+      if (!readback) {
+        return { ok: false as const, reason: "stored_result_invalid" as const };
+      }
+      return {
+        ok: true as const,
+        taskId: task.taskId,
+        ...readback,
+      };
+    } catch {
+      return { ok: false as const, reason: "stored_result_invalid" as const };
+    }
+  });
+
+
+/** Admin-only queue of executable tasks waiting for human approval. */
+export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const, tasks: [] };
+  }
+  const rows = await db.prepare(
+    `SELECT r.task_id,r.envelope_json,r.created_at AS task_created_at,r.updated_at,
+            m.manifest_id,m.tenant_id,m.requester_id,m.capability_id,m.action_type,m.resource_type,m.resource_id,m.expected_version,m.policy_version,m.manifest_digest,m.payload_json,m.created_at AS manifest_created_at
+     FROM ai_task_runs r
+     JOIN ai_action_manifests m ON m.task_id=r.task_id
+     LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
+     WHERE r.state='awaiting_approval' AND r.mode='execute' AND a.approval_id IS NULL
+     ORDER BY r.created_at ASC LIMIT 100`,
+  ).all<{ task_id: string; envelope_json: string; task_created_at: string; updated_at: string;
+    manifest_id: string; tenant_id: string; requester_id: string; capability_id: string; action_type: string; resource_type: string; resource_id: string; expected_version: string | null; policy_version: string; manifest_digest: string; payload_json: string; manifest_created_at: string }>();
+  const tasks = (await Promise.all((rows.results ?? []).map(async (row) => {
+    try {
+      const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
+      if (!parsed.success || parsed.data.resourceScope.length !== 1 || !parsed.data.approvalRef) return [];
+      const resource = parsed.data.resourceScope[0];
+      const payload = JSON.parse(row.payload_json) as Record<string, unknown>;
+      const manifestDecision = await validateAiActionManifest(parsed.data, {
+        schemaVersion: 1, manifestId: row.manifest_id, taskId: row.task_id,
+        tenantId: row.tenant_id, requesterId: row.requester_id, capabilityId: row.capability_id,
+        actionType: row.action_type, resourceType: row.resource_type, resourceId: row.resource_id,
+        expectedVersion: row.expected_version, policyVersion: row.policy_version,
+        payload, createdAt: row.manifest_created_at, manifestDigest: row.manifest_digest,
+      });
+      const selectedCapability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === row.capability_id);
+      const command = getAiActionCommand(row.action_type);
+      return [{
+        approvalEligible: manifestDecision.accepted && selectedCapability?.mode === "execute"
+          && command?.capabilityId === row.capability_id,
+        taskId: row.task_id,
+        approvalId: parsed.data.approvalRef,
+        requesterId: parsed.data.principal.id,
+        intent: parsed.data.intent,
+        capabilityId: row.capability_id,
+        actionType: row.action_type,
+        manifestDigest: row.manifest_digest,
+        proposedPayload: payload,
+        resourceType: resource.type,
+        resourceId: resource.id,
+        policyVersion: parsed.data.policyVersion,
+        expiresAt: parsed.data.expiresAt,
+        createdAt: row.created_at,
+      }];
+    } catch {
+      return [];
+    }
+  }))).flat();
+  return { ok: true as const, tasks };
+});
+
+
+/** Admin-only immutable audit view for one AI task and its complete ledger trail. */
+export const getAiTaskAudit = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+      return { ok: false as const, reason: "not_authorized" as const };
+    }
+
+    const row = await db.prepare(
+      `SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,
+              state,version,created_at,updated_at
+       FROM ai_task_runs WHERE task_id=? LIMIT 1`,
+    ).bind(data.taskId).first<{
+      task_id: string; tenant_id: string; principal_kind: string; principal_id: string;
+      mode: string; envelope_json: string; state: string; version: number;
+      created_at: string; updated_at: string;
+    }>();
+    if (!row) return { ok: false as const, reason: "task_not_found" as const };
+
+    let envelope: ReturnType<typeof aiTaskEnvelopeSchema.parse>;
+    try { envelope = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json)); } catch {
+      return { ok: false as const, reason: "invalid_task_envelope" as const };
+    }
+
+    const events = await db.prepare(
+      `SELECT version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at
+       FROM ai_task_state_events WHERE task_id=? ORDER BY version ASC`,
+    ).bind(data.taskId).all<{
+      version: number; from_state: string | null; to_state: string;
+      actor_kind: string; actor_id: string; reason_code: string; occurred_at: string;
+    }>();
+
+    const approval = await db.prepare(
+      `SELECT approval_id,requester_id,approver_id,resource_type,resource_id,
+              action_digest,policy_version,status,approved_at,expires_at
+       FROM ai_human_approval_records WHERE task_id=? LIMIT 1`,
+    ).bind(data.taskId).first<{
+      approval_id: string; requester_id: string; approver_id: string;
+      resource_type: string; resource_id: string; action_digest: string;
+      policy_version: string; status: string; approved_at: string; expires_at: string;
+    }>();
+
+    const manifest = await db.prepare(
+      `SELECT manifest_id,capability_id,action_type,resource_type,resource_id,
+              expected_version,policy_version,payload_json,manifest_digest,created_at
+       FROM ai_action_manifests WHERE task_id=? LIMIT 1`,
+    ).bind(data.taskId).first<{
+      manifest_id: string; capability_id: string; action_type: string;
+      resource_type: string; resource_id: string; expected_version: string | null;
+      policy_version: string; payload_json: string; manifest_digest: string; created_at: string;
+    }>();
+
+    const consumption = await db.prepare(
+      "SELECT consumed_at FROM ai_human_approval_consumptions WHERE task_id=? LIMIT 1",
+    ).bind(data.taskId).first<{ consumed_at: string }>();
+
+    const plan = await db.prepare(
+      "SELECT plan_id,plan_digest,plan_json,created_at FROM ai_task_execution_plans WHERE task_id=? LIMIT 1",
+    ).bind(data.taskId).first<{
+      plan_id: string; plan_digest: string; plan_json: string; created_at: string;
+    }>();
+
+    const result = await db.prepare(
+      "SELECT status,result_json,produced_at FROM ai_task_results WHERE task_id=? LIMIT 1",
+    ).bind(data.taskId).first<{
+      status: string; result_json: string; produced_at: string;
+    }>();
+
+    return {
+      ok: true as const,
+      task: {
+        taskId: row.task_id,
+        tenantId: row.tenant_id,
+        principal: { kind: row.principal_kind, id: row.principal_id },
+        mode: row.mode,
+        intent: envelope.intent,
+        resourceScope: envelope.resourceScope,
+        capabilityIds: envelope.capabilityIds,
+        policyVersion: envelope.policyVersion,
+        approvalRef: envelope.approvalRef ?? null,
+        state: row.state,
+        version: row.version,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        expiresAt: envelope.expiresAt,
+      },
+      events: events.results ?? [],
+      approval: approval ?? null,
+      actionManifest: manifest ? {
+        manifestId: manifest.manifest_id,
+        capabilityId: manifest.capability_id,
+        actionType: manifest.action_type,
+        resourceType: manifest.resource_type,
+        resourceId: manifest.resource_id,
+        expectedVersion: manifest.expected_version,
+        policyVersion: manifest.policy_version,
+        digest: manifest.manifest_digest,
+        createdAt: manifest.created_at,
+        payload: JSON.parse(manifest.payload_json),
+        dispatchable: false as const,
+      } : null,
+      approvalConsumedAt: consumption?.consumed_at ?? null,
+      plan: plan ? {
+        planId: plan.plan_id,
+        digest: plan.plan_digest,
+        createdAt: plan.created_at,
+        document: JSON.parse(plan.plan_json),
+        dispatchable: false as const,
+      } : null,
+      result: result ? {
+        status: result.status,
+        producedAt: result.produced_at,
+        document: JSON.parse(result.result_json),
+      } : null,
+    };
+  });
+
+
+/** Admin-only index of recent AI tasks across all persisted lifecycle states. */
+export const listRecentAiTasks = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const, tasks: [] };
+  }
+
+  const rows = await db.prepare(
+    `SELECT r.task_id,r.tenant_id,r.principal_kind,r.principal_id,r.mode,
+            r.envelope_json,r.state,r.version,r.created_at,r.updated_at,
+            a.approval_id,a.status AS approval_status,
+            p.plan_id,res.status AS result_status
+     FROM ai_task_runs r
+     LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
+     LEFT JOIN ai_task_execution_plans p ON p.task_id=r.task_id
+     LEFT JOIN ai_task_results res ON res.task_id=r.task_id
+     ORDER BY r.created_at DESC LIMIT 100`,
+  ).all<{
+    task_id: string; tenant_id: string; principal_kind: string; principal_id: string;
+    mode: string; envelope_json: string; state: string; version: number;
+    created_at: string; updated_at: string; approval_id: string | null;
+    approval_status: string | null; plan_id: string | null; result_status: string | null;
+  }>();
+
+  const tasks = (rows.results ?? []).flatMap((row) => {
+    try {
+      const envelope = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
+      return [{
+        taskId: row.task_id,
+        tenantId: row.tenant_id,
+        principal: { kind: row.principal_kind, id: row.principal_id },
+        mode: row.mode,
+        intent: envelope.intent,
+        resourceCount: envelope.resourceScope.length,
+        state: row.state,
+        version: row.version,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        approvalStatus: row.approval_status,
+        hasPlan: Boolean(row.plan_id),
+        resultStatus: row.result_status,
+      }];
+    } catch {
+      return [];
+    }
+  });
+  return { ok: true as const, tasks };
+});

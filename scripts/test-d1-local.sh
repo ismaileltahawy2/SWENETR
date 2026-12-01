@@ -75,7 +75,7 @@ for COLUMN in referral_tree_share_minor transaction_referral_share_minor commiss
   }
 done
 
-for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries association_reward_tahawy; do
+for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries association_reward_tahawy association_pool_rewards; do
   TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$TABLE_CHECK"
   printf '%s' "$TABLE_CHECK" | grep -Fq "$TABLE" || {
@@ -84,7 +84,45 @@ for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_ed
   }
 done
 
-for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_commission_component_accrual_matches_snapshot trg_budget_surplus_tahawy_currency_matches trg_budget_surplus_association_cap trg_association_reward_pool_cap_update trg_association_reserve_pool_cap_update trg_association_reward_tahawy_eligibility_guard trg_association_reward_eligibility_insert trg_association_reward_tahawy_no_payout_insert trg_user_referral_code_on_user_insert trg_stockout_route_insert_verified_state trg_stockout_route_receiver_must_be_merchant trg_stockout_route_status_requires_both_notifications trg_stockout_route_verified_year_guard trg_stockout_route_chain_product_not_already_routed trg_stockout_route_hop_product_chain_exclusive; do
+# Source-time precision columns are nullable for historical compatibility; new claim
+# eligibility is enforced by the source/claim triggers and application readback.
+for TABLE in products orders; do
+  ORDER_PRECISION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='currency_minor_digits' AND notnull=0;")"
+  printf '%s\n' "$ORDER_PRECISION_COLUMN_CHECK"
+  printf '%s' "$ORDER_PRECISION_COLUMN_CHECK" | grep -Fq 'currency_minor_digits' || {
+    echo "D1 smoke check failed: $TABLE.currency_minor_digits is missing or not nullable for unproven currencies" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_product_currency_precision_immutable trg_product_egp_precision_snapshot_on_insert trg_order_precision_matches_product_on_insert trg_order_currency_precision_immutable; do
+  ORDER_PRECISION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$ORDER_PRECISION_TRIGGER_CHECK"
+  printf '%s' "$ORDER_PRECISION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: product/order precision trigger $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TABLE in association_pool_rewards association_reward_tahawy referral_tree_rewards; do
+  PRECISION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='source_minor_digits' AND notnull=0;")"
+  printf '%s\n' "$PRECISION_COLUMN_CHECK"
+  printf '%s' "$PRECISION_COLUMN_CHECK" | grep -Fq 'source_minor_digits' || {
+    echo "D1 smoke check failed: $TABLE.source_minor_digits is missing or not legacy-nullable" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_association_pool_reward_precision_immutable trg_association_reward_tahawy_precision_immutable trg_referral_tree_reward_precision_immutable; do
+  PRECISION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$PRECISION_TRIGGER_CHECK"
+  printf '%s' "$PRECISION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: source precision immutability trigger $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_commission_component_accrual_matches_snapshot trg_budget_surplus_tahawy_currency_matches trg_budget_surplus_association_cap trg_association_reward_pool_cap_update trg_association_reserve_pool_cap_update trg_association_reward_tahawy_eligibility_guard trg_association_reward_eligibility_insert trg_association_reward_tahawy_no_payout_insert trg_user_referral_code_on_user_insert trg_stockout_route_insert_verified_state trg_stockout_route_receiver_must_be_merchant trg_stockout_route_status_requires_both_notifications trg_stockout_route_verified_year_guard trg_stockout_route_chain_product_not_already_routed trg_stockout_route_hop_product_chain_exclusive trg_stockout_route_hop_requires_three_fulfilled_sales; do
   TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TRIGGER_CHECK"
   printf '%s' "$TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -158,3 +196,62 @@ printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || 
   echo "D1 smoke check failed: project-share exception must default to disabled at version zero" >&2
   exit 1
 }
+
+# Horizontal referral cap and restock-epoch smoke checks. These checks intentionally
+# inspect Wrangler's local D1 emulator after applying the full migration chain;
+# they do not contact a remote/production database or claim concurrent-writer behavior.
+for TABLE in product_inventory_restock_events stockout_horizontal_entitlements; do
+  EPOCH_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\n' "$EPOCH_TABLE_CHECK"
+  printf '%s' "$EPOCH_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: restock/entitlement table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for COLUMN in product_id merchant_id actor_user_id canonical_product_id previous_stock quantity_added resulting_stock event_kind restock_epoch idempotency_key; do
+  RESTOCK_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('product_inventory_restock_events') WHERE name='$COLUMN';")"
+  printf '%s\n' "$RESTOCK_COLUMN_CHECK"
+  printf '%s' "$RESTOCK_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: product_inventory_restock_events.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for COLUMN in reward_id allocation_id order_id beneficiary_merchant_id source_product_id canonical_product_id restock_epoch route_id chain_id hop_id order_snapshot_id fulfillment_evidence_id; do
+  ENTITLEMENT_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('stockout_horizontal_entitlements') WHERE name='$COLUMN';")"
+  printf '%s\n' "$ENTITLEMENT_COLUMN_CHECK"
+  printf '%s' "$ENTITLEMENT_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: stockout_horizontal_entitlements.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for INDEX in idx_product_inventory_restock_epoch idx_stockout_horizontal_entitlement_cap; do
+  EPOCH_INDEX_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
+  printf '%s\n' "$EPOCH_INDEX_CHECK"
+  printf '%s' "$EPOCH_INDEX_CHECK" | grep -Fq "$INDEX" || {
+    echo "D1 smoke check failed: required restock/entitlement index $INDEX is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_product_inventory_restock_event_valid trg_product_inventory_restock_event_apply trg_product_inventory_restock_event_immutable trg_product_inventory_restock_event_no_delete trg_stockout_route_hop_restock_epoch_valid trg_stockout_route_legacy_restock_epoch_valid trg_stockout_horizontal_entitlement_cap trg_stockout_horizontal_entitlement_immutable trg_stockout_horizontal_entitlement_no_delete trg_transaction_referral_reward_requires_horizontal_entitlement trg_transaction_referral_reward_record_horizontal_entitlement trg_stockout_horizontal_entitlements_no_replace trg_commission_referral_settlement_beneficiary_cohort_valid; do
+  EPOCH_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EPOCH_TRIGGER_CHECK"
+  printf '%s' "$EPOCH_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: restock/entitlement guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# Verify the route and legacy compatibility records both carry the nullable
+# epoch snapshot. NULL is retained for historical, non-attributable records.
+for TABLE in stockout_route_hops stockout_referral_routes; do
+  ROUTE_EPOCH_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='source_restock_epoch';")"
+  printf '%s\n' "$ROUTE_EPOCH_CHECK"
+  printf '%s' "$ROUTE_EPOCH_CHECK" | grep -Fq 'source_restock_epoch' || {
+    echo "D1 smoke check failed: $TABLE.source_restock_epoch is missing" >&2
+    exit 1
+  }
+done

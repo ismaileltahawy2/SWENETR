@@ -98,6 +98,11 @@ export function summarizeTahawyAggregationLedger(
 export type TahawyCurrencyContextEntry = TahawyAggregationLedgerEntry & {
   source_currency: string;
   source_minor_digits: number;
+  /**
+   * Trusted, persisted source-definition release identity. This helper never
+   * resolves or invents the ID; callers must supply it from immutable source evidence.
+   */
+  source_currency_definition_release_id: string;
 };
 
 /**
@@ -110,9 +115,15 @@ export function summarizeTahawyAggregationByCurrencyContext(
 ): Array<{
   sourceCurrency: string;
   sourceMinorDigits: number;
+  sourceCurrencyDefinitionReleaseId: string;
   summary: TahawyAggregationLedgerSummary;
 }> {
-  const contexts = new Map<string, { currency: string; minorDigits: number; entries: TahawyAggregationLedgerEntry[] }>();
+  const contexts = new Map<string, {
+    currency: string;
+    minorDigits: number;
+    definitionReleaseId: string;
+    entries: TahawyAggregationLedgerEntry[];
+  }>();
   for (const entry of entries) {
     if (typeof entry.source_currency !== "string" || !/^[A-Z]{3}$/.test(entry.source_currency)) {
       throw new TypeError("TAHAWY source currency context is invalid");
@@ -120,20 +131,34 @@ export function summarizeTahawyAggregationByCurrencyContext(
     if (!Number.isInteger(entry.source_minor_digits) || entry.source_minor_digits < 0 || entry.source_minor_digits > 4) {
       throw new TypeError("TAHAWY source currency precision is invalid");
     }
-    const key = `${entry.source_currency}:${entry.source_minor_digits}`;
+    if (
+      typeof entry.source_currency_definition_release_id !== "string" ||
+      entry.source_currency_definition_release_id.length === 0 ||
+      entry.source_currency_definition_release_id !== entry.source_currency_definition_release_id.trim()
+    ) {
+      throw new TypeError("TAHAWY source currency definition release identity is invalid");
+    }
+    const definitionReleaseId = entry.source_currency_definition_release_id;
+    const key = JSON.stringify([entry.source_currency, entry.source_minor_digits, definitionReleaseId]);
     const context = contexts.get(key) ?? {
       currency: entry.source_currency,
       minorDigits: entry.source_minor_digits,
+      definitionReleaseId,
       entries: [],
     };
     context.entries.push(entry);
     contexts.set(key, context);
   }
   return [...contexts.values()]
-    .sort((a, b) => a.currency.localeCompare(b.currency) || a.minorDigits - b.minorDigits)
+    .sort((a, b) =>
+      a.currency.localeCompare(b.currency) ||
+      a.minorDigits - b.minorDigits ||
+      a.definitionReleaseId.localeCompare(b.definitionReleaseId),
+    )
     .map((context) => ({
       sourceCurrency: context.currency,
       sourceMinorDigits: context.minorDigits,
+      sourceCurrencyDefinitionReleaseId: context.definitionReleaseId,
       summary: summarizeTahawyAggregationLedger(context.entries),
     }));
 }

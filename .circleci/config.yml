@@ -40,10 +40,49 @@ jobs:
           name: Local D1 migration smoke test (local emulator only)
           command: bun run test:d1:local
       - run:
+          name: Generate read-only PDSE source-evidence inventory
+          command: bun run pdse:inventory > pdse-source-evidence-inventory.json
+      - run:
+          name: Verify audited PDSE domain source-file map
+          command: bun run pdse:verify-source-map
+      - run:
+          name: Verify P0-A financial source-to-consumer lineage
+          command: bun run pdse:verify-p0a-lineage
+      - store_artifacts:
+          path: pdse-source-evidence-inventory.json
+          destination: pdse/pdse-source-evidence-inventory.json
+      - run:
+          name: Generate immutable PDSE work-package plan
+          command: bun run pdse:plan changes/SWN-20261110-PDSE-001.json > pdse-generated-plan.json
+      - run:
+          name: Verify generated PDSE work-package plan
+          command: node scripts/verify-pdse-plan-artifact.mjs pdse-generated-plan.json
+      - run:
+          name: Generate dependency-aware PDSE human review readiness
+          command: bun run pdse:dispatch-readiness pdse-generated-plan.json > pdse-dispatch-readiness.json
+      - store_artifacts:
+          path: pdse-dispatch-readiness.json
+          destination: pdse/pdse-dispatch-readiness.json
+      - run:
+          name: Generate PDSE human acceptance synchronization ledger
+          command: bun run pdse:synchronize pdse-generated-plan.json > pdse-synchronization-ledger.json
+      - run:
+          name: Verify PDSE human acceptance synchronization ledger
+          command: bun run pdse:verify-synchronization pdse-synchronization-ledger.json pdse-generated-plan.json
+      - store_artifacts:
+          path: pdse-synchronization-ledger.json
+          destination: pdse/pdse-synchronization-ledger.json
+      - store_artifacts:
+          path: artifacts/pdse/plans/SWN-20261110-PDSE-001.plan.json
+          destination: pdse/plans/SWN-20261110-PDSE-001.plan.json
+      - store_artifacts:
+          path: pdse-generated-plan.json
+          destination: pdse/pdse-generated-plan.json
+      - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing|feat/stockout-route-chain-snapshots-prstack-20261101|feat/referral-tree-path-contributions-prstack-20261102|feat/transaction-referral-target-next-hop-20261103|feat/commission-250bp-referral-writer-integration-20261103|feat/automatic-referral-settlement-after-fulfillment-20261103|feat/partial-reversal-on-referral-settlement-stack-20261104)
+              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing|feat/stockout-route-chain-snapshots-prstack-20261101|feat/referral-tree-path-contributions-prstack-20261102|feat/transaction-referral-target-next-hop-20261103|feat/commission-250bp-referral-writer-integration-20261103|feat/automatic-referral-settlement-after-fulfillment-20261103|feat/partial-reversal-on-referral-settlement-stack-20261104|docs/parallel-development-engine-20261110)
                 bun run build:cloudflare
                 bun run check:server-transport
                 bun run test:http-rpc-security

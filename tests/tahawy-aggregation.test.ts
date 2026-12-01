@@ -94,12 +94,13 @@ describe("non-issuing TAHAWY aggregation planning", () => {
 describe("currency-scoped TAHAWY aggregation", () => {
   test("never combines balances from different source currencies", () => {
     const summaries = summarizeTahawyAggregationByCurrencyContext([
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "EGP", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "5000000000", source_currency: "USD", source_minor_digits: 2 },
-      { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1000000000", source_currency: "EGP", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "EGP", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
+      { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "5000000000", source_currency: "USD", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
+      { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1000000000", source_currency: "EGP", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
     ] as const);
     expect(summaries).toHaveLength(2);
     expect(summaries[0].sourceCurrency).toBe("EGP");
+    expect(summaries[0].sourceCurrencyDefinitionReleaseId).toBe("six-list-one-internal-r1");
     expect(summaries[0].summary.eligibleTahawyTotal).toBe(4_000_000_000n);
     expect(summaries[0].summary.plan.choiceThresholdReached).toBe(false);
     expect(summaries[1].sourceCurrency).toBe("USD");
@@ -107,28 +108,29 @@ describe("currency-scoped TAHAWY aggregation", () => {
     expect(summaries[1].summary.plan.choiceThresholdReached).toBe(false);
   });
 
-  test("keeps a 500-unit mixed-currency example partitioned by original currency", () => {
+  test("does not pool threshold progress across different source currencies", () => {
     const summaries = summarizeTahawyAggregationByCurrencyContext([
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "125", source_currency: "USD", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "200", source_currency: "EUR", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "175", source_currency: "SAR", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "USD", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "EUR", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "SAR", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
     ] as const);
 
     expect(summaries).toHaveLength(3);
     expect(summaries.map((item) => [item.sourceCurrency, item.summary.eligibleTahawyTotal])).toEqual([
-      ["EUR", 200n],
-      ["SAR", 175n],
-      ["USD", 125n],
+      ["EUR", 5_000_000_000n],
+      ["SAR", 5_000_000_000n],
+      ["USD", 5_000_000_000n],
     ]);
-    // The display/reporting layer must not mistake the 500 source-context units
-    // for one currency-denominated wallet balance or one SWENETR conversion base.
-    expect(summaries.reduce((total, item) => total + item.summary.eligibleTahawyTotal, 0n)).toBe(500n);
+    // Each original-currency context remains below its own threshold. A raw sum
+    // across currencies must never unlock a shared SWENETR choice.
+    expect(summaries.every((item) => item.summary.plan.plannedSwenetrUnits === 50n)).toBe(true);
+    expect(summaries.every((item) => item.summary.plan.choiceThresholdReached === false)).toBe(true);
   });
 
   test("keeps conflicting precision metadata in separate contexts", () => {
     const summaries = summarizeTahawyAggregationByCurrencyContext([
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EUR", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EUR", source_minor_digits: 3 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EUR", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EUR", source_minor_digits: 3, source_currency_definition_release_id: "six-list-one-internal-r1" },
     ] as const);
     expect(summaries).toHaveLength(2);
     expect(summaries.map((item) => item.sourceMinorDigits)).toEqual([2, 3]);
@@ -136,12 +138,51 @@ describe("currency-scoped TAHAWY aggregation", () => {
     expect(summaries[1].summary.eligibleTahawyTotal).toBe(7_000_000_000n);
   });
 
-  test("fails closed on malformed currency context", () => {
+
+
+  test("keeps same-currency and same-precision entries separate across definition releases", () => {
+    const summaries = summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EGP", source_minor_digits: 2, source_currency_definition_release_id: "egp-release-a" },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "9000000000", source_currency: "EGP", source_minor_digits: 2, source_currency_definition_release_id: "egp-release-b" },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "3000000000", source_currency: "EGP", source_minor_digits: 2, source_currency_definition_release_id: "egp-release-a" },
+    ] as const);
+
+    expect(summaries).toHaveLength(2);
+    expect(summaries.map((item) => item.sourceCurrencyDefinitionReleaseId)).toEqual([
+      "egp-release-a",
+      "egp-release-b",
+    ]);
+    expect(summaries.map((item) => item.summary.eligibleTahawyTotal)).toEqual([
+      10_000_000_000n,
+      9_000_000_000n,
+    ]);
+  });
+
+  test("fails closed when source definition release identity is missing or malformed", () => {
+    const base = {
+      entry_kind: "claim" as const,
+      route_choice: "swenetr_threshold" as const,
+      amount_tahawy: "1",
+      source_currency: "EGP",
+      source_minor_digits: 2,
+    };
     expect(() => summarizeTahawyAggregationByCurrencyContext([
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "egp", source_minor_digits: 2 },
+      { ...base, source_currency_definition_release_id: "" },
     ])).toThrow(TypeError);
     expect(() => summarizeTahawyAggregationByCurrencyContext([
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "EGP", source_minor_digits: 5 },
+      { ...base, source_currency_definition_release_id: " egp-release-a" },
+    ])).toThrow(TypeError);
+    expect(() => summarizeTahawyAggregationByCurrencyContext([
+      { ...base },
+    ] as never)).toThrow(TypeError);
+  });
+
+  test("fails closed on malformed currency context", () => {
+    expect(() => summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "egp", source_minor_digits: 2, source_currency_definition_release_id: "six-list-one-internal-r1" },
+    ])).toThrow(TypeError);
+    expect(() => summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "EGP", source_minor_digits: 5, source_currency_definition_release_id: "six-list-one-internal-r1" },
     ])).toThrow(TypeError);
   });
 });

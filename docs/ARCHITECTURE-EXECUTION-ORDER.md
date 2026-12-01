@@ -1,9 +1,9 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-09  
+**Last reconciled:** 2026-11-13  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Working branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft; PR #71 remains independent)  
+**Current review branch:** `docs/parallel-development-engine-20261110` (source/test-verified checkpoint: `87814d76e1ca6d1752c16551c662a832eaa6962d`; later documentation-only commits must be revalidated on their own exact head). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
 ## Non-negotiable project guardrails
@@ -12,24 +12,28 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The new-sale commission is 2.5% (250bp) of eligible gross sale value, calculated separately from the merchant-listed price and split equally between buyer and seller: 1.25% each. It is never embedded in or used to uplift the merchant-listed price. Historical 1% allocations remain unchanged.
-- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price; payer responsibility is 1.25% buyer + 1.25% seller. The resulting commission is allocated 50% project share, 20% horizontal transaction referral, 20% vertical registration referral, and 10% Merchant Association. Horizontal and vertical referral pools are independent; an absent horizontal path sends its 20% to Budget Surplus, never to vertical, and an absent vertical path sends its 20% to Budget Surplus. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
+- Preserve the merchant-listed product price. The platform commission for new eligible sales is 2.5% of eligible gross sale value, calculated separately from the merchant-listed price and split equally between buyer and seller (1.25% each); it is not a merchant price uplift. Historical 1% source records remain immutable; the owner-approved retroactive 2.5% policy requires a separately evidenced, append-only adjustment path rather than rewriting original records.
+- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price with 1.25% buyer and 1.25% seller payer responsibility. Split the resulting commission 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical source rows remain immutable; retroactive policy differences must be identified through a complete read-only population scan and resolved only through approved append-only adjustments with funding, liability, eligibility and source-currency evidence.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
 - Stockout matching must be exact against trusted, pre-recorded product specifications. A similarity score or guessed match is insufficient.
 - A green CI run validates only the commands that actually ran. It does not prove D1 concurrency, authenticated end-to-end behavior, legal readiness, or production readiness.
 
+## Current owner-approved commission payer and gate rule — 2026-11-30
+
+The current 2.5% (250bp) commission is split equally between buyer and seller (1.25% each), calculated separately from the merchant-listed value. The allocation remains 50% SWENETR, 10% Association, 20% horizontal transaction referral, and 20% vertical merchant-registration referral. Horizontal and vertical shares are independent: an absent path sends its own 20% to Budget Surplus and never to the other referral channel. With the commission gate closed, an order may be created but remains held in the store; reopening activates that same order after payment evidence is recorded. No customer receipt is issued before payment evidence. This supersedes older buyer-pays-only descriptions in this plan. No live collection, payout, settlement, or deployment is authorized.
+
 ## Sequential execution queue
 
 ### Phase 0 — Baseline and scope reconciliation
-**Status: IN PROGRESS — required before reliable whole-project percentages.**
+**Status: PARTIALLY RECONCILED — source inventory captured; integration cleanup remains blocked pending owner direction.**
 
-1. Inventory active branches, draft PRs, migration files, test files, CI configuration, and owner-approved decisions.
+1. Inventory active branches, draft PRs, migration files, test files, CI configuration, and owner-approved decisions. Current API inventory: 74 branches and 54 open PRs, all 54 drafts.
 2. Identify duplicate/conflicting implementations and migration-number collisions before integration.
 3. Build an atomic deliverable register. Each item must link to source, test, CI, review, or runtime evidence.
 4. Mark each deliverable as NOT STARTED / IN PROGRESS / CODED / TESTED / PRODUCTION VERIFIED / BLOCKED. Do not estimate an overall percentage until this inventory is reconciled.
 
-**Exit gate:** one ordered backlog with dependencies and evidence links; no speculative completion percentages.
+**Exit gate:** one ordered backlog with dependencies and evidence links; no speculative completion percentages. The current active integration chain is PR #74 → #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a parallel branch off the #66 base, not an ancestor of #68. Do not merge, close, rebase or rewrite any of these PRs without explicit owner direction; first complete source/test reconciliation on the selected branch. The 54-draft backlog is a major integration risk, not 54 independently accepted deliverables.
 
 ### Phase 1 — CI and repository safety
 1. Keep frozen-lockfile installation, UI checks, adaptation checks, typecheck, test suite, and build in the validation path.
@@ -58,7 +62,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price, with 1.25% payer responsibility for each of buyer and seller, using approved exact arithmetic and safe bounds. Preserve historical 1%/100bp allocations without recalculation.
+1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price with 1.25% buyer and 1.25% seller payer responsibility, using the approved exact integer rounding and safe bounds. Preserve original 1%/100bp source rows unchanged, but include eligible historical transactions in the owner-approved retroactive 2.5% reconciliation; any correction must be a separately authorized append-only adjustment, never an in-place rewrite.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
@@ -463,12 +467,12 @@ The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928
 
 ## 2026-11-05 — Buyer-paid commission presentation and collection boundary
 
-**Approved policy:** the total commission is 2.5%, with 1.25% borne by the buyer and 1.25% by the seller. The merchant-listed product price remains unchanged; commission is a separate accounting amount.
+**Approved policy:** the buyer bears the 2.5% commission, disclosed as a separate checkout line item; the merchant-listed product price remains unchanged.
 
 **Current implementation evidence:**
 - `src/routes/index.tsx` explicitly states that no electronic amount is collected and submits a request-only order. The product listing displays the merchant's recorded price; no separate commission line item is rendered in the inspected checkout flow.
 - `placeOrder` stores `orders.total_minor` as the merchant-listed subtotal and `commission_basis_minor` as the eligible gross basis. The order schema has no commission-fee amount or buyer-payable-total snapshot.
-- The 2.5% commission is calculated from the accepted merchant-listed gross value. The commission gate controls completion: when closed, the order may be created and retained in the store/holding state; reopening the gate activates the existing order rather than creating a replacement. A customer receipt is not issued until the required commission is paid.
+- The 2.5% fee is calculated later in fulfillment when the commission allocation is created. This proves an accounting allocation, not a charge, receipt, invoice, payment capture, or offline collection.
 
 **Ordered work before claiming buyer collection is implemented:**
 1. Preserve three separate concepts in the order contract: merchant-listed subtotal, separately calculated buyer commission, and buyer-payable total. Do not overwrite the merchant-listed amount with a fee-inclusive amount.
@@ -477,7 +481,7 @@ The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928
 4. Add bilingual checkout disclosure and a separate fee line item only when the amount, currency/precision snapshot, payer, and due point are authoritative. Idempotent order replay must return the original fee/total snapshot, not recompute from a changed product or policy.
 5. Add acceptance tests for fee arithmetic, buyer total, no merchant-price mutation, duplicate checkout retries, cancelled/unfulfilled orders, refunds/reversals, and the explicit “not collected” state when no collection evidence exists.
 
-**Implementation boundary:** enforce the approved commission gate before completing the sale. Do not infer payment from an allocation row; persist auditable payment evidence before completion/receipt. If the gate is closed, preserve the original order and activate it when reopened; do not create a second order. No production collection, payout, settlement, or deployment is authorized by this architecture correction.
+**Owner decision required before implementation:** confirm when the buyer's 2.5% fee becomes due and how it is collected while electronic payments are disabled. Until then, keep the policy recorded as buyer-pays but the collection feature marked NOT IMPLEMENTED; never display a paid/collected status or treat the commission ledger allocation as proof of buyer payment.
 
 No payment integration, checkout fee, order field, invoice, receipt, collection record, or financial movement was added in this checkpoint.
 
@@ -935,3 +939,385 @@ The design proposal now specifies the held-liability disposition lifecycle as an
 ### Association held-liability authority alignment — 2026-11-09
 
 Reconciled the Association held-liability proposal with the owner-approved `OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`. The general request/approval/execution/independent-audit role separation is already approved and authoritative; it is not an open decision. Only Association-specific accounting classification and any permitted later disposition/release remain unresolved. The referral-reserve exception destination is source-family-specific and must not be generalized to Association TAHAWY. No implementation or financial transition is authorized.
+
+## Owner priority direction — 2026-11-13: core product architecture takes precedence
+
+The owner explicitly directed that the team must spend its main effort on SWENETR's foundational product/system architecture and must not spend a large share of time expanding the Parallel Development Engine (PDSE).
+
+**Priority adjustment:**
+1. Core SWENETR system architecture is now the active architecture workstream.
+2. PDSE is a supporting verification/planning utility. Its feature expansion is paused; only maintenance strictly required to protect existing evidence or validate a core-architecture deliverable is allowed.
+3. Do not create more PDSE layers, analyzers, schedulers, lineage maps, or review-task generators unless a concrete core-architecture dependency requires them.
+4. Work from the product architecture outward: context boundaries → canonical entities/aggregates → identity/authority → order and route lifecycle → inventory and fulfillment → financial source-of-truth boundaries → agent operating model → integration gateway → read models and user journeys.
+5. Every architecture artifact must distinguish owner-approved policy, source-confirmed implementation, proposed target design, and unresolved owner decision. A proposed design is not silently frozen or implemented.
+6. Reconcile this work with the existing governance rule to preserve the approved vision and sequence implementation by dependency. No deployment, production writes, payouts, financial activation, or paid dependencies are authorized.
+
+**Active deliverables and exit gates:**
+- CORE-01: system context, planes and bounded-context catalog — baseline created in SWN-ARCH-CORE-001; needs owner review and source reconciliation.
+- CORE-02: canonical entity/aggregate catalog, ownership and immutable identifiers — next.
+- CORE-03: identity, business roles, delegated staff and authorization matrix.
+- CORE-04: order, route, inventory reservation, fulfillment, cancellation and consent state machines.
+- CORE-05: financial source-of-truth and separate ledger-family map, preserving all current money rules.
+- CORE-06: AI agent roles, autonomy tiers, approval and independent assurance model.
+- CORE-07: integration capability gateway and jurisdiction/legal gate.
+- CORE-08: command/query/event contracts, modular-monolith module boundaries and database write ownership.
+- CORE-09: role-specific user journeys and synchronized UI surface map.
+
+The next deliverable must be CORE-02, not another PDSE enhancement.
+
+### Core architecture work status — 2026-11-13
+
+- CORE-01 system context, architecture planes and bounded-context baseline: **DRAFTED** in `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md` and structured model `schemas/swenetr-core-architecture-v1.json`.
+- CORE-02 canonical entities/aggregates and ownership boundaries: **DRAFTED** in `docs/SWENETR-CORE-ENTITY-AGGREGATE-CATALOG-20261113.md` and `schemas/swenetr-core-entity-aggregate-catalog-v1.json`.
+- CORE-04 order/route/inventory lifecycle baseline: **DRAFTED** in `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`. Current order states and stockout route-record states are explicitly separated from proposed target route/reservation states.
+- CORE-03 identity/business membership and scoped authorization matrix: **NEXT ACTIVE DELIVERABLE**. The current source role enum is not to be mistaken for the full target actor/business model.
+- CORE-05 financial source-of-truth and ledger-family boundaries follows the identity and transaction contracts.
+- All three drafted artifacts are architecture proposals, not frozen implementation contracts. No runtime or schema migration was made by these architecture commits.
+
+### Core architecture status update — 2026-11-13 (continued)
+
+- CORE-03 identity, business membership, delegated roles and scoped authorization: **DRAFTED** in `docs/SWENETR-IDENTITY-BUSINESS-MEMBERSHIP-AUTHORIZATION-ARCHITECTURE-20261113.md` and `schemas/swenetr-identity-authorization-model-v1.json`.
+- CORE-04 order, route and inventory lifecycle: **DRAFTED** in `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`.
+- Next active deliverable: **CORE-05 financial source-of-truth and ledger-family architecture**, with source-specific ownership and explicit separation of allocation, reserve, ledger, TAHAWY, Association, Budget Surplus and settlement. Preserve the 2.5% policy and all existing currency/wallet restrictions; do not implement financial changes.
+
+### Financial architecture status — 2026-11-13
+
+- CORE-05 financial source-of-truth and ledger-family architecture: **DRAFTED** in `docs/SWENETR-FINANCIAL-SOURCE-OF-TRUTH-LEDGER-ARCHITECTURE-20261113.md` and `schemas/swenetr-financial-source-of-truth-v1.json`.
+- The model preserves the 2.5% gross-sale commission and 50/20/20/10 split, separates registration and transaction referral, and keeps project share, Association, TAHAWY, Budget Surplus, reserves, ledgers, FX reporting and future settlement distinct.
+- Source gaps are recorded without assigning unresolved workstream ownership or authorizing any financial change.
+- Next active deliverable: **CORE-06 AI operating architecture** — orchestrator, specialist roles, delegated authority, autonomy tiers, approval, audit and emergency stop. Then CORE-07 integration gateway and CORE-08 internal command/query/event contracts.
+
+
+## CORE-06 — AI operating architecture — 2026-11-13
+
+**Status: DRAFTED; target design only.** Added:
+- `docs/SWENETR-AI-OPERATING-ARCHITECTURE-20261113.md`
+- `schemas/swenetr-ai-operating-architecture-v1.json`
+
+The model defines the orchestrator boundary, specialist registry, typed task envelope, autonomy tiers A0–A4, independent approval, capability revocation, tenant/resource isolation, untrusted tool-output handling, audit, retries, timeout semantics, circuit breakers and emergency stop. It explicitly prohibits agent-controlled financial writes, payout, reserve release, permission self-escalation and owner impersonation.
+
+**Evidence boundary:** this is not evidence of an existing production multi-agent runtime. The repository master plan describes the full-stack TanStack Start / Cloudflare Worker / D1 application, but no agent runtime is asserted by this design. A dedicated source inventory of model clients, queues, worker entrypoints, connector adapters and audit mechanisms remains a prerequisite to implementation.
+
+**Acceptance gates:** source inventory; identity/principal contract alignment; task/capability contract; read-only orchestrator prototype; tenant-isolation/default-deny/approval-separation tests; prompt-injection and untrusted-output tests; audit/replay/idempotency/timeout/emergency-stop tests. A2 remains disabled until a bounded action and owner approval are explicit. A3/A4 remain disabled/prohibited.
+
+**Next priority: CORE-07 — integration capability gateway**, including typed connector capabilities, provider/jurisdiction gates, credential isolation, manual fallback and per-tenant consent. CORE-08 internal command/query/event contracts follows, then synchronized role journeys and UI surfaces. CORE-06 does not authorize runtime changes, migrations, financial actions, paid providers, deployment or publication.
+
+
+## CORE-07 — integration capability gateway — 2026-11-13
+
+**Status: DRAFTED; target design only.** Added:
+- `docs/SWENETR-INTEGRATION-CAPABILITY-GATEWAY-20261113.md`
+- `schemas/swenetr-integration-capability-gateway-v1.json`
+
+The gateway defines typed provider capabilities, owning context, tenant/resource scope, consent, data classification, jurisdiction/legal status, secret isolation, quotas, idempotency, webhook verification, lifecycle states, manual fallback and emergency suspension. Unknown or incomplete capabilities fail closed; no connector is enabled by this document.
+
+The current application baseline references Cloudflare Worker bindings and D1, but that is not proof of any external provider integration. A source inventory of SDKs, environment bindings, webhook routes, secret references and outbound network usage is required before implementation.
+
+**Next priority: CORE-08 — internal command/query/event contracts**, including ownership, authorization, idempotency, transaction boundaries, event delivery and read-model projections. After CORE-08, reconcile CORE-09 role journeys and synchronized UI surfaces. Payment/financial rails remain disabled pending separate legal, security, accounting and owner approval.
+
+
+## CORE-08 — internal command/query/event contracts — 2026-11-13
+
+**Status: DRAFTED; target contracts only.** Added:
+- `docs/SWENETR-INTERNAL-COMMAND-QUERY-EVENT-CONTRACTS-20261113.md`
+- `schemas/swenetr-internal-contracts-v1.json`
+
+Defines distinct command, query and event semantics; canonical envelopes; single aggregate write ownership; scoped authorization; idempotency and concurrency guards; transaction boundaries; at-least-once event delivery with consumer deduplication; preferred transactional outbox; error taxonomy; and rebuildable read models. It explicitly does not claim exactly-once delivery or a currently implemented transactional outbox.
+
+**Source evidence boundary:** project master-plan evidence records D1 tables for users, sessions, products, orders and order events; UUIDs and an event log exist, while full idempotency/backup review remains pending. Basic role checks and session controls are recorded as shipped. These plan entries are not fresh source-level proof of each handler or transaction guarantee. Current write paths, order_events ownership/semantics, D1 outbox feasibility and idempotency coverage must be inventoried before runtime refactoring.
+
+**Next priority: CORE-09 — role-specific user journeys and synchronized UI surface map**, tracing each actor's goals through domain commands, queries, events, approval gates, integration dependencies, screen states and failure recovery. Then conduct a focused source-to-contract reconciliation before selecting the first implementation slice. No message broker, schema migration, financial writer, payout, external side effect, deployment or publication is authorized.
+
+
+## CORE-09 — role journeys and synchronized UI surface map — 2026-11-13
+
+**Status: DRAFTED; target journeys only.** Added:
+- `docs/SWENETR-ROLE-JOURNEYS-UI-SURFACE-ARCHITECTURE-20261113.md`
+- `schemas/swenetr-role-journeys-ui-map-v1.json`
+
+Maps ten journeys (visitor/customer, order lifecycle, merchant offers, inventory/fulfillment, rerouting, supplier demand, business delegation, support, finance/audit and owner governance) to bounded contexts, UI surfaces, commands, queries, events and approval gates. Defines shared UI states, mobile/desktop and RTL/LTR constraints, and mandatory architecture-to-UI traceability.
+
+The map is a target design. Existing routes/components/server handlers still require a route-by-route source reconciliation; no new role, permission, route or UI runtime was created.
+
+### Core architecture baseline completion checkpoint
+
+CORE-01 through CORE-09 now have draft architecture artifacts. This completes the **first target-architecture documentation pass**, not source validation or implementation. Next phase is a focused source-to-architecture reconciliation: enumerate current routes, server actions, D1 migrations, aggregate writes, authorization checks, event/idempotency behavior and existing UI surfaces; mark each journey implemented/partial/missing/unverified. Then choose one bounded non-financial vertical slice and implement domain contract plus UI together. Do not add more architecture engines or PDSE features absent a concrete dependency.
+
+
+## CORE-10 — initial source-to-architecture reconciliation — 2026-11-13
+
+**Status: PARTIAL; static source inspection only.** Added:
+- `docs/SWENETR-CORE-SOURCE-RECONCILIATION-20261113.md`
+- `schemas/swenetr-core-source-reconciliation-v1.json`
+
+Directly inspected current-branch source for server commerce functions, D1 bindings, the initial commerce migration, route conventions, public storefront, login and merchant dashboard. Confirmed session-cookie lookup, customer/merchant/supplier role enum, server-side merchant checks, owner-only Budget Surplus read gate, UUID-idempotent order replay, guarded D1 order/stock/event batch, route snapshots, cancellation stock restoration and primary readback.
+
+Important correction to the target design assumptions: order placement already has meaningful idempotency/readback and route-snapshot protections. Preserve them; do not replace them with a generic command framework. Conversely, the `order_events` table and writes do not establish a general transactional outbox or event bus. Delegated memberships, complete role journeys and production agent runtime remain unverified/target-only.
+
+**Next execution order:** (P0) inventory all migrations and reconcile current D1 schema; (P0) trace order placement/cancel/fulfillment invariants and tests; (P0) trace financial writes through allocation/reserve/ledger/settlement; (P1) enumerate all routes and auth gates; (P1) reconcile event semantics and delegated identity; then select a bounded non-financial vertical slice. This is evidence work, not another PDSE expansion. No runtime or database changes authorized.
+
+
+## P0 financial writer source trace — 2026-11-13
+
+Added:
+- `docs/SWENETR-FINANCIAL-WRITER-SOURCE-TRACE-20261113.md`
+- `schemas/swenetr-financial-writer-source-trace-v1.json`
+
+Static inspection traced the current merchant fulfillment handler through 250bp fee calculation, 50/20/20/10 split, exact TAHAWY accruals, Association eligibility/rechecks, held referral and Association reserves, Budget Surplus entries, allocation/fulfillment guard batch, primary readback recovery and the separate verified referral destination writer. The referral writer creates immutable held destinations and audit evidence; it is not a cash payout rail.
+
+Critical finding: current fulfillment and financial allocation are coupled in one guarded D1 batch. Any future module extraction must preserve this atomicity/recovery and conservation behavior. The current referral share can remain held until registration and transaction attribution are independently verified. Historical 1% helper constants are deprecated compatibility only; migration 0171 admits new allocations only at 250bp and the 50/20/20/10 split.
+
+Test files are present for the major paths, but this source trace did not execute them. Next: map every table written by the fulfillment and referral writers to all migration guards and exact test assertions, then choose a non-financial implementation slice. No financial code changed.
+
+
+## First CORE-08 implementation slice — public catalog query — 2026-11-13
+
+**Code committed; CI verification pending.**
+- Added `src/lib/commerce/catalog-queries.ts` as a read-only public offer query module.
+- Updated `listProducts` in `src/lib/api/commerce.functions.ts` to delegate to the query module without changing its selected fields, active/not-deleted filter, ordering or 60-row limit.
+- Added `tests/catalog-queries.test.ts` for the projection, read-only SQL shape and empty-result behavior.
+
+This is the first bounded source implementation of the CORE-08 query boundary. It does not alter order placement, inventory, commission, financial writers, database schema or public routes. The test is authored but is not marked passed until exact-HEAD CI reports success.
+
+
+### Route inventory correction — 2026-11-13
+
+Completed a direct inventory of all 13 route-directory entries. The key gap is now explicit: `/app` redirects to `/dashboard` and is not a unified commerce workspace; supplier, customer order-history, delegated-staff and support-case workspaces have no dedicated routes in the current route directory. The developer route contains protected Budget Surplus access but also module placeholders; it is not a complete owner control plane. See the expanded route matrix in `docs/SWENETR-CORE-SOURCE-RECONCILIATION-20261113.md`.
+
+The first CORE-08 code slice is committed: public catalog query extracted into a read-only module and covered by an authored test. Its CI status remains pending; do not mark the test passed until exact-HEAD verification.
+
+
+## Second CORE-08 implementation slice — merchant dashboard read model — 2026-11-13
+
+**Code committed; CI verification pending.**
+- Added `src/lib/commerce/merchant-dashboard-queries.ts` to own the merchant-scoped products/orders/stats read projection.
+- Updated `getMerchantDashboard` to retain server-side merchant authentication before calling the read-model module.
+- Preserved all three SQL projections and their merchant filters.
+- Added `tests/merchant-dashboard-queries.test.ts` to verify all queries bind the authenticated merchant ID and reject an empty scope.
+
+This extracts read ownership only. No write handler, business rule, database schema or financial operation changed. The tests are authored and await exact-HEAD CI.
+
+
+## Third CORE-08 implementation slice — customer order history — 2026-11-13
+
+**Code committed; CI verification pending.**
+- Added `src/lib/commerce/customer-order-queries.ts`: read-only order history, always scoped by `orders.customer_user_id`, with a bounded 100-row newest-first projection.
+- Added authenticated `getMyCustomerOrders` server function. It uses a primary-backed session and returns no order rows for missing/non-customer sessions.
+- Added `src/routes/orders.tsx` as the customer workspace entry point, with loading/error/empty states and order status/value display.
+- Customer login and existing-session redirects now route customers to `/orders`; merchant and supplier behavior remains unchanged.
+- Added `tests/customer-order-queries.test.ts` for ownership binding, data minimization and empty identity rejection.
+
+The query intentionally does not return customer phone or delivery address. It is read-only and does not add cancellation, refund, payment or status mutation controls. The test is authored, not yet reported as passed.
+
+
+### Customer workspace navigation completion — 2026-11-13
+
+The storefront now resolves the current account role through the existing `getAccount` server function and shows **My orders / طلباتي** for authenticated customers, linking to `/orders`. Visitors and non-customer accounts retain the customer registration entry point. This closes the direct navigation loop between sign-in, storefront and customer order history.
+
+
+### CORE-10 update — customer workspace verified; supplier context remains undefined
+
+Customer order history is now implemented as a read-only, authenticated slice with SQL ownership filtering and minimized personal-data projection. Customer sign-in, storefront navigation and `/orders` are connected. CircleCI `verify` succeeded on `4d7f0240bb420fb8feef0fda1790bf98cd444b79`.
+
+Source inspection confirms a separate product gap: supplier currently exists only as an account role/registration option in the inspected commerce API. No supplier-specific API operations or workspace route were found. Next P0 discovery is to define the supplier bounded context from explicit business rules before creating supplier workflows; do not infer procurement, stock feeds or purchase-order behavior.
+
+
+### Customer order activity timeline — implementation slice 2
+
+Added a customer-only order activity detail route at `/orders/$orderId`.
+- Timeline reads are scoped by both the authenticated customer ID and requested order ID.
+- Only lifecycle event types `created`, `accepted`, `fulfilled`, and `cancelled` are returned.
+- Internal guard events, commission/referral events and free-text event notes are excluded from the customer response.
+- Added query tests for ownership binding, event allowlisting, omission of notes and missing-scope rejection.
+- Registered both customer routes in the checked-in TanStack route tree.
+
+This is read-only order visibility. It does not add cancellation, refund, payment, dispute or order-state mutation behavior.
+
+
+### Supplier account landing surface — implemented, operations not enabled
+
+Supplier registration and existing supplier sessions now route to authenticated `/supplier`. The page enforces the supplier role through the current server-derived session, redirects other roles, and clearly states that supplier offers, capacity management and supplier orders are not yet available. It intentionally does not expose merchant inventory or product-write APIs to suppliers. No supplier write API, verification workflow, schema migration or new capability grant was added.
+
+
+### Account workspace routing consolidation — 2026-11-13
+
+Added `src/lib/auth/workspace-routing.ts` as the single role-to-workspace mapping:
+- merchant → `/dashboard`
+- customer → `/orders`
+- supplier → `/supplier`
+
+Registration, existing-session login redirects, supplier route guards, and merchant-dashboard role guards now use this shared mapping. This also corrects the previous merchant-dashboard behavior that sent authenticated supplier accounts to the public home instead of their supplier workspace.
+
+Added `tests/account-workspace-routing.test.ts` for all three role mappings and explicit non-aliasing of supplier/customer to the merchant dashboard. The test is committed but runtime execution is pending CI.
+
+
+Supplier bounded-context review is captured in `docs/SWENETR-SUPPLIER-BOUNDED-CONTEXT-DECISION-BRIEF-20261113.md`. It records the merchant-only stockout recipient database trigger and distinguishes supply offers, assigned fulfillment, and direct supplier selling. No supplier write path or schema migration is authorized until the initial operating model and sale/fulfillment responsibilities are decided.
+
+
+### Merchant read-model currency isolation — implemented in source; exact-head CI pending
+
+Completed-sales dashboard totals are now grouped by the immutable order currency code and minor-unit precision. The UI renders separate buckets and does not convert or combine unlike currencies. Merchant inventory and order values use the same precision-aware formatter. Tests assert merchant scoping and distinct EGP/JPY buckets.
+
+Next in the commerce foundation:
+1. Audit all remaining amount-bearing read surfaces for implicit division by 100, default-two-digit formatting, or mixed-currency sums.
+2. Consolidate the display formatter at all customer/merchant/public surfaces without changing historical order snapshots.
+3. Separately review currency-definition release identity and immutable snapshot lineage before any financial-writer or migration proposal.
+
+
+### Customer order timeline stale-state and role-routing fix — source committed; CI pending
+
+- Reset timeline events, error, and loading state for each `orderId` navigation.
+- Hide timeline entries until the current request completes without error, preventing a previous order's events from flashing or persisting after a failed navigation.
+- Route every authenticated non-customer role through `workspacePathForRole`, including suppliers to `/supplier`.
+- No server write path, order lifecycle mutation, financial state, schema or migration changed.
+
+Next: verify this exact commit in CI, then continue the remaining amount-surface audit and customer/merchant order lifecycle read-model alignment.
+
+
+### Owner Budget Surplus precision lineage — source correction committed; CI pending
+
+The owner ledger no longer infers historical minor-unit precision from Intl currency defaults. Read rows and aggregate buckets now inherit `currency_minor_digits` through the immutable allocation → order relationship; totals separate currency, bucket, and precision. Unknown precision remains explicitly unavailable through the shared strict formatter. No financial writer, ledger mutation, migration, or payout behavior changed. Currency-definition release identity is still open and must not be inferred from this correction.
+
+Next: verify the exact head, then continue auditing remaining owner financial projections for missing source precision and release lineage before any write-path work.
+
+
+Follow-up: the owner summary UI exposes the precision bucket explicitly and keys rows by currency + precision + component, avoiding collisions when historical rows for one currency carry different recorded precision. Source committed; exact-head CI status must be checked after this documentation batch.
+
+
+### Stockout dashboard eligibility parity — source/test committed; CI pending
+
+Align the merchant product dashboard's displayed fulfilled-sales count with the stockout candidate API: count by merchant and canonical product identity, not listing-specific product ID; return zero for products without canonical identity. This removes a UI false-negative while leaving server-side eligibility policy unchanged. Test asserts the canonical identity query. Next: exact-head CI verification, then audit the remaining stockout dashboard predicates against the candidate API so no eligibility control is enforced only in the browser.
+
+
+### Stockout receiver eligibility — enforce three prior canonical sales on read and write
+
+The candidate API and route-creation handler now both require the receiving merchant to have at least three fulfilled orders for the same canonical product identity. The write handler rechecks this server-side; browser filtering is not treated as authorization. A contract test asserts both paths. No policy change or financial mutation. Verify exact-head CI before marking tested; then reconcile all other stockout eligibility predicates between candidate/read and mutation paths.
+
+
+### Public stockout route identity revalidation — source/test committed; CI pending
+
+The public route-options projection now rechecks the receiving and origin listings against the canonical identity captured by the route, and confirms the origin owner. This prevents stale or mismatched route choices from appearing in the storefront; order placement remains independently guarded. A source-contract test covers the predicates. Read-only query change only; no migration or financial mutation. Next: exact-head CI, then continue checking the storefront route projection against the immutable order-placement route snapshot contract.
+
+
+### Storefront route test precision — source/test committed; CI pending
+
+The public route-options test now scopes its SQL contract assertions to the listPublicStockoutRouteOptions handler instead of searching the full API module. This prevents unrelated code from satisfying the assertions accidentally. Test-only hardening; no runtime behavior changed. Verify on exact HEAD.
+
+
+### Public route projection now requires linked chain-hop evidence — source/test committed; CI pending
+
+The public route-options query now requires the legacy route-to-hop link and exact sequential hop/chain identity, including source/receiver product and merchant, canonical product and manufacturing year. This aligns the storefront's selectable routes with the order-placement snapshot prerequisite and hides historical rows lacking link evidence instead of presenting unusable choices. Added source-contract assertions. Read-only; no migration or financial write. Verify exact HEAD.
+
+
+### Public route prefix completeness — source/test committed; CI pending
+
+The storefront route-options query now fails closed unless the selected hop and every preceding hop form a contiguous, parent-linked chain prefix within the 1–3 hop limit. This aligns route discovery with the stricter immutable order-snapshot validator and avoids presenting malformed paths. Added focused source-contract assertions. Read-only change; exact-head CI pending.
+
+
+## 2026-11-13 — Architecture restart: baseline and validation gate
+
+The core architecture sequence is reset to the product foundation, not PDSE expansion: (1) canonical system context and bounded-context ownership; (2) entities/aggregates and identity authority; (3) order, inventory and route lifecycle; (4) financial source-of-truth and retroactive policy reconciliation; (5) command/query/event boundaries; (6) AI and integration permission gates; (7) role journeys and UI traceability; (8) end-to-end implementation slices. The architecture JSON contracts now have a dedicated automated contract test. A green CI result is recorded only against the exact tested HEAD and the complete commands in `.circleci/config.yml`; it does not prove production database state or external legal readiness.
+
+**Retroactive commission policy correction:** The approved 2.5% gross-sale policy applies retroactively to eligible historical transactions. Original historical order/allocation/ledger facts remain immutable. The current source contains a read-only population analyzer and strict new-allocation admission; it does not yet implement historical adjustment writers. The next financial gate is to finish the complete population/source-family map and funding/liability/eligibility decision model, then design idempotent append-only adjustment entries. No historical debit, credit, reserve release, buyer charge or payout is authorized by this architecture note.
+
+
+### Bounded route-query extraction — source and tests committed; CI pending
+
+The public stockout route projection now lives in src/lib/commerce/stockout-route-queries.ts. The server-function adapter delegates to the read model; it no longer owns the SQL. The projection remains read-only and preserves the route/chain identity, verified canonical product, live receiving stock and contiguous parent-linked prefix guards. Contract tests now assert the module boundary, and SQLite fixtures exercise a valid two-hop prefix, a missing parent and a missing first hop. No route writer, order writer, financial writer or migration changed. Exact-head CI must pass before this slice is marked tested.
+
+
+### Repository integration baseline — 2026-11-13
+
+The repository currently exposes 74 branches and 54 open pull requests, all drafts. The active work branch is docs/parallel-development-engine-20261110 and PR #74 is stacked on PR #72, which is stacked on PR #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a sibling/parallel path from the #66 base. This stack explains why branch-level green checks cannot be treated as an integrated mainline acceptance. No branch was merged, closed or rebased in this work. The architecture delivery path remains on the selected branch until the owner approves a consolidation strategy.
+
+PDSE is not the product architecture workstream. Keep its current CI safety checks only; do not expand PDSE feature scope while core commerce architecture, source ownership, order lifecycle, finance provenance and role journeys remain incomplete.
+
+
+### Exact-head validation result — source/test checkpoint
+
+CircleCI verify passed on commit 87814d76e1ca6d1752c16551c662a832eaa6962d. The configured job completed frozen-lockfile installation, UI and adaptation checks, ESLint, TypeScript typecheck, the smarter-test invocation, the complete Bun test suite, local D1 migration smoke test, PDSE read-only integrity checks, Cloudflare Worker build, server-transport check, HTTP/RPC security fault test and production build. This is a CI result for the exact checkpoint above, not a production deployment, production database inspection, legal review or payout acceptance.
+
+
+### Stockout chain identity hardening — 2026-11-13
+
+A follow-up review of the extracted public route read model found two gaps beyond sequence continuity: the chain's stored root snapshot was not compared with the first hop's source product/merchant, and each child hop's source product/merchant was not compared with its immediate parent's receiving product/merchant. The read model now rejects both mismatches. SQLite fixtures cover root-product mismatch and broken product/merchant handoffs in addition to the valid two-hop prefix, missing parent and missing first hop. These are read-only projection guards; no route/order/financial writer or migration changed. The new exact-head CI result is required before this follow-up is marked tested.
+
+
+### Customer order read-model execution coverage — 2026-11-13
+
+The customer order-history and timeline query tests previously relied primarily on a mocked D1 adapter and SQL-string assertions. Added SQLite-backed execution fixtures with two customers, one merchant, a shared product, private contact/address fields, customer-visible lifecycle events and an internal commission event. The tests now execute the actual query functions and assert customer ownership isolation, currency precision projection, exclusion of contact/address fields, exclusion of internal event types and notes, and cross-customer timeline isolation. This increases query-level behavioral evidence without changing runtime behavior or financial/order writers. Exact-head CI remains the acceptance gate.
+
+
+### Order-placement route revalidation — 2026-11-13
+
+A source-to-writer audit found that public route options were checked for full chain/root/handoff integrity, but the order-placement handler independently queried only the legacy route-to-hop link and chain ID. A caller submitting a route ID directly could therefore bypass the stricter public read-model checks. Added findValidStockoutRouteIntent to the stockout route query module and changed placeOrder to call it on the existing first-primary D1 session before any stock claim. The shared intent query revalidates route-to-hop identity, sequence bounds, contiguous prefix, parent product/merchant handoffs, chain root snapshot, canonical identity verification, receiver listing/stock, and route eligibility. SQLite tests cover a valid route intent and rejection of a broken chain; source-contract tests ensure the order handler delegates to the read-model query instead of duplicating a weaker SQL join. No financial writer or migration changed. Exact-head CI remains required before this change is marked tested.
+
+
+### Merchant dashboard read-model execution coverage — 2026-11-13
+
+Added a SQLite-backed integration fixture for the actual merchant dashboard query module. It executes the product, order, aggregate KPI and per-currency sales queries against two merchants and verifies that the requested merchant receives only owned products/orders, fulfilled-sale eligibility is counted by canonical product, verified identity/year projections are returned, pending counts are correct, and unlike currencies remain separate. This replaces reliance on SQL substring checks alone for the merchant read projection. No runtime behavior, order writer or financial ledger was changed. Exact-head CI is the acceptance gate.
+
+
+### Merchant product write authorization consistency — 2026-11-13
+
+The product creation and soft-delete handlers authenticated through the default database binding and then performed writes through a separately resolved binding. This could authorize against a stale session replica and did not provide the same primary-read consistency already used by order and restock writers. Both handlers now resolve one first-primary D1 session, authenticate the current merchant on that session, and perform all associated product/identity writes through the same session. Added source-contract tests to prevent regression. The product deletion remains a merchant-owned soft delete; no historical product/order facts are rewritten. Exact-head CI remains the acceptance gate.
+
+
+### Account/session consistency hardening — 2026-11-13
+
+Extended the primary-session rule from merchant product mutations to account lifecycle writes. Registration now performs duplicate-email/referral-code reads, rate-limit writes, account/session creation and referral-edge batch through one first-primary session. Login now reads credentials, updates rate limits and creates the authenticated session on first-primary. Logout revokes the session on first-primary. This closes stale-replica windows between account/session state and authorization decisions. Source-contract tests cover registration, login, logout and merchant product create/delete session selection. No credential format or account policy changed.
+
+
+### Owner policy atomicity and privileged-session consistency — 2026-11-13
+
+Extended first-primary session consistency to authenticated account reads, merchant dashboard reads, canonical identity review, owner Budget Surplus/policy operations, stockout candidate/referral reads, and notification reads/updates. Found and fixed a separate owner-policy atomicity gap: the policy batch inserted its append-only audit row before a conditional settings UPDATE, but had no sentinel if that UPDATE silently affected zero rows. The new final batch statement requires the exact settings version, actor, timestamp, and matching audit event; otherwise it deliberately violates the audit row's NOT NULL reason constraint, rolling back the whole batch. Added a SQLite transaction test that suppresses the settings UPDATE and proves both state and audit row roll back, plus an endpoint source-contract test. No commission policy, money movement, or project-share setting was changed.
+
+
+### Primary-session regression coverage — 2026-11-13
+
+Added source-contract regression tests covering owner Budget Surplus access, owner policy changes, canonical identity review, account self-read, merchant dashboard, stockout candidate/referral reads, and notification list/read mutations. These tests assert authorization and protected data access use the same first-primary session. Added a transactional SQLite regression proving a silently suppressed owner-policy UPDATE cannot leave an orphan append-only audit event: the sentinel aborts and rolls back both writes. This closes a concrete state/audit divergence path without changing the policy's meaning or enabling any financial action.
+
+
+### Fulfillment audit cardinality — 2026-11-13
+
+Tightened fulfillment success evidence: the completed-order replay and ambiguous-batch recovery now require exactly one `commission_allocated` event attributed to the authenticated merchant, rather than merely finding at least one matching event. The atomic fulfillment guard applies the same cardinality before commit. This rejects ambiguous or duplicated audit histories instead of treating them as a valid completed sale. Added source-contract regression coverage for all three boundaries. No allocation, payout, or commission calculation behavior changed.
+
+
+### Order transition audit cardinality — 2026-11-13
+
+Hardened acceptance and cancellation batch sentinels to require exactly one matching lifecycle event, owned by the acting merchant, before the state transition can commit. This closes a corruption/replay edge where a matching event ID could exist alongside duplicate lifecycle events and the transition guard would still pass. Added SQLite transactional coverage proving duplicate cancellation evidence aborts and rolls back both order state and stock restoration, plus source-contract tests for the acceptance and cancellation guards. Existing fulfillment success/recovery now also requires exactly one merchant-owned commission-allocation event. These changes do not alter commission amounts, settlement destinations, or business policy.
+
+
+### Exact fulfillment event identity — 2026-11-13
+
+Tightened the fulfillment batch sentinel once more: it now requires both the generated commission-allocation event ID and the acting merchant ID on the same event row, in addition to exactly one commission-allocation event by that merchant. This prevents a mismatched event ID plus a separate actor-owned event from satisfying the guard. Added a regression assertion for this exact join condition. No financial amounts or settlement rules changed.
+
+
+The SQLite lifecycle regression fixtures were aligned with the production sentinels: acceptance, cancellation, and fulfillment failure cases now verify the exact event actor and cardinality, not merely the presence of an event ID. This keeps the transaction tests representative of the production commit gate.
+
+
+### Order terminal-event cardinality — 2026-11-13
+
+Hardened cancellation batch readback and its in-batch rollback sentinel: a cancellation is accepted only when the order is terminal `cancelled` and exactly one cancellation event exists for that order, owned by the acting merchant. Duplicate or foreign cancellation events now fail closed; the sentinel aborts the batch so a stock restoration cannot commit alongside ambiguous audit evidence. Acceptance and fulfillment use equivalent exact-event cardinality/actor checks. Added regression coverage for duplicate cancellation evidence and endpoint source contracts; cancellation readback helper tests cover missing, duplicate, foreign-actor, and non-terminal evidence. No stock, commission, or settlement policy was changed.
+
+
+### Stockout candidate selection race guard — 2026-11-13
+
+The merchant dashboard now versions each stockout-candidate lookup. When the origin product changes, a newer lookup supersedes any older in-flight request; stale responses are ignored, the receiver selector remains disabled while the current lookup is pending, and unmount invalidates outstanding responses. Blocked/ambiguous route-chain paths also clear the loading state. Added a source-contract regression test for request versioning, stale-response rejection, pending-state gating, and unmount invalidation. This is a UI consistency fix only; the server remains authoritative for candidate eligibility and route creation.
+
+
+### Stockout route retry idempotency — 2026-11-13
+
+The merchant stockout-referral form now retains one idempotency key per origin/receiver intent until the server confirms success. Transport errors and incomplete/negative outcomes no longer cause the next click to mint a new key for the same intended referral. The key remains stable if route history refresh changes the derived chain ID; after confirmed success it is cleared so a later legitimate attempt can receive a fresh key. Origin/receiver controls are disabled while the write is pending. Added source-contract regression coverage. This reduces duplicate route creation after ambiguous client/network outcomes without changing server-side route eligibility or reroute limits.
+
+
+### Merchant inventory replenishment UI — 2026-11-13
+
+Connected the existing durable replenishment command to the merchant inventory workspace. Each product now exposes a bounded integer quantity input and an explicit add-stock action. The UI calls the existing first-primary, append-only `product_inventory_restock_events` writer; it does not directly mutate product stock. It retains the same idempotency key for the same product/quantity after an ambiguous response and clears it only after confirmed success, allowing safe retries without duplicate stock additions. Successful responses distinguish a newly started restock epoch from an ordinary positive-stock addition. Added a source-contract test tying the UI to the authoritative endpoint and its durable event writer. The endpoint and migration's SQLite tests remain the source of inventory mutation guarantees.
+
+
+The replenishment controls are disabled for paused listings as an additional UI guard; the database trigger and server endpoint remain authoritative and reject non-active products independently.
+
+### Public storefront currency-precision contract — 2026-11-13
+
+A source-to-UI review found that the public catalog query correctly selected the recorded `currency_minor_digits` value and the storefront price renderer consumed it, but the homepage's local `Product` type omitted the field. The product model now explicitly carries nullable/optional precision so legacy-unknown rows remain representable without inventing a default. Added a regression contract test tying the catalog projection, storefront type, formatter call and unknown-precision behavior together. This is a type/UI contract correction only; no pricing, order snapshot, conversion, or financial writer behavior changed. Exact-head CI is required before marking the change tested.

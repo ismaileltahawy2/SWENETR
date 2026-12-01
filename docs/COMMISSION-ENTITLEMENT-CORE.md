@@ -1,5 +1,6 @@
 # SWENETR Commission Policy — Owner Approved
-Effective: 2026-10-26
+Initial policy date: 2026-10-26  
+Current commission amendments through: 2026-11-30
 
 This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
 
@@ -8,11 +9,18 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 ## Current commission rate — owner-approved 2026-10-30
 
 - The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
-- The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. Under the approved buyer-pays policy, checkout must disclose it as a separate line item and include it in the buyer's payable total.
-- The commission payer split is 1.25% buyer + 1.25% seller; the merchant-listed price remains unchanged.
-- The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`; historical allocations retain their original rate/version and are never recalculated.
+- The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. The approved payer split is 1.25% buyer + 1.25% seller.
+- The buyer and seller each bear 1.25% of the 2.5% total commission; the merchant-listed price remains unchanged.
+- The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`. Historical source allocations retain their original rate/version and immutable amounts; the retroactive 2.5% policy is evaluated through a separately approved, append-only adjustment process, never by rewriting or relabeling those historical facts.
 - Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
 - The 50/20/20/10 distribution below applies to the resulting commission amount, not to gross sale value.
+
+## Owner-approved shared payer and commission-gate clarification — 2026-11-30
+
+- The 2.5% (250bp) total commission is split equally: 1.25% buyer-paid and 1.25% seller-paid. Neither share is silently embedded in or used to uplift the merchant-listed price.
+- The 50% project, 10% Association, 20% horizontal transaction-referral, and 20% vertical registration-referral shares remain independent. If either referral path is absent, that path's own 20% goes to SWENETR Budget Surplus; it never transfers to the other referral path.
+- If the commission gate is closed, order creation may proceed but the same order remains held in the store. Reopening the gate activates that existing order after payment evidence is recorded; do not create a replacement order. No customer receipt is issued before commission payment evidence exists.
+- This is the current policy correction. Earlier buyer-pays-only statements below are retained solely as historical decision records and are superseded. No live collection, payout, settlement, or deployment is authorized by this clarification.
 
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
@@ -265,13 +273,23 @@ This gate preserves the pending rate decision without silently changing a financ
 This dated decision supersedes the 2026-10-30 "Commission-rate activation gate" above wherever that historical section says the 2.5% rate or buyer-pays policy is unapproved/pending. Preserve the older section as decision history; do not apply its obsolete pending status.
 
 - New eligible ordinary sales use a commission rate of **2.5% (250 basis points)** of the immutable eligible gross merchant-listed sale basis. This is the total commission rate, not 2.5% per payer and not a percentage of merchant profit.
-- **The buyer bears the commission.** Keep the merchant-listed product price unchanged and disclose the commission as a separate checkout line item; do not silently alter the merchant's listed price or hide the fee in it.
+- **Historical payer rule superseded 2026-11-30:** the current 2.5% total commission is split equally: 1.25% buyer + 1.25% seller. Keep the merchant-listed product price unchanged and account for commission separately.
 - Allocate the resulting commission using the fixed **50% project / 20% registration-referral tree / 20% transaction-referral / 10% Merchant Association** split. The project's 50% remains protected from automated or delegated changes.
-- New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their historical snapshots; never retroactively recalculate them.
+- New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their original immutable source snapshots. Eligible historical transactions remain in scope for the approved retroactive 2.5% policy, assessed through read-only reconciliation and resolved only through separately authorized append-only adjustment entries.
 - Minor-unit commission calculation uses exact integer arithmetic and the approved half-up rounding rule. TAHAWY accrual uses its exact integer precision path and preserves source-currency context.
 - This approval does not authorize payout, reserve release, live-money movement, production migration, or deployment. All beneficiary amounts remain held until attribution, settlement, reversals, reconciliation, legal/accounting and operational acceptance gates pass.
 - Implementation evidence currently present on the 2026-11-03 atomic-writer branch: `calculateCurrentCommissionFee`, `calculateFixedCommissionComponents`, `commission_rate_basis_points`, `commission_rate_version`, migration `0151_commission_rate_250bp_versioned.sql`, and the fulfillment allocation call site. This is source-level evidence only; verify exact-head CI and runtime/database acceptance separately before declaring the rate fully released.
 
+
+## Owner-approved retroactive 2.5% commission clarification — 2026-11-11
+
+This clarification supersedes the 2026-11-03 statement that historical allocations are never recalculated **only to the extent that it could be read as excluding historical transactions from the 2.5% policy target**. The 2.5% rate replaces the prior 1% procedures retroactively for eligible historical transactions as well as new transactions.
+
+The original order, allocation, reserve, reward, payout and ledger facts remain immutable. No historical row is overwritten, relabeled or silently recalculated in place. Historical policy alignment must be assessed using a read-only, allocation-scoped reconciliation and, only after separately approved funding/liability and source-family decisions, append-only compensating adjustments.
+
+The dedicated design contract is `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md`. It does not authorize a buyer debit, merchant/referrer/Association clawback, new receivable/payable, payout, reserve release or any other financial write. In particular, the current unpaid checkout flow does not prove that historical buyers paid or can now be charged the commission.
+
+Until the read-only historical population and its source evidence are reconciled, historical target differences are proposed policy deltas, not established collectible amounts or beneficiary entitlements. Missing currency provenance, route attribution, refund/settlement status or complete destination evidence remains unresolved/unverifiable.
 
 ## 2026-11-05 new-allocation 1% schema-default hardening gap
 
@@ -280,6 +298,8 @@ A full production-source inventory at the inspected branch head covered all 190 
 - Exactly one production `INSERT INTO commission_allocations` call site was found: `src/lib/api/commerce.functions.ts` fulfillment. It explicitly supplies `commissionFee.rateBasisPoints` and `commissionFee.rateVersion`; the current helpers produce 250bp / `commission-rate-v2-250bp`.
 - No production call site invokes the deprecated `calculateCommissionAllocation` 1% helper or `calculateCommissionTahawy` 1% helper. Those remain in the pure helper module and historical compatibility tests only.
 - **Database hardening gap:** migration `0151_commission_rate_250bp_versioned.sql` adds `commission_rate_basis_points INTEGER NOT NULL DEFAULT 100 CHECK (... IN (100,250))` and `commission_rate_version TEXT NOT NULL DEFAULT 'commission-rate-v1-100bp'`; its insert trigger validates either matching version/rate pair. SQLite's column defaults also apply to future inserts, not only rows that existed when the migration ran. Therefore a future writer that omits both fields, or a direct SQL insert that explicitly selects the legacy pair and matching 1% amount, can still create a new 1% allocation even though the current application writer does not do so.
+
+The branch-specific source and fixture plan is recorded in `docs/PDSE-POST-0151-NEW-ALLOCATION-RATE-GUARD-PLAN-20261111.md`; it identifies the post-migration 1% fixtures that must be converted and preserves a dedicated pre-0151 historical-upgrade fixture.
 
 **Required ordered hardening (not implemented):** add a new migration that rejects every *new* allocation unless it explicitly carries 250bp / `commission-rate-v2-250bp`, while leaving existing 100bp historical rows untouched and immutable. Before adding that guard, refactor the current SQLite test fixtures that insert legacy-default allocations after applying all migrations: historical 100bp rows must be created before migration 0151 in a populated-upgrade test, while ordinary post-0151 test fixtures must explicitly model the current 250bp policy. Do not rewrite old allocation amounts or snapshots. The guard and fixture conversion must land together and pass the full SQLite + Worker/D1 suite.
 

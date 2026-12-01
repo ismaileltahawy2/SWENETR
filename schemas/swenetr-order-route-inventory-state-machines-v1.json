@@ -1,0 +1,109 @@
+{
+  "state_machine_id": "SWENETR-ORDER-ROUTE-INVENTORY",
+  "version": "0.1.0",
+  "status": "proposal_owner_review_required",
+  "date": "2026-11-13",
+  "source_confirmed": {
+    "order": {
+      "states": [
+        "pending",
+        "accepted",
+        "fulfilled",
+        "cancelled"
+      ],
+      "transitions": [
+        {
+          "from": "pending",
+          "to": "accepted"
+        },
+        {
+          "from": "pending",
+          "to": "cancelled"
+        },
+        {
+          "from": "accepted",
+          "to": "fulfilled"
+        },
+        {
+          "from": "accepted",
+          "to": "cancelled"
+        }
+      ],
+      "terminal": [
+        "fulfilled",
+        "cancelled"
+      ],
+      "evidence": [
+        "migrations/0010_order_state_machine.sql",
+        "migrations/0009_order_snapshot_integrity.sql",
+        "migrations/0062_order_snapshot_immutable.sql"
+      ]
+    },
+    "stockout_route_record": {
+      "states": [
+        "created",
+        "restock_notified",
+        "listing_hidden"
+      ],
+      "max_attempts": 3,
+      "append_only": true,
+      "evidence": [
+        "migrations/0108_stockout_referral_routes.sql"
+      ]
+    },
+    "placement_replay": {
+      "requirements": [
+        "exact request identity match",
+        "merchant identity present",
+        "valid stored currency minor digits",
+        "exactly one created event",
+        "complete route snapshot if stockout-routed"
+      ],
+      "evidence": [
+        "src/lib/commerce/order-placement-idempotency.ts"
+      ]
+    }
+  },
+  "target": {
+    "route_execution_states": [
+      "proposed",
+      "awaiting_customer_consent",
+      "active",
+      "accepted",
+      "failed",
+      "fulfilled",
+      "cancelled",
+      "superseded"
+    ],
+    "inventory_reservation_states": [
+      "reserved",
+      "consumed",
+      "released",
+      "expired"
+    ],
+    "principles": [
+      "Order, route and inventory are separate state machines.",
+      "One active route per order.",
+      "Route attempts are append-only.",
+      "Material price/specification/delivery changes require customer consent.",
+      "Reservation release/consume is idempotent and source-bound.",
+      "Fulfillment does not imply payout.",
+      "Returns/disputes/refunds are linked cases, not casual reopening of terminal orders."
+    ]
+  },
+  "open_decisions": [
+    "Cancellation rights by actor and state.",
+    "Fulfillment proof by category.",
+    "SLA/timeouts and seller-decline route replacement rules.",
+    "Representation of changed offers while preserving order snapshots.",
+    "Reservation transfer across seller/location positions.",
+    "Return/refund/dispute/chargeback/compensation lifecycle.",
+    "Route exhaustion outcome.",
+    "Notification retry/dead-letter guarantees.",
+    "Supplier and non-deliverable route representation."
+  ],
+  "implementation_authorized": false,
+  "schema_migrations_authorized": false,
+  "financial_writes_authorized": false,
+  "production_release_authorized": false
+}

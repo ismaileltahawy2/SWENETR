@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/schemas/swenetr-core-source-reconciliation-v1.json",
+  "title": "SWENETR Core Source Reconciliation",
+  "description": "Static evidence ledger for current source versus target architecture; not a runtime contract.",
+  "version": "1.0.0",
+  "status": "partial_static_source_reconciliation",
+  "evidence_classes": [
+    "source_confirmed",
+    "plan_recorded",
+    "target_only",
+    "partial_unverified"
+  ],
+  "inspected_paths": [
+    "src/lib/api/commerce.functions.ts",
+    "src/lib/bindings.server.ts",
+    "migrations/0002_commerce_core.sql",
+    "src/routes/README.md",
+    "src/routes/index.tsx",
+    "src/routes/login.tsx",
+    "src/routes/dashboard.tsx",
+    "docs/SWENETR-MASTER-PLAN.md",
+    "src/lib/auth/workspace-routing.ts",
+    "src/lib/commerce/customer-order-queries.ts",
+    "src/routes/orders.tsx",
+    "src/routes/orders.$orderId.tsx",
+    "src/routes/supplier.tsx",
+    "src/routeTree.gen.ts",
+    "tests/account-workspace-routing.test.ts",
+    "tests/customer-order-queries.test.ts",
+    "tests/core-architecture-contracts.test.ts",
+    "tests/stockout-route-storefront-contract.test.ts",
+    "src/lib/commerce/stockout-route-queries.ts",
+    "tests/stockout-route-queries.test.ts"
+  ],
+  "confirmed_capabilities": [
+    "TanStack Start file-based routes",
+    "Cloudflare D1 binding type and optional DB binding",
+    "Session-cookie authentication lookup",
+    "Customer merchant supplier role enum",
+    "Merchant server-side authorization checks",
+    "Owner-only Budget Surplus read gate",
+    "Order placement UUID idempotency replay validation",
+    "Conditional stock decrement and order creation D1 batch",
+    "Order created-event and route snapshot guards",
+    "Cancellation stock restoration and exact audit-event readback",
+    "Stockout route idempotency and route-to-order snapshot validation",
+    "Public discovery login and merchant dashboard surfaces",
+    "Authenticated customer order history read model scoped to the current customer account",
+    "Read-only customer order activity timeline with allowlisted event types and ownership scoping",
+    "Authenticated supplier workspace landing with supplier-role isolation and no merchant inventory capability reuse",
+    "Shared customer merchant supplier role-to-workspace routing",
+    "Currency precision-aware order and merchant monetary projections",
+    "Public stockout route projection validates the complete contiguous parent-linked chain prefix",
+    "Public stockout route options are isolated in a dedicated read-only commerce query module"
+  ],
+  "not_established": [
+    "Complete delegated business membership authorization",
+    "General transactional outbox and event bus",
+    "Exactly-once event delivery",
+    "Complete supplier staff support and finance journeys",
+    "Production multi-agent runtime",
+    "Enabled external integration registry",
+    "Full concurrent interleaving correctness from static inspection alone"
+  ],
+  "priority_gaps": [
+    {
+      "id": "P0-MIGRATIONS",
+      "description": "189-file migration chain is exercised by the CI local-D1 migration smoke test; production-applied migration state and live database compatibility remain unverified."
+    },
+    {
+      "id": "P0-ORDER",
+      "description": "Complete order/route/inventory concurrency and failure-injection acceptance across all interleavings; current unit, SQLite and local-D1 coverage is not production concurrency proof."
+    },
+    {
+      "id": "P0-FINANCE",
+      "description": "Complete source-time currency-definition release lineage and the approved retroactive 2.5% historical adjustment contract using append-only entries; current historical analyzer is read-only."
+    },
+    {
+      "id": "P1-ROUTES",
+      "description": "Complete route-loader/action authorization review and keep the route inventory synchronized with generated route tree."
+    },
+    {
+      "id": "P1-AUTH",
+      "description": "Implement only after owner decisions: business membership cardinality, delegated staff scopes and verification evidence."
+    },
+    {
+      "id": "P1-EVENTS",
+      "description": "Define authoritative order-event ownership, transactional outbox feasibility, delivery retries and consumer deduplication; do not claim exactly-once."
+    },
+    {
+      "id": "P2-CONTRACTS",
+      "description": "Implement one bounded non-financial typed command/query slice after aggregate ownership and current server-function contracts are reconciled."
+    },
+    {
+      "id": "P2-AI-INTEGRATION",
+      "description": "Keep AI and provider integrations disabled until principal permissions, legal/provider capability and audit evidence are implemented."
+    }
+  ],
+  "journey_status": {
+    "public_discovery": "source_confirmed_partial",
+    "registration_login": "source_confirmed_partial",
+    "merchant_operations": "source_confirmed_partial",
+    "customer_order_history": "partial_read_only",
+    "supplier_workspace": "partial_authenticated_landing",
+    "delegated_staff": "target_only",
+    "support_cases": "unverified",
+    "finance_audit": "partial",
+    "owner_governance": "partial",
+    "ai_agent_workspace": "target_only"
+  },
+  "non_authorization": true,
+  "repository_inventory": {
+    "migration_files": 189,
+    "migration_numeric_span": {
+      "first": "0001",
+      "highest": "0184"
+    },
+    "route_files": 15,
+    "test_directory_entries": 107,
+    "duplicate_numeric_prefixes": [
+      "0116",
+      "0117",
+      "0118",
+      "0119",
+      "0122",
+      "0123",
+      "0180"
+    ],
+    "ordering_review_required": true,
+    "branch_count": 74,
+    "open_pull_requests": 54,
+    "open_draft_pull_requests": 54,
+    "active_work_branch": "docs/parallel-development-engine-20261110",
+    "active_integration_pr_number": 74,
+    "active_integration_stack": [
+      {
+        "pr": 74,
+        "head": "docs/parallel-development-engine-20261110",
+        "base": "feat/partial-reversal-on-referral-settlement-stack-20261104"
+      },
+      {
+        "pr": 72,
+        "head": "feat/partial-reversal-on-referral-settlement-stack-20261104",
+        "base": "feat/automatic-referral-settlement-after-fulfillment-20261103"
+      },
+      {
+        "pr": 70,
+        "head": "feat/automatic-referral-settlement-after-fulfillment-20261103",
+        "base": "feat/commission-250bp-referral-writer-integration-20261103"
+      },
+      {
+        "pr": 69,
+        "head": "feat/commission-250bp-referral-writer-integration-20261103",
+        "base": "feat/referral-settlement-atomic-writer-20261103"
+      },
+      {
+        "pr": 68,
+        "head": "feat/referral-settlement-atomic-writer-20261103",
+        "base": "feat/transaction-referral-target-next-hop-20261103"
+      },
+      {
+        "pr": 66,
+        "head": "feat/transaction-referral-target-next-hop-20261103",
+        "base": "feat/referral-tree-path-contributions-prstack-20261102"
+      },
+      {
+        "pr": 65,
+        "head": "feat/referral-tree-path-contributions-prstack-20261102",
+        "base": "feat/stockout-route-chain-snapshots-prstack-20261101"
+      },
+      {
+        "pr": 64,
+        "head": "feat/stockout-route-chain-snapshots-prstack-20261101",
+        "base": "feat/referral-settlement-audit-ledger-20261031"
+      },
+      {
+        "pr": 60,
+        "head": "feat/referral-settlement-audit-ledger-20261031",
+        "base": "fix/referral-beneficiary-both-roles-20261030"
+      }
+    ],
+    "integration_cleanup_required": true
+  },
+  "selected_migration_evidence": [
+    "0060_order_request_idempotency.sql",
+    "0108_stockout_referral_routes.sql",
+    "0146_stockout_route_chains_and_order_snapshots.sql",
+    "0151_commission_rate_250bp_versioned.sql",
+    "0164_financial_ledgers_no_replace.sql",
+    "0184_product_order_currency_precision_snapshot.sql"
+  ],
+  "selected_test_evidence": [
+    "order-placement-idempotency.test.ts",
+    "order-stock-concurrency.test.ts",
+    "order-fulfillment-idempotency.test.ts",
+    "d1-batch-readback.test.ts",
+    "fulfillment-batch-recovery.test.ts",
+    "core-architecture-contracts.test.ts",
+    "stockout-route-queries.test.ts"
+  ],
+  "route_surface_inventory": [
+    {
+      "route": "/",
+      "file": "src/routes/index.tsx",
+      "status": "source_confirmed_partial",
+      "purpose": "public storefront discovery and order submission"
+    },
+    {
+      "route": "/login",
+      "file": "src/routes/login.tsx",
+      "status": "source_confirmed_partial",
+      "purpose": "customer merchant supplier registration/login"
+    },
+    {
+      "route": "/dashboard",
+      "file": "src/routes/dashboard.tsx",
+      "status": "source_confirmed_partial",
+      "purpose": "merchant products orders notifications stockout routes"
+    },
+    {
+      "route": "/developer",
+      "file": "src/routes/developer.tsx",
+      "status": "partial",
+      "purpose": "owner Budget Surplus view plus module placeholders"
+    },
+    {
+      "route": "/app",
+      "file": "src/routes/app.tsx",
+      "status": "not_dedicated_workspace",
+      "purpose": "redirects to /dashboard"
+    },
+    {
+      "route": "/about",
+      "file": "src/routes/about.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "/contact",
+      "file": "src/routes/contact.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "/policies",
+      "file": "src/routes/policies.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "/suggestions",
+      "file": "src/routes/suggestions.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "root",
+      "file": "src/routes/__root.tsx",
+      "status": "source_confirmed",
+      "purpose": "root layout and providers"
+    },
+    {
+      "route": "/robots.txt",
+      "file": "src/routes/robots[.]txt.ts",
+      "status": "source_confirmed",
+      "purpose": "robots response"
+    },
+    {
+      "route": "/sitemap.xml",
+      "file": "src/routes/sitemap[.]xml.ts",
+      "status": "source_confirmed",
+      "purpose": "one-entry sitemap"
+    },
+    {
+      "route": "route_conventions",
+      "file": "src/routes/README.md",
+      "status": "source_confirmed",
+      "purpose": "TanStack file-based route conventions"
+    },
+    {
+      "route": "/orders",
+      "file": "src/routes/orders.tsx",
+      "status": "implemented_read_only_customer_workspace",
+      "purpose": "authenticated customer order history scoped to customer_user_id"
+    },
+    {
+      "route": "/orders/$orderId",
+      "file": "src/routes/orders.$orderId.tsx",
+      "status": "implemented_read_only_customer_timeline",
+      "purpose": "customer-owned order activity timeline with allowlisted events"
+    },
+    {
+      "route": "/supplier",
+      "file": "src/routes/supplier.tsx",
+      "status": "implemented_authenticated_landing_only",
+      "purpose": "supplier role landing; supplier commerce operations remain disabled"
+    }
+  ],
+  "important_product_gaps": [
+    "/app redirects to /dashboard and is not a unified workspace",
+    "No dedicated delegated staff workspace route in current route directory",
+    "No dedicated support case workspace route in current route directory",
+    "Developer owner page contains module placeholders and is not a complete owner control plane",
+    "Supplier workspace route exists as an authenticated role-isolated landing, but supplier offer, capacity, order, verification and fulfillment APIs remain disabled pending owner-approved supplier operating model.",
+    "Customer order history and order activity timeline are read-only; customer cancellation, returns and dispute workflows remain unimplemented.",
+    "Customer/merchant/supplier role routing is consolidated, but delegated business membership and staff capability scopes remain target-only."
+  ],
+  "customer_order_history": {
+    "api": "getMyCustomerOrders",
+    "query_module": "src/lib/commerce/customer-order-queries.ts",
+    "route": "src/routes/orders.tsx",
+    "ownership_predicate": "orders.customer_user_id = authenticated customer ID",
+    "personal_data_excluded": [
+      "customer_phone",
+      "delivery_address"
+    ],
+    "mutation_controls": false,
+    "ci_status": "verified_by_CircleCI_at_0e852d9c5441b5632f6c31b0d06ed9ac09cc30b1; later architecture-test batch requires its own exact-head CI result"
+  },
+  "customer_order_timeline": {
+    "api": "getMyCustomerOrderTimeline",
+    "query_module": "src/lib/commerce/customer-order-queries.ts",
+    "route": "src/routes/orders.$orderId.tsx",
+    "ownership_predicate": "orders.customer_user_id = authenticated customer ID",
+    "event_allowlist": [
+      "created",
+      "accepted",
+      "fulfilled",
+      "cancelled"
+    ],
+    "personal_data_excluded": [
+      "customer_phone",
+      "delivery_address",
+      "notes",
+      "commission_and_referral_events"
+    ],
+    "mutation_controls": false
+  }
+}

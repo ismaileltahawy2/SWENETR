@@ -699,3 +699,79 @@ test("TAHAWY aggregation claim idempotency replay only accepts claim entries", (
   expect(handler).toContain("entry_kind='claim'");
   expect(handler).toContain("repeated: true as const");
 });
+
+test("standalone referral reserve settlement retry is merchant-owned and uses one first-primary session", () => {
+  const start = api.indexOf("export const settleMyFulfilledReferralReserve");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const actorRead = handler.indexOf("const actor = await currentUser(db)");
+  const merchantGate = handler.indexOf('if (actor.role !== "merchant")');
+  const writerCall = handler.indexOf("settleHeldReferralReserve(db, actor, data.allocationId)");
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(actorRead).toBeGreaterThan(dbSession);
+  expect(merchantGate).toBeGreaterThan(actorRead);
+  expect(writerCall).toBeGreaterThan(merchantGate);
+  expect(handler).not.toContain("requireDb().prepare");
+  expect(handler).not.toContain("amountMinor");
+  expect(handler).not.toContain("beneficiaryId");
+});
+
+test("owner Budget Surplus read fails closed unless the configured owner identity matches", () => {
+  const start = api.indexOf("export const getOwnerBudgetSurplusLedger");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("bindings().SWENETR_OWNER_USER_ID?.trim()");
+  expect(handler).toContain("!actor || !canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("دفتر فائض الميزانية متاح لصاحب المشروع فقط");
+});
+
+test("owner project-share policy metadata requires explicit confirmation, audit identity and verified readback", () => {
+  const start = api.indexOf("export const updateOwnerProjectShareException");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع")');
+  expect(handler).toContain("bindings().SWENETR_OWNER_USER_ID?.trim()");
+  expect(handler).toContain("!actor || !canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("const attempts = await incrementRateLimit(db, \"owner-policy:\" + actor.id)");
+  expect(handler).toContain("INSERT INTO owner_policy_audit_events");
+  expect(handler).toContain("UPDATE owner_policy_settings SET enabled=?,version=?");
+  expect(handler).toContain("const saved = await db.prepare(");
+  expect(handler).toContain("saved.enabled !== nextEnabled || saved.version !== nextVersion");
+  expect(handler).not.toContain("commission_allocations");
+  expect(handler).not.toContain("UPDATE commission_reserves");
+});
+
+test("referral settlement evidence tables have append-only and no-REPLACE migration guards", () => {
+  const migration = (name: string) => readFileSync(
+    new URL(`../migrations/${name}`, import.meta.url),
+    "utf8",
+  );
+  const pathSchema = migration("0148_referral_tree_path_contributions.sql");
+  const routeSchema = migration("0150_transaction_referral_target_and_route_roles.sql");
+  const pathNoReplace = migration("0161_referral_tree_path_contributions_no_replace.sql");
+  const routeNoReplace = migration("0162_transaction_referral_route_participants_no_replace.sql");
+  const settlementNoReplace = migration("0163_referral_settlement_ledger_no_replace.sql");
+
+  expect(pathSchema).toContain("settlement_id TEXT NOT NULL REFERENCES commission_referral_settlements(id)");
+  expect(pathSchema).toContain("UNIQUE (allocation_id,beneficiary_user_id,path_kind,subject_path_key)");
+  expect(pathSchema).toContain("trg_referral_tree_path_contributions_immutable");
+  expect(pathSchema).toContain("trg_referral_tree_path_contributions_no_delete");
+  expect(pathNoReplace).toContain("trg_referral_tree_path_contributions_no_replace");
+
+  expect(routeSchema).toContain("UNIQUE (reward_id,order_snapshot_id,hop_id,participant_role)");
+  expect(routeSchema).toContain("trg_transaction_referral_route_participants_immutable");
+  expect(routeSchema).toContain("trg_transaction_referral_route_participants_no_delete");
+  expect(routeNoReplace).toContain("trg_transaction_referral_route_participants_no_replace");
+
+  expect(settlementNoReplace).toContain("trg_commission_referral_settlements_no_replace");
+  expect(settlementNoReplace).toContain("trg_commission_reserve_reclassifications_no_replace");
+  expect(routeSchema).toContain("CREATE VIEW commission_referral_reserve_balances AS");
+});

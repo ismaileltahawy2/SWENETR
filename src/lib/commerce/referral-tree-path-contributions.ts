@@ -52,9 +52,10 @@ function assertIdentity(value: unknown, name: string): asserts value is string {
 
 function verifyPath(path: VerifiedPath): void {
   if (path.userIds.length === 0
+    || path.userIds.length > 53
     || path.userIds.length !== path.edgeIds.length
     || path.userIds.length !== path.ruleVersions.length) {
-    throw new RangeError("referral path ancestry arrays must be non-empty and have equal lengths");
+    throw new RangeError("referral path ancestry arrays must contain 1..53 beneficiary positions and have equal lengths");
   }
   const userIds = new Set<string>();
   const edgeIds = new Set<string>();
@@ -126,11 +127,16 @@ export function materializeReferralTreePathContributions(
     .sort((a, b) => a.userId.localeCompare(b.userId));
   const rows: ReferralTreePathContributionRow[] = [];
   const identities = new Set<string>();
+  const aggregateRewardIdentities = new Set<string>();
 
   for (const aggregate of aggregates) {
     assertIdentity(aggregate.userId, "aggregate beneficiary");
     const aggregateRewardId = input.aggregateRewardIds.get(aggregate.userId);
     assertIdentity(aggregateRewardId, "aggregate reward id");
+    if (aggregateRewardIdentities.has(aggregateRewardId)) {
+      throw new TypeError("aggregate reward identities must be distinct per beneficiary");
+    }
+    aggregateRewardIdentities.add(aggregateRewardId);
     if (!Number.isSafeInteger(aggregate.totalAmountMinor) || aggregate.totalAmountMinor <= 0
       || !Array.isArray(aggregate.pathContributions) || aggregate.pathContributions.length === 0) {
       throw new RangeError("aggregate reward must have a positive amount and at least one path contribution");
