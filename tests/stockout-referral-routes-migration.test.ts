@@ -206,8 +206,8 @@ function seedLegacyBudgetSurplusAllocations(db: Database) {
     db.query(`
       INSERT INTO commission_allocations (
         id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-        project_share_minor,referral_share_minor,association_pool_minor,rule_version
-      ) VALUES (?, ?, ?, 'EGP', 25000, 250, 125, 100, 25, 'commission-split-v1-50-40-10')
+        project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor
+      ) VALUES (?, ?, ?, 'EGP', 25000, 625, 313, 250, 62, 'commission-split-v2-50-20-20-10', 125, 125)
     `).run(`allocation-${index}`, orderId, `legacy-allocation-key-${index}`);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
   }
@@ -1539,7 +1539,7 @@ test("Budget Surplus migration preserves rows and supports referral remainder re
       db.query(
         `INSERT INTO budget_surplus_entries
           (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-         VALUES ('over-cap-referral-remainder','allocation-2','referral',40,'EGP',
+         VALUES ('over-cap-referral-remainder','allocation-2','referral',98,'EGP',
            'referral_minor_unit_remainder','over-cap-referral-remainder-key')`,
       ).run(),
     ).toThrow(/Budget Surplus referral amount exceeds unallocated referral share/);
