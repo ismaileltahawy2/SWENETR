@@ -266,7 +266,9 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
         ? "'commission-rate-v1-100bp'"
         : column === "rule_version"
           ? "'commission-split-v1-50-40-10'"
-          : null;
+          : column === "referral_distribution_policy_version"
+            ? "'referral-distribution-v1-customer-tree-channel-fallback'"
+            : null;
       const needsSnapshot = legacyDefault
         ? `NEW.${quote(column)} IS NULL OR NEW.${quote(column)}=${legacyDefault}`
         : `NEW.${quote(column)} IS NULL`;
@@ -322,7 +324,9 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
         ? "'commission-rate-v1-100bp'"
         : column === "rule_version"
           ? "'commission-split-v1-50-40-10'"
-          : null;
+          : column === "referral_distribution_policy_version"
+            ? "'referral-distribution-v1-customer-tree-channel-fallback'"
+            : null;
       const needsSnapshot = legacyDefault
         ? `NEW.${quote(column)} IS NULL OR NEW.${quote(column)}=${legacyDefault}`
         : `NEW.${quote(column)} IS NULL`;
