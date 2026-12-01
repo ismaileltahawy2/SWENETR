@@ -333,7 +333,14 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
       return `CASE WHEN ${needsSnapshot} THEN (SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id) ELSE NEW.${quote(column)} END`;
     });
     const missingSnapshot = settlementSnapshotColumns
-      .map(column => `NEW.${quote(column)} IS NULL`)
+      .map(column => {
+        const legacyDefault = column === "referral_distribution_policy_version"
+          ? "'referral-distribution-v1-customer-tree-channel-fallback'"
+          : null;
+        return legacyDefault
+          ? `NEW.${quote(column)} IS NULL OR NEW.${quote(column)}=${legacyDefault}`
+          : `NEW.${quote(column)} IS NULL`;
+      })
       .join(" OR ");
     db.exec(`
       CREATE TRIGGER IF NOT EXISTS test_current_v5_referral_settlement_policy_fixture
