@@ -730,8 +730,9 @@ describe("persistent agent task runtime migration 0186", () => {
       .get(fixture.prepared.effectId)).toEqual({count:0});
 
     db.query("UPDATE agent_policy_decisions SET policy_version='policy-v1' WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)").run(fixture.prepared.effectId);
-    db.query("UPDATE agent_policy_decisions SET expires_at_epoch_seconds=? WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)")
-      .run(Math.floor(Date.now()/1000)-1,fixture.prepared.effectId);
+    const expiredAt = Math.floor(Date.now()/1000)-1;
+    db.query("UPDATE agent_policy_decisions SET created_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)")
+      .run(expiredAt-1,expiredAt,fixture.prepared.effectId);
     const expiredPolicy=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
       effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
       leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
@@ -2181,7 +2182,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
       "SELECT from_status,to_status,event_type,reason_code,evidence_version,evidence_sha256 FROM agent_task_reconciliation_case_events WHERE case_id=? ORDER BY created_at_epoch_seconds DESC,event_id DESC LIMIT 1",
     ).get(result.caseId)).toMatchObject({
       from_status:"ready_for_review",to_status:"blocked",event_type:"blocked",
-      reason_code:"agent_task_events_changed",evidence_version:1,evidence_sha256:result.snapshotSha256,
+      reason_code:"agent_task_events_changed",evidence_version:1,evidence_sha256:result.evidenceSha256,
     });
   });
 
