@@ -2,6 +2,13 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Exact-head verification refresh
+
+- PR #169 advanced through ten targeted test-only commits from head `726115661283583648372611c0b07f3ecac00b15` to `33ce3b75f6367f49ec39ce075acd1854fa4e323d`, then one further commerce-security test-contract commit to current head `b4d52695c0485233f3fea464159cc3a5993b7d1f`. The changes update fixture payer snapshots, correct test SQL/schema fixtures, and align static source contracts with current module boundaries; no production source or financial behavior changed in these ten commits plus the follow-up. CircleCI succeeds on the current head. Full Actions run `46772344929` is pending; no full-suite pass is claimed.
+- PR #218 current head is `135e15669ef27554612cffcfddd036828c7a5867`. CircleCI succeeds; Actions run `46771648515` passed UI/adaptation contracts, lint and typecheck and is running the full Bun suite. Termux Issue #215 targets this exact head; no device result or exit code 0 is posted.
+- PR #202 remains non-mergeable at `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`; CircleCI fails on that exact head, and it is 123 commits ahead / 53 behind the current payer-split base.
+- No merge, deployment, collection, funded promotion, reserve release, settlement, payout, wallet transfer, FX or production publication occurred or was authorized.
+
 ## 2026-12-02 — Exact-head evidence refresh and verification repairs
 
 - Updated the existing Knowledge Base source index and architecture roadmap to current branch heads and CI evidence; historical results remain scoped to their original SHAs.
