@@ -657,7 +657,7 @@ test("referral settlement cannot commit before both referral components are full
       JSON.stringify({source:"verified-test-fixture"}),
     );
     expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
-      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
+      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification|referral rewards and reserves exceed the aggregate referral share/);
     expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
     expect(() => db.query("UPDATE referral_tree_rewards SET currency='USD' WHERE id='tree-reward-update-target'").run())

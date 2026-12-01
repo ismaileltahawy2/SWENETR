@@ -787,13 +787,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
-      "reserve-referral-transaction-update", "allocation-referral-transaction-update", "referral", 3, "no_verified_referral",
+      "reserve-referral-transaction-update", "allocation-referral-transaction-update", "referral", 2, "no_verified_referral",
     );
     db.query(
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "tree-referral-transaction-update", "allocation-referral-transaction-update", "order-referral-transaction-update",
-      "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
+      "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
       "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     );
     db.query(

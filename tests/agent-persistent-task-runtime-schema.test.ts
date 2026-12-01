@@ -131,7 +131,10 @@ beforeEach(() => {
 });
 
 
-function makeD1Adapter(database: Database): D1Database {
+type TestD1Database = D1Database & { lastBatchError(): string | null };
+
+function makeD1Adapter(database: Database): TestD1Database {
+  let lastBatchError: string | null = null;
   function statement(sql: string, values: unknown[] = []) {
     return {
       sql,
@@ -155,12 +158,19 @@ function makeD1Adapter(database: Database): D1Database {
       all: () => { success: boolean; results: unknown[] };
       run: () => { success: boolean; meta: { changes: number } };
     }>) {
+      lastBatchError = null;
       const transaction = database.transaction(() => statements.map(item =>
         /^\s*SELECT\b/i.test(item.sql) ? item.all() : item.run(),
       ));
-      return transaction();
+      try {
+        return transaction();
+      } catch (error) {
+        lastBatchError = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        throw error;
+      }
     },
-  } as unknown as D1Database;
+    lastBatchError() { return lastBatchError; },
+  } as unknown as TestD1Database;
 }
 
 afterEach(() => db.close());
@@ -3654,7 +3664,8 @@ describe("read-only task reconciliation evidence aggregation", () => {
     // original dispatch is now immutable after its execution has started.
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
       .run(now+1,claimed.leaseId);
-    const reconciledAttempt = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),{
+    const recoveryAdapter = makeD1Adapter(db);
+    const reconciledAttempt = await recoverAgentEffectExecutionAttempt(recoveryAdapter,{
       authenticated:true as const,identity:"scheduler:cancel-invalidation",
     },{
       attemptId:postRequestExecution.attemptId,
@@ -3678,6 +3689,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
       throw new Error("Effect recovery state mismatch: " + JSON.stringify({
         result:reconciledAttempt,
         state:recoveryDiagnostic,
+        batchError:recoveryAdapter.lastBatchError(),
       }));
     }
     expect(reconciledAttempt.status).toBe("reconciled_unknown");

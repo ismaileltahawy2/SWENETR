@@ -727,7 +727,21 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     );
     expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
       .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
-    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    try {
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    } catch (error) {
+      const relatedTriggers = db.query(`
+        SELECT name,tbl_name,sql FROM sqlite_schema
+        WHERE type='trigger'
+          AND (tbl_name='orders' OR upper(sql) LIKE '%COMMISSION_ALLOCATIONS%'
+               OR upper(sql) LIKE '%FULFILLED%')
+        ORDER BY tbl_name,name
+      `).all() as Array<{name:string;tbl_name:string;sql:string}>;
+      throw new Error("Pending-vault fulfillment diagnostic: " + JSON.stringify({
+        error:error instanceof Error ? error.message : String(error),
+        triggers:relatedTriggers,
+      }));
+    }
     const guard = buildVaultFulfillmentGuard({
       db: {
         prepare(sql: string) {
