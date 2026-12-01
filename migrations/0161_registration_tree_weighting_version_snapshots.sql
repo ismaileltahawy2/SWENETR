@@ -1,11 +1,11 @@
 -- Immutable algorithm-version snapshots for registration-referral weighting.
--- Historical rows retain the algorithm that was active before this rollout (v1).
--- All columns default to historical v1. Existing rows acquire v1 without UPDATE
--- statements that could trip append-only financial triggers. The current order
--- writer explicitly snapshots v2, and current fulfillment/settlement writers
--- explicitly copy it. An older worker remains on v1 for orders it creates, but
--- cannot process a v2 order without passing its v2 snapshot.
--- Horizontal transaction-referral rows deliberately have no tree-weighting version.
+-- V1 (child-double-parent, root-to-leaf 1:2:4:...) is the active owner-approved
+-- rule for new orders and V4 settlement. Historical rows retain their persisted
+-- version; V2 (parent-double-child) is accepted only to interpret historical
+-- snapshots. Defaults preserve the historical V1 baseline without UPDATE
+-- statements that could trip append-only financial triggers. Allocation,
+-- fulfillment and settlement must copy the exact order snapshot. Horizontal
+-- transaction-referral rows deliberately have no tree-weighting version.
 
 ALTER TABLE orders
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
@@ -39,7 +39,7 @@ ALTER TABLE commission_referral_settlements
     'registration-tree-v2-parent-double-child'
   ));
 
--- Order writers explicitly choose v2; legacy workers may still create v1 orders.
+-- New order writers explicitly snapshot the active V1 rule. Historical V2 snapshots remain readable.
 CREATE TRIGGER trg_orders_registration_tree_rule_version_immutable
 BEFORE UPDATE OF referral_tree_rule_version ON orders
 WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
