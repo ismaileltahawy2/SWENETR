@@ -324,7 +324,10 @@ export function buildReferralV3SettlementPlanTahawy(input: {
           subpath: null,
           recipientId: null,
           disposition: "budget_surplus" as const,
-          dispositionReason: "fractional_remainder" as const,
+          dispositionReason: input.orderEvidence.verticalMerchant.state === "verified_absent"
+            && input.orderEvidence.verticalCustomer.state === "verified_absent"
+            ? "verified_absent" as const
+            : "fractional_remainder" as const,
           amountTahawy: vertical.surplusTahawy.toString(),
           depthFromRoot: null,
         }] : []),
