@@ -90,7 +90,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
   expect(handler).toContain("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;");
   expect(handler).toContain("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;");
-  expect(handler).toContain("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;");
+  expect(handler).toContain("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0;");
   expect(handler).toContain("snapshotCommissionOrderPayers({");
   expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== merchantGrossTotalMinor");
   expect(handler).toContain("!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1");
