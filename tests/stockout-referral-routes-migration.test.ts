@@ -1601,6 +1601,12 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'no_referral_attribution','surplus-reclass-success-key')`,
     ).run();
 
+    const beneficiaryGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_beneficiary_in_snapshot'",
+    ).get() as { sql: string };
+    expect(beneficiaryGuard.sql).toContain("$.merchantAncestries");
+    expect(beneficiaryGuard.sql).not.toContain("$.ancestry.userIds");
+
     db.query(
       `INSERT INTO referral_tree_rewards
         (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
