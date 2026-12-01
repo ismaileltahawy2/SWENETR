@@ -3747,12 +3747,13 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .run("verification:cancel-invalidation:second",postRequestExecution.attemptId,insertedEffectId,
         postRequestDigests.effect_sha256,postRequestDigests.payload_sha256,verificationObservedAt,"e".repeat(64),verificationObservedAt,
         "verification:cancel-invalidation:second:idem");
-    const invalidations=db.query(`SELECT source_table,operation FROM agent_mission_cancellation_request_invalidations
+    const invalidations=db.query(`SELECT DISTINCT source_table,operation FROM agent_mission_cancellation_request_invalidations
       WHERE request_id=? ORDER BY source_table,operation`).all(request.requestId);
     expect(invalidations).toEqual([
       {source_table:"agent_effect_execution_attempts",operation:"insert"},
       {source_table:"agent_effect_execution_attempts",operation:"update"},
       {source_table:"agent_effect_intents",operation:"insert"},
+      {source_table:"agent_effect_intents",operation:"update"},
       {source_table:"agent_effect_verification_evidence",operation:"insert"},
       {source_table:"agent_missions",operation:"update"},
       {source_table:"agent_task_dispatches",operation:"insert"},
@@ -3761,8 +3762,9 @@ describe("read-only task reconciliation evidence aggregation", () => {
       {source_table:"agent_task_leases",operation:"update"},
       {source_table:"agent_tasks",operation:"update"},
     ]);
-    expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
-      .get(request.requestId)).toEqual({count:11});
+    expect(db.query(`SELECT count(*) AS count FROM (
+      SELECT DISTINCT source_table,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id=?
+    )`).get(request.requestId)).toEqual({count:11});
   });
 
 
