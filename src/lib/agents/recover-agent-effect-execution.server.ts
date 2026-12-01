@@ -259,31 +259,79 @@ export async function recoverAgentEffectExecutionAttempt(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,'system',?,'agent.effect.execution_outcome_unknown',
+         VALUES (
+           CASE WHEN EXISTS (
+             SELECT 1
+             FROM agent_effect_execution_attempts attempt
+             JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+             WHERE attempt.attempt_id=? AND attempt.status='outcome_unknown'
+               AND attempt.outcome_sha256=?
+               AND effect.status='outcome_unknown' AND effect.outcome_sha256=?
+           ) THEN ? ELSE NULL END,
+           'system',?,'agent.effect.execution_outcome_unknown',
            'agent_effect_execution_attempt',?,?,?, ?,?
-         WHERE EXISTS (SELECT 1 FROM agent_effect_execution_attempts
-           WHERE attempt_id=? AND status='outcome_unknown' AND outcome_sha256=?)
-           AND changes()=1`,
-      ).bind(crypto.randomUUID(),principal.identity,row.attempt_id,evidence,evidenceHash,
-        input.idempotencyKey+":audit",now,row.attempt_id,evidenceHash),
+         )`,
+      ).bind(row.attempt_id,evidenceHash,evidenceHash,crypto.randomUUID(),principal.identity,
+        row.attempt_id,evidence,evidenceHash,input.idempotencyKey+":audit",now),
     ]);
-    if(results.some(result=>result.success!==true) ||
-       results.some(result=>(result.meta?.changes??0)!==1)) return {status:"conflict"};
+    const allWritesCommitted = results.every(result=>result.success===true &&
+      (result.meta?.changes??0)===1);
+    if(!allWritesCommitted) {
+      const current=await db.prepare(
+        `SELECT attempt.status AS attempt_status,attempt.outcome_sha256,
+            effect.status AS effect_status,effect.outcome_sha256 AS effect_outcome_sha256,
+            EXISTS (
+              SELECT 1 FROM agent_audit_events audit
+              WHERE audit.entity_type='agent_effect_execution_attempt'
+                AND audit.entity_id=attempt.attempt_id
+                AND audit.event_type='agent.effect.execution_outcome_unknown'
+                AND audit.actor_principal_type='system'
+                AND audit.actor_principal_id=?
+                AND audit.details_json=?
+                AND audit.payload_sha256=?
+                AND audit.idempotency_key=?
+            ) AS audit_recorded
+         FROM agent_effect_execution_attempts attempt
+         JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+         WHERE attempt.attempt_id=?`,
+      ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":audit",row.attempt_id).first<{
+        attempt_status:string;outcome_sha256:string|null;
+        effect_status:string;effect_outcome_sha256:string|null;audit_recorded:number;
+      }>();
+      if(current?.attempt_status==="outcome_unknown" &&
+         current.effect_status==="outcome_unknown" &&
+         current.outcome_sha256===current.effect_outcome_sha256 &&
+         current.outcome_sha256===evidenceHash && current.audit_recorded===1) {
+        return {status:"already_reconciled",attemptId:row.attempt_id,effectId:row.effect_id};
+      }
+      return {status:"conflict"};
+    }
   } catch {
     const current=await db.prepare(
       `SELECT attempt.status AS attempt_status,attempt.outcome_sha256,
-          effect.status AS effect_status,effect.outcome_sha256 AS effect_outcome_sha256
+          effect.status AS effect_status,effect.outcome_sha256 AS effect_outcome_sha256,
+          EXISTS (
+            SELECT 1 FROM agent_audit_events audit
+            WHERE audit.entity_type='agent_effect_execution_attempt'
+              AND audit.entity_id=attempt.attempt_id
+              AND audit.event_type='agent.effect.execution_outcome_unknown'
+              AND audit.actor_principal_type='system'
+              AND audit.actor_principal_id=?
+              AND audit.details_json=?
+              AND audit.payload_sha256=?
+              AND audit.idempotency_key=?
+          ) AS audit_recorded
        FROM agent_effect_execution_attempts attempt
        JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
        WHERE attempt.attempt_id=?`,
-    ).bind(row.attempt_id).first<{
+    ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":audit",row.attempt_id).first<{
       attempt_status:string;outcome_sha256:string|null;
-      effect_status:string;effect_outcome_sha256:string|null;
+      effect_status:string;effect_outcome_sha256:string|null;audit_recorded:number;
     }>();
     if(current?.attempt_status==="outcome_unknown" &&
        current.effect_status==="outcome_unknown" &&
        current.outcome_sha256===current.effect_outcome_sha256 &&
-       current.outcome_sha256===evidenceHash) {
+       current.outcome_sha256===evidenceHash && current.audit_recorded===1) {
       return {status:"already_reconciled",attemptId:row.attempt_id,effectId:row.effect_id};
     }
     return {status:"conflict"};
