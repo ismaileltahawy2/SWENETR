@@ -740,7 +740,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       throw new Error("Pending-vault fulfillment diagnostic: " + JSON.stringify({
         error:error instanceof Error ? error.message : String(error),
         triggers:relatedTriggers,
-      }));
+      }), { cause:error });
     }
     const guard = buildVaultFulfillmentGuard({
       db: {
