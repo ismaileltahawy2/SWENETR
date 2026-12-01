@@ -241,12 +241,21 @@ test("held V4 lines cannot cross between vertical and horizontal destination acc
   }];
   invalid.currencyDestinationLines = [{
     ...invalid.currencyDestinationLines[0],
+    source_component: "horizontal",
     destination: "horizontal_merchant",
     disposition: "held",
     reason: "evidence_unverified",
     recipient_id: null,
     depth_from_root: null,
   }];
+  invalid.journalEntries = [{
+    ...invalid.journalEntries[0],
+    account_code: "horizontal_merchant",
+    component: "horizontal",
+    disposition: "held",
+    reason: "evidence_unverified",
+    recipient_id: null,
+  }, invalid.journalEntries[1]];
   const result = auditPendingReferralV4CanonicalProjection(invalid);
   expect(result.ok).toBe(false);
   expect(result.reasons).toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
@@ -522,7 +531,7 @@ test("audit rejects journal rows with a non-canonical memo identity or idempoten
 test("currency held lines follow the canonical destination row permitted by SQL", () => {
   const held = fixture();
   held.currencyV4Lines = [{ ...held.currencyV4Lines[0], subpath: null, recipient_id: null, disposition: "held", disposition_reason: "evidence_unverified", depth_from_root: null }];
-  held.currencyDestinationLines = [{ ...held.currencyDestinationLines[0], destination: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified" }];
+  held.currencyDestinationLines = [{ ...held.currencyDestinationLines[0], destination: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified", depth_from_root: null }];
   held.journalEntries = [{ ...held.journalEntries[0], account_code: "horizontal_merchant", recipient_id: null, disposition: "held", reason: "evidence_unverified" }, held.journalEntries[1]];
   const result = auditPendingReferralV4CanonicalProjection(held);
   expect(result.reasons).not.toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
