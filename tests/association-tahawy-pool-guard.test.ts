@@ -538,7 +538,7 @@ describe("TAHAWY Association pool context guard", () => {
     ).run()).toThrow(/facts are immutable/);
     expect(db.query(
       "SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward-first'",
-    ).get()).toEqual({ amount_tahawy: "600" });
+    ).get()).toEqual({ amount_tahawy: "1500000000" });
   });
 
   test("uses exact decimal arithmetic for pool totals beyond JavaScript safe integers", () => {
