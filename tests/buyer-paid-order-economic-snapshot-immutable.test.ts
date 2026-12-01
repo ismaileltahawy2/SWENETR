@@ -2,6 +2,8 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 function createDatabase() {
@@ -38,22 +40,43 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
       "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')",
     ).run("snapshot-other-product", "snapshot-other-merchant", "Other Product", 4_500, "EGP", 20);
 
-    db.query(`
-      INSERT INTO orders (
-        id,idempotency_key,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
-        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-      ) VALUES (
-        'snapshot-order','snapshot-request-key','snapshot-product','snapshot-merchant','snapshot-customer','Customer','01000000000','Test',
-        2,4000,8000,8000,'EGP','pending',
-        1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-        'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-        'shared','commission-split-v2-50-20-20-10',200,100,100,8100,7900
-      )
-    `).run();
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as { id:string; minor_unit_precision:number } | null;
+    if (!currency) throw new Error("Approved EGP currency snapshot is required.");
+    const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+      lineId:"snapshot-request-key",merchantId:"snapshot-merchant",unitPriceMinor:4_000,
+      quantity:2,currency:"EGP",currencyMinorUnitPrecision:currency.minor_unit_precision,
+      currencyDefinitionVersionId:currency.id,
+    });
+    const payerSnapshotJson = JSON.stringify(payerSnapshot);
+    const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+    const snapshotColumns = [
+      "id","idempotency_key","product_id","merchant_id","customer_user_id","customer_name","customer_phone","delivery_address",
+      "quantity","unit_price_minor","total_minor","commission_basis_minor","currency","status",
+      "commission_snapshot_required","commission_policy_version","commission_transaction_kind",
+      "commission_rate_rule_version","commission_rate_basis_points","commission_payer_rule_version",
+      "commission_payer","commission_split_rule_version","commission_total_minor",
+      "buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+      "currency_minor_unit_precision","currency_definition_version_id","commission_payer_tahawy_rule_version",
+      "commission_total_tahawy","buyer_commission_tahawy","seller_commission_tahawy",
+      "budget_surplus_remainder_tahawy","commission_payer_tahawy_snapshot_json","commission_payer_tahawy_snapshot_sha256",
+    ];
+    const snapshotValues = [
+      "snapshot-order","snapshot-request-key","snapshot-product","snapshot-merchant","snapshot-customer","Customer","01000000000","Test",
+      2,4000,8000,8000,"EGP","pending",
+      1,"commission-policy-v5-ordinary-250bp-shared-payers","ordinary_sale",
+      "commission-rate-v2-250bp",250,"commission-payer-v2-shared-125bp",
+      "shared","commission-split-v2-50-20-20-10",200,100,100,8100,7900,
+      currency.minor_unit_precision,currency.id,payerSnapshot.payerRuleVersion,
+      payerSnapshot.commissionTahawy,payerSnapshot.buyerCommissionTahawy,payerSnapshot.sellerCommissionTahawy,
+      payerSnapshot.budgetSurplusRemainderTahawy,payerSnapshotJson,payerSnapshotSha256,
+    ];
+    db.query(`INSERT INTO orders (${snapshotColumns.join(",")}) VALUES (${snapshotColumns.map(() => "?").join(",")})`)
+      .run(...snapshotValues);
 
     db.query(`
       INSERT INTO orders (
