@@ -48,7 +48,6 @@ function createDatabaseBeforeChannelMigrations() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
-  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
