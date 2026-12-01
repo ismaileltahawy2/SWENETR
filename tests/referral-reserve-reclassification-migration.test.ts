@@ -304,7 +304,7 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/header facts are immutable/);
     expect(db.query("SELECT attribution_snapshot,idempotency_key,status FROM commission_referral_settlements WHERE id='settlement-record'").get())
       .toEqual({ attribution_snapshot: "verified-fixture-snapshot", idempotency_key: "settlement-idempotency", status: "preparing" });
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-order", "settlement-merchant", "settlement-customer", 1, 100, "EGP", "registration-tree-v1-child-double-parent", "test ancestry", "test attribution"))
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-order", "settlement-merchant", "settlement-customer", 1, 1, "EGP", "registration-tree-v1-child-double-parent", "test ancestry", "test attribution"))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
       .toBe(0);
