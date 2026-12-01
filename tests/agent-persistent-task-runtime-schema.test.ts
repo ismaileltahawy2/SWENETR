@@ -3616,17 +3616,16 @@ describe("read-only task reconciliation evidence aggregation", () => {
        acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
       VALUES (?,'task:test',?,'workload:test',2,?,?,?,?)`)
       .run(insertedLeaseId,insertedDispatchId,"a".repeat(64),now,now,now+120);
-    const insertedEffectId="effect:cancel-invalidation:second";
-    db.query(`INSERT INTO agent_effect_intents
-      (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,
-       effect_type,resource_type,resource_id,operation,policy_version,approval_class,status,
-       payload_json,payload_sha256,effect_sha256,idempotency_key,created_at_epoch_seconds,
-       expires_at_epoch_seconds)
-      VALUES (?,'task:test',?,?,'workload:test','grant:test','decision:test',
-       'record.annotation.prepare','record','record:1','read','policy-v1','none','prepared',
-       '{}',?,?,?, ?,?)`)
-      .run(insertedEffectId,insertedDispatchId,insertedLeaseId,"b".repeat(64),"c".repeat(64),
-        insertedEffectId+":idem",now,now+120);
+    const preparedAfterRequest=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatched.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"post-request cancellation invalidation fixture"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"cancel-invalidation:effect:second",
+    });
+    expect(["prepared","approval_pending"]).toContain(preparedAfterRequest.status);
+    if(preparedAfterRequest.status!=="prepared" && preparedAfterRequest.status!=="approval_pending") return;
+    const insertedEffectId=preparedAfterRequest.effectId;
 
     // Each mutation is intentionally independent: all are post-request facts.
     db.query("UPDATE agent_missions SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE mission_id='mission:test'").run();
