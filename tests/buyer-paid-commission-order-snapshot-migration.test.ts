@@ -675,7 +675,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     // production guard predicate. A single trigger avoids SQLite's unspecified
     // ordering for multiple BEFORE INSERT triggers.
     const canonicalGuardPath = join(new URL("../migrations/", import.meta.url).pathname,
-      "0293_canonical_commission_ledger_pending_source_guard.sql");
+      "0320_canonical_tahawy_payer_journal_source_guard.sql");
     const diagnosticGuardSql = readFileSync(canonicalGuardPath, "utf8").replace(
       "SELECT RAISE(ABORT,'canonical commission journal rows must exactly project an immutable pending source; posting requires an approved settlement writer');",
       `SELECT CASE
