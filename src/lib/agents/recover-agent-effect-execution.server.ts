@@ -245,7 +245,7 @@ export async function recoverAgentEffectExecutionAttempt(
                        OR reviewer.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
                        OR EXISTS (SELECT 1 FROM agent_reviewer_grant_events revoked
                          WHERE revoked.grant_id=reviewer.grant_id AND revoked.event_type='revoked')))))
-           )`,
+           ))`,
       ).bind(now,evidenceHash,row.attempt_id,now,now,now),
       db.prepare(
         `UPDATE agent_effect_intents
