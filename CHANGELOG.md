@@ -2,6 +2,18 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Corrected exact-head verification after full log inspection
+
+- Supersedes the earlier same-day statements that PR #218 had CircleCI success or a completed green full suite. Current PR head is `b5138fa3fa3fd443c0e9f334a6dd1ae5dde126b2`; CircleCI `ci/circleci: verify` reports FAILURE on this exact head.
+- GitHub Actions run `46761628497` checked out PR merge ref `337e4ce198c38bebba4ef337c71b7eb0f17e3661`, which merges PR #218 head with stacked PR #202 base. UI/adaptation checks, lint and typecheck passed. Full Bun suite ran 2,107 tests across 241 files: 2,104 passed and 3 failed.
+- Failure 1: `tests/referral-reserve-reclassification-migration.test.ts` expected the V2 reward attribution immutability trigger, but the aggregate referral-share guard fired first (`referral rewards and reserves exceed the aggregate referral share`). This is a trigger ordering/fixture contract conflict, not proof the intended immutability guard is absent.
+- Failure 2: `tests/buyer-paid-commission-order-snapshot-migration.test.ts` called `buildCommissionPendingDestinationStatements` without the now-required `vault` input; runtime error at `commission-engine.ts:456`.
+- Failure 3: `tests/agent-persistent-task-runtime-schema.test.ts` expected cancellation invalidation trigger operations for source-revision tables that were absent from the actual trigger definition.
+- Package suites, local D1 rehearsals, Worker/server transport, currency/security checks and production build were skipped after the Bun suite failed. Do not report them as passed.
+- Termux Issue #215 is open and its runner payload targets the exact PR #218 head above; no Termux execution or exit code 0 has been posted.
+- PR #202 remains non-mergeable and CircleCI-failing at `2f7e7ecf03e719a8a857cf9886164a0d14ef8f28`. Upstream PR #169 is at `7bc5ffc7e58b8437d58d1a7dc1df3d8d0288a8cc`, with 1,859 passed / 168 failed in Actions and CircleCI failure.
+- Documentation-only evidence correction. No application source, migration, test, financial runtime, production database, merge, deployment, settlement, payout or public release behavior changed.
+
 ## 2026-12-02 — PR #218 exact-head and Termux target correction
 
 - GitHub PR metadata confirms PR #218 current head is `612eaff49b385dfc75e30a51175ba4eeaf3bdf9e`, not the stale SHA previously recorded in its PR body.
