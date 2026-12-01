@@ -72,16 +72,17 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
 
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("legacy-policy-reserve", "legacy-policy-allocation", "referral", 400, "held_for_review");
-    db.query(`INSERT INTO commission_referral_settlements
+    expect(() => db.query(`INSERT INTO commission_referral_settlements
       (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,
-       status,committed_at,referral_tree_rule_version)
-      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?)`).run(
+       status,committed_at,referral_tree_rule_version,referral_distribution_policy_version)
+      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)`).run(
       "legacy-policy-settlement", "legacy-policy-allocation", "legacy-policy-order", "legacy-policy-reserve",
       "legacy-policy-settlement-key", "EGP", "legacy-fixture",
       "registration-tree-v1-child-double-parent",
-    );
-    expect(db.query("SELECT referral_distribution_policy_version FROM commission_referral_settlements WHERE id='legacy-policy-settlement'").get())
-      .toEqual({ referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback" });
+      "referral-distribution-v1-customer-tree-channel-fallback",
+    )).toThrow(/referral settlement requires a fulfilled v2 allocation and its full held reserve/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='legacy-policy-settlement'").get())
+      .toEqual({ count: 0 });
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
