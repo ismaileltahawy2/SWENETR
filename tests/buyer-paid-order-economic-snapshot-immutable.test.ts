@@ -107,7 +107,7 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
         result = db.query(sql).run() as { changes: number };
       } catch (error) {
         expect(String(error)).toMatch(
-          /buyer-paid order economic and attribution snapshots are immutable|merchant-listed order gross and currency snapshots are immutable/,
+          /buyer-paid order economic and attribution snapshots are immutable|merchant-listed order gross and currency snapshots are immutable|order commercial snapshot is immutable/,
         );
       }
       if (result) expect(result.changes).toBe(0);
