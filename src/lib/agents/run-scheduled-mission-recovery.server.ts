@@ -15,12 +15,14 @@ export interface ScheduledMissionRecoverySummary {
   leasesExpired: number;
   tasksQuarantinedForReview: number;
   conflicts: number;
+  tenantsExamined: number;
 }
 
 interface ExpiredWorkCandidate {
   readonly kind: "dispatch" | "lease";
   readonly task_id: string;
   readonly target_id: string;
+  readonly tenant_id: string;
 }
 
 export async function runScheduledMissionRecovery(
@@ -45,7 +47,7 @@ export async function runScheduledMissionRecovery(
          AND dispatch.expires_at_epoch_seconds<=?
        UNION ALL
        SELECT 'lease' AS kind,task.task_id AS task_id,
-         lease.lease_id AS target_id,
+         lease.lease_id AS target_id,task.tenant_id AS tenant_id,
          lease.expires_at_epoch_seconds AS expires_at
        FROM agent_task_leases lease
        JOIN agent_tasks task ON task.task_id=lease.task_id
@@ -61,6 +63,7 @@ export async function runScheduledMissionRecovery(
   const summary: ScheduledMissionRecoverySummary = {
     examined:(candidates.results??[]).length,
     dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,
+    tenantsExamined:new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size,
   };
 
   for(const candidate of candidates.results??[]) {
