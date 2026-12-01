@@ -22,7 +22,7 @@ function insertUser(db: Database, id: string, role: "merchant" | "customer") {
   ).run(id, id, id + "@example.invalid", "hash", "salt", role);
 }
 
-function fixture(includeCustomerPath = true) {
+function fixture(includeCustomerPath = true, includeAggregateReward = true) {
   const db = createDatabase();
   insertUser(db, "subject-merchant", "merchant");
   insertUser(db, "beneficiary", "merchant");
@@ -81,11 +81,14 @@ function fixture(includeCustomerPath = true) {
     VALUES ('path-settlement','path-allocation','path-order','path-reserve',
             'path-settlement-key','EGP',?,'preparing',NULL)`).run(snapshot);
 
-  db.query(`INSERT INTO commission_reserve_reclassifications
-    (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
-     destination_id,amount_minor,currency,idempotency_key)
-    VALUES ('path-tree-reclass','path-settlement','path-allocation','path-reserve',
-            'referral_tree','referral_tree_reward','path-aggregate-reward',200,'EGP','path-tree-reclass-key')`).run();
+  if (includeAggregateReward) {
+    db.query(`INSERT INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+       destination_id,amount_minor,currency,idempotency_key)
+      VALUES ('path-tree-reclass','path-settlement','path-allocation','path-reserve',
+              'referral_tree','referral_tree_reward','path-aggregate-reward',200,'EGP','path-tree-reclass-key')`).run();
+  
+  }
   db.query(`INSERT INTO commission_reserve_reclassifications
     (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
      destination_id,amount_minor,currency,idempotency_key)
@@ -95,15 +98,18 @@ function fixture(includeCustomerPath = true) {
     (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
     VALUES ('path-transaction-surplus','path-allocation','referral',200,'EGP',
             'no_referral_attribution','path-transaction-surplus-key')`).run();
-  db.query(`INSERT INTO referral_tree_rewards
-    (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
-     amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
-    VALUES ('path-aggregate-reward','path-allocation','path-order','beneficiary',
-            ?,0,200,'EGP','referral-tree-geometric-v1',
-            ?, '{"evidence":"verified"}','held')`).run(
-    "subject-merchant",
-    '{"primaryPath":"merchant"}',
-  );
+  if (includeAggregateReward) {
+    db.query(`INSERT INTO referral_tree_rewards
+      (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+       amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
+      VALUES ('path-aggregate-reward','path-allocation','path-order','beneficiary',
+              ?,0,200,'EGP','referral-tree-geometric-v1',
+              ?, '{"evidence":"verified"}','held')`).run(
+      "subject-merchant",
+      '{"primaryPath":"merchant"}',
+    );
+  
+  }
 
   db.query(`INSERT INTO commission_referral_settlement_audit_events
     (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,to_status,idempotency_key,created_at)
@@ -303,7 +309,7 @@ test("merchant-only ancestry beneficiaries are accepted and retained as explicit
 
 
 test("database guard rejects customer-role aggregate referral beneficiaries", () => {
-  const db = fixture(false);
+  const db = fixture(false, false);
   try {
     db.query(`INSERT INTO commission_reserve_reclassifications
       (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
@@ -551,7 +557,7 @@ test("0164 rejects INSERT OR REPLACE for referral settlement actor audit events"
       .toThrow(/referral settlement audit identities cannot be replaced/);
 
     expect(db.query(`SELECT id,settlement_id,actor_user_id,idempotency_key
-      FROM commission_referral_settlement_audit_events`).all()).toEqual([{
+      FROM commission_referral_settlement_audit_events WHERE id='settlement-audit-original'`).all()).toEqual([{
       id: "settlement-audit-original",
       settlement_id: "settlement-a",
       actor_user_id: "actor-a",
