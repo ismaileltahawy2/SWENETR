@@ -261,9 +261,16 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
     const columns = allocationColumnNames.map(quote);
     const values = allocationColumnNames.map(column => {
       const sourceColumn = allocationSnapshotSourceColumns[column];
-      return sourceColumn
-        ? `(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id)`
-        : `NEW.${quote(column)}`;
+      if (!sourceColumn) return `NEW.${quote(column)}`;
+      const legacyDefault = column === "commission_rate_rule_version"
+        ? "'commission-rate-v1-100bp'"
+        : column === "rule_version"
+          ? "'commission-split-v1-50-40-10'"
+          : null;
+      const needsSnapshot = legacyDefault
+        ? `NEW.${quote(column)} IS NULL OR NEW.${quote(column)}=${legacyDefault}`
+        : `NEW.${quote(column)} IS NULL`;
+      return `CASE WHEN ${needsSnapshot} THEN (SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id) ELSE NEW.${quote(column)} END`;
     });
     const missingSnapshot = fixtureSnapshotColumns
       .map(column => `NEW.${quote(column)} IS NULL`)
@@ -301,9 +308,16 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
     const columns = settlementColumnNames.map(quote);
     const values = settlementColumnNames.map(column => {
       const sourceColumn = settlementSnapshotSources[column];
-      return sourceColumn
-        ? `(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id)`
-        : `NEW.${quote(column)}`;
+      if (!sourceColumn) return `NEW.${quote(column)}`;
+      const legacyDefault = column === "commission_rate_rule_version"
+        ? "'commission-rate-v1-100bp'"
+        : column === "rule_version"
+          ? "'commission-split-v1-50-40-10'"
+          : null;
+      const needsSnapshot = legacyDefault
+        ? `NEW.${quote(column)} IS NULL OR NEW.${quote(column)}=${legacyDefault}`
+        : `NEW.${quote(column)} IS NULL`;
+      return `CASE WHEN ${needsSnapshot} THEN (SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id) ELSE NEW.${quote(column)} END`;
     });
     const missingSnapshot = settlementSnapshotColumns
       .map(column => `NEW.${quote(column)} IS NULL`)
