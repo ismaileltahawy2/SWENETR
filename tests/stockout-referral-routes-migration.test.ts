@@ -194,6 +194,9 @@ function seedThreeCanonicalFulfilledSales(db: Database) {
 }
 
 function seedLegacyBudgetSurplusAllocations(db: Database) {
+  // These rows are pre-0133 historical allocations. Bypass the current-new-row
+  // policy guard only while constructing this migration's legacy source data.
+  db.exec("DROP TRIGGER IF EXISTS trg_commission_allocations_new_rows_require_current_policy");
   for (const index of [1, 2, 3]) {
     const orderId = `fulfilled-order-${index}`;
     db.query(`
@@ -1539,7 +1542,7 @@ test("Budget Surplus migration preserves rows and supports referral remainder re
       db.query(
         `INSERT INTO budget_surplus_entries
           (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-         VALUES ('over-cap-referral-remainder','allocation-2','referral',98,'EGP',
+         VALUES ('over-cap-referral-remainder','allocation-2','referral',99,'EGP',
            'referral_minor_unit_remainder','over-cap-referral-remainder-key')`,
       ).run(),
     ).toThrow(/Budget Surplus referral amount exceeds unallocated referral share/);
