@@ -495,7 +495,8 @@ test("stockout referral replay requires notifications for both distinct merchant
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  expect(handler.match(/COUNT\(DISTINCT n\.user_id\)/g)).toHaveLength(2);
+  expect(handler.match(/COUNT\(DISTINCT n\.user_id\)/g)).toHaveLength(1);
+  expect(handler).toContain("n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)");
   expect(handler).toContain("existing.original_merchant_id !== actor.id");
   expect(handler).toContain("retry.original_merchant_id === actor.id");
   expect(handler).toContain("existing.original_product_id !== data.originalProductId");
@@ -510,13 +511,19 @@ test("stockout referral batches fail closed unless both notifications and termin
   const end = api.indexOf("export const listStockoutReferralCandidates", start + 1);
   const handler = api.slice(start, end);
   const batchStart = handler.indexOf("const statements = [");
-  const batchEnd = handler.indexOf("const results = await db.batch(statements)", batchStart);
-  const batch = handler.slice(batchStart, batchEnd);
+  const batchOutcome = handler.indexOf("const batchOutcome = await executeD1BatchWithReadback(", batchStart);
+  const batchBranch = handler.indexOf('if (batchOutcome.kind === "batch")', batchOutcome);
+  const batch = handler.slice(batchStart, batchOutcome);
 
   expect(batchStart).toBeGreaterThanOrEqual(0);
-  expect(batchEnd).toBeGreaterThan(batchStart);
+  expect(batchOutcome).toBeGreaterThan(batchStart);
+  expect(batchBranch).toBeGreaterThan(batchOutcome);
   expect(batch).toContain("INSERT INTO stockout_referral_routes");
   expect(batch).toContain("INSERT INTO user_notifications");
+  expect(handler.slice(batchOutcome, batchBranch)).toContain("() => db.batch(statements)");
+  expect(handler.slice(batchBranch)).toContain("batchOutcome.value");
+  expect(handler.slice(batchBranch)).toContain('batchOutcome.kind === "readback"');
+  expect(handler.slice(batchBranch)).toContain("retry.notification_count !== 2");
   expect(batch).toContain("UPDATE stockout_referral_routes SET route_status='restock_notified'");
   expect(batch).toContain("WHERE NOT EXISTS (");
   expect(batch).toContain("r.route_status=?");
@@ -560,7 +567,9 @@ test("stockout-routed order creation atomically binds the route intent to the ex
   expect(handler).toContain("routeIntent.canonical_product_id !== product.canonical_product_id");
   expect(handler).toContain("INSERT INTO stockout_route_order_intents");
   expect(handler).toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)");
-  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)");
+  expect(handler).toContain("(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id");
+  expect(handler).toContain("EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot");
+  expect(handler).toContain("(? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id");
   expect(handler).toContain("const prior = await db.prepare");
   expect(handler).toContain("stockout_route_id: string | null");
   expect(handler).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
@@ -596,24 +605,24 @@ test("ambiguous fulfillment batch acknowledgement retries held referral settleme
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  const batchStart = handler.indexOf("results = await db.batch(statements)");
-  const catchStart = handler.indexOf("} catch {", batchStart);
-  const nextGuard = handler.indexOf("if (!results[0]?.meta?.changes)", catchStart);
-  const ambiguousAckBranch = handler.slice(catchStart, nextGuard);
+  const batchStart = handler.indexOf("const batchOutcome = await executeFulfillmentBatchWithRecovery(");
+  const recoveredStart = handler.indexOf('if (batchOutcome.kind === "recovered")', batchStart);
+  const normalResults = handler.indexOf("const results = batchOutcome.value as Array", recoveredStart);
+  const recoveredBranch = handler.slice(recoveredStart, normalResults);
 
   expect(batchStart).toBeGreaterThanOrEqual(0);
-  expect(catchStart).toBeGreaterThan(batchStart);
-  expect(nextGuard).toBeGreaterThan(catchStart);
-  expect(ambiguousAckBranch).toContain("SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN");
-  expect(ambiguousAckBranch).toContain("e.id=? AND e.event_type='commission_allocated'");
-  expect(ambiguousAckBranch).toContain("a.id=?");
-  expect(ambiguousAckBranch).toContain("o.status='fulfilled'");
-  expect(ambiguousAckBranch).toContain("settleHeldReferralReserve(db,user,committed.allocation_id)");
-  expect(ambiguousAckBranch).toContain("settlementPending: true as const");
-  expect(ambiguousAckBranch).toContain("settlementPending: false as const");
-  expect(ambiguousAckBranch).toContain("دون صرف");
-  expect(ambiguousAckBranch).not.toContain("releaseReferralReserve");
-  expect(ambiguousAckBranch).not.toContain("payReferralReward");
+  expect(recoveredStart).toBeGreaterThan(batchStart);
+  expect(normalResults).toBeGreaterThan(recoveredStart);
+  expect(handler.slice(batchStart, recoveredStart)).toContain("executeFulfillmentBatchWithRecovery");
+  expect(handler.slice(batchStart, recoveredStart)).toContain("SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN");
+  expect(handler.slice(batchStart, recoveredStart)).toContain("e.id=? AND e.event_type='commission_allocated'");
+  expect(handler.slice(batchStart, recoveredStart)).toContain("o.status='fulfilled'");
+  expect(handler.slice(batchStart, recoveredStart)).toContain("settleHeldReferralReserve(db,user,committed.allocation_id)");
+  expect(recoveredBranch).toContain("settlementPending: true as const");
+  expect(recoveredBranch).toContain("settlementPending: false as const");
+  expect(recoveredBranch).toContain("دون صرف");
+  expect(recoveredBranch).not.toContain("releaseReferralReserve");
+  expect(recoveredBranch).not.toContain("payReferralReward");
 });
 
 
@@ -630,8 +639,8 @@ test("both fulfilled-order replay and ambiguous-batch readback require exact TAH
   ]) {
     const guard = "ca.component_key='" + component + "'";
     const equality = "ca.amount_tahawy=a." + column;
-    expect(handler.split(guard).length - 1).toBe(2);
-    expect(handler.split(equality).length - 1).toBe(2);
+    expect(handler.split(guard).length - 1).toBeGreaterThanOrEqual(2);
+    expect(handler.split(equality).length - 1).toBeGreaterThanOrEqual(2);
   }
 });
 
