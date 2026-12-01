@@ -175,7 +175,7 @@ function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true, ass
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql, { seedApprovedEgpCurrency: true });
   }
   seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
 }
