@@ -228,34 +228,27 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
 
-test("fulfillment fails closed unless every commission component and reserve pool reconciles", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end) + fulfillmentSupport;
-  const fulfillmentGuardSql = fulfillmentSupport.match(/const TERMINAL_FULFILLMENT_GUARD_SQL = "([^"]*)"/)?.[1];
+test("fulfillment fails closed unless the pending vault, destination plans, and audit evidence reconcile", () => {
+  const start = orderFulfillmentSource.indexOf("export const updateOrderStatus");
+  const handler = orderFulfillmentSource.slice(start);
+  const vaultGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
 
-  expect(fulfillmentGuardSql).toBeDefined();
-  expect(handler).toContain("const componentAccrualStatements = buildCommissionComponentAccrualStatements({");
-  expect(handler).toContain("statements.splice(1 + horizontalEligibilityDecisionStatements.length, 0, ...componentAccrualStatements)");
-  expect(handler).toContain("results = await db.batch(batchStatements as never)");
-  expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
-  expect(fulfillmentGuardSql).toContain("a.association_pool_minor");
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM association_reward_tahawy ar WHERE ar.allocation_id=a.id)=?");
-  expect(fulfillmentGuardSql).toContain("ar.amount_tahawy<>? OR ar.currency<>a.currency OR ar.rule_version<>a.rule_version OR ar.status<>'held' OR ar.order_id<>o.id");
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM budget_surplus_tahawy_entries bs WHERE bs.allocation_id=a.id AND bs.component_key='association')=?");
-  expect(fulfillmentGuardSql).toContain("bs.reason<>?");
-  expect(fulfillmentSupport).toContain("input.associationRemainderReason ?? \"\"");
-  expect(fulfillmentSupport).toContain("expectedTahawyRewardCount: associationPlan.expectedTahawyRewardCount");
-  expect(fulfillmentSupport).toContain("associationBaseTahawy: associationPlan.associationBaseTahawy");
-  expect(fulfillmentSupport).toContain("associationRemainderTahawy: associationPlan.associationRemainderTahawy");
-  expect(handler).toContain("associationRemainderTahawy.toString()");
-
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
-  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy");
-  expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("buildCommissionPendingVaultAnchorStatement({");
+  expect(handler).toContain("buildCommissionPendingDestinationStatements({");
+  expect(handler).toContain("buildCommissionPendingTahawyStatements({");
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan(db as never,{");
+  expect(handler).toContain("buildVaultFulfillmentGuard({");
+  expect(handler).toContain("const guardIndex=statements.length");
+  expect(handler).toContain("results=await db.batch(statements as never)");
+  expect(handler).toContain("!results[guardIndex]?.meta?.changes");
+  expect(handler).toContain("if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence)");
+  expect(handler).toContain("if (tahawyPlan && tahawyPlanSha256 && destinationEvidenceSha256)");
+  expect(vaultGuard).toContain("v.state='policy_review'");
+  expect(vaultGuard).toContain("v.commission_total_minor=CAST((v.gross_minor*250+5000)/10000 AS INTEGER)");
+  expect(vaultGuard).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
+  expect(handler + vaultGuard).not.toMatch(/INSERT INTO referral_tree_rewards/i);
+  expect(handler + vaultGuard).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
 });
 
 test("fulfillment requires the complete immutable shared commission snapshot", () => {
