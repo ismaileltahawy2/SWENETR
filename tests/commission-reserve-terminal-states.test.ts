@@ -2099,10 +2099,10 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     ).get()).toEqual({ status: "reversed" });
 
     db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-edge-reversed-terminal", "merchant-reserve-test", "customer-reserve-test",
-      "SW-test-reversed", "reversed", "reviewed reversal fixture",
+      "SW-test-reversed", "reversed", "reviewed reversal fixture", "merchant", "customer",
     );
     expect(() => db.query(
       "UPDATE referral_tree_edges SET status='verified' WHERE id='referral-edge-reversed-terminal'",
@@ -2114,10 +2114,10 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("customer-rejected-edge", "Rejected Edge Customer", "customer-rejected-edge@example.invalid", "test-hash", "test-salt", "customer");
     db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-edge-rejected-terminal", "merchant-reserve-test", "customer-rejected-edge",
-      "SW-test-rejected", "rejected", "reviewed rejection fixture",
+      "SW-test-rejected", "rejected", "reviewed rejection fixture", "merchant", "customer",
     );
     expect(() => db.query(
       "UPDATE referral_tree_edges SET status='verified' WHERE id='referral-edge-rejected-terminal'",
@@ -2387,17 +2387,17 @@ test("database rejects referral ancestry cycles while preserving the first edge"
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-cycle-edge-forward", "merchant-reserve-test", "customer-reserve-test",
-      "SWmerchant", "held", "cycle guard integration fixture",
+      "SWmerchant", "held", "cycle guard integration fixture", "merchant", "customer",
     );
 
     expect(() => db.query(
-      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "referral-cycle-edge-backward", "customer-reserve-test", "merchant-reserve-test",
-      "SWcustomer", "held", "must be rejected as a cycle",
+      "SWcustomer", "held", "must be rejected as a cycle", "customer", "merchant",
     )).toThrow(/referral ancestry cannot contain a cycle/);
 
     expect(db.query(
