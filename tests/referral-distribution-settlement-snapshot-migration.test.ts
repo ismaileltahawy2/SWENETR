@@ -43,9 +43,11 @@ test("pre-v2 referral allocations preserve the immutable V1 distribution default
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,
        referral_tree_share_minor,transaction_referral_share_minor,rule_version,
-       referral_tree_rule_version,referral_channel_rule_version)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+       referral_channel_rule_version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       "legacy-policy-allocation", "legacy-policy-order", "commission:legacy-policy-order", "EGP", 40_000, 1_000,
+      "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
+      "commission-split-v2-50-20-20-10", "referral-channel-v1-fixed-10-10");
       "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
       "commission-split-v2-50-20-20-10", "registration-tree-v1-child-double-parent",
       "referral-channel-v1-fixed-10-10",
