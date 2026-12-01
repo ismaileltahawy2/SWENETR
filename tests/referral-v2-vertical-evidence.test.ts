@@ -282,6 +282,7 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       "0247_referral_distribution_policy_snapshot.sql",
       "0248_referral_v2_vertical_fulfillment_evidence.sql",
       "0249_referral_reward_attribution_facts_immutable.sql",
+      "0252_referral_v2_vertical_held_component_ledger.sql",
     ]) {
       db.exec(readFileSync(new URL(`../migrations/${migrationName}`, import.meta.url), "utf8"));
     }
