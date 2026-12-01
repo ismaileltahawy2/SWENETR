@@ -685,7 +685,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         WHEN NEW.id LIKE 'commission-tahawy-hold:%' THEN RAISE(ABORT,'diagnostic: TAHAWY hold projection')
         WHEN NEW.id LIKE 'commission-tahawy-entry:%' THEN RAISE(ABORT,'diagnostic: TAHAWY line projection')
         WHEN NEW.id LIKE 'commission-entry:%' THEN RAISE(ABORT,'diagnostic: destination line projection')
-        ELSE RAISE(ABORT,'diagnostic: unknown canonical journal projection')
+        ELSE RAISE(ABORT,'diagnostic: unknown id=' || COALESCE(NEW.id,'<null>') || '; source=' || COALESCE(NEW.source_table,'<null>') || '; kind=' || COALESCE(NEW.entry_kind,'<null>') || '; component=' || COALESCE(NEW.component,'<null>'))
       END;`,
     );
     db.exec("DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source");
