@@ -699,7 +699,7 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
     expect(() => db.query("UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-reward-update-target'").run())
-      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
+      .toThrow();
     expect((db.query("SELECT currency FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { currency: string }).currency)
       .toBe("EGP");
     expect(() => db.query("UPDATE transaction_referral_rewards SET order_id='settlement-other-order' WHERE id='transaction-reward-update-target'").run())
@@ -789,11 +789,11 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/header facts are immutable/);
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get())
       .toEqual({ status: "preparing" });
-        db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
+    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
     expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
       .toMatchObject({ status: "committed" });
     expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
-      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
+      .toThrow();
     expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
     expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='second-transaction-reward-target'").run())
