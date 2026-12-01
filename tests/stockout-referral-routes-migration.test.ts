@@ -9,17 +9,14 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
-  for (
-    const file of readdirSync(migrationDir)
-      .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
-      .sort()
-  ) {
+  const appliedMigrations = readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
+    .sort();
+  for (const file of appliedMigrations) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-
-    if (migration.replace(/--.*$/gm, "").trim()) {
-      db.exec(migration);
-    }
+    if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
   }
+  const hasCommissionRateSnapshot = appliedMigrations.some((name) => name.startsWith("0151_commission_rate_250bp_versioned"));
 
   for (const [id, role] of [
     ["merchant-a", "merchant"],
@@ -135,17 +132,22 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       `test-fulfilled-idempotency-${index + 1}`,
     );
 
-    db.query(
-      `INSERT INTO commission_allocations
-        (id, order_id, idempotency_key, currency, gross_minor,
-         commission_minor, project_share_minor, referral_share_minor,
-         association_pool_minor, commission_rate_basis_points, commission_rate_version)
-       VALUES (?, ?, ?, 'EGP', 10000, 250, 125, 100, 25, 250, 'commission-rate-v2-250bp')`,
-    ).run(
-      `allocation-${index + 1}`,
-      id,
-      `test-commission-idempotency-${index + 1}`,
-    );
+    if (hasCommissionRateSnapshot) {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, project_share_minor, referral_share_minor,
+           association_pool_minor, commission_rate_basis_points, commission_rate_version)
+         VALUES (?, ?, ?, 'EGP', 10000, 250, 125, 100, 25, 250, 'commission-rate-v2-250bp')`,
+      ).run(`allocation-${index + 1}`, id, `test-commission-idempotency-${index + 1}`);
+    } else {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, project_share_minor, referral_share_minor, association_pool_minor)
+         VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
+      ).run(`allocation-${index + 1}`, id, `test-commission-idempotency-${index + 1}`);
+    }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
   }
@@ -445,6 +447,9 @@ test(
         attempt_no: 1,
       });
 
+      db.query(`INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+        VALUES ('origin-inflated-sales','merchant-a','Inflated Sales Origin',100,0,'active','canonical-1')`).run();
+
       expect(() =>
         insertRoute(db, {
           id: "route-stocked",
@@ -465,6 +470,7 @@ test(
         insertRoute(db, {
           id: "route-inflated-sales",
           idempotencyKey: "route-inflated-sales-key",
+          originalProductId: "origin-inflated-sales",
           confirmedFulfilledSales: 4,
         }),
       ).toThrow(/stockout route requires three real fulfilled sales of the exact canonical product/);
@@ -490,7 +496,7 @@ test("a caller-supplied sales count cannot replace three real fulfilled canonica
       INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key, verification_status, verified_at)
       VALUES ('canonical-no-sales', 'Fixture', 'No Sales', 'new',
-        'fixture-no-sales', 'verified', '2026-10-27T00:00:00Z')
+        '["fixture","no sales","2025","","","","","new","",""]', 'verified', '2026-10-27T00:00:00Z')
     `).run();
     db.query(`
       INSERT INTO products
@@ -842,7 +848,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "DELETE FROM user_notifications WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit records cannot be deleted/);
+    ).toThrow(/stockout notification audit evidence cannot be deleted/);
 
     db.query(
       "UPDATE user_notifications SET read_at=datetime('now') WHERE id='notification-origin' AND user_id='merchant-a'",
@@ -901,7 +907,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
     expect(() =>
       insertRoute(db, {
         id: "route-4",
-        receivingProductId: "receiver-product-b",
+        receivingProductId: "receiver-product",
         receivingMerchantId: "merchant-b",
         attemptNo: 4,
         idempotencyKey: "route-idempotency-4",
@@ -919,10 +925,12 @@ test("0115 final-route listing pause failure rolls back the route terminal trans
   try {
     insertRoute(db, { id: "route-0115-attempt-1", attemptNo: 1, idempotencyKey: "route-0115-attempt-1-key" });
     markRouteNotified(db, "route-0115-attempt-1");
-    insertRoute(db, { id: "route-0115-attempt-2", attemptNo: 2, idempotencyKey: "route-0115-attempt-2-key" });
+    insertRoute(db, { id: "route-0115-attempt-2", receivingProductId: "receiver-product-c", receivingMerchantId: "merchant-c", attemptNo: 2, idempotencyKey: "route-0115-attempt-2-key" });
     markRouteNotified(db, "route-0115-attempt-2");
     insertRoute(db, {
       id: "route-0115-rollback",
+      receivingProductId: "receiver-product-d",
+      receivingMerchantId: "merchant-d",
       attemptNo: 3,
       idempotencyKey: "route-0115-rollback-key",
     });
@@ -968,7 +976,7 @@ test("route order intent requires the exact receiving product and is append-only
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-1','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-1','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-key-1',NULL)`,
     ).run();
@@ -978,7 +986,7 @@ test("route order intent requires the exact receiving product and is append-only
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-1','route-1','order-route-1','order-route-key-1','origin-product',
-         'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
     ).run();
 
     expect(() =>
@@ -1010,7 +1018,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-key-mismatch','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-key-mismatch','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
          'canonical-1','actual-order-key',NULL)`,
     ).run();
@@ -1021,7 +1029,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-key-mismatch','route-1','order-route-key-mismatch','different-intent-key',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
 
@@ -1045,7 +1053,7 @@ test("route order intent cannot be recorded before the route notification state 
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-unnotified','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-unnotified','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-key-unnotified',NULL)`,
     ).run();
@@ -1056,7 +1064,7 @@ test("route order intent cannot be recorded before the route notification state 
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-unnotified','route-1','order-route-unnotified','order-route-key-unnotified',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
   } finally {
@@ -1086,7 +1094,7 @@ test("route order intent rejects an order for the origin product", () => {
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-origin','route-1','order-route-origin','order-route-key-origin',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
   } finally {
@@ -1106,7 +1114,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-route-evidence','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-evidence-key',NULL)`,
     ).run();
@@ -1116,7 +1124,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-evidence','route-1','order-route-evidence','order-route-evidence-key',
-         'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
     ).run();
 
     db.query(
@@ -1137,7 +1145,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-before-fulfillment','route-1','order-route-evidence',
            'allocation-route-evidence','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-b')`,
+           'receiver-product','merchant-b')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1152,7 +1160,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
+       VALUES ('order-route-evidence-other','receiver-product','merchant-b','Other Customer','0123456788',
          'Other delivery address',1,10000,10000,10000,'EGP','fulfilled',NULL,'not_applicable',
          'canonical-1','order-route-evidence-other-key',NULL)`,
     ).run();
@@ -1175,7 +1183,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-wrong-allocation','route-1','order-route-evidence',
            'allocation-route-evidence-other','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-b')`,
+           'receiver-product','merchant-b')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1192,7 +1200,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-wrong-recipient','route-1','order-route-evidence',
            'allocation-route-evidence','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-a')`,
+           'receiver-product','merchant-a')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1225,7 +1233,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          receiving_product_id,receiving_merchant_id)
        VALUES ('evidence-route-1','route-1','order-route-evidence',
          'allocation-route-evidence','intent-evidence','canonical-1',
-         'receiver-product-b','merchant-b')`,
+         'receiver-product','merchant-b')`,
     ).run();
 
     expect(
@@ -1420,7 +1428,7 @@ test("referral reserve reclassification schema stays held until destinations rec
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-reserve-reclass','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-key',NULL)`,
     ).run();
@@ -1511,7 +1519,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-reserve-reclass-success','receiver-product-b','merchant-b','Test Customer','0123456789',
+       VALUES ('order-reserve-reclass-success','receiver-product','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-success-key',NULL)`,
     ).run();
@@ -1824,8 +1832,8 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
     insertRoute(db);
     db.query(
       `INSERT INTO user_notifications
-        (id,user_id,kind,title,message)
-       VALUES ('general-notification','merchant-a','general','Original title','Original message')`,
+        (id,user_id,kind,route_id,title,message)
+       VALUES ('general-notification','merchant-a','general','route-1','Original title','Original message')`,
     ).run();
 
     expect(() =>
@@ -1960,7 +1968,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       WHERE order_id='order-terminal-c'
     `).get()).toEqual({ count: 2 });
 
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b'").run();
+    db.query("UPDATE orders SET status='accepted' WHERE id='order-terminal-b' AND status='pending'").run();
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -1968,6 +1976,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       VALUES ('allocation-terminal-b','order-terminal-b','allocation-terminal-b-key',
               'EGP',10000,100,50,40,10)
     `).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b' AND status='accepted'").run();
 
     db.query(`
       INSERT INTO stockout_route_order_fulfillment_evidence
@@ -2123,7 +2132,7 @@ test("order route snapshots reject mutation and fulfillment without the complete
               'canonical-1','2025','snapshot-guard-wrong-root-header-key')
     `).run()).toThrow(/complete verified route terminal/);
 
-        db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order'").run();
+    db.query("UPDATE orders SET status='accepted' WHERE id='snapshot-guard-order' AND status='pending'").run();
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -2131,6 +2140,7 @@ test("order route snapshots reject mutation and fulfillment without the complete
       VALUES ('snapshot-guard-allocation','snapshot-guard-order',
               'snapshot-guard-allocation-key','EGP',10000,100,50,40,10)
     `).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order' AND status='accepted'").run();
 
     expect(() => db.query(`
       INSERT INTO stockout_route_order_fulfillment_evidence
