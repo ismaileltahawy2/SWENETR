@@ -4,6 +4,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
+import { buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, planCommissionEntitlements, planCommissionTahawyEntitlements } from "../src/lib/commerce/commission-engine";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
@@ -582,23 +585,28 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
     const payerTahawy = pendingVaultTahawyFixture(db, orderId);
     const destinationPolicyVersion = "commission-destination-v2-project50-association10-horizontal20-vertical20";
-    const destinationPlan = {
-      policyVersion: destinationPolicyVersion,
-      commissionMinor: 200,
-      totalAccountedMinor: 200,
-      projectShareMinor: 100,
-      associationPoolMinor: 20,
-      verticalPoolMinor: 40,
-      horizontalPoolMinor: 40,
-      lines: [
-        { sourceComponent: "project", amountMinor: 100, destination: "project", disposition: "retained", reason: "project_share", recipientId: "swenetr_project" },
-        { sourceComponent: "association", amountMinor: 20, destination: "budget_surplus", disposition: "budget_surplus", reason: "verified_absent", recipientId: null },
-        { sourceComponent: "vertical", amountMinor: 40, destination: "budget_surplus", disposition: "budget_surplus", reason: "verified_absent", recipientId: null },
-        { sourceComponent: "horizontal", amountMinor: 40, destination: "budget_surplus", disposition: "budget_surplus", reason: "verified_absent", recipientId: null },
-      ],
+    const referralPaths = {
+      sellerMerchantId: "buyer-fee-merchant",
+      customerId: "buyer-fee-customer",
+      associationMerchantIds: [] as string[],
+      associationState: "verified_absent" as const,
+      verticalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
+      verticalCustomer: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
+      horizontalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string}[] },
+      treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     };
+    const destinationPlan = planCommissionEntitlements({commissionMinor:200,evidence:referralPaths});
+    const tahawyPlan = planCommissionTahawyEntitlements({grossMinor:8_000,evidence:referralPaths});
     const destinationPlanSha256 = createHash("sha256").update(JSON.stringify(destinationPlan)).digest("hex");
     const destinationEvidenceSha256 = createHash("sha256").update("pending-vault-destination-evidence").digest("hex");
+    const tahawyPlanSha256 = createHash("sha256").update(JSON.stringify(tahawyPlan)).digest("hex");
+    const tahawyEvidenceSha256 = destinationEvidenceSha256;
+    const orderEvidence: ReferralV3OrderEvidence = {
+      orderId, merchantId:"buyer-fee-merchant", customerId:"buyer-fee-customer",
+      verticalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",evidenceIds:["merchant-absence"],beneficiaryIds:[],snapshotDigest:"a".repeat(64),authoritativeComplete:true},
+      verticalCustomer:{state:"verified_absent",orderId,subjectId:"buyer-fee-customer",source:"referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
+      horizontalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"stockout_route_order_intents.accepted_order_preflight",evidenceIds:["route-absence"],beneficiaryIds:[],snapshotDigest:"c".repeat(64),authoritativeComplete:true},
+    };
     const snapshot = {
       schemaVersion: 1,
       orderId,
@@ -630,27 +638,22 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       buyerPayableTotalMinor: 8_100,
       sellerNetMinor: 7_900,
       ...payerTahawy.payloadSnapshot,
-      commissionTahawy:payerTahawy.row.commission_total_tahawy,
-      tahawyRateRuleVersion:"commission-tahawy-v2-250bp",
-      tahawySplitRuleVersion:"commission-tahawy-v1-50-20-20-10",
-      tahawyTreeWeightingRuleVersion:"registration-tree-v1-child-double-parent",
+      commissionTahawy:tahawyPlan.commissionTahawy,
+      tahawyRateRuleVersion:tahawyPlan.rateRuleVersion,
+      tahawySplitRuleVersion:tahawyPlan.splitRuleVersion,
+      tahawyTreeWeightingRuleVersion:tahawyPlan.treeWeightingRuleVersion,
       tahawyComponents:{
-        project:"10000000000",referralTree:"4000000000",
-        transactionReferral:"4000000000",association:"2000000000",
+        project:tahawyPlan.projectTahawy,referralTree:tahawyPlan.referralTreeTahawy,
+        transactionReferral:tahawyPlan.transactionReferralTahawy,association:tahawyPlan.associationTahawy,
       },
     };
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot,
       tahawyPolicy:{
-        plan:{
-          commissionTahawy:payerTahawy.row.commission_total_tahawy,
-          rateRuleVersion:"commission-tahawy-v2-250bp",
-          splitRuleVersion:"commission-tahawy-v1-50-20-20-10",
-          treeWeightingRuleVersion:"registration-tree-v1-child-double-parent",
-        },
-        planSha256:destinationPlanSha256,
-        evidenceSha256:destinationEvidenceSha256,
+        plan:tahawyPlan,
+        planSha256:tahawyPlanSha256,
+        evidenceSha256:tahawyEvidenceSha256,
       },
       fulfillmentEvidence: {
         referralTreeRuleVersion: "registration-tree-v1",
@@ -742,6 +745,68 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         triggers:relatedTriggers,
       }), { cause:error });
     }
+    const writerDb = {
+      prepare(sql:string) {
+        return { bind(...values:unknown[]) {
+          return { run:() => db.query(sql).run(...values as never[]) };
+        }};
+      },
+    };
+    const pendingVault = {
+      id:vaultId,orderId,merchantId:"buyer-fee-merchant",currency:"EGP",
+      currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+      currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      commissionTotalMinor:200,commissionDestinationPolicyVersion:destinationPolicyVersion,
+      destinationPlanSha256,destinationPlanStatus:"snapshot_approved_pending",
+      destinationEvidenceSha256,commissionTahawy:tahawyPlan.commissionTahawy,
+      projectShareTahawy:tahawyPlan.projectTahawy,
+      referralTreeShareTahawy:tahawyPlan.referralTreeTahawy,
+      transactionReferralShareTahawy:tahawyPlan.transactionReferralTahawy,
+      associationShareTahawy:tahawyPlan.associationTahawy,
+      tahawyRateRuleVersion:tahawyPlan.rateRuleVersion,
+      tahawySplitRuleVersion:tahawyPlan.splitRuleVersion,
+      tahawyTreeWeightingRuleVersion:tahawyPlan.treeWeightingRuleVersion,
+    };
+    const runStatements = (statements:readonly unknown[]) => {
+      for (const statement of statements as readonly {run():unknown}[]) statement.run();
+    };
+    runStatements(buildCommissionPendingDestinationStatements({
+      db:writerDb as never,vault:pendingVault,
+      destination:{
+        orderId,currency:"EGP",
+        currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+        currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+        planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+      },plan:destinationPlan,
+    }));
+    runStatements(buildCommissionPendingTahawyStatements({
+      db:writerDb as never,vault:pendingVault,plan:tahawyPlan,
+      sellerMerchantId:"buyer-fee-merchant",customerId:"buyer-fee-customer",
+      planSha256:tahawyPlanSha256,evidenceSha256:tahawyEvidenceSha256,
+    }));
+    const referralV4Input = {
+      vaultId,orderId,sourceDestinationCommitId:vaultId+":destination-plan-commit",
+      sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+      currency:"EGP",currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+      currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      verticalPoolMinor:destinationPlan.verticalPoolMinor,
+      horizontalPoolMinor:destinationPlan.horizontalPoolMinor,
+      orderEvidence,treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+      verticalMerchantRecipients:[],verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
+    };
+    const v4Currency = await buildCommissionReferralV4PendingPlan(writerDb as never,referralV4Input,destinationPlan);
+    runStatements(v4Currency.statements);
+    const v4Tahawy = await buildCommissionReferralV4PendingTahawyPlan(writerDb as never,{
+      vaultId,orderId,sourceDestinationCommitId:vaultId+":destination-plan-commit",
+      sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+      sourceCurrency:"EGP",sourceCurrencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+      sourceCurrencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy),
+      horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy),
+      orderEvidence,treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+      verticalMerchantRecipients:[],verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
+    },pendingVault);
+    runStatements(v4Tahawy.statements);
     const guard = buildVaultFulfillmentGuard({
       db: {
         prepare(sql: string) {
