@@ -2893,7 +2893,7 @@ describe("HR4 read-only reconciliation review detail", () => {
   test("shows missing and blocked evidence without granting a resolution path", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    seedReviewTask(now,"human",false);
+    seedReviewTask(now,"none",false);
     const reviewExecution=await startTaskForTest("task:review-detail","review-detail");
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
@@ -3649,7 +3649,8 @@ describe("read-only task reconciliation evidence aggregation", () => {
     });
     expect(postRequestExecution.status).toBe("started");
     if(postRequestExecution.status!=="started") return;
-    db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id=?").run(dispatched.dispatchId);
+    // The post-request dispatch inserted above is already revoked; the
+    // original dispatch is now immutable after its execution has started.
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
       .run(now+1,claimed.leaseId);
     const reconciledAttempt = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),{
