@@ -752,14 +752,14 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "tree-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
-      "merchant-reserve-test", "customer-reserve-test", 1, 3, "EGP",
+      "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
       "registration-tree-v1-child-double-parent", "test ancestry", "test attribution",
     );
     db.query(
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
       "transaction-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
-      "merchant-reserve-test", "customer-reserve-test", 3, "EGP",
+      "merchant-reserve-test", "customer-reserve-test", 2, "EGP",
       "transaction-referral-v1", "test reroute evidence",
     );
     expect(() => db.query(
