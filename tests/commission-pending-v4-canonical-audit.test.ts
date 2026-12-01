@@ -292,7 +292,13 @@ test("TAHAWY values remain canonical decimal text and are never converted throug
     huge.journalEntries[0],
     { ...huge.journalEntries[1], amount_tahawy: amount },
   ];
-  huge.tahawyPlan = { ...huge.tahawyPlan, verticalPool: "0", horizontalPool: amount };
+  huge.tahawyPlan = {
+    ...huge.tahawyPlan,
+    verticalPool: "0",
+    committedVerticalPool: "0",
+    horizontalPool: amount,
+    committedHorizontalPool: amount,
+  };
   expect(auditPendingReferralV4CanonicalProjection(huge).ok).toBe(true);
   const malformed = fixture();
   malformed.tahawyV4Lines = [{ ...malformed.tahawyV4Lines[0], amount_tahawy: "09" }];
