@@ -154,7 +154,7 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("snapshotCommissionOrderPayers({") ||
     !orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor;") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
-    !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
+    !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
     !orderHandler.includes("buyerCommissionPrice?.commissionMinor") ||
     !orderHandler.includes("buyerCommissionPrice?.buyerCommissionMinor") ||
@@ -393,7 +393,7 @@ const merchantGrossSnapshotTests = read("tests/order-merchant-gross-snapshot.tes
 const merchantListedPricing = read("src/lib/commerce/merchant-listed-price.ts");
 if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
-    !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
+    !orderHandler.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0;") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
     !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
