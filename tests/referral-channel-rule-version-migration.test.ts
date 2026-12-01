@@ -12,6 +12,7 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/r
 import { loadReferralV3FulfillmentPreflight, type ReferralV3FulfillmentPreflightDb } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION as HORIZONTAL_RULE } from "../src/lib/commerce/horizontal-referral-eligibility";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -881,10 +882,18 @@ test("V3 horizontal merchant database reader fails closed on partial or mismatch
     allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 0, fulfilledEventCount: 0,
   };
   const db = {
-    prepare() {
+    prepare(sql: string) {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() {
+          if (sql.includes("SELECT horizontal_referral_rule_version")) {
+            return { results: [allocationRow as T] };
+          }
+          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
+            return { results: [{ ...eligibilityRow, hop_index: 1 } as T] };
+          }
+          return { results: [row as T] };
+        },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -906,6 +915,7 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   const canonicalSnapshot = buildStockoutRouteJourneySnapshot("db-policy-v1", hops);
   const digest = await sha256ForTest(canonicalSnapshot);
   const eligibilityDecision = {
+    policyVersion: HORIZONTAL_RULE,
     merchantId: "db-origin",
     hopIndex: 1,
     routeHopId: "db-hop",
