@@ -136,11 +136,12 @@ function insertAllocation(db: Database, orderId: string, id: string, channelRule
     columns.push("referral_tree_rule_version");
     values.push(REGISTRATION_TREE_RULE_V1);
   }
-  if (available.has("commission_destination_policy_version")) {
-    const order = db.query("SELECT commission_destination_policy_version FROM orders WHERE id=?")
-      .get(orderId) as { commission_destination_policy_version: string | null } | null;
-    columns.push("commission_destination_policy_version");
-    values.push(order?.commission_destination_policy_version ?? null);
+  for (const column of ["referral_distribution_policy_version", "commission_destination_policy_version"]) {
+    if (!available.has(column)) continue;
+    const order = db.query(`SELECT ${column} FROM orders WHERE id=?`)
+      .get(orderId) as Record<string, string | null> | null;
+    columns.push(column);
+    values.push(order?.[column] ?? null);
   }
   const eligibilityColumns = [
     "horizontal_referral_rule_version",
