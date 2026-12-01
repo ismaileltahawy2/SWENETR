@@ -67,7 +67,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
     }
-    const commissionSnapshotFieldsAreNull = order.commission_basis_minor === null
+    const commissionSnapshotFieldsAreEmpty = (order.commission_basis_minor === null || order.commission_basis_minor === 0)
       && order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1
       && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1
       && order.commission_destination_policy_version === null && order.commission_policy_version === null && order.commission_transaction_kind === null
@@ -81,7 +81,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       && order.budget_surplus_remainder_tahawy === null
       && order.commission_payer_tahawy_snapshot_json === null
       && order.commission_payer_tahawy_snapshot_sha256 === null;
-    const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreNull;
+    const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty;
     const validCommissionSnapshot = order.commission_snapshot_required === 1
       && hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
