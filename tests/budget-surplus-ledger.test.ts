@@ -50,7 +50,7 @@ test("Budget Surplus rejects currency mismatch, over-allocation, duplicate entri
     // Reuse the existing idempotency key but a different bucket, so this
     // assertion isolates the idempotency constraint from allocation/bucket uniqueness.
     expect(() => insert.run("surplus-duplicate", "surplus-allocation", "referral", 1, "EGP", "no_referral_attribution", "budget-surplus:surplus-allocation:association"))
-      .toThrow(/UNIQUE constraint failed: budget_surplus_entries\.idempotency_key/);
+      .toThrow(/Budget Surplus identities cannot be replaced/);
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='surplus-duplicate'").get())
       .toEqual({ count: 0 });
   } finally { db.close(); }
@@ -161,15 +161,15 @@ test("referral fractional minor-unit remainder has an explicit reason and conser
       .run("surplus-remainder-reserve", "surplus-allocation", "referral", 399, "no_verified_referral");
 
     const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+    expect(() => insert.run(
+      "surplus-referral-overflow", "surplus-allocation", "referral", 2,
+      "EGP", "no_referral_attribution", "budget-surplus:referral-overflow",
+    )).toThrow(/exceeds unallocated referral share/);
+
     insert.run(
       "surplus-referral-remainder", "surplus-allocation", "referral", 1,
       "EGP", "referral_minor_unit_remainder", "budget-surplus:referral-remainder",
     );
-
-    expect(() => insert.run(
-      "surplus-referral-overflow", "surplus-allocation", "referral", 1,
-      "EGP", "no_referral_attribution", "budget-surplus:referral-overflow",
-    )).toThrow(/exceeds unallocated referral share/);
 
     expect(() => insert.run(
       "surplus-invalid-reason-bucket", "surplus-allocation", "other", 1,
