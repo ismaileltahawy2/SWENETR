@@ -161,11 +161,14 @@ function isReferralJournalCandidate(
   // Match source identity independently of source_table. The expected table
   // is checked later; requiring it here would hide a row with a valid source ID
   // but a corrupted source-table mapping.
-  const mapsToKnownSource = entry.unit_domain === "currency_minor"
-    ? currencySourceIds.has(entry.source_id) || currencySourceIds.has(entry.line_id ?? "")
-    : entry.unit_domain === "tahawy_units"
-      ? tahawySourceIds.has(entry.source_id) || tahawySourceIds.has(entry.line_id ?? "")
-      : false;
+  // Source identity is independent of the journal's unit-domain classifier.
+  // A row whose unit_domain is corrupted must still be audited when its source
+  // or line ID identifies a known pending referral source in either domain.
+  // Cross-domain ID collisions fail closed rather than hiding a malformed row.
+  const mapsToKnownSource = currencySourceIds.has(entry.source_id)
+    || currencySourceIds.has(entry.line_id ?? "")
+    || tahawySourceIds.has(entry.source_id)
+    || tahawySourceIds.has(entry.line_id ?? "");
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
   // Exclude known non-referral source identities even when source_table and
