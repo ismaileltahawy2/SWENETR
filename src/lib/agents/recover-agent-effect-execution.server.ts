@@ -270,7 +270,7 @@ export async function recoverAgentEffectExecutionAttempt(
              AND effect.status='outcome_unknown' AND effect.outcome_sha256=?
          )`,
       ).bind(crypto.randomUUID(),principal.identity,row.attempt_id,evidence,evidenceHash,
-        input.idempotencyKey+":audit",now,row.attemptId??row.attempt_id,evidenceHash,evidenceHash),
+        input.idempotencyKey+":audit",now,row.attempt_id,evidenceHash,evidenceHash),
     ]);
     const allWritesCommitted = results.every(result=>result.success===true &&
       (result.meta?.changes??0)===1);
