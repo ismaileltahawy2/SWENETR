@@ -735,13 +735,24 @@ test("referral settlement cannot commit before both referral components are full
       FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
       .toBe(400);
 
+    // Cross-order attribution checks need a distinct accepted order. The
+    // original settlement-other-order was already fulfilled above, and the
+    // payer-snapshot guard correctly forbids creating a later allocation for it.
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
+       ${orderSnapshotColumns})
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("settlement-cross-target-order", "settlement-product", "settlement-merchant", "Cross Target Customer",
+        "0000000002", "Cross target fixture address", 1, 100_000, 100_000, 100_000, "EGP",
+        currency.minor_unit_precision, currency.id, 2_500, 1_250, 1_250, 101_250, 98_750);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("v2-cross-target-allocation", "settlement-other-order", "commission:settlement-other-order:v2", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10", "commission-destination-v2-project50-association10-horizontal20-vertical20");
+      .run("v2-cross-target-allocation", "settlement-cross-target-order", "commission:settlement-cross-target-order:v2", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10", "commission-destination-v2-project50-association10-horizontal20-vertical20");
     db.query(`INSERT INTO referral_tree_rewards
       (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
        amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
-      "v2-reward-crossing-boundary","v2-cross-target-allocation","settlement-other-order",
+      "v2-reward-crossing-boundary","v2-cross-target-allocation","settlement-cross-target-order",
       "settlement-upstream-merchant","settlement-merchant",1,10,"EGP",
       "registration-tree-v1-child-double-parent",
       JSON.stringify({merchantId:"settlement-merchant",ancestorIds:["settlement-upstream-merchant"]}),
@@ -757,7 +768,7 @@ test("referral settlement cannot commit before both referral components are full
       (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
        amount_minor,currency,rule_version,eligibility_snapshot)
       VALUES (?,?,?,?,?,?,?,?,?)`).run(
-      "v2-transaction-reward-crossing-boundary","v2-cross-target-allocation","settlement-other-order",
+      "v2-transaction-reward-crossing-boundary","v2-cross-target-allocation","settlement-cross-target-order",
       "settlement-upstream-merchant","settlement-merchant",10,"EGP",
       "transaction-referral-v1",JSON.stringify({source:"verified-test-fixture",allocation:"v2-cross-target-allocation"}),
     );
