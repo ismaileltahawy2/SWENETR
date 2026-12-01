@@ -2834,7 +2834,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
 
 describe("HR4 read-only reconciliation review detail", () => {
-  function seedReviewTask(now:number, approvalClass:"human"|"none"="human") {
+  function seedReviewTask(now:number, approvalClass:"human"|"none"="human", quarantineImmediately=approvalClass==="human") {
     db.query(`INSERT INTO agent_capability_definitions
       (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
        approval_class,policy_version,status)
@@ -2847,21 +2847,20 @@ describe("HR4 read-only reconciliation review detail", () => {
       VALUES ('task:review-detail','mission:test','review-detail','agent:test','cap:review',
        'tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,
        'task:review-detail:idem',150,?)`).run("d".repeat(64),now);
-    if(approvalClass==="human"){
+    db.query(`INSERT INTO agent_capability_grants
+      (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,
+       policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key)
+      VALUES ('grant:review-detail','workload:test','cap:review','tenant:test','record','record:1',
+       'read','policy-v1',100,4102444800,'user:owner','grant:review-detail:idem')`).run();
+    db.query(`INSERT INTO agent_policy_decisions
+      (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,
+       resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('decision:review-detail','agent','agent:test','workload:test','grant:review-detail',
+       'tenant:test','cap:review','record','record:1','read','policy-v1','allow','grant_allowed',?,
+       150,'decision:review-detail:idem')`).run("f".repeat(64));
+    if(quarantineImmediately) {
       db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:review-detail'").run();
-    }else{
-      db.query(`INSERT INTO agent_capability_grants
-        (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,
-         policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key)
-        VALUES ('grant:review-detail','workload:test','cap:review','tenant:test','record','record:1',
-         'read','policy-v1',100,4102444800,'user:owner','grant:review-detail:idem')`).run();
-      db.query(`INSERT INTO agent_policy_decisions
-        (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,
-         resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,
-         created_at_epoch_seconds,idempotency_key)
-        VALUES ('decision:review-detail','agent','agent:test','workload:test','grant:review-detail',
-         'tenant:test','cap:review','record','record:1','read','policy-v1','allow','grant_allowed',?,
-         150,'decision:review-detail:idem')`).run("f".repeat(64));
     }
   }
 
@@ -2894,7 +2893,7 @@ describe("HR4 read-only reconciliation review detail", () => {
   test("shows missing and blocked evidence without granting a resolution path", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    seedReviewTask(now,"none");
+    seedReviewTask(now,"human",false);
     const reviewExecution=await startTaskForTest("task:review-detail","review-detail");
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
@@ -3650,6 +3649,9 @@ describe("read-only task reconciliation evidence aggregation", () => {
     });
     expect(postRequestExecution.status).toBe("started");
     if(postRequestExecution.status!=="started") return;
+    db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id=?").run(dispatched.dispatchId);
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+      .run(now+1,claimed.leaseId);
     const reconciledAttempt = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),{
       authenticated:true as const,identity:"scheduler:cancel-invalidation",
     },{
@@ -4392,7 +4394,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
        issued_by_user_id,created_at_epoch_seconds,idempotency_key)
       VALUES ('verifier-grant:cancel-preserve','verifier:cancel-preserve','v1','provider',
-       'tenant:test','record','record:effect-cancel','read','record.annotation.prepare',
+       'tenant:test','record','record:effect-cancel','write','record.annotation.prepare',
        'active',?,?, 'user:owner',?,'verifier-grant:cancel-preserve:idem')`)
       .run(verifierNow-1,verifierNow+3600,verifierNow-1);
     const externalReference="provider-ref:cancel-preserve";
