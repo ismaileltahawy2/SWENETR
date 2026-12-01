@@ -349,6 +349,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
     insertAssociationReward("333", "association-floor-first");
     insertUser("association-merchant-two", "merchant");
     insertUser("association-merchant-three", "merchant");
+    insertUser("association-merchant-four", "merchant");
     db.query(`
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-floor-product-2', 'association-merchant-two', 'Second matching product', 10000, 'EGP', 10, 'canonical-product')
@@ -357,8 +358,13 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-floor-product-3', 'association-merchant-three', 'Third matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-floor-product-4', 'association-merchant-four', 'Fourth matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
     seedCompletedSalesForMerchant("association-merchant-two", "association-floor-product-2", "association-floor-two");
     seedCompletedSalesForMerchant("association-merchant-three", "association-floor-product-3", "association-floor-three");
+    seedCompletedSalesForMerchant("association-merchant-four", "association-floor-product-4", "association-floor-four");
     insertAssociationReward("333", "association-floor-second", "held", "association-merchant-two", "association-floor-product-2");
     insertAssociationReward("333", "association-floor-third", "held", "association-merchant-three", "association-floor-product-3");
 
@@ -380,7 +386,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
     `).get()).toEqual({ first_share: "333", second_share: "333", third_share: "333", remainder: "1" });
 
     expect(() => insertAssociationReward(
-      "1", "association-floor-overallocation", "held", "association-merchant-two", "association-floor-product-2",
+      "1", "association-floor-overallocation", "held", "association-merchant-four", "association-floor-product-4",
     )).toThrow(/rewards and surplus exceed the allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 3 });
     expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder'").get())
