@@ -3662,6 +3662,18 @@ describe("read-only task reconciliation evidence aggregation", () => {
       idempotencyKey:"attempt:cancel-invalidation:second",
     });
     expect(reconciledAttempt.status).toBe("reconciled_unknown");
+    expect(db.query(`
+      SELECT actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,idempotency_key
+      FROM agent_audit_events
+      WHERE entity_id=? AND event_type='agent.effect.execution_outcome_unknown'
+    `).get(postRequestExecution.attemptId)).toEqual({
+      actor_principal_type:"system",
+      actor_principal_id:"scheduler:cancel-invalidation",
+      event_type:"agent.effect.execution_outcome_unknown",
+      entity_type:"agent_effect_execution_attempt",
+      entity_id:postRequestExecution.attemptId,
+      idempotency_key:"attempt:cancel-invalidation:second:outcome-unknown:audit",
+    });
 
     db.query(`INSERT INTO agent_verifier_registry
       (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
