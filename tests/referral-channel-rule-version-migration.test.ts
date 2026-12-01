@@ -43,7 +43,7 @@ function createDatabaseBeforeChannelMigrations() {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name < migrationNames[0])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   return db;
 }
@@ -52,13 +52,13 @@ function createDatabaseAfterChannelMigrations() {
   const db = createDatabaseBeforeChannelMigrations();
   for (const file of migrationNames) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    applyTestMigration(db, file, sql);
+    applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   for (const file of readdirSync(migrationDir)
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name > migrationNames[migrationNames.length - 1])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    applyTestMigration(db, file, sql);
+    applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   return db;
 }
