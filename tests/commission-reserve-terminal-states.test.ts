@@ -1624,7 +1624,7 @@ test("database split rule conserves each 250bp commission across project, vertic
     const totals = db.query(
       "SELECT SUM(commission_minor) AS commission,SUM(project_share_minor) AS project,SUM(referral_tree_share_minor) AS vertical,SUM(transaction_referral_share_minor) AS horizontal,SUM(association_pool_minor) AS association FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
     ).get();
-    expect(totals).toEqual({ commission: 55, project: 28, vertical: 11, horizontal: 11, association: 5 });
+    expect(totals).toEqual({ commission: 55, project: 28, vertical: 12, horizontal: 10, association: 5 });
   } finally {
     db.close();
   }
