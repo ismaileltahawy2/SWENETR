@@ -5,12 +5,13 @@ import { join } from "node:path";
 test("merchant dashboard does not present unresolved destination allocation as approved", () => {
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
 
-  expect(dashboard).toContain("المشتري 1.25% ويتحمل البائع 1.25%");
-  expect(dashboard).toContain("توزيع العمولة داخليًا بين المشروع والإحالات والجمعية قيد المراجعة النهائية");
-  expect(dashboard).not.toContain("50% للمشروع");
-  expect(dashboard).not.toContain("20% لشجرة إحالات التسجيل");
-  expect(dashboard).not.toContain("20% لإحالة البيع");
-  expect(dashboard).not.toContain("10% لجمعية التجار");
+  expect(dashboard).toContain("المشتري 1.25% ويتحمل التاجر 1.25%");
+  expect(dashboard).toContain("50% للمشروع");
+  expect(dashboard).toContain("10% لجمعية التجار");
+  expect(dashboard).toContain("20% للمسار الأفقي");
+  expect(dashboard).toContain("20% للمسار الرأسي");
+  expect(dashboard).toContain("تذهب حصته إلى فائض الميزانية ولا تنتقل إلى المسار الآخر");
+  expect(dashboard).not.toContain("توزيع العمولة داخليًا بين المشروع والإحالات والجمعية قيد المراجعة النهائية");
   expect(dashboard).not.toContain("قاعدة 50/40/10");
 });
 
