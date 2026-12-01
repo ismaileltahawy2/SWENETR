@@ -1833,7 +1833,7 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
     db.query(
       `INSERT INTO user_notifications
         (id,user_id,kind,route_id,title,message)
-       VALUES ('general-notification','merchant-a','general','route-1','Original title','Original message')`,
+       VALUES ('general-notification','merchant-a','general',NULL,'Original title','Original message')`,
     ).run();
 
     expect(() =>
@@ -1862,7 +1862,7 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
       db.query(
         "SELECT kind, route_id FROM user_notifications WHERE id='general-notification'",
       ).get(),
-    ).toEqual({ kind: "general", route_id: "route-1" });
+    ).toEqual({ kind: "general", route_id: null });
   } finally {
     db.close();
   }
