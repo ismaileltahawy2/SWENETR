@@ -253,9 +253,15 @@ WHEN NOT EXISTS (
         AND NEW.original_seller_commission_minor=o.seller_commission_minor)
       OR
       (o.commission_snapshot_required=0
-        AND o.commission_basis_minor IS NOT 0
-        AND o.referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
-        AND o.referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback'
+        AND (
+          (o.commission_basis_minor IS NOT 0
+            AND o.referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
+            AND o.referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback')
+          OR
+          (o.commission_basis_minor IS 0
+            AND o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'
+            AND o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback')
+        )
         AND o.commission_destination_policy_version IS NULL
         AND o.commission_policy_version IS NULL
         AND o.commission_transaction_kind IS NULL
