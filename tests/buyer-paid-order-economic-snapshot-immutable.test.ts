@@ -83,12 +83,13 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
     db.query(`
       INSERT INTO orders (
         id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+        currency_minor_unit_precision,currency_definition_version_id
       ) VALUES (
         'legacy-null-key-order','snapshot-product','snapshot-merchant','Legacy Customer','01000000001','Legacy Test',
-        1,4000,4000,4000,'EGP','pending'
+        1,4000,4000,4000,'EGP','pending',?,?
       )
-    `).run();
+    `).run(currency.minor_unit_precision,currency.id);
 
     const blockedUpdates = [
       "UPDATE orders SET currency='USD' WHERE id='snapshot-order'",
