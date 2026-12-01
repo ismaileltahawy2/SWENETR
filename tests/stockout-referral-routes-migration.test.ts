@@ -593,18 +593,21 @@ test("stockout route recipients must be merchant-owned, not supplier-owned", () 
       "supplier",
     );
 
+    const egpDefinition = db.query(
+      "SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'",
+    ).get() as { definition_version_id: string };
     db.query(
       `INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, 'active', ?, 'EGP', 2, ?)`,
     ).run(
       "supplier-owned-matching-product",
       "supplier-route-recipient",
       "Supplier Stock",
       100,
       4,
-      "active",
       "canonical-1",
+      egpDefinition.definition_version_id,
     );
 
     expect(() =>
@@ -634,7 +637,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
       `INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key,
          verification_status, verified_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       "canonical-unverified",
       "Fixture",
