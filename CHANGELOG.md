@@ -2,6 +2,13 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — PR #218 exact-head and Termux target correction
+
+- GitHub PR metadata confirms PR #218 current head is `612eaff49b385dfc75e30a51175ba4eeaf3bdf9e`, not the stale SHA previously recorded in its PR body.
+- CircleCI `ci/circleci: verify` is SUCCESS on that exact head; the checked-in job runs the full Bun and package suites, lint/typecheck, UI/adaptation, D1 migration/rollback/backup-restore, Worker/server-transport/security/currency runtime and production build.
+- Termux Issue #215 was retargeted from stale SHA `5efb8d64706277848aad1a74db124b722198c1db` to the current PR #218 head. This updates the requested device target only; no Termux execution or exit code 0 is claimed.
+- Corrected the Knowledge Base and roadmap to distinguish hosted exact-head CI success from still-pending Android device acceptance.
+
 ## 2026-12-02 — Registration weighting source traceability correction
 
 - Source inspection on `fix/termux-issue-200-full-suite-20261127` confirms the isolated implementation defines V1 as child-double-parent (1:2:4:8...), preserves V2 as historical root-heavy (4:2:1...), captures V1 on new order placement, and dispatches the persisted order version through allocation and settlement evidence.
