@@ -40,14 +40,14 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
 
     db.query(`
       INSERT INTO orders (
-        id,idempotency_key,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        id,idempotency_key,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
         commission_payer,commission_split_rule_version,commission_total_minor,
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
       ) VALUES (
-        'snapshot-order','snapshot-request-key','snapshot-product','snapshot-merchant','Customer','01000000000','Test',
+        'snapshot-order','snapshot-request-key','snapshot-product','snapshot-merchant','snapshot-customer','Customer','01000000000','Test',
         2,4000,8000,8000,'EGP','pending',
         1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
@@ -90,8 +90,7 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
     // The authenticated customer account link has its own earlier immutable
     // identity guard (migration 0070), separate from the economic trigger 0182.
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='snapshot-order'").get())
-      .toEqual({ customer_user_id: null });
-    db.query("UPDATE orders SET customer_user_id='snapshot-customer' WHERE id='snapshot-order'").run();
+      .toEqual({ customer_user_id: "snapshot-customer" });
     expect(() => db.query(
       "UPDATE orders SET customer_user_id='snapshot-other-customer' WHERE id='snapshot-order'",
     ).run()).toThrow(/order customer identity is immutable/);
