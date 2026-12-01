@@ -70,9 +70,10 @@ test("pure V4 planner preserves the canonical evidence and separate unit-domain 
   expect(evidence).toContain("snapshotCanonicalMaterial: JSON.stringify(digestMaterial)");
 });
 
-test("design records the exact TAHAWY V4 source pools and canonical pending projection", () => {
-  expect(design).toContain("exact TAHAWY unit-domain integration");
-  expect(design).toContain("referral_tree_share_tahawy");
+test("design keeps currency projections and TAHAWY source-pool evidence explicitly separated", () => {
+  expect(design).toContain("TAHAWY remains excluded");
+  expect(design).toContain("independent immutable source-pool snapshot");
   expect(design).toContain("one-to-one projection");
   expect(design).toContain("unfunded");
+  expect(planner).toContain("totalInputTahawy !== totalAccountedTahawy");
 });
