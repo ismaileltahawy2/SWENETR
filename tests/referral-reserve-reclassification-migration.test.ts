@@ -735,8 +735,8 @@ test("referral settlement cannot commit before both referral components are full
       FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
       .toBe(400);
 
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("v2-cross-target-allocation", "settlement-other-order", "commission:settlement-other-order:v2", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("v2-cross-target-allocation", "settlement-other-order", "commission:settlement-other-order:v2", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10", "commission-destination-v2-project50-association10-horizontal20-vertical20");
     db.query(`INSERT INTO referral_tree_rewards
       (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
        amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
