@@ -252,9 +252,8 @@ test("fulfillment fails closed unless the pending vault, destination plans, and 
 });
 
 test("fulfillment requires the complete immutable shared commission snapshot", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end > start ? end : undefined);
+  const start = orderFulfillmentSource.indexOf("export const updateOrderStatus");
+  const handler = orderFulfillmentSource.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("hasValidBuyerPaidCommissionOrderSnapshot");
   expect(handler).toContain("commission_snapshot_required");
@@ -265,13 +264,11 @@ test("fulfillment requires the complete immutable shared commission snapshot", (
   expect(handler).toContain("seller_net_minor");
   expect(handler).toContain("commission_basis_minor");
   expect(handler).toContain("لقطة العمولة المشتركة غير موجودة");
-  expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
   const snapshotValidationIndex = handler.indexOf("hasValidBuyerPaidCommissionOrderSnapshot");
-  const allocationWriterIndex = handler.indexOf("const allocationId = uuid()");
+  const vaultAnchorIndex = handler.indexOf("buildCommissionPendingVaultAnchorStatement({");
   expect(snapshotValidationIndex).toBeGreaterThanOrEqual(0);
-  expect(allocationWriterIndex).toBeGreaterThan(snapshotValidationIndex);
+  expect(vaultAnchorIndex).toBeGreaterThan(snapshotValidationIndex);
 });
-
 test("legacy order snapshot gap preview is owner-only, paginated, and read-only", () => {
   const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
   const start = source.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
@@ -480,43 +477,36 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/i);
 });
 
-test("fulfillment reports success only after both allocation and order transition succeed", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
-  const atomicPlan = readFileSync(new URL("../src/lib/commerce/order-fulfillment-atomic-statement-plan.ts", import.meta.url), "utf8");
-  const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-fulfillment-transition-writer.ts", import.meta.url), "utf8");
-  const batchStart = handler.indexOf("results = await db.batch(batchStatements as never)");
-  const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
-  const transitionFailure = handler.indexOf("if (!results[actualFulfillmentTransitionResultIndex]?.meta?.changes)", batchStart);
-  const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
-  const transitionIndexDeclaration = atomicPlan.indexOf("const fulfillmentTransitionResultIndex =");
-  const transitionIndexReturn = atomicPlan.indexOf("return { statements, fulfillmentTransitionResultIndex }");
-
-  expect(batchStart).toBeGreaterThanOrEqual(0);
-  expect(allocationFailure).toBeGreaterThan(batchStart);
-  expect(transitionFailure).toBeGreaterThan(allocationFailure);
-  expect(successResponse).toBeGreaterThan(transitionFailure);
-  expect(transitionIndexDeclaration).toBeGreaterThan(atomicPlan.indexOf("statements.push(buildCommissionAllocatedEventStatement"));
-  expect(transitionIndexReturn).toBeGreaterThan(transitionIndexDeclaration);
-  expect(atomicPlan).toContain("const fulfillmentTransitionResultIndex =\n    1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length");
-  expect(handler).toContain("const { statements, fulfillmentTransitionResultIndex } = atomicStatementPlan");
-  expect(handler).toContain("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1");
-  expect(handler).toContain("results[actualFulfillmentTransitionResultIndex]?.meta?.changes");
-  expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
-  expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
-  // The event ID and statement are assembled by the atomic plan before db.batch executes.
-  expect(atomicPlan).toContain("const commissionEventId = input.createId()");
-  expect(atomicPlan).toContain("buildCommissionAllocatedEventStatement({");
-  expect(atomicPlan).toContain("eventId: commissionEventId");
-  expect(atomicPlan).toContain("orderId: input.orderId");
+test("fulfillment reports success only after the vault, order transition, evidence, and guard commit", () => {
+  const handler = orderFulfillmentSource.slice(orderFulfillmentSource.indexOf("export const updateOrderStatus"));
+  const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
+  const vaultAnchor = handler.indexOf("statements.push(buildCommissionPendingVaultAnchorStatement");
+  const transition = handler.indexOf("statements.push(buildOrderVaultFulfillmentTransition");
+  const fulfilledEvent = handler.indexOf("const fulfilledEventIndex=statements.length");
+  const destinations = handler.indexOf("statements.push(...buildCommissionPendingDestinationStatements");
+  const tahawy = handler.indexOf("statements.push(...buildCommissionPendingTahawyStatements");
+  const guard = handler.indexOf("const guardIndex=statements.length");
+  const batch = handler.indexOf("results=await db.batch(statements as never)");
+  const success = handler.indexOf("return {ok:true as const,message:destinationPlan ?");
+  expect(vaultAnchor).toBeGreaterThanOrEqual(0);
+  expect(transition).toBeGreaterThan(vaultAnchor);
+  expect(fulfilledEvent).toBeGreaterThan(transition);
+  expect(destinations).toBeGreaterThan(fulfilledEvent);
+  expect(tahawy).toBeGreaterThan(destinations);
+  expect(guard).toBeGreaterThan(tahawy);
+  expect(batch).toBeGreaterThan(guard);
+  expect(success).toBeGreaterThan(batch);
+  expect(handler).toContain("!results[0]?.meta?.changes");
+  expect(handler).toContain("!results[1]?.meta?.changes");
+  expect(handler).toContain("!results[fulfilledEventIndex]?.meta?.changes");
+  expect(handler).toContain("!results[guardIndex]?.meta?.changes");
+  expect(handler).toContain("const v4CommitIndex=-1");
+  expect(handler).toContain("v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes");
   expect(transitionWriter).toContain("UPDATE orders SET status='fulfilled'");
-  expect(transitionWriter).toContain("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
-  expect(atomicPlan).toContain("buildTerminalFulfillmentGuardStatement({");
-  expect(handler.slice(batchStart, successResponse)).toContain("catch {");
-  expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
+  expect(transitionWriter).toContain("commission_pending_vault");
+  expect(handler.slice(batch, success)).toContain("لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة");
+  expect(handler).not.toMatch(/INSERT INTO commission_allocations/i);
 });
-
 test("database rejects fulfilled orders without a commission allocation", () => {
   const migration = readFileSync(new URL("../migrations/0006_fulfillment_ledger_invariant.sql", import.meta.url), "utf8");
   expect(migration).toContain("CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert");
@@ -794,20 +784,20 @@ test("registration-code ancestry is revalidated and inserted atomically with acc
   expect(cookie).toBeGreaterThan(batch);
 });
 
-test("fulfillment does not create individual referral entitlements without verified recipient attribution", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end);
-
-  expect(handler).toContain("buildOrderFulfillmentAtomicStatementPlan");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("buildCommissionComponentAccrualStatements");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("componentAccrualStatements");
-  expect(commissionComponentAccrualWriter).toContain("commission_component_accruals");
-  expect(commissionComponentAccrualWriter).toContain("'held'");
-  expect(handler + orderFulfillmentAtomicStatementPlan + commissionComponentAccrualWriter).not.toMatch(/INSERT INTO referral_tree_rewards/i);
-  expect(handler + orderFulfillmentAtomicStatementPlan + commissionComponentAccrualWriter).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
+test("fulfillment records V4 referral evidence as pending projections, not individual reward postings", () => {
+  const handler = orderFulfillmentSource;
+  const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
+  expect(handler).toContain("buildPendingReferralV4FulfillmentEvidence");
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
+  expect(handler).toContain("loadVerifiedReferralV3RoleAncestry");
+  expect(handler).toContain("buildCommissionPendingDestinationStatements");
+  expect(evidence).toContain("loadVerifiedReferralV3RoleAncestry");
+  expect(evidence).toContain("verticalMerchantRecipients");
+  expect(evidence).toContain("verticalCustomerRecipients");
+  expect(evidence).toContain("horizontalMerchantRecipients");
+  expect(handler + evidence).not.toMatch(/INSERT INTO referral_tree_rewards/i);
+  expect(handler + evidence).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
 });
-
 test("stockout referral replay requires notifications for both distinct merchants", () => {
   const start = api.indexOf("export const createStockoutReferral");
   const end = api.indexOf("export const listStockoutReferralCandidates", start + 1);
@@ -1025,22 +1015,18 @@ test("V2 fulfillment ancestry preflight queries the accepted order state, not th
 });
 
 
-test("V2 fulfillment captures immutable merchant and customer ancestry in the same atomic batch", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
-  expect(handler).toContain("prepareReferralV2FulfillmentEvidence");
-  expect(handler).toContain("referralV2FulfillmentEvidence");
-  expect(handler).toContain("buildOrderFulfillmentAtomicStatementPlan");
-  expect(referralV2FulfillmentEvidenceLoader).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.merchantId, "merchant", "accepted")');
-  expect(referralV2FulfillmentEvidenceLoader).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.customerId, "customer", "accepted")');
-  expect(referralV2FulfillmentEvidencePlan).toContain("buildReferralV2VerticalEvidenceInsertPlan");
-  expect(referralV2FulfillmentEvidencePlan).toContain("buildReferralV3RoleAncestryBatchGuard");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("input.referralV2Evidence.evidenceInsert.sql");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("input.referralV2Evidence.ancestryGuard");
-  expect(orderFulfillmentAtomicStatementPlan).toContain("statements.splice(fulfillmentTransitionResultIndex + 1");
+test("fulfillment captures immutable merchant and customer ancestry for V4 pending referral projections", () => {
+  const handler = orderFulfillmentSource;
+  const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
+  expect(handler).toContain("buildPendingReferralV4FulfillmentEvidence");
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
+  expect(handler).toContain("referralV4Evidence.verticalMerchantRecipients");
+  expect(handler).toContain("referralV4Evidence.verticalCustomerRecipients");
+  expect(handler).toContain("referralV4Evidence.horizontalMerchantRecipients");
+  expect(evidence).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.merchantId, "merchant", "accepted")');
+  expect(evidence).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.customerId, "customer", "accepted")');
+  expect(handler).toContain("const guardIndex=statements.length");
 });
-
 test("V2 settlement preview consumes the immutable fulfillment snapshot, not live referral edges", () => {
   const start = api.indexOf("async function loadReferralSettlementPreviewEvidence");
   const end = api.indexOf("async function buildReferralSettlementMaterialization", start);
