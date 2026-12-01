@@ -630,10 +630,28 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       buyerPayableTotalMinor: 8_100,
       sellerNetMinor: 7_900,
       ...payerTahawy.payloadSnapshot,
+      commissionTahawy:payerTahawy.row.commission_total_tahawy,
+      tahawyRateRuleVersion:"commission-tahawy-v2-250bp",
+      tahawySplitRuleVersion:"commission-tahawy-v1-50-20-20-10",
+      tahawyTreeWeightingRuleVersion:"registration-tree-v1-child-double-parent",
+      tahawyComponents:{
+        project:"10000000000",referralTree:"4000000000",
+        transactionReferral:"4000000000",association:"2000000000",
+      },
     };
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot,
+      tahawyPolicy:{
+        plan:{
+          commissionTahawy:payerTahawy.row.commission_total_tahawy,
+          rateRuleVersion:"commission-tahawy-v2-250bp",
+          splitRuleVersion:"commission-tahawy-v1-50-20-20-10",
+          treeWeightingRuleVersion:"registration-tree-v1-child-double-parent",
+        },
+        planSha256:destinationPlanSha256,
+        evidenceSha256:destinationEvidenceSha256,
+      },
       fulfillmentEvidence: {
         referralTreeRuleVersion: "registration-tree-v1",
         referralDistributionPolicyVersion: "referral-distribution-v2",
@@ -659,6 +677,8 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
       commission_payer,commission_split_rule_version,commission_tahawy,
+      project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
+      tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,
       payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
       payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
       effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,
@@ -666,12 +686,15 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       effective_payer_snapshot_json,effective_payer_snapshot_sha256,
       snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,destination_policy_status,
       destination_policy_version,destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?)`).run(
       vaultId,orderId,"buyer-fee-merchant","EGP",payerTahawy.row.currency_minor_unit_precision,
       payerTahawy.row.currency_definition_version_id,8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
       payerTahawy.row.commission_total_tahawy,
+      "10000000000","4000000000","4000000000","2000000000",
+      "commission-tahawy-v2-250bp","commission-tahawy-v1-50-20-20-10",
+      "registration-tree-v1-child-double-parent",
       payerTahawy.row.commission_payer_tahawy_rule_version,payerTahawy.row.commission_total_tahawy,
       payerTahawy.row.buyer_commission_tahawy,payerTahawy.row.seller_commission_tahawy,
       payerTahawy.row.budget_surplus_remainder_tahawy,payerTahawy.row.commission_payer_tahawy_snapshot_json,
