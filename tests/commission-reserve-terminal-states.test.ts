@@ -56,6 +56,9 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       "commission_transaction_kind","commission_rate_rule_version","commission_rate_basis_points",
       "commission_payer_rule_version","commission_payer","commission_split_rule_version",
       "commission_total_minor","buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+      "commission_payer_tahawy_rule_version","commission_total_tahawy","buyer_commission_tahawy",
+      "seller_commission_tahawy","budget_surplus_remainder_tahawy",
+      "commission_payer_tahawy_snapshot_json","commission_payer_tahawy_snapshot_sha256",
       ...orderPolicyColumns,
     ];
     const baseValues: unknown[] = [
@@ -72,7 +75,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       .run(...baseValues);
   } else if (orderColumns.has("commission_snapshot_required")) {
     const baseColumns = [
-      "id","idempotency_key","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
+      "id","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
       "unit_price_minor","total_minor","commission_basis_minor","status","commission_snapshot_required",
       "commission_policy_version","commission_transaction_kind","commission_rate_rule_version",
       "commission_rate_basis_points","commission_payer_rule_version","commission_payer",
@@ -81,14 +84,11 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       ...orderPolicyColumns,
     ];
     const baseValues: unknown[] = [
-      "order-reserve-test","test-current-v5-fixture:order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
+      "order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
       "0000000000","Disposable test fixture",1,1000,1000,1000,"accepted",1,
       "commission-policy-v5-ordinary-250bp-shared-payers","ordinary_sale","commission-rate-v2-250bp",
       250,"commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
-      25,13,12,1013,988,
-      "commission-payer-v3-equal-125bp-tahawy","2500000000","1250000000","1250000000","0",
-      JSON.stringify({schemaVersion:1,payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",lineId:"test-current-v5-fixture:order-reserve-test",merchantId:"merchant-reserve-test",unitPriceMinor:1000,quantity:1,grossMinor:1000,currency:"EGP",currencyMinorUnitPrecision:2,currencyDefinitionVersionId:"egp-owner-approved-v1",commissionTahawy:"2500000000",buyerCommissionTahawy:"1250000000",sellerCommissionTahawy:"1250000000",budgetSurplusRemainderTahawy:"0"}),
-      "0".repeat(64),...orderPolicyValues,
+      25,13,12,1013,988,...orderPolicyValues,
     ];
     db.query(`INSERT INTO orders (${baseColumns.join(",")}) VALUES (${baseColumns.map(() => "?").join(",")})`)
       .run(...baseValues);
