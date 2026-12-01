@@ -1,6 +1,6 @@
 # SWENETR Commission Policy — Owner Approved
 Initial policy date: 2026-10-26  
-Current commission amendments through: 2026-11-11
+Current commission amendments through: 2026-11-30
 
 This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
 
@@ -9,11 +9,18 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 ## Current commission rate — owner-approved 2026-10-30
 
 - The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
-- The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. Under the approved buyer-pays policy, checkout must disclose it as a separate line item and include it in the buyer's payable total.
-- The buyer bears the commission under the approved checkout policy; the merchant-listed price remains unchanged.
+- The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. The approved payer split is 1.25% buyer + 1.25% seller.
+- The buyer and seller each bear 1.25% of the 2.5% total commission; the merchant-listed price remains unchanged.
 - The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`. Historical source allocations retain their original rate/version and immutable amounts; the retroactive 2.5% policy is evaluated through a separately approved, append-only adjustment process, never by rewriting or relabeling those historical facts.
 - Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
 - The 50/20/20/10 distribution below applies to the resulting commission amount, not to gross sale value.
+
+## Owner-approved shared payer and commission-gate clarification — 2026-11-30
+
+- The 2.5% (250bp) total commission is split equally: 1.25% buyer-paid and 1.25% seller-paid. Neither share is silently embedded in or used to uplift the merchant-listed price.
+- The 50% project, 10% Association, 20% horizontal transaction-referral, and 20% vertical registration-referral shares remain independent. If either referral path is absent, that path's own 20% goes to SWENETR Budget Surplus; it never transfers to the other referral path.
+- If the commission gate is closed, order creation may proceed but the same order remains held in the store. Reopening the gate activates that existing order after payment evidence is recorded; do not create a replacement order. No customer receipt is issued before commission payment evidence exists.
+- This is the current policy correction. Earlier buyer-pays-only statements below are retained solely as historical decision records and are superseded. No live collection, payout, settlement, or deployment is authorized by this clarification.
 
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
@@ -266,7 +273,7 @@ This gate preserves the pending rate decision without silently changing a financ
 This dated decision supersedes the 2026-10-30 "Commission-rate activation gate" above wherever that historical section says the 2.5% rate or buyer-pays policy is unapproved/pending. Preserve the older section as decision history; do not apply its obsolete pending status.
 
 - New eligible ordinary sales use a commission rate of **2.5% (250 basis points)** of the immutable eligible gross merchant-listed sale basis. This is the total commission rate, not 2.5% per payer and not a percentage of merchant profit.
-- **The buyer bears the commission.** Keep the merchant-listed product price unchanged and disclose the commission as a separate checkout line item; do not silently alter the merchant's listed price or hide the fee in it.
+- **Historical payer rule superseded 2026-11-30:** the current 2.5% total commission is split equally: 1.25% buyer + 1.25% seller. Keep the merchant-listed product price unchanged and account for commission separately.
 - Allocate the resulting commission using the fixed **50% project / 20% registration-referral tree / 20% transaction-referral / 10% Merchant Association** split. The project's 50% remains protected from automated or delegated changes.
 - New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their original immutable source snapshots. Eligible historical transactions remain in scope for the approved retroactive 2.5% policy, assessed through read-only reconciliation and resolved only through separately authorized append-only adjustment entries.
 - Minor-unit commission calculation uses exact integer arithmetic and the approved half-up rounding rule. TAHAWY accrual uses its exact integer precision path and preserves source-currency context.
