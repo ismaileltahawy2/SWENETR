@@ -119,7 +119,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       rootKeyBase64Url: "not-a-256-bit-key",
     })).toThrow();
     const key = crypto.getRandomValues(new Uint8Array(32));
-    const encoded = btoa(String.fromCharCode(...key)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const encoded = btoa(String.fromCharCode(...key)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const envelopeStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
       rootKeyId: "immutable-root",
       rootKeyBase64Url: encoded,
@@ -136,7 +136,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
 
   test("reads an envelope with its retiring root key during staged key rotation", async () => {
     const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
-      .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const oldKey = crypto.getRandomValues(new Uint8Array(32));
     const newKey = crypto.getRandomValues(new Uint8Array(32));
     const oldStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
@@ -183,7 +183,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
   test("stores only authenticated ciphertext and resolves the exact workload credential", async () => {
     const rootKey = crypto.getRandomValues(new Uint8Array(32));
     const binary = String.fromCharCode(...rootKey);
-    const rootKeyBase64Url = btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const rootKeyBase64Url = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const envelopeStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
       rootKeyId: "test-root-v1",
       rootKeyBase64Url,
