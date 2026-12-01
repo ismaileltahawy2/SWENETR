@@ -262,26 +262,57 @@ describe("isolated TAHAWY aggregation book", () => {
   });
 
   test("requires an existing source entitlement owned by the claiming account with the exact amount", () => {
-    insertEntry(claim());
-    expect(() => insertEntry(claim({
+    const validSource = claim({
+      id: "aggregation-claim-valid-source",
+      source_entitlement_id: "source-entitlement-valid",
+      idempotency_key: "aggregate:source-entitlement-valid",
+    });
+    seedReferralEntitlement(validSource);
+    insertEntry(validSource, false);
+
+    const wrongOwnerSource = claim({
+      id: "aggregation-claim-wrong-owner-source",
+      source_entitlement_id: "source-entitlement-wrong-owner",
+      idempotency_key: "aggregate:source-entitlement-wrong-owner",
+    });
+    seedReferralEntitlement(wrongOwnerSource);
+    expect(() => insertEntry({
+      ...wrongOwnerSource,
       id: "aggregation-claim-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
-    }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
-    expect(() => insertEntry(claim({
+    }, false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+
+    const wrongAmountSource = claim({
+      id: "aggregation-claim-wrong-amount-source",
+      source_entitlement_id: "source-entitlement-wrong-amount",
+      idempotency_key: "aggregate:source-entitlement-wrong-amount",
+    });
+    seedReferralEntitlement(wrongAmountSource);
+    expect(() => insertEntry({
+      ...wrongAmountSource,
       id: "aggregation-claim-wrong-amount",
       amount_tahawy: "200001",
       idempotency_key: "aggregate:wrong-amount",
-    }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }, false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+
+    const wrongCurrencySource = claim({
+      id: "aggregation-claim-wrong-currency-source",
+      source_entitlement_id: "source-entitlement-wrong-currency",
+      idempotency_key: "aggregate:source-entitlement-wrong-currency",
+    });
+    seedReferralEntitlement(wrongCurrencySource);
+    expect(() => insertEntry({
+      ...wrongCurrencySource,
+      id: "aggregation-claim-wrong-currency",
+      source_currency: "USD",
+      idempotency_key: "aggregate:wrong-currency",
+    }, false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-source",
       source_entitlement_id: "missing-entitlement",
       idempotency_key: "aggregate:missing-entitlement",
-    }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
-    expect(() => insertEntry(claim({
-      id: "aggregation-claim-wrong-currency",
-      source_currency: "USD",
-      idempotency_key: "aggregate:wrong-currency",
     }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-association-source",
