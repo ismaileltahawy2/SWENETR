@@ -604,7 +604,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_type: "association_reward_tahawy",
       source_entitlement_id: "missing-association-entitlement",
       idempotency_key: "aggregate:missing-association-entitlement",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 1 });
   });
