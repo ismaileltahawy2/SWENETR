@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
 const snapshotlessMigration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
+const zeroSentinelMigration = readFileSync(new URL("../migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const fullCancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
@@ -36,6 +37,11 @@ test("gate-closed snapshotless orders retain partial-cancellation rights with ze
   expect(snapshotlessMigration).toContain("NEW.cancelled_commission_minor=0");
   expect(snapshotlessMigration).toContain("NEW.payer_rule_version IS NULL");
   expect(snapshotlessMigration).toContain("NEW.original_payer_commission_total_tahawy IS NULL");
+  expect(zeroSentinelMigration).toContain("o.commission_basis_minor IS 0");
+  expect(zeroSentinelMigration).toContain("o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'");
+  expect(zeroSentinelMigration).toContain("o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'");
+  expect(api).toContain("(order.commission_basis_minor === null || order.commission_basis_minor === 0)");
+  expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty");
   expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreNull");
   expect(api).toContain("order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
   expect(api).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
