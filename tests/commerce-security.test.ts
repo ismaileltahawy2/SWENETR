@@ -22,6 +22,10 @@ const DOMAIN_API_FILES = [
   "owner-policy.functions.ts",
   "tahawy.functions.ts",
 ];
+const orderPlacementSource = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+const orderFulfillmentSource = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const productSource = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+const merchantDashboardSource = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
 const api = [
   ...DOMAIN_API_FILES.flatMap((file) => [
     readFileSync(new URL(`../src/lib/api/${file}`, import.meta.url), "utf8"),
@@ -81,9 +85,8 @@ test("order transitions are enforced by the server and event writes are conditio
 });
 
 test("order placement rejects unsafe stored prices and multiplication overflow", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
   expect(handler).toContain("const commissionSnapshotRequired = 1");
@@ -142,9 +145,8 @@ test("successful login clears only the account limiter, not the shared IP limite
 });
 
 test("order placement uses a failing sentinel to roll back stock if the order or creation event is missing", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
   expect(handler).toContain("const creationEventId = uuid()");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
@@ -173,9 +175,9 @@ test("cancellation restores stock only when the order transitions once", () => {
 });
 
 test("product prices cannot round down to zero stored minor units", () => {
-  const start = api.indexOf("export const createProduct");
-  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
-  const handler = api.slice(start, end);
+  const start = productSource.indexOf("export const createProduct");
+  const end = productSource.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = productSource.slice(start, end);
   // Product creation uses the shared decimal-safe conversion for both the minimum
   // one-minor-unit guard and the value persisted to the database.
   expect(handler).toContain("majorToMinorUnits(price, 2) >= 1");
@@ -550,9 +552,9 @@ test("manual design-test cleanup is narrowly scoped and preserves ledger-linked 
 });
 
 test("merchant product and order reads are scoped to the authenticated merchant", () => {
-  const dashboardStart = api.indexOf("export const getMerchantDashboard");
-  const dashboardEnd = api.indexOf("export const ", dashboardStart + 1);
-  const dashboard = api.slice(dashboardStart, dashboardEnd);
+  const dashboardStart = merchantDashboardSource.indexOf("export const getMerchantDashboard");
+  const dashboardEnd = merchantDashboardSource.indexOf("export const ", dashboardStart + 1);
+  const dashboard = merchantDashboardSource.slice(dashboardStart, dashboardEnd);
   expect(dashboard).toContain('if (!user || user.role !== "merchant")');
   // The product-list and aggregate queries qualify owner_id with their table names.
   // Assert both real SQL scopes instead of requiring an unqualified column string.
@@ -612,9 +614,8 @@ test("session cookies remain HttpOnly, Secure, and SameSite=Lax with bounded lif
 });
 
 test("order placement rejects soft-deleted products at both pre-read and stock-claim time", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
 
   expect(handler).toContain("canonical_product_id,deleted_at FROM products WHERE id=?");
   expect(handler).toContain('product.deleted_at !== null');
@@ -637,9 +638,9 @@ test("fulfilled-order reporting FX endpoint is disabled under the display-only F
 });
 
 test("product creation is EGP-only and snapshots two minor digits at the write boundary", () => {
-  const start = api.indexOf("export const createProduct");
-  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
-  const handler = api.slice(start, end);
+  const start = productSource.indexOf("export const createProduct");
+  const end = productSource.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = productSource.slice(start, end);
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
@@ -651,9 +652,8 @@ test("product creation is EGP-only and snapshots two minor digits at the write b
 });
 
 test("order placement persists the shared commission snapshot independently of the posting gate", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const updateOrderStatus", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
   const merchantPriceCalculation = handler.indexOf("calculateMerchantListedOrderPrice(");
   const buyerCommissionCalculation = handler.indexOf("snapshotCommissionOrderLine(");
   const stockClaim = handler.indexOf("UPDATE products SET stock=stock-?");
@@ -672,9 +672,8 @@ test("order placement persists the shared commission snapshot independently of t
 });
 
 test("order placement reserves stock atomically and reconciles ambiguous batch outcomes", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
 
   expect(handler).toContain("await db.batch(statements)");
   expect(handler).toContain("UPDATE products SET stock=stock-?");
@@ -687,9 +686,8 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
 });
 
 test("order placement binds retries to a unique key and verifies the original payload", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const ", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
 
   expect(handler).toContain("idempotencyKey: z.string().uuid()");
   expect(handler).toContain("WHERE o.idempotency_key=?");
@@ -875,9 +873,8 @@ test("routed-order fulfillment persists matching stockout evidence and requires 
 
 
 test("stockout-routed order creation atomically binds the route intent to the exact idempotent order", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const updateOrderStatus", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
@@ -1076,9 +1073,8 @@ test("fulfilled V2 retry replay uses the immutable V2 snapshot for vertical attr
   expect(handler).toContain("تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص");
 });
 test("new order placement snapshots the final V1 geometric weighting rule", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const updateOrderStatus", start + 1);
-  const handler = api.slice(start, end);
+  const start = orderPlacementSource.indexOf("export const placeOrder");
+  const handler = orderPlacementSource.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("REGISTRATION_TREE_RULE_V1");
   expect(handler).toContain("referral_tree_rule_version");
