@@ -235,7 +235,7 @@ test("fulfillment reports success only after both allocation and order transitio
   expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
   // These SQL statements and their IDs are assembled before db.batch is invoked.
   expect(handler).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'");
-  expect(handler).toContain("'fulfillment_guard',NULL");
+  expect(handler).toContain("'fulfillment_guard',''");
   expect(handler).toContain("SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'");
   expect(handler).toContain("SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id");
   expect(handler).toContain("a.association_pool_minor");
@@ -532,7 +532,11 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(batch).toContain("route_status='listing_hidden'");
   expect(batch).toContain("INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)");
   expect(batch).toContain("SELECT ?,NULL,'stockout_referral'");
-  expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
+  expect(handler).toContain("if ((data.routeChainId === undefined && !results[0]?.meta?.changes)");
+  expect(handler).toContain("!results[chainCreateOffset]?.meta?.changes");
+  expect(handler).toContain("!results[routeInsertIndex]?.meta?.changes");
+  expect(handler).toContain("!results[originNotificationIndex]?.meta?.changes");
+  expect(handler).toContain("!results[receiverNotificationIndex]?.meta?.changes");
   expect(handler).toContain("(finalAttempt && !results[4]?.meta?.changes)");
 });
 
