@@ -183,17 +183,24 @@ function isReferralJournalCandidate(
   // retaining its referral line_id or referral classifier; it must remain visible.
   if (mapsToKnownSource) return true;
 
-  // A referral classifier is positive evidence even when the source ID
-  // collides with a known project/Association identity. Keep it visible so
-  // the canonical one-to-one checks reject the corrupted row.
+  // A preserved line_id matching a known project/Association source is
+  // stronger evidence than damaged referral classifier columns.
+  const mapsToKnownNonReferralLine = entry.unit_domain === "currency_minor"
+    ? nonReferralCurrencySourceIds.has(entry.line_id ?? "")
+    : entry.unit_domain === "tahawy_units"
+      ? nonReferralTahawyJournalSourceIds.has(entry.line_id ?? "")
+      : false;
+  if (mapsToKnownNonReferralLine) return false;
+
+  // A referral classifier is positive evidence when only source_id collides
+  // with a known project/Association identity. Keep it visible so the
+  // canonical one-to-one checks reject the corrupted row.
   if (hasReferralClassifier) return true;
 
   const mapsToKnownNonReferralSource = entry.unit_domain === "currency_minor"
     ? nonReferralCurrencySourceIds.has(entry.source_id)
-      || nonReferralCurrencySourceIds.has(entry.line_id ?? "")
     : entry.unit_domain === "tahawy_units"
       ? nonReferralTahawyJournalSourceIds.has(entry.source_id)
-        || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? "")
       : false;
   if (mapsToKnownNonReferralSource) return false;
 
