@@ -131,10 +131,11 @@ beforeEach(() => {
 });
 
 
-type TestD1Database = D1Database & { lastBatchError(): string | null };
+type TestD1Database = D1Database & { lastBatchError(): string | null; lastBatchSql(): string | null };
 
 function makeD1Adapter(database: Database): TestD1Database {
   let lastBatchError: string | null = null;
+  let lastBatchSql: string | null = null;
   function statement(sql: string, values: unknown[] = []) {
     return {
       sql,
@@ -159,9 +160,15 @@ function makeD1Adapter(database: Database): TestD1Database {
       run: () => { success: boolean; meta: { changes: number } };
     }>) {
       lastBatchError = null;
-      const transaction = database.transaction(() => statements.map(item =>
-        /^\s*SELECT\b/i.test(item.sql) ? item.all() : item.run(),
-      ));
+      lastBatchSql = null;
+      const transaction = database.transaction(() => statements.map(item => {
+        try {
+          return /^\s*SELECT\b/i.test(item.sql) ? item.all() : item.run();
+        } catch (error) {
+          lastBatchSql = item.sql;
+          throw error;
+        }
+      }));
       try {
         return transaction();
       } catch (error) {
@@ -170,6 +177,7 @@ function makeD1Adapter(database: Database): TestD1Database {
       }
     },
     lastBatchError() { return lastBatchError; },
+    lastBatchSql() { return lastBatchSql; },
   } as unknown as TestD1Database;
 }
 
@@ -3690,6 +3698,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
         result:reconciledAttempt,
         state:recoveryDiagnostic,
         batchError:recoveryAdapter.lastBatchError(),
+        batchSql:recoveryAdapter.lastBatchSql(),
       }));
     }
     expect(reconciledAttempt.status).toBe("reconciled_unknown");
