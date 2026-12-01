@@ -172,8 +172,9 @@ function isReferralJournalCandidate(
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
   // Exclude known non-referral source identities even when source_table and
-  // referral classifier fields are corrupted. Unit-domain scoping prevents
-  // accidental cross-domain identity collisions.
+  // referral classifier fields are corrupted. Referral source identity above
+  // takes precedence; otherwise known project/Association identities are
+  // excluded across domains so a damaged unit_domain cannot misclassify them.
   const hasReferralClassifier = entry.component === "vertical" || entry.component === "horizontal"
     || entry.account_code === "vertical_merchant" || entry.account_code === "vertical_customer"
     || entry.account_code === "horizontal_merchant"
@@ -188,11 +189,8 @@ function isReferralJournalCandidate(
 
   // A preserved line_id matching a known project/Association source is
   // stronger evidence than damaged referral classifier columns.
-  const mapsToKnownNonReferralLine = entry.unit_domain === "currency_minor"
-    ? nonReferralCurrencySourceIds.has(entry.line_id ?? "")
-    : entry.unit_domain === "tahawy_units"
-      ? nonReferralTahawyJournalSourceIds.has(entry.line_id ?? "")
-      : false;
+  const mapsToKnownNonReferralLine = nonReferralCurrencySourceIds.has(entry.line_id ?? "")
+    || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? "");
   if (mapsToKnownNonReferralLine) return false;
 
   // A referral classifier is positive evidence when only source_id collides
@@ -200,11 +198,8 @@ function isReferralJournalCandidate(
   // canonical one-to-one checks reject the corrupted row.
   if (hasReferralClassifier) return true;
 
-  const mapsToKnownNonReferralSource = entry.unit_domain === "currency_minor"
-    ? nonReferralCurrencySourceIds.has(entry.source_id)
-    : entry.unit_domain === "tahawy_units"
-      ? nonReferralTahawyJournalSourceIds.has(entry.source_id)
-      : false;
+  const mapsToKnownNonReferralSource = nonReferralCurrencySourceIds.has(entry.source_id)
+    || nonReferralTahawyJournalSourceIds.has(entry.source_id);
   if (mapsToKnownNonReferralSource) return false;
 
   // Destination rows not positively identified as non-referral remain candidates,
