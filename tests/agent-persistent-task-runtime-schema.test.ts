@@ -3661,6 +3661,25 @@ describe("read-only task reconciliation evidence aggregation", () => {
       // Recovery is bound to the immutable execution-attempt idempotency key.
       idempotencyKey:"attempt:cancel-invalidation:second",
     });
+    const recoveryDiagnostic = {
+      attempt: db.query(`
+        SELECT status,finished_at_epoch_seconds,outcome_sha256
+        FROM agent_effect_execution_attempts WHERE attempt_id=?
+      `).get(postRequestExecution.attemptId),
+      effect: db.query(`
+        SELECT status,outcome_sha256 FROM agent_effect_intents WHERE effect_id=?
+      `).get(insertedEffectId),
+      audits: db.query(`
+        SELECT event_type,idempotency_key,entity_id,details_json,payload_sha256
+        FROM agent_audit_events WHERE entity_id=? ORDER BY created_at_epoch_seconds,event_id
+      `).all(postRequestExecution.attemptId),
+    };
+    if (reconciledAttempt.status !== "reconciled_unknown") {
+      throw new Error("Effect recovery state mismatch: " + JSON.stringify({
+        result:reconciledAttempt,
+        state:recoveryDiagnostic,
+      }));
+    }
     expect(reconciledAttempt.status).toBe("reconciled_unknown");
     expect(db.query(`
       SELECT actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,idempotency_key
