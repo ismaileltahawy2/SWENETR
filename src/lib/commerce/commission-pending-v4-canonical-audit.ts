@@ -225,10 +225,12 @@ function lineMatchesSource(
   const sourceReason = source.reason ?? source.disposition_reason;
   const sourceAmount = domain === "currency_minor" ? source.amount_minor : source.amount_tahawy;
   const v4Amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
+  // SQL permits a held currency entitlement to remain in either referral
+  // destination bucket while beneficiary evidence is unresolved. The V4
+  // mechanism still binds the source component, but does not choose the hold
+  // bucket; the journal account must match the exact canonical destination row.
   const destinationMatches = v4.disposition === "held" && domain === "currency_minor"
-    ? (v4.mechanism === "vertical"
-        ? source.destination === "vertical_merchant" || source.destination === "vertical_customer"
-        : source.destination === "horizontal_merchant")
+    ? source.destination === "vertical_merchant" || source.destination === "horizontal_merchant"
     : source.destination === lineDestination(v4);
   return source.vault_id === v4.vault_id
     && source.order_id === v4.order_id
