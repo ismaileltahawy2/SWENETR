@@ -3412,6 +3412,9 @@ test("migration 0245 preserves populated route notifications and their read stat
       .run("product-0245-origin", "merchant-reserve-test", "0245 Origin", 1000, 0, "canonical-0245-product", "active");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
       .run("product-0245-receiver", "merchant-0245-receiver", "0245 Receiver", 1000, 5, "canonical-0245-product", "active");
+    // These rows intentionally represent pre-V2 allocations; the current
+    // channel guard applies only to new allocations after the policy rollout.
+    db.exec("DROP TRIGGER IF EXISTS trg_commission_allocations_require_current_referral_channel_rule");
     for (let index = 1; index <= 3; index += 1) {
       const orderId = `order-0245-prior-sale-${index}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
