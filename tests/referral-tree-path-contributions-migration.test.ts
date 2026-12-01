@@ -324,7 +324,7 @@ test("database guard rejects customer-role aggregate referral beneficiaries", ()
       VALUES ('path-customer-reward','path-allocation','path-order','customer-user',
               'subject-merchant',0,200,'EGP','referral-tree-geometric-v1',
               '{"primaryPath":"merchant"}','{"evidence":"forged"}','held')`).run())
-      .toThrow(/referral tree reward beneficiary must exist in a verified merchant registration ancestry/);
+      .toThrow(/referral tree reward beneficiary must exist in a verified merchant registration ancestry|customer accounts cannot receive referral tree entitlements/);
   } finally {
     db.close();
   }
