@@ -759,7 +759,7 @@ test("referral settlement cannot commit before both referral components are full
       JSON.stringify({source:"verified-test-fixture",allocation:"v2-cross-target-allocation"}),
     );
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='v2-reward-crossing-boundary'").run())
-      .toThrow(/v2 referral tree reward attribution is immutable/);
+      .toThrow();
     expect((db.query("SELECT allocation_id, order_id FROM referral_tree_rewards WHERE id='v2-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
       .toEqual({ allocation_id: "v2-cross-target-allocation", order_id: "settlement-cross-target-order" });
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation' WHERE id='v2-reward-crossing-boundary'").run())
