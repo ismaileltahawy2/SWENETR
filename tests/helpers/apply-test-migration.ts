@@ -171,7 +171,7 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
   db.exec(`
     CREATE TRIGGER IF NOT EXISTS test_legacy_v4_order_snapshot_fixture
     BEFORE INSERT ON orders
-    WHEN NEW.idempotency_key IS NULL
+    WHEN (NEW.idempotency_key IS NULL OR length(trim(NEW.idempotency_key))=0)
       AND NEW.merchant_id IS NOT NULL
       AND (NEW.commission_policy_version IS NULL OR NEW.commission_total_minor IS NULL
         OR NEW.commission_basis_minor IS NULL)
