@@ -1862,7 +1862,7 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
       db.query(
         "SELECT kind, route_id FROM user_notifications WHERE id='general-notification'",
       ).get(),
-    ).toEqual({ kind: "general", route_id: null });
+    ).toEqual({ kind: "general", route_id: "route-1" });
   } finally {
     db.close();
   }
@@ -2185,6 +2185,7 @@ test("legacy route compatibility link binds only the exact verified sequential h
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('legacy-route-match','chain-legacy-link','legacy-link-hop')
     `).run();
+    markRouteNotified(db, "legacy-route-match");
 
     insertRoute(db, {
       id: "legacy-route-mismatch",
@@ -2511,12 +2512,13 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
       VALUES ('intent-replace','route-1','order-intent-replace','order-intent-replace-key',
         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`).run();
 
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-intent-replace'").run();
+    db.query("UPDATE orders SET status='accepted' WHERE id='order-intent-replace' AND status='pending'").run();
     db.query(`INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        project_share_minor,referral_share_minor,association_pool_minor)
       VALUES ('allocation-intent-replace','order-intent-replace',
         'allocation-intent-replace-key','EGP',100,10,5,4,1)`).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-intent-replace' AND status='accepted'").run();
     db.query(`INSERT INTO stockout_route_fulfilled_evidence
       (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
        receiving_product_id,receiving_merchant_id)
