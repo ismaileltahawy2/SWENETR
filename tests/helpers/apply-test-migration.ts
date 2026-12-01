@@ -286,6 +286,46 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
       END;
     `);
   }
+
+  const settlementColumns = db.query("PRAGMA table_info(commission_referral_settlements)")
+    .all() as Array<{ name: string }>;
+  const settlementColumnNames = settlementColumns.map(column => column.name);
+  const settlementSnapshotSources: Record<string, string> = {
+    referral_tree_rule_version: "referral_tree_rule_version",
+    referral_distribution_policy_version: "referral_distribution_policy_version",
+  };
+  const settlementSnapshotColumns = Object.keys(settlementSnapshotSources)
+    .filter(column => settlementColumnNames.includes(column));
+  if (settlementSnapshotColumns.includes("referral_distribution_policy_version")) {
+    const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+    const columns = settlementColumnNames.map(quote);
+    const values = settlementColumnNames.map(column => {
+      const sourceColumn = settlementSnapshotSources[column];
+      return sourceColumn
+        ? `COALESCE(NEW.${quote(column)},(SELECT o.${quote(sourceColumn)} FROM orders o WHERE o.id=NEW.order_id))`
+        : `NEW.${quote(column)}`;
+    });
+    const missingSnapshot = settlementSnapshotColumns
+      .map(column => `NEW.${quote(column)} IS NULL`)
+      .join(" OR ");
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS test_current_v5_referral_settlement_policy_fixture
+      BEFORE INSERT ON commission_referral_settlements
+      WHEN (${missingSnapshot})
+        AND EXISTS (
+          SELECT 1 FROM orders o
+          WHERE o.id=NEW.order_id
+            AND o.idempotency_key LIKE 'test-current-v5-fixture:%'
+            AND o.commission_snapshot_required=1
+            AND o.referral_distribution_policy_version IS NOT NULL
+        )
+      BEGIN
+        INSERT INTO commission_referral_settlements (${columns.join(",")})
+        VALUES (${values.join(",")});
+        SELECT RAISE(IGNORE);
+      END;
+    `);
+  }
 }
 
 export function applyTestMigration(db: Database, filename: string, sql: string): void {
