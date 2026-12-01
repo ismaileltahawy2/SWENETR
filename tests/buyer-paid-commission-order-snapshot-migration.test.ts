@@ -773,14 +773,16 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     runStatements(buildCommissionPendingDestinationStatements({
       db:writerDb as never,
       vault:pendingVault as never,
-      vaultId,
-      orderId,
-      currency:"EGP",
-      currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
-      currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      destination:{
+        vaultId,
+        orderId,
+        currency:"EGP",
+        currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+        currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+        planSha256:destinationPlanSha256,
+        evidenceSha256:destinationEvidenceSha256,
+      },
       plan:destinationPlan,
-      planSha256:destinationPlanSha256,
-      evidenceSha256:destinationEvidenceSha256,
     }));
     runStatements(buildCommissionPendingTahawyStatements({
       db:writerDb as never,vault:pendingVault as never,plan:tahawyPlan,
