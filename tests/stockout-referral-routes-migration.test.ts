@@ -155,6 +155,29 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   return db;
 }
 
+function referralSettlementSnapshot(
+  allocationId: string,
+  orderId: string,
+  reserveId: string,
+  sellerMerchantId: string,
+  merchantAncestry: { userIds: string[]; edgeIds: string[]; ruleVersions: string[] } = {
+    userIds: [], edgeIds: [], ruleVersions: [],
+  },
+) {
+  return JSON.stringify({
+    schemaVersion: 2,
+    allocationId,
+    orderId,
+    reserveId,
+    currency: "EGP",
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId,
+    merchantAncestry,
+    merchantAncestries: [{ merchantId: sellerMerchantId, ...merchantAncestry }],
+    transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
+  });
+}
+
 function insertRoute(
   db: Database,
   overrides: Record<string, string | number> = {},
@@ -1452,8 +1475,8 @@ test("referral reserve reclassification schema stays held until destinations rec
       `INSERT INTO commission_referral_settlements
         (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
        VALUES ('settlement-reclass','allocation-reserve-reclass','order-reserve-reclass',
-         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}')`,
-    ).run();
+         'reserve-reclass','settlement-reclass-key','EGP',?)`,
+    ).run(referralSettlementSnapshot("allocation-reserve-reclass", "order-reserve-reclass", "reserve-reclass", "merchant-b"));
 
     db.query(
       `INSERT INTO commission_reserve_reclassifications
@@ -1535,6 +1558,8 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'commission-split-v2-50-20-20-10',20,20)`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
+      .run("edge-merchant-a-b", "merchant-a", "merchant-b", "MERCHANTA", "verified", "tree-v1");
     db.query(
       `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
        VALUES ('reserve-reclass-success','allocation-reserve-reclass-success','referral',40,'held_for_review')`,
@@ -1545,8 +1570,14 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
        VALUES ('settlement-reclass-success','allocation-reserve-reclass-success',
          'order-reserve-reclass-success','reserve-reclass-success',
-         'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}')`,
-    ).run();
+         'settlement-reclass-success-key','EGP',?)`,
+    ).run(referralSettlementSnapshot(
+      "allocation-reserve-reclass-success",
+      "order-reserve-reclass-success",
+      "reserve-reclass-success",
+      "merchant-b",
+      { userIds: ["merchant-a"], edgeIds: ["edge-merchant-a-b"], ruleVersions: ["tree-v1"] },
+    ));
     db.query(
       `INSERT INTO commission_reserve_reclassifications
         (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
@@ -1560,8 +1591,14 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
          destination_id,amount_minor,currency,idempotency_key)
        VALUES ('reclass-transaction-success','settlement-reclass-success','allocation-reserve-reclass-success',
-         'reserve-reclass-success','transaction_referral','transaction_referral_reward',
-         'transaction-reward-reclass-success',20,'EGP','reclass-transaction-success-key')`,
+         'reserve-reclass-success','transaction_referral','budget_surplus',
+         'surplus-reclass-success',20,'EGP','reclass-transaction-success-key')`,
+    ).run();
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('surplus-reclass-success','allocation-reserve-reclass-success','referral',20,'EGP',
+         'no_referral_attribution','surplus-reclass-success-key')`,
     ).run();
 
     db.query(
@@ -1573,14 +1610,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
          '{"source":"verified-test-fixture"}')`,
     ).run();
-    db.query(
-      `INSERT INTO transaction_referral_rewards
-        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
-         amount_minor,currency,rule_version,eligibility_snapshot)
-       VALUES ('transaction-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-c','merchant-b',20,'EGP',
-         'transaction-referral-v1','{"source":"verified-test-fixture"}')`,
-    ).run();
+
 
     db.query(
       "UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-reclass-success'",
@@ -1596,10 +1626,10 @@ test("full referral reserve can be atomically reclassified to exact held reward 
       db.query(
         `SELECT
            (SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id='allocation-reserve-reclass-success') AS tree_minor,
-           (SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id='allocation-reserve-reclass-success') AS transaction_minor,
+           (SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id='allocation-reserve-reclass-success' AND bucket_key='referral') AS surplus_minor,
            (SELECT SUM(amount_minor) FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-success') AS reclassified_minor`,
       ).get(),
-    ).toEqual({ tree_minor: 20, transaction_minor: 20, reclassified_minor: 40 });
+    ).toEqual({ tree_minor: 20, surplus_minor: 20, reclassified_minor: 40 });
 
     expect(() =>
       db.query(
