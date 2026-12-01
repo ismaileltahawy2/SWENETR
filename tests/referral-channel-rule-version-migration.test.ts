@@ -40,6 +40,21 @@ const SNAPSHOT = {
   seller_net_minor: 8_000,
 };
 
+function insertChannelProductFixture(db: Database, id: string, ownerId: string, title: string, priceMinor: number, stock: number) {
+  const columns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{ name: string }>).map(row => row.name));
+  if (columns.has("currency_minor_unit_precision") && columns.has("currency_definition_version_id")) {
+    const definition = db.query(
+      "SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'",
+    ).get() as { definition_version_id: string } | null;
+    if (!definition) throw new Error("Referral channel fixture requires the approved EGP currency definition.");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,?)")
+      .run(id,ownerId,title,priceMinor,"EGP",stock,definition.definition_version_id);
+    return;
+  }
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    .run(id,ownerId,title,priceMinor,"EGP",stock);
+}
+
 function createDatabaseBeforeChannelMigrations() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
@@ -171,8 +186,7 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
-      .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
+    insertChannelProductFixture(db,"channel-product","channel-merchant","Channel Product",4_000,20);
     insertOrder(db, "channel-historical-order");
     insertAllocation(db, "channel-historical-order", "channel-historical-allocation");
 
@@ -770,8 +784,7 @@ test("V3 horizontal merchant preflight executes against SQLite and proves accept
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-merchant", "Preflight Merchant", "preflight-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
-      .run("preflight-product", "preflight-merchant", "Preflight Product", 4_000, "EGP", 20);
+    insertChannelProductFixture(db,"channel-product","preflight-merchant","Preflight Product",4_000,20);
     insertOrder(db, "preflight-no-route-order");
     const adapter = {
       prepare(sql: string) {
@@ -1311,9 +1324,8 @@ test("V3 fulfillment preflight composes all three paths without producing settle
       .run("preflight-merchant-composed", "Preflight Merchant", "preflight-merchant-composed@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-customer-composed", "Preflight Customer", "preflight-customer-composed@example.invalid", "hash", "salt", "customer");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
-      .run("channel-product", "preflight-merchant-composed", "Preflight Product", 4_000, "EGP", 20);
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'EGP',2,(SELECT currency_definition_version_id FROM products WHERE id='channel-product'),?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    insertChannelProductFixture(db,"channel-product","preflight-merchant-composed","Preflight Product",4_000,20);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'EGP',2,(SELECT currency_definition_version_id FROM products WHERE id='channel-product'),?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("preflight-composed-order", "channel-product", "preflight-merchant-composed", "preflight-customer-composed", "Buyer", "01000000000", "Address", 1, 4_000, 4_000, 4_000, "accepted", 1, "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale", "commission-rate-v2-250bp", 250, "commission-payer-v2-shared-125bp", "shared", "commission-split-v2-50-20-20-10", 100, 50, 50, 4_050, 3_950);
 
     const adapter = {
