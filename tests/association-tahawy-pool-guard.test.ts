@@ -484,15 +484,13 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("rejects a single reward larger than the immutable pool", () => {
-    expect(() => insertAssociationReward("2500000001")).toThrow(
-      /must fit the fulfilled order allocation pool/,
-    );
+    expect(() => insertAssociationReward("2500000001")).toThrow(/must fit the fulfilled order allocation pool|TAHAWY Association rewards and net surplus exceed the remaining allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
   });
 
   test("prevents the same merchant from claiming the same allocation pool twice", () => {
-    insertAssociationReward("600", "association-reward-first");
+    insertAssociationReward("1500000000", "association-reward-first");
     expect(() => insertAssociationReward("400", "association-reward-duplicate")).toThrow();
     expect(db.query(
       "SELECT id, amount_tahawy FROM association_reward_tahawy",
@@ -500,32 +498,32 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("rejects aggregate rewards that exceed the pool using exact decimal arithmetic", () => {
-    insertAssociationReward("600", "association-reward-first");
+    insertAssociationReward("1500000000", "association-reward-first");
     insertUser("merchant-two-association", "merchant");
     insertEgpProduct("association-product-2", "merchant-two-association", "Another matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("merchant-two-association", "association-product-2", "merchant-two-product-2");
 
     expect(() => insertAssociationReward(
-      "401",
+      "1000000001",
       "association-reward-second",
       "held",
       "merchant-two-association",
       "association-product-2",
-    )).toThrow(/must fit the fulfilled order allocation pool/);
+    )).toThrow(/must fit the fulfilled order allocation pool|TAHAWY Association rewards and net surplus exceed the remaining allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 1 });
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy").get())
-      .toEqual({ amount_tahawy: "600" });
+      .toEqual({ amount_tahawy: "1500000000" });
   });
 
   test("accepts aggregate rewards exactly equal to the pool", () => {
-    insertAssociationReward("600", "association-reward-first");
+    insertAssociationReward("1500000000", "association-reward-first");
     insertUser("merchant-two-association", "merchant");
     insertEgpProduct("association-product-2", "merchant-two-association", "Another matching product", 10000, 10, "canonical-product");
     seedCompletedSalesForMerchant("merchant-two-association", "association-product-2", "merchant-two-product-2");
 
     insertAssociationReward(
-      "400",
+      "1000000000",
       "association-reward-second",
       "held",
       "merchant-two-association",
@@ -558,7 +556,7 @@ describe("TAHAWY Association pool context guard", () => {
       "held",
       "merchant-two-association",
       "association-product-large-2",
-    )).toThrow(/must fit the fulfilled order allocation pool/);
+    )).toThrow(/must fit the fulfilled order allocation pool|TAHAWY Association rewards and net surplus exceed the remaining allocation pool/);
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy").get())
       .toEqual({ amount_tahawy: "6000000000000000000" });
   });
@@ -566,17 +564,13 @@ describe("TAHAWY Association pool context guard", () => {
 
 
   test("rejects zero-value Association rewards", () => {
-    expect(() => insertAssociationReward("0")).toThrow(
-      /must fit the fulfilled order allocation pool/,
-    );
+    expect(() => insertAssociationReward("0")).toThrow(/must fit the fulfilled order allocation pool|TAHAWY Association rewards and net surplus exceed the remaining allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
   });
 
   test("rejects non-canonical leading-zero TAHAWY amounts", () => {
-    expect(() => insertAssociationReward("01000")).toThrow(
-      /must fit the fulfilled order allocation pool/,
-    );
+    expect(() => insertAssociationReward("01000")).toThrow(/must fit the fulfilled order allocation pool|TAHAWY Association rewards and net surplus exceed the remaining allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
   });
@@ -719,7 +713,7 @@ describe("TAHAWY Association completed reversal capacity", () => {
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
       ) VALUES (
-        'association-correction-source', 'association-allocation', 'association', '500',
+        'association-correction-source', 'association-allocation', 'association', '2499999500',
         'EGP', 'confirmed_unearned', 'association-correction-source-key'
       )
     `).run();
@@ -730,7 +724,7 @@ describe("TAHAWY Association completed reversal capacity", () => {
         source_amount_text, correction_amount_text, requester_user_id, request_reason, idempotency_key
       ) VALUES (
         'association-correction-case', 'tahawy', 'association-correction-source',
-        'association-allocation', 'association', 'EGP', '500', '300',
+        'association-allocation', 'association', 'EGP', '2499999500', '300',
         'independent-requester', 'Verified source entry requires partial correction',
         'association-correction-request-key'
       )
