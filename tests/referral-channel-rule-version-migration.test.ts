@@ -171,7 +171,7 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "channel-historical-order");
     insertAllocation(db, "channel-historical-order", "channel-historical-allocation");
@@ -710,7 +710,7 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
       db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
         .run(id, name, id + "@example.invalid", "hash", "salt", role);
     }
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-ancestry-order", "channel-customer");
     insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation", "referral-channel-v2-full-share-to-sole-verified-path");
@@ -770,7 +770,7 @@ test("V3 horizontal merchant preflight executes against SQLite and proves accept
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-merchant", "Preflight Merchant", "preflight-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("preflight-product", "preflight-merchant", "Preflight Product", 4_000, "EGP", 20);
     insertOrder(db, "preflight-no-route-order");
     const adapter = {
@@ -881,7 +881,7 @@ test("V3 horizontal merchant SQL reader executes against the migrated SQLite sch
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-sql-reader-order");
     insertAllocation(db, "v3-sql-reader-order", "v3-sql-reader-allocation", "referral-channel-v2-full-share-to-sole-verified-path");
@@ -1311,7 +1311,7 @@ test("V3 fulfillment preflight composes all three paths without producing settle
       .run("preflight-merchant-composed", "Preflight Merchant", "preflight-merchant-composed@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-customer-composed", "Preflight Customer", "preflight-customer-composed@example.invalid", "hash", "salt", "customer");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "preflight-merchant-composed", "Preflight Product", 4_000, "EGP", 20);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("preflight-composed-order", "channel-product", "preflight-merchant-composed", "preflight-customer-composed", "Buyer", "01000000000", "Address", 1, 4_000, 4_000, 4_000, "EGP", "accepted", 1, "commission-policy-v4-ordinary-250bp-buyer-pays", "ordinary_sale", "commission-rate-v2-250bp", 250, "commission-payer-v1-buyer-full-fee", "buyer", "commission-split-v2-50-20-20-10", 100, 100, 0, 4_100, 4_000);
@@ -1363,7 +1363,7 @@ test("V3 fulfillment preflight fails closed when the accepted order has no custo
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "preflight-guest-order");
     const adapter = {
