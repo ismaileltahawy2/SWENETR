@@ -1,4 +1,6 @@
 import type { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { snapshotCommissionPayerTahawyOrderLine } from "../../src/lib/commerce/commission-payer-tahawy";
 
 type TriggerRow = {
   name: string;
@@ -239,6 +241,157 @@ export function seedTestApprovedEgpCurrency(db: Database): void {
 
 }
 
+
+/**
+ * Fill the exact TAHAWY payer snapshot on legacy-shaped idempotent fixtures.
+ * This adapter is opt-in for the stockout migration test suite only. It uses
+ * the production snapshot constructor and SHA-256 digest, while still rejecting
+ * partial, malformed, or mismatched caller-supplied snapshots.
+ */
+export function seedTestExactTahawyOrderSnapshots(db: Database): void {
+  const columns = new Set(
+    (db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(({ name }) => name),
+  );
+  const required = [
+    "idempotency_key",
+    "merchant_id",
+    "unit_price_minor",
+    "quantity",
+    "currency",
+    "currency_minor_unit_precision",
+    "currency_definition_version_id",
+    "commission_snapshot_required",
+    "commission_payer_tahawy_rule_version",
+    "commission_total_tahawy",
+    "buyer_commission_tahawy",
+    "seller_commission_tahawy",
+    "budget_surplus_remainder_tahawy",
+    "commission_payer_tahawy_snapshot_json",
+    "commission_payer_tahawy_snapshot_sha256",
+  ];
+  if (required.some((column) => !columns.has(column))) {
+    throw new Error("Exact TAHAWY test adapter requires the complete current order snapshot schema");
+  }
+
+  const makeSnapshotJson = (
+    lineId: string,
+    merchantId: string,
+    unitPriceMinor: number,
+    quantity: number,
+    currency: string,
+    currencyMinorUnitPrecision: number,
+    currencyDefinitionVersionId: string,
+  ): string => JSON.stringify(snapshotCommissionPayerTahawyOrderLine({
+    lineId,
+    merchantId,
+    unitPriceMinor,
+    quantity,
+    currency,
+    currencyMinorUnitPrecision,
+    currencyDefinitionVersionId,
+  }));
+  const sha256 = (value: string): string => createHash("sha256").update(value, "utf8").digest("hex");
+
+  db.function("test_exact_tahawy_order_snapshot_json", makeSnapshotJson);
+  db.function("test_exact_tahawy_order_snapshot_sha256", sha256);
+
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_require_exact_tahawy_payer_snapshot");
+  db.exec("DROP TRIGGER IF EXISTS trg_orders_exact_tahawy_payer_snapshot_immutable");
+  db.exec("DROP TRIGGER IF EXISTS trg_test_orders_exact_tahawy_payer_snapshot_default");
+
+  const expectedJson = `test_exact_tahawy_order_snapshot_json(
+    NEW.idempotency_key,NEW.merchant_id,NEW.unit_price_minor,NEW.quantity,NEW.currency,
+    (SELECT p.currency_minor_unit_precision FROM products p WHERE p.id=NEW.product_id),
+    (SELECT p.currency_definition_version_id FROM products p WHERE p.id=NEW.product_id)
+  )`;
+  const allSnapshotFieldsNull = `
+    NEW.commission_payer_tahawy_rule_version IS NULL
+    AND NEW.commission_total_tahawy IS NULL
+    AND NEW.buyer_commission_tahawy IS NULL
+    AND NEW.seller_commission_tahawy IS NULL
+    AND NEW.budget_surplus_remainder_tahawy IS NULL
+    AND NEW.commission_payer_tahawy_snapshot_json IS NULL
+    AND NEW.commission_payer_tahawy_snapshot_sha256 IS NULL
+  `;
+  const completeSnapshotMatches = `
+    NEW.commission_payer_tahawy_rule_version IS 'commission-payer-v3-equal-125bp-tahawy'
+    AND NEW.commission_payer_tahawy_snapshot_json IS ${expectedJson}
+    AND NEW.commission_payer_tahawy_snapshot_sha256 IS
+      test_exact_tahawy_order_snapshot_sha256(NEW.commission_payer_tahawy_snapshot_json)
+    AND NEW.commission_total_tahawy IS json_extract(${expectedJson},'$.commissionTahawy')
+    AND NEW.buyer_commission_tahawy IS json_extract(${expectedJson},'$.buyerCommissionTahawy')
+    AND NEW.seller_commission_tahawy IS json_extract(${expectedJson},'$.sellerCommissionTahawy')
+    AND NEW.budget_surplus_remainder_tahawy IS '0'
+    AND NEW.buyer_commission_tahawy IS NEW.seller_commission_tahawy
+  `;
+
+  db.exec(`
+    CREATE TRIGGER trg_orders_require_exact_tahawy_payer_snapshot
+    BEFORE INSERT ON orders
+    WHEN NEW.idempotency_key IS NOT NULL AND (
+      NEW.commission_snapshot_required IS NOT 1
+      OR NOT (
+        (${allSnapshotFieldsNull})
+        OR (
+          NEW.commission_payer_tahawy_rule_version IS NOT NULL
+          AND NEW.commission_total_tahawy IS NOT NULL
+          AND NEW.buyer_commission_tahawy IS NOT NULL
+          AND NEW.seller_commission_tahawy IS NOT NULL
+          AND NEW.budget_surplus_remainder_tahawy IS NOT NULL
+          AND NEW.commission_payer_tahawy_snapshot_json IS NOT NULL
+          AND NEW.commission_payer_tahawy_snapshot_sha256 IS NOT NULL
+          AND (${completeSnapshotMatches})
+        )
+      )
+    )
+    BEGIN
+      SELECT RAISE(ABORT,'new idempotent orders require a complete exact equal TAHAWY payer snapshot');
+    END;
+  `);
+
+  db.exec(`
+    CREATE TRIGGER trg_orders_exact_tahawy_payer_snapshot_immutable
+    BEFORE UPDATE ON orders
+    WHEN (
+      NEW.commission_payer_tahawy_rule_version IS NOT OLD.commission_payer_tahawy_rule_version
+      OR NEW.commission_total_tahawy IS NOT OLD.commission_total_tahawy
+      OR NEW.buyer_commission_tahawy IS NOT OLD.buyer_commission_tahawy
+      OR NEW.seller_commission_tahawy IS NOT OLD.seller_commission_tahawy
+      OR NEW.budget_surplus_remainder_tahawy IS NOT OLD.budget_surplus_remainder_tahawy
+      OR NEW.commission_payer_tahawy_snapshot_json IS NOT OLD.commission_payer_tahawy_snapshot_json
+      OR NEW.commission_payer_tahawy_snapshot_sha256 IS NOT OLD.commission_payer_tahawy_snapshot_sha256
+    )
+    AND NOT (
+      (${allSnapshotFieldsNull.replaceAll("NEW.", "OLD.")})
+      AND ${completeSnapshotMatches}
+    )
+    BEGIN
+      SELECT RAISE(ABORT,'exact TAHAWY payer order snapshot is immutable');
+    END;
+  `);
+
+  db.exec(`
+    CREATE TRIGGER trg_test_orders_exact_tahawy_payer_snapshot_default
+    AFTER INSERT ON orders
+    WHEN NEW.idempotency_key IS NOT NULL
+      AND NEW.commission_snapshot_required=1
+      AND (${allSnapshotFieldsNull})
+    BEGIN
+      UPDATE orders SET
+        commission_payer_tahawy_rule_version=json_extract(${expectedJson},'$.payerRuleVersion'),
+        commission_total_tahawy=json_extract(${expectedJson},'$.commissionTahawy'),
+        buyer_commission_tahawy=json_extract(${expectedJson},'$.buyerCommissionTahawy'),
+        seller_commission_tahawy=json_extract(${expectedJson},'$.sellerCommissionTahawy'),
+        budget_surplus_remainder_tahawy=json_extract(${expectedJson},'$.budgetSurplusRemainderTahawy'),
+        commission_payer_tahawy_snapshot_json=${expectedJson},
+        commission_payer_tahawy_snapshot_sha256=
+          test_exact_tahawy_order_snapshot_sha256(${expectedJson})
+      WHERE id=NEW.id;
+    END;
+  `);
+}
+
+
 /**
  * Apply one migration in the Bun SQLite test harness.
  *
@@ -252,7 +405,7 @@ export function applyTestMigration(
   db: Database,
   filename: string,
   sql: string,
-  options: { seedApprovedEgpCurrency?: boolean } = {},
+  options: { seedApprovedEgpCurrency?: boolean; seedTestExactTahawyOrderSnapshots?: boolean } = {},
 ): void {
   if (!sql.replace(/--.*$/gm, "").trim()) return;
 
@@ -262,6 +415,10 @@ export function applyTestMigration(
       if (options.seedApprovedEgpCurrency
         && filename === "0284_currency_registry_current_version_and_lifecycle.sql") {
         seedTestApprovedEgpCurrency(db);
+      }
+      if (options.seedTestExactTahawyOrderSnapshots
+        && filename === "0296_exact_tahawy_payer_order_snapshots.sql") {
+        seedTestExactTahawyOrderSnapshots(db);
       }
     } catch (error) {
       throw new Error(
