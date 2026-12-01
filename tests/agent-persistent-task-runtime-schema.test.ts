@@ -2895,6 +2895,10 @@ describe("HR4 read-only reconciliation review detail", () => {
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     seedReviewTask(now,"none",false);
     const reviewExecution=await startTaskForTest("task:review-detail","review-detail");
+    // The task executes under a no-approval capability, but the independent
+    // reviewer grant must be bound to a human-review capability. Promote only
+    // the test fixture after execution evidence has been persisted.
+    db.query("UPDATE agent_capability_definitions SET approval_class='human' WHERE capability_id='cap:review'").run();
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
       .run(now,reviewExecution.claimed.leaseId);
