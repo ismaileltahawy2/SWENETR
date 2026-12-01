@@ -55,7 +55,7 @@ describe("exact partial ledger reversal validation", () => {
         { amount: "40.01", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
       ],
       candidate: { amount: "0.01", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
-    })).toThrow(/Cumulative reversals cannot exceed the original earning/);
+    })).toThrow(/Prior reversals already exceed the original earning/);
   });
 
   test("rejects currency and source-precision context mismatches", () => {
