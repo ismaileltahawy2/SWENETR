@@ -683,6 +683,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         WHEN NEW.id LIKE 'commission-buyer-payer:%' THEN RAISE(ABORT,'diagnostic: buyer payer projection')
         WHEN NEW.id LIKE 'commission-seller-payer:%' THEN RAISE(ABORT,'diagnostic: seller payer projection')
         WHEN NEW.id LIKE 'commission-tahawy-hold:%' THEN RAISE(ABORT,'diagnostic: TAHAWY hold projection')
+        WHEN NEW.id LIKE 'commission-hold-tahawy:%' THEN RAISE(ABORT,'diagnostic: TAHAWY hold projection')
         WHEN NEW.id LIKE 'commission-tahawy-entry:%' THEN RAISE(ABORT,'diagnostic: TAHAWY line projection')
         WHEN NEW.id LIKE 'commission-entry:%' THEN RAISE(ABORT,'diagnostic: destination line projection')
         ELSE RAISE(ABORT,'diagnostic: unknown id=' || COALESCE(NEW.id,'<null>') || '; source=' || COALESCE(NEW.source_table,'<null>') || '; kind=' || COALESCE(NEW.entry_kind,'<null>') || '; component=' || COALESCE(NEW.component,'<null>'))

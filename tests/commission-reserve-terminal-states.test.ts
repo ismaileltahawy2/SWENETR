@@ -311,7 +311,7 @@ test("commission allocations cannot be inserted directly into terminal states", 
   try {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
     expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 400, 10, 5, 4, 1, 2, 2, "cancelled"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
     expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 400, 10, 5, 4, 1, 2, 2, "reversed"))
@@ -743,7 +743,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "Test Customer", "0000000000", "Rewards first fixture", 1, 440, 440, "accepted",
     );
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-rewards-first", "order-referral-rewards-first", "commission:referral-rewards-first",
       "EGP", 440, 11, "commission-rate-v2-250bp", 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
@@ -779,7 +779,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "Test Customer", "0000000000", "Transaction reward update fixture", 1, 440, 440, "accepted",
     );
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
     ).run(
       "allocation-referral-transaction-update", "order-referral-transaction-update", "commission:referral-transaction-update",
       "EGP", 440, 11, "commission-rate-v2-250bp", 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
