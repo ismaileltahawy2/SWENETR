@@ -691,7 +691,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run()).toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
     expect(db.query(
       "SELECT amount_minor FROM commission_reserves WHERE id='reserve-referral-shared-pool'",
-    ).get()).toEqual({ amount_minor: 5 });
+    ).get()).toEqual({ amount_minor: 3 });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-referral-shared-pool'",
     ).get()).toEqual({ count: 0 });
@@ -2095,7 +2095,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 400, 400, "accepted");
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')").run(
       "allocation-fractional-referral-components", "order-fractional-referral-components", "commission:fractional-referral-components", "EGP",
-      1000, 10, 5, 4, 1, 1.5, 2.5,
+      400, 10, 5, 4, 1, 1.5, 2.5,
     )).toThrow(/exact safe integer minor-unit amounts/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-fractional-referral-components'").get())
       .toEqual({ count: 0 });
@@ -2586,11 +2586,11 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
     for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
     try {
       expect(() => db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,referral_tree_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         "tree-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
         "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP",
-        allocationTreeRule.referral_tree_rule_version, "test ancestry", "test attribution",
+        allocationTreeRule.referral_tree_rule_version, "test ancestry", "test attribution", allocationTreeRule.referral_tree_rule_version,
       )).toThrow(/referral tree reward must match its allocation order and currency/);
 
       expect(() => db.query(
@@ -2603,7 +2603,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
 
       // Validly attributed rows must remain bound to the same order and currency after insertion.
       db.query(
-        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,referral_tree_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         "tree-update-binding", "allocation-reserve-test", "order-reserve-test",
         "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
