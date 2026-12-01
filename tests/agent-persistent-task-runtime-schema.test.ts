@@ -3658,7 +3658,8 @@ describe("read-only task reconciliation evidence aggregation", () => {
       authenticated:true as const,identity:"scheduler:cancel-invalidation",
     },{
       attemptId:postRequestExecution.attemptId,
-      idempotencyKey:"recovery:cancel-invalidation:attempt",
+      // Recovery is bound to the immutable execution-attempt idempotency key.
+      idempotencyKey:"attempt:cancel-invalidation:second",
     });
     expect(reconciledAttempt.status).toBe("reconciled_unknown");
 
