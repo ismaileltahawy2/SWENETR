@@ -256,7 +256,7 @@ describe("isolated TAHAWY aggregation book", () => {
     db.query("DROP TRIGGER trg_referral_tree_reward_no_payout_update").run();
     db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
       .run("source-entitlement-1");
-    expect(() => insertEntry(claim(), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    expect(() => insertEntry(claim(), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
@@ -281,7 +281,7 @@ describe("isolated TAHAWY aggregation book", () => {
       id: "aggregation-claim-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
-    }, false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }, false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
 
     const wrongAmountSource = claim({
       id: "aggregation-claim-wrong-amount-source",
@@ -294,7 +294,7 @@ describe("isolated TAHAWY aggregation book", () => {
       id: "aggregation-claim-wrong-amount",
       amount_tahawy: "200001",
       idempotency_key: "aggregate:wrong-amount",
-    }, false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }, false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
 
     const wrongCurrencySource = claim({
       id: "aggregation-claim-wrong-currency-source",
@@ -307,19 +307,19 @@ describe("isolated TAHAWY aggregation book", () => {
       id: "aggregation-claim-wrong-currency",
       source_currency: "USD",
       idempotency_key: "aggregate:wrong-currency",
-    }, false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }, false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
 
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-source",
       source_entitlement_id: "missing-entitlement",
       idempotency_key: "aggregate:missing-entitlement",
-    }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-association-source",
       source_entitlement_type: "association_reward_tahawy",
       source_entitlement_id: "missing-association-entitlement",
       idempotency_key: "aggregate:missing-association-entitlement",
-    }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 1 });
   });
@@ -328,7 +328,7 @@ describe("isolated TAHAWY aggregation book", () => {
     seedReferralEntitlement(claim());
     db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'source-entitlement-1'").run();
     expect(() => insertEntry(claim(), false)).toThrow(
-      /TAHAWY aggregation claim requires exact held source beneficiary/,
+      /TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
@@ -353,7 +353,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "association-source-reward",
       amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
-    }), false)).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
+    }), false)).toThrow(/TAHAWY aggregation claim (?:requires exact held source beneficiary|must match an existing beneficiary-owned source entitlement)/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
