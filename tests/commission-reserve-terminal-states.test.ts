@@ -42,34 +42,51 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   }
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
   const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision") && orderColumns.has("currency_definition_version_id");
+  const orderPolicyColumns = ["referral_distribution_policy_version", "commission_destination_policy_version"]
+    .filter(column => orderColumns.has(column));
+  const orderPolicyValues = orderPolicyColumns.map(column => column === "referral_distribution_policy_version"
+    ? "referral-distribution-v2-dual-vertical-independent-channels"
+    : "commission-destination-v2-project50-association10-horizontal20-vertical20");
   if (hasCurrencySnapshot) {
     const reserveCurrency = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='product-reserve-test'").get() as { currency_minor_unit_precision: number; currency_definition_version_id: string };
-    db.query(`INSERT INTO orders (
-      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
-      unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,
-      currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,
-      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
-      commission_payer_rule_version,commission_payer,commission_split_rule_version,
-      commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,'accepted',1,
-      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,
-      'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988)`)
-      .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer",
-        "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000,
-        reserveCurrency.currency_minor_unit_precision, reserveCurrency.currency_definition_version_id);
+    const baseColumns = [
+      "id","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
+      "unit_price_minor","total_minor","commission_basis_minor","currency","currency_minor_unit_precision",
+      "currency_definition_version_id","status","commission_snapshot_required","commission_policy_version",
+      "commission_transaction_kind","commission_rate_rule_version","commission_rate_basis_points",
+      "commission_payer_rule_version","commission_payer","commission_split_rule_version",
+      "commission_total_minor","buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+      ...orderPolicyColumns,
+    ];
+    const baseValues: unknown[] = [
+      "order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
+      "0000000000","Disposable test fixture",1,1000,1000,1000,"EGP",
+      reserveCurrency.currency_minor_unit_precision,reserveCurrency.currency_definition_version_id,"accepted",1,
+      "commission-policy-v5-ordinary-250bp-shared-payers","ordinary_sale","commission-rate-v2-250bp",250,
+      "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",25,13,12,1013,988,
+      ...orderPolicyValues,
+    ];
+    db.query(`INSERT INTO orders (${baseColumns.join(",")}) VALUES (${baseColumns.map(() => "?").join(",")})`)
+      .run(...baseValues);
   } else if (orderColumns.has("commission_snapshot_required")) {
-    db.query(`INSERT INTO orders (
-      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
-      unit_price_minor,total_minor,commission_basis_minor,status,commission_snapshot_required,
-      commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
-      commission_rate_basis_points,commission_payer_rule_version,commission_payer,
-      commission_split_rule_version,commission_total_minor,buyer_commission_minor,
-      seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,'commission-policy-v5-ordinary-250bp-shared-payers',
-      'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-      'shared','commission-split-v2-50-20-20-10',25,13,12,1013,988)`)
-      .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer",
-        "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
+    const baseColumns = [
+      "id","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
+      "unit_price_minor","total_minor","commission_basis_minor","status","commission_snapshot_required",
+      "commission_policy_version","commission_transaction_kind","commission_rate_rule_version",
+      "commission_rate_basis_points","commission_payer_rule_version","commission_payer",
+      "commission_split_rule_version","commission_total_minor","buyer_commission_minor",
+      "seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+      ...orderPolicyColumns,
+    ];
+    const baseValues: unknown[] = [
+      "order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
+      "0000000000","Disposable test fixture",1,1000,1000,1000,"accepted",1,
+      "commission-policy-v5-ordinary-250bp-shared-payers","ordinary_sale","commission-rate-v2-250bp",
+      250,"commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      25,13,12,1013,988,...orderPolicyValues,
+    ];
+    db.query(`INSERT INTO orders (${baseColumns.join(",")}) VALUES (${baseColumns.map(() => "?").join(",")})`)
+      .run(...baseValues);
   } else {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 1000, "accepted");
