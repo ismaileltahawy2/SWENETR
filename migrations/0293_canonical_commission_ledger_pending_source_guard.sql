@@ -10,7 +10,17 @@ WHEN NOT (
     AND EXISTS (
       SELECT 1 FROM commission_pending_vault v
       WHERE NEW.order_id IS v.order_id
-        AND NEW.source_sha256 IS v.payload_sha256
+        AND (
+          NEW.source_sha256 IS v.payload_sha256
+          OR (
+            NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+            AND NEW.id IN (
+              'commission-hold-tahawy:'||v.id,
+              'commission-buyer-payer-tahawy:'||v.id,
+              'commission-seller-payer-tahawy:'||v.id
+            )
+          )
+        )
         AND (
           (
             NEW.id='commission-hold:'||v.id AND NEW.source_id=v.id AND NEW.line_id IS NULL
@@ -56,6 +66,87 @@ WHEN NOT (
             AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
             AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
             AND NEW.destination_policy_version IS v.destination_policy_version
+          )
+          OR (
+            NEW.id='commission-hold-tahawy:'||v.id
+            AND NEW.source_id=v.id||':commission-total-tahawy'
+            AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:hold-tahawy:'||v.id
+            AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='commission_hold'
+            AND NEW.account_code='commission_pending'
+            AND NEW.component='commission_total'
+            AND NEW.recipient_id IS NULL
+            AND NEW.disposition IS v.state
+            AND NEW.reason='exact_equal_125bp_tahawy_payer_snapshot'
+            AND NEW.unit_domain='tahawy_units'
+            AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL
+            AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL
+            AND NEW.amount_tahawy IS v.effective_payer_commission_total_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo'
+            AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+            AND NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+          )
+          OR (
+            NEW.id='commission-buyer-payer-tahawy:'||v.id
+            AND NEW.source_id=v.id||':buyer-payer-tahawy'
+            AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:buyer-payer-tahawy:'||v.id
+            AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='entitlement'
+            AND NEW.account_code='buyer_commission'
+            AND NEW.component='buyer_payer'
+            AND NEW.recipient_id IS NULL
+            AND NEW.disposition IS v.state
+            AND NEW.reason='exact_equal_125bp_tahawy_payer_snapshot'
+            AND NEW.unit_domain='tahawy_units'
+            AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL
+            AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL
+            AND NEW.amount_tahawy IS v.effective_payer_buyer_commission_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo'
+            AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+            AND NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+          )
+          OR (
+            NEW.id='commission-seller-payer-tahawy:'||v.id
+            AND NEW.source_id=v.id||':seller-payer-tahawy'
+            AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:seller-payer-tahawy:'||v.id
+            AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='entitlement'
+            AND NEW.account_code='seller_commission'
+            AND NEW.component='seller_payer'
+            AND NEW.recipient_id IS NULL
+            AND NEW.disposition IS v.state
+            AND NEW.reason='exact_equal_125bp_tahawy_payer_snapshot'
+            AND NEW.unit_domain='tahawy_units'
+            AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL
+            AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL
+            AND NEW.amount_tahawy IS v.effective_payer_seller_commission_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo'
+            AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+            AND NEW.source_sha256 IS v.effective_payer_snapshot_sha256
           )
           OR (
             NEW.id='commission-tahawy-hold:'||v.id AND NEW.source_id=v.id||':tahawy:hold' AND NEW.line_id IS NULL
