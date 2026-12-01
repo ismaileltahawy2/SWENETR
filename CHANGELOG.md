@@ -2,6 +2,14 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Registration weighting migration-comment correction and targeted test repairs
+
+- Confirmed the isolated order API `placeOrder` imports `REGISTRATION_TREE_RULE_V1` and persists V1 when the commission launch gate is ON; snapshotless OFF orders persist no weighting version. The migration 0161 V1 defaults and compatibility triggers match this behavior.
+- Corrected both stale V2-writer comments in migration 0161 on PR #202 branch at `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`. SQL and migration behavior are unchanged.
+- On PR #218, repaired three full-suite test issues: pending destination writer fixture now passes its immutable vault anchor; cross-order reward-attribution test no longer assumes SQLite trigger execution order for a multi-column rejected mutation while retaining a separate specific immutability assertion; cancellation invalidation test checks distinct source/operation coverage including effect-intent updates.
+- PR #218 latest head: `9d1e19c882747899f1844aa5b690a5fa25fb337e`. CircleCI is running and GitHub Actions run `46767715154` is queued at the latest read. No pass is claimed; Termux Issue #215 now targets this exact head and remains unexecuted.
+- PR #202 remains non-mergeable; PR #218 remains stacked on it. No application behavior was changed by the three test edits, and no production or financial activation is authorized.
+
 ## 2026-12-02 — Corrected exact-head verification after full log inspection
 
 - Supersedes the earlier same-day statements that PR #218 had CircleCI success or a completed green full suite. Current PR head is `b5138fa3fa3fd443c0e9f334a6dd1ae5dde126b2`; CircleCI `ci/circleci: verify` reports FAILURE on this exact head.
