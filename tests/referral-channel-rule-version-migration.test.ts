@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -124,9 +125,41 @@ function insertAllocation(db: Database, orderId: string, id: string, channelRule
     "20000000000", "10000000000", "4000000000", "4000000000", "2000000000",
     "commission-tahawy-v1-50-20-20-10", "commission-split-v2-50-20-20-10",
   ];
-  if (channelRuleVersion !== undefined) {
+  const available = new Set(
+    (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>).map(row => row.name),
+  );
+  if (channelRuleVersion !== undefined && available.has("referral_channel_rule_version")) {
     columns.push("referral_channel_rule_version");
     values.push(channelRuleVersion);
+  }
+  if (available.has("referral_tree_rule_version")) {
+    columns.push("referral_tree_rule_version");
+    values.push(REGISTRATION_TREE_RULE_V1);
+  }
+  if (available.has("commission_destination_policy_version")) {
+    const order = db.query("SELECT commission_destination_policy_version FROM orders WHERE id=?")
+      .get(orderId) as { commission_destination_policy_version: string | null } | null;
+    columns.push("commission_destination_policy_version");
+    values.push(order?.commission_destination_policy_version ?? null);
+  }
+  const eligibilityColumns = [
+    "horizontal_referral_rule_version",
+    "horizontal_referral_eligibility_snapshot",
+    "horizontal_referral_eligibility_snapshot_sha256",
+  ];
+  if (eligibilityColumns.every(column => available.has(column))) {
+    const order = db.query("SELECT merchant_id,canonical_product_id FROM orders WHERE id=?")
+      .get(orderId) as { merchant_id: string; canonical_product_id: string | null } | null;
+    if (order) {
+      const snapshot = JSON.stringify({
+        policyVersion: HORIZONTAL_RULE,
+        canonicalProductId: order.canonical_product_id,
+        executingMerchantId: order.merchant_id,
+        decisions: [],
+      });
+      columns.push(...eligibilityColumns);
+      values.push(HORIZONTAL_RULE, snapshot, createHash("sha256").update(snapshot).digest("hex"));
+    }
   }
   db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`)
     .run(...values);
