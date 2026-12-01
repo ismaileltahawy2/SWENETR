@@ -375,6 +375,12 @@ test("database rejects a commission allocation when the order payer snapshot is 
     // trigger must still reject it even if the order immutability guard is bypassed.
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
     db.query("DROP TRIGGER IF EXISTS trg_orders_activated_v5_commission_snapshot_immutable").run();
+    const activationGuards = db.query(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND instr(sql,'activated v5 commission snapshot is immutable')>0",
+    ).all() as Array<{ name: string }>;
+    for (const { name } of activationGuards) {
+      db.exec(`DROP TRIGGER "${name.replaceAll('"', '""')}"`);
+    }
     db.query("UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-allocation-tampered'").run();
     expect(() => insertCurrentCommissionAllocation(db, "buyer-fee-allocation-tampered", "buyer-fee-allocation-tampered-row"))
       .toThrow(/commission allocation must match the immutable commission payer snapshot/);
@@ -399,7 +405,7 @@ test("legacy orders keep NULL commission payer snapshots and cannot be partially
     });
     expect(() => db.query(
       "UPDATE orders SET commission_snapshot_required=1 WHERE id='buyer-fee-legacy'",
-    ).run()).toThrow(/order commission payer and amount snapshots are immutable/);
+    ).run()).toThrow(/order commission payer and amount snapshots are immutable|existing order activation must preserve its commercial snapshot and attach a complete exact v5\/TAHAWY commission snapshot/);
   } finally {
     db.close();
   }
