@@ -730,7 +730,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
-      "reserve-referral-surplus-pool", "allocation-referral-surplus-pool", "referral", 3, "no_verified_referral",
+      "reserve-referral-surplus-pool", "allocation-referral-surplus-pool", "referral", 2, "no_verified_referral",
     )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-referral-surplus-pool'",
