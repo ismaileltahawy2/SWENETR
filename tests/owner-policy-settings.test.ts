@@ -78,7 +78,7 @@ test("owner policy audit idempotency keys cannot be reused", () => {
     const first = ["owner-policy-event-1", "project_share_exception", "owner-policy-owner", "enabled", 0, 1, 0, 1, "owner-policy-idem-1", "Owner explicitly approved project share exception", "2026-10-26T22:30:00.000Z"] as const;
     insert.run(...first);
     expect(() => insert.run("owner-policy-event-2", "project_share_exception", "owner-policy-owner", "enabled", 0, 1, 0, 1, "owner-policy-idem-1", "Duplicate idempotency key", "2026-10-26T22:31:00.000Z"))
-      .toThrow(/UNIQUE constraint failed: owner_policy_audit_events.idempotency_key/);
+      .toThrow(/owner policy audit identities cannot be replaced/);
   } finally {
     db.close();
   }
