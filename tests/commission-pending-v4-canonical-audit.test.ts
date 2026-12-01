@@ -421,11 +421,12 @@ test("audit excludes known non-referral source identities even after table and c
     {
       ...currency.journalEntries[0],
       id: "commission-entry:project-destination",
-      source_table: "commission_pending_vault",
+      source_table: "damaged_source_table",
       source_id: "damaged-source-id",
       line_id: "project-destination",
-      account_code: "vertical_merchant",
-      component: "vertical",
+      account_code: "commission_pending",
+      component: "commission",
+      unit_domain: "tahawy_units",
     },
   ];
   expect(auditPendingReferralV4CanonicalProjection(currency).ok).toBe(true);
