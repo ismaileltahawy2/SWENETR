@@ -161,10 +161,11 @@ function isReferralJournalCandidate(
   // Match source identity independently of source_table. The expected table
   // is checked later; requiring it here would hide a row with a valid source ID
   // but a corrupted source-table mapping.
-  const mapsToKnownSource = currencySourceIds.has(entry.source_id)
-    || currencySourceIds.has(entry.line_id ?? "")
-    || tahawySourceIds.has(entry.source_id)
-    || tahawySourceIds.has(entry.line_id ?? "");
+  const mapsToKnownSource = entry.unit_domain === "currency_minor"
+    ? currencySourceIds.has(entry.source_id) || currencySourceIds.has(entry.line_id ?? "")
+    : entry.unit_domain === "tahawy_units"
+      ? tahawySourceIds.has(entry.source_id) || tahawySourceIds.has(entry.line_id ?? "")
+      : false;
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
   // Exclude known non-referral source identities even when source_table and
@@ -180,7 +181,7 @@ function isReferralJournalCandidate(
   // Keep positive referral evidence ahead of non-referral exclusions. A corrupted
   // referral row can collide with a known project/Association ID in source_id while
   // retaining its referral line_id or referral classifier; it must remain visible.
-  if (mapsToKnownSource || hasReferralClassifier) return true;
+  if (mapsToKnownSource) return true;
 
   const mapsToKnownNonReferralSource = entry.unit_domain === "currency_minor"
     ? nonReferralCurrencySourceIds.has(entry.source_id)
@@ -190,6 +191,7 @@ function isReferralJournalCandidate(
         || nonReferralTahawyJournalSourceIds.has(entry.line_id ?? "")
       : false;
   if (mapsToKnownNonReferralSource) return false;
+  if (hasReferralClassifier) return true;
 
   // Destination rows not positively identified as non-referral remain candidates,
   // including orphan rows whose referral classifier fields have been corrupted.
@@ -214,9 +216,8 @@ function lineMatchesSource(
   const sourceReason = source.reason ?? source.disposition_reason;
   const sourceAmount = domain === "currency_minor" ? source.amount_minor : source.amount_tahawy;
   const v4Amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
-  const expectedHeldDestination = v4.mechanism === "vertical" ? "vertical_merchant" : "horizontal_merchant";
   const destinationMatches = v4.disposition === "held" && domain === "currency_minor"
-    ? source.destination === expectedHeldDestination
+    ? REFERRAL_DESTINATIONS.has(source.destination)
     : source.destination === lineDestination(v4);
   return source.vault_id === v4.vault_id
     && source.order_id === v4.order_id
