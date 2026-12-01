@@ -86,7 +86,7 @@ function createDatabaseAfterChannelMigrations() {
   return db;
 }
 
-function insertOrder(db: Database, id: string, customerUserId?: string) {
+function insertOrder(db: Database, id: string, customerUserId?: string, merchantId = "channel-merchant") {
   const fields = Object.keys(SNAPSHOT);
   const sharedPayerGuardInstalled = Boolean(db.query(
     "SELECT 1 AS found FROM sqlite_schema WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation'",
@@ -119,7 +119,7 @@ function insertOrder(db: Database, id: string, customerUserId?: string) {
     "status", ...fields,
   ];
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
-    id, "channel-product", "channel-merchant", ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
+    id, "channel-product", merchantId, ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
     "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP",
     ...(hasCurrencySnapshot ? [2, currencyDefinitionId] : []), "accepted", ...values,
   );
@@ -785,7 +785,7 @@ test("V3 horizontal merchant preflight executes against SQLite and proves accept
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-merchant", "Preflight Merchant", "preflight-merchant@example.invalid", "hash", "salt", "merchant");
     insertChannelProductFixture(db,"channel-product","preflight-merchant","Preflight Product",4_000,20);
-    insertOrder(db, "preflight-no-route-order");
+    insertOrder(db, "preflight-no-route-order", undefined, "preflight-merchant");
     const adapter = {
       prepare(sql: string) {
         return {
