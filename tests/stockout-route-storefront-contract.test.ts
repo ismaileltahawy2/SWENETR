@@ -55,7 +55,8 @@ test("order placement and fulfillment reconcile ambiguous outcomes on the first-
   expect(placement).toContain('const db = requireDb().withSession("first-primary")');
   expect(placement).toContain("created = await db.prepare");
   expect(fulfillment).toContain('const db = requireDb().withSession("first-primary")');
-  expect(fulfillment).toContain("Treat a replay as success only when the complete immutable financial and route evidence for this exact fulfilled order can be read from the primary");
+  expect(fulfillment).toContain("Treat a replay as success only when the complete immutable financial and");
+  expect(fulfillment).toContain("route evidence for this exact fulfilled order can be read from the primary");
   expect(fulfillment).toContain("commissionEventId,order.id,user.id,allocationId");
   expect(fulfillment).toContain("stockout_route_order_fulfillment_evidence");
   expect(fulfillment).toContain("stockout_route_fulfilled_evidence");
