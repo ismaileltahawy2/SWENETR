@@ -1542,7 +1542,7 @@ test("Budget Surplus migration preserves rows and supports referral remainder re
       db.query(
         `INSERT INTO budget_surplus_entries
           (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-         VALUES ('over-cap-referral-remainder','allocation-2','referral',99,'EGP',
+         VALUES ('over-cap-referral-remainder','allocation-2','referral',100,'EGP',
            'referral_minor_unit_remainder','over-cap-referral-remainder-key')`,
       ).run(),
     ).toThrow(/Budget Surplus referral amount exceeds unallocated referral share/);
