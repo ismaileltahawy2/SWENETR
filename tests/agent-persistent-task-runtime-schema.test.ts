@@ -2519,7 +2519,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .run(now,"c".repeat(64),now,execution.attemptId);
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:verifier-review'").get())
       .toEqual({status:"blocked"});
-    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review' AND reason_code='agent_effect_verification_evidence_changed'").get())
       .toMatchObject({reason_code:"agent_effect_verification_evidence_changed",from_status:"ready_for_review",to_status:"blocked"});
     expect(db.query(
       "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id='snapshot:verifier-review'",
@@ -2668,7 +2668,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .run(now,"b".repeat(64),execution.attemptId);
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:attempt-review'").get())
       .toEqual({status:"blocked"});
-    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:attempt-review'").get())
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:attempt-review' AND reason_code='agent_effect_execution_attempts_changed'").get())
       .toMatchObject({reason_code:"agent_effect_execution_attempts_changed",from_status:"ready_for_review",to_status:"blocked"});
     expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:attempt-review'").get())
       .toEqual({count:1});
