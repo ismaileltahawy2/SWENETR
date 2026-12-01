@@ -12,7 +12,7 @@ These gates apply before any public release or production financial behavior:
 | Gate | Required evidence | Current disposition |
 |---|---|---|
 | Product/source parity | Complete source/config/binding migration from the current Higgsfield project; tracked-file and approved-feature comparison | **Open** — README still states full source migration is incomplete |
-| Architecture and policy | Owner decisions mapped to canonical domain contracts; no unresolved active-policy contradictions | **In progress** — architecture baseline is integrated; source-to-domain traceability and exact implementation/evidence reconciliation remain open |
+| Architecture and policy | Owner decisions mapped to canonical domain contracts; no unresolved active-policy contradictions | **In progress** — architecture baseline is integrated; source-to-domain traceability and exact implementation/evidence reconciliation remain open. V1 weighting source, order snapshot propagation, settlement dispatch, tests and migration exist on an isolated source branch, but are not integrated into `main`; the migration header's V2-writer comment is stale relative to the source and test evidence. |
 | Legal, provider and privacy | Jurisdiction-specific activity classification, contracts, licensed payment-provider roles, privacy/consumer/tax review | **Open** — design boundary documented; no professional clearance claimed |
 | Security and authorization | Least privilege, scoped roles, abuse controls, secrets handling, audit and negative authorization tests | **Open** — must be verified on the final source head |
 | D1 and migrations | Disposable isolated D1, ordered migration, rollback, interrupted migration and backup/restore evidence | **Open** — local emulator evidence is not equivalent to real isolated D1 acceptance |
@@ -94,7 +94,7 @@ Each implementation package must include:
 
 ## 6. Immediate execution sequence
 
-1. Complete the owner-approved vertical weighting version boundary without rewriting historical records or changing the legacy splitter in place.
+1. Integrate the isolated owner-approved V1 weighting implementation as one dependency-ordered unit: order snapshot, allocation/reward/settlement propagation, V2 historical replay, migration guards and populated migration tests. The isolated source shows new order placement snapshots V1; migration 0161's header comment saying current writers snapshot V2 is stale. Do not change historical records or rewrite the legacy splitter in place.
 2. Reconcile all active policy decisions to code, migrations, tests and user journeys; keep older decisions archived as history.
 3. Resolve source-level defects and merge conflicts on isolated implementation branches before running another full suite.
 4. Obtain accessible exact-head CI logs for the red heads and correct actual source causes, not fixture-only symptoms.
