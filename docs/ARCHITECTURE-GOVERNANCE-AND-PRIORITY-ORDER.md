@@ -1,5 +1,20 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Current reconciliation checkpoint — 2026-12-03
+
+This is the newest reconciliation/status entry and supersedes earlier branch counts, implementation-state summaries and exact-head checkpoints below wherever they conflict.
+
+- **Latest #218 head checked:** `6d3f0e19770f2b79921b9d32030071b057b2e1af`. CircleCI `ci/circleci: verify` = **PENDING** at the exact-head query. GitHub Actions `pull_request` runs: **none recorded**. Its predecessor `242d4974cf8994c4e50550ffec890e065913aaa9` passed CircleCI; do not reuse that result for the newer head.
+- **PR #202:** exact head `80e66d99168ba4454358180138f9ec7d76a92dbf`; CircleCI **FAILURE**. GitHub Actions `pull_request` runs: none recorded.
+- **Current direct divergence:** common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; #218 is **542 commits ahead / 82 behind** #202. Changed paths from that ancestor: **42 overlap, 35 #202-only (33 documents and 2 non-documentation files), 79 #218-only**. The direct comparison is still `diverged`; no merge/rebase/force-push has been performed.
+- **PR #202-only document preservation:** the Knowledge Base index now records all 33 #202-only documents at immutable source revision `80e66d99168ba4454358180138f9ec7d76a92dbf`, with disposition against the current #218 architecture. The current in-branch copy of `COMMISSION-PENDING-VAULT-DESIGN-20261124.md` is not incorrectly counted as #202-only. The index has no relative links to the missing #202-only architecture files.
+- **Migration 0161:** the entire #218 blob now matches the #202 file exactly (blob SHA `da151c336da2c73257601e59f6cc3ad6244e6b13)); the stale V2 header correction is therefore complete without changing executable SQL or retaining a source-file divergence.
+- **Referral evidence validator:** #202's broader `verified_absent` source was not transplanted because it conflicts with #218 migration 0313, which requires `accepted_order_preflight` as the absence source. Keep the strict source/database contract until a forward migration and paired source/SQL tests justify a new source.
+- **Association eligibility reconciliation:** the current loader `association-fulfillment-candidate-loader.ts` enforces active Association membership, exact verified canonical identity and timestamp, active/non-deleted/in-stock listing, at least three fulfilled exact-canonical-product sales, seller exclusion and one row per merchant. The test `association-fulfillment-candidate-loader.test.ts` now asserts those SQL predicates. This is authored regression coverage; the latest exact-head CI is still pending.
+- **V4 pending persistence reconciliation:** `commission-pending-referral-v4-writer.ts` builds both currency-minor and exact TAHAWY pending plans. `order-fulfillment.functions.ts` includes both in the same atomic fulfillment/vault batch, binds them to one canonical evidence JSON/SHA-256, and requires both V4 commit markers. Migration 0308 and populated-SQLite test `referral-v4-tahawy-pending-persistence.sqlite.test.ts` cover the pending persistence boundary. This is not funded posting, canonical-journal promotion, reserve release, settlement or payout; hosted D1/Termux acceptance remains open.
+- **Current source/policy docs refreshed:** canonical policy and traceability now state the exact TAHAWY payer source, Association candidate predicates, Budget Surplus correction authority and integrated V4 pending persistence. Master Plan and Commission Pending Vault design were corrected so dated Nov-24/25 statements do not imply that V4 pending persistence is still missing.
+- **No release/finance authority:** no new branch, merge, rebase, production migration, gate activation, collection, funded posting, reserve release, settlement, payout, deployment or public release occurred or is authorized.
+
 ## #202-only non-documentation path reconciliation — 2026-12-03
 
 This correction replaces the earlier summary that classified all three #202-only non-documentation changes as comment/fixture-only.
