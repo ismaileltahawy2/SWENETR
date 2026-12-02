@@ -6,6 +6,7 @@ DROP TRIGGER IF EXISTS trg_allocated_order_cannot_be_cancelled;
 DROP TRIGGER IF EXISTS trg_allocated_order_financial_basis_immutable;
 DROP TRIGGER IF EXISTS trg_allocated_order_attribution_immutable;
 DROP TRIGGER IF EXISTS trg_order_commercial_snapshot_immutable;
+DROP TRIGGER IF EXISTS trg_orders_merchant_gross_snapshot_immutable;
 
 CREATE TRIGGER trg_allocated_order_cannot_be_cancelled
 BEFORE UPDATE OF status ON orders
@@ -85,4 +86,32 @@ AND NOT (
 )
 BEGIN
   SELECT RAISE(ABORT, 'order commercial snapshot is immutable');
+END;
+
+
+-- Restore the merchant-gross guard after the allocation table rebuild.
+CREATE TRIGGER trg_orders_merchant_gross_snapshot_immutable
+BEFORE UPDATE OF unit_price_minor,quantity,total_minor,commission_basis_minor,currency ON orders
+WHEN (
+  NEW.unit_price_minor IS NOT OLD.unit_price_minor
+  OR NEW.quantity IS NOT OLD.quantity
+  OR NEW.total_minor IS NOT OLD.total_minor
+  OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+  OR NEW.currency IS NOT OLD.currency
+) AND NOT (
+  OLD.commission_snapshot_required=0
+  AND NEW.commission_snapshot_required=OLD.commission_snapshot_required
+  AND OLD.commission_basis_minor=0
+  AND NEW.commission_basis_minor=OLD.total_minor
+  AND NEW.unit_price_minor IS OLD.unit_price_minor
+  AND NEW.quantity IS OLD.quantity
+  AND NEW.total_minor IS OLD.total_minor
+  AND NEW.currency IS OLD.currency
+  AND NOT EXISTS (
+    SELECT 1 FROM commission_allocations allocation
+    WHERE allocation.order_id=OLD.id
+  )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'merchant-listed order gross and currency snapshots are immutable');
 END;
