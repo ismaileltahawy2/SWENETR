@@ -42,6 +42,9 @@ When sources conflict, record the conflict and block dependent implementation. D
 
 | Knowledge area | Canonical location | Use |
 |---|---|---|
+| Canonical current business policy | [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) | Sole current authority for commission, payer split, destination pools, referral eligibility, TAHAWY, currency, launch gate, order snapshots and cancellation policy |
+| Policy-to-architecture traceability | [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md) | Current mapping from policy clauses to bounded contexts, source routing, evidence, tests and dependency-ordered acceptance gates |
+| Historical policy archive | [archive/POLICY-ARCHIVE-REGISTER-20261127.md](./archive/POLICY-ARCHIVE-REGISTER-20261127.md) | Classifies superseded policy drafts and dated technical records as historical/compatibility-only; never use as current policy authority |
 | Product vision / master plan | [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | Approved product concept, roles and business scope; reconcile any dated updates against explicit owner decisions |
 | Architecture execution order / roadmap | [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) | **Only active dependency-ordered execution queue**; `ARCHITECTURE-EXECUTION-ORDER.md` is retained as historical evidence, not a current priority authority |
 | Current source baseline | [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) | Exact branch snapshot, source-to-domain map, repository discrepancy and current implementation status |
