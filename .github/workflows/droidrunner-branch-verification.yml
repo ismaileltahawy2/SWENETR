@@ -6,6 +6,7 @@ on:
     branches:
       - fix/termux-verification-defects-20261122
       - feat/issue-217-v4-pending-promotion-20261128
+      - fix/termux-d1-migration-chain-20261202
     paths:
       - '.github/workflows/droidrunner-branch-verification.yml'
       - 'src/**'
@@ -59,8 +60,8 @@ jobs:
           actual_version="$("$target_dir/bun" --version)"
           test "$actual_version" = "$version"
           echo "Verified Bun $actual_version"
-      - name: Install locked dependencies
-        run: bun install --frozen-lockfile
+      - name: Install locked dependencies (Android ARM64 skips unsupported native install scripts)
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: Check UI contract
         run: bun run check:ui
       - name: Check SWENETR adaptation contract
