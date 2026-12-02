@@ -1,5 +1,15 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## GitHub Actions target-branch trigger correction — 2026-12-03
+
+This update supersedes the preceding CI checkpoint for the workflow configuration.
+
+- The verify workflow already triggered on pushes to the active #218 head branch and its FNF/FNF React/Quanta, D1, rollback, backup/restore, Worker, transport, currency, security and production-build steps were selected by the branch conditions. However, the `pull_request.branches` base-target allowlist omitted the #218 branch itself. Downstream PRs stacked on #218 therefore lacked the required target-branch trigger.
+- Added `feat/issue-217-v4-pending-promotion-20261128` to the existing `pull_request.branches` allowlist in `.github/workflows/verify.yml`. No new branch was created. Commit: `0f6e235a7d270298913acb5b57aa259ac737335e`.
+- On that exact commit, CircleCI `ci/circleci: verify` = **SUCCESS**. GitHub Actions push run `46996820168` was created and is currently **IN_PROGRESS**. Job `verify`: setup, checkout and Bun setup/version confirmation passed; dependency installation is in progress; UI/adaptation/lint/typecheck/full test suites/D1 and downstream gates are still pending. No completion result is claimed. GitHub Actions `pull_request` runs for the commit: none (the run is a push event).
+- Current direct #202/#218 comparison: #218 **562 ahead / 82 behind**, common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; branch histories remain diverged. Exact #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf` CircleCI = **FAILURE**.
+- No merge/rebase, production migration, commission-gate opening, collection, funded posting/promotion, reserve release, settlement, payout or deployment occurred or is authorized.
+
 ## Overlap audit and ancestry regression preservation — 2026-12-03
 
 This latest checkpoint supersedes earlier exact-head and direct-ahead counts below.
