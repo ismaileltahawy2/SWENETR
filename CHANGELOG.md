@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — PR #234/#235 and architecture-doc verification
+
+- PR #234 exact head `701b1324a0de5c69ac125f1606cd4868d39959bc` has CircleCI verify SUCCESS and GitHub reports mergeable=true. It is a one-file comment-only correction to migration 0161; no schema/runtime change.
+- PR #235 exact head `d2f35c20b35527ca82ab74b95c7c1522fab07e65` has CircleCI verify SUCCESS and GitHub reports mergeable=true. It is based on PR #233 and adds the `legacy_alter_table` pragma around migration 0133's table replacement. GitHub Actions and Termux/device verification remain pending; Issue #215 targets this exact SHA and has no runner result.
+- PR #226 documentation candidate head `1b83cfc5958a3e3b59c69dede15c1b99e79385fe` has CircleCI verify SUCCESS, 52 ahead / 0 behind `main`, but GitHub reports mergeable=false. It remains Draft/open and unmerged.
+- PR #218 remains 492 ahead / 82 behind PR #202; PR #202 and PR #169 exact-head CircleCI currently report FAILURE. These states are independent and are not cleared by the small follow-up PR passes.
+
 ## 2026-12-02 — Registration-version and SQLite rebuild parity branches
 
 - PR #234 `arch/registration-tree-v1-parity-20261202` at `701b1324a0de5c69ac125f1606cd4868d39959bc` corrects only the stale migration 0161 header: current order creation and fulfillment explicitly snapshot `REGISTRATION_TREE_RULE_V1` (child-double-parent), while V2 remains historical compatibility. This is a comment-only source-traceability correction; no SQL/runtime behavior changes.
