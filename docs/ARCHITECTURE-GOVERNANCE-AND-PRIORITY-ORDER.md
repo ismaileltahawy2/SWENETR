@@ -1,6 +1,16 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## #202-only non-documentation path reconciliation — 2026-12-03
+
+This correction replaces the earlier summary that classified all three #202-only non-documentation changes as comment/fixture-only.
+
+- **Migration 0161:** #218 carried a stale header claiming current order writers snapshot V2, while the inspected order writer uses `REGISTRATION_TREE_RULE_V1` and fulfillment/replay checks the V1 snapshot. Corrected the #218 migration comments to match #202's V1 statement. Verified that the complete SQL body from the first `ALTER TABLE orders` onward is byte-identical to #202's migration; no executable SQL changed. Latest comment correction commit: `f756c329e41b1cb1e7fc84829f02b3b4db3cc456`.
+- **Referral evidence validator:** #202 changes `src/lib/commerce/referral-v3-order-evidence.ts` to additionally accept `stockout_route_chain_sessions.order_bound_fulfillment_evidence` as a source for `horizontal_merchant.state=verified_absent`. Do **not** transplant this as-is: #218 migration `0313_referral_v3_horizontal_absence_source_guard.sql` explicitly requires `stockout_route_order_intents.accepted_order_preflight` for verified absence, while `order_bound_fulfillment_evidence` is the source for verified presence. #218's atomic-ordering and fulfillment/settlement tests use the accepted-preflight absence source. The #202 validator-only broadening would permit an application snapshot that the #218 SQL guard rejects. Retain the stricter #218 contract unless a separately justified forward migration and paired positive/negative source+database tests are designed.
+- **Destination snapshot migration test fixture:** #202 expands the fixture's legacy `budget_surplus_entries` table with unused columns; the test only asserts that this legacy cash ledger remains empty via `COUNT(*)`. #218's minimal id-only table is sufficient for this fixture and preserves the important distinction: new pending surplus rows belong to `commission_pending_budget_surplus_entries`, not the collected cash ledger. No fixture expansion was transplanted.
+- These are source-level reconciliation decisions. No new path or branch was created; no PR was merged or rebased.
+
 ## Latest exact-head verification refresh — 2026-12-03
+
 
 - Latest branch head after the current policy/design/plan/index documentation sequence: 0c65ef76fb02260cc2740f10ac3995222d464ebb. Exact-head CircleCI ci/circleci: verify = **PENDING** at this check; GitHub Actions pull_request runs = **none recorded**. Do not reuse the predecessor result as acceptance.
 - The immediately preceding source/traceability head b77e8de7ab5631e02a8729d017019525e197934e reported CircleCI **SUCCESS**. Subsequent documentation commits changed the canonical policy, commission design, entitlement core, plan, traceability, Master Plan and Knowledge Base Index, so the current exact head needs its own check.
