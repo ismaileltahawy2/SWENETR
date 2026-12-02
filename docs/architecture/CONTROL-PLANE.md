@@ -115,6 +115,7 @@ These are allocations of the commission, not extra customer charges and not perc
 - Full and partial cancellation remain available while OFF. Partial cancellation is an append-only commercial adjustment; it does not rewrite the original accepted price/quantity snapshot and carries no commission delta while no commission snapshot exists.
 - When explicitly opened by the owner, the next authorized fulfillment attempt activates the **same accepted order in place**, deriving commission from the original merchant-approved price and remaining quantity after validating the adjustment chain. Do not create a replacement order, change the order ID/idempotency key or re-reserve stock.
 - Gate opening is not authorization to collect money, settle, release reserves, pay beneficiaries, deploy, or publish.
+- **Schema-encoding note:** the PR #218 line includes migration 0316 because its preceding schema made `commission_basis_minor` NOT NULL. It uses `0` as a no-commission-snapshot sentinel while OFF; merchant gross remains in immutable `total_minor`. The order writer also stores baseline V1 referral versions required by the same-order activation guard; these are not commission amount/payer/rate/destination snapshots. PR #202's divergent line uses `NULL` in its order writer and launch-gate triggers. Treat these as different branch schema contracts; do not cherry-pick the sentinel implementation without reconciling schema, migrations, triggers and activation logic together.
 
 ### 5.7 TAHAWY and currency
 
