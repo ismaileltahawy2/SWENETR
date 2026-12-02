@@ -1431,7 +1431,8 @@ for TRIGGER in \
   trg_allocated_order_cannot_be_cancelled \
   trg_allocated_order_financial_basis_immutable \
   trg_allocated_order_attribution_immutable \
-  trg_order_commercial_snapshot_immutable; do
+  trg_order_commercial_snapshot_immutable \
+  trg_orders_merchant_gross_snapshot_immutable; do
   ORDER_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$ORDER_GUARD_CHECK"
   printf '%s' "$ORDER_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
