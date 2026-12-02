@@ -1027,6 +1027,19 @@ test("V4 fulfillment persists the canonical pending referral plan in the order b
   expect(handler).not.toContain("prepareReferralV2FulfillmentEvidence");
 });
 
+test("fulfillment captures immutable merchant and customer ancestry for V4 pending referral projections", () => {
+  const handler = orderFulfillmentSource;
+  const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
+  expect(handler).toContain("buildPendingReferralV4FulfillmentEvidence");
+  expect(handler).toContain("buildCommissionReferralV4PendingPlan");
+  expect(handler).toContain("referralV4Evidence.verticalMerchantRecipients");
+  expect(handler).toContain("referralV4Evidence.verticalCustomerRecipients");
+  expect(handler).toContain("referralV4Evidence.horizontalMerchantRecipients");
+  expect(evidence).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.merchantId, "merchant", "accepted")');
+  expect(evidence).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.customerId, "customer", "accepted")');
+  expect(handler).toContain("const guardIndex=statements.length");
+});
+
 test("V2 settlement preview consumes the immutable fulfillment snapshot, not live referral edges", () => {
   const start = api.indexOf("async function loadReferralSettlementPreviewEvidence");
   const end = api.indexOf("async function buildReferralSettlementMaterialization", start);
