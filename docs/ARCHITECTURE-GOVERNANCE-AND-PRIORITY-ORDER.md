@@ -1,5 +1,18 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Overlap audit and ancestry regression preservation — 2026-12-03
+
+This latest checkpoint supersedes earlier exact-head and direct-ahead counts below.
+
+- **#218 exact head:** 36666c53da1c52272dcae432312c9ae0152361ae; CircleCI ci/circleci: verify = **SUCCESS**. GitHub Actions pull_request runs: **none recorded**. #202 exact head 80e66d99168ba4454358180138f9ec7d76a92dbf remains CircleCI **FAILURE**.
+- **Current direct relation:** common ancestor d0523937c935a9f14a1bd2f37ce3802e17a5cd91; direct compare remains diverged, #218 **557 ahead / 82 behind** #202. Changed-path comparison from common ancestor remains **42 overlap, 35 #202-only (33 docs + 2 non-docs), 80 #218-only**. Do not merge/rebase/force-push.
+- **#202-only code/test reconciliation:** migration 0161 is byte-identical across branches. #202's broader V3 verified_absent evidence-source acceptance was not ported because it conflicts with #218 migration 0313's strict accepted_order_preflight source guard. #202's extra legacy budget_surplus_entries fixture columns were not ported because current test assertions only require an empty legacy cash ledger; pending surplus uses its dedicated pending subledger.
+- **Overlapping test coverage:** source/test title audit found nearly all #202/#218 overlapping test suites retain equivalent named coverage. Important expected policy differences remain intentionally versioned: #218 preserves the historical V3 sole-available-path transfer test and adds a V1 default-distribution test for pre-V2 allocations; #202's V3 test changes that historical behavior to Budget Surplus and is not transplanted into an immutable V3 version. #218's commission split test now explicitly checks 50/20/20/10 components with independent vertical and horizontal amounts.
+- **Restored missing V4 ancestry regression:** #202 had an explicit commerce-security.test.ts source-contract test proving that fulfillment passes order-bound merchant and customer role ancestry to V4 evidence and the minor-unit pending plan. The equivalent helper and wiring already exist on #218, but the direct regression assertion had been lost. Restored the test into the existing #218 tests/commerce-security.test.ts; it asserts merchant/customer loadVerifiedReferralV3RoleAncestry calls, both V4 vertical recipient sets, horizontal merchant recipients, plan construction and same-batch guard boundary. Commit 36666c53da1c52272dcae432312c9ae0152361ae; the file now has 58 source-contract tests.
+- **Shared implementation winner:** retain #218's expanded migration 0133 trigger detach/restore implementation, current zero-sentinel/V1 fulfillment path, exact TAHAWY snapshot flow, V4 pending persistence, stronger test migration helper and adaptation checks. #218's workflow explicitly includes its branch and selects its full downstream package/D1 steps.
+- **Remaining acceptance limits:** exact CircleCI success does not establish GitHub Actions local-D1 smoke, hosted D1, Android Termux, concurrent rollback under a live D1 runtime, funded journal posting, promotion, settlement or payout. Issue #215 has no accepted runner result. Both PRs remain separate.
+- No branch, PR, merge, rebase, production migration, gate activation, financial movement or deployment was created or performed.
+
 ## Exact partial-cancellation reconciliation and CI checkpoint — 2026-12-03
 
 This is the latest exact-head and cancellation-contract correction; it supersedes the immediately older branch/status and cancellation notes below where they conflict.
