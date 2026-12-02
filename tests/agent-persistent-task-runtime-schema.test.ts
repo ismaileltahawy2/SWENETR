@@ -1375,7 +1375,7 @@ describe("persistent agent task runtime migration 0186", () => {
       "(t.task_id,d.dispatch_id,e.workload_id)",
       "l.released_at_epoch_seconds IS NULL",
       "l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "(d.task_id,d.status)= (t.task_id,'claimed')",
+      "(d.task_id,d.status)=(t.task_id,'claimed')",
       "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
       "(w.agent_id,w.status)=(t.assigned_agent_id,'active')",
       "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
