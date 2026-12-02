@@ -1,8 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
 **Current index date:** 2026-12-03  
-**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Exact checked head before this index update: `4f5f151d4fef37e5ae1bd652cb3c1923cafc672e`; CircleCI `ci/circleci: verify` = **PENDING**; GitHub Actions `pull_request` runs: none recorded. Preceding checkpoint `127986f5f0c92ac02a7dbb0c90442eb3aa2f0262` passed CircleCI; do not reuse that result for the newer head. This is not hosted D1 or Termux acceptance.  
-**Divergence control:** against PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, PR #218 is **540 commits ahead / 82 behind** (common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`). Changed-path comparison from that ancestor: **42 overlap, 35 #202-only (33 documents + 2 non-documentation files), 79 #218-only**. PR #202 exact-head CircleCI = **FAILURE**. Keep both PRs open and separate. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.
+**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Latest code/test-bearing head: `adae33e11fcbff1b85dcc0b471549dbb7bdf42f9`; CircleCI `ci/circleci: verify` = **SUCCESS**; GitHub Actions `pull_request` runs: none recorded. Subsequent documentation-only heads `925d15be7966c3075340a76e564e52a221dff7a3`, `c87a10df0745f7e7ae41c9221405152a24fdf22d`, and `4af0194afb5ecfbe9e01ab4fcaf3b8d66ec09dda` have not yet been checked for exact-head CircleCI status. This is not hosted D1 or Termux acceptance. This is not hosted D1 or Termux acceptance.  
+**Divergence control:** against PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, PR #218 is **552 commits ahead / 82 behind** (common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`). Changed-path comparison from that ancestor: **42 overlap, 35 #202-only (33 documents + 2 non-documentation files), 80 #218-only**. PR #202 exact-head CircleCI = **FAILURE**. Keep both PRs open and separate. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
