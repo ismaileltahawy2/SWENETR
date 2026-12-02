@@ -194,6 +194,7 @@ test("migration backfills a current verified stockout without fabricating histor
   try {
     insertMerchantAndIdentity(db);
     insertProduct(db, "product-a", 0);
+    db.exec("DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot; DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_buyer_paid_snapshot;");
     for (let index = 1; index <= 3; index += 1) {
       const orderId = `fulfilled-${index}`;
       db.query(

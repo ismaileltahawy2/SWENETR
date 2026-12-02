@@ -268,6 +268,12 @@ test("pending vault writer verifies TAHAWY totals against gross-sale 250bp befor
     snapshotSha256:"a".repeat(64),payloadJson:"{}",payloadSha256:"b".repeat(64),
     destinationPlanSha256:"c".repeat(64),destinationPlanStatus:"snapshot_approved_pending" as const,
     fulfillmentGuardEventId:"guard-1",
+    payerCommissionTahawyRuleVersion:null,payerCommissionTotalTahawy:null,
+    payerBuyerCommissionTahawy:null,payerSellerCommissionTahawy:null,
+    payerBudgetSurplusRemainderTahawy:null,payerSnapshotJson:null,payerSnapshotSha256:null,
+    effectivePayerCommissionTotalTahawy:null,effectivePayerBuyerCommissionTahawy:null,
+    effectivePayerSellerCommissionTahawy:null,effectivePayerBudgetSurplusRemainderTahawy:null,
+    effectivePayerSnapshotJson:null,effectivePayerSnapshotSha256:null,
   };
   const statement = buildPendingCommissionVaultInsert(valid) as {sql:string;values:unknown[]};
   expect(statement.sql).toContain("commission_tahawy");
