@@ -3,10 +3,9 @@
 CREATE UNIQUE INDEX idx_agent_approval_one_decision_per_effect
   ON agent_approval_records(effect_sha256);
 
--- Keep each proof bounded for Cloudflare D1's SQLite expression-depth limit.
--- The three guards share the same immutable effect identity, but independently
--- prove approval state, execution/workload binding, and grant/policy authority.
-
+-- Use row-value comparisons to keep this single proof below D1's SQLite
+-- expression-depth limit. Every authorization fact remains bound to the same
+-- effect-intent row and its joined task/lease/dispatch/workload/grant/policy.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class<>'owner'
@@ -17,96 +16,45 @@ WHEN NEW.authority_class<>'owner'
   OR NOT EXISTS (
     SELECT 1
     FROM agent_effect_intents e
-    WHERE e.effect_sha256=NEW.effect_sha256
-      AND e.policy_version=NEW.policy_version
-      AND e.approval_class='owner'
-      AND e.status='approval_pending'
+    JOIN agent_tasks t ON t.task_id=e.task_id
+    JOIN agent_missions m ON m.mission_id=t.mission_id
+    JOIN agent_task_leases l ON l.lease_id=e.lease_id
+    JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
+    JOIN agent_workload_identities w ON w.workload_id=e.workload_id
+    JOIN agent_registry a ON a.agent_id=w.agent_id
+    JOIN agent_capability_grants g ON g.grant_id=e.grant_id
+    JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+    JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
+    WHERE (e.effect_sha256,e.policy_version,e.approval_class,e.status)
+        = (NEW.effect_sha256,NEW.policy_version,'owner','approval_pending')
       AND e.approval_id IS NULL
       AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
       AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
       AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
       AND NEW.requester_principal_id=e.workload_id
+      AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)
+      AND (t.status,t.current_lease_id,t.assigned_agent_id,t.tenant_id,t.required_capability_id)
+        = ('running',e.lease_id,w.agent_id,g.tenant_id,g.capability_id)
+      AND (l.task_id,l.dispatch_id,l.workload_id)
+        = (t.task_id,d.dispatch_id,e.workload_id)
+      AND l.released_at_epoch_seconds IS NULL
+      AND l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND (d.task_id,d.status)=(t.task_id,'claimed')
+      AND d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND (w.agent_id,w.status)=(t.assigned_agent_id,'active')
+      AND w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND a.lifecycle_state='active'
+      AND (g.workload_id,g.status,g.resource_type,g.resource_id,g.operation,g.policy_version)
+        = (e.workload_id,'active',e.resource_type,e.resource_id,e.operation,e.policy_version)
+      AND g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND (c.status,c.approval_class)=('active','owner')
+      AND (p.decision,p.workload_id,p.grant_id,p.tenant_id,p.capability_id,p.resource_type,p.resource_id,p.operation,p.policy_version)
+        = ('allow',e.workload_id,e.grant_id,t.tenant_id,t.required_capability_id,e.resource_type,e.resource_id,e.operation,e.policy_version)
+      AND p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)
   )
-BEGIN
-  SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
-END;
-
-CREATE TRIGGER trg_agent_approval_requires_live_owner_execution_binding
-BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
-  SELECT 1
-  FROM agent_effect_intents e
-  JOIN agent_tasks t ON t.task_id=e.task_id
-  JOIN agent_missions m ON m.mission_id=t.mission_id
-  JOIN agent_task_leases l ON l.lease_id=e.lease_id
-  JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
-  JOIN agent_workload_identities w ON w.workload_id=e.workload_id
-  JOIN agent_registry a ON a.agent_id=w.agent_id
-  WHERE e.effect_sha256=NEW.effect_sha256
-    AND e.policy_version=NEW.policy_version
-    AND e.approval_class='owner'
-    AND e.status='approval_pending'
-    AND e.approval_id IS NULL
-    AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)
-    AND t.status='running'
-    AND t.current_lease_id=e.lease_id
-    AND t.assigned_agent_id=w.agent_id
-    AND l.task_id=t.task_id
-    AND l.dispatch_id=d.dispatch_id
-    AND l.workload_id=e.workload_id
-    AND l.released_at_epoch_seconds IS NULL
-    AND l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-    AND d.task_id=t.task_id
-    AND d.status='claimed'
-    AND d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-    AND w.agent_id=t.assigned_agent_id
-    AND w.status='active'
-    AND w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
-    AND w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-    AND a.lifecycle_state='active'
-)
-BEGIN
-  SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
-END;
-
-CREATE TRIGGER trg_agent_approval_requires_live_owner_grant_policy_binding
-BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
-  SELECT 1
-  FROM agent_effect_intents e
-  JOIN agent_tasks t ON t.task_id=e.task_id
-  JOIN agent_capability_grants g ON g.grant_id=e.grant_id
-  JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
-  JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
-  WHERE e.effect_sha256=NEW.effect_sha256
-    AND e.policy_version=NEW.policy_version
-    AND e.approval_class='owner'
-    AND e.status='approval_pending'
-    AND e.approval_id IS NULL
-    AND t.tenant_id=g.tenant_id
-    AND t.required_capability_id=g.capability_id
-    AND g.workload_id=e.workload_id
-    AND g.status='active'
-    AND g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
-    AND g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-    AND g.resource_type=e.resource_type
-    AND g.resource_id=e.resource_id
-    AND g.operation=e.operation
-    AND g.policy_version=e.policy_version
-    AND c.status='active'
-    AND c.approval_class='owner'
-    AND p.decision='allow'
-    AND p.workload_id=e.workload_id
-    AND p.grant_id=e.grant_id
-    AND p.tenant_id=t.tenant_id
-    AND p.capability_id=t.required_capability_id
-    AND p.resource_type=e.resource_type
-    AND p.resource_id=e.resource_id
-    AND p.operation=e.operation
-    AND p.policy_version=e.policy_version
-    AND p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
-    AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)
-)
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
 END;
