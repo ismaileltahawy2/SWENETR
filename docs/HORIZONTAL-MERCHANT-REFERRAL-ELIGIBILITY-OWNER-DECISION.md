@@ -1,3 +1,5 @@
+> **Current policy and source reconciliation — 2026-12-03:** This document remains the detailed eligibility decision, not authority for the overall commission split or historical V3 settlement semantics. The current horizontal pool is an independent 20% of total commission, merchant-only, and cannot transfer to/from the independent vertical pool. Eligibility is tied to the exact verified canonical product and the persisted route/stockout episode: at least three prior fulfilled sales of that exact product, at most three horizontal entitlements in the active post-stockout episode, and a new allowance only after verified restock closes the prior episode. The final executing merchant and customer are excluded. No eligible horizontal claimant routes only the horizontal share to Budget Surplus; incomplete evidence remains held. Current V4 currency-minor and exact-TAHAWY plans are persisted with the fulfillment/vault batch, but remain pending and unfunded. Source presence and authored tests do not establish hosted D1, production, settlement or payout acceptance.
+
 # Horizontal merchant transaction-referral eligibility — owner decision
 
 **Decision date:** 2026-11-07  
