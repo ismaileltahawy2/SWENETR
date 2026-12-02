@@ -40,11 +40,14 @@ test("gate-closed snapshotless orders retain partial-cancellation rights with ze
   expect(zeroSentinelMigration).toContain("o.commission_basis_minor IS 0");
   expect(zeroSentinelMigration).toContain("o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'");
   expect(zeroSentinelMigration).toContain("o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'");
-  expect(api).toContain("(order.commission_basis_minor === null || order.commission_basis_minor === 0)");
-  expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty");
+  expect(api).toContain("const currentZeroSentinelSnapshotlessOrder = order.commission_basis_minor === 0");
   expect(api).toContain("order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
   expect(api).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
-  expect(api).not.toContain("order.referral_tree_rule_version === null && order.referral_distribution_policy_version === null");
+  expect(api).toContain("const legacyNullSnapshotlessOrder = order.commission_basis_minor === null");
+  expect(api).toContain("order.referral_tree_rule_version === null");
+  expect(api).toContain("order.referral_distribution_policy_version === null");
+  expect(api).toContain("(currentZeroSentinelSnapshotlessOrder || legacyNullSnapshotlessOrder)");
+  expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty");
   expect(api).toContain("if (snapshotlessOrder)");
   expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
 });
@@ -58,6 +61,22 @@ test("partial cancellation records exact incremental and cumulative commission d
   expect(migration).toContain("NEW.remaining_quantity>0");
   expect(migration).toContain("EXISTS (SELECT 1 FROM commission_allocations a");
   expect(migration).toContain("OR EXISTS (");
+});
+
+test("partial cancellation validates the immutable exact TAHAWY payer snapshot and records conserved deltas", () => {
+  expect(api).toContain("snapshotCommissionPayerTahawyOrderLine({");
+  expect(api).toContain("order.commission_total_tahawy!==originalPayerSnapshot.commissionTahawy");
+  expect(api).toContain("order.commission_payer_tahawy_snapshot_json!==originalPayerJson");
+  expect(api).toContain("order.commission_payer_tahawy_snapshot_sha256!==await digestHex(originalPayerJson)");
+  expect(api).toContain("deltaBuyer!==deltaSeller");
+  expect(api).toContain("deltaBuyer+deltaSeller!==deltaTotal");
+  expect(api).toContain("BigInt(next.remaining.commissionTahawy)+BigInt(next.cancelledCommissionTahawy)");
+  expect(api).toContain("BigInt(next.remaining.buyerCommissionTahawy)+BigInt(next.cancelledBuyerCommissionTahawy)");
+  expect(api).toContain("BigInt(next.remaining.sellerCommissionTahawy)+BigInt(next.cancelledSellerCommissionTahawy)");
+  expect(api).toContain("originalSnapshotSha256");
+  expect(api).toContain("adjustmentSnapshotSha256");
+  expect(api).toContain("adjustmentCancelledPayerBuyerCommissionTahawy");
+  expect(api).toContain("remainingPayerSellerCommissionTahawy");
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
