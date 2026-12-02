@@ -5,10 +5,12 @@
  * It is not a pinned ISO 4217 release, an authoritative accounting-precision
  * registry, or evidence that SWENETR has approved a currency for commerce.
  *
- * Never use this result to activate foreign-currency products/orders, calculate
- * commissions, snapshot ledger precision, or authorize conversion/settlement.
- * Transaction precision must come from an immutable, rights-cleared,
- * owner-approved registry release. The current commerce policy remains EGP-only.
+ * Never use this result to activate products/orders, calculate commissions,
+ * snapshot ledger precision, or authorize conversion/settlement. Current product
+ * create/reprice paths obtain transaction precision from the active, owner-approved
+ * currency-definition registry and persist its immutable version with the product.
+ * This helper remains diagnostic only; it does not approve a currency or replace
+ * the active registry lookup.
  */
 type IntlWithSupportedValues = typeof Intl & {
   supportedValuesOf?: (key: "currency") => string[];
