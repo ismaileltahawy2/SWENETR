@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Latest repository status correction
+
+- PR #235 exact head `d2f35c20b35527ca82ab74b95c7c1522fab07e65` remains CircleCI SUCCESS and mergeable=true. Its configured verify job includes full Bun/package suites, local D1 migration smoke, rollback, backup/restore, Worker, transport, HTTP/RPC security, currency precision and production build. Termux Issue #215 still has no runner result or device exit code.
+- PR #233 standalone exact-head CircleCI is FAILURE. PR #235 is the downstream cumulative branch with the 0133 repair and has the successful exact-head check; do not describe PR #233 as green.
+- PR #234 exact-head CircleCI has changed to FAILURE (its earlier SUCCESS is stale); the PR remains mergeable=true but unmerged. The code change is comment-only.
+- PR #226 documentation branch head `730b71bf4fc6920f6d828f5365e5eb6c39c7f28e` is 81 ahead / 0 behind `main`, mergeable=false, and exact-head CircleCI PENDING. It remains Draft/open.
+- PR #218 remains 492 ahead / 82 behind PR #202 and non-mergeable. PR #202 and PR #169 exact-head CircleCI remain FAILURE.
+
 ## 2026-12-02 — PR #235 full configured verification passed
 
 - Exact head `d2f35c20b35527ca82ab74b95c7c1522fab07e65` on PR #235 reports CircleCI `ci/circleci: verify` SUCCESS. The checked-in CircleCI configuration confirms the successful job runs: UI/adaptation contracts, lint, typecheck, the full Bun test suite, FNF/FNF React/Quanta package suites, full local Wrangler D1 migration replay, interrupted-migration rollback rehearsal, D1 backup/restore rehearsal, Cloudflare Worker build, server transport checks, HTTP/RPC security tests, currency precision runtime tests and production bundle build.
