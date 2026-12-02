@@ -1,5 +1,23 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Exact integration and verification correction — 2026-12-03
+
+This is the controlling exact-head correction for the #202/#218 reconciliation. It supersedes older branch, CI, and execution-state snapshots below wherever they conflict; older entries remain historical evidence.
+
+- **PR #202:** open/Draft; head `80e66d99168ba4454358180138f9ec7d76a92dbf`; CircleCI `ci/circleci: verify` = **FAILURE**.
+- **PR #218:** open/Draft; head `bc72cc129c33a625cdc000933c9d8aa93b5628f8`; CircleCI `ci/circleci: verify` = **SUCCESS**. This exact head includes the zero-basis commission-gate documentation correction, migration `0326_split_agent_approval_owner_authority_guards.sql`, and its regression-test wiring. This CircleCI result does **not** prove the separate GitHub Actions local-D1 harness or hosted D1 compatibility.
+- **Divergence:** common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; #218 is 492 commits ahead and 82 behind #202. The actual post-ancestor comparison is 27 overlapping files, 50 #202-only files (47 documentation files and 3 non-documentation files), and 76 #218-only files.
+- **Overlap decision:** retain #218's newer implementations in the reviewed core order, commission-engine, fulfillment, migration-0133, test migration helper, and adaptation-check files. Do not transplant #202's older overlapping implementations over them.
+- **#202-only non-documentation files:** the registration-tree and referral-evidence changes are comment-only. The destination-snapshot migration test adds columns for `budget_surplus_entries`, while the #218 pending-plan path uses the distinct `commission_pending_budget_surplus_entries` table; no demonstrated dependency currently justifies transplanting that fixture change.
+- **Commission gate storage:** migration 0316 makes `commission_basis_minor=0` the OFF/no-snapshot storage sentinel. Zero is not a commission basis, fee, merchant gross, or entitlement. Other commission snapshot fields remain NULL. `COMMISSION-LAUNCH-GATE.md` was corrected on this branch at commit `2fadcdd50c3d55e1eb1d4fe81bdd0780900c618a`; do not restore the older NULL-basis wording.
+- **D1 failure evidence:** GitHub Actions run `46885379369` previously failed while applying migration 0195 because `trg_agent_approval_requires_live_owner_authority` exceeded the expression-tree depth. Migration 0326 now replaces that single large guard with six smaller independent guards, preserving the original owner/effect/task/mission/lease/dispatch/workload/grant/capability/policy checks; `tests/agent-persistent-task-runtime-schema.test.ts` applies the forward migration and asserts the guard set. No GitHub Actions pull-request run is recorded for the current #218 head, so the D1 harness result remains **unverified**.
+- **Stacked PRs:** #233 and #236 still target the prior #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3`; both remain open/Draft, currently report mergeable=false, and their exact heads report CircleCI FAILURE. Do not rebase or retarget them until the #218 integration head and D1 acceptance are reconciled.
+- **Termux:** Issue #215 still has no accepted runner result for the current integration head. No full-suite Termux success is claimed.
+- No branch was created. No PR was merged, no production migration or deployment was performed, and no collection, payout, settlement, reserve release, or financial activation is authorized.
+
+**Next dependency order:** (1) retain #218 as the reviewed integration candidate; (2) obtain exact-head execution of the D1 migration harness for 0326 and verify the split approval guards under the D1-compatible runtime; (3) reconcile the 47 #202-only documents individually, updating stale contracts rather than copying them verbatim; (4) only then reconcile #233/#236 against the final #218 head. Keep #202 open until its unique evidence and all required changes are classified.
+
+
 **Status:** Owner-directed working rule, recorded 2026-10-27.  
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
 **Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
