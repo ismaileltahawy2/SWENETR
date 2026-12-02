@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Final architecture evidence snapshot
+
+- PR #235 exact candidate head `3677ddc04dd4ab6c18a12b9745d695f5eef4e853` has CircleCI SUCCESS and GitHub mergeable=true. Its CircleCI verify configuration runs the full Bun suite, FNF/FNF React/Quanta, complete local D1 migration replay, interrupted-migration rollback, backup/restore, Worker build, server transport, HTTP/RPC security, currency precision runtime and production build. Issue #215 targets this exact SHA but still has no runner result/comment or device exit code 0.
+- The Android verification workflow was updated on the candidate branch to include this branch in its push filter and use `bun install --frozen-lockfile --ignore-scripts` for Android ARM64. No Android workflow run is currently surfaced; do not claim device execution.
+- PR #233 standalone exact-head CircleCI is FAILURE; PR #235 is the downstream cumulative branch with the 0133 SQLite repair and a passing full configured check. PR #234 exact-head CircleCI is also currently FAILURE despite its earlier SUCCESS; it remains a comment-only V1 migration-header correction.
+- PR #218 remains 492 ahead / 82 behind PR #202 and non-mergeable. PR #202 and PR #169 exact-head CircleCI remain FAILURE.
+- PR #226's last recorded evidence head is `beccc98f18cfd9d858d8376cf847ff5c8c7b137b`, 89 ahead / 0 behind `main`, CircleCI SUCCESS, GitHub mergeable=false. Later documentation-only updates continue on the same branch; the Roadmap and Knowledge Base record this as the last explicitly checked head, not as a merge authorization.
+
 ## 2026-12-02 — Android candidate workflow enabled
 
 - PR #235 advanced to exact head `3677ddc04dd4ab6c18a12b9745d695f5eef4e853`. The only change after the previously verified full-CI head is in `.github/workflows/droidrunner-branch-verification.yml`: it adds `fix/termux-d1-migration-chain-20261202` to the Android verification branch filter and uses `bun install --frozen-lockfile --ignore-scripts` to avoid unsupported Android ARM64 native install scripts. CircleCI verify on the new exact SHA is SUCCESS; full Bun, package, D1, rollback, backup/restore, Worker/security/transport/currency and production build checks remain covered by that job.
