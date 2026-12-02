@@ -86,7 +86,7 @@ CREATE TRIGGER trg_referral_tree_reward_tree_rule_version_immutable
 BEFORE UPDATE OF referral_tree_rule_version ON referral_tree_rewards
 WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
 BEGIN
-  SELECT RAISE(ABORT, 'registration tree reward weighting snapshot is immutable');
+  SELECT RAISE(ABORT, 'registration tree reward weighting version is immutable');
 END;
 
 -- The settlement header freezes the same algorithm version used to derive the
@@ -110,5 +110,5 @@ CREATE TRIGGER trg_commission_referral_settlement_tree_rule_version_immutable
 BEFORE UPDATE OF referral_tree_rule_version ON commission_referral_settlements
 WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
 BEGIN
-  SELECT RAISE(ABORT, 'referral settlement weighting snapshot is immutable');
+  SELECT RAISE(ABORT, 'referral settlement weighting version is immutable');
 END;
