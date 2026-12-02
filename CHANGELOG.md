@@ -261,3 +261,8 @@ All notable architecture, policy and implementation changes are recorded here. E
 - Follow-up commit: `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1`. The committed diff is limited to the stale header comment and two aligned trigger error-message strings; no SQL statement, schema, or runtime behavior changed.
 - Exact-head CI is not yet recorded. This source-comment correction is not merged and does not establish full order → allocation → reward/settlement parity or historical migration acceptance.
 - Documentation evidence refreshed separately on the architecture reconciliation branch. No financial runtime, production migration, deployment, settlement, payout or public launch was activated.
+
+## 2026-12-02 — Verification evidence correction
+
+- Follow-up lookup of the exact commit status confirms PR #234 commit `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1` has `ci/circleci: verify` SUCCESS. This corrects the earlier statement that no exact-head CI result was recorded; the result is limited to that exact commit and does not prove D1, full-suite, device or integration acceptance.
+- The architecture documentation refresh branch's pre-refresh evidence head `ea2193202f0fbfe46263dd1d3ff76e18c42abbe8` is 99 commits ahead / 0 behind `main` and has `ci/circleci: verify` FAILURE. The subsequent documentation-only commits are new exact heads and require their own verification.
