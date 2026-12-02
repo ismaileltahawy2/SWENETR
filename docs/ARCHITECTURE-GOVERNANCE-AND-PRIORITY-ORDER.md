@@ -1,5 +1,18 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Exact partial-cancellation reconciliation and CI checkpoint — 2026-12-03
+
+This is the latest exact-head and cancellation-contract correction; it supersedes the immediately older branch/status and cancellation notes below where they conflict.
+
+- **Latest #218 exact head:** `adae33e11fcbff1b85dcc0b471549dbb7bdf42f9`; CircleCI `ci/circleci: verify` = **SUCCESS**. GitHub Actions `pull_request` runs = **none recorded**. #202 exact head remains `80e66d99168ba4454358180138f9ec7d76a92dbf`, CircleCI **FAILURE**.
+- **Divergence:** common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; direct compare remains diverged, #218 **549 ahead / 82 behind** #202. Changed-path comparison from the common ancestor: **42 shared, 35 #202-only (33 documents + 2 non-documentation files), 79 #218-only**. No merge, rebase or force-push.
+- **Partial-cancellation defect corrected:** application source previously accepted a mixed snapshotless state (NULL commission basis with V1 referral snapshots) that migration 0316 rejects. The API now accepts only the two database-defined states: (1) current zero-basis sentinel + V1 tree/distribution; (2) known pre-0316 NULL-basis + NULL tree/distribution legacy snapshot. Other combinations fail closed before the D1 batch.
+- **Role and transaction boundary:** customer and merchant controls remain distinct and role-scoped from the authenticated server session; customer action is immediate without merchant approval, merchant action remains bound to its own order. Only pending/accepted pre-fulfillment orders qualify; partial quantity must leave at least one item. Same-key replay is actor/order/quantity/reason bound and cannot restore stock twice. Adjustment row, stock restoration and actor-bound event are one atomic batch with rollback sentinels. Original order/price/quantity/commission/TAHAWY snapshots are not updated.
+- **Exact commission preservation:** the API reconstructs and hash-verifies the original TAHAWY payer snapshot, derives remaining/cancelled amounts from the immutable unit price and quantities, enforces equal buyer/seller deltas and exact original = remaining + cancelled conservation. Migration guards keep adjustments append-only and reject adjustment when a pending vault or posted allocation already exists. Full cancellation remains a separate command.
+- **Regression coverage:** `tests/partial-order-cancellation.test.ts` now asserts both sentinel shapes, original exact TAHAWY snapshot/hash validation, equal per-payer deltas, conservation and immutable adjustment hash fields. This file is a source-contract test; CircleCI success is the current configured check evidence. Hosted D1, real concurrent batch behavior and Termux remain separately unverified.
+- **Changes:** API correction `2d831b76b6cee595b928f9af7ec5b26e24571924`; test assertions `2e106ec84867ae53e51a3a54163b8012d40c0f75`; traceability update `adae33e11fcbff1b85dcc0b471549dbb7bdf42f9`.
+- No new branch, PR merge/rebase, live database migration, gate activation, collection, funded posting, payout, deployment or public release occurred or is authorized.
+
 ## Exact-head and V4 source acceptance refresh — 2026-12-03
 
 This is the latest source/status snapshot and supersedes the immediately previous reconciliation checkpoint for exact head and commit counts.
