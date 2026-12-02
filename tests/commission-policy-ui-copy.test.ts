@@ -2,29 +2,44 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-test("merchant dashboard describes the approved commission split", () => {
+test("merchant dashboard does not present unresolved destination allocation as approved", () => {
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
 
-  expect(dashboard).toContain("50% للمشروع");
+  expect(dashboard).toContain("المشتري 1.25% ويتحمل البائع 1.25%");
+  expect(dashboard).toContain("توزيع العمولة داخليًا");
+  expect(dashboard).not.toContain("50% للمشروع");
   expect(dashboard).toContain("20% لشجرة إحالات التسجيل");
   expect(dashboard).toContain("20% لإحالة البيع");
   expect(dashboard).toContain("10% لجمعية التجار");
   expect(dashboard).not.toContain("قاعدة 50/40/10");
 });
 
-test("checkout shows the full buyer-paid commission separately from merchant gross", () => {
+test("checkout shows the buyer 1.25% contribution separately from merchant gross", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
   const orderApi = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
 
   expect(storefront).toContain("إجمالي سعر التاجر");
-  expect(storefront).toContain("عمولة SWENETR 2.5% — يتحملها المشتري");
+  expect(storefront).toContain("عمولة المشتري 1.25%");
   expect(storefront).toContain("إجمالي ما سيدفعه المشتري");
   expect(storefront).toContain("buyerFeePreview.grossSaleMinor");
   expect(storefront).toContain("buyerFeePreview.buyerCommissionMinor");
   expect(storefront).toContain("buyerFeePreview.buyerPayableTotalMinor");
   expect(storefront).toContain("calculateBuyerPaidCommissionOrderPrice");
   expect(storefront).toContain("return priceMinor");
-  expect(orderApi).toContain('buyerCommissionPrice?.sellerCommissionMinor');
+  expect(orderApi).toContain("buyerCommissionPrice.sellerCommissionMinor");
   expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
-  expect(orderApi).toContain("الدفع الإلكتروني غير مفعّل في هذه النسخة");
+  expect(orderApi).toContain("حُفظت لقطتا حصة المشتري والبائع بصورة منفصلة");
+  expect(dashboard).toContain("حصة البائع 1.25%");
+  expect(dashboard).toContain("حصة البائع المسجلة وفق السياسة التاريخية");
+  expect(dashboard).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
+  expect(dashboard).toContain("صافي البائع التقديري");
+});
+
+test("customer order history labels buyer fees according to the immutable policy version", () => {
+  const account = readFileSync(join(import.meta.dir, "../src/routes/account.tsx"), "utf8");
+
+  expect(account).toContain("Recorded buyer commission 1.25%");
+  expect(account).toContain("Recorded historical buyer commission 2.5%");
+  expect(account).toContain("buyer_payable_total_minor");
 });

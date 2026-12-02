@@ -1,11 +1,25 @@
 # Commission launch gate — default closed
 
-**Status:** implementation and configured CI verification passed on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`. The intermediate documentation-only head `b9f9826fba6c6bfa9e5c878cd2aa1c353ebdcfa2` reported CircleCI failure, but the next documentation-only head `d300f1b62e217014d484c632e4b8680c67b7c48b` reports CircleCI success: https://app.circleci.com/workflow/074fb6b7-2c4b-434c-9fe2-f37b359e497c/job/a1489d4d-cf37-42af-baeb-7f0890371278. No source/test files changed between the successful source/test checkpoint and these documentation-only commits. No deployment or financial activation is authorized.
+## Current owner amendment — 2026-11-24
+
+The gate controls commission-ledger posting/promotion only. It does not control whether commerce orders may be created or fulfilled, and it does not suppress the immutable commission snapshot on new orders.
+
+- Every new ordinary-sale order must save a complete v5 shared-payer snapshot regardless of gate state: 250bp total, buyer 125bp, seller 125bp, preserved merchant gross, buyer payable, seller net, currency and policy versions.
+- With the gate OFF, order creation, merchant acceptance and fulfillment continue. A fulfilled order's commission entitlement, normalized destination lines, and pending Budget Surplus entitlement lines are saved atomically in the pending vault/subledgers; pending surplus is not collected cash and no funded beneficiary/allocation posting is made in this branch.
+- With the gate ON, pending vault entries may be promoted only after both an owner-approved destination-allocation policy and an exactly-once promotion implementation exist. Gate reopening alone is insufficient. A direct gate-open fulfillment path may post normally only after the V4 destination-policy snapshot, evidence-bound writers and ledger integration are accepted.
+- The vault is an accounting hold. It is not a payment rail and does not collect fees, pay beneficiaries, release reserves or settle balances.
+- Historical v4 buyer-paid-full-fee snapshots remain immutable.
+- The owner-approved new destination schedule is 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical (10% per transaction side). The vertical pool redistributes only between the two vertical trees; horizontal remains independent. Any amount without an eligible beneficiary moves to Budget Surplus. Migration 0280 and gate-closed fulfillment now capture the approved destination version and evidence-bound plan in the pending vault. V4 enrollment/settlement and atomic Budget Surplus writer integration remains incomplete; keep promotion fail-closed.
+- Snapshot existence does not itself authorize buyer-facing fee display, collection, payout or public launch.
+- Detailed vault contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
+
+**Historical implementation status (2026-11-21; superseded):** the prior default-off/snapshotless behavior passed configured CI on source/test head `41b78f895b9b7fb03cdca7f2d207c3cdca3e45a3`; that evidence validates only the old gate semantics. It is not evidence for the 2026-11-24 owner amendment or the pending-vault implementation. Current implementation and verification status are recorded below and in the pending-vault design.
 **Decision date:** 2026-11-21.
 
 ## Purpose
 
-The approved 2.5% buyer-paid commission policy and its existing calculation, allocation, and immutable snapshot model remain intact. This gate controls only when the buyer-facing preview and order-level commission snapshot may operate. It is not a commission-rate change and does not authorize deployment, public release, collection, payout, or settlement.
+The approved 2.5% ordinary-sale commission rate and v5 shared-payer snapshot remain intact. This gate controls when fulfilled-order commission entitlements are posted/promoted into the normal commission ledgers. It does not block order creation, acceptance or fulfillment, and it does not determine whether a snapshot is calculated or retained. It does not authorize deployment, public release, collection, payout or settlement.
 
 ## Authoritative switch
 
@@ -13,23 +27,38 @@ The server reads the protected Worker variable `SWENETR_COMMISSION_LAUNCH_ENABLE
 
 ## OFF behavior
 
-- Storefront commission preview is hidden. The UI obtains the status from a cache-disabled server function; request failure also results in a hidden preview.
-- The order-creation server function independently evaluates the protected switch. Hiding the UI is not treated as authorization.
-- Each new order request also carries the launch state observed by the page. The server compares it with the protected switch and rejects a new submission if the setting changed after the page loaded; this prevents an unseen fee or stale preview. Existing idempotent retries are reconciled first and retain their original immutable terms.
-- Orders may retain their merchant-listed gross price, but the order insert writes `commission_snapshot_required=0` and NULL for every commission policy, payer, rate, split, and amount snapshot field.
-- The database's existing snapshot insert guard accepts this snapshotless form. The order-creation audit sentinel checks the expected OFF state and still verifies the creation event and any stockout-route evidence.
-- The existing fulfillment database guard continues to prevent fulfillment of an order without a complete buyer-paid snapshot. This invariant is intentionally unchanged; snapshotless pre-launch orders cannot enter commission allocation or fulfillment until separately reconciled under an approved process.
+- The protected server-side switch remains default-off and is never accepted from browser input.
+- Storefront commission preview visibility is separate from this ledger gate and remains subject to the explicit launch/disclosure decision. A hidden preview must never be used to omit the required order snapshot.
+- New order placement calculates and persists the complete v5 shared-payer snapshot even while the gate is OFF. The snapshot is immutable and includes merchant gross, 250bp total commission, buyer 125bp, seller 125bp, buyer payable, seller net, currency, and policy versions.
+- Order creation and merchant acceptance continue normally, subject to their ordinary validation and stock/idempotency guards.
+- Fulfillment also continues. The fulfillment batch must atomically save the complete commission entitlement and immutable fulfillment-time attribution evidence to the pending commission vault. It must not write normal commission allocation, beneficiary, reserve, surplus or settlement rows while the gate is OFF.
+- Until the approved V4 destination-policy version and complete destination plan are persisted and verified, preserve the commission amount and attribution evidence in policy_review; do not invent component amounts.
+- A fulfillment retry verifies the exact existing vault row, order snapshot digest and fulfillment evidence. It must not recalculate or duplicate the held entitlement.
+- No commission is collected, no beneficiary is paid, and no reserve is released by writing the vault record.
 
 ## ON behavior after explicit owner authorization
 
-The existing 2.5% calculation and immutable buyer-paid snapshot path remains in force. The server continues to reject unsupported currency precision, and the snapshot records 250 basis points. Existing order lifecycle, stock reservation, route evidence, idempotency, allocation, and historical snapshots are not redesigned.
+- The protected server switch must be exactly true.
+- New gate-open fulfilled orders may use the normal atomic commission-ledger posting path only under a reconciled, versioned destination-allocation policy.
+- Pending vault rows are promoted in bounded batches using compare-and-set claims and deterministic idempotency keys. Reconstruct destination rows only from the immutable vault envelope; never recalculate using mutable product/referral/eligibility state.
+- Verify all destination totals and row identities before marking a vault entry promoted. Replays must reconcile existing rows, not duplicate them. Partial/conflicting outcomes move to a review state and fail closed.
+- Reopening the gate does not itself authorize collection, payout, reserve release, live settlement or deployment.
+
+## Implementation checkpoint — 2026-11-24
+
+- New order placement now persists the complete v5 shared-payer snapshot regardless of gate state and validates currency as a three-letter transaction-currency code.
+- Migration 0279 adds the append-only commission_pending_vault, permits a matching vault row as the fulfillment anchor, removes the previous EGP-only snapshot restriction, and adds a separate stockout-route vault evidence path.
+- The fulfillment handler now stores the immutable snapshot/attribution envelope, transitions the order, writes route evidence when needed, and writes a terminal no-posting guard in one D1 batch. A fulfilled-order retry verifies payload and snapshot SHA-256 digests and route evidence before returning success.
+- Current v5 orders are deliberately held in policy_review even if the gate is ON. New orders now carry the immutable destination-policy version and pending-vault plan snapshot, but no V4 settlement writer, atomic Budget Surplus posting or promotion worker/API exists; reopening the gate alone cannot safely allocate or promote these entries.
+- Source implementation and focused regression assertions are committed on PR #169. Latest exact PR head `1ea644d725afa1b4905e7b4555e3ceee14035465` passed CircleCI verify: https://app.circleci.com/workflow/fe8cf07d-af3c-42c0-b374-0ecb4b9329ca/job/cbd67341-96ca-4169-a3e6-e65685090ae7. Its source/test tree is unchanged from `d82ad5f...`, which had one earlier failed run. That earlier failure is unresolved; raw logs require authentication. The branch contains typecheck, lint, automated tests, local D1 migration smoke/rollback/backup-restore checks, Worker build/security checks, and production bundle build in its configured pipeline. The later exact-head run passed these configured steps; the earlier failed run on the same source/test tree remains unexplained. Merchant ancestry evidence is also preserved for guest orders. This does not establish populated remote/production D1 acceptance. Base PR #97 remains failed. No local Termux run or separate manual D1 replay is claimed.
+- No production migration, gate activation, collection, payout, settlement, merge or deployment occurred.
 
 ## Verification requirements
 
 Run the focused commission-gate and order-snapshot tests, then typecheck, UI checks, lint, and the relevant full test suite. Record exact commands and results. A code commit or a CI run without executed steps is not evidence of passing tests. Keep the branch unmerged and do not deploy until separately authorized.
 
 
-## Static lifecycle audit — 2026-11-21
+## Historical static lifecycle audit — 2026-11-21 (superseded by owner amendment 2026-11-24)
 
 This section records source inspection only; it is not a runtime or database test result.
 
@@ -41,7 +70,7 @@ This section records source inspection only; it is not a runtime or database tes
 - **Merchant dashboard:** `orderAmount` uses the commission snapshot display path only when `commission_snapshot_required === 1`; otherwise it displays the merchant-listed amount with the existing historical-precision caveat.
 - **Public launch status:** `getCommissionLaunchStatus` returns only the boolean `enabled` and sets `Cache-Control: private, no-store`. The protected environment variable itself is not returned.
 
-### Lifecycle conclusion and unresolved operating constraint
+### Historical lifecycle conclusion — superseded
 
 The inspected state transitions are internally consistent with the default-closed gate: pre-launch orders can be placed and accepted without a commission snapshot; cancellation remains available with inventory restoration; fulfillment is blocked until a valid immutable snapshot exists. This is intentionally not changed by this audit. Before any real pre-launch order is accepted as an operational business workflow, the owner must approve a reconciliation procedure for snapshotless orders; do not synthesize a historical 2.5% snapshot or bypass the fulfillment guard. The project currently has no confirmed transactions, and this audit creates none.
 

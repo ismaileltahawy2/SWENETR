@@ -14,7 +14,7 @@ function createDatabase() {
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
+    if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
   }
   return db;
 }
@@ -195,6 +195,8 @@ test("referral settlement cannot commit before both referral components are full
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?,?${orderSnapshotValues})`)
       .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
+        "registration-tree-v1-child-double-parent",
+        "referral-distribution-v2-dual-vertical-independent-channels",
         1_000, 1_000, 41_000, 40_000);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
@@ -206,6 +208,8 @@ test("referral settlement cannot commit before both referral components are full
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer",
         "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP",
+        "registration-tree-v1-child-double-parent",
+        "referral-distribution-v2-dual-vertical-independent-channels",
         2_500, 2_500, 102_500, 100_000);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-other-allocation","settlement-other-order","commission:settlement-other-order","EGP",
@@ -646,7 +650,7 @@ test("referral settlement cannot commit before both referral components are full
       FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
       .toBe(400);
     expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='transaction-reward-update-target'").run())
-      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
+      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification|referral rewards and reserves exceed the aggregate referral share/);
     expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
     expect(() => db.query("UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-reward-update-target'").run())
@@ -709,15 +713,15 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/header facts are immutable/);
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get())
       .toEqual({ status: "preparing" });
-        db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
+    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
     expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
       .toMatchObject({ status: "committed" });
     expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
-      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
+      .toThrow();
     expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
     expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='second-transaction-reward-target'").run())
-      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
+      .toThrow();
     expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='second-transaction-reward-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
 

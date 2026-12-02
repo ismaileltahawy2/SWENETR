@@ -23,6 +23,17 @@ test("V3 settlement preparation is owner-only and requires one fulfilled enrolle
   expect(handler).toContain("rows.results[0].allocation_id, actor.id");
 });
 
+test("V3 owner preparation refuses pending commission vaults before reading an allocation enrollment", () => {
+  const handler = ownerV3Handler();
+  const vaultRead = handler.indexOf("commission_pending_vault");
+  const vaultGuard = handler.indexOf("commission_vault_promotion_not_implemented");
+  const allocationRead = handler.indexOf("commission_referral_v3_policy_enrollments");
+  expect(vaultRead).toBeGreaterThanOrEqual(0);
+  expect(vaultGuard).toBeGreaterThan(vaultRead);
+  expect(vaultGuard).toBeLessThan(allocationRead);
+  expect(handler.slice(vaultRead, vaultGuard)).toContain("commission_vault_ambiguous");
+});
+
 test("V3 owner API exposes plan persistence without authorizing reserve release or payout", () => {
   const handler = ownerV3Handler();
   expect(handler).toContain("referralReserveReleased: false as const");
@@ -40,11 +51,53 @@ test("legacy V2 materialization refuses V3-enrolled allocations before building 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   const legacy = source.slice(start, end);
+  const vaultRead = legacy.indexOf("commission_pending_vault");
+  const vaultGuard = legacy.indexOf("commission_vault_promotion_not_implemented");
   const enrollmentRead = legacy.indexOf("commission_referral_v3_policy_enrollments");
   const v3Guard = legacy.indexOf("v3_settlement_requires_v3_endpoint");
+  expect(vaultRead).toBeGreaterThanOrEqual(0);
+  expect(vaultGuard).toBeGreaterThan(vaultRead);
+  expect(vaultGuard).toBeLessThan(enrollmentRead);
+  expect(legacy.slice(vaultRead, vaultGuard)).toContain("commission_vault_ambiguous");
   const legacyWriter = legacy.indexOf("writeReferralSettlementMaterialization(");
   expect(enrollmentRead).toBeGreaterThanOrEqual(0);
   expect(v3Guard).toBeGreaterThan(enrollmentRead);
   expect(legacyWriter).toBeGreaterThan(v3Guard);
   expect(legacy.slice(enrollmentRead, v3Guard)).toContain("v3_enrollment_ambiguous");
+});
+
+
+test("legacy V3 preparation and V2 materialization reject V5 or destination-versioned orders before legacy reads", () => {
+  const prepare = ownerV3Handler();
+  const preparePolicyGuard = prepare.indexOf("guardLegacyReferralSettlementPolicy(db,data.orderId)");
+  const prepareVaultRead = prepare.indexOf("commission_pending_vault");
+  expect(preparePolicyGuard).toBeGreaterThanOrEqual(0);
+  expect(preparePolicyGuard).toBeLessThan(prepareVaultRead);
+
+  const start = source.indexOf("export const materializeOwnerReferralEntitlements");
+  const end = source.indexOf("/** Read-only owner reconciliation", start);
+  const materialize = source.slice(start, end);
+  const materializePolicyGuard = materialize.indexOf("guardLegacyReferralSettlementPolicy(db,data.orderId)");
+  const materializeVaultRead = materialize.indexOf("commission_pending_vault");
+  expect(materializePolicyGuard).toBeGreaterThanOrEqual(0);
+  expect(materializePolicyGuard).toBeLessThan(materializeVaultRead);
+
+  expect(source).toContain('const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250bp-shared-payers"');
+  expect(source).toContain('reason:"canonical_commission_engine_owns_v5_order"');
+  expect(source).toContain("policy.commission_destination_policy_version !== null");
+});
+
+
+test("legacy referral preview and audit share the V5 policy guard through the evidence loader", () => {
+  const start = source.indexOf("async function loadReferralSettlementPreviewEvidence");
+  const end = source.indexOf("export const materializeOwnerReferralEntitlements", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const loader = source.slice(start, end);
+  const policyGuard = loader.indexOf("guardLegacyReferralSettlementPolicy(db,orderId)");
+  const sourceRead = loader.indexOf("SELECT o.id AS order_id");
+  expect(policyGuard).toBeGreaterThanOrEqual(0);
+  expect(policyGuard).toBeLessThan(sourceRead);
+  expect(source).toContain("loadReferralSettlementPreviewEvidence(requireDb(), data.orderId)");
+  expect(source).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
 });

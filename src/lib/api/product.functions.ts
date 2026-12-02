@@ -18,11 +18,11 @@ export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handl
   return { enabled: isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED) };
 });
 
-type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  const products = await db.prepare("SELECT p.id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,p.stock,p.status,p.created_at FROM products p JOIN currency_definition_registry_current c ON c.currency_code=p.currency AND c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id WHERE p.status='active' AND p.deleted_at IS NULL ORDER BY CASE WHEN p.owner_id IS NULL THEN 0 ELSE 1 END, p.created_at DESC LIMIT 60").all<Product>();
   const rows = products.results ?? [];
 
   // Public visitors, merchants, suppliers, and customers without a foreign
@@ -59,10 +59,18 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 });
 
 
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), currency: z.string().regex(/^[A-Z]{3}$/).default("EGP"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const db = requireDb();
+  const currencyDefinition = await db.prepare("SELECT d.id,d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'").bind(data.currency).first<{id:string;minor_unit_precision:number}>();
+  if (!currencyDefinition || !Number.isInteger(currencyDefinition.minor_unit_precision) || currencyDefinition.minor_unit_precision < 0 || currencyDefinition.minor_unit_precision > 4) {
+    return { ok: false as const, message: "العملة المختارة غير معتمدة أو لا يتوفر لها تعريف دقة موثوق؛ لم يتم إنشاء المنتج." };
+  }
+  let priceMinor: number;
+  try { priceMinor = majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision); }
+  catch { return { ok: false as const, message: "السعر يتجاوز نطاق الدقة أو التخزين الآمن للعملة المختارة." }; }
+  if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
   const id = crypto.randomUUID();
   let canonicalProductId: string | null = null;
   if (data.brand && data.model) {
@@ -72,8 +80,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     canonicalProductId = identity?.id ?? null;
   }
   const statements = [
-    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)")
-      .bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId),
+    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,?,?, 'active',?,?,?)")
+      .bind(id,user.id,data.title,data.description,data.category,priceMinor,data.currency,data.stock,canonicalProductId,currencyDefinition.minor_unit_precision,currencyDefinition.id),
   ];
   if (data.stock > 0) {
     statements.push(
@@ -81,8 +89,45 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
         .bind(crypto.randomUUID(),user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
     );
   }
-  await db.batch(statements);
+  const results = await db.batch(statements);
+  if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر حفظ المنتج مع تعريف العملة المعتمد؛ لم يتم تأكيد الإنشاء." };
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+});
+
+/** Merchant explicitly re-prices a stale listing against the currently active ISO precision. */
+export const updateMerchantProductPrice = createServerFn({ method: "POST" }).validator(z.object({
+  productId: z.string().min(1).max(120),
+  price: z.number().positive().max(100000000),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+})).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") {
+    return { ok: false as const, message: "إعادة تسعير المنتج متاحة لصاحب المنتج من حساب التاجر فقط." };
+  }
+  const db = requireDb();
+  const definition = await db.prepare(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+  `).bind(data.currency).first<{id:string;minor_unit_precision:number}>();
+  if (!definition || !Number.isInteger(definition.minor_unit_precision)
+    || definition.minor_unit_precision < 0 || definition.minor_unit_precision > 4) {
+    return { ok: false as const, message: "العملة غير نشطة حاليًا أو لا يتوفر لها تعريف دقة معتمد." };
+  }
+  let priceMinor: number;
+  try { priceMinor = majorToMinorUnits(data.price,definition.minor_unit_precision); }
+  catch { return { ok: false as const, message: "السعر لا يطابق دقة العملة أو يتجاوز نطاق التخزين الآمن." }; }
+  if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
+  const result = await db.prepare(`
+    UPDATE products
+    SET price_minor=?,currency=?,currency_minor_unit_precision=?,currency_definition_version_id=?
+    WHERE id=? AND owner_id=? AND deleted_at IS NULL
+  `).bind(priceMinor,data.currency,definition.minor_unit_precision,definition.id,data.productId,user.id).run();
+  if (!result.meta.changes) {
+    return { ok: false as const, message: "لم يتم تحديث السعر؛ تأكد أن المنتج تابع لحسابك وما زال موجودًا." };
+  }
+  return { ok: true as const, priceMinor, currency:data.currency, minorUnitPrecision:definition.minor_unit_precision };
 });
 
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
@@ -139,4 +184,296 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   return { ok: true as const, status: data.status, message: data.status === "verified"
     ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
     : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+});
+
+
+/** Owner-only status read for the active approved ISO 4217 currency registry. */
+export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !ownerId || actor.id !== ownerId) {
+    return { ok: false as const, message: "حالة سجل العملات متاحة لمالك المشروع فقط." };
+  }
+  const db = requireDb();
+  const approved = await db.prepare(`
+    SELECT c.currency_code,d.iso_numeric_code,d.minor_unit_precision,d.source_release,d.approved_at
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.registry_status='active' AND d.approval_status='approved'
+    ORDER BY c.currency_code ASC
+    LIMIT 300
+  `).all<{
+    currency_code:string;iso_numeric_code:string;minor_unit_precision:number;
+    source_release:string;approved_at:string;
+  }>();
+  const pending = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_versions d WHERE d.approval_status='source_verified_pending_owner_approval' AND NOT EXISTS (SELECT 1 FROM currency_definition_registry_current c WHERE c.currency_code=d.currency_code AND c.registry_status='active')",
+  ).first<{count:number}>();
+  const withdrawn = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='withdrawn'",
+  ).first<{count:number}>();
+  const staleProducts = await db.prepare(`
+    SELECT COUNT(*) AS count FROM products p
+    LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency
+    WHERE p.status='active' AND p.deleted_at IS NULL
+      AND (c.registry_status IS NULL OR c.registry_status<>'active'
+        OR c.definition_version_id IS NOT p.currency_definition_version_id)
+  `).first<{count:number}>();
+  return {
+    ok: true as const,
+    approvedCurrencies: approved.results ?? [],
+    approvedCount: approved.results?.length ?? 0,
+    pendingCount: pending?.count ?? 0,
+    withdrawnCount: withdrawn?.count ?? 0,
+    staleProductCount: staleProducts?.count ?? 0,
+  };
+});
+
+
+/** Owner-authorized import and activation of every eligible current SIX List One currency. */
+export const importAndApproveAllIso4217Currencies = createServerFn({ method: "POST" }).validator(z.object({
+  approvalReason: z.string().trim().min(10).max(500),
+  confirmationPhrase: z.literal("اعتماد جميع عملات ISO 4217"),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !ownerId || actor.id !== ownerId) {
+    return { ok: false as const, message: "استيراد واعتماد العملات متاح لمالك المشروع فقط." };
+  }
+  const sourceUri = "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml";
+  let xml: string;
+  try {
+    const response = await fetch(sourceUri, { headers: { accept: "application/xml,text/xml;q=0.9" } });
+    if (!response.ok) return { ok: false as const, message: "تعذر جلب قائمة العملات الرسمية من SIX." };
+    xml = await response.text();
+  } catch {
+    return { ok: false as const, message: "تعذر الاتصال بمصدر SIX الرسمي؛ لم يتم اعتماد أي عملة." };
+  }
+  if (xml.length < 10000 || xml.length > 2_000_000) {
+    return { ok: false as const, message: "حجم ملف المصدر غير متوقع؛ أوقفنا الاستيراد دون تغيير السجل." };
+  }
+  const root = xml.match(/<ISO_4217\s+Pblshd="(\d{4}-\d{2}-\d{2})"[^>]*>/);
+  if (!root || !/<CcyTbl>/.test(xml) || !/<\/CcyTbl>/.test(xml)) {
+    return { ok: false as const, message: "الملف المستلم لا يطابق بنية SIX ISO 4217 List One." };
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(xml));
+  const sourceHash = [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+  const sourceRelease = "SIX-LIST-ONE-" + root[1];
+  const excludedCodes = new Set(["XAU","XAG","XPD","XPT","XBA","XBB","XBC","XBD","XTS","XXX"]);
+  const readTag = (block: string, tag: string) =>
+    block.match(new RegExp("<" + tag + "(?:\\s+[^>]*)?>([^<]*)</" + tag + ">"))?.[1]?.trim() ?? null;
+  const rows = [...xml.matchAll(/<CcyNtry>([\s\S]*?)<\/CcyNtry>/g)].map((match) => match[1]);
+  if (rows.length < 100) return { ok: false as const, message: "قائمة SIX غير مكتملة؛ لم يتم اعتماد أي عملة." };
+  const definitions = new Map<string,{code:string;numeric:string;precision:number;name:string}>();
+  for (const [index, block] of rows.entries()) {
+    const code = readTag(block,"Ccy");
+    const numeric = readTag(block,"CcyNbr");
+    const minor = readTag(block,"CcyMnrUnts");
+    const name = readTag(block,"CcyNm");
+    const country = readTag(block,"CtryNm");
+    if (!code && !numeric && !minor) continue;
+    if (!code || !/^[A-Z]{3}$/.test(code) || !numeric || !/^\d{3}$/.test(numeric) || !name || !country) {
+      return { ok: false as const, message: "بيانات صف العملة رقم " + (index + 1) + " غير مكتملة؛ أوقفنا الاستيراد." };
+    }
+    if (/<CcyNm[^>]*IsFund="true"/.test(block) || excludedCodes.has(code)) continue;
+    if (!minor || !/^[0-4]$/.test(minor)) continue;
+    const precision = Number(minor);
+    const prior = definitions.get(code);
+    if (prior && (prior.numeric !== numeric || prior.precision !== precision || prior.name !== name)) {
+      return { ok: false as const, message: "وجدنا تعريفات متعارضة للعملة " + code + " في المصدر؛ لم يتم اعتماد أي تغيير." };
+    }
+    if (!prior) definitions.set(code,{code,numeric,precision,name});
+  }
+  if (definitions.size < 100) {
+    return { ok: false as const, message: "عدد العملات الصالحة أقل من الحد المتوقع؛ رفضنا استيراد قائمة جزئية." };
+  }
+  const db = requireDb();
+  const currentRows = await db.prepare(
+    "SELECT currency_code,definition_version_id,registry_status FROM currency_definition_registry_current",
+  ).all<{currency_code:string;definition_version_id:string|null;registry_status:"active"|"withdrawn"}>();
+  const currentByCode = new Map((currentRows.results ?? []).map((row) => [row.currency_code,row]));
+  const timestamp = new Date().toISOString();
+  const importRows = [...definitions.values()].map((definition) => ({
+    id: "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,24),
+    currencyCode: definition.code,
+    numericCode: definition.numeric,
+    precision: definition.precision,
+    sourceAuthority: "SIX_ISO_4217_MAINTENANCE_AGENCY",
+    sourceUri,
+    sourceRelease,
+    evidenceReference: "SIX List One publication " + root[1] + "; SHA-256 " + sourceHash,
+    effectiveAt: timestamp,
+    approvedBy: actor.id,
+    approvedAt: timestamp,
+    approvalReason: data.approvalReason,
+  }));
+  const importJson = JSON.stringify(importRows);
+  const eventRows = importRows.map((row) => {
+    const previous = currentByCode.get(row.currencyCode);
+    return {
+      id: "currency-registry-event-" + row.currencyCode + "-" + sourceHash.slice(0,24),
+      currencyCode: row.currencyCode,
+      eventType: !previous || previous.registry_status === "withdrawn"
+        ? "activated"
+        : previous.definition_version_id === row.id ? null : "superseded",
+      previousDefinitionVersionId: previous?.definition_version_id ?? null,
+      newDefinitionVersionId: row.id,
+      sourceRelease,
+      sourceHash,
+      actorUserId: actor.id,
+      reason: data.approvalReason,
+      createdAt: timestamp,
+    };
+  }).filter((row) => row.eventType !== null);
+  const withdrawalRows = (currentRows.results ?? [])
+    .filter((row) => row.registry_status === "active" && !definitions.has(row.currency_code))
+    .map((row) => ({
+      id: "currency-registry-withdrawal-" + row.currency_code + "-" + sourceHash.slice(0,24),
+      currencyCode: row.currency_code,
+      previousDefinitionVersionId: row.definition_version_id,
+      sourceRelease,
+      sourceHash,
+      actorUserId: actor.id,
+      reason: data.approvalReason,
+      createdAt: timestamp,
+    }));
+  const statements = [
+    db.prepare(`
+      INSERT OR IGNORE INTO currency_definition_versions (
+        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,
+        source_uri,source_release,source_evidence_reference,approval_status,
+        effective_at,approved_by,approved_at,approval_reason
+      )
+      SELECT
+        json_extract(value,'$.id'),
+        json_extract(value,'$.currencyCode'),
+        json_extract(value,'$.numericCode'),
+        json_extract(value,'$.precision'),
+        json_extract(value,'$.sourceAuthority'),
+        json_extract(value,'$.sourceUri'),
+        json_extract(value,'$.sourceRelease'),
+        json_extract(value,'$.evidenceReference'),
+        'approved',
+        json_extract(value,'$.effectiveAt'),
+        json_extract(value,'$.approvedBy'),
+        json_extract(value,'$.approvedAt'),
+        json_extract(value,'$.approvalReason')
+      FROM json_each(?)
+    `).bind(importJson),
+    db.prepare(`
+      INSERT OR IGNORE INTO currency_definition_registry_events (
+        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+        source_release,source_sha256,actor_user_id,reason,created_at
+      )
+      SELECT json_extract(value,'$.id'),json_extract(value,'$.currencyCode'),
+        json_extract(value,'$.eventType'),json_extract(value,'$.previousDefinitionVersionId'),
+        json_extract(value,'$.newDefinitionVersionId'),json_extract(value,'$.sourceRelease'),
+        json_extract(value,'$.sourceHash'),json_extract(value,'$.actorUserId'),
+        json_extract(value,'$.reason'),json_extract(value,'$.createdAt')
+      FROM json_each(?)
+    `).bind(JSON.stringify(eventRows)),
+    db.prepare(`
+      INSERT OR IGNORE INTO currency_definition_registry_events (
+        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+        source_release,source_sha256,actor_user_id,reason,created_at
+      )
+      SELECT json_extract(value,'$.id'),json_extract(value,'$.currencyCode'),'withdrawn',
+        json_extract(value,'$.previousDefinitionVersionId'),NULL,
+        json_extract(value,'$.sourceRelease'),json_extract(value,'$.sourceHash'),
+        json_extract(value,'$.actorUserId'),json_extract(value,'$.reason'),json_extract(value,'$.createdAt')
+      FROM json_each(?)
+    `).bind(JSON.stringify(withdrawalRows)),
+    db.prepare(`
+      INSERT INTO currency_definition_registry_current (
+        currency_code,definition_version_id,registry_status,source_release,source_sha256,
+        changed_by,change_reason,changed_at
+      )
+      SELECT json_extract(value,'$.currencyCode'),json_extract(value,'$.id'),'active',
+        json_extract(value,'$.sourceRelease'),json_extract(value,'$.sourceHash'),
+        json_extract(value,'$.approvedBy'),json_extract(value,'$.approvalReason'),json_extract(value,'$.effectiveAt')
+      FROM json_each(?)
+      WHERE 1
+      ON CONFLICT(currency_code) DO UPDATE SET
+        definition_version_id=excluded.definition_version_id,
+        registry_status='active',source_release=excluded.source_release,
+        source_sha256=excluded.source_sha256,changed_by=excluded.changed_by,
+        change_reason=excluded.change_reason,changed_at=excluded.changed_at
+      WHERE currency_definition_registry_current.definition_version_id IS NOT excluded.definition_version_id
+        OR currency_definition_registry_current.registry_status<>'active'
+    `).bind(importJson),
+    db.prepare(`
+      UPDATE currency_definition_registry_current
+      SET definition_version_id=NULL,registry_status='withdrawn',
+        source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=?
+      WHERE registry_status='active'
+        AND currency_code NOT IN (SELECT value FROM json_each(?))
+    `).bind(sourceRelease,sourceHash,actor.id,data.approvalReason,timestamp,JSON.stringify([...definitions.keys()])),
+    db.prepare(`
+      UPDATE products
+      SET currency_definition_version_id=(
+        SELECT c.definition_version_id FROM currency_definition_registry_current c
+        WHERE c.currency_code=products.currency AND c.registry_status='active'
+      )
+      WHERE currency_definition_version_id IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM currency_definition_registry_current c
+          JOIN currency_definition_versions d ON d.id=c.definition_version_id
+          WHERE c.currency_code=products.currency AND c.registry_status='active'
+            AND d.minor_unit_precision=products.currency_minor_unit_precision
+            AND d.id IS NOT products.currency_definition_version_id
+        )
+    `),
+  ];
+  try {
+    await db.batch(statements);
+  } catch {
+    return { ok: false as const, message: "تعذر إتمام الاستيراد الذري؛ لم نعلن نجاح الاعتماد. حدّث حالة سجل العملات قبل إعادة المحاولة." };
+  }
+  const currencyCodes = [...definitions.keys()];
+  const persisted = await db.prepare(
+    "SELECT c.currency_code,d.id,d.iso_numeric_code,d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND c.currency_code IN (SELECT value FROM json_each(?))",
+  ).bind(JSON.stringify(currencyCodes)).all<{currency_code:string;id:string;iso_numeric_code:string;minor_unit_precision:number}>();
+  const persistedByCode = new Map((persisted.results ?? []).map((row) => [row.currency_code,row]));
+  for (const definition of definitions.values()) {
+    const expected = importRows.find((row) => row.currencyCode === definition.code);
+    const saved = persistedByCode.get(definition.code);
+    if (!expected || !saved || saved.id !== expected.id
+      || saved.iso_numeric_code !== definition.numeric || saved.minor_unit_precision !== definition.precision) {
+      return { ok: false as const, message: "تعذر إثبات أن الإصدار النشط يطابق قائمة SIX الحالية؛ أوقفنا تأكيد الاعتماد." };
+    }
+  }
+  const activeCount = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='active'",
+  ).first<{count:number}>();
+  if ((activeCount?.count ?? 0) !== definitions.size) {
+    return { ok: false as const, message: "عدد العملات النشطة لا يطابق القائمة الرسمية؛ لم نؤكد اكتمال الاعتماد." };
+  }
+  const verified = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_events WHERE source_release=? AND actor_user_id=?",
+  ).bind(sourceRelease,actor.id).first<{count:number}>();
+  const finalRows = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='active'",
+  ).first<{count:number}>();
+  const withdrawnRows = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='withdrawn'",
+  ).first<{count:number}>();
+  return {
+    ok: true as const,
+    publicationDate: root[1],
+    sourceCurrencyCount: definitions.size,
+    currentReleaseEventCount: verified?.count ?? 0,
+    withdrawnCurrencies: withdrawnRows?.count ?? 0,
+    totalActiveCurrencies: finalRows?.count ?? 0,
+    sourceSha256: sourceHash,
+    message: "تم التحقق من مصدر SIX وتسجيل الاعتماد الموثق للعملات المؤهلة. لم يتم تفعيل أسعار صرف أو أي حركة مالية.",
+  };
+});
+
+/** Public list of transaction currencies explicitly approved in the immutable registry. */
+export const listApprovedCurrencyDefinitions = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "public, max-age=60");
+  const rows = await requireDb().prepare(
+    "SELECT c.currency_code,d.iso_numeric_code,d.minor_unit_precision,d.id FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND d.approval_status='approved' ORDER BY c.currency_code ASC",
+  ).all<{ currency_code: string; iso_numeric_code: string; minor_unit_precision: number; id: string }>();
+  return { currencies: rows.results ?? [] };
 });

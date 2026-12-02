@@ -1,3 +1,229 @@
+## 2026-11-26 — Canonical commission journal and owner reconciliation
+
+- Added migration 0286 with one append-only commission journal for pending-vault holds, immutable buyer/seller payer-share memo entries, and V2 destination entitlements. Cash and TAHAWY remain separate unit domains; the journal does not authorize collection, payout or settlement.
+- Exposed canonical Budget Surplus journal entries and grouped counts through the owner-only read API. The owner view identifies the canonical journal as authoritative and legacy pending-surplus rows as compatibility projections to prevent double-counting.
+- Split the V5 fulfillment statement sequence into vault anchor, order status transition, then destination rows. Kept the old combined builder only as a deprecated compatibility surface; active V5 fulfillment does not call it.
+- Updated regression contracts to reflect the canonical engine entry points and split fulfillment ordering.
+- CircleCI `ci/circleci: verify` passed on head `d196ecc035ada3d1d12d913f935899d35ac32247`. Later documentation-only commit verification is pending. No live D1 migration, deployment, collection, payout or settlement occurred.
+
+## 2026-11-25 — Destination-ledger regression assertion alignment
+
+- Corrected a migration-contract test whose expected error text no longer matched the pending destination writer's component-reconciliation guard.
+- This is a test-source correction only; no test was executed and no runtime behavior or financial record was changed.
+
+## 2026-11-25 — Currency snapshot enforcement in stockout routing
+
+- Stockout route discovery now excludes both origin and receiving products unless their currency-definition version is the active registry version.
+- Superseded and withdrawn currency products cannot enter new reroute journeys.
+- Added a static regression contract. Tests remain unexecuted.
+
+## 2026-11-25 — Explicit merchant repricing for currency-version changes
+
+- Added an owner-authenticated merchant product repricing API that resolves the active registry version and precision server-side.
+- Added a dashboard action for stale products. Merchants must enter a new price and select an active currency; the previous minor-unit amount is never auto-converted.
+- Successful repricing updates only the product listing snapshot. Existing orders and their currency snapshots remain unchanged; no inventory or financial ledger is touched.
+- Added authored static contract assertions. Tests remain unexecuted.
+
+## 2026-11-25 — Merchant stale-currency visibility
+
+- Merchant inventory now reports whether a product's currency version remains current. Stale products display a warning and are excluded from stockout reroute choices.
+- The public storefront hides products whose currency version is superseded or withdrawn. A precision change never silently rewrites the merchant's stored price.
+- A merchant-facing reprice/relist workflow remains pending; stale products stay hidden until that workflow is implemented.
+- Added static contract assertions and expanded lifecycle migration tests. Tests remain unexecuted.
+
+## 2026-11-25 — Append-only currency version lifecycle
+
+- Added migration 0284 with a separate current-version pointer and append-only activation/supersession/withdrawal event ledger. Currency definition rows remain immutable.
+- Removed the one-approved-version-per-currency restriction while limiting product creation and new orders to the exact active registry pointer.
+- Bulk SIX import now records deterministic source versions and lifecycle evidence, handles official-list withdrawals, and verifies exact active version IDs after import.
+- Products with unchanged minor-unit precision can advance to new metadata versions. Products whose precision changes retain their original price/precision snapshot, are hidden from the public storefront, and are surfaced for owner review rather than silently repriced.
+- New orders against superseded or withdrawn currency versions are blocked; existing order snapshots remain unchanged.
+- Added lifecycle migration and static contract tests. Tests were not run.
+- No migrations were applied, no bulk import was invoked, and no live currency activation or financial movement occurred.
+
+## 2026-11-25 — Explicit currency arguments in UI formatters
+
+- Removed implicit EGP defaults from storefront and merchant dashboard money helpers. Call sites must specify the currency; product/order displays also pass their persisted precision.
+- Added authored static assertions. Tests remain unexecuted.
+
+## 2026-11-25 — No inferred currency precision in financial displays
+
+- Removed the formatter's implicit EGP two-decimal fallback. Product/order views now require their saved currency precision snapshot and display an explicit unavailable/unverified message if it is absent.
+- Removed the EGP fallback from merchant order summaries. Explicit EGP precision remains only in two merchant planning-scenario calculations that model values in EGP.
+- Added authored regression assertions. Tests were not run.
+
+## 2026-11-25 — Order-entry currency validation contract
+
+- Added a static regression contract asserting the order API resolves the approved product currency definition and verifies its precision/version before stock reservation.
+- Database migration 0283 remains the independent all-order enforcement layer.
+- Test authored but not run under the owner-directed pause.
+
+## 2026-11-25 — Currency re-approval and bounded registry verification
+
+- Bulk currency import now creates a fresh immutable version ID, allowing a previously revoked ISO currency to be re-approved without rewriting its revoked record.
+- Post-import verification uses a single JSON bind expanded by SQLite json_each instead of one SQL placeholder per currency, keeping the full international set within bounded bind parameters.
+- Added authored contract assertions; tests remain paused and unexecuted.
+
+## 2026-11-25 — Complete owner currency registry controls
+
+- Replaced the EGP-only owner status endpoint with a protected summary of all approved ISO currencies, numeric codes, precision values, source releases, and pending/revoked counts.
+- Removed the single-currency owner approval API. The bulk SIX List One import is the only owner-facing currency approval path.
+- Updated the owner center to display the full approved currency registry rather than an EGP-only status.
+- Added authored static contract assertions. Tests were not run.
+- No import action or live database migration was executed; the registry is not claimed populated or active beyond existing approvals.
+
+## 2026-11-25 — All-order currency snapshot guard and SIX parser correction
+
+- Fixed over-escaped XML regular expressions in the owner bulk-import action so the SIX publication header, currency rows, numeric codes and tag attributes are parsed correctly.
+- Added migration 0283: every new order, including non-commission orders, must carry the exact owner-approved product currency definition ID and minor-unit precision. Database trigger enforcement prevents bypass through alternate order writers.
+- Removed the synthetic historical-order fixture from the currency migration test setup to reflect the actual pre-launch state: there are no business orders to migrate.
+- Added authored parser-regression and all-order migration contract assertions. Tests were not run under the owner-directed pause.
+- No currency import, live migration, CI, lint, typecheck, build, cash posting, settlement, payout, merge or deployment was performed.
+
+## 2026-11-25 — Precision-aware multi-currency storefront
+
+- Public product and merchant dashboard reads now carry the saved currency precision and definition version.
+- Merchant/storefront price formatting uses the stored 0–4 minor-unit precision instead of assuming EGP or consulting runtime precision metadata.
+- Storefront price cards, order modal, buyer commission preview, merchant inventory and order summaries now format amounts with their persisted currency precision.
+- Commission arithmetic remains integer-minor-unit based; display formatting does not alter financial amounts.
+- Changes and tests remain unverified because automated tests are paused. The owner bulk ISO import action has not been invoked and no currencies beyond existing registry approvals are claimed enabled.
+
+## 2026-11-25 — Owner bulk ISO 4217 import and approval control
+
+- Added an owner-authenticated server action to fetch and validate the current SIX List One source, compute its SHA-256 digest, classify eligible currency entries, and append approved immutable currency definitions with owner identity and reason.
+- Added conflict protection: an already-approved currency with a different numeric code or minor-unit precision blocks the import rather than being silently overwritten.
+- Added atomic product-definition pointer reconciliation and a private owner-center control requiring a written reason and exact blanket-approval phrase.
+- Added an authored static contract test for owner authorization and source pinning. No tests were run.
+- The import action has not been invoked; no full currency dataset has yet been written to the database. Source withdrawal/supersession handling remains a separate design task. No CI, lint, typecheck, build, migration, financial posting, settlement, payout, merge, or deployment was run.
+
+## 2026-11-25 — Registry-backed multi-currency product entry
+
+- Added a SIX ISO 4217 List One XML importer with source hash, publication date, row validation, duplicate conflict detection, leading-zero numeric code preservation, and exclusion of non-transaction code classes.
+- Generalized merchant product creation to resolve currency precision from an approved immutable registry definition instead of assuming two decimal places.
+- Added an approved-currency listing endpoint and a merchant dashboard currency selector populated only by approved registry rows.
+- Added authored tests for importer normalization and product-entry registry contracts. They were not executed.
+- The current database migration still seeds EGP only and the official full-list snapshot has not yet been imported; no new currency is claimed enabled. No tests, lint, build, migration, CI, cash posting, settlement, payout, merge, or deployment was run.
+
+## 2026-11-25 — Owner blanket approval for ISO 4217 currencies
+
+- Recorded the owner's explicit approval for all current ISO 4217 currency entries, not EGP alone.
+- Scope is limited to genuine current currency entries with metadata published by SIX; fund, precious-metal, testing/no-currency and other non-currency codes are excluded from transaction-currency activation.
+- The current migration still seeds EGP only. Full multi-currency enablement requires official List One ingestion/classification and generalized precision-aware product pricing and transaction snapshots; this decision is not mislabeled as implemented support.
+- Automated tests remain paused. No cash posting, collection, payout, settlement, merge or deployment was enabled.
+
+## 2026-11-25 — Owner currency definition status visibility
+
+- Added a server-authorized owner-only status read for the EGP precision definition and connected it to the private owner center.
+- The owner center now distinguishes a source-verified pending definition from an approved definition and can refresh the persisted state after approval; it no longer presents the pending state as permanent after a successful action.
+- No tests, lint, typecheck, build, migration execution, or manual CI run was performed.
+
+## 2026-11-25 — Currency approval retry reconciliation
+
+- Made the owner currency-definition approval action retry-safe: it reads the pending source record, recognizes an already-approved matching source version, and reuses that immutable approval while reconciling any products still pointing at the pending source.
+- A different active definition for the same currency is not silently replaced. New approval remains append-only and owner-confirmed.
+- Automated tests remain paused; no tests or CI were manually started.
+
+## 2026-11-25 — Owner-facing currency precision approval control
+
+- Added the EGP definition approval control to the private owner center. The action is server-authorized against `SWENETR_OWNER_USER_ID`, requires a reason and exact confirmation phrase, and records approver, timestamp and reason in a new immutable definition version.
+- Approval appends rather than edits the source-verified record, then updates existing EGP product definition pointers atomically. Legacy order snapshots remain untouched.
+- Repeated/invalid approval paths remain fail-closed; the owner action does not authorize cash posting, collection, payout or settlement.
+- No tests, lint, typecheck, build, migration execution or manual CI run was performed.
+
+## 2026-11-25 — Currency precision snapshots implemented in source
+
+- Added migration 0282 with an append-only, source-backed currency-definition registry. EGP (818, precision 2) is seeded as source-verified but pending owner approval; no owner identity or approval is fabricated.
+- Added an owner-only append-based approval action. Approval activates a new immutable definition version and repoints existing EGP products atomically, without rewriting order history.
+- Product creation and new order placement now require an approved currency definition. New orders snapshot minor-unit precision and definition version; the order guard rejects missing or mismatched snapshots before a new order can commit.
+- Pending commission vault, destination lines and pending Budget Surplus entries now carry the exact same precision/version snapshot. Fulfillment holds legacy orders without a precision snapshot instead of backfilling or guessing.
+- Added migration-focused tests and updated destination-ledger fixtures/contracts. **Tests, lint, typecheck, build, migration execution and CI remain unrun by instruction.**
+- No commission cash posting, collection, payout, settlement, merge or deployment was activated.
+
+## 2026-11-25 — Currency precision source verified
+
+- Confirmed SIX Group is the official ISO 4217 Maintenance Agency and provides current List One currency/fund code data free of charge.
+- Grounded the initial SWENETR registry scope in EGP only: numeric code 818, minor-unit precision 2, supported by SIX ISO 4217 source evidence. The current product-creation path hardcodes EGP and multiplies major-unit input by 100; no other currency is enabled by implication.
+- Updated the currency precision architecture note with source provenance and the restricted initial allowlist. Schema/runtime propagation is still pending; no currency registry migration or order behavior change is claimed complete.
+- Tests remain paused. No cash posting, promotion, collection, payout, settlement, merge, or deployment was enabled.
+
+## 2026-11-25 — Commission currency precision snapshot gate
+
+- Audited the order, pending-vault, destination-line and pending Budget Surplus schemas. They preserve currency codes and minor-unit amounts but do not preserve a canonical minor-unit precision or currency-definition version.
+- Added `docs/COMMISSION-CURRENCY-PRECISION-SNAPSHOT-20261125.md` specifying an immutable, versioned currency-definition registry, order-time snapshot, exact propagation to pending ledgers, legacy preservation, and fail-closed behavior for unsupported currencies.
+- No precision values were guessed or seeded. A forward-only schema migration is intentionally blocked until the canonical currency-definition source and owner approval workflow are established.
+- Tests remain paused. No cash posting, promotion, collection, payout, settlement, merge, or deployment was enabled.
+
+## 2026-11-25 — Pending destination writer preflight conservation
+
+- Hardened the pending destination statement builder to reject an unapproved destination-policy version, malformed commission totals, and line arrays whose independently summed minor units do not equal the immutable commission before preparing any SQL.
+- Added focused contract tests proving malformed plans fail before database preparation. Tests are authored only and were not executed, consistent with the active correction pause.
+- No cash Budget Surplus posting, pending-vault promotion, collection, payout, settlement, merge, or deployment was enabled.
+
+## 2026-11-25 — Equal-share minor-unit remainder and test pause
+
+- Clarified that equal-share allocations pay each eligible recipient the same whole minor-unit amount; the indivisible remainder is a separate fractional_remainder Budget Surplus line, never selectively awarded to a recipient.
+- Explicitly applied the rule to Association and horizontal merchant referrals and to the equal split between the two vertical transaction sides. The weighted 1:2:4:8 vertical ancestry rule remains weighted and unchanged.
+- Added a focused horizontal three-recipient remainder contract test. The test was added but not executed.
+- Paused automated test-suite, D1 rehearsal and runtime-test commands only on the active correction branch, per owner direction. Lint, typecheck, adaptation/UI checks and builds remain configured. No comprehensive test pass is claimed.
+- Budget Surplus remains a separate owner-only accounting ledger; pending entitlement entries are not collected cash and are not spendable.
+
+## 2026-11-25 — Destination policy and pending subledgers
+
+- Recorded the owner-approved 50/10/20/20 destination schedule, two-sided vertical fallback, executor exclusions, and verified-absence/remainder Budget Surplus rule.
+- Added migration 0280 immutable destination-policy snapshots and evidence-bound V2 minor-unit plans.
+- Added migration 0281 normalized pending destination lines, pending Budget Surplus entitlement entries, immutable completeness commit, and vault-held event guard. Pending surplus is unfunded and is not a cash balance.
+- Added the pending destination ledger writer and wired it into the same gate-closed fulfillment batch as the vault and fulfilled transition.
+- Added SQLite migration contract fixtures and adaptation-contract assertions. CircleCI verify succeeded on PR #169 SHA `5dbf688...`; later documentation commits may trigger a new run. Termux/local Worker-D1 execution remains unverified.
+
+## 2026-11-25 — V4 independent settlement expanded to TAHAWY
+
+- Extended `src/lib/commerce/referral-v4-settlement-plan.ts` with `buildReferralV4SettlementPlanTahawy`, preserving the same independent vertical/horizontal mechanism boundaries for TAHAWY as for minor currency units.
+- V4 routes a verified-absent vertical or horizontal source pool to Budget Surplus within that source component; unverified evidence holds only its own mechanism; a missing vertical side reallocates only within the other eligible vertical tree.
+- Both minor-unit and TAHAWY equal two-sided vertical splits now route an indivisible remainder to their own Budget Surplus component. Both require the approved root-to-leaf 1:2:4 weighting; historical reverse 4:2:1 is rejected.
+- Expanded `tests/referral-v4-independent-settlement-plan.test.ts` to cover TAHAWY independence, absence, odd-unit remainder and weighting-version rejection.
+- Added a V4 schema dependency proposal to the migration ownership map: parallel V4 enrollment/evidence/settlement/line tables, with no pool-transfer table and source mechanism constrained to equal effective mechanism. No migration 0280 or V4 persistence writer has been created.
+- Exact source/test head before the documentation refresh: `db5309f00b9f9808077bbe7df38fadacab73ccf3`; CircleCI verify was pending at https://app.circleci.com/workflow/11c68767-eff5-4284-9134-1cf7538ac7f0/job/e2f35d9c-9303-4c9f-9474-bec71a5819b8. No local Bun/Termux run is claimed.
+- V3 planner, enrollment, settlement and historical rows remain unchanged. V4 is not yet integrated into fulfillment or settlement orchestration. No payout, merge, deployment or production migration occurred.
+
+## 2026-11-25 — Independent referral settlement successor and weighting guard
+
+- Added `src/lib/commerce/referral-v4-settlement-plan.ts` with `REFERRAL_SETTLEMENT_POLICY_V4`. The new pure settlement planner processes vertical and horizontal source pools independently, routes a verified-absent mechanism to Budget Surplus, holds unverified evidence, and never transfers value between mechanisms.
+- Added `tests/referral-v4-independent-settlement-plan.test.ts` covering absent vertical and horizontal paths, vertical-only two-sided redistribution, unverified holds, principal exclusion, root-to-leaf 1:2 weighting and source-pool conservation.
+- Tightened `commission-destination-allocation-v2.ts`: new destination policy now accepts only `registration-tree-v1-child-double-parent` (root-to-leaf 1:2:4). The historical reverse 4:2:1 weighting version is rejected for new destination allocations. Added regression coverage.
+- Existing V3 planner and persisted V3 enrollment policy were not modified. The V4 planner is not yet integrated with fulfillment, enrollment persistence, immutable policy snapshots, a forward migration or Budget Surplus ledger writer.
+- No Bun/Termux execution is claimed; CircleCI exact-head verification remains pending after these source/test changes. No migration, payout, merge, deployment or production write occurred.
+
+## 2026-11-24 — Owner-approved commission destination policy and first pure planner
+
+- Owner resolved the complete 2.50% gross-sale commission destination split: 50% SWENETR project, 10% Association, 20% horizontal merchant-only transaction referral (executor excluded), and 20% vertical referral split 10% per transaction side.
+- If one side has no eligible vertical tree, its 10% moves to the other eligible vertical tree; if neither side has an eligible tree, the full vertical pool moves immediately to Budget Surplus. Horizontal and vertical pools remain independent.
+- Any amount in any channel without an eligible beneficiary moves immediately to the separate Budget Surplus ledger. Unverified evidence remains distinct from confirmed absence and is not silently classified as surplus.
+- Recorded the policy in the owner-policy addendum, commission entitlement core, pending-vault design, architecture priority order, master plan, knowledge-base index and error triage; updated PR #169 description and decision comments.
+- Added pure planner `src/lib/commerce/commission-destination-allocation-v2.ts` and focused tests `tests/commission-destination-allocation-v2.test.ts`. Coverage includes 50/10/20/20 minor-unit conservation, vertical-only two-sided redistribution, horizontal independence, executor exclusion, root-to-leaf 1:2:4 weighting, immediate Budget Surplus for confirmed absence and equal-share remainders, and holding unverified evidence.
+- Planner is not yet integrated into immutable order/allocation snapshots, fulfillment writers, migration 0280+, production settlement ledger or Budget Surplus persistence. Existing V3 settlement planner still contains legacy cross-mechanism transfers; a successor version is required without rewriting historical V3 facts.
+- Current PR #169 head at this changelog entry is `6e18d170def002e193fa2a458b8fe27e7a46e06c`; CircleCI status was pending at the time of the latest exact-head read. PR #97 head `8951db4...` has CircleCI verify success. Termux issue #170 has no runner result.
+- No Termux run, populated D1 upgrade, production acceptance, commission posting, payout, merge, deployment or public release is claimed.
+
+## 2026-11-24 — Pending commission vault source implementation
+
+- New idempotent order placement now persists a complete v5 shared-payer commission snapshot regardless of the commission posting gate. Snapshot validation and migration guards accept three-letter transaction currencies rather than hard-coding EGP.
+- Added migration 0279 with an immutable, SHA-256-bound commission pending vault in policy_review, a separate stockout-route fulfillment evidence anchor, and a database fulfillment guard that accepts either a normal allocation or a matching vault record.
+- Added atomic vault insertion, order transition, route-evidence/session/event writers, and a terminal guard that rejects normal commission allocation posting in the vault path. Fulfilled-order retries verify payload/snapshot hashes and terminal route/audit evidence.
+- Added focused contract tests and updated the adaptation contract for gate-independent snapshots and vault-backed fulfillment. Latest regression coverage requires merchant ancestry evidence for guest orders.
+- Destination allocation remains unresolved (legacy 50/20/20/10 versus later 20% total referral pool split 10%/10%); all v5 entries remain policy_review. No promotion worker/API is implemented. No allocation percentages are inferred.
+- Correction — exact source/test head d82ad5f... reports CircleCI FAILURE: https://app.circleci.com/workflow/4454079c-7636-4f3f-bbfc-bede103872ba/job/5c4485b5-31b6-44db-b517-d3bc107216fd. A prior status read briefly returned success but the later direct status event at 20:21:43 UTC supersedes it; raw failure logs require authentication and the root cause is unknown. This head includes the guest-order merchant ancestry evidence correction and regression test, but is not CI-accepted. Base PR #97 remains failed. No local Termux run, populated pre-0279 upgrade, or production D1 migration is claimed. Production migration, launch activation, money movement, merge and deployment remain unauthorized.
+
+## 2026-11-24 — Repository audit, priority reset, and commission-gate correction
+
+- Reconciled the repository inventory against the active PR/branch graph: 1,587 tree paths, 267 SQL migrations, 200 test files, 134 docs, 88 branches and 65 open Draft PRs. Recorded 34 stale base-SHA records and 23 branches without open PRs for individual disposition; no mass closure or deletion.
+- Reset the controlling dependency order in ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md and aligned the Master Plan, Knowledge Base Index, Execution Register, Error Triage, migration map and test inventory. Existing dated records remain historical evidence rather than competing task queues.
+- Reconciled exact CI evidence: PR #169 current head bb58c5d... passed; subsequent documentation-only head 1f2db3f... also passed. PR #97 base head 79c5168... remains failed with raw cause unverified. No local Bun/Termux run is claimed.
+- Corrected canonical commission policy references: new v5 orders split the 2.50% fee equally between buyer and seller (1.25% each); old buyer-pays-full-2.50% behavior is retained only for immutable v4 historical snapshots.
+- Reconciled the owner-policy addendum's registration weighting: new verified ancestry uses root-to-leaf 1:2:4:8:...; V2 4:2:1 remains historical. The current PR #169 order writer snapshots V1; no historical order or settlement is rewritten.
+- Reframed the commission gate as a ledger-posting control: orders may be created and fulfilled while closed; the commission entitlement is held in the pending vault and promoted exactly once after reopening. The vault is not collection, payout or settlement.
+- Preserved the unresolved destination-allocation conflict (legacy 50/20/20/10 schedule versus later 20% total referral pool split 10%/10%). Vault promotion must remain blocked until an owner-approved destination policy is reconciled; no missing percentage is inferred.
+- No production migration, launch-gate activation, money movement, merge, branch deletion or deployment was performed.
+
 ## 2026-11-21 — Commission rate corrected to 2.5% for launch only
 
 - Replaced the former 1% rate in current policy with 2.5% of gross sale value for qualifying transactions after explicit launch.
@@ -1267,3 +1493,171 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - The race snapshot now also records the immutable allocation identity/status/rule/currency/gross and component split, plus fully qualified reserve row identities; this prevents same-count allocation or reserve rewrites from escaping retry comparison.
 - The race snapshot now includes the full order-linked stockout journey session, ordered hops, fulfilled evidence, and journey event identities/statuses/path hashes, so retries cannot silently alter the route proof while preserving row counts.
 - Association replay additionally requires non-seller beneficiaries, nonblank immutable eligibility snapshots, and nonblank idempotency keys on both cash and TAHAWY surplus destinations.
+
+## 2026-11-25 — Pending Budget Surplus reconciliation guard coverage
+
+- Added migration-backed regression coverage proving pending Budget Surplus rows cannot be updated or deleted, cannot be promoted by changing their status, and remain separate from collected-cash `budget_surplus_entries`.
+- Added a second regression proving a pending-surplus row with an amount that differs from its linked destination line is rejected, and that the linked destination line itself cannot be updated or deleted.
+- Clarified the current owner-approved 50/10/20/20 destination policy, merchant-only horizontal referrals, equal-share minor-unit remainder routing to a separate pending Budget Surplus line, and the distinction between weighted vertical ancestry and equal-share groups in `docs/COMMISSION-ENTITLEMENT-CORE.md`.
+- These are authored source and migration regression assertions only. Tests were not executed under the current pause instruction. Pending-to-cash promotion, reconciliation worker/API, payout, collection, settlement, merge, and deployment remain disabled/unimplemented.
+
+- Added a regression for migration 0281 proving the destination-plan commit row is rejected when normalized destination lines exist but their required pending Budget Surplus mirror entries are missing. The test also asserts that no commit marker is persisted on this incomplete path. Authored coverage only; tests remain paused and unexecuted.
+
+- Added a migration-level regression for the owner-approved equal-split remainder rule: three Association beneficiaries receive 33 minor units each from a 100-unit pool, with the remaining 1 unit recorded as its own fractional_remainder Budget Surplus entitlement; three horizontal merchants receive 66 each from a 200-unit pool, with the remaining 2 units recorded separately. The test asserts these pending entries remain outside the cash budget_surplus_entries ledger. Authored only; automated tests remain paused and unexecuted.
+
+## 2026-11-25 — Financial precision and lifecycle guard hardening
+
+- Hardened the current currency-registry pointer so a withdrawn currency cannot have its metadata rewritten without a new audited activation event. The previous trigger allowed updates while the pointer was already withdrawn.
+- Hardened the commission destination planner to reject an unknown Association evidence state instead of falling through to the verified-present allocation branch.
+- Extended the owner-only pending Budget Surplus read model and developer ledger view to expose each entry's immutable minor-unit precision and currency-definition version. This prevents raw minor-unit values from being presented without their scale context.
+- Added regression assertions for both fail-closed guards. Tests remain authored but unexecuted; no migration was applied and no financial record was changed.
+
+- Added a source-level contract assertion that the owner-only pending Budget Surplus read model returns minor-unit amounts as exact text together with the immutable currency precision and definition-version ID, and that the developer ledger presents the scale metadata while keeping the entry explicitly uncollected. Test authored only; execution remains paused.
+
+- Pending destination writer hardening: the ledger boundary now validates each destination line at runtime instead of trusting TypeScript types alone. It rejects invalid source/destination combinations, malformed project/recipient/held/surplus rows, missing vertical ancestry depth, duplicate entitlement lines, and any mismatch between per-component line totals and the immutable plan summary. The writer still records unfunded pending entitlements only; it does not create cash, receivables, payables, collections, or settlements.
+- Added focused writer regression coverage for valid mirrored surplus writes and rejection of forged recipients, mismatched component totals, and source/destination tampering. Tests are authored only and remain unexecuted under the current pause instruction.
+- Tightened the pending-ledger runtime guard once more so a Budget Surplus destination cannot be persisted with a reward/held disposition; added a focused malformed-surplus regression. Authored only; no tests were run.
+
+
+## 2026-11-25 — Pending destination currency snapshot binding
+
+- Tightened migration 0282 so every pending destination line must match both the immutable order currency precision/version and the pending commission vault precision/version. The pending Budget Surplus mirror remains required to match its exact destination line, including precision and definition-version metadata.
+- Added a source-level regression contract for the order/vault binding and surplus-line scale binding. The regression is authored only; tests remain unexecuted under the current pause instruction.
+- No migration was applied, no pending entitlement was collected or promoted, and no financial record was changed.
+
+## 2026-11-25 — Pending destination commit currency consistency
+
+- Added a final database commit guard requiring the pending vault currency, precision, and definition version to match the immutable order snapshot, and requiring every normalized destination line and pending Budget Surplus mirror to preserve that same scale/version.
+- Extended the migration contract test to cover the final commit guard as well as the individual line and surplus mirror guards. Tests remain authored only and unexecuted; no migration was applied and no financial records were changed.
+
+## 2026-11-25 — Pending vault settlement isolation
+
+- The legacy owner referral-entitlement materialization endpoint now explicitly rejects any order already held in `commission_pending_vault`, before it evaluates legacy V2 or V3 enrollment. This prevents a pending V2 destination plan from being mistaken for an eligible legacy allocation/settlement source.
+- Added a source-contract regression requiring the vault guard to execute before the legacy enrollment/materialization path. No promotion worker or financial posting was introduced; tests remain unexecuted.
+
+## 2026-11-25 — V3 settlement isolation for pending vaults
+
+- Applied the same explicit pending-vault exclusion to the owner V3 settlement preparation endpoint. Both V2 legacy materialization and V3 preparation now reject a pending-vault order before attempting allocation/enrollment reads; neither endpoint can be used as a substitute promotion path.
+- Added a source-contract test for V3 guard ordering. No promotion endpoint, reserve release, payout, or live-currency movement was added. Tests remain unexecuted under the active pause instruction.
+
+## 2026-11-25 — Freeze and replay-verify pending destination commits
+
+- Added database insert barriers so neither pending destination lines nor pending Budget Surplus mirrors can be appended after the per-vault destination-plan commit marker is created.
+- Fulfilled-order replay now checks the immutable vault destination-policy pointer, recomputes the plan and fulfillment-evidence digests from the payload, verifies exactly one matching commit for the current destination policy, and reconciles persisted line counts/totals plus Budget Surplus line and mirror counts/totals. Pre-0280 orders retain the explicit no-plan/no-commit replay path.
+- Added source-contract assertions for post-commit insert barriers and replay verification. Tests remain unexecuted; no migrations have been applied and no financial state has been activated.
+
+
+## 2026-11-25 — V4 referral persistence boundary audit
+
+- Rechecked PR #169 at exact HEAD `094f8004963b6c4b5b278b1b4a1aa050adece804`: still open/Draft/unmerged; base unchanged; GitHub reports `mergeable=false`. Exact-head combined status currently reports `ci/circleci: verify = success`. No manual test or local build was run.
+- Confirmed the V4 ordinary-currency and TAHAWY planners remain pure. The pending destination tables and commit marker persist the V2 destination-plan shape, not a separately committed V4 referral-settlement plan. In particular, V4's unverified vertical hold has no selected side/subpath, so it must not be silently coerced into an ordinary V2 destination line.
+- Recorded the sequential next task in the architecture governance document: define and implement append-only, evidence-bound V4 plan/line/commit persistence with idempotent replay and explicit independent-pool dispositions. No financial postings, reserve release, promotion, payout, or settlement are authorized by this work.
+- Tests remain paused and unexecuted; migrations remain unapplied; no live D1 or historical financial data was changed.
+
+
+## 2026-11-25 — V4 pending referral persistence contract
+
+- Added `docs/REFERRAL-V4-PENDING-PERSISTENCE-DESIGN-20261125.md` specifying the V4 plan envelope, normalized lines, distinct pending-surplus mirrors, immutable commit proof, exact V2 source-pool binding, currency/TAHAWY separation, atomic write/replay, and required regression coverage.
+- The design explicitly preserves an unverified vertical pool as a held line with no selected side; it does not coerce V4 data into the V2 pending destination schema.
+- Next step is schema and writer implementation only. No promotion, cash posting, reserve release, payout, settlement, migration application, or test execution was performed.
+
+
+## 2026-11-25 — V4 currency-minor pending schema
+
+- Added migration 0285 with append-only V4 currency plan, line, pending Budget Surplus mirror and commit tables.
+- Database guards bind each V4 plan to the exact fulfilled vault, V2 destination commit, source evidence digest and approved currency precision/version; commit checks independently conserve vertical and horizontal pools and match canonical plan lines to normalized rows.
+- Added a focused source-contract test file. It remains unexecuted while the owner test pause is active.
+- TAHAWY was intentionally deferred because the current pending-vault payload has no immutable TAHAWY source-pool snapshot. No migration was applied and no financial posting or settlement occurred.
+
+
+## 2026-11-25 — V4 pending currency statement builder and evidence gate
+
+- Added a deterministic V4 currency-minor D1 statement builder. It prepares plan, normalized line, separate pending-surplus mirror and commit statements; it performs no database writes and preserves independent vertical/horizontal conservation.
+- Added source-contract tests for the writer and migration. They remain unexecuted under the test pause.
+- Live integration is intentionally blocked until the pending vault stores complete canonical fulfilled-order horizontal route/event evidence and the V3 evidence contract has a safe representation for guest-customer absence. No mutable-table reconstruction is allowed.
+- No migration was applied; no cash posting, allocation, reserve release, payout or settlement was performed.
+
+
+## 2026-11-25 — V4 evidence-to-line database constraints
+
+Tightened migration 0285 so V4 reward recipients and vertical depth must match the canonical V3 evidence snapshot. Held, verified-absence Budget Surplus, and fractional-remainder classifications are checked against the relevant mechanism evidence state. Added source-contract assertions. No test execution or migration application occurred.
+
+
+## 2026-11-25 — V4 fulfillment evidence provenance refinement
+
+- Refined the V4 integration blocker after tracing the closed-gate fulfillment branch: the pending-vault payload already contains the canonical route-hop path snapshot, its digest, and the horizontal eligibility snapshot/decisions. The missing step is a canonical envelope binding those immutable inputs to the deterministic fulfilled-event key, followed by replay checks against the exact event, vault-evidence row, session, intent, terminal hop, and path digest.
+- Identified a separate vertical provenance mismatch: ancestry is captured as `accepted_preflight`, while the V3 evidence validator currently accepts only `fulfilled_order`. The V4 parser must introduce and verify an explicitly vault-bound preflight provenance contract; it must not relabel the evidence.
+- Guest-customer absence remains an unresolved evidence-rule decision. Guest orders remain excluded from V4 persistence until a dedicated representation and replay validation are defined.
+- No live fulfillment integration, migration application, test execution, financial posting, reserve release, payout, or settlement was performed.
+
+
+## 2026-11-26 — V4 fulfillment integration regression gate
+
+- Added a source-contract test that locks the current fail-closed boundary: the V4 writer is not called by live fulfillment, accepted-preflight ancestry is not silently relabeled as fulfilled-order evidence, and guest customer identity is not fabricated.
+- Refined the remaining horizontal evidence requirements: canonical path JSON alone is insufficient without exact hop/predecessor IDs, allocation-bound fulfilled-vault evidence, fulfilled-event identity/count, and per-hop eligibility evidence IDs in the immutable payload.
+- Tests remain unexecuted under the owner pause. No live integration, migration application, or financial movement occurred.
+
+
+## 2026-11-26 — Immutable V3 route-preflight capture
+
+- The closed-gate pending-vault path now captures the read-only V3 horizontal route preflight for authenticated-customer orders and stores the complete result in `fulfillmentEvidence.referralV3RoutePreflight`.
+- The optional capture includes ordered route-hop identities/predecessors and accepted-order route/event provenance. A failed capture remains null and does not fabricate evidence or change the current fulfillment decision.
+- This does not prove the subsequent fulfilled-vault evidence/event, does not authorize V4 plan creation, and does not alter guest-order handling. V4 remains unwired; tests remain unexecuted.
+
+
+## 2026-11-26 — Vault-bound fulfilled route identifiers
+
+- Generated the route-vault fulfilled-evidence ID and terminal fulfilled-event ID before serializing/hashing the pending-vault payload.
+- Persisted both identifiers in the immutable fulfillment evidence envelope and reused those exact IDs in the same atomic route evidence/session/event batch.
+- This binds intended row identities only; exact persisted-row replay verification remains required before V4 can consume the evidence. No V4 writer integration or test execution occurred.
+
+## 2026-11-26 — V4 pending referral plan integrated into atomic vault fulfillment
+
+- Added a V4 evidence adapter that binds merchant/customer ancestry, guest-customer absence, immutable horizontal route preflight, ordered hop/predecessor identities, eligibility decision snapshots, and the exact planned fulfilled route evidence/event IDs.
+- Preserved provenance explicitly: authenticated ancestry is recorded as accepted_preflight_vault_bound; a guest's null customer identity is recorded as orders.customer_user_id.null_guest_order. Neither is fabricated as a normal registered-customer referral.
+- Included the V4 canonical evidence envelope in the immutable pending-vault payload before hashing.
+- Appended V4 plan, normalized lines, pending Budget Surplus mirrors, and the commit marker to the same D1 batch, after the V2 destination commit and route evidence/session/event statements and before the terminal vault guard.
+- Fulfillment success now requires the V4 commit statement to report a change when a V2 destination plan exists.
+- Added replay verification for exact route evidence/intent/session/event identities, ordered persisted hop material, route snapshot JSON/digest, V4 evidence/plan SHA-256, V2 source evidence hash, independent source-pool reconciliation, normalized V4 lines, and Budget Surplus mirrors.
+- Omitted zero-value reward rows to comply with positive-amount database constraints; indivisible remainders remain separately recorded as Budget Surplus.
+- Added source-contract tests for the integration and replay boundaries. Tests remain unexecuted by instruction; migration 0285 remains unapplied. TAHAWY remains excluded, and no funds are moved or promoted.
+
+CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the CircleCI verify context as success. This workflow was triggered automatically by the branch pushes; no test or CI command was manually started from this session. The automatic run means the earlier test-pause intention was not fully preserved at the workflow level. No migration was applied and no financial action was performed.
+- Corrected the V4 evidence validator to retain the accepted-order preflight provenance for a verified-absent horizontal route; verified-present routes remain fulfilled-session-bound.
+- Added route snapshot digest recomputation during replay and source-contract assertions for absent-route provenance and digest integrity. Tests remain unexecuted.
+
+- Tightened verified-absent horizontal evidence to reject any stray journey, intent, route, snapshot, or hop material and require accepted-order preflight provenance.
+
+
+## 2026-11-26 — V4 verified-absent route provenance alignment
+
+- Corrected the V4 evidence adapter to preserve `stockout_route_order_intents.accepted_order_preflight` as the emitted provenance for a verified-absent horizontal route. The adapter still rejects any unexpected journey, intent, route, snapshot, hop, or recipient material.
+- Added an explicit source-contract assertion that pins the emitted absent-route provenance to the same source accepted by the V3 evidence validator.
+- Tests remain unexecuted under the owner-directed pause; no migration was applied and no financial action occurred.
+
+
+## 2026-11-26 — V4 route-preflight consistency gate
+
+- Added a fail-closed consistency gate before V4 evidence creation: a persisted route intent must match the accepted-order preflight's exact intent, journey, terminal hop, path JSON/digest, and final route ID; absence is accepted only when the preflight independently proves no intent, journey, path, hops, or recipients.
+- An unverified or mismatched route preflight can no longer be persisted into a fulfilled V4 vault that would inevitably fail replay verification. The order remains unfulfilled for review; no absence is inferred and no financial rows are created.
+- Added static source-contract assertions. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-26 — Atomic route-evidence write bound to preflight
+
+- Hardened the fulfilled-route evidence INSERT with exact expected intent ID, terminal route ID, journey ID, terminal hop, path digest, and path JSON predicates. The same values are supplied from the immutable accepted-order preflight already checked against the persisted intent.
+- The evidence INSERT now produces no row if route intent/session material changes between preflight and the atomic fulfillment batch; the existing batch result guard then rejects fulfillment rather than committing mismatched route proof.
+- Added source-contract assertions for the SQL binding and its fulfillment call site. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-26 — V4 weighted vertical recipient index fix
+
+- Corrected the weighted minor-unit reward mapper to receive the share index used to select the matching canonical recipient and ancestry depth. This removes an undefined identifier from the V4 vertical reward path.
+- Added a focused source-contract assertion for index-bound recipient and depth mapping. Tests remain unexecuted under the owner-directed pause.
+
+
+## 2026-11-26 — V4 weighted-share index and zero-row correction
+
+- Corrected V4 vertical reward mapping to retain each share's original recipient index while omitting zero-value shares. Filtering before mapping had shifted indices and could attribute a small positive share to the wrong ancestor.
+- Applied the same positive-share filtering to the deferred TAHAWY vertical planner and prevented zero-value horizontal TAHAWY reward rows when the pool is smaller than the recipient count; the indivisible remainder remains a separate Budget Surplus line.
+- Added low-pool regression cases for root-to-leaf 1:2 weighting and TAHAWY zero-row behavior. Tests remain unexecuted under the owner-directed pause.

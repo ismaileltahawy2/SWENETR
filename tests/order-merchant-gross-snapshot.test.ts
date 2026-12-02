@@ -26,7 +26,9 @@ beforeEach(() => {
       status TEXT NOT NULL DEFAULT 'pending',
       commission_total_minor INTEGER,
       buyer_commission_minor INTEGER,
-      buyer_payable_total_minor INTEGER
+      seller_commission_minor INTEGER,
+      buyer_payable_total_minor INTEGER,
+      seller_net_minor INTEGER
     );
   `);
   db.exec(readFileSync(join(import.meta.dir,
@@ -36,23 +38,23 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 describe("immutable merchant gross order snapshot", () => {
-  test("stores merchant gross and buyer-paid 250bp commission as separate order-time facts", () => {
+  test("stores merchant gross and shared 250bp commission as separate order-time facts", () => {
     const merchant = calculateMerchantListedOrderPrice(10_000, 1);
     const buyerFee = calculateBuyerPaidCommissionOrderPrice(10_000, 1);
     db.query(`
       INSERT INTO orders (
         id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,
-        commission_snapshot_required,commission_total_minor,buyer_commission_minor,buyer_payable_total_minor
-      ) VALUES (?,?,?,?,?,'EGP',1,?,?,?)
+        commission_snapshot_required,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+      ) VALUES (?,?,?,?,?,'EGP',1,?,?,?,?,?)
     `).run(
       "gross-snapshot-order", merchant.merchantUnitGrossMinor, merchant.quantity,
       merchant.merchantGrossTotalMinor, merchant.merchantGrossTotalMinor,
-      buyerFee.commissionMinor, buyerFee.buyerCommissionMinor, buyerFee.buyerPayableTotalMinor,
+      buyerFee.commissionMinor, buyerFee.buyerCommissionMinor, buyerFee.sellerCommissionMinor, buyerFee.buyerPayableTotalMinor, buyerFee.sellerNetMinor,
     );
 
     expect(db.query(`
       SELECT unit_price_minor,quantity,total_minor,commission_basis_minor,currency,
-        commission_snapshot_required,commission_total_minor,buyer_commission_minor,buyer_payable_total_minor
+        commission_snapshot_required,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
       FROM orders WHERE id='gross-snapshot-order'
     `).get()).toEqual({
       unit_price_minor: 10_000,
@@ -62,8 +64,10 @@ describe("immutable merchant gross order snapshot", () => {
       currency: "EGP",
       commission_snapshot_required: 1,
       commission_total_minor: 250,
-      buyer_commission_minor: 250,
-      buyer_payable_total_minor: 10_250,
+      buyer_commission_minor: 125,
+      seller_commission_minor: 125,
+      buyer_payable_total_minor: 10_125,
+      seller_net_minor: 9_875,
     });
   });
 
@@ -136,4 +140,29 @@ describe("immutable merchant gross order snapshot", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='invalid-gross'").get())
       .toEqual({ count: 0 });
   });
+  test("allows exactly one legacy gross-basis initialization only before any allocation exists", () => {
+    db.query(`
+      INSERT INTO orders (
+        id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,commission_snapshot_required
+      ) VALUES ('legacy-initializable',1000,2,2000,0,'EGP',0)
+    `).run();
+
+    db.query("UPDATE orders SET commission_basis_minor=total_minor WHERE id='legacy-initializable'").run();
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='legacy-initializable'").get())
+      .toEqual({ commission_basis_minor: 2000 });
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=1999 WHERE id='legacy-initializable'").run())
+      .toThrow(/merchant-listed order gross and currency snapshots are immutable/);
+
+    db.query(`
+      INSERT INTO orders (
+        id,unit_price_minor,quantity,total_minor,commission_basis_minor,currency,commission_snapshot_required
+      ) VALUES ('legacy-allocated',1000,2,2000,0,'EGP',0)
+    `).run();
+    db.query("INSERT INTO commission_allocations (id,order_id) VALUES ('existing-allocation','legacy-allocated')").run();
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=total_minor WHERE id='legacy-allocated'").run())
+      .toThrow(/merchant-listed order gross and currency snapshots are immutable/);
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='legacy-allocated'").get())
+      .toEqual({ commission_basis_minor: 0 });
+  });
+
 });

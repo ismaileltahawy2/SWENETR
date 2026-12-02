@@ -26,6 +26,24 @@ import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-jo
 import { toVerifiedRoleAncestry } from "../commerce/referral-role-ancestry";
 import { resolveHorizontalReferralEligibilityEvidence } from "../commerce/horizontal-referral-eligibility-evidence";
 
+const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250bp-shared-payers";
+
+/** Historical V3 settlement is not a fallback writer for the canonical V5 commission engine. */
+async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof requireDb>, orderId: string) {
+  const rows = await db.prepare(
+    "SELECT commission_policy_version,commission_destination_policy_version FROM orders WHERE id=? LIMIT 2",
+  ).bind(orderId).all<{commission_policy_version:string|null;commission_destination_policy_version:string|null}>();
+  if (!Array.isArray(rows.results) || rows.results.length !== 1) {
+    return {ok:false as const,reason:"order_policy_snapshot_ambiguous" as const};
+  }
+  const policy = rows.results[0];
+  if (policy.commission_policy_version === LEGACY_REFERRAL_SETTLEMENT_POLICY_V5
+    || policy.commission_destination_policy_version !== null) {
+    return {ok:false as const,reason:"canonical_commission_engine_owns_v5_order" as const};
+  }
+  return {ok:true as const};
+}
+
 export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
@@ -35,6 +53,17 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
       return { ok: false as const, message: "إعداد خطة إحالة V3 متاح لصاحب المشروع فقط." };
     }
     const db = requireDb();
+    const policyGuard = await guardLegacyReferralSettlementPolicy(db,data.orderId);
+    if (!policyGuard.ok) return policyGuard;
+    const pendingVaults = await db.prepare(
+      "SELECT id FROM commission_pending_vault WHERE order_id=? LIMIT 2",
+    ).bind(data.orderId).all<{id:string}>();
+    if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+      return { ok:false as const, reason:"commission_vault_ambiguous" as const };
+    }
+    if (pendingVaults.results.length === 1) {
+      return { ok:false as const, reason:"commission_vault_promotion_not_implemented" as const };
+    }
     const rows = await db.prepare(
       "SELECT a.id AS allocation_id,o.status AS order_status FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN commission_referral_v3_policy_enrollments e ON e.order_id=o.id AND e.allocation_id=a.id WHERE o.id=? LIMIT 2"
     ).bind(data.orderId).all<{ allocation_id:string; order_status:string }>();
@@ -69,6 +98,8 @@ async function loadReferralSettlementPreviewEvidence(
   orderId: string,
   allowExistingMaterialization = false,
 ) {
+  const policyGuard = await guardLegacyReferralSettlementPolicy(db,orderId);
+  if (!policyGuard.ok) return policyGuard;
   const source = await db.prepare(`
     SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,o.commission_basis_minor,
@@ -624,6 +655,17 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     return { ok:false as const, message:"إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  const policyGuard = await guardLegacyReferralSettlementPolicy(db,data.orderId);
+  if (!policyGuard.ok) return policyGuard;
+  const pendingVaults = await db.prepare(
+    "SELECT id,state FROM commission_pending_vault WHERE order_id=? LIMIT 2",
+  ).bind(data.orderId).all<{id:string;state:string}>();
+  if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+    return { ok:false as const, reason:"commission_vault_ambiguous" as const };
+  }
+  if (pendingVaults.results.length === 1) {
+    return { ok:false as const, reason:"commission_vault_promotion_not_implemented" as const };
+  }
   const v3Enrollments = await db.prepare(
     "SELECT id FROM commission_referral_v3_policy_enrollments WHERE order_id=? LIMIT 2",
   ).bind(data.orderId).all<{id:string}>();

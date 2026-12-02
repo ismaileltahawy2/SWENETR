@@ -5,6 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", 
 const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const login = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
 const identityApi = readFileSync(new URL("../src/lib/api/identity.functions.ts", import.meta.url), "utf8");
+const fulfillmentApi = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
 describe("customer-owned order history boundary", () => {
   test("derives the customer from the authenticated session and rejects other roles", () => {
@@ -56,7 +57,7 @@ describe("customer-owned order history boundary", () => {
     expect(handler).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
     expect(handler).toContain(".bind(data.orderId, actor.id)");
     expect(handler).toContain("LEFT JOIN products p");
-    expect(handler).toContain("event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+    expect(handler).toContain("event_type IN ('created', 'accepted', 'fulfilled', 'cancelled', 'partially_cancelled')");
     expect(handler).toContain("ORDER BY created_at ASC, id ASC");
     expect(handler).toContain("LIMIT 20");
     expect(handler).not.toContain("customer_phone");
@@ -67,13 +68,78 @@ describe("customer-owned order history boundary", () => {
     expect(handler).not.toMatch(/INSERT INTO|UPDATE orders|DELETE FROM/i);
   });
 
-  test("account renders order details and a read-only lifecycle timeline without customer cancellation", () => {
+  test("fulfilled status and customer-visible fulfilled event commit in the same batch", () => {
+    expect(fulfillmentApi).toContain("SELECT ?,?,'fulfilled'");
+    expect(fulfillmentApi).toContain("const fulfilledEventIndex=statements.length");
+    expect(fulfillmentApi).toContain("WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')");
+    expect(fulfillmentApi).toContain("!results[fulfilledEventIndex]?.meta?.changes");
+    expect(fulfillmentApi).toContain("'fulfilled_event_guard'");
+    expect(fulfillmentApi).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e");
+    expect(fulfillmentApi).toContain("e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=?");
+    expect(fulfillmentApi.indexOf("const fulfilledEventIndex=statements.length")).toBeLessThan(fulfillmentApi.indexOf("'fulfilled_event_guard'"));
+    expect(fulfillmentApi.indexOf("buildOrderVaultFulfillmentTransition")).toBeLessThan(fulfillmentApi.indexOf("const fulfilledEventIndex=statements.length"));
+  });
+
+  test("account renders a read-only lifecycle timeline and a separate automatic partial-cancellation command", () => {
     expect(account).toContain("getMyOrderDetails({ data: { orderId } })");
     expect(account).toContain("orderDetails[order.id].events.map");
     expect(account).toContain("aria-expanded={expandedOrderId === order.id}");
     expect(account).toContain("التسلسل الزمني");
-    expect(account).toContain("لا ينفذ هذا العرض أي تغيير على الطلب");
+    expect(account).toContain("partiallyCancelOrder");
+    expect(account).toContain("تنفيذ الإلغاء الجزئي تلقائيًا");
+    expect(account).toContain("دون انتظار موافقة التاجر");
     expect(account).not.toContain("cancelMyOrder");
     expect(account).not.toContain("إلغاء الطلب الآن");
   });
+});
+
+
+  test("creation, acceptance, full cancellation and partial cancellation bind lifecycle events to their committed state changes", async () => {
+    const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
+    const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
+    const partialCancellation = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
+    const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+
+    // Creation emits its event only after the order row exists, and success/replay
+    // requires that exact event rather than an order row by itself.
+    expect(placement).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created'");
+    expect(placement).toContain("e.id=? AND e.event_type='created'");
+    expect(placement).toContain("prior.has_created_event !== 1");
+
+    // Acceptance is a pending -> accepted transition followed by an event in the
+    // same batch; its NULL-order sentinel forces rollback if either is absent.
+    expect(acceptance).toContain("status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
+    expect(acceptance).toContain("SELECT ?,?,?,?,? WHERE changes()=1");
+    expect(acceptance).toContain("'acceptance_guard'");
+    expect(acceptance).toContain("hasCommittedAcceptance");
+
+    // Full cancellation binds the event to the successful status transition and
+    // uses an atomic sentinel; retry reconciliation requires the actor-bound event.
+    expect(cancellation).toContain("status='cancelled'");
+    expect(cancellation).toContain("SELECT ?,?,?,?,? WHERE changes()=1");
+    expect(cancellation).toContain("'cancellation_guard'");
+    expect(cancellation).toContain("hasCommittedCancellation");
+
+    // Partial cancellation uses one immutable adjustment/event pair; replay is
+    // accepted only when the linked event and the exact idempotency identity exist.
+    expect(partialCancellation).toContain("e.quantity_adjustment_id=a.id");
+    expect(partialCancellation).toContain("e.event_type='partially_cancelled'");
+    expect(partialCancellation).toContain("quantity_adjustment_id");
+    expect(partialCancellation).toContain("'partial_event_guard'");
+    expect(partialCancellation).toContain("prior.requested_quantity!==data.quantity");
+  });
+
+
+test("customer order read models expose exact TAHAWY payer amounts and hide rounded v5 payer projections", () => {
+  const source = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+  const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
+  expect(source).toContain("remaining_buyer_commission_tahawy");
+  expect(source).toContain("remaining_seller_commission_tahawy");
+  expect(source).toContain("remaining_buyer_payable_total_tahawy");
+  expect(source).toContain("CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor");
+  expect(source).toContain("const canonicalUnsigned = /^(0|[1-9][0-9]*)$/");
+  expect(source).toContain("BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare");
+  expect(account).toContain("formatTahawyCurrencyAmount");
+  expect(account).toContain("commission_payer_tahawy_rule_version");
+  expect(account).toContain("عمولة المشتري الدقيقة 1.25%");
 });

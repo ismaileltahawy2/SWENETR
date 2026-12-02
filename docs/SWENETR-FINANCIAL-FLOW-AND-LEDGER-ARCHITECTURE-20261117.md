@@ -1,7 +1,15 @@
+# Current financial-policy amendment — 2026-11-24
+
+The current owner-approved ordinary-sale commission remains 2.50% of gross sale value, with new v5 payer responsibility split buyer 1.25% / seller 1.25%. Destination allocation is 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical (10% per transaction side). If one vertical path is authoritatively absent, its share is redistributed only to the other eligible vertical path; if both are absent, the full vertical pool goes to Budget Surplus. Horizontal and vertical pools are independent. Any amount without an eligible beneficiary moves immediately to the separate Budget Surplus ledger; unverified evidence remains held, not surplus. Exclude both transaction principals from referral rewards and exclude the executing merchant from horizontal rewards.
+
+The legacy component columns can represent the same numeric 50/20/20/10 amounts (project/tree/horizontal/Association), but the new destination semantics require a separate policy version. V3 cross-mechanism transfer records remain immutable and historical. Migrations 0280–0281 and gate-closed fulfillment snapshot the V2 destination policy and evidence-bound minor-unit plan, persist normalized destination lines, and write a separate pending Budget Surplus entitlement subledger. Pending surplus is unfunded and is not part of the collected-cash Budget Surplus ledger. Pre-0280 orders remain not_snapshotted. Pure V4 referral minor-unit and TAHAWY planners/tests are committed; complete V4 all-destination integration, funded cash/TAHAWY posting, exactly-once promotion and reconciliation remain incomplete. Keep the pending-vault promotion gate closed until these are implemented and verified.
+
+---
+
 # SWENETR — Financial Flow and Ledger Architecture
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
-**Status:** Source-backed financial architecture map. It documents current code/schema boundaries and unresolved policy conflicts; it does not authorize a financial writer, payout, collection or production activation.
+**Status:** Source-backed financial architecture map. The 2026-11-24 destination policy is resolved; its V4 implementation and persistence integration remain incomplete. This document does not authorize a financial writer, payout, collection or production activation.
 
 ## 1. Financial architecture objective
 

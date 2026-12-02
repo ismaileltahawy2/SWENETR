@@ -1,3 +1,5 @@
+> **Superseded implementation notice — 2026-11-27:** This document preserves the 2026-11-26 v2 design checkpoint. Its migration `0278_tahawy_order_payer_snapshot.sql`, helper `commission-tahawy-order-snapshot.ts`, and v2 payer rule are superseded and are not part of the reconciled implementation. The active exact payer rule is v3, integrated through migrations 0296–0299 and `commission-payer-tahawy.ts`. The active contract and verification evidence are recorded in `COMMISSION-PAYER-TAHAWY-EQUAL-SPLIT-CORRECTION-20261127.md`. Historical v4/v5 snapshots remain unchanged.
+
 # Ordinary-sale commission payer split correction — 2026-11-26
 
 ## Controlling owner decision

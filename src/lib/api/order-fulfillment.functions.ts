@@ -1,12 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
-import { bindings } from "../bindings.server";
+import { digestHex } from "../server/request-security.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
-import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
-import { buildOrderFulfillmentAtomicStatementPlan } from "../commerce/order-fulfillment-atomic-statement-plan";
-import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
@@ -16,10 +13,10 @@ import { loadFulfilledOrderReplayAllocation } from "../commerce/fulfilled-order-
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
-import { buildCommissionAllocationInsertPlan } from "../commerce/commission-allocation-insert-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, reviseCommissionPayerTahawyOrderLine, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
 
-import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
+import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
 
 import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
@@ -27,14 +24,23 @@ import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
-import { prepareReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-preparer";
 
-import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
-import { prepareReferralV3FulfillmentAllocation } from "../commerce/referral-v3-fulfillment-allocation-preparer";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
+import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
+import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
+import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
+import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
+import { buildRouteChainVaultFulfilledEvent } from "../commerce/route-chain-vault-fulfilled-event-writer";
+import { buildVaultFulfillmentGuard } from "../commerce/terminal-vault-fulfillment-guard-writer";
+import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
+import { buildPendingReferralV4FulfillmentEvidence } from "../commerce/commission-pending-referral-v4-fulfillment-evidence";
+import { buildPendingHorizontalEligibilityStatements } from "../commerce/pending-horizontal-eligibility-writer";
+
+import { validateReferralV3OrderEvidence, digestReferralV3OrderEvidenceSnapshot } from "../commerce/referral-v3-order-evidence";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: ReferralDistributionPolicyVersion; created_at: string };
@@ -55,15 +61,21 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
-        id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
+      let order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+        id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
         commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
-        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;
+        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;commission_destination_policy_version:string|null;
+        idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;
+        buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;
+        commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id) {
+        return { ok: false as const, message: "الطلب لا يحتوي على لقطة دقة عملة موثقة؛ تم إبقاؤه للمراجعة دون إعادة تفسير الطلب القديم أو إنشاء قيود مالية." };
+      }
       if (!hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor: order.unit_price_minor,
         quantity: order.quantity,
@@ -86,8 +98,563 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       })) {
         return {
           ok: false as const,
-          message: "لا يمكن إكمال الطلب ماليًا لأن لقطة عمولة المشتري غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
+          message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
         };
+      }
+      let originalPayerTahawySnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
+      if (order.commission_payer_tahawy_rule_version !== null) {
+        try {
+          if (order.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION) throw new Error("unsupported payer rule");
+          originalPayerTahawySnapshot = snapshotCommissionPayerTahawyOrderLine({
+            lineId:order.idempotency_key,merchantId:user.id,unitPriceMinor:order.unit_price_minor,
+            quantity:order.quantity,currency:order.currency,
+            currencyMinorUnitPrecision:order.currency_minor_unit_precision!,
+            currencyDefinitionVersionId:order.currency_definition_version_id!,
+          });
+          const expectedPayerJson=JSON.stringify(originalPayerTahawySnapshot);
+          if (order.commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
+            || order.buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
+            || order.seller_commission_tahawy!==originalPayerTahawySnapshot.sellerCommissionTahawy
+            || order.budget_surplus_remainder_tahawy!==originalPayerTahawySnapshot.budgetSurplusRemainderTahawy
+            || order.commission_payer_tahawy_snapshot_json!==expectedPayerJson
+            || order.commission_payer_tahawy_snapshot_sha256!==await digestHex(expectedPayerJson)) {
+            throw new Error("payer snapshot mismatch");
+          }
+        } catch {
+          return {ok:false as const,message:"لقطة توزيع TAHAWY للطلب غير مكتملة أو تغيرت؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+        }
+      }
+      const originalOrderQuantity = order.quantity;
+      const adjustmentResult = await db.prepare(
+        "SELECT id,sequence_number,accepted_quantity,remaining_quantity,actor_user_id,actor_role,original_snapshot_sha256,adjustment_snapshot_sha256,created_at,payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,cancelled_payer_seller_commission_tahawy FROM order_quantity_adjustments WHERE order_id=? ORDER BY sequence_number ASC",
+      ).bind(order.id).all<{
+        id:string;sequence_number:number;accepted_quantity:number;remaining_quantity:number;actor_user_id:string;actor_role:"customer"|"merchant";
+        original_snapshot_sha256:string;adjustment_snapshot_sha256:string;created_at:string;
+        payer_rule_version:string|null;original_payer_commission_total_tahawy:string|null;
+        original_payer_buyer_commission_tahawy:string|null;original_payer_seller_commission_tahawy:string|null;
+        previous_remaining_payer_commission_total_tahawy:string|null;previous_remaining_payer_buyer_commission_tahawy:string|null;
+        previous_remaining_payer_seller_commission_tahawy:string|null;remaining_payer_commission_total_tahawy:string|null;
+        remaining_payer_buyer_commission_tahawy:string|null;remaining_payer_seller_commission_tahawy:string|null;
+        adjustment_cancelled_payer_commission_total_tahawy:string|null;adjustment_cancelled_payer_buyer_commission_tahawy:string|null;
+        adjustment_cancelled_payer_seller_commission_tahawy:string|null;cancelled_payer_commission_total_tahawy:string|null;
+        cancelled_payer_buyer_commission_tahawy:string|null;cancelled_payer_seller_commission_tahawy:string|null;
+      }>();
+      const quantityAdjustments = adjustmentResult.results ?? [];
+      const cancelledQuantity = quantityAdjustments.reduce((sum,row)=>sum+row.accepted_quantity,0);
+      if (!Number.isSafeInteger(cancelledQuantity) || cancelledQuantity < 0 || cancelledQuantity >= originalOrderQuantity
+        || quantityAdjustments.some((row,index)=>row.remaining_quantity !== originalOrderQuantity
+          - quantityAdjustments.slice(0,index+1).reduce((total,item)=>total+item.accepted_quantity,0))) {
+        return {ok:false as const,message:"سجل تعديلات الكمية غير متسق مع الكمية الأصلية؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+      }
+      const remainingOrderQuantity = originalOrderQuantity-cancelledQuantity;
+      let effectivePayerTahawySnapshot = originalPayerTahawySnapshot;
+      if (originalPayerTahawySnapshot) {
+        try {
+          let previousPayerSnapshot = originalPayerTahawySnapshot;
+          for (const adjustment of quantityAdjustments) {
+            const revisedPayer = reviseCommissionPayerTahawyOrderLine({
+              original:originalPayerTahawySnapshot,
+              remainingQuantity:adjustment.remaining_quantity,
+            });
+            const deltaTotal=BigInt(previousPayerSnapshot.commissionTahawy)-BigInt(revisedPayer.remaining.commissionTahawy);
+            const deltaBuyer=BigInt(previousPayerSnapshot.buyerCommissionTahawy)-BigInt(revisedPayer.remaining.buyerCommissionTahawy);
+            const deltaSeller=BigInt(previousPayerSnapshot.sellerCommissionTahawy)-BigInt(revisedPayer.remaining.sellerCommissionTahawy);
+            if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
+              || adjustment.original_payer_commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
+              || adjustment.original_payer_buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
+              || adjustment.original_payer_seller_commission_tahawy!==originalPayerTahawySnapshot.sellerCommissionTahawy
+              || adjustment.previous_remaining_payer_commission_total_tahawy!==previousPayerSnapshot.commissionTahawy
+              || adjustment.previous_remaining_payer_buyer_commission_tahawy!==previousPayerSnapshot.buyerCommissionTahawy
+              || adjustment.previous_remaining_payer_seller_commission_tahawy!==previousPayerSnapshot.sellerCommissionTahawy
+              || adjustment.remaining_payer_commission_total_tahawy!==revisedPayer.remaining.commissionTahawy
+              || adjustment.remaining_payer_buyer_commission_tahawy!==revisedPayer.remaining.buyerCommissionTahawy
+              || adjustment.remaining_payer_seller_commission_tahawy!==revisedPayer.remaining.sellerCommissionTahawy
+              || adjustment.adjustment_cancelled_payer_commission_total_tahawy!==deltaTotal.toString()
+              || adjustment.adjustment_cancelled_payer_buyer_commission_tahawy!==deltaBuyer.toString()
+              || adjustment.adjustment_cancelled_payer_seller_commission_tahawy!==deltaSeller.toString()
+              || adjustment.cancelled_payer_commission_total_tahawy!==revisedPayer.cancelledCommissionTahawy
+              || adjustment.cancelled_payer_buyer_commission_tahawy!==revisedPayer.cancelledBuyerCommissionTahawy
+              || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy
+              || deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n
+              || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
+              throw new Error("TAHAWY quantity-adjustment evidence does not match deterministic reconstruction");
+            }
+            previousPayerSnapshot=revisedPayer.remaining;
+          }
+          effectivePayerTahawySnapshot=previousPayerSnapshot;
+        } catch {
+          return {ok:false as const,message:"سجل فروق TAHAWY للإلغاء الجزئي غير مكتمل أو لا يطابق اللقطة الأصلية؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+        }
+      } else if (quantityAdjustments.some(row => row.payer_rule_version!==null)) {
+        return {ok:false as const,message:"سجل تعديل الكمية يحمل لقطة TAHAWY دون وجود لقطة أصلية مطابقة؛ أوقفنا الإتمام للمراجعة."};
+      }
+      const quantityAdjustmentEvidenceSha256 = await digestHex(JSON.stringify(quantityAdjustments));
+      if (cancelledQuantity > 0) {
+        let revised;
+        try {
+          revised = reviseBuyerPaidCommissionOrderSnapshot({
+            original:{
+              unitPriceMinor:order.unit_price_minor,quantity:originalOrderQuantity,currency:order.currency,
+              totalMinor:order.total_minor,commissionBasisMinor:order.commission_basis_minor,
+              commissionSnapshotRequired:order.commission_snapshot_required,
+              commissionPolicyVersion:order.commission_policy_version,
+              commissionTransactionKind:order.commission_transaction_kind,
+              commissionRateRuleVersion:order.commission_rate_rule_version,
+              commissionRateBasisPoints:order.commission_rate_basis_points,
+              commissionPayerRuleVersion:order.commission_payer_rule_version,
+              commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
+              commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
+              sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
+              sellerNetMinor:order.seller_net_minor,
+            },
+            remainingQuantity:remainingOrderQuantity,
+          });
+        } catch {
+          return {ok:false as const,message:"تعذر إعادة اشتقاق لقطة العمولة للكمية المتبقية مع الحفاظ على سياسة المشتري والبائع؛ أوقفنا الإتمام للمراجعة."};
+        }
+        order = {
+          ...order,
+          quantity:remainingOrderQuantity,
+          total_minor:revised.remainingGrossMinor,
+          commission_basis_minor:revised.remainingGrossMinor,
+          commission_total_minor:revised.remainingCommissionMinor,
+          buyer_commission_minor:revised.remainingBuyerCommissionMinor,
+          seller_commission_minor:revised.remainingSellerCommissionMinor,
+          buyer_payable_total_minor:revised.remainingBuyerPayableTotalMinor,
+          seller_net_minor:revised.remainingSellerNetMinor,
+        };
+      }
+      if (order.status === "fulfilled") {
+        const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,effective_payer_snapshot_json,effective_payer_snapshot_sha256 FROM commission_pending_vault WHERE order_id=?")
+          .bind(order.id).first<{
+            id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string;
+            destination_policy_version:string|null;destination_plan_sha256:string|null;destination_plan_status:"not_snapshotted"|"snapshot_approved_pending";
+            currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;gross_minor:number;
+            commission_tahawy:string|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
+            transaction_referral_share_tahawy:string|null;association_share_tahawy:string|null;
+            tahawy_rate_rule_version:string|null;tahawy_split_rule_version:string|null;tahawy_tree_weighting_rule_version:string|null;
+            payer_commission_tahawy_rule_version:string|null;payer_commission_total_tahawy:string|null;
+            payer_buyer_commission_tahawy:string|null;payer_seller_commission_tahawy:string|null;
+            payer_budget_surplus_remainder_tahawy:string|null;payer_snapshot_json:string|null;payer_snapshot_sha256:string|null;
+            effective_payer_commission_total_tahawy:string|null;effective_payer_buyer_commission_tahawy:string|null;
+            effective_payer_seller_commission_tahawy:string|null;effective_payer_budget_surplus_remainder_tahawy:string|null;
+            effective_payer_snapshot_json:string|null;effective_payer_snapshot_sha256:string|null;
+          }>();
+        if (heldVault) {
+          let payloadValid: boolean;
+          try {
+            const parsed=JSON.parse(heldVault.payload_json) as {
+              schemaVersion?:number;snapshot?:Record<string,unknown>;
+              tahawyPolicy?:{plan?:{commissionTahawy?:string;projectTahawy?:string;associationTahawy?:string;
+                referralTreeTahawy?:string;transactionReferralTahawy?:string;totalAccountedTahawy?:string;
+                rateRuleVersion?:string;splitRuleVersion?:string;treeWeightingRuleVersion?:string;lines?:unknown[]};
+                planSha256?:string;evidenceSha256?:string;status?:string};
+            };
+            const components=parsed.snapshot?.tahawyComponents as Record<string,unknown>|undefined;
+            const snapshotAdjustmentIds=parsed.snapshot?.quantityAdjustmentIds;
+            const adjustmentEvidenceValid=Array.isArray(snapshotAdjustmentIds)
+              && JSON.stringify(snapshotAdjustmentIds)===JSON.stringify(quantityAdjustments.map(row=>row.id))
+              && parsed.snapshot?.quantityAdjustmentsSha256===quantityAdjustmentEvidenceSha256
+              && parsed.snapshot?.originalQuantity===originalOrderQuantity
+              && parsed.snapshot?.cancelledQuantity===cancelledQuantity
+              && parsed.snapshot?.quantity===order.quantity;
+            const payerSnapshotValid=order.commission_payer_tahawy_rule_version===null
+               ? heldVault.payer_commission_tahawy_rule_version===null
+                 && heldVault.payer_commission_total_tahawy===null
+                 && heldVault.payer_buyer_commission_tahawy===null
+                 && heldVault.payer_seller_commission_tahawy===null
+                 && heldVault.payer_budget_surplus_remainder_tahawy===null
+                 && heldVault.payer_snapshot_json===null && heldVault.payer_snapshot_sha256===null
+                 && heldVault.effective_payer_commission_total_tahawy===null
+                 && heldVault.effective_payer_buyer_commission_tahawy===null
+                 && heldVault.effective_payer_seller_commission_tahawy===null
+                 && heldVault.effective_payer_budget_surplus_remainder_tahawy===null
+                 && heldVault.effective_payer_snapshot_json===null && heldVault.effective_payer_snapshot_sha256===null
+                 && parsed.snapshot?.commissionPayerTahawyRuleVersion===null
+                 && parsed.snapshot?.effectiveCommissionPayerTahawySnapshotJson===null
+               : heldVault.payer_commission_tahawy_rule_version===order.commission_payer_tahawy_rule_version
+                 && heldVault.payer_commission_total_tahawy===order.commission_total_tahawy
+                 && heldVault.payer_buyer_commission_tahawy===order.buyer_commission_tahawy
+                 && heldVault.payer_seller_commission_tahawy===order.seller_commission_tahawy
+                 && heldVault.payer_budget_surplus_remainder_tahawy===order.budget_surplus_remainder_tahawy
+                 && heldVault.payer_snapshot_json===order.commission_payer_tahawy_snapshot_json
+                 && heldVault.payer_snapshot_sha256===order.commission_payer_tahawy_snapshot_sha256
+                 && parsed.snapshot?.commissionPayerTahawyRuleVersion===order.commission_payer_tahawy_rule_version
+                 && parsed.snapshot?.commissionTotalTahawy===order.commission_total_tahawy
+                 && parsed.snapshot?.buyerCommissionTahawy===order.buyer_commission_tahawy
+                 && parsed.snapshot?.sellerCommissionTahawy===order.seller_commission_tahawy
+                 && parsed.snapshot?.budgetSurplusRemainderTahawy===order.budget_surplus_remainder_tahawy
+                 && parsed.snapshot?.commissionPayerTahawySnapshotJson===order.commission_payer_tahawy_snapshot_json
+                 && parsed.snapshot?.commissionPayerTahawySnapshotSha256===order.commission_payer_tahawy_snapshot_sha256
+                 && typeof heldVault.payer_snapshot_json==="string"
+                 && await digestHex(heldVault.payer_snapshot_json)===heldVault.payer_snapshot_sha256
+                 && heldVault.effective_payer_commission_total_tahawy===effectivePayerTahawySnapshot?.commissionTahawy
+                 && heldVault.effective_payer_commission_total_tahawy===heldVault.commission_tahawy
+                 && heldVault.effective_payer_buyer_commission_tahawy===effectivePayerTahawySnapshot?.buyerCommissionTahawy
+                 && heldVault.effective_payer_seller_commission_tahawy===effectivePayerTahawySnapshot?.sellerCommissionTahawy
+                 && heldVault.effective_payer_budget_surplus_remainder_tahawy===effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy
+                 && parsed.snapshot?.effectiveCommissionTotalTahawy===effectivePayerTahawySnapshot?.commissionTahawy
+                 && parsed.snapshot?.effectiveBuyerCommissionTahawy===effectivePayerTahawySnapshot?.buyerCommissionTahawy
+                 && parsed.snapshot?.effectiveSellerCommissionTahawy===effectivePayerTahawySnapshot?.sellerCommissionTahawy
+                 && parsed.snapshot?.effectiveBudgetSurplusRemainderTahawy===effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy
+                 && heldVault.effective_payer_snapshot_json===JSON.stringify(effectivePayerTahawySnapshot)
+                 && parsed.snapshot?.effectiveCommissionPayerTahawySnapshotJson===heldVault.effective_payer_snapshot_json
+                 && parsed.snapshot?.effectiveCommissionPayerTahawySnapshotSha256===heldVault.effective_payer_snapshot_sha256
+                 && typeof heldVault.effective_payer_snapshot_json==="string"
+                 && await digestHex(heldVault.effective_payer_snapshot_json)===heldVault.effective_payer_snapshot_sha256;
+             const tahawySnapshotValid=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2
+              ? parsed.snapshot?.commissionTahawy===heldVault.commission_tahawy
+                && parsed.snapshot?.tahawyRateRuleVersion===heldVault.tahawy_rate_rule_version
+                && parsed.snapshot?.tahawySplitRuleVersion===heldVault.tahawy_split_rule_version
+                && parsed.snapshot?.tahawyTreeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
+                && components?.project===heldVault.project_share_tahawy
+                && components?.association===heldVault.association_share_tahawy
+                && components?.referralTree===heldVault.referral_tree_share_tahawy
+                && components?.transactionReferral===heldVault.transaction_referral_share_tahawy
+                && parsed.tahawyPolicy?.plan?.commissionTahawy===heldVault.commission_tahawy
+                && !!parsed.tahawyPolicy?.planSha256 && !!parsed.tahawyPolicy?.evidenceSha256
+              : heldVault.commission_tahawy===null && parsed.tahawyPolicy?.status==="not_snapshotted";
+            payloadValid=parsed.schemaVersion===1 && !!parsed.snapshot && adjustmentEvidenceValid && payerSnapshotValid && tahawySnapshotValid
+              && await digestHex(heldVault.payload_json)===heldVault.payload_sha256
+              && await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256
+              && parsed.snapshot.orderId===order.id && parsed.snapshot.merchantId===user.id
+              && parsed.snapshot.grossMinor===order.commission_basis_minor
+              && parsed.snapshot.currency===order.currency
+              && heldVault.gross_minor===order.commission_basis_minor
+              && heldVault.currency===order.currency
+              && heldVault.currency_minor_unit_precision===order.currency_minor_unit_precision
+              && heldVault.currency_definition_version_id===order.currency_definition_version_id
+              && parsed.snapshot.commissionTotalMinor===order.commission_total_minor
+              && parsed.snapshot.buyerCommissionMinor===order.buyer_commission_minor
+              && parsed.snapshot.sellerCommissionMinor===order.seller_commission_minor
+              && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
+              && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
+          } catch { payloadValid=false; }
+          const [guard,routeEvidence,destinationCommit,tahawyCommit,horizontalEligibilityRows]=await Promise.all([
+            db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
+              .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
+            db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
+              .bind(order.id,order.id,order.id,order.id,order.id).first<{intent_count:number;evidence_count:number;session_count:number;event_count:number}>(),
+            db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_minor,c.surplus_line_count,c.surplus_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id) AS actual_total_minor,(SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=c.vault_id AND l.destination='budget_surplus') AS actual_surplus_line_total_minor,(SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_count,(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=c.vault_id) AS actual_surplus_total_minor FROM commission_pending_destination_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
+              .bind(heldVault.id,order.id).all<{plan_sha256:string;evidence_sha256:string;line_count:number;total_minor:number;surplus_line_count:number;surplus_total_minor:number;actual_line_count:number;actual_total_minor:number;actual_surplus_line_count:number;actual_surplus_line_total_minor:number;actual_surplus_count:number;actual_surplus_total_minor:number}>(),
+
+            db.prepare("SELECT c.plan_sha256,c.evidence_sha256,c.line_count,c.total_input_tahawy,c.total_accounted_tahawy,c.project_total_tahawy,c.association_total_tahawy,c.vertical_total_tahawy,c.horizontal_total_tahawy,(SELECT COUNT(*) FROM commission_pending_tahawy_lines l WHERE l.vault_id=c.vault_id) AS actual_line_count,(SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_tahawy_lines l ON l.id=e.line_id WHERE l.vault_id=c.vault_id AND e.unit_domain='tahawy_units') AS actual_ledger_count FROM commission_pending_tahawy_plan_commits c WHERE c.vault_id=? AND c.order_id=? LIMIT 2")
+              .bind(heldVault.id,order.id).all<{
+                plan_sha256:string;evidence_sha256:string;line_count:number;total_input_tahawy:string;total_accounted_tahawy:string;
+                project_total_tahawy:string;association_total_tahawy:string;vertical_total_tahawy:string;horizontal_total_tahawy:string;
+                actual_line_count:number;actual_ledger_count:number;
+              }>(),
+            db.prepare("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE vault_id=? AND order_id=?")
+              .bind(heldVault.id,order.id).first<{count:number}>(),
+          ]);
+          let routeValid=routeEvidence?.intent_count===0
+            ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
+            : routeEvidence?.intent_count===1 && routeEvidence.evidence_count===1 && routeEvidence.session_count===1 && routeEvidence.event_count===1;
+          try {
+            const routePayload=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
+              routeIntent?:{id?:string;journey_id?:string|null;terminal_hop_id?:string|null;path_snapshot_sha256?:string|null}|null;
+              routeFulfilledEvidenceId?:string|null;routeFulfilledEventId?:string|null;
+              referralV3RoutePreflight?:{evidence?:{state?:string};journeyId?:string|null;intentId?:string|null;
+                terminalHopId?:string|null;pathSnapshotJson?:string|null;pathSnapshotSha256?:string|null;
+                hops?:Array<{hopId:string;journeyId:string;predecessorHopId:string|null;routeId:string;hopIndex:number;
+                  originalProductId:string;originalMerchantId:string;receivingProductId:string;receivingMerchantId:string;
+                  canonicalProductId:string;manufacturingYear:string;routeStatus:string}>}|null;
+            }};
+            const proof=routePayload.fulfillmentEvidence;
+            const intent=proof?.routeIntent;
+            const preflight=proof?.referralV3RoutePreflight;
+            if(routeEvidence?.intent_count===0){
+              routeValid=routeValid && !intent && proof?.routeFulfilledEvidenceId===null
+                && proof?.routeFulfilledEventId===null && preflight?.evidence?.state==="verified_absent";
+            } else {
+              const evidenceId=proof?.routeFulfilledEvidenceId;
+              const eventId=proof?.routeFulfilledEventId;
+              const journeyId=preflight?.journeyId;
+              const intentId=preflight?.intentId;
+              const terminalHopId=preflight?.terminalHopId;
+              const pathSha=preflight?.pathSnapshotSha256;
+              const pathJson=preflight?.pathSnapshotJson;
+              const expectedHops=preflight?.hops;
+              const exactIds=[evidenceId,eventId,journeyId,intentId,terminalHopId,pathSha,pathJson,intent?.id,intent?.journey_id,intent?.terminal_hop_id,intent?.path_snapshot_sha256];
+              if(exactIds.some((value)=>typeof value!=="string" || value.length===0)
+                || preflight?.evidence?.state!=="verified_present"
+                || intent?.id!==intentId || intent?.journey_id!==journeyId
+                || intent?.terminal_hop_id!==terminalHopId || intent?.path_snapshot_sha256!==pathSha){
+                routeValid=false;
+              } else {
+                const [exactEvidence,exactIntent,exactSession,exactEvent,exactHops]=await Promise.all([
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_vault_fulfilled_evidence WHERE id=? AND vault_id=? AND order_id=? AND journey_id=? AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(evidenceId,heldVault.id,order.id,journeyId,terminalHopId,pathSha).first<{count:number}>(),
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_order_intents WHERE id=? AND order_id=? AND journey_id=? AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(intentId,order.id,journeyId,terminalHopId,pathSha).first<{count:number}>(),
+                  db.prepare("SELECT COUNT(*) AS count,path_snapshot_json FROM stockout_route_chain_sessions WHERE id=? AND order_id=? AND status='fulfilled' AND terminal_hop_id=? AND path_snapshot_sha256=?")
+                    .bind(journeyId,order.id,terminalHopId,pathSha).first<{count:number;path_snapshot_json:string}>(),
+                  db.prepare("SELECT COUNT(*) AS count FROM stockout_route_chain_events WHERE id=? AND journey_id=? AND order_id=? AND from_status='order_pending' AND to_status='fulfilled' AND idempotency_key=?")
+                    .bind(eventId,journeyId,order.id,"journey-fulfilled:"+order.id).first<{count:number}>(),
+                  db.prepare("SELECT id AS hop_id,journey_id,predecessor_hop_id,route_id,hop_index,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot FROM stockout_route_chain_hops WHERE journey_id=? ORDER BY hop_index ASC,id ASC")
+                    .bind(journeyId).all<{hop_id:string;journey_id:string;predecessor_hop_id:string|null;route_id:string;hop_index:number;
+                      original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;
+                      canonical_product_id:string;manufacturing_year:string;route_status_snapshot:string}>(),
+                ]);
+                const persistedHops=exactHops.results ?? [];
+                const expectedHopMaterial=(expectedHops ?? []).map((hop)=>[
+                  hop.hopId,hop.journeyId,hop.predecessorHopId,hop.routeId,hop.hopIndex,
+                  hop.originalProductId,hop.originalMerchantId,hop.receivingProductId,hop.receivingMerchantId,
+                  hop.canonicalProductId,hop.manufacturingYear,hop.routeStatus,
+                ]);
+                const persistedHopMaterial=persistedHops.map((hop)=>[
+                  hop.hop_id,hop.journey_id,hop.predecessor_hop_id,hop.route_id,hop.hop_index,
+                  hop.original_product_id,hop.original_merchant_id,hop.receiving_product_id,hop.receiving_merchant_id,
+                  hop.canonical_product_id,hop.manufacturing_year,hop.route_status_snapshot,
+                ]);
+                const recomputedPathSha=await digestHex(pathJson as string);
+                routeValid=routeValid && recomputedPathSha===pathSha
+                  && exactEvidence?.count===1 && exactIntent?.count===1
+                  && exactSession?.count===1 && exactSession.path_snapshot_json===pathJson
+                  && exactEvent?.count===1 && expectedHops?.length===persistedHops.length
+                  && JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial);
+              }
+            }
+          } catch { routeValid=false; }
+          let destinationCommitValid: boolean;
+          try {
+            const parsed=JSON.parse(heldVault.payload_json) as {
+              destinationPolicy?:{
+                status?:string;policyVersion?:string;planSha256?:string;evidenceSha256?:string;
+                plan?:{lines?:unknown[];totalAccountedMinor?:number};
+              };
+              fulfillmentEvidence?:Record<string,unknown>;
+            };
+            const policy=parsed.destinationPolicy;
+            const fulfillmentEvidence=parsed.fulfillmentEvidence;
+            const commits=destinationCommit.results ?? [];
+            if (order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
+              const commit=commits.length===1 ? commits[0] : null;
+              destinationCommitValid=!!policy && policy.status==="snapshot_approved_pending"
+                && policy.policyVersion===COMMISSION_DESTINATION_POLICY_V2
+                && !!policy.plan && Array.isArray(policy.plan.lines)
+                && typeof policy.plan.totalAccountedMinor==="number"
+                && !!policy.planSha256 && !!policy.evidenceSha256
+                && await digestHex(JSON.stringify(policy.plan))===policy.planSha256
+                && !!fulfillmentEvidence
+                && await digestHex(JSON.stringify({
+                  verticalAncestryEvidence:fulfillmentEvidence.verticalAncestryEvidence,
+                  channelAvailability:fulfillmentEvidence.channelAvailability,
+                  associationIdentity:fulfillmentEvidence.associationIdentity,
+                  associationCandidates:fulfillmentEvidence.associationCandidates,
+                }))===policy.evidenceSha256
+                && !!commit
+                && heldVault.destination_policy_version===policy.policyVersion
+                && heldVault.destination_plan_sha256===policy.planSha256
+                && heldVault.destination_plan_status==="snapshot_approved_pending"
+                && commit.plan_sha256===policy.planSha256
+                && commit.evidence_sha256===policy.evidenceSha256
+                && commit.line_count===policy.plan.lines.length
+                && commit.total_minor===policy.plan.totalAccountedMinor
+                && commit.total_minor===order.commission_total_minor
+                && commit.actual_line_count===commit.line_count
+                && commit.actual_total_minor===commit.total_minor
+                && commit.surplus_line_count===commit.actual_surplus_line_count
+                && commit.surplus_total_minor===commit.actual_surplus_line_total_minor
+                && commit.surplus_line_count===commit.actual_surplus_count
+                && commit.surplus_total_minor===commit.actual_surplus_total_minor;
+            } else {
+              destinationCommitValid=order.commission_destination_policy_version===null
+                && heldVault.destination_policy_version===null
+                && heldVault.destination_plan_sha256===null
+                && heldVault.destination_plan_status==="not_snapshotted"
+                && commits.length===0 && policy?.status==="not_snapshotted";
+            }
+          } catch { destinationCommitValid=false; }
+          let referralV4CommitValid=false;
+          try {
+            const commits = (await db.prepare(`SELECT p.source_destination_commit_id,p.currency,p.currency_minor_unit_precision,
+              p.currency_definition_version_id,p.vertical_pool_minor,p.horizontal_pool_minor,p.total_input_minor,
+              p.total_accounted_minor,p.evidence_json,p.evidence_sha256,p.source_fulfillment_evidence_sha256,p.plan_json,p.plan_sha256,p.line_count,
+              c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+              c.line_count AS committed_line_count,c.total_input_minor AS committed_total_input_minor,
+              c.vertical_pool_minor AS committed_vertical_pool_minor,c.horizontal_pool_minor AS committed_horizontal_pool_minor,
+              c.surplus_line_count,c.surplus_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_line_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id) AS actual_total_minor,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='vertical') AS actual_vertical_minor,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.mechanism='horizontal') AS actual_horizontal_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count,
+              (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_mirror_total_minor,
+              (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions h WHERE h.vault_id=p.vault_id) AS actual_eligibility_count
+              FROM commission_pending_referral_v4_plans p
+              JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
+              WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
+                source_destination_commit_id:string;currency:string;currency_minor_unit_precision:number;currency_definition_version_id:string;
+                vertical_pool_minor:number;horizontal_pool_minor:number;total_input_minor:number;total_accounted_minor:number;
+                evidence_json:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
+                committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;committed_total_input_minor:number;
+                committed_vertical_pool_minor:number;committed_horizontal_pool_minor:number;surplus_line_count:number;surplus_total_minor:number;
+                actual_line_count:number;actual_total_minor:number;actual_vertical_minor:number;actual_horizontal_minor:number;
+                actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
+                actual_eligibility_count:number;
+              }>());
+            const v4Rows=commits.results ?? [];
+            const payload=JSON.parse(heldVault.payload_json) as {
+              fulfillmentEvidence?:{
+                referralV4OrderEvidence?:unknown;
+                verticalAncestryEvidence?:{merchant?:unknown;customer?:unknown};
+                channelAvailability?:{
+                  horizontalReferralEligibilitySnapshotSha256?:string|null;
+                  horizontalReferralEligibilityDecisions?:Array<Record<string,unknown>>;
+                };
+                referralV3RoutePreflight?:unknown;
+                routeFulfilledEvidenceId?:string|null;routeFulfilledEventId?:string|null;
+              };
+              destinationPolicy?:{plan?:{lines?:Array<{sourceComponent:string;amountMinor:number}>}};
+            };
+            if(order.commission_destination_policy_version===COMMISSION_DESTINATION_POLICY_V2){
+              const row=v4Rows.length===1?v4Rows[0]:null;
+              if(row && payload.fulfillmentEvidence?.referralV4OrderEvidence
+                && payload.fulfillmentEvidence.verticalAncestryEvidence?.merchant
+                && payload.fulfillmentEvidence.channelAvailability
+                && payload.fulfillmentEvidence.referralV3RoutePreflight){
+                const fulfillment=payload.fulfillmentEvidence;
+                const verticalEvidence=fulfillment.verticalAncestryEvidence!;
+                const availability=fulfillment.channelAvailability!;
+                const rebuiltEvidence=await buildPendingReferralV4FulfillmentEvidence({
+                  orderId:order.id,
+                  merchantId:user.id,
+                  customerId:order.customer_user_id,
+                  merchantPath:verticalEvidence.merchant as never,
+                  customerPath:order.customer_user_id
+                    ? verticalEvidence.customer as never
+                    : null,
+                  routePreflight:fulfillment.referralV3RoutePreflight as never,
+                  eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
+                  eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
+                    ...decision,
+                    id:"horizontal-referral-eligibility-preflight:"+order.id+":"+String(decision.routeHopId ?? ""),
+                  })) as never,
+                  fulfilledEvidenceId:fulfillment.routeFulfilledEvidenceId ?? null,
+                  fulfilledEventId:fulfillment.routeFulfilledEventId ?? null,
+                });
+                if(JSON.stringify(rebuiltEvidence.orderEvidence)!==JSON.stringify(fulfillment.referralV4OrderEvidence))
+                  throw new Error("V4 canonical evidence does not match the immutable source envelope");
+                const verified=validateReferralV3OrderEvidence(fulfillment.referralV4OrderEvidence as never);
+                const evidenceSha=await digestReferralV3OrderEvidenceSnapshot(verified);
+                const sourceLines=payload.destinationPolicy?.plan?.lines ?? [];
+                const expectedEligibilityCount=availability.horizontalReferralEligibilityDecisions?.length ?? 0;
+                const sourceVertical=sourceLines.filter((line)=>line.sourceComponent==="vertical").reduce((sum,line)=>sum+line.amountMinor,0);
+                const sourceHorizontal=sourceLines.filter((line)=>line.sourceComponent==="horizontal").reduce((sum,line)=>sum+line.amountMinor,0);
+                const sourceCommit=destinationCommit.results?.length===1?destinationCommit.results[0]:null;
+                const plan=JSON.parse(row.plan_json) as {snapshotCanonicalMaterial?:string;totalInputMinor?:number;totalAccountedMinor?:number;lines?:unknown[]};
+                referralV4CommitValid= row.source_destination_commit_id===heldVault.id+":destination-plan-commit"
+                  && row.currency===order.currency
+                  && row.currency_minor_unit_precision===order.currency_minor_unit_precision
+                  && row.currency_definition_version_id===order.currency_definition_version_id
+                  && row.evidence_json===verified.snapshotCanonicalMaterial
+                  && row.evidence_sha256===evidenceSha
+                  && !!sourceCommit && row.source_fulfillment_evidence_sha256===sourceCommit.evidence_sha256
+                  && row.vertical_pool_minor===sourceVertical && row.horizontal_pool_minor===sourceHorizontal
+                  && await digestHex(row.plan_json)===row.plan_sha256
+                  && plan.snapshotCanonicalMaterial===row.evidence_json
+                  && plan.totalInputMinor===row.total_input_minor
+                  && plan.totalAccountedMinor===row.total_accounted_minor
+                  && row.total_input_minor===row.vertical_pool_minor+row.horizontal_pool_minor
+                  && row.vertical_pool_minor===row.actual_vertical_minor
+                  && row.horizontal_pool_minor===row.actual_horizontal_minor
+                  && row.line_count===plan.lines?.length
+                  && row.line_count===row.actual_line_count
+                  && row.total_input_minor===row.actual_total_minor
+                  && row.plan_sha256===row.committed_plan_sha256
+                  && row.evidence_sha256===row.committed_evidence_sha256
+                  && row.line_count===row.committed_line_count
+                  && row.total_input_minor===row.committed_total_input_minor
+                  && row.vertical_pool_minor===row.committed_vertical_pool_minor
+                  && row.horizontal_pool_minor===row.committed_horizontal_pool_minor
+                  && row.surplus_line_count===row.actual_surplus_line_count
+                  && row.surplus_total_minor===row.actual_surplus_total_minor
+                  && row.surplus_line_count===row.actual_surplus_count
+                  && row.surplus_total_minor===row.actual_surplus_mirror_total_minor
+                  && row.actual_eligibility_count===expectedEligibilityCount;
+              }
+            } else {
+              const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_plans WHERE vault_id=?")
+                .bind(heldVault.id).first<{count:number}>();
+              referralV4CommitValid=(count?.count ?? 0)===0 && v4Rows.length===0;
+            }
+          } catch { referralV4CommitValid=false; }
+          let tahawyCommitValid: boolean;
+          try {
+            const payload=JSON.parse(heldVault.payload_json) as {
+              destinationPolicy?:{evidenceSha256?:string};
+              tahawyPolicy?:{
+                status?:string;planSha256?:string;evidenceSha256?:string;
+                plan?:{
+                  commissionTahawy?:string;totalAccountedTahawy?:string;projectTahawy?:string;
+                  associationTahawy?:string;referralTreeTahawy?:string;transactionReferralTahawy?:string;
+                  rateRuleVersion?:string;splitRuleVersion?:string;treeWeightingRuleVersion?:string;lines?:unknown[];
+                };
+              };
+            };
+            const commits=tahawyCommit.results ?? [];
+            if(order.commission_destination_policy_version===COMMISSION_DESTINATION_POLICY_V2){
+              const commit=commits.length===1?commits[0]:null;
+              const policy=payload.tahawyPolicy;
+              const plan=policy?.plan;
+              const expectedTahawy=splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+              tahawyCommitValid=!!commit && !!policy && !!plan && Array.isArray(plan.lines)
+                && !!policy.planSha256 && await digestHex(JSON.stringify(plan))===policy.planSha256
+                && policy.evidenceSha256===payload.destinationPolicy?.evidenceSha256
+                && policy.evidenceSha256===commit.evidence_sha256
+                && plan.commissionTahawy===calculateCommissionTahawy(BigInt(order.commission_basis_minor)).toString()
+                && plan.totalAccountedTahawy===plan.commissionTahawy
+                && plan.projectTahawy===expectedTahawy.projectTahawy.toString()
+                && plan.associationTahawy===expectedTahawy.associationTahawy.toString()
+                && plan.referralTreeTahawy===expectedTahawy.referralTreeTahawy.toString()
+                && plan.transactionReferralTahawy===expectedTahawy.transactionReferralTahawy.toString()
+                && plan.rateRuleVersion===heldVault.tahawy_rate_rule_version
+                && plan.splitRuleVersion===heldVault.tahawy_split_rule_version
+                && plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
+                && plan.treeWeightingRuleVersion===order.referral_tree_rule_version
+                && heldVault.commission_tahawy===plan.commissionTahawy
+                && heldVault.project_share_tahawy===plan.projectTahawy
+                && heldVault.association_share_tahawy===plan.associationTahawy
+                && heldVault.referral_tree_share_tahawy===plan.referralTreeTahawy
+                && heldVault.transaction_referral_share_tahawy===plan.transactionReferralTahawy
+                && commit.plan_sha256===policy.planSha256
+                && commit.line_count===plan.lines.length
+                && commit.line_count===commit.actual_line_count
+                && commit.line_count===commit.actual_ledger_count
+                && commit.total_input_tahawy===plan.commissionTahawy
+                && commit.total_accounted_tahawy===plan.totalAccountedTahawy
+                && commit.project_total_tahawy===plan.projectTahawy
+                && commit.association_total_tahawy===plan.associationTahawy
+                && commit.vertical_total_tahawy===plan.referralTreeTahawy
+                && commit.horizontal_total_tahawy===plan.transactionReferralTahawy;
+            } else {
+              const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_tahawy_plan_commits WHERE vault_id=?")
+                .bind(heldVault.id).first<{count:number}>();
+              tahawyCommitValid=(count?.count ?? 0)===0 && commits.length===0
+                && heldVault.commission_tahawy===null && heldVault.project_share_tahawy===null
+                && heldVault.referral_tree_share_tahawy===null && heldVault.transaction_referral_share_tahawy===null
+                && heldVault.association_share_tahawy===null
+                && heldVault.tahawy_rate_rule_version===null && heldVault.tahawy_split_rule_version===null
+                && heldVault.tahawy_tree_weighting_rule_version===null
+                && payload.tahawyPolicy?.status==="not_snapshotted";
+            }
+          } catch { tahawyCommitValid=false; }
+          let horizontalEligibilityValid: boolean;
+          try {
+            const envelope=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
+              channelAvailability?:{horizontalReferralEligibilityDecisions?:unknown[]};
+            }};
+            const expected=envelope.fulfillmentEvidence?.channelAvailability?.horizontalReferralEligibilityDecisions;
+            horizontalEligibilityValid=Array.isArray(expected)
+              && expected.length===horizontalEligibilityRows?.count;
+          } catch { horizontalEligibilityValid=false; }
+          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
+            return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
+          return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
+        }
       }
       if (order.status === "fulfilled") {
         // A lost response may cause the client to retry after the original atomic
@@ -218,196 +785,385 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      const allocationId = uuid();
-      // Preserve the independent vertical and horizontal commission pools.
-      // Sole-present-path fallback is applied only between the two vertical role paths.
-      const channelAvailability = await loadOrderReferralChannelAvailability(
-        db,order,user.id,"order_pending",
-      );
-      if (!channelAvailability.routeValid) {
-        return { ok:false as const, message:"مسار الإحالة المرتبط بالطلب غير مكتمل أو غير متطابق؛ لم يتم إنشاء أي قيد مالي." };
-      }
-      if (!channelAvailability.horizontalReferralEligibilitySnapshotJson
-        || !channelAvailability.horizontalReferralEligibilitySnapshotSha256) {
-        return { ok:false as const, message:"تعذر تثبيت دليل أهلية الإحالة الأفقية وقت إتمام الطلب؛ أوقفنا إنشاء القيود حتى تكتمل أدلة المخزون." };
-      }
-      const fulfillmentPlan = buildCommissionFulfillmentPlan(
-        order.commission_basis_minor,
-        order.referral_distribution_policy_version,
-        channelAvailability,
-      );
-      const { baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation } = fulfillmentPlan;
-      const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED)
-        && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2;
-      const referralV2Preparation = await prepareReferralV2FulfillmentEvidence({
-        db: db as never,
-        enabled: !referralV3FulfillmentEnabled,
-        policyVersion: order.referral_distribution_policy_version,
-        orderId: order.id,
-        allocationId,
-        merchantId: user.id,
-        customerId: order.customer_user_id,
-        treeRuleVersion: order.referral_tree_rule_version,
-      });
-      if (!referralV2Preparation.ok) {
-        return { ok:false as const, message:referralV2Preparation.message };
-      }
-      const referralV2FulfillmentEvidence = referralV2Preparation.evidence;
-      const v3Preparation = await prepareReferralV3FulfillmentAllocation({
-        db: db as never,
-        enabled: referralV3FulfillmentEnabled,
-        orderId: order.id,
-        merchantId: user.id,
-        customerId: order.customer_user_id,
-        allocation,
-        baseAllocation,
-        tahawyAllocation,
-        baseTahawyAllocation,
-      });
-      if (!v3Preparation.ok) return { ok:false as const, message:v3Preparation.message };
-      const fulfillmentAllocation = v3Preparation.allocation;
-      const fulfillmentTahawyAllocation = v3Preparation.tahawyAllocation;
-      const referralShareMinor = fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor;
-      // Verified registration ancestry is resolved independently from the order's free-text referral code.
-      const associationCandidates = await loadAssociationFulfillmentCandidates(
-        db as never,
-        order.canonical_product_id ?? null,
-        user.id,
-      );
-      const identity = associationCandidates.identity;
-      const candidates = { results: associationCandidates.candidates };
-      const associationFulfillmentPlan = buildAssociationFulfillmentPlan(
-        allocation.associationPoolMinor,
-        user.id,
-        candidates.results ?? [],
-      );
-      const { distribution, matchedProductByMerchant } = associationFulfillmentPlan;
-      // Hoist immutable row identities once so later evidence snapshots can bind
-      // to the exact rows inserted by this same fulfillment statement plan.
-      const routeFulfilledEvidenceId = uuid();
-      const routeFulfilledEventId = uuid();
-      const horizontalEligibilityDecisionRows = channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
-        id: uuid(),
-        decision,
-      }));
-      const allocationInsertPlan = buildCommissionAllocationInsertPlan({
-        allocationId,
-        orderId: order.id,
-        currency: order.currency,
-        grossMinor: order.commission_basis_minor,
-        commissionMinor: fulfillmentAllocation.commissionMinor,
-        commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
-        projectShareMinor: fulfillmentAllocation.projectShareMinor,
-        referralShareMinor,
-        associationPoolMinor: fulfillmentAllocation.associationPoolMinor,
-        referralTreeShareMinor: fulfillmentAllocation.referralTreeShareMinor,
-        transactionReferralShareMinor: fulfillmentAllocation.transactionReferralShareMinor,
-        commissionTahawy: fulfillmentTahawyAllocation.commissionTahawy.toString(),
-        projectTahawy: fulfillmentTahawyAllocation.projectTahawy.toString(),
-        referralTreeTahawy: fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
-        transactionReferralTahawy: fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),
-        associationTahawy: fulfillmentTahawyAllocation.associationTahawy.toString(),
-        tahawyRuleVersion: TAHAWY_COMMISSION_RULE_VERSION,
-        ruleVersion: allocation.ruleVersion,
-        referralTreeRuleVersion: order.referral_tree_rule_version,
-        referralDistributionPolicyVersion: order.referral_distribution_policy_version,
-        referralChannelRuleVersion: REFERRAL_CHANNEL_RULE_VERSION_V2,
-        horizontalReferralRuleVersion: channelAvailability.horizontalReferralRuleVersion,
-        horizontalReferralEligibilitySnapshotJson: channelAvailability.horizontalReferralEligibilitySnapshotJson,
-        horizontalReferralEligibilitySnapshotSha256: channelAvailability.horizontalReferralEligibilitySnapshotSha256,
-        merchantId: user.id,
-        canonicalProductId: order.canonical_product_id ?? null,
-        referralCode: order.referral_code,
-      });
-      const allocationInsertSql = allocationInsertPlan.sql;
-      const allocationInsertValues = allocationInsertPlan.values;
-      const atomicStatementPlan = buildOrderFulfillmentAtomicStatementPlan({
-        db,
-        createId: uuid,
-        orderId: order.id,
-        merchantId: user.id,
-        customerId: order.customer_user_id,
-        currency: order.currency,
-        allocationId,
-        allocationRuleVersion: allocation.ruleVersion,
-        allocationInsert: allocationInsertPlan,
-        horizontalEligibilityDecisionRows,
-        componentAmounts: {
-          project: fulfillmentTahawyAllocation.projectTahawy,
-          referralTree: fulfillmentTahawyAllocation.referralTreeTahawy,
-          transactionReferral: fulfillmentTahawyAllocation.transactionReferralTahawy,
-          association: fulfillmentTahawyAllocation.associationTahawy,
-        },
-        referralShareMinor,
-        associationPoolMinor: allocation.associationPoolMinor,
-        associationPoolTahawy: tahawyAllocation.associationTahawy,
-        eligibleMerchantIds: distribution.eligibleMerchantIds,
-        associationRewards: distribution.rewards,
-        matchedProductByMerchant,
-        canonicalProductId: order.canonical_product_id,
-        identityNeedsReview: identity?.verification_status !== "verified" || typeof identity?.verified_at !== "string" || identity.verified_at.trim().length === 0,
-        identityVerificationStatus: identity?.verification_status ?? null,
-        identityVerifiedAt: identity?.verified_at ?? null,
-        routeFulfilledEvidenceId,
-        routeFulfilledEventId,
-        referralV2Evidence: referralV2FulfillmentEvidence,
-      });
-      const { statements, fulfillmentTransitionResultIndex } = atomicStatementPlan;
-      let batchStatements: unknown[] = statements;
-      let actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex;
-      if (referralV3FulfillmentEnabled && (referralShareMinor > 0
-        || fulfillmentTahawyAllocation.referralTreeTahawy + fulfillmentTahawyAllocation.transactionReferralTahawy > 0n)) {
-        if (!order.customer_user_id) {
-          return { ok:false as const, message:"لا يمكن تشغيل مسار V3 لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
+      // All new commission writes go through the pending vault and canonical journal.
+      // Legacy allocation writers remain unreachable compatibility code for historical review only.
+      const mustHoldCommission = true;
+      if(mustHoldCommission){
+        const channelAvailability=await loadOrderReferralChannelAvailability(db,order,user.id,"order_pending");
+        if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
+          || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
+          return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
+        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id);
+        const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
+          i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status,s.path_snapshot_json
+          FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
+          WHERE i.order_id=?`).bind(order.id).first<{
+            id:string;route_id:string;journey_id:string|null;terminal_hop_id:string|null;path_snapshot_sha256:string|null;
+            canonical_product_id:string;receiving_product_id:string;receiving_merchant_id:string;session_status:string|null;path_snapshot_json:string|null;
+          }>();
+        if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
+          return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
+        let referralV3RoutePreflight: Awaited<ReturnType<typeof loadReferralV3HorizontalMerchantPreflight>> | null;
+        try {
+          referralV3RoutePreflight = await loadReferralV3HorizontalMerchantPreflight(db as never,order.id,user.id);
+        } catch {
+          referralV3RoutePreflight = null;
         }
-        if (!v3Preparation.preflights) {
-          return { ok:false as const, message:"تعذر استكمال فحوص V3 المسبقة أو بناء أدلة التسوية الذرية؛ أوقفنا إتمام الطلب دون إنشاء قيود." };
+        type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
+        let merchantPath: RoleAncestryResult | null;
+        let customerPath: RoleAncestryResult | null;
+        let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null;
+        try {
+          merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
+          customerPath = order.customer_user_id
+            ? await loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")
+            : null;
+          const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
+            && merchantPath.evidence.orderId === order.id
+            && merchantPath.evidence.subjectId === user.id
+            && !!merchantPath.evidence.snapshotDigest;
+          const customerEvidenceComplete = !order.customer_user_id || (
+            customerPath?.evidence.authoritativeComplete === true
+            && customerPath.evidence.orderId === order.id
+            && customerPath.evidence.subjectId === order.customer_user_id
+            && !!customerPath.evidence.snapshotDigest
+          );
+          if (!merchantEvidenceComplete || !customerEvidenceComplete) {
+            return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+          }
+          verticalAncestryEvidence = {
+            merchant:merchantPath,
+            customer:customerPath ?? {state:"not_applicable",reason:"guest order has no authenticated customer account"},
+          };
+        } catch {
+          return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
         }
-        const v3Batch = await buildReferralV3FulfillmentBatchPlan(db as never, {
-          orderId: order.id,
-          merchantId: user.id,
-          customerId: order.customer_user_id,
-          productId: order.product_id,
-          canonicalProductId: order.canonical_product_id,
-          allocationId,
-          currency: order.currency,
-          treeWeightingRuleVersion: order.referral_tree_rule_version,
-          verticalSourcePoolMinor: fulfillmentAllocation.referralTreeShareMinor,
-          horizontalSourcePoolMinor: fulfillmentAllocation.transactionReferralShareMinor,
-          verticalSourcePoolTahawy: fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
-          horizontalSourcePoolTahawy: fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),
-          horizontalReferralRuleVersion: channelAvailability.horizontalReferralRuleVersion,
-          horizontalEligibilitySnapshotJson: channelAvailability.horizontalReferralEligibilitySnapshotJson!,
-          horizontalEligibilitySnapshotSha256: channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
-          eligibilityDecisions: horizontalEligibilityDecisionRows,
-          allocationInsert: {
-            sql: allocationInsertSql,
-            values: allocationInsertValues,
-            expected: { id: allocationId, order_id: order.id },
+        if (!merchantPath) return {ok:false as const,message:"تعذر تحميل دليل إحالة التاجر؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+        let destinationPlan: ReturnType<typeof planCommissionEntitlements> | null = null;
+        let destinationPlanSha256: string | null = null;
+        let destinationEvidenceSha256: string | null = null;
+        let destinationPlanStatus: "not_snapshotted" | "snapshot_approved_pending" = "not_snapshotted";
+        let tahawyPlan: ReturnType<typeof planCommissionTahawyEntitlements> | null = null;
+        let tahawyPlanSha256: string | null = null;
+        if (order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
+          const associationIdentityVerified = associationCandidates.identity?.verification_status === "verified"
+            && typeof associationCandidates.identity.verified_at === "string"
+            && associationCandidates.identity.verified_at.trim().length > 0;
+          const associationState = !order.canonical_product_id
+            ? "verified_absent" as const
+            : !associationIdentityVerified
+              ? "unverified" as const
+              : associationCandidates.candidates.length > 0 ? "verified_present" as const : "verified_absent" as const;
+          const horizontalRecipients = [...new Set(channelAvailability.horizontalReferralEligibilityDecisions
+            .filter((decision) => decision.eligible)
+            .map((decision) => decision.merchantId))];
+          const horizontalState = !channelAvailability.evidenceVerified
+            ? "unverified" as const
+            : horizontalRecipients.length > 0 ? "verified_present" as const : "verified_absent" as const;
+          const verticalMerchantRecipients = merchantPath.beneficiaryIdsRootToLeaf
+            .map((id, depthFromRoot) => ({ id, depthFromRoot }));
+          const verticalCustomerRecipients = customerPath?.beneficiaryIdsRootToLeaf
+            .map((id, depthFromRoot) => ({ id, depthFromRoot })) ?? [];
+          try {
+            const commissionEvidence = {
+              sellerMerchantId: user.id,
+              customerId: order.customer_user_id ?? "guest-order:" + order.id,
+              associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
+              associationState,
+              verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
+              verticalCustomer: {
+                state: customerPath?.evidence.state ?? "verified_absent",
+                recipients: verticalCustomerRecipients,
+              },
+              horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
+              treeWeightingRuleVersion: order.referral_tree_rule_version,
+            };
+            destinationPlan = planCommissionEntitlements({
+              commissionMinor: order.commission_total_minor!,
+              evidence: commissionEvidence,
+            });
+            const commissionLineSnapshot = snapshotCommissionOrderLine({
+              lineId: order.id,
+              merchantId: user.id,
+              listedUnitMinor: order.unit_price_minor,
+              merchantDiscountUnitMinor: 0,
+              quantity: order.quantity,
+              currency: {
+                currency: order.currency,
+                minorUnitPrecision: order.currency_minor_unit_precision!,
+                definitionVersionId: order.currency_definition_version_id!,
+              },
+            });
+            assertCommissionEntitlementConservation({
+              lineSnapshots: [commissionLineSnapshot],
+              destinationPlans: [destinationPlan],
+            });
+            tahawyPlan = planCommissionTahawyEntitlements({
+              grossMinor: order.commission_basis_minor,
+              evidence: commissionEvidence,
+            });
+            if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
+              throw new Error("order destination-policy snapshot does not match the planner");
+            }
+            destinationPlanSha256 = await digestHex(JSON.stringify(destinationPlan));
+            destinationEvidenceSha256 = await digestHex(JSON.stringify({
+              verticalAncestryEvidence, channelAvailability,
+              associationIdentity: associationCandidates.identity,
+              associationCandidates: associationCandidates.candidates,
+            }));
+            if (!tahawyPlan) throw new Error("TAHAWY commission plan is missing");
+            tahawyPlanSha256 = await digestHex(JSON.stringify(tahawyPlan));
+            destinationPlanStatus = "snapshot_approved_pending";
+          } catch {
+            return {ok:false as const,message:"تعذر إنشاء لقطة توزيع العمولة المعتمدة من أدلة الطلب؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+          }
+        } else if (order.commission_destination_policy_version !== null) {
+          return {ok:false as const,message:"إصدار سياسة توزيع العمولة في الطلب غير مدعوم؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+        } else if (order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION) {
+          return {ok:false as const,message:"لقطة العمولة المشتركة الجديدة تتطلب إصدار توزيع V2 قبل تثبيت العمولة وTAHAWY؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+        }
+        const effectivePayerSnapshotJson=effectivePayerTahawySnapshot ? JSON.stringify(effectivePayerTahawySnapshot) : null;
+        const effectivePayerSnapshotSha256=effectivePayerSnapshotJson ? await digestHex(effectivePayerSnapshotJson) : null;
+        const snapshot={
+          schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
+          canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
+          originalQuantity:originalOrderQuantity,cancelledQuantity,quantityAdjustmentIds:quantityAdjustments.map(row=>row.id),
+          quantityAdjustmentsSha256:quantityAdjustmentEvidenceSha256,
+          currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
+          grossMinor:order.commission_basis_minor,commissionPolicyVersion:order.commission_policy_version,
+          commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
+          commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
+          commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
+          commissionDestinationPolicyVersion:order.commission_destination_policy_version,
+           commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
+           commissionTotalTahawy:order.commission_total_tahawy,buyerCommissionTahawy:order.buyer_commission_tahawy,
+           sellerCommissionTahawy:order.seller_commission_tahawy,budgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
+           commissionPayerTahawySnapshotJson:order.commission_payer_tahawy_snapshot_json,
+           commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
+          effectiveCommissionTotalTahawy:effectivePayerTahawySnapshot?.commissionTahawy ?? null,
+          effectiveBuyerCommissionTahawy:effectivePayerTahawySnapshot?.buyerCommissionTahawy ?? null,
+          effectiveSellerCommissionTahawy:effectivePayerTahawySnapshot?.sellerCommissionTahawy ?? null,
+          effectiveBudgetSurplusRemainderTahawy:effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy ?? null,
+          effectiveCommissionPayerTahawySnapshotJson:effectivePayerSnapshotJson,
+          effectiveCommissionPayerTahawySnapshotSha256:effectivePayerSnapshotSha256,
+          commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
+          sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
+          sellerNetMinor:order.seller_net_minor,
+          commissionTahawy:tahawyPlan?.commissionTahawy ?? null,
+          tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null,
+          tahawySplitRuleVersion:tahawyPlan?.splitRuleVersion ?? null,
+          tahawyTreeWeightingRuleVersion:tahawyPlan?.treeWeightingRuleVersion ?? null,
+          tahawyComponents:tahawyPlan ? {
+            project:tahawyPlan.projectTahawy,referralTree:tahawyPlan.referralTreeTahawy,
+            transactionReferral:tahawyPlan.transactionReferralTahawy,association:tahawyPlan.associationTahawy,
+          } : null,
+        };
+        const snapshotSha256=await digestHex(JSON.stringify(snapshot));
+        const routeFulfilledEvidenceId=routeIntent ? uuid() : null;
+        const routeFulfilledEventId=routeIntent ? uuid() : null;
+        const vaultId=uuid();
+        let referralV4Evidence: Awaited<ReturnType<typeof buildPendingReferralV4FulfillmentEvidence>> | null = null;
+        if (destinationPlan && destinationEvidenceSha256) {
+          if (!referralV3RoutePreflight) {
+            return {ok:false as const,message:"تعذر تثبيت دليل مسار الإحالة V4؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية."};
+          }
+          const routePreflightEvidence = referralV3RoutePreflight.evidence;
+          const finalRouteHop = referralV3RoutePreflight.hops[referralV3RoutePreflight.hops.length - 1];
+          const routePreflightMatchesIntent = routeIntent
+            ? routePreflightEvidence.state === "verified_present"
+              && referralV3RoutePreflight.intentId === routeIntent.id
+              && referralV3RoutePreflight.journeyId === routeIntent.journey_id
+              && referralV3RoutePreflight.terminalHopId === routeIntent.terminal_hop_id
+              && referralV3RoutePreflight.pathSnapshotSha256 === routeIntent.path_snapshot_sha256
+              && referralV3RoutePreflight.pathSnapshotJson === routeIntent.path_snapshot_json
+              && finalRouteHop?.routeId === routeIntent.route_id
+            : routePreflightEvidence.state === "verified_absent"
+              && referralV3RoutePreflight.journeyId === null
+              && referralV3RoutePreflight.intentId === null
+              && referralV3RoutePreflight.terminalHopId === null
+              && referralV3RoutePreflight.pathSnapshotJson === null
+              && referralV3RoutePreflight.pathSnapshotSha256 === null
+              && referralV3RoutePreflight.hops.length === 0
+              && referralV3RoutePreflight.recipientIdsInJourneyOrder.length === 0;
+          if (!routePreflightMatchesIntent) {
+            return {ok:false as const,message:"دليل مسار الإحالة غير موثوق أو لا يطابق نية المسار المحفوظة؛ أوقفنا إتمام الطلب للمراجعة دون إنشاء قيود مالية."};
+          }
+          try {
+            referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
+              orderId:order.id,
+              merchantId:user.id,
+              customerId:order.customer_user_id,
+              merchantPath:merchantPath!,
+              customerPath,
+              routePreflight:referralV3RoutePreflight,
+              eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
+              eligibilityDecisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
+                ...decision,
+                id:"horizontal-referral-eligibility-preflight:"+order.id+":"+decision.routeHopId,
+              })),
+              fulfilledEvidenceId:routeFulfilledEvidenceId,
+              fulfilledEventId:routeFulfilledEventId,
+            });
+          } catch {
+            return {ok:false as const,message:"تعذر بناء دليل V4 كامل ومربوط بالطلب؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+          }
+        }
+        const payloadJson=JSON.stringify({
+          schemaVersion:1,snapshot,
+          fulfillmentEvidence:{
+            referralTreeRuleVersion:order.referral_tree_rule_version,
+            referralDistributionPolicyVersion:order.referral_distribution_policy_version,
+            verticalAncestryEvidence,channelAvailability,routeIntent,referralV3RoutePreflight,
+            routeFulfilledEvidenceId,routeFulfilledEventId,
+            referralV4OrderEvidence:referralV4Evidence?.orderEvidence ?? null,
+            associationIdentity:associationCandidates.identity,
+            associationCandidates:associationCandidates.candidates,
           },
-          preTransitionStatements: statements.slice(1, fulfillmentTransitionResultIndex) as never,
-          fulfillmentTransition: statements[fulfillmentTransitionResultIndex] as never,
-          postTransitionStatements: statements.slice(fulfillmentTransitionResultIndex + 1) as never,
-          fulfilledEventId: routeFulfilledEventId,
-          fulfilledEvidenceId: routeFulfilledEvidenceId,
-          actorId: user.id,
-          preflights: v3Preparation.preflights,
+          destinationPolicy:destinationPlan ? {
+            status:"snapshot_approved_pending",policyVersion:destinationPlan.policyVersion,plan:destinationPlan,
+            planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+          } : {status:"not_snapshotted",reason:"pre-0280 order has no immutable destination-policy version"},
+          tahawyPolicy:tahawyPlan ? {
+            rateRuleVersion:tahawyPlan.rateRuleVersion,splitRuleVersion:tahawyPlan.splitRuleVersion,
+            treeWeightingRuleVersion:tahawyPlan.treeWeightingRuleVersion,plan:tahawyPlan,
+            planSha256:tahawyPlanSha256,evidenceSha256:destinationEvidenceSha256,
+          } : {status:"not_snapshotted",reason:"historical order has no canonical V2 destination evidence"},
         });
-        if (!v3Batch) {
-          return { ok:false as const, message:"تعذر استكمال فحوص V3 المسبقة أو بناء أدلة التسوية الذرية؛ أوقفنا إتمام الطلب دون إنشاء قيود." };
+        const payloadSha256=await digestHex(payloadJson),guardEventId=uuid(),fulfilledEventId=uuid();
+        const statements:unknown[]=[];
+        const vaultInput={
+          id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
+          currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
+          grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
+          buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
+          buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
+          commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
+          commissionRateBasisPoints:order.commission_rate_basis_points!,commissionPayerRuleVersion:order.commission_payer_rule_version!,
+          commissionPayer:order.commission_payer!,commissionSplitRuleVersion:order.commission_split_rule_version!,
+          commissionTahawy:tahawyPlan?.commissionTahawy ?? null,
+          projectShareTahawy:tahawyPlan?.projectTahawy ?? null,
+          referralTreeShareTahawy:tahawyPlan?.referralTreeTahawy ?? null,
+          transactionReferralShareTahawy:tahawyPlan?.transactionReferralTahawy ?? null,
+          associationShareTahawy:tahawyPlan?.associationTahawy ?? null,
+          tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null,
+          tahawySplitRuleVersion:tahawyPlan?.splitRuleVersion ?? null,
+          tahawyTreeWeightingRuleVersion:tahawyPlan?.treeWeightingRuleVersion ?? null,
+          commissionDestinationPolicyVersion:destinationPlan?.policyVersion ?? null,
+           payerCommissionTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
+           payerCommissionTotalTahawy:order.commission_total_tahawy,
+           payerBuyerCommissionTahawy:order.buyer_commission_tahawy,
+           payerSellerCommissionTahawy:order.seller_commission_tahawy,
+           payerBudgetSurplusRemainderTahawy:order.budget_surplus_remainder_tahawy,
+           payerSnapshotJson:order.commission_payer_tahawy_snapshot_json,
+           payerSnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
+           effectivePayerCommissionTotalTahawy:effectivePayerTahawySnapshot?.commissionTahawy ?? null,
+           effectivePayerBuyerCommissionTahawy:effectivePayerTahawySnapshot?.buyerCommissionTahawy ?? null,
+           effectivePayerSellerCommissionTahawy:effectivePayerTahawySnapshot?.sellerCommissionTahawy ?? null,
+           effectivePayerBudgetSurplusRemainderTahawy:effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy ?? null,
+           effectivePayerSnapshotJson,effectivePayerSnapshotSha256,
+          snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
+          destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
+        };
+        statements.push(buildCommissionPendingVaultAnchorStatement({db,...vaultInput}));
+        statements.push(buildOrderVaultFulfillmentTransition({db,orderId:order.id,merchantId:user.id,vaultId}));
+        const fulfilledEventIndex=statements.length;
+        statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfilled',?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')")
+          .bind(fulfilledEventId,order.id,"تم إتمام الطلب وتثبيت لقطة العمولة في المخزن المعلق",user.id,order.id,user.id));
+        // The post-batch result check is diagnostic only; this in-batch NOT NULL
+        // sentinel makes a missing customer-visible event roll back the entire
+        // vault, order transition, destination, and fulfillment evidence batch.
+        statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfilled_event_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=? WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled')")
+          .bind(uuid(),user.id,fulfilledEventId,user.id,order.id,user.id));
+        if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
+          statements.push(...buildCommissionPendingDestinationStatements({
+            db,
+            vault:vaultInput,
+            destination:{
+              vaultId,orderId:order.id,currency:order.currency,
+              currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
+              planSha256:destinationPlanSha256,evidenceSha256:destinationEvidenceSha256,
+            },
+            plan:destinationPlan,
+          }));
         }
-        batchStatements = v3Batch;
-        actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1;
+        if (tahawyPlan && tahawyPlanSha256 && destinationEvidenceSha256) {
+          statements.push(...buildCommissionPendingTahawyStatements({
+            db,
+            vault:vaultInput,
+            plan:tahawyPlan,
+            planSha256:tahawyPlanSha256,
+            evidenceSha256:destinationEvidenceSha256,
+          }));
+        }
+        let routeEvidenceIndex=-1,routeSessionIndex=-1,routeEventIndex=-1;
+        let horizontalEligibilityStartIndex=-1,horizontalEligibilityCount=0;
+        if(routeIntent){
+          routeEvidenceIndex=statements.length; statements.push(buildRouteVaultFulfilledEvidence({
+            db,id:routeFulfilledEvidenceId!,vaultId,orderId:order.id,
+            expectedIntentId:routeIntent.id,expectedRouteId:routeIntent.route_id,
+            expectedJourneyId:referralV3RoutePreflight!.journeyId!,
+            expectedTerminalHopId:referralV3RoutePreflight!.terminalHopId!,
+            expectedPathSnapshotSha256:referralV3RoutePreflight!.pathSnapshotSha256!,
+            expectedPathSnapshotJson:referralV3RoutePreflight!.pathSnapshotJson!,
+          }));
+          routeSessionIndex=statements.length; statements.push(buildRouteChainVaultFulfillment({db,orderId:order.id,vaultId}));
+          routeEventIndex=statements.length; statements.push(buildRouteChainVaultFulfilledEvent({db,eventId:routeFulfilledEventId!,orderId:order.id,vaultId}));
+          const horizontalEligibilityStatements=buildPendingHorizontalEligibilityStatements({
+            db,vaultId,orderId:order.id,
+            decisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision)=>({
+              merchantId:decision.merchantId,hopIndex:decision.hopIndex,routeHopId:decision.routeHopId,
+              canonicalProductId:decision.canonicalProductId,priorFulfilledSales:decision.priorFulfilledSales,
+              stockAtDecision:decision.stockAtDecision,stockoutEpisodeId:decision.stockoutEpisodeId,
+              entitlementCountBefore:decision.entitlementCountBefore,entitlementSequence:decision.entitlementSequence,
+              eligible:decision.eligible,reason:decision.reason,snapshotJson:decision.snapshotJson,
+            })),
+          });
+          horizontalEligibilityStartIndex=statements.length;
+          horizontalEligibilityCount=horizontalEligibilityStatements.length;
+          statements.push(...horizontalEligibilityStatements);
+        }
+        let v4CommitIndex=-1;
+        if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
+          try {
+            if (order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1) {
+              return {ok:false as const,message:"إصدار قاعدة شجرة الإحالة المحفوظ لا يطابق سياسة V4 المعتمدة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+            }
+            const v4Persistence = await buildCommissionReferralV4PendingPlan(db as never,{
+              vaultId,
+              orderId:order.id,
+              sourceDestinationCommitId:vaultId+":destination-plan-commit",
+              sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+              currency:order.currency,
+              currencyMinorUnitPrecision:order.currency_minor_unit_precision!,
+              currencyDefinitionVersionId:order.currency_definition_version_id!,
+              verticalPoolMinor:destinationPlan.verticalPoolMinor,
+              horizontalPoolMinor:destinationPlan.horizontalPoolMinor,
+              orderEvidence:referralV4Evidence.orderEvidence,
+              treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+              verticalMerchantRecipients:referralV4Evidence.verticalMerchantRecipients,
+              verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
+              horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
+            },destinationPlan);
+            v4CommitIndex=statements.length+v4Persistence.statements.length-1;
+            statements.push(...v4Persistence.statements);
+          } catch {
+            return {ok:false as const,message:"تعذر إنشاء خطة إحالات V4 المتطابقة مع لقطة العمولة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+          }
+        }
+        const guardIndex=statements.length;
+        statements.push(buildVaultFulfillmentGuard({db,eventId:guardEventId,orderId:order.id,merchantId:user.id,vaultId,payloadSha256}));
+        let results;
+        try{results=await db.batch(statements as never);}
+        catch{return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};}
+        if(!results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[fulfilledEventIndex]?.meta?.changes
+          || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
+          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
+          || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
+          || !results[guardIndex]?.meta?.changes)
+          return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
+        return {ok:true as const,message:destinationPlan ? "تم إتمام الطلب. حُفظت لقطة العمولة النقدية وTAHAWY وخطوط الاستحقاق وفائض الميزانية في دفتر العمولة الموحد ذريًا؛ دون تحصيل نقدي أو صرف أو تسوية." : "تم إتمام الطلب مع حجز العمولة في دفتر المراجعة؛ لم تُنشأ توزيعات مستفيدين أو مدفوعات لغياب لقطة سياسة التوزيع المعتمدة."};
       }
-      let results;
-      try {
-        results = await db.batch(batchStatements as never);
-      } catch {
-        return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ تم رفض العملية. راجع حالة الطلب قبل إعادة المحاولة." };
-      }
-      if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
-      if (!results[actualFulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      return { ok: true as const, message: "تم إتمام الطلب وتسجيل تقسيم العمولة الثابت 50% للمشروع و20% لشجرة الإحالات و20% لإحالة الصفقة و10% للجمعية. حصص الإحالة والجمعية تظل محجوزة حتى التحقق والتسوية." };
+      return {ok:false as const,message:"تم تعطيل مسار الترحيل المحاسبي القديم؛ يجب أن تمر كل استحقاقات العمولة عبر دفتر العمولة الموحد قبل أي تسوية."};
     }
     const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote);
     if (accepted === null) return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };

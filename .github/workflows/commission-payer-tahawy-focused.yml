@@ -1,0 +1,82 @@
+name: Commission payer TAHAWY focused verification
+
+on:
+  push:
+    branches:
+      - fix/shared-commission-payer-split-20261124
+    paths:
+      - "src/lib/commerce/commission-payer-tahawy.ts"
+      - "src/lib/commerce/format-merchant-listed-price.ts"
+      - "src/lib/api/order.functions.ts"
+      - "src/lib/api/order-partial-cancellation.functions.ts"
+      - "src/lib/api/customer-orders.functions.ts"
+      - "src/lib/api/merchant-dashboard.functions.ts"
+      - "src/routes/account.tsx"
+      - "src/routes/dashboard.tsx"
+      - "migrations/0296_exact_tahawy_payer_order_snapshots.sql"
+      - "migrations/0297_exact_tahawy_partial_cancellation.sql"
+      - "migrations/0298_exact_tahawy_database_arithmetic_guards.sql"
+      - "migrations/0299_exact_tahawy_cancellation_conservation.sql"
+      - "migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql"
+      - "tests/commission-payer-tahawy.test.ts"
+      - "tests/commission-payer-tahawy-integration.test.ts"
+      - "tests/commission-payer-tahawy-sqlite.test.ts"
+      - "tests/format-merchant-listed-price.test.ts"
+      - "tests/customer-order-history-boundary.test.ts"
+      - "tests/merchant-dashboard-attribution.test.ts"
+      - "tests/tahawy-aggregation-book.test.ts"
+      - "bun.lock"
+      - "package.json"
+      - ".github/workflows/commission-payer-tahawy-focused.yml"
+  pull_request:
+    branches:
+      - fix/termux-verification-defects-20261122
+    paths:
+      - "src/lib/commerce/commission-payer-tahawy.ts"
+      - "src/lib/commerce/format-merchant-listed-price.ts"
+      - "src/lib/api/order.functions.ts"
+      - "src/lib/api/order-partial-cancellation.functions.ts"
+      - "src/lib/api/customer-orders.functions.ts"
+      - "src/lib/api/merchant-dashboard.functions.ts"
+      - "src/routes/account.tsx"
+      - "src/routes/dashboard.tsx"
+      - "migrations/0296_exact_tahawy_payer_order_snapshots.sql"
+      - "migrations/0297_exact_tahawy_partial_cancellation.sql"
+      - "migrations/0298_exact_tahawy_database_arithmetic_guards.sql"
+      - "migrations/0299_exact_tahawy_cancellation_conservation.sql"
+      - "migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql"
+      - "tests/commission-payer-tahawy.test.ts"
+      - "tests/commission-payer-tahawy-integration.test.ts"
+      - "tests/commission-payer-tahawy-sqlite.test.ts"
+      - "tests/format-merchant-listed-price.test.ts"
+      - "tests/customer-order-history-boundary.test.ts"
+      - "tests/merchant-dashboard-attribution.test.ts"
+      - "tests/tahawy-aggregation-book.test.ts"
+      - "bun.lock"
+      - "package.json"
+      - ".github/workflows/commission-payer-tahawy-focused.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commission-payer-tahawy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.4"
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Run exact TAHAWY payer snapshot regressions
+        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/commission-payer-tahawy-sqlite.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts tests/tahawy-aggregation-book.test.ts

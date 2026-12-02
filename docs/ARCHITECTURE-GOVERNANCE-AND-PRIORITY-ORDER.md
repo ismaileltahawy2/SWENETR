@@ -4,6 +4,44 @@
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
 **Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
 
+## Exact verification correction — 2026-11-25
+
+This correction supersedes earlier exact-head status statements below wherever they conflict:
+
+- **PR #97:** current head is `41e9bbf724538f7891b7072d016fdf7145cf004c`; CircleCI `ci/circleci: verify` is **failure** (2026-11-24 23:22:16 UTC): https://app.circleci.com/workflow/4ebc723d-591a-4f9e-a370-369c9e50d02e/job/d275db5a-88dd-4d57-95a7-0e4d0ba27efa. The earlier `8951db4...` success is historical and does not describe the current PR head. PR #97 remains Draft/open/unmerged.
+- **PR #169:** current head is `f23b16f2ddebda9637dd1b4711745be6f2646550`; CircleCI `ci/circleci: verify` is **failure**: https://app.circleci.com/workflow/9de9e9d4-4023-4269-a966-19eab9055a3e/job/e439b67a-0032-4f73-b85a-48878bf21f1f. The preceding source/test checkpoint `5a734a2...` passed at 22:47:49 UTC. The later migration-0281 trigger qualification and fulfillment response-text changes remain candidate change points, not a proven root cause. The latest failure also occurs after documentation-only commits; CircleCI logs are inaccessible, so cause remains **unknown**.
+- PR #169 still targets `fix/termux-verification-defects-20261122` at recorded base SHA `79c5168cac9bed3dfa03638ac63dfcf6fd9ba8f9`. PR #97 head `41e9bbf...` is three commits beyond that common ancestor (`8951db4`, `ae6e462`, `41e9bbf`); comparing PR #97 head with PR #169 head reports `diverged`, 319 commits ahead and 3 behind. No rebase, merge, or retarget has been performed.
+- Issue #170 has zero runner comments/results. No Termux execution is claimed.
+- No production migration, D1 write, collection, payout, reserve release, deployment, or public launch is authorized or claimed.
+
+## Current execution reset — 2026-11-24
+
+This is the controlling execution order. It supersedes older undated or conflicting "next task" lists for sequencing only; it does not erase accepted requirements or authorize merge/deployment/financial activation.
+
+## Owner-approved commission destination policy — 2026-11-24
+
+The complete destination split is now settled for new policy versions: 50% SWENETR project, 10% Association, 20% horizontal merchant-only transaction referral (excluding the executing merchant), and 20% vertical referral split 10% per transaction side. If one side has no eligible vertical tree, its 10% moves to the other side's eligible tree; if neither side has an eligible tree, the entire vertical pool moves immediately to Budget Surplus. Within each actual eligible tree, use the previously approved root-to-leaf weights 1:2:4:8..., excluding the executor. Any amount with authoritatively verified absence of an eligible beneficiary, plus indivisible minor-unit remainders, goes immediately to the separate Budget Surplus ledger. Unverified or incomplete evidence is held for review and must never be mislabeled as surplus. Historical allocation snapshots remain immutable. The payer split is independent. This policy decision is approved; its implementation and verification remain open.
+
+
+**Repository facts (2026-11-25 structural snapshot):** 1,602 tree paths; 270 SQL migrations; 262 unique numeric migration prefixes; 204 test files; 133 docs; 89 branches; 65 open PRs, all Draft. Current API comparison finds 39 open PRs whose recorded base SHA differs from the current base-branch head, and 24 branches without an open PR head. These counts are inventory signals, not merge/delete instructions. These are structural counts only. Latest inventory details are in REPOSITORY-INVENTORY-AND-RECONCILIATION.md. Counts are not progress percentages.
+
+**Exact verification state at this update:** PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI `ci/circleci: verify = success`; PR #97 remains Draft/open/unmerged. Issue #170 has no runner comments/result, so no Termux run is claimed. PR #169 intermediate source head `5a734a261feaf0e5df43fc88ee073c1cbf8c4927` passed CircleCI verify; latest head `4d90af42fa3c9afd199c9a641922226d36d54a7b` reports FAILURE. CircleCI job page requires login and public API endpoints return 404; failure cause is not established. PR #97 exact head `8951db49910835b8019332d9eef61dd87b6e25e1` remains verify SUCCESS. Issue #170 has zero runner comments. PR #169 base remains `79c5168cac9bed3dfa03638ac63dfcf6fd9ba8f9`, older than PR #97 current head; no rebase/retarget has been performed. Raw CircleCI logs are inaccessible; cause is unknown. PR #97 exact head `8951db4...` reports verify success. PR #169 remains Draft/open/unmerged and GitHub reports mergeable, but its recorded base is one commit behind PR #97 current head. No rebase/retarget, Termux run or hosted D1 application is claimed.
+
+### Ordered work — do not parallelize unrelated features
+
+1. **P0 — Restore a reliable integration graph.** Keep PR #169 → #97 → fix/commission-reserve-terminal-states as the active chain. Reconcile all 65 Draft PRs and 88 branches by exact base/head SHA and diff. Treat the 34 stale-base records as graph-reconciliation work, not automatic closure. Preserve all source branches until each is classified. Do not use main as the integration baseline; its source/migration tree is incomplete.
+2. **P0 — Resolve the underlying exact-head CI failure on PR #97.** Obtain the failing CircleCI step/log, reproduce the first deterministic failure in a supported runtime, fix one root cause at a time, and rerun on the new exact SHA. Do not infer the failure cause from the status badge or claim local tests that were not run.
+3. **P0 — Prove migration lineage and recovery.** Reconcile all 269 migration files, seven duplicate-prefix groups and observed gaps; prove clean local D1 replay, second-apply no-op, populated-upgrade preservation, foreign-key integrity and interrupted-migration recovery. No production D1 writes.
+4. **P0 — Accept the implemented order/commission gate lifecycle.** Source now preserves v5 snapshots regardless of gate state. Migrations 0280–0281 add immutable destination-policy versioning, normalized pending destination lines, a pending Budget Surplus entitlement subledger, and a completeness commit required before the vault-held event. Gate-closed fulfillment constructs a conserved V2 minor-unit plan from ancestry, horizontal eligibility and Association evidence, hashes it, and persists the plan and normalized lines atomically. Pending surplus rows are unfunded entitlements, not collected cash. Pre-0280 orders remain not_snapshotted. PR #169 exact-head CircleCI now reports success on `5dbf688...`; PR #97 exact head `8951db4...` also reports verify success. Termux issue #170 remains open with zero runner comments; no Termux execution is claimed. Remaining: diagnose CI, prove migration replay/populated upgrade, complete V4 settlement/promotion into funded destination ledgers, implement funded cash Budget Surplus posting with idempotent reconciliation, and pass authenticated Worker/D1 acceptance. No fee collection, payout, reserve release or settlement activation.
+5. **P0 — Implement the now-approved 100% destination-allocation policy.** The owner decision is settled at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical, with 10% per side, full reallocation to the sole eligible side when the other side has no tree, and immediate Budget Surplus routing for every unclaimable amount. New order and pending-vault destination snapshots are implemented in migration 0280; a pure V2 minor-unit all-destination planner and migration 0280 snapshot/guard are committed. The separate V4 referral planner and tests cover independent vertical/horizontal minor-unit and TAHAWY pools, but do not yet persist the complete 50/10/20/20 destination envelope or post Budget Surplus entries. Remaining: connect V4 referral planning with Association/project destination planning, persist the complete evidence/settlement envelope, add atomic/idempotent Budget Surplus posting, exactly-once promotion, and replay/concurrency/populated-D1 tests. A forward-only successor schema is not yet committed. Preserve historical V3 facts. Preserve historical V3 settlement facts and 50/20/20/10 allocation snapshots unchanged. Keep promotion disabled until exact-head CI and Worker/D1 replay prove the complete destination set.
+6. **P0 — Close identity/security and commerce transaction acceptance.** Verify registration/session/role/tenant boundaries, stock reservation, order placement, cancellation, fulfillment, idempotency, rollback and concurrency through local Worker + disposable D1. Source assertions and SQLite-only tests are not Worker/D1 acceptance.
+7. **P1 — Reconcile referral/Association/TAHAWY implementation stack.** Continue the successor settlement chain #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72 as one dependency stack. Compare #67 as an earlier writer candidate; do not integrate both. Keep #71 as historical evidence until #72 is accepted, as its PR description directs. Preserve the approved root-to-leaf 1:2:4:8 weighting and historical V2 snapshots.
+8. **P1 — Close stockout route lifecycle and evidence.** Prove route cap/episode semantics, canonical product match, route participant attribution, executor exclusion, fulfilled-order binding and notification evidence.
+9. **P2 — Product journeys and UI.** Only after the owning domain/API/schema contracts are accepted; require role authorization, error/loading states and interaction tests for every operational screen.
+10. **P3 — Release gates.** Legal/privacy/accounting, security/accessibility, full E2E, cost review, design/build completion and explicit owner authorization. No public exposure before all gates.
+
+**Cleanup policy:** update existing canonical records; do not create another parallel inventory. Close/delete a PR or branch only when its implementation is proven merged, replaced or intentionally abandoned and its unique evidence has been preserved. A PR explicitly labeled superseded may still have an owner-stated retention condition; honor that condition. Never mass-close or mass-delete based on age, Draft status or stale base SHA alone.
+
 ## 1. Operating rule: document first, implement second
 
 Every new request is first recorded as a requirement/change proposal with:
@@ -24,7 +62,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 - **Server trust boundary:** server-derived identity, tenant/owner scope, amounts, eligibility, and trusted configuration; client state or route visibility is never authorization.
 - **Transaction integrity:** atomic writes, idempotency, concurrency-safe state transitions, immutable snapshots, append-only audit evidence, and explicit compensating entries for reversals.
 - **Financial separation:** keep project commission, registration-referral tree, transaction-referral/reroute, Association, TAHAWY aggregation, ordinary live-currency wallets, and Budget Surplus distinct. Shared orchestration does not mean shared balances.
-- **Policy immutability:** current approved commission split is 50% project / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association. Older 50/40/10 references are historical and superseded for current implementation. Only the owner can personally and directly authorize a split change.
+- **Policy immutability:** the 2.50% gross-sale commission and 1.25% buyer / 1.25% seller payer split are current. New destination allocation is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical (10% per transaction side). The vertical pool reallocates only between the two vertical trees; the horizontal pool is independent. Any amount without an eligible beneficiary goes immediately to Budget Surplus. Existing V3 cross-mechanism transfer behavior is historical and must not be used for new policy snapshots. The V2 minor-unit all-destination planner, immutable order/vault snapshots, and gate-closed fulfillment evidence binding are committed on PR #169. The separate V4 referral planner and tests cover vertical/horizontal minor-unit and TAHAWY pools only. The complete V4 destination settlement ledger/writer and Budget Surplus persistence are not yet implemented; surplus lines currently exist in the held plan snapshot only. Keep `policy_review` and promotion disabled until those integrations and tests pass.
 - **TAHAWY/SWENETR:** 100,000,000 eligible TAHAWY represents one planned SWENETR unit, not a fiat exchange rate. No buying/selling SWENETR. Ordinary-holder conversion/threshold paths remain gated by the latest owner decision plus legal, accounting, security, FX, reconciliation, and explicit activation gates. The owner's separate exception applies only to the project's own 50% share and does not by itself change any financial calculation or move money.
 - **No false completion:** code exists, unit tests pass, local Worker/D1 integration passes, CI passes, and production acceptance are different statuses. Cite exact commit and observed check. Never infer the reason for a failed CI run without logs.
 
@@ -39,7 +77,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 6. Complete real local Worker + disposable D1 integration for order creation, final-stock concurrency, cancellation/fulfillment races, commission accrual, rollback, and ledger invariants.
 
 ### P1 — Close financial correctness and accounting invariants
-1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, the current 2.5% total commission (superseding the historical 1% rate), and exact 50/20/20/10 conservation including remainders and large values.
+1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, the current 2.5% total commission and 1.25%/1.25% payer split including remainders and large values. Keep destination-allocation conservation blocked until the owner-approved 100% schedule is reconciled.
 2. Prove eligibility and isolation for each component; verified referral ancestry and transaction reroute are separate evidence paths. Test reversal/compensation and no double consumption.
 3. Prove Association exact-product identity, three confirmed completed-sale threshold, seller exclusion, deduplication, eligibility races, and reserve conservation.
 4. Prove TAHAWY aggregation source ownership, source/terminal-state guards, idempotent retry, concurrent claims, reversal compensation, immutable records, and unchanged wallets/Budget Surplus.
@@ -71,29 +109,29 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 - [ ] Run the narrow regression test, then required CI suite; record exact commit and observed result.
 - [ ] Keep unresolved items blocked/open; never infer production acceptance from CI.
 
-## 5. Current next task
+## 5. Historical execution snapshot — 2026-11-07 (not active queue)
 
-The previous route-chain design-only gate is superseded by the implementation evidence now present on the target branch. Do not repeat that work as if it were still unimplemented. Current source/evidence state:
+Historical snapshot note: the task list in this section records the state as understood on 2026-11-07. It is retained for provenance and must not be used as the current next-task list. The controlling 2026-11-24 queue is the Current execution reset above. Current source/evidence state at that earlier checkpoint:
 
 - **Journey schema and evidence:** migration 0136 adds order-scoped journey sessions, ordered hops, append-only journey events, and nullable journey/terminal-hop/snapshot-hash links on legacy route intent/evidence. Populated pre-0136 SQLite upgrade tests preserve legacy single-edge rows and leave new journey fields NULL; no historical journeys are inferred.
 - **Runtime route journey:** the order API accepts a journey session, validates the selected starting edge and resolved terminal edge, binds the journey to the order/idempotency request, and writes order-bound fulfillment evidence. The pure route attribution projection supports A→B→C and excludes the final executing merchant.
 - **Held referral materialization:** an owner-only writer creates deterministic settlement/reclassification/held-destination facts in one D1 batch, verifies exact read-back, and supports replay/competing-request checks. An owner-only read-only audit verifies the committed materialization. These paths do not release the reserve or pay beneficiaries.
 - **Worker/D1 evidence:** the recorded disposable local Worker/D1 RPC suite covers owner authorization, injected batch rollback, competing requests, exact replay, verified vertical ancestry, one-hop and multi-hop A→B→C, plus read-only preview/audit no-write and tamper checks. Exact CI evidence is recorded in the Execution Register. This is not remote/production D1 verification.
 
-The active dependency-ordered work is now:
+At that historical checkpoint, the dependency-ordered work was:
 
 1. **P0 — Finish repository and migration acceptance:** reconcile the complete active-branch migration/trigger/FK inventory and duplicate numeric prefixes; complete the branch/PR dependency graph without mass-merging or deleting; retain populated legacy-upgrade fixtures; close any remaining reproducible Worker/D1 rollback, concurrency, authorization, and route/order idempotency gaps. Keep all D1 execution isolated; no shared preview/production mutation.
 2. **P0-A — CBE display-source gate:** the selected source remains the CBE Official Exchange Rates page for indicative product display only. Basic direct GET/host/HTML/series-marker checks have now passed in isolated local Workerd under CircleCI (diagnostic commit `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46`). The remaining gate is an authentic official-page fixture, publication-date freshness, exact table/row/unit validation, deterministic parser tests, and fail-closed behavior. Do not enable a production provider, cache, schema, or customer conversion before those checks pass. FX remains excluded from all financial ledgers and settlement.
-3. **P1 — Versioned registration-tree weighting:** the owner-approved new rule is one actual verified ancestor account per level on the referred account's parent chain, weighted root-to-leaf 2:1 for two levels and 4:2:1 for three levels. Current historical implementation uses the inverse 1:2:4 direction. Do not flip the splitter in place. Add a distinct immutable weighting version at order placement, copy it to allocation/reward/settlement evidence, and make preview/materialization/replay/read-back select by the persisted version. Preserve legacy held/committed history; prove populated migration compatibility and deterministic minor-unit/TAHAWY apportionment before activation.
+3. **P1 — Versioned registration-tree weighting:** the controlling 2026-11-18 owner clarification is root-to-leaf geometric 1:2:4:8:... over the exact verified ancestor chain. Current order placement snapshots V1; V2 (4:2:1) is retained only for historical compatibility. Do not reinterpret old orders. Preserve the operational ancestry-query budget as a safety limit, never as a policy cap; prove complete-chain verification, bigint/minor-unit apportionment, replay and reversal behavior.
 4. **P1 — Referral policy/schema reconciliation:** the existing runtime settlement materializer is tied to its persisted referral-channel policy version. Any later four-subpath or revised channel rule must be explicitly owner-approved, versioned, supported by authoritative evidence loaders and a matching reserve/reclassification schema, and replay-safe. Do not wire pure arithmetic into financial writes or infer a missing customer/merchant subpath.
 5. **P1 — Separate stockout compensation requirement:** design and test the three-entitlement same-product compensation rule independently. It is not implemented by the three-route attempt ceiling or Association's three-sale eligibility threshold.
 
 Do not enable payout, release reserves, run production migrations, merge draft integration branches, or deploy without the separate owner authorization and evidence gates. Continue one dependency-ready task at a time; update the Execution Register with exact commits and observed checks, and distinguish CI/local disposable D1 evidence from production acceptance.
 
 
-## Owner decision sequence — currency-scoped TAHAWY, isolated wallets, SWENETR backing — 2026-10-27
+## Historical owner decision sequence — currency-scoped TAHAWY, isolated wallets, SWENETR backing — 2026-10-27
 
-This ordered sequence is authoritative for implementation order. It records approved requirements; it does not authorize monetary movement or activation.
+This dated sequence records approved requirements and its historical ordering only. It is not the current task queue; use the Current execution reset at the top of this document. It does not authorize monetary movement or activation.
 
 ### P0-A — Reconcile data contracts before changing runtime behavior
 1. Inventory every TAHAWY source, recipient reward, aggregation-book entry, wallet balance, reserve/surplus entry, claim/reversal, FX snapshot, SWENETR unit balance, and UI/report consumer. Trace schema → server write → ledger → read model → UI.
@@ -120,7 +158,7 @@ This ordered sequence is authoritative for implementation order. It records appr
 ### P2 and later — Only after P0/P1 gates
 Continue core commerce, user-facing owner/merchant/customer modules, integrations and scale in the already defined P2–P4 order. Do not skip ahead because a UI or isolated unit test exists.
 
-### Next action, single workstream at a time
+### Historical next action at that time (not current)
 **Start at P0-A, task 1:** produce the schema-to-UI inventory and identify exact gaps; then finish P0-A before altering wallet writes. After each slice: add targeted regression tests, run CI, record the exact commit and status, update this queue and the Execution Register, then advance to the next numbered task. If a test fails, stop feature progression and fix that failure first. No merge/deploy or financial activation.
 
 
@@ -461,3 +499,231 @@ The active branch and PR68–PR70 use different versioned rate representations:
 - PR68–PR70: migration `0151_commission_rate_250bp_versioned.sql` instead adds `commission_rate_basis_points` and `commission_rate_version`, defaults existing rows to 100bp/v1, and allows 100/250bp. Its v2 split trigger requires 250bp for new v2 allocations. The PR70 calculation module also retains a deprecated 1% helper for historical compatibility while the current calculation uses 250bp.
 
 **Integration constraint:** do not apply PR68–PR70 migration 0151 directly on top of active migration 0133 as if they were additive independent fields. They represent overlapping commission-rate snapshots with different column names and constraints. First reconcile the canonical schema and preserve the owner requirement: future launched sales use 2.5%; no current buyer charge, project receivable, collection, payable, or settlement is created by the policy change or a preview. Any historical restatement remains preview-only unless a separate explicit financial authorization is given.
+
+
+## 2026-11-24 — Whole-repository audit reset and controlling execution order
+
+This section is the current execution checkpoint. It supersedes older priority snapshots in this document and in the historical `ARCHITECTURE-EXECUTION-ORDER.md`; it does not erase accepted requirements or historical evidence. Update existing canonical records rather than creating another parallel tracker.
+
+### Verified repository snapshot
+
+- Audited ref: `fix/shared-commission-payer-split-20261124`, HEAD `982061a19d8cc7131a6e91c4d7152d9a1ee9e78f`.
+- Recursive tree: 1,587 paths; 267 SQL migration files; 200 test files matching checked-in test filename patterns; 134 documentation files.
+- GitHub: 88 branches; 65 open PRs, all Draft; 34 PR records have a base SHA different from the current head of their named base branch; 23 branches have no open PR. These are inventory facts, not deletion instructions.
+- `main` is not the active development baseline: its tree has 779 paths, only migrations 0001–0004 and 10 test files. README states source migration is incomplete and the repository is not deployable. Primary Trade remains a separate, non-identical source.
+- Active repair stack: PR #169 (`fix/shared-commission-payer-split-20261124`) → PR #97 (`fix/termux-verification-defects-20261122`) → `fix/commission-reserve-terminal-states`. CircleCI currently reports failure on exact heads #169 (`982061a...`) and #97 (`79c5168...`); causes are not established. No older green status is reusable for these heads.
+
+### Corrected source-of-truth hierarchy
+
+1. Explicit owner decisions and their effective scope.
+2. Immutable transaction snapshots and policy versions for historical facts.
+3. Current canonical policy/architecture documents, including the latest owner-policy reconciliation.
+4. Current source, migrations and tests as implementation/evidence only.
+5. Dated audits, historical execution plans, PR descriptions and UI copy.
+
+The single active task queue is this document. `SWENETR-MASTER-PLAN.md` is the full vision; `EXECUTION-REGISTER.md` is the cumulative commit/test/CI evidence ledger; `ERROR-TRIAGE.md` is the active defect index; `KNOWLEDGE-BASE-INDEX.md` is the navigation authority. The older `ARCHITECTURE-EXECUTION-ORDER.md` remains historical and is not a second queue.
+
+### Priority order — do not parallelize unrelated work
+
+**P0-A — Restore one trustworthy integration baseline.** Reconcile PR #97/#169 exact-head failures, diagnose the failing CircleCI step from raw logs or reproduce it with exact output, and refresh the base/head graph before any merge decision. Port only proven, dependency-ready deltas from sibling branches. Do not mass-merge, mass-rebase, delete branches, or use `main` as a substitute baseline.
+
+**P0-B — Finish the approved commission gate lifecycle.** New orders must always persist immutable v5 shared-payer snapshots (2.50% total; buyer 1.25%, seller 1.25%). The gate controls posting only. Gate-closed fulfillment must atomically persist a complete typed pending-vault entitlement/allocation envelope; reopening must promote it exactly once. Current source still gates snapshot creation on `commissionLaunchEnabled` and fulfillment still expects a normal allocation; the vault design is documented but not implemented. This is a source-backed P0 defect, not a completed feature.
+
+**P0-C — Migration and data integrity.** Reconcile all 267 full migration filenames, seven duplicate-prefix groups, lexical ordering and trigger replacement dependencies; retain 0054, 0137–0152, 0169 and 0174 as historical gaps unless evidence proves otherwise. Expand populated legacy upgrade/rebuild fixtures and exact foreign-key/effective-trigger checks. Never rename or backfill historical migrations blindly. No remote/production D1 operation.
+
+**P0-D — Runtime security and commerce acceptance.** Re-run the configured pipeline on the exact selected head; preserve the distinction between source-contract, SQLite, local D1, Worker/RPC, browser and hosted evidence. Verify authentication, authorization, order/idempotency, stock concurrency, cancellation/fulfillment races and rollback on the actual Worker with disposable D1. No production acceptance inferred from CI.
+
+**P1-A — Financial policy and ledger conservation.** Keep the 50/20/20/10 destination allocation distinct from the 1.25%/1.25% payer split. Vertical 20% = 10% merchant ancestry + 10% purchasing-customer ancestry; sole-present verified path may receive the full vertical pool, while unverified evidence is held. Horizontal 20% is merchant-only and independent. No cross-mechanism transfer. Association is 10%. Current referral weighting is root-to-leaf V1 1:2:4:8:...; V2 4:2:1 remains historical only. Continue reversal, reserve, TAHAWY and Budget Surplus conservation review.
+
+**P1-B — Lifecycle completeness.** Design and implement returns/refunds/disputes/chargebacks and post-fulfillment compensation before describing the money lifecycle as complete. Current order states do not yet establish a general refund/dispute workflow.
+
+**P2 — Product/UI completion.** Only after P0/P1 contracts stabilize: complete role journeys, supplier onboarding, Store OS/POS, localization, accessibility, responsive UI and owner-control surfaces with real authorized data contracts.
+
+**P3 — Release and expansion.** Source parity with primary Trade, hosted D1/Worker acceptance, backup/restore, legal/accounting/privacy/security review, cost review and explicit owner release approval precede any public deployment or financial activation. External integrations and scale work remain queued.
+
+### Cleanup disposition
+
+- Keep historical PRs and branches as evidence until file-level comparison proves they are redundant and their successors are accepted. A Draft title, old timestamp or mergeable flag is not sufficient.
+- Do not delete migrations, tests, owner decisions, dated audits or failure records. Delete only empty/unreferenced placeholder artifacts or proven duplicate configuration after checking references.
+- Do not create new audit documents for facts that belong in the existing index, execution register, migration map, test matrix or error triage.
+- Whole-project completion percentage remains **not calculated** until each workstream has a reconciled denominator and exact evidence status.
+
+
+## 2026-11-25 — Exact-head continuation checkpoint: V4 persistence boundary
+
+This checkpoint supersedes earlier implementation-status statements above where they conflict. It does not change owner-approved policy or authorize financial activation.
+
+### Verified repository state
+
+- Active PR: #169, branch `fix/shared-commission-payer-split-20261124`, HEAD `094f8004963b6c4b5b278b1b4a1aa050adece804`, base `fix/termux-verification-defects-20261122`.
+- PR #169 remains open, Draft, unmerged, and GitHub reports `mergeable=false`. Do not retarget, rebase, merge, or deploy as part of this task.
+- Exact-head combined status currently reports `ci/circleci: verify = success` at `https://app.circleci.com/workflow/25c83377-af32-469f-a5f4-32d2ef753cdd/job/5ddcb123-7919-4fb9-956d-7fa2d5215e7b`. This is an observed hosted status only; no local test, lint, typecheck, build, migration execution, or populated-D1 acceptance was initiated here.
+- The pending-vault path already writes a V2 destination plan, normalized pending destination lines, pending Budget Surplus mirrors, and an immutable commit marker. Post-commit inserts are blocked; fulfilled-order replay recomputes plan/evidence digests and reconciles persisted line and mirror totals.
+- `referral-v4-settlement-plan.ts` contains pure ordinary-currency and TAHAWY V4 planners. They conserve independent vertical/horizontal pools, hold unverified evidence, send verified absence and equal-split remainders to Budget Surplus, and retain root-to-leaf 1:2:4 weighting. These helpers are not a persistence or settlement implementation.
+
+### Newly confirmed integration gap
+
+Migration 0281's normalized pending destination schema represents the V2 destination-plan line shape. The V4 planner emits a distinct referral-settlement line shape, including an unverified vertical hold with no selected side/subpath. There is no V4-specific immutable plan/evidence persistence record or commit proof that binds V4 output to the exact pending-vault evidence and source component lines. Reusing the V2 commit marker as if it proved V4 persistence would be incorrect. This is a schema and lifecycle gap, not permission to post funds.
+
+### Controlling next work — sequential, no parallel feature work
+
+1. Specify a V4 pending referral-plan persistence contract: exact source pools, V4 policy and tree-weight versions, order/vault identity, canonical evidence digest, plan digest, deterministic idempotency key, line cardinalities/totals, and explicit mapping for verified-present rewards, verified absence, fractional remainder, and unverified holds.
+2. Ensure the persistence design preserves vertical and horizontal independence, excludes both transaction principals, and does not reinterpret old V3/V2 rows. The V4 plan must be reproducible solely from immutable vault evidence, not mutable referral/route state.
+3. Add append-only, database-enforced V4 plan/line/commit records and atomic writer statements only after the mapping is unambiguous. Keep these as pending/unfunded classifications; do not create allocation, cash Budget Surplus, reserve release, payout, or settlement postings.
+4. Add exact replay, duplicate, partial-write, tamper, currency precision/version, and concurrent retry contracts. Tests may be authored, but remain unexecuted while the owner pause is active.
+5. Only after V4 persistence is complete should the separate atomic Budget Surplus posting and exactly-once promotion design proceed. Promotion remains disabled.
+
+### Explicit non-actions
+
+No tests were run; no migration was applied; no D1 state, currency registry, historical order, wallet, reserve, or financial ledger was changed; no collection, payout, settlement, reserve release, merge, or deployment occurred. The owner instruction to pause manual/automated test execution remains in force; hosted CI status is reported as observed, not manually triggered.
+
+
+## 2026-11-25 — V4 pending persistence contract specified
+
+The first sequential design step from the exact-head checkpoint is complete. See `docs/REFERRAL-V4-PENDING-PERSISTENCE-DESIGN-20261125.md` for the immutable envelope, V4 line/mirror/commit schema, source-V2 binding, currency-versus-TAHAWY unit separation, atomic write/replay contract, and fail-closed accounting invariants.
+
+**Next implementation step:** add the V4 append-only schema and database commit guards, then the pure statement builder and focused source/migration contracts. Do not wire a promotion endpoint. The V4 records remain unfunded and the commission vault remains in `policy_review`. The schema must preserve V4's null-subpath unverified vertical hold rather than coercing it into a V2 destination row.
+
+
+## 2026-11-25 — V4 currency persistence schema checkpoint
+
+Migration 0285 now defines the first unfunded V4 persistence layer for currency minor units: a distinct plan envelope, normalized V4 lines, separate pending-surplus mirrors, source V2 commit/currency snapshot binding, independent vertical/horizontal conservation, exact canonical line matching, commit-time completeness, and append-only guards. A source-contract test file was added but not executed.
+
+TAHAWY persistence is deliberately not included: the current pending-vault snapshot does not contain immutable V4 TAHAWY source-pool amounts. The next dependency is to persist those amounts and their own source digest before authoring a TAHAWY V4 table/writer. The V4 currency writer and replay verification remain the next implementation task. No migration application, financial posting, or promotion is authorized.
+
+
+## 2026-11-25 — V4 statement builder complete; live evidence gate remains
+
+Added `commission-pending-referral-v4-writer.ts`, a pure deterministic statement builder for the V4 currency-minor pending plan, normalized lines, separate pending Budget Surplus mirrors and commit marker. It performs no reads or writes. Added source-contract coverage for the migration and statement builder; tests remain paused and unexecuted.
+
+Do not wire the builder into fulfillment yet. The current vault payload does not preserve the complete canonical V3 horizontal fulfilled-order route/event evidence, and guest orders do not fit the current V3 customer evidence type. The next required step is to extend the immutable fulfillment evidence envelope and define safe guest-customer absence semantics, then implement a strict payload parser/replay verifier. Reconstructing missing facts from mutable route tables is prohibited.
+
+
+## 2026-11-25 — V4 database evidence constraints tightened
+
+The 0285 V4 line insert guard now checks reward recipients against the canonical V3 evidence arrays stored with the plan, including the exact root-to-leaf depth index. It also checks that held lines correspond to unverified evidence, verified-absence surplus lines correspond to authoritative absence for that mechanism, and fractional-remainder lines correspond to verified-present participant paths. The guest-customer principal exclusion uses explicit NULL-safe logic.
+
+The migration source-contract test now asserts these evidence-bound constraints. This is source review only; tests remain unexecuted and the migration remains unapplied.
+
+
+## 2026-11-25 — V4 evidence provenance refinement and revised next priority
+
+The prior checkpoint's statement that the vault omits the route-hop snapshot is too broad. The current payload already persists `routeIntent.path_snapshot_json` and its digest, plus the horizontal eligibility snapshot/digest and per-hop decisions. The next priority is therefore not to reread mutable route tables or duplicate these facts, but to build a canonical V4 evidence envelope that binds the existing immutable snapshots to the deterministic fulfilled-event key and verifies the exact event, route-vault evidence row, fulfilled session, intent, terminal hop, and path digest during replay.
+
+The vertical ancestry evidence in the payload is collected at `accepted_preflight`; the existing V3 validator currently accepts only `fulfilled_order` sources. Add a distinct vault-bound preflight provenance rule and parser rather than relabeling the source. Guest-customer absence remains unresolved; do not synthesize a customer principal or route the pool as verified absent until a dedicated evidence contract is defined. Keep guest orders outside V4 persistence for now.
+
+Revised sequence: (1) canonical authenticated-order evidence envelope/parser, (2) event/vault/session replay verifier, (3) source-contract tests authored but unexecuted, (4) only then wire the V4 writer into the same atomic fulfillment batch. Preserve the active test pause, keep 0285 unapplied, and do not activate financial posting or promotion.
+
+
+## 2026-11-26 — V4 integration gate regression coverage
+
+Added `tests/referral-v4-fulfillment-integration-gate.test.ts` to preserve the current fail-closed boundary while implementation continues. The test is source-only and has not been run. It prevents accidental invocation of the V4 writer from the existing fulfillment branch, prevents conflating accepted-preflight ancestry with fulfilled-order evidence, and prevents synthesizing a customer principal for guest orders.
+
+The next implementation priority is now narrowed to the immutable evidence adapter, not another schema layer:
+1. Capture full route-preflight hop facts (including hop IDs and predecessor links) alongside the existing canonical path and eligibility snapshots.
+2. Generate and persist the exact planned fulfilled-vault evidence ID and fulfilled-event ID in the vault payload; insert those exact rows in the same atomic batch as order fulfillment.
+3. Add a V4-specific evidence parser/provenance validator for authenticated orders. It must bind accepted-preflight ancestry to the exact vault payload and independently verify the committed route evidence row, fulfilled session, intent, terminal hop, event transition/count, path digest, and eligibility decision IDs on replay.
+4. Only after parser/replay contracts are complete, append the V4 writer statements after all source-evidence statements in the same atomic batch. Keep guest orders held/excluded until a separately approved guest-absence contract exists.
+
+No tests were executed; no migration was applied; no V4 writer integration, promotion, or financial posting was performed.
+
+
+## 2026-11-26 — Route preflight evidence capture added
+
+The pending-vault fulfillment path now snapshots the complete read-only V3 horizontal route preflight for authenticated-customer orders into `fulfillmentEvidence.referralV3RoutePreflight`. This is a non-authoritative optional capture for future V4 parsing: errors yield null, do not fabricate evidence, and do not alter current order fulfillment behavior. The route preflight includes ordered hop identities and predecessor links plus the accepted-order route/event proof.
+
+Next, implement the vault-bound evidence adapter that joins this immutable preflight to the exact route-vault fulfilled-evidence row and fulfilled event inserted by the same atomic batch. Replay must independently verify the exact row identities, event transition/count, session, intent, terminal hop, and digest. Do not relabel accepted preflight as fulfilled-order evidence. Guest orders remain excluded; V4 writer remains unwired. The source-contract test was updated but not executed.
+
+
+## 2026-11-26 — Fulfilled route row identities bound to vault payload
+
+The pending-vault path now allocates `routeFulfilledEvidenceId` and `routeFulfilledEventId` before payload serialization, includes both in the hashed immutable evidence envelope, and reuses those exact IDs in the route-vault evidence and terminal-event statements in the same atomic batch. This is a necessary identity-binding prerequisite, not proof that the statements committed.
+
+Next: implement exact replay queries for those IDs and their order/vault/journey/terminal-hop/path-digest and event-transition bindings; then build the V4 authenticated-order evidence parser and append the V4 pending statements only after all source evidence rows in the same batch. Keep guest orders excluded and tests paused.
+
+## 2026-11-26 — V4 evidence adapter and atomic pending persistence
+
+The closed-gate pending-vault flow now creates the V4 canonical order-evidence snapshot before hashing the vault payload. Registered-customer ancestry is retained as explicitly named accepted-preflight evidence bound to the immutable vault; guest orders use a separate authoritative null-customer proof and synthetic guest principal solely for self-reward exclusion. Horizontal merchant evidence is bound to the immutable route preflight, ordered hop/predecessor IDs, eligibility decision snapshots, and the exact fulfilled evidence/event IDs planned for the same batch.
+
+V4 plan, normalized line, pending Budget Surplus mirror, and commit statements are appended to the same D1 batch after V2 destination commit and route evidence/session/event statements, before the terminal vault guard. The V4 commit's successful result is mandatory for fulfillment success. Replay verifies exact persisted route identities and hop material, recomputes V4 evidence/plan digests, reconciles source pools to V2 plan lines, and checks all V4 normalized line and surplus totals.
+
+Remaining gates:
+1. Authored source-contract tests are not executed; the owner pause remains in force.
+2. Migration 0285 is not applied. The atomic path cannot be treated as deployable until the migration is applied through the approved release process.
+3. TAHAWY V4 remains excluded until its own immutable pending-vault source-pool snapshot and digest are designed.
+4. No reserve promotion, allocation, payout, settlement, or live financial posting is implemented by this change.
+
+CI note for head 19fd14da7eedfc5f523305ce2afd3f24525738e4: GitHub reports the CircleCI verify context as success. This workflow was triggered automatically by the branch pushes; no test or CI command was manually started from this session. The automatic run means the earlier test-pause intention was not fully preserved at the workflow level. No migration was applied and no financial action was performed.
+### 2026-11-26 — route evidence replay correction
+
+A verified absence of a stockout route is now explicitly accepted only from the accepted-order preflight source; it is not represented as a fulfilled route session. For present routes, replay recomputes the path-snapshot SHA-256 and reconciles the exact intent, session, fulfilled event, and ordered hop material. Source-contract coverage was added; no tests were run.
+
+The no-route proof is fail-closed: a verified-absent route must have no journey, intent, resolution policy, starting/terminal route, snapshot, hop, or journey-recipient material, and must originate from the accepted-order preflight query.
+
+
+## 2026-11-26 — V4 route-proof hardening checkpoint
+
+The V4 pending-persistence path now has three additional fail-closed protections: (1) verified-absent horizontal provenance is emitted with the exact accepted-order preflight source accepted by the V3 validator; (2) the route-preflight state and all intent/journey/terminal-hop/path identities must agree before the V4 payload is constructed; and (3) the fulfilled-route evidence INSERT repeats those expected identifiers and path bytes inside the same atomic D1 batch, closing the preflight-to-write mismatch window.
+
+These changes are source-reviewed and recorded with static contract assertions only. The tests have not been executed under the active pause. CircleCI's green status on earlier heads did not mean the automated test suite ran; the branch-specific config skips tests, local D1 rehearsals, and runtime tests. The current latest-head CI result must be checked independently. Migration 0285 remains unapplied, and no live financial action is authorized.
+
+**Next priority:** continue source-level reconciliation of migration 0285, V4 writer statements, and fulfilled-order replay SQL. After the runtime corrections are complete, request authorization for the comprehensive test pass and populated disposable D1 acceptance before any migration or release step.
+
+
+
+## 2026-11-26 — Owner-approved partial order cancellation (customer and merchant)
+
+**Decision:** Partial cancellation is available to both the customer and the merchant, under actor-specific authorization and lifecycle controls. This supersedes any narrower assumption that only the merchant may reduce an order quantity. Approval is for the capability and its guardrails; it does not authorize implementation shortcuts, migration application, financial posting, or deployment.
+
+### Immutable source and adjustment model
+
+1. The original order row and its original commercial/commission snapshots remain immutable audit facts. Do not update the original `orders.quantity`, unit price, total, commission basis, payer split, currency definition, or commission snapshot to represent a partial cancellation.
+2. Represent each accepted partial cancellation as a separate append-only adjustment record bound to the order, product, merchant, customer, actor, actor role, requested quantity, accepted quantity, reason, state, timestamp, and an idempotency identity. Persist a digest or equivalent immutable evidence binding for the request and decision.
+3. Maintain an authoritative derived remaining quantity from the original quantity less all committed cancellation quantities. Enforce that every adjustment is positive, the cumulative cancelled quantity never exceeds the original quantity, and concurrent requests cannot over-cancel.
+4. A request and a committed cancellation are distinct states. Customer requests must not silently mutate stock or financial records before the applicable order-state and merchant/fulfillment rules authorize acceptance. Merchant-initiated cancellation must be authorized against the merchant that owns the order. A request may be accepted, rejected, or expire according to the state machine; every decision is auditable.
+5. Initial scope is pre-fulfillment only. Do not permit partial cancellation after fulfillment, terminal cancellation, or financial promotion/settlement. Returned goods, refunds after fulfillment, and post-settlement reversals require a separate return/refund design and are out of scope for this approval.
+
+### Atomic effects and financial conservation
+
+- The accepted adjustment, stock restoration for exactly the accepted quantity, order-event evidence, route/journey consequences, and pending commission adjustment must commit atomically and idempotently. A failed guard or failed write must abort the entire batch.
+- Repeated delivery of the same request/decision must return its prior outcome without a second stock increment, commission change, route transition, or audit record. Distinct concurrent requests must serialize or fail closed against the same remaining-quantity balance.
+- Commission is computed from the original immutable line snapshot and the approved remaining quantity using the existing quantity-revision arithmetic. The cancelled commission is the exact difference between original commission and remaining commission; do not independently round the cancelled quantity. Buyer/seller payer shares must reconcile to the cancelled total and the remaining total.
+- Existing pending-vault, destination-plan, referral V4, TAHAWY, and canonical-ledger records are immutable evidence. Do not edit or delete them to simulate a partial release. The implementation must first define append-only adjustment/reversal/hold records and prove how the reduced pending entitlement is represented without violating the canonical source guards. Until that contract exists, orders whose commission has already entered a pending vault are not eligible for partial cancellation; fail closed and leave them for an explicitly designed compensation path.
+- Horizontal route eligibility and entitlement history must not be silently reset by cancellation. Stock restoration alone is not a verified restock event. Any new route/session consequence must preserve the existing route cap, merchant eligibility, executor exclusion, and restock evidence rules.
+
+### Authorization and state controls
+
+- Customer: may submit a partial-cancellation request only for their own order, with server-derived customer identity; may not choose another merchant, alter accepted quantity, or directly write inventory/commission state.
+- Merchant: may initiate a partial cancellation only for an order owned by that merchant and only for the quantity it cannot fulfill; may not act on another merchant's order or override a terminal/fulfilled state.
+- The server derives order ownership, role, original and remaining quantities, order status, commission state, product identity, and stock effects. Client-supplied amounts, remaining quantity, actor role, or financial values are never authoritative.
+- **Owner clarification (2026-11-26): customer partial-cancellation requests execute automatically without merchant approval** in both `pending` and `accepted` states, provided fulfillment has not started and every financial/inventory guard passes. The server validates the authenticated customer owns the order, derives the current remaining quantity, and atomically records the request and its accepted decision with the adjustment. A merchant does not have a veto or manual-approval step for this customer action. Merchant-initiated partial cancellation remains an immediate merchant action on that merchant's own order. The operation is not available after fulfillment or in terminal states. If any guard fails (including an existing pending-vault entitlement, stale remaining quantity, insufficient restorable stock constraints, or idempotency conflict), the operation fails closed without changing stock or accounting. No client-provided status or remaining quantity is trusted.
+- The adjustment must be strictly less than the currently remaining quantity; requests that would cancel the entire remainder must use the separately guarded full-cancellation flow until a customer full-cancellation policy is explicitly approved. When a successful partial adjustment leaves a positive remainder, preserve the existing `pending` or `accepted` order status. Expiry applies only to uncommitted/retryable request records; automatic acceptance and its stock/accounting effects occur in one atomic operation, so there is no merchant-approval queue.
+
+### Required implementation sequence and acceptance evidence
+
+1. Inventory all order creation, customer-order, merchant-order, cancellation, fulfillment, stock, route, pending-vault, and replay writers at one exact branch head.
+2. Specify the adjustment schema, constraints, indexes, append-only triggers, idempotency key, concurrency guard, request/decision state machine, and exact atomic statement order. Confirm migration compatibility with the current schema and all existing immutable triggers.
+3. Specify how a pre-vault commission snapshot is revised and how an order already carrying a pending vault is rejected safely. Do not invent a mutable canonical-ledger update.
+4. Implement server-side customer request and merchant action contracts; keep UI changes downstream of API/schema acceptance.
+5. Add source-contract and SQLite migration/transaction tests for authorization, partial and repeated cancellation, cumulative over-cancel, concurrent requests, failed-batch rollback, exact stock restoration, route evidence, commission rounding conservation, payer-share conservation, replay, and forbidden fulfilled/vaulted cases.
+6. Keep tests paused under the owner's existing instruction. Mark tests as authored but not executed; do not start CI/reruns. Do not claim runtime acceptance until a separately authorized comprehensive test pass and disposable D1/Worker verification are completed.
+
+**Status:** OWNER-APPROVED requirement; architecture contract recorded; implementation NOT STARTED; tests NOT RUN; migration NOT APPLIED; no production data or financial records changed.
+
+
+### 2026-11-26 — Owner clarification: automatic customer partial cancellation
+
+Customer-initiated partial cancellation is system-executed automatically, with no merchant approval, for an authenticated customer's own order in either `pending` or `accepted` status while fulfillment has not started. The request and accepted adjustment are committed together with stock restoration, event/route evidence and the allowed commission effect in one atomic idempotent operation. The same financial fail-closed rules continue to apply: an order already represented in the pending commission vault is not eligible until an append-only vaulted-entitlement adjustment contract exists. The request cannot cancel the entire remaining quantity; full cancellation remains on its separately guarded flow. A successful partial cancellation preserves `pending` or `accepted` status while positive quantity remains. Merchant-initiated partial cancellation is also immediate, but only for an order owned by that merchant. No approval queue or merchant veto is introduced.
+
+
+### 2026-11-26 — Partial-cancellation implementation checkpoint
+
+The automatic pre-fulfillment path has now been started on this branch:
+
+- Added migration 0295 with an append-only, sequence-bound quantity-adjustment ledger, actor/ownership guards, idempotency uniqueness, exact original/remaining/incremental commission conservation, and a linked order event.
+- Added one server-side command for customer and merchant actors. The actor and ownership are derived from the authenticated session; the operation atomically records the adjustment, restores only the accepted quantity to stock, and records the event.
+- Added customer and merchant UI controls and remaining-quantity/remaining-financial read models.
+- Updated fulfillment to derive the remaining line from immutable adjustment rows and recalculate the active payer snapshot without rewriting the original order. Updated pending-vault creation, fulfillment transition and terminal guard to bind the held commission to the remaining line. Replay now checks the adjustment evidence digest and ordered adjustment identities.
+- Added focused source-contract tests and extended the commission snapshot arithmetic tests. **Tests have not been run.**
+
+**Current status:** implementation is IN PROGRESS, not complete; migration 0295 is authored but NOT APPLIED; tests are authored but NOT RUN; no local runtime, D1 acceptance, or CI result is claimed. Remaining work is a full source-level review of every fulfillment/vault guard and migration dependency, test fixture/SQLite contract completion, and UI/API reconciliation. Keep the test pause in force. Do not apply the migration, run tests/CI, merge, deploy, or perform financial operations without separate authorization.

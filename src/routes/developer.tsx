@@ -2,16 +2,20 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionRequests, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection } from "@/lib/api/budget-surplus.functions";
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
+import { getOwnerCommissionLedgerAudit } from "@/lib/api/commission.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
+import { getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies } from "@/lib/api/product.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
+type CommissionLedgerAuditResult = Awaited<ReturnType<typeof getOwnerCommissionLedgerAudit>>;
 type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
 type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
 type V3SettlementResult = Awaited<ReturnType<typeof prepareOwnerReferralV3Settlement>>;
 type TahawyCompensationQueueResult = Awaited<ReturnType<typeof getOwnerTahawyAggregationCompensationQueue>>;
+type CurrencyDefinitionStatusState = Awaited<ReturnType<typeof getOwnerCurrencyDefinitionStatus>> | { ok: false; message: string };
 
 const ownerModules = [
   {
@@ -55,6 +59,8 @@ const ownerModules = [
 function DeveloperBudgetSurplusPage() {
   const [result, setResult] = useState<PageLedgerResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [commissionLedgerAudit, setCommissionLedgerAudit] = useState<CommissionLedgerAuditResult | null>(null);
+  const [commissionLedgerAuditLoading, setCommissionLedgerAuditLoading] = useState(true);
   const [projectShareDraft, setProjectShareDraft] = useState<boolean | null>(null);
   const [projectShareReason, setProjectShareReason] = useState("");
   const [projectShareConfirmation, setProjectShareConfirmation] = useState("");
@@ -88,6 +94,11 @@ function DeveloperBudgetSurplusPage() {
   const [tahawyApprovalNeedsRefresh, setTahawyApprovalNeedsRefresh] = useState<Record<string,boolean>>({});
   const [tahawyApprovalBusy, setTahawyApprovalBusy] = useState<string | null>(null);
   const [tahawyApprovalFeedback, setTahawyApprovalFeedback] = useState<string | null>(null);
+  const [currencyDefinitionStatus, setCurrencyDefinitionStatus] = useState<CurrencyDefinitionStatusState | null>(null);
+  const [currencyBulkReason, setCurrencyBulkReason] = useState("");
+  const [currencyBulkConfirmation, setCurrencyBulkConfirmation] = useState("");
+  const [currencyBulkBusy, setCurrencyBulkBusy] = useState(false);
+  const [currencyBulkFeedback, setCurrencyBulkFeedback] = useState<string | null>(null);
 
 
   async function prepareV3ReferralSettlementPlan() {
@@ -202,6 +213,11 @@ function DeveloperBudgetSurplusPage() {
     void getMyBudgetSurplusCorrectionRequests()
       .then((response) => { if (active) setMyCorrectionRequests(response); })
       .catch(() => { if (active) setMyCorrectionRequests(null); });
+    void getOwnerCommissionLedgerAudit({ data: { limit: 200 } })
+      .then((response) => { if (active) setCommissionLedgerAudit(response); })
+      .catch(() => { if (active) setCommissionLedgerAudit(null); })
+      .finally(() => { if (active) setCommissionLedgerAuditLoading(false); });
+    void getOwnerCurrencyDefinitionStatus().then((response) => { if (active) setCurrencyDefinitionStatus(response); }).catch(() => { if (active) setCurrencyDefinitionStatus({ ok: false, message: "تعذر تحميل حالة تعريف العملة." }); });
     void getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } })
       .then((response) => { if (active) { setTahawyCompensationQueue(response); setTahawyCompensationLoaded(true); } })
       .catch(() => { if (active) { setTahawyCompensationQueue(null); setTahawyCompensationLoaded(true); } });
@@ -370,6 +386,39 @@ function DeveloperBudgetSurplusPage() {
     }
   }
 
+  async function refreshCurrencyDefinitionStatus() {
+    try {
+      setCurrencyDefinitionStatus(await getOwnerCurrencyDefinitionStatus());
+    } catch {
+      setCurrencyDefinitionStatus({ ok: false, message: "تعذر تحميل حالة تعريف العملة." });
+    }
+  }
+
+  async function importAndApproveAllCurrencies() {
+    const reason = currencyBulkReason.trim();
+    if (reason.length < 10 || currencyBulkConfirmation.trim() !== "اعتماد جميع عملات ISO 4217" || currencyBulkBusy) return;
+    setCurrencyBulkBusy(true);
+    setCurrencyBulkFeedback(null);
+    try {
+      const response = await importAndApproveAllIso4217Currencies({
+        data: { approvalReason: reason, confirmationPhrase: "اعتماد جميع عملات ISO 4217" },
+      });
+      setCurrencyBulkFeedback(response.ok
+        ? `تم التحقق من ${response.sourceCurrencyCount} عملة في إصدار SIX بتاريخ ${response.publicationDate}. تغييرات الإصدار الحالي: ${response.currentReleaseEventCount}. العملات النشطة: ${response.totalActiveCurrencies}. العملات المسحوبة: ${response.withdrawnCurrencies}. بصمة المصدر: ${response.sourceSha256}.`
+        : response.message);
+      if (response.ok) {
+        setCurrencyBulkReason("");
+        setCurrencyBulkConfirmation("");
+        await refreshCurrencyDefinitionStatus();
+      }
+    } catch {
+      setCurrencyBulkFeedback("تعذر إثبات نتيجة الاستيراد والاعتماد. حدّث حالة سجل العملات قبل إعادة المحاولة.");
+    } finally {
+      setCurrencyBulkBusy(false);
+    }
+  }
+
+
   return (
     <main className="sw-page sw-dashboard-page" dir="rtl">
       <header className="sw-nav">
@@ -419,6 +468,50 @@ function DeveloperBudgetSurplusPage() {
               </article>
             ),
           )}
+        </div>
+      </section>
+
+      <section className="sw-dashboard-state" aria-labelledby="currency-definition-approval-title">
+        <p className="sw-overline">OWNER ONLY · CURRENCY POLICY</p>
+        <h2 id="currency-definition-approval-title">استيراد واعتماد جميع العملات</h2>
+        <p>
+          هذا الإجراء يتحقق من قائمة SIX ISO 4217 الحالية مباشرة، ويستبعد رموز الصناديق والمعادن الثمينة ووحدات السندات والاختبار وعدم وجود عملة، ثم يسجل الرمز والرقم الدولي والدقة المنشورة لكل عملة مؤهلة. لا يعتمد أسعار صرف ولا ينفذ أي حركة مالية.
+        </p>
+        {currencyDefinitionStatus?.ok ? (
+          <>
+            <p role="status">
+              العملات المعتمدة: <strong>{currencyDefinitionStatus.approvedCount}</strong>
+              {" · "}تعريفات تنتظر الاعتماد: <strong>{currencyDefinitionStatus.pendingCount}</strong>
+              {" · "}عملات مسحوبة من القائمة: <strong>{currencyDefinitionStatus.withdrawnCount}</strong>
+              {" · "}منتجات تحتاج مراجعة العملة: <strong>{currencyDefinitionStatus.staleProductCount}</strong>
+            </p>
+            {currencyDefinitionStatus.approvedCurrencies.length > 0 ? (
+              <ul>
+                {currencyDefinitionStatus.approvedCurrencies.map((item) => (
+                  <li key={item.currency_code}>
+                    <strong>{item.currency_code}</strong> · ISO {item.iso_numeric_code} · دقة {item.minor_unit_precision} · {item.source_release}
+                  </li>
+                ))}
+              </ul>
+            ) : <p>لا توجد عملات معتمدة بعد. لن يقبل النظام إدخال منتجات أو طلبات حتى اعتماد تعريفاتها.</p>}
+          </>
+        ) : currencyDefinitionStatus ? <p role="status">{currencyDefinitionStatus.message}</p> : <p>جارٍ تحميل سجل العملات…</p>}
+        <div className="sw-owner-policy-form">
+          <label htmlFor="currency-bulk-reason">سبب اعتماد جميع العملات</label>
+          <textarea id="currency-bulk-reason" value={currencyBulkReason}
+            onChange={(event) => setCurrencyBulkReason(event.target.value)} rows={3} maxLength={500}
+            placeholder="اعتماد مجموعة العملات الحالية من مصدر SIX الرسمي وفق موافقة المالك." />
+          <label htmlFor="currency-bulk-confirmation">اكتب عبارة التأكيد: اعتماد جميع عملات ISO 4217</label>
+          <input id="currency-bulk-confirmation" value={currencyBulkConfirmation}
+            onChange={(event) => setCurrencyBulkConfirmation(event.target.value)} autoComplete="off" />
+          <button type="button" className="sw-nav-cta"
+            disabled={currencyBulkBusy || currencyBulkReason.trim().length < 10 || currencyBulkConfirmation.trim() !== "اعتماد جميع عملات ISO 4217"}
+            onClick={() => void importAndApproveAllCurrencies()}>
+            {currencyBulkBusy ? "جارٍ التحقق من SIX واعتماد العملات…" : "استيراد واعتماد العملات الرسمية كلها"}
+          </button>
+          {currencyBulkFeedback ? <p role="status">{currencyBulkFeedback}</p> : null}
+          <button type="button" className="sw-nav-cta" disabled={currencyBulkBusy}
+            onClick={() => void refreshCurrencyDefinitionStatus()}>تحديث حالة تعريف العملة</button>
         </div>
       </section>
 
@@ -838,6 +931,122 @@ function DeveloperBudgetSurplusPage() {
                       <td>{entry.created_at}</td><td>{entry.component_key}</td>
                       <td><code>{entry.amount_tahawy}</code></td><td>{entry.currency}</td>
                       <td>{entry.reason}</td><td><code>{entry.allocation_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h2>دفتر فائض العمولة الموحد — المصدر المحاسبي المعتمد</h2>
+          <p>
+            هذا العرض يقرأ من دفتر العمولة المركزي غير القابل للتعديل. لا تُجمع وحدات
+            العملة الصغرى مع وحدات TAHAWY، وقيد memo لا يعني تحصيلًا أو صرفًا.
+          </p>
+          {result.canonicalBudgetSurplusEntries.length === 0 ? (
+            <p>لا توجد قيود فائض في دفتر العمولة المركزي.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>التاريخ</th>
+                    <th>المكوّن</th>
+                    <th>المبلغ ووحدة القياس</th>
+                    <th>الحالة والاتجاه</th>
+                    <th>الطلب</th>
+                    <th>المصدر</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.canonicalBudgetSurplusEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td>
+                      <td>{entry.component}</td>
+                      <td>
+                        {entry.unit_domain === "currency_minor" ? (
+                          <>
+                            <code>
+                              {entry.amount_minor ?? "0"} {entry.currency ?? ""} (وحدة صغرى)
+                            </code>
+                            <small>
+                              الدقة: {entry.currency_minor_unit_precision} · إصدار التعريف: {entry.currency_definition_version_id}
+                            </small>
+                          </>
+                        ) : (
+                          <>
+                            <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
+                            <small>
+                              أصل الاحتساب: {entry.source_amount_minor ?? "—"} {entry.source_currency ?? "—"}
+                              · الدقة: {entry.source_currency_minor_unit_precision ?? "—"}
+                              · إصدار التعريف: {entry.source_currency_definition_version_id ?? "—"}
+                            </small>
+                          </>
+                        )}
+                      </td>
+                      <td>{entry.disposition} · {entry.direction}</td>
+                      <td><code>{entry.order_id ?? "—"}</code></td>
+                      <td><code>{entry.source_table}:{entry.source_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h2>عرض توافقـي لاستحقاقات فائض العمولة المعلّقة — لا يمثل دفترًا مستقلًا</h2>
+          <p>
+            الجدول التالي نسخة توافقية قديمة من قيود الوجهة. المرجع المحاسبي هو دفتر
+            العمولة الموحد أعلاه؛ لا تجمع القيمتين ولا تعدّهما استحقاقين منفصلين.
+          </p>
+          {result.pendingDestinationSurplus.length === 0 ? <p>لا توجد استحقاقات فائض معلّقة مسجلة.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>التاريخ</th><th>المكوّن المصدر</th><th>المبلغ</th><th>السبب</th><th>الحالة</th><th>الطلب</th><th>القيد المصدر</th></tr></thead>
+                <tbody>
+                  {result.pendingDestinationSurplus.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td><td>{entry.source_component}</td>
+                      <td><code>{entry.amount_minor} {entry.currency} (وحدة صغرى)</code><small>الدقة: {entry.currency_minor_unit_precision} · إصدار التعريف: {entry.currency_definition_version_id}</small></td>
+                      <td>{entry.reason}</td><td>{entry.status} — غير محصّل</td>
+                      <td><code>{entry.order_id}</code></td><td><code>{entry.destination_line_id}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h2>دفتر العمولة المركزي — أحدث 200 قيد من المصدر الوحيد للحقيقة</h2>
+          <p>هذا سجل قراءة فقط. تُعرض وحدات العملة الصغرى وTAHAWY منفصلة، مع أصل العملة للطحاوي. لا يجري هذا العرض تحويل عملة أو تحصيلًا أو صرفًا أو تسوية.</p>
+          {commissionLedgerAuditLoading ? <p>جارٍ تحميل دفتر العمولة المركزي…</p> : !commissionLedgerAudit ? (
+            <p>تعذر تحميل دفتر العمولة المركزي.</p>
+          ) : commissionLedgerAudit.ok === false ? (
+            <p>{commissionLedgerAudit.message}</p>
+          ) : commissionLedgerAudit.entries.length === 0 ? (
+            <p>لا توجد قيود في دفتر العمولة المركزي حتى الآن.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>التاريخ</th><th>الحساب والمكوّن</th><th>المبلغ ووحدته</th><th>الحالة والاتجاه</th><th>المستفيد / الطلب</th><th>المصدر</th></tr></thead>
+                <tbody>
+                  {commissionLedgerAudit.entries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td>
+                      <td>{entry.account_code} · {entry.component} · {entry.entry_kind}</td>
+                      <td>
+                        {entry.unit_domain === "currency_minor" ? (
+                          <>
+                            <code>{entry.amount_minor ?? "0"} {entry.currency ?? ""} (وحدة صغرى)</code>
+                            <small>الدقة: {entry.currency_minor_unit_precision ?? "—"} · إصدار التعريف: {entry.currency_definition_version_id ?? "—"}</small>
+                          </>
+                        ) : (
+                          <>
+                            <code>{entry.amount_tahawy ?? "0"} TAHAWY</code>
+                            <small>الأصل: {entry.source_amount_minor ?? "—"} {entry.source_currency ?? "—"} · الدقة {entry.source_currency_minor_unit_precision ?? "—"} · إصدار التعريف {entry.source_currency_definition_version_id ?? "—"}</small>
+                          </>
+                        )}
+                      </td>
+                      <td>{entry.disposition} · {entry.direction}</td>
+                      <td><code>{entry.recipient_id ?? "—"}</code><small>{entry.order_id ?? "—"}</small></td>
+                      <td><code>{entry.source_table}:{entry.source_id}</code></td>
                     </tr>
                   ))}
                 </tbody>

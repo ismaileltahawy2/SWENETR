@@ -9,6 +9,25 @@
 **Outstanding product/release work:** Payment collection, full supplier integrations, full multilingual translation, legal review, production security review, authenticated end-to-end acceptance, and public usability remain unverified or outstanding. No public-community gallery publishing is authorized.
 **Budget constraint:** EGP 0 cash budget. Prefer free/local tools and locally authored SVG/CSS; never assume a provider's free limits are permanent. Do not claim AI-generated hero media where the available plan did not permit generation.
 **Publishing constraint:** No deployment/public exposure before build and design completion and explicit owner authorization.
+
+## Current owner-approved commission allocation — 2026-11-24
+
+## Owner-approved commission destination policy — 2026-11-24
+
+The complete destination split is now settled for new policy versions: 50% SWENETR project, 10% Association, 20% horizontal merchant-only transaction referral (excluding the executing merchant), and 20% vertical referral split 10% per transaction side. If one side has no eligible vertical tree, its 10% moves to the other side's eligible tree; if neither side has an eligible tree, the entire vertical pool moves immediately to Budget Surplus. Within each actual eligible tree, use the previously approved root-to-leaf weights 1:2:4:8..., excluding the executor. Any amount with authoritatively verified absence of an eligible beneficiary, plus indivisible minor-unit remainders, goes immediately to the separate Budget Surplus ledger. Unverified evidence remains held for review. Historical allocation snapshots remain immutable. The payer split is independent. This policy decision is approved; its implementation and verification remain open.
+
+## Current execution baseline — 2026-11-24
+
+The approved product vision remains intact; this section records execution state, not a new product scope. The active GitHub audit ref is `fix/shared-commission-payer-split-20261124`. The current structural inventory records 1,600 tree paths, 269 SQL migrations, 261 unique migration prefixes, 204 test files, 133 docs, 88 branches and 65 open Draft PRs. Main is not the current integration baseline and is not deployable.
+
+PR #169 is the current shared-payer and pending-vault implementation chain. Source/test head `5dbf688cbdd9acec96e51dcea11120ab8942f53f` passed CircleCI verify. Latest documentation-only head `bf6304773b3389c259d3c4f6ce9bcda97ff17dd7` is pending CircleCI verify. PR #169 remains open/Draft and its base SHA `79c5168...` is stale relative to PR #97 head `8951db4...`; no rebase/retarget was performed. PR #97 exact head `8951db4...` reports CircleCI verify success. Migration 0280 and the new order/vault destination-plan snapshot path are committed on PR #169, but no hosted D1 application or local Termux run is claimed. The PR remains Draft/open/unmerged and its recorded base is one commit behind current PR #97 head; no rebase/retarget was performed.
+
+**Controlling order:** use ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md as the only active dependency-ordered task queue; use REPOSITORY-INVENTORY-AND-RECONCILIATION.md for the current branch/PR/migration snapshot; use EXECUTION-REGISTER.md for implementation and evidence status. ARCHITECTURE-EXECUTION-ORDER.md remains dated technical evidence, not a competing priority list.
+
+**Current blocking sequence:** (1) reconcile branch/PR ancestry and exact-head CI, including PR #169's stale base relative to PR #97; (2) prove the 269-file migration lineage and local recovery; (3) verify immutable order snapshots and gate-closed pending-vault behavior through exact-head CI and local Worker/D1 replay; (4) complete the now-approved 50/10/20/20 destination policy: integrate V4 referral TAHAWY with Association/project destinations, implement funded cash/TAHAWY posting and exactly-once promotion from pending entitlements, and prove reconciliation; verified absence/remainders enter the pending Budget Surplus subledger immediately while unverified evidence stays held; (5) prove order/security behavior through local Worker + disposable D1; (6) reconcile remaining referral/Association/TAHAWY integration; (7) align UI journeys and read models; (8) complete legal/security/release gates. Policy approval is complete; implementation/promotion acceptance is not. No parallel unrelated feature expansion while a P0 gate remains open.
+
+**Commission gate rule and implementation state:** closing the commission launch gate does not block order creation or fulfillment. Source preserves the v5 snapshot (2.50% total; buyer 1.25%, seller 1.25%) and stores the entitlement plus fulfillment-time evidence in a vault without destination posting. The destination policy is owner-approved at 50/10/20/20, including two-sided vertical reallocation and immediate Budget Surplus fallback. Migration 0280 now snapshots the destination-policy version on new orders; gate-closed fulfillment builds the V2 destination plan from merchant/customer ancestry, horizontal eligibility and Association evidence, hashes the plan/evidence, and persists the envelope atomically in the pending vault. Pre-0280 orders remain not_snapshotted. Pure V4 minor-unit and TAHAWY settlement planners/tests prevent vertical↔horizontal transfer and route indivisible equal-split remainders to the corresponding Budget Surplus component. Remaining: V4 enrollment/evidence/settlement persistence, allocation destination snapshots, atomic/idempotent Budget Surplus writer and exactly-once promotion. PR #169 current head `27d53d70fe11bdaec64914b1fb9920480dd0d663` has CircleCI verify failure; raw cause unavailable. PR #97 exact head `8951db4...` has verify success. Termux runner result, hosted D1 application, populated upgrade and authenticated runtime acceptance remain outstanding. This is an accounting hold only, not collection, payout, settlement, or reserve release. Detailed contract: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
 ## 1. Historical record
 
 - **2026-10-01 — “ولادة الفكرة واختيار الاسم”**: first named milestone in the project's historical register.
@@ -730,7 +749,7 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 ### Architecture findings requiring reconciliation
 - The current root `AGENTS.md` describes a scroll-scrub/Higgsfield website template rather than the SWENETR commerce architecture and conflicts with the repository's current application/test commands. This is a repository-governance conflict, not a new product requirement; scope must be resolved before treating it as authoritative.
 - `README.md` says full application source migration is incomplete and the repository must not be treated as deployable, while earlier Master Plan text describes a deployed first release. Reconcile this readiness claim with current source, configuration, bindings, and test evidence before treating either statement as authoritative.
-- Some older register entries still call the commission split 50/40/10. Preserve them as historical owner decisions, but label them superseded for current implementation by the owner-approved 50% project / 20% registration-referral / 20% transaction-referral-or-reroute / 10% Association split dated 2026-10-26.
+- Older register entries describe multiple destination schedules, including 50/40/10 and 50/20/20/10. Preserve them as dated historical decisions. The later owner direction for a 20% total referral pool split 10% vertical / 10% horizontal conflicts with the 40% legacy referral allocation; the complete destination schedule is unresolved and must not be presented or implemented as settled until the owner reconciles it.
 - The project-share exception is currently an owner-only, audited policy setting. It does not alter financial calculation, conversion, settlement, or payout until a separate implementation and verification gate is passed.
 - CI status is commit-specific. Do not treat earlier green checks as evidence for the latest head; no failure cause may be guessed when job logs are inaccessible.
 
@@ -1437,3 +1456,62 @@ The detailed evidence, exact changed paths and migration hashes are in [SWENETR-
 ### Primary Trade capability boundary
 
 The read-only primary-source baseline is documented in [SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md). The inspected Trade source currently provides basic email/password account access, product listing/create/delete, guest order placement, merchant order status handling, public messages and aggregate statistics. It does not contain the advanced GitHub branch's commission allocation/reserve ledgers, vertical/horizontal referral runtime, Merchant Association, TAHAWY, Budget Surplus, customer account/order-history route, notification system, supplier onboarding, POS/Store OS or agent control plane. These remain target architecture/design or separate GitHub-branch source, not live Trade capability. The primary Trade source must not be represented as having those features until a reviewed adoption, implementation and test path is complete.
+
+
+## Commission payer policy reconciliation — 2026-11-24
+
+The 2.50% ordinary-sale commission payer split was already owner-approved on 2026-10-30: buyer 1.25% and seller 1.25%. The implementation work was completed on the historical draft PR stack #50–#52 and passed CircleCI on each recorded exact head, but those PRs remain unmerged. The November repair branch did not inherit that implementation and still contained buyer-paid v4 behavior.
+
+PR #169 is the compatibility port into the current repair branch. New orders use the shared-payer v5 snapshot; the 2.50% total is rounded once and divided with the indivisible minor-unit remainder assigned to the buyer. Merchant gross is unchanged; buyer payable and seller net are independent snapshots. Existing v4 buyer-paid snapshots remain immutable and valid for historical retry/fulfillment. Internal destination allocation remains distinct and unchanged.
+
+**Current verification:** After adding this branch to the Worker diagnostic allowlist, CircleCI App `verify` passed on exact code head `4c2d9cfade45288cd3a456c706672111bd095e56` in both configured workflows, including adaptation checks, lint, typecheck, automated tests, local D1 migration/rollback/backup rehearsals, Cloudflare Worker build, server transport, currency-precision runtime, HTTP/RPC security, and production bundle build. The verified code also validates every immutable commission snapshot field on the concurrent idempotent-retry path. A separate repository-owner-posted status on the same SHA reports failure with CircleCI failure-report ID `1a7d3845-e21f-4790-b851-4f0518283b33`; its details require an authenticated CircleCI session and remain unavailable. Keep this distinct from the two successful CircleCI App runs. PR #169 remains Draft/open/unmerged; no merge or release action is authorized. No commission collection, payout, settlement, reserve release, production migration, or deployment is authorized.
+
+
+### 2026-11-24 — Commission payer split adaptation follow-up
+
+The order-placement path now calculates the v5 shared commission from the exact captured merchant unit gross that is persisted with the order. The adaptation contract explicitly checks gross unit/total, commission basis, and persistence of total commission, buyer share, seller share, buyer payable, and seller net. Stale order-security test assertions were aligned with the current immutable gross API, and a 1,000-minor-unit fixture now proves the 25-unit fee is split 13 to the buyer and 12 to the seller with exact conservation.
+
+The CircleCI status for the intermediate head `8444db663eb4102bdf992db87a181e9914bdc736` was failure. Its job report requires an authenticated CircleCI session and is not accessible through the connected interface; the root cause is not confirmed. Current head `ccbef9a61154769cc4ecb797d8bb548401c927a7` has `ci/circleci: verify` pending at the latest check: [CircleCI job](https://app.circleci.com/workflow/5f916994-ced6-439a-8982-a4fb4b74c31e/job/7202a7fe-2071-4b00-8247-1360f60b2bc0). No local Bun run is claimed. PR #169 remains Draft/open/unmerged; all production and financial activation boundaries remain unchanged.
+
+
+### 2026-11-24 — Verification result after adaptation-contract follow-up
+
+CircleCI `ci/circleci: verify` passed on exact current PR #169 head `5dd486ed07321e1e5cd8740d0fd3491140dd2b50` ([workflow/job](https://app.circleci.com/workflow/16c3bdb9-8371-4b64-8d26-df6799fb98f4/job/35cc5c30-cbf3-438d-8bdd-6ec201143194)). The immediately preceding head `52f8f974cedae0507d89e65084144e14e75ab28c` also passed. Static review reconfirmed the exact 250bp total-fee calculation, one-time half-up rounding, buyer remainder rule, fee conservation, v4 historical snapshot compatibility, and v5 new-order database guards. The earlier failure on intermediate head `8444db6` remains unresolved at raw-log level and is preserved as a historical failure, not erased by the newer green run.
+
+PR #169 remains open, Draft, unmerged, and mergeable. No local Bun run is claimed. No merge, production migration/deployment, collection, payout, settlement, reserve release, or commission launch-gate change is authorized.
+
+
+### Commission launch-gate behavior — owner clarification (2026-11-24)
+
+The commission launch gate controls whether completed-order commission entitlements are promoted into the normal allocation/distribution books; it must not stop commerce. New orders always preserve the immutable v5 commission snapshot. If the gate is closed when an order is fulfilled, its complete commission entitlement is stored in a dedicated pending commission vault in the same atomic transaction as fulfillment. On reopening, a controlled idempotent promotion process adds the held entitlement to the normal commission ledgers exactly once. The vault is an accounting hold only and does not authorize collection, payout, settlement, or release of funds. Historical v4 buyer-paid snapshots remain immutable and are not rewritten.
+
+Implementation remains outstanding. Required controls include server-authoritative gate reads, atomic vault persistence, exact amount/currency/snapshot binding, append-only evidence, idempotent promotion and replay reconciliation, and tests for gate-off fulfillment, retries, concurrent promotion, partial failure, reopen/close cycles, and v4 compatibility. No production migration, live financial effect, gate activation, merge, or deployment is authorized.
+
+
+Detailed implementation contract: [Pending Commission Vault design (2026-11-24)](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md). This is the authoritative lifecycle specification for gate-closed fulfillment and gate-reopen promotion; implementation remains outstanding.
+
+
+
+### 2026-11-26 — Owner-approved partial cancellation for customers and merchants
+
+Partial cancellation is approved for both customers and merchants, subject to role-specific authorization and order-lifecycle controls. This is an approved product requirement, not a claim that the capability is implemented.
+
+The original order, price, quantity, currency, and commission snapshots remain immutable. Each accepted quantity reduction must be recorded as an append-only adjustment, with a server-derived actor, role, reason, requested/accepted quantity, timestamp, and idempotency identity. Remaining quantity is derived from the original quantity minus committed adjustments; concurrent requests must never over-cancel.
+
+Customer-initiated changes are requests, not direct inventory or accounting writes. Merchant-initiated reductions require ownership of the order and a valid pre-fulfillment state. The exact status-by-status customer/merchant transition contract must be settled before exposing endpoints or UI. Fulfilled/terminal orders and post-settlement returns/refunds are excluded from this partial-cancellation scope.
+
+An accepted adjustment must atomically conserve stock, order-event/route evidence, and the pending commission effect. The cancelled commission is the exact difference between the original immutable commission and the commission calculated for the remaining quantity; do not independently round the cancelled quantity. Existing pending-vault, destination, referral V4, TAHAWY, and canonical-ledger records must not be edited or deleted. Until an append-only adjustment contract can safely represent a change to an already vaulted entitlement, such orders must fail closed.
+
+**Implementation status:** architecture requirement approved and recorded; schema/API/UI implementation not started; tests not run; migrations not applied. The detailed dependency order and acceptance criteria are in [Architecture Governance and Priority Order](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md), entry dated 2026-11-26. Existing test-pause and no-deployment/no-financial-activation instructions remain in force.
+
+
+### 2026-11-26 — Automatic customer partial-cancellation execution
+
+Owner clarification: a customer's partial-cancellation request is executed automatically, without merchant approval, when the authenticated customer owns the order and its status is `pending` or `accepted`, provided fulfillment has not started and all server-side inventory, idempotency, route and commission guards pass. The request and accepted adjustment must be recorded in the same atomic operation as the permitted effects. A positive remaining quantity preserves the existing order status. Partial cancellation cannot consume the entire remaining quantity; full cancellation remains a separate guarded flow. Existing pending-vault entitlements remain fail-closed until a safe append-only adjustment design exists. Merchant-initiated partial cancellation remains immediate and merchant-owned. This is an approved behavior contract, not an implementation claim. See the governance entry dated 2026-11-26 for the full state and data-integrity requirements.
+
+
+### 2026-11-26 — Automatic partial cancellation implementation checkpoint
+
+Implementation has started: append-only adjustment migration 0295, authenticated customer/merchant cancellation command, customer and merchant controls, remaining-quantity read models, and fulfillment/pending-vault recalculation from committed adjustments are present on the working branch. The original order and commission snapshots remain unchanged. The active pending commission vault and terminal guards now verify the remaining quantity and conserved payer amounts; replay verifies ordered adjustment evidence.
+
+This is not a completion or runtime-acceptance claim. Migration 0295 is not applied; source-contract and commission revision tests are authored but not executed; no local Bun run, populated D1 acceptance, or CI verification is claimed. Continue static integration review while the test pause remains active. No merge, deployment, financial posting, collection, payout, or settlement is authorized.

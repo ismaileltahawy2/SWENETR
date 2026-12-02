@@ -1,7 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
-**Current index date:** 2026-11-21  
-**Working branch:** `fix/commission-reserve-terminal-states`  
+**Current index date:** 2026-11-25  
+**Audited branch:** `fix/shared-commission-payer-split-20261124`  
+**Latest checked HEAD:** `27d53d70fe11bdaec64914b1fb9920480dd0d663` on PR #169; CircleCI verify failure at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause unknown. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base is one commit behind PR #97 current head. No rebase/retarget. Termux issue #170 has no runner result. No hosted D1 application or production acceptance is claimed.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
@@ -42,28 +43,30 @@ When sources conflict, record the conflict and block dependent implementation. D
 | Knowledge area | Canonical location | Use |
 |---|---|---|
 | Product vision / master plan | [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | Approved product concept, roles and business scope; reconcile any dated updates against explicit owner decisions |
-| Architecture execution order / roadmap | [ARCHITECTURE-EXECUTION-ORDER.md](./ARCHITECTURE-EXECUTION-ORDER.md) | Single dependency-ordered architecture and execution priority queue |
+| Architecture execution order / roadmap | [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) | **Only active dependency-ordered execution queue**; `ARCHITECTURE-EXECUTION-ORDER.md` is retained as historical evidence, not a current priority authority |
 | Current source baseline | [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) | Exact branch snapshot, source-to-domain map, repository discrepancy and current implementation status |
 | Order lifecycle transaction boundary review | [SWENETR-ORDER-LIFECYCLE-TRANSACTION-BOUNDARY-REVIEW-20261117.md](./SWENETR-ORDER-LIFECYCLE-TRANSACTION-BOUNDARY-REVIEW-20261117.md) | Source-based map of placement, acceptance, cancellation, fulfillment atomicity, domain ownership and financial policy gates |
 | Agent control-plane lifecycle review | [SWENETR-AGENT-CONTROL-PLANE-LIFECYCLE-REVIEW-20261117.md](./SWENETR-AGENT-CONTROL-PLANE-LIFECYCLE-REVIEW-20261117.md) | Agent authority, effect execution, cancellation fencing, secret quarantine and migration-chain test gaps |
 | High-risk trigger lineage review | [SWENETR-HIGH-RISK-TRIGGER-LINEAGE-REVIEW-20261117.md](./SWENETR-HIGH-RISK-TRIGGER-LINEAGE-REVIEW-20261117.md) | Focused source audit of duplicate trigger names, no-op IF NOT EXISTS creates, and explicit replacement chains |
-| Test inventory and evidence matrix | [SWENETR-TEST-INVENTORY-AND-EVIDENCE-MATRIX-20261117.md](./SWENETR-TEST-INVENTORY-AND-EVIDENCE-MATRIX-20261117.md) | 155 test sources classified by domain; distinguishes source presence, unit/SQLite/D1/Worker/browser/hosted evidence |
+| Test inventory and evidence matrix | [SWENETR-TEST-INVENTORY-AND-EVIDENCE-MATRIX-20261117.md](./SWENETR-TEST-INVENTORY-AND-EVIDENCE-MATRIX-20261117.md) | 201 current test files classified by structural inventory; 155-file family classification is historical; distinguishes source presence, unit/SQLite/D1/Worker/browser/hosted evidence |
 | Core schema object ownership map | [SWENETR-CORE-SCHEMA-OBJECT-OWNERSHIP-20261117.md](./SWENETR-CORE-SCHEMA-OBJECT-OWNERSHIP-20261117.md) | Core table families mapped to migration anchors, API writers, context owners and critical dependency gates |
 | Commerce API writer ownership map | [SWENETR-COMMERCE-API-WRITER-OWNERSHIP-MAP-20261117.md](./SWENETR-COMMERCE-API-WRITER-OWNERSHIP-MAP-20261117.md) | 40 server-function writer/read inventory, bounded-context responsibilities and updateOrderStatus orchestration hotspot |
-| P0 architecture priority refresh | [ARCHITECTURE-EXECUTION-ORDER.md](./ARCHITECTURE-EXECUTION-ORDER.md) — P0 architecture priority refresh dated 2026-11-17 | Current implementation blockers: 20% referral pool arithmetic, tree-weighting version mismatch, customer-side V3 path, migrations 0245/0246 and fulfillment orchestration |
+| Historical architecture execution detail | [ARCHITECTURE-EXECUTION-ORDER.md](./ARCHITECTURE-EXECUTION-ORDER.md) | Dated P0 technical analysis and historical evidence; not the controlling task order. Use ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md for the active queue |
 | D1 migration recovery rehearsals | [P0-MIGRATION-ROLLBACK-RECOVERY-REHEARSAL.md](./P0-MIGRATION-ROLLBACK-RECOVERY-REHEARSAL.md) | Exact-head CI-verified local interrupted-migration rollback and export/import restore rehearsals; no remote/production backup or restore claimed |
 | Semantic parity review of 15 changed paths | [SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md](./SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md) | File-by-file behavior review, P0 policy/code mismatches, P1 journey gaps and verification gates |
-| Migration ownership and dependency map | [SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md](./SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md) | 234-file GitHub migration-family classification, direct SQL anchors, dependency constraints, collisions/gaps and remaining full-audit work |
+| Migration ownership and dependency map | [SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md](./SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md) | 268-file GitHub migration-family classification (259 unique prefixes; duplicate prefixes and gaps recorded), direct SQL anchors, dependency constraints, collisions/gaps and remaining full-audit work |
 | Commerce API export inventory | [SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md](./SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md) | 40 current commerce exports, authority boundaries and incremental decomposition plan |
 | Bounded contexts and ownership | [SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) | Authoritative domain ownership draft, API anchors, migration anchors and cross-context boundaries |
 | Invariants / state machines | [SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) | Cross-domain invariants, transition rules and acceptance gates |
 | Owner policy reconciliation (latest referral clarifications) | [SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md](./SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) | Current owner direction for referral weighting, merchant-only horizontal path, total referral pool, and unresolved allocation arithmetic |
 | Financial model / ledgers | [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [P1-REFERRAL-SETTLEMENT-DESIGN.md](./P1-REFERRAL-SETTLEMENT-DESIGN.md), [SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) | Current commission, attribution, reserve, TAHAWY and Budget Surplus contracts; unresolved conflicts remain open |
-| Current commission rate / listed-price policy | [MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md](./MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md), [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md](./BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md) | 2.5% gross-sale rate activates only after explicit launch; no historical restatement or pre-launch charge; preserves existing allocation architecture and leaves separate referral-pool conflict open |
+| Current commission rate / payer policy | [MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md](./MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md), [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md), [COMMISSION-PENDING-VAULT-DESIGN-20261124.md](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md) | 2.50% gross-sale commission: new v5 buyer 1.25% + seller 1.25%; destination split is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical, with immediate Budget Surplus fallback for unclaimable amounts. Pure planner/tests committed but not integrated; vault promotion remains disabled pending versioned snapshot, ledger/migration integration and verification. |
 | Role journeys / UI traceability | [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) | Current route inventory and target customer/merchant/supplier/owner/reviewer/agent journeys |
 | AI platform and capabilities | [AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md](./AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md), [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) | Agent roles, autonomy tiers, capabilities, control plane and domain command boundaries |
 | Integrations / deployment | [SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md](./SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md) | Worker/D1 topology, connector register, trust boundaries, deployment and recovery gates |
 | Security/legal/release | [SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md](./SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md) | Legal/accounting review, security, assurance evidence ladder and release checklist |
+| Current repository and PR inventory | [REPOSITORY-INVENTORY-AND-RECONCILIATION.md](./REPOSITORY-INVENTORY-AND-RECONCILIATION.md) | Current exact-HEAD counts, branch/PR graph, base-SHA drift, migration inventory, and CI evidence; no mass cleanup is authorized |
+| Commission pending vault / gate lifecycle | [COMMISSION-PENDING-VAULT-DESIGN-20261124.md](./COMMISSION-PENDING-VAULT-DESIGN-20261124.md), [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) | Gate-independent v5 snapshots and vault-backed fulfillment source are implemented; exact CI results on unchanged source/test files are inconsistent; destination policy reconciliation and promotion remain blocked |
 | Implementation / tested vs untested | [EXECUTION-REGISTER.md](./EXECUTION-REGISTER.md), [FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md](./FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md) | Exact commit/test environment evidence; retain failures and unverified boundaries |
 | Brand timeline | [BRAND_TIMELINE.md](./BRAND_TIMELINE.md) | Immutable brand origin and dated brand decisions |
 | IP registry | [IP-REGISTRY.md](./IP-REGISTRY.md) | Candidate assets, chain-of-title and filing evidence |
@@ -82,14 +85,14 @@ When sources conflict, record the conflict and block dependent implementation. D
 
 The first source-backed architecture artifacts exist, but several are first-pass inventories, not completed acceptance gates. See the execution order for exact open items.
 
-## 5. Open owner decision conflicts
+## 5. Resolved owner decisions and remaining implementation gates
 
-- Registration-tree weighting: owner direction is larger shares nearer the executor, with 1:2:4 explicitly recorded for three positions; the four-ancestor numeric extension is unresolved. Current new-order writer persists V2 (4:2:1); implementation mismatch remains P0. Preserve historical versioned rows.
-- Total referral pool: latest direction is one 20% pool split 10%/10%, but the older 50/20/20/10 component schedule leaves 20 percentage points unreconciled; new allocations remain blocked.
-- Customer-side 10% qualifying event/beneficiary evidence remains undefined; customers receive no commission for links/product suggestions and are never horizontal beneficiaries.
-- Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
+- Registration-tree weighting: the 2026-11-18 owner clarification selects root-to-leaf geometric weights 1:2:4:8:... for verified ancestors; current order writer snapshots V1. V2 (4:2:1) is historical compatibility only. Preserve all existing versioned rows.
+- Destination allocation: RESOLVED on 2026-11-24 at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. The vertical 20% is split 10% per transaction side and redistributes only between those two vertical trees. The horizontal 20% remains independent. Any unclaimable amount goes immediately to Budget Surplus. V4 minor-unit and TAHAWY planners/tests are committed; migration 0280 and new order/pending-vault destination-plan snapshots are implemented in source. V4 enrollment/settlement persistence and atomic Budget Surplus writer integration remain open.
+- Customer accounts receive no horizontal commission for links/product suggestions. The customer-side vertical path is the purchasing customer's verified registration ancestry; the customer principal itself is excluded.
+- Broad vertical↔horizontal transfer: legacy V3 settlement policy contains cross-mechanism transfer and remains historical only. New V4 pure planners prohibit such transfers; V4 persistence/fulfillment integration remains open.
 
-No dependent referral allocation, V3 activation or reserve settlement change may proceed until these are reconciled by direct owner decision.
+No dependent referral allocation, V4 activation or reserve settlement change may proceed until the approved V4 snapshots, evidence-bound writers, migration and ledger integration are accepted.
 
 ## 6. Tested vs untested rule
 

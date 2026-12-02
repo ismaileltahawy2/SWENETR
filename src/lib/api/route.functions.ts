@@ -760,7 +760,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
     }
     const db = requireDb();
     const origin = await db.prepare(
@@ -781,6 +781,10 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
                  AND episode.canonical_product_id=p.canonical_product_id
                  AND episode.status='open') AS open_stockout_episode_count
        FROM products p
+       JOIN currency_definition_registry_current currency_current
+         ON currency_current.currency_code=p.currency
+        AND currency_current.registry_status='active'
+        AND currency_current.definition_version_id=p.currency_definition_version_id
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? AND p.owner_id=? LIMIT 1`,
     ).bind(data.originalProductId,actor.id).first<{
@@ -794,11 +798,15 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
     }
     const rows = await db.prepare(
-      `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
+      `SELECT p.id,p.title,p.price_minor,p.currency,p.currency_minor_unit_precision,p.stock
        FROM products p
+       JOIN currency_definition_registry_current currency_current
+         ON currency_current.currency_code=p.currency
+        AND currency_current.registry_status='active'
+        AND currency_current.definition_version_id=p.currency_definition_version_id
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.canonical_product_id=? AND p.owner_id<>?
          AND p.stock>0 AND p.status='active'
@@ -809,7 +817,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
          )
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
     ).bind(origin.canonical_product_id,actor.id,origin.id).all<{
-      id:string;title:string;price_minor:number;currency:string;stock:number;
+      id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
   });

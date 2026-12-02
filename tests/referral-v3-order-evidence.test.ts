@@ -85,7 +85,7 @@ test("accepted-order preflight sources cannot be relabeled as fulfilled settleme
     source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
   };
 
-  expect(() => validateReferralV3OrderEvidence(input)).toThrow(/approved fulfilled-order source/);
+  expect(() => validateReferralV3OrderEvidence(input)).toThrow(/approved order-bound source/);
 });
 
 test("unverified evidence remains unverified and cannot claim a digest or authoritative completeness", () => {

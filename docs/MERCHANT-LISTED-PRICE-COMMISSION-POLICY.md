@@ -1,5 +1,21 @@
 # Merchant-Listed Price and Separate Commission Policy
 
+# Current owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
+
+This amendment supersedes the dated buyer-pays-full-2.50% section below and any statement that the closed launch gate leaves new orders without a commission snapshot.
+
+- Total ordinary-sale commission remains 2.50% of merchant gross sale value.
+- Payer split for new v5 orders: buyer pays 1.25%; seller pays 1.25%. Neither party bears the other party's share.
+- Merchant-listed gross price remains unchanged. Buyer payable snapshot = gross + buyer 1.25% share. Seller net snapshot = gross − seller 1.25% share. Save all amounts, currency, policy/rate/payer/split versions immutably.
+- The launch gate controls posting/promotion into normal commission ledgers; it must not block order creation, acceptance, or fulfillment. New orders preserve the complete v5 snapshot even while the gate is closed.
+- If fulfillment occurs while the gate is closed, persist the commission entitlement in the pending commission vault. When the gate reopens, promote eligible held entries exactly once. The vault is an accounting hold, not collection, payout, settlement, or reserve release.
+- Snapshot existence does not authorize fee display, collection, payout, or public launch. Buyer-facing disclosure/payment behavior remains subject to the separate launch and payment approvals.
+- Historical v4 buyer-paid-full-fee snapshots remain immutable and are not rewritten.
+- Owner-approved destination allocation for new policy versions: 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical split 10% per transaction side. If one vertical side has no eligible tree, the other receives the full vertical pool; if neither has a tree, the vertical pool goes to Budget Surplus. Horizontal and vertical pools remain independent. Any amount without an eligible beneficiary goes immediately to Budget Surplus. Migration 0280 and gate-closed fulfillment now snapshot the approved destination version and complete plan/evidence digests in the pending vault. V4 enrollment/settlement persistence and atomic Budget Surplus posting remain unimplemented; keep the posting gate closed.
+
+Detailed gate-closed lifecycle: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
+
 **Status:** Accepted product and financial rule. The owner-approved 2.5% rate replaces the former 1% rate for future qualifying transactions at launch. No qualifying sales/completed transactions have occurred, no commission has been collected, and no historical restatement is due. The merchant-listed price remains separate from commission.
 
 ## Customer-facing price
@@ -12,7 +28,7 @@
 ## Commission accounting
 
 - At launch, the SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value. Before explicit launch, no commission is calculated for collection, charged, accrued, reserved, or added as a price difference.
-- The approved allocation of the calculated commission is 50% SWENETR project, 20% registration/referral tree, 20% transaction referral, and 10% Association (جمعية التجار). This rate-only update preserves the existing implementation and versioned snapshots; it does not resolve the separate referral-pool conflict documented in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` or authorize a change to component allocation.
+- The owner-approved destination allocation of the calculated commission is 50% SWENETR project, 10% Association (جمعية التجار), 20% horizontal merchant-only transaction referral, and 20% vertical referral split 10% per transaction side. The field mapping may retain the legacy 50/20/20/10 component columns, but new orders require a distinct destination-policy version and V4 independent-mechanism settlement semantics. Historical V3 snapshots and transfer facts remain immutable.
 - All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
 - Allocation shares must conserve the commission amount exactly. Any rounding remainder is assigned deterministically using the documented largest-remainder rule in the accounting helper.
@@ -25,7 +41,7 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 ## Implementation guardrails
 
 - Keep `src/lib/commerce/merchant-listed-price.ts` as the single price/commission-basis helper for new orders.
-- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 2.5% gross-rate calculator. Keep gross-rate versioning separate from component-split versioning; the current component split is 50/20/20/10.
+- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 2.5% gross-rate calculator. Keep gross-rate versioning separate from destination-policy versioning. Existing component columns retain the numeric 50/20/20/10 mapping (project/tree/horizontal/Association), but new orders require a separate destination-policy version for the 50/10/20/20 owner semantics and V4 independent-pool settlement.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
 - Preserve historical source allocations and order snapshots as immutable evidence; do not overwrite or delete them. Because no qualifying historical sales/completed transactions exist, no 1%→2.5% restatement, correction entry, buyer receivable, project receivable, reserve, or backdated entitlement is due or authorized.
 - Do not create synthetic historical orders or financial adjustments to simulate retroactive application. The 2.5% rate applies to qualifying transactions only after explicit project launch.
@@ -56,7 +72,7 @@ The production TypeScript helper for the old 50/40/10 split has been removed. Cu
 - CI success does not authorize production deployment, settlement, payout, reserve release, commission collection, or price adjustment. Live D1 concurrency remains a separate acceptance gate.
 
 
-## Owner clarification — buyer pays the separate commission (2026-11-05)
+## Historical v4 payer rule — superseded for new orders (2026-11-05)
 
 This dated clarification supersedes the earlier Customer-facing price bullets that said SWENETR commission is not added to the checkout total or that the customer pays only the merchant-listed amount. Those statements describe the earlier payer proposal and are no longer the active ordinary-sale rule.
 

@@ -2,22 +2,24 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
-  commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+  commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
   commission_transaction_kind: "ordinary_sale",
   commission_rate_rule_version: "commission-rate-v2-250bp",
   commission_rate_basis_points: 250,
-  commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
-  commission_payer: "buyer",
+  commission_payer_rule_version: "commission-payer-v2-shared-125bp",
+  commission_payer: "shared",
   commission_split_rule_version: "commission-split-v2-50-20-20-10",
   commission_total_minor: 200,
-  buyer_commission_minor: 200,
-  seller_commission_minor: 0,
-  buyer_payable_total_minor: 8_200,
-  seller_net_minor: 8_000,
+  buyer_commission_minor: 100,
+  seller_commission_minor: 100,
+  buyer_payable_total_minor: 8_100,
+  seller_net_minor: 7_900,
 };
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
@@ -28,7 +30,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
@@ -121,7 +123,7 @@ test("0153/0154 preserve populated legacy orders and block unverified legacy ful
     });
     expect(() => db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='legacy-accepted-before-snapshot-migration'",
-    ).run()).toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+    ).run()).toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query(
       "SELECT status FROM orders WHERE id='legacy-accepted-before-snapshot-migration'",
     ).get()).toEqual({ status: "accepted" });
@@ -131,7 +133,7 @@ test("0153/0154 preserve populated legacy orders and block unverified legacy ful
 });
 
 
-test("new ordinary order persists a complete buyer-paid 250bp snapshot without changing merchant gross", () => {
+test("new ordinary order persists a complete shared-payer 250bp snapshot without changing merchant gross", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "buyer-fee-valid");
@@ -142,23 +144,23 @@ test("new ordinary order persists a complete buyer-paid 250bp snapshot without c
       commission_basis_minor: 8_000,
       commission_snapshot_required: 1,
       commission_total_minor: 200,
-      buyer_commission_minor: 200,
-      seller_commission_minor: 0,
-      buyer_payable_total_minor: 8_200,
-      seller_net_minor: 8_000,
+      buyer_commission_minor: 100,
+      seller_commission_minor: 100,
+      buyer_payable_total_minor: 8_100,
+      seller_net_minor: 7_900,
     });
   } finally {
     db.close();
   }
 });
 
-test("database rejects partial or policy-invalid buyer commission snapshots", () => {
+test("database rejects partial or policy-invalid shared commission snapshots", () => {
   const invalid: Array<[string, Record<string, unknown>, string?]> = [
-    ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "buyer" }],
-    ["wrong-payer", { ...SNAPSHOT, commission_payer: "seller" }],
+    ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "shared" }],
+    ["wrong-payer", { ...SNAPSHOT, commission_payer: "buyer" }],
     ["wrong-rate", { ...SNAPSHOT, commission_rate_basis_points: 100 }],
     ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 199, buyer_payable_total_minor: 8_199 }],
-    ["seller-fee", { ...SNAPSHOT, seller_commission_minor: 1 }],
+    ["wrong-seller-share", { ...SNAPSHOT, seller_commission_minor: 101 }],
     ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_201 }],
     ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_999 }],
     ["wrong-currency", { ...SNAPSHOT }, "USD"],
@@ -169,7 +171,7 @@ test("database rejects partial or policy-invalid buyer commission snapshots", ()
       expect(() => insertOrder(db, `buyer-fee-${id}`, snapshot, currency ?? "EGP")).toThrow();
     }
     expect(db.query(
-      "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-seller-fee'",
+      "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-wrong-seller-share'",
     ).get()).toEqual({ count: 0 });
   } finally {
     db.close();
@@ -189,7 +191,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     insertOrder(db, "buyer-fee-fulfillment-legacy", { commission_snapshot_required: 0 });
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-legacy'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-legacy'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-legacy'").get())
       .toEqual({ status: "accepted" });
 
@@ -199,7 +201,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot/);
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-corrupt'").get())
       .toEqual({ status: "accepted" });
   } finally {
@@ -223,7 +225,7 @@ test("legacy accepted orders without a payer snapshot cannot be fulfilled direct
   }
 });
 
-test("commission allocation must match the immutable buyer-paid order snapshot", () => {
+test("commission allocation must match the immutable commission payer snapshot", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "buyer-fee-allocation-valid");
@@ -254,7 +256,7 @@ test("database rejects a commission allocation when the order payer snapshot is 
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-allocation-tampered'").run();
     expect(() => insertCurrentCommissionAllocation(db, "buyer-fee-allocation-tampered", "buyer-fee-allocation-tampered-row"))
-      .toThrow(/commission allocation must match the immutable buyer-paid order snapshot/);
+      .toThrow(/commission allocation must match the immutable commission payer snapshot/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='buyer-fee-allocation-tampered'").get())
       .toEqual({ count: 0 });
   } finally {
@@ -282,7 +284,7 @@ test("legacy orders keep NULL commission payer snapshots and cannot be partially
   }
 });
 
-test("buyer-paid commission snapshot fields are immutable after order creation", () => {
+test("shared commission payer snapshot fields are immutable after order creation", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "buyer-fee-immutable");
@@ -297,9 +299,9 @@ test("buyer-paid commission snapshot fields are immutable after order creation",
     expect(db.query(
       "SELECT buyer_commission_minor,buyer_payable_total_minor,commission_payer,commission_rate_basis_points FROM orders WHERE id='buyer-fee-immutable'",
     ).get()).toEqual({
-      buyer_commission_minor: 200,
-      buyer_payable_total_minor: 8_200,
-      commission_payer: "buyer",
+      buyer_commission_minor: 100,
+      buyer_payable_total_minor: 8_100,
+      commission_payer: "shared",
       commission_rate_basis_points: 250,
     });
   } finally {
@@ -334,9 +336,196 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
     });
     db.query("UPDATE orders SET status='accepted' WHERE id='prelaunch-order-without-commission'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='prelaunch-order-without-commission'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+      .toThrow(/fulfillment requires a complete immutable commission payer snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query("SELECT status FROM orders WHERE id='prelaunch-order-without-commission'").get())
       .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
+
+test("pre-existing v4 buyer-paid snapshots remain valid after the shared-payer migration", () => {
+  const db = createDatabase(277);
+  const legacyV4 = {
+    ...SNAPSHOT,
+    commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+    commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
+    commission_payer: "buyer",
+    buyer_commission_minor: 200,
+    seller_commission_minor: 0,
+    buyer_payable_total_minor: 8_200,
+    seller_net_minor: 8_000,
+  };
+  try {
+    insertOrder(db, "legacy-v4-buyer-paid", legacyV4);
+    db.exec(readFileSync(join(new URL("../migrations/", import.meta.url).pathname, "0278_shared_commission_payer_split.sql"), "utf8"));
+    db.query("UPDATE orders SET status='accepted' WHERE id='legacy-v4-buyer-paid'").run();
+    insertCurrentCommissionAllocation(db, "legacy-v4-buyer-paid", "legacy-v4-buyer-paid-allocation");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-v4-buyer-paid'").run();
+    expect(db.query("SELECT status,commission_policy_version,buyer_commission_minor,seller_commission_minor FROM orders WHERE id='legacy-v4-buyer-paid'").get())
+      .toEqual({
+        status: "fulfilled",
+        commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+        buyer_commission_minor: 200,
+        seller_commission_minor: 0,
+      });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0279 permits a matching pending vault as the atomic fulfillment anchor and blocks later allocation posting", () => {
+  const db = createDatabase();
+  const orderId = "buyer-fee-vault-fulfilled";
+  const vaultId = "buyer-fee-vault-row";
+  const guardEventId = "buyer-fee-vault-guard";
+  try {
+    insertOrder(db, orderId);
+    db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
+    const snapshot = {
+      schemaVersion: 1,
+      orderId,
+      merchantId: "buyer-fee-merchant",
+      productId: "buyer-fee-product",
+      canonicalProductId: null,
+      customerUserId: null,
+      currency: "EGP",
+      unitPriceMinor: 4_000,
+      quantity: 2,
+      grossMinor: 8_000,
+      commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
+      commissionTransactionKind: "ordinary_sale",
+      commissionRateRuleVersion: "commission-rate-v2-250bp",
+      commissionRateBasisPoints: 250,
+      commissionPayerRuleVersion: "commission-payer-v2-shared-125bp",
+      commissionPayer: "shared",
+      commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+      commissionTotalMinor: 200,
+      buyerCommissionMinor: 100,
+      sellerCommissionMinor: 100,
+      buyerPayableTotalMinor: 8_100,
+      sellerNetMinor: 7_900,
+    };
+    const payloadJson = JSON.stringify({
+      schemaVersion: 1,
+      snapshot,
+      fulfillmentEvidence: {
+        referralTreeRuleVersion: "registration-tree-v1",
+        referralDistributionPolicyVersion: "referral-distribution-v2",
+        verticalAncestryEvidence: null,
+        channelAvailability: {},
+        routeIntent: null,
+        associationIdentity: null,
+        associationCandidates: [],
+      },
+      destinationPolicy: { status: "unresolved", reason: "owner policy reconciliation required" },
+    });
+    const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
+    const snapshotSha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+    db.query(`INSERT INTO commission_pending_vault (
+      id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
+      payload_json,payload_sha256,state,destination_policy_status,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?)`).run(
+      vaultId,orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
+      "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
+      "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      snapshotSha256,payloadJson,payloadSha256,guardEventId,
+    );
+    expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
+      .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    const guard = buildVaultFulfillmentGuard({
+      db: {
+        prepare(sql: string) {
+          return {
+            bind(...values: unknown[]) {
+              return { run: () => db.query(sql).run(...values as never) };
+            },
+          };
+        },
+      } as never,
+      eventId: guardEventId,orderId,merchantId:"buyer-fee-merchant",vaultId,payloadSha256,
+    }) as { run(): unknown };
+    guard.run();
+    expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"fulfilled"});
+    expect(db.query("SELECT state,payload_sha256 FROM commission_pending_vault WHERE order_id=?").get(orderId))
+      .toEqual({state:"policy_review",payload_sha256:payloadSha256});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?").get(orderId))
+      .toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND event_type='commission_vault_held'").get(guardEventId))
+      .toEqual({count:1});
+    expect(() => db.query("UPDATE commission_pending_vault SET state='promoted' WHERE id=?").run(vaultId))
+      .toThrow(/pending vault envelope is immutable/);
+    expect(() => db.query("DELETE FROM commission_pending_vault WHERE id=?").run(vaultId))
+      .toThrow(/pending vault is append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+test("0279 rejects a pending-vault payload whose immutable order snapshot fields do not match", () => {
+  const db = createDatabase();
+  const orderId = "buyer-fee-vault-payload-mismatch";
+  try {
+    insertOrder(db, orderId);
+    db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
+    const payloadJson = JSON.stringify({
+      schemaVersion: 1,
+      snapshot: {
+        schemaVersion: 1,orderId,merchantId: "buyer-fee-merchant",productId: "buyer-fee-product",
+        canonicalProductId: null,customerUserId: null,currency: "EGP",unitPriceMinor: 4_000,
+        quantity: 2,grossMinor: 8_001,commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
+        commissionTransactionKind: "ordinary_sale",commissionRateRuleVersion: "commission-rate-v2-250bp",
+        commissionRateBasisPoints: 250,commissionPayerRuleVersion: "commission-payer-v2-shared-125bp",
+        commissionPayer: "shared",commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+        commissionTotalMinor: 200,buyerCommissionMinor: 100,sellerCommissionMinor: 100,
+        buyerPayableTotalMinor: 8_100,sellerNetMinor: 7_900,
+      },
+    });
+    expect(() => db.query(`INSERT INTO commission_pending_vault (
+      id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
+      payload_json,payload_sha256,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).run(
+      "buyer-fee-vault-invalid",orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
+      "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
+      "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      "0".repeat(64),payloadJson,"0".repeat(64),"buyer-fee-vault-invalid-guard",
+    )).toThrow(/pending vault must match accepted order snapshot and must not coexist with posted allocation/);
+    expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE order_id=?").get(orderId))
+      .toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
+
+test("pending-vault terminal guard uses a failing NOT NULL sentinel when any prerequisite is absent", () => {
+  const db = createDatabase();
+  try {
+    const guard = buildVaultFulfillmentGuard({
+      db: {
+        prepare(sql: string) {
+          return {
+            bind(...values: unknown[]) {
+              return { run: () => db.query(sql).run(...values as never) };
+            },
+          };
+        },
+      } as never,
+      eventId:"missing-vault-guard",orderId:"missing-vault-order",
+      merchantId:"buyer-fee-merchant",vaultId:"missing-vault",payloadSha256:"0".repeat(64),
+    }) as { run(): unknown };
+    expect(() => guard.run()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='missing-vault-guard'").get())
+      .toEqual({count:0});
   } finally {
     db.close();
   }

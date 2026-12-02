@@ -1,3 +1,33 @@
+# Current repository snapshot — 2026-11-24 (reconciled)
+
+Audited ref: fix/shared-commission-payer-split-20261124 @ 27d53d70fe11bdaec64914b1fb9920480dd0d663
+Verified source/test HEAD: 27d53d70fe11bdaec64914b1fb9920480dd0d663
+Status: current source/test head reports CircleCI verify FAILURE at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause is unknown. PR #97 exact head 8951db49910835b8019332d9eef61dd87b6e25e1 reports CircleCI verify SUCCESS. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base 79c5168... is one commit behind PR #97 current head 8951db4.... No rebase/retarget, Termux run, hosted D1 application or production acceptance is claimed.
+
+| Measure | Current observed value |
+|---|---:|
+| Recursive tree paths | 1,600 |
+| SQL migration files | 269 |
+| Unique numeric migration prefixes | 261 |
+| Test files matching .test.ts/.tsx/.js/.mjs | 204 |
+| Documentation files | 133 |
+| Branches | 88 |
+| Open PRs | 65 |
+| Open PRs marked Draft | 65 |
+| Open PRs with stale recorded base SHA | 34 |
+| Branches without an open PR | 23 |
+
+Current integration chain: PR #169 head 27d53d70... targets PR #97's branch, whose current head is 8951db4..., based on fix/commission-reserve-terminal-states. PR #169 is open/Draft/mergeable but its exact-head CircleCI verify failed; raw cause unavailable. PR #97 exact head 8951db4... has CircleCI verify success. PR #169's recorded base SHA 79c5168... is one commit behind PR #97 current head; no rebase/retarget performed. Termux issue #170 has no runner result. No local Bun/Termux run or hosted D1 application is claimed.
+
+Main is not the current integration baseline: main is 0214b93d5c1311b72c0d97c5f629c8df5416187e and has 779 recursive tree paths, four migrations (0001–0004), and 10 test files. README says source migration is incomplete and the repository is not deployable. The owner-designated primary Trade source has a separate, non-identical lineage. Do not bulk-merge, rebase, or copy migrations from main or Trade.
+
+Migration integrity flags: repeated prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, and 0268×2. Missing prefixes in the observed 0001–0279 range are 0054, 0137–0152, 0169, and 0174. These are inventory facts, not instructions to renumber or fabricate files. Latest migration is 0279; it adds the pending commission vault. The later exact-head CircleCI run passed, including the configured local D1 migration smoke/rollback/backup-restore steps. An earlier run on the same source/test tree failed; the discrepancy remains unexplained. Populated pre-0279 database upgrade and remote/production D1 acceptance remain unverified.
+
+PR/branch disposition: all 65 open PRs are Draft. 34 record a base SHA that no longer matches the current base branch; these require graph/diff reconciliation, not automatic closure. The 23 branches without open PRs require content and ancestry review before deletion. PR #71 is explicitly marked superseded, but its own description says to retain it as historical evidence until successor #72 is accepted; therefore it remains open and is not an active integration target. No mass merge, rebase, branch deletion, production migration, deployment, or financial activation is authorized.
+
+Execution rule: structural counts are not completion percentages. A file, migration, test, or PR is not complete merely because it exists. Use exact commit, test, CI, runtime, and acceptance evidence for each status.
+---
+
 # SWENETR — Repository Inventory and Integration Reconciliation
 
 **Audit date:** 2026-11-05  
@@ -560,3 +590,27 @@ CircleCI passed on code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`
 GitHub compare reports `main` and `fix/commission-reserve-terminal-states` are diverged: 4,693 commits ahead, 30 behind, merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`, and a 300-file compare response cap. The repository has 53 open draft PRs; six (#36–#41) directly target the working branch as their base, while other PRs form additional stacked chains. No open PR currently proposes the active working branch directly into main. No merge/rebase/PR action was taken. The branch remains an isolated implementation line until a reviewed dependency-aware integration plan exists.
 
 **Current P0 status:** source inventory and branch graph captured; populated historical migration/replay/rollback evidence, hosted D1 concurrency/isolation, production Worker default-off inspection, and explicit release approval remain open.
+
+## Current open-Draft PR stack disposition — 2026-11-24
+
+All 65 currently open PRs are Draft. This is a dependency graph, not a flat merge queue.
+
+| Workstream | PR chain / relationship | Current disposition |
+|---|---|---|
+| Shared commission payer | #169 → #97 → fix/commission-reserve-terminal-states | Active policy/code review chain. #169 implements v5 1.25%/1.25% payer snapshots; #97 is the failing base and blocks a fully green chain. |
+| Termux runner | #145 → ops/termux-test-runner-bootstrap-20261122 | Separate verification-runner recovery stack. Do not merge into commerce until its output/claim lifecycle is independently accepted. |
+| TAHAWY SQL repair | #140 → fix/commission-reserve-terminal-states | Narrow SQL literal repair; compare against current target before integration. |
+| Adaptation contract | #89 → fix/commission-reserve-terminal-states | Test/guard repair; compare exact diff and current adaptation script before integration. |
+| Stockout route | #83 → fix/commission-reserve-terminal-states; #81 → main | #83 has stale base SHA and is non-mergeable in the current snapshot. #81 is based on incomplete main and has the documented test-fixture/schema-lineage defect; neither is an integration target yet. |
+| Budget Surplus / architecture / agents | #78 → #77 → #76 → #74; #75 is an agent-orchestrator sibling based on #74 | Keep as a separate stacked design/feature family. #78 contains unique Budget Surplus correction work; do not replace newer #77 files wholesale with #78. |
+| Referral settlement / reversal | #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60 | Treat as one successor stack; review migration and schema lineage before any integration. #67 is an earlier writer candidate and must not be merged alongside #68 without diff reconciliation. #71 is explicitly superseded by #72, but its own PR description requires retaining it as historical evidence until #72 is accepted. |
+| Referral beneficiary / guard fixes | #57 depends on #60; #56 is an earlier beneficiary-role fix | Compare against the successor settlement stack; no parallel reserve/settlement integration. |
+| Commission v4 buyer-only stack | #50 → #51 → #52 | Historical buyer-pays-full-fee implementation. New v5 shared-payer behavior is ported on #169; preserve #50–#52 as evidence, but do not merge them unchanged into the current branch. |
+| Legacy commerce/security/hosting/identity PRs | #2, #4, #5, #7–#13, #15, #17–#21, #23–#31, #35–#49 | Old branch histories with mixed bases and overlapping schema/source changes. Require exact file/diff and migration dependency review; do not treat their age, green status or Draft state as disposition. |
+
+### Already-present or superseded changes — retain evidence, avoid duplicate integration
+
+The 2026-11-22 stale-PR audit records that PR #36's canonical TAHAWY amount guard and PRs #38/#39/#40/#41's referral timestamp/immutability/safe-integer assertions already have equivalents on the active branch. PR #37 is an older documentation proposal whose current document has since advanced. These are not merge candidates without a demonstrated missing behavior. The audit explicitly requested retaining the drafts pending owner/administrative cleanup; no PR was closed here.
+
+**Cleanup boundary:** the only repository-file cleanup performed in this audit was deletion of the zero-byte, unreferenced docs/KNOWLEDGE-BASE-EXECUTION-REGISTER.md placeholder. No source branch, non-empty document, migration, test, PR or historical evidence was deleted. All 23 branches without an open PR remain preserved until their exact content and ancestry are reviewed.
+

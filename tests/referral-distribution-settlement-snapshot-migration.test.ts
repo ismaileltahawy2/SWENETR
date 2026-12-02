@@ -10,7 +10,7 @@ function createDatabase() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   return db;
 }
@@ -29,12 +29,13 @@ test("V2 settlement header must persist the same immutable distribution policy a
        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
        commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
-       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_distribution_policy_version)
+       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_distribution_policy_version,referral_channel_rule_version)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,
        'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
        'buyer','commission-split-v2-50-20-20-10',1000,1000,0,41000,40000,
-       'referral-distribution-v2-dual-vertical-independent-channels')`).run(
+       'referral-distribution-v2-dual-vertical-independent-channels',
+       'referral-channel-v2-full-share-to-sole-verified-path')`).run(
       "policy-order", "policy-product", "policy-merchant", "Buyer", "0000000000",
       "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
     );

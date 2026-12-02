@@ -1,4 +1,64 @@
 # SWENETR Commission Policy — Owner Approved
+
+## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
+
+For every equal-share allocation of an integer minor-unit pool, divide by the count of distinct, verified eligible beneficiaries using floor division. Every eligible beneficiary receives the same whole-minor-unit amount. No remainder unit may be assigned to a selected beneficiary, the first/sorted beneficiary, an executor, or any arbitrary priority recipient.
+
+The complete remainder is recorded immediately as a separate Budget Surplus line, with its own source component, transaction currency and precision, amount, `fractional_remainder` reason, policy/calculation version, order and source-allocation reference, evidence reference, idempotency key, and reconciliation linkage. Do not combine it with the project's 50% share, another destination component, a user wallet, or TAHAWY. Apply this rule consistently to Association equal shares, horizontal merchant equal shares, and the equal split between the two vertical sides. The vertical ancestry distribution within each side remains weighted by the approved root-to-leaf 1:2:4:8... rule; it is not converted into an equal-share distribution.
+
+Budget Surplus and its detailed balances/entries are exclusively under the project owner/developer's control through the private owner interface. Enforce owner authorization server-side for every read, export, adjustment, and any future disposition; ordinary administrators, merchants, customers, beneficiaries, and AI agents receive no access. Preserve append-only audit evidence and never let an owner control bypass ledger conservation or immutable history.
+
+**Implementation boundary:** migration 0281 currently persists append-only pending destination lines and pending Budget Surplus entitlement entries. These are not collected cash, spendable funds, or proof of an operational owner-only cash ledger. The owner-only read/control surface and atomic successor cash-ledger posting/reconciliation path remain incomplete. Keep promotion, payout, spending, reserve release, production writes, and deployment disabled until those paths and their authorization, replay, concurrency, reversal, and reconciliation tests are implemented and accepted.
+
+
+## Current owner amendment — payer split and destination allocation (2026-11-24)
+
+The ordinary-sale rate remains 250 basis points of gross sale value. For new v5 orders, payer responsibility is split equally: buyer 125bp and seller 125bp. Merchant gross remains unchanged; buyer payable snapshot is gross plus buyer share, and seller net is gross minus seller share. Neither party bears the other's share. Historical v4 buyer-paid-full-fee snapshots remain immutable.
+
+The commission launch gate is a ledger-posting control, not a commerce-availability control. Orders may be created, accepted and fulfilled while the gate is closed. New orders still preserve the full v5 snapshot. Fulfillment while closed stores the entitlement in a pending commission vault; reopening permits exactly-once promotion. This does not authorize collection, payout, settlement, reserve release or public launch. See COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
+
+**Destination allocation is now owner-approved and fully reconciled on 2026-11-24:** 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical across both transaction sides. The two-sided vertical pool is split 10% per side, with an absent side's share reallocated to the other eligible tree; if neither side has a tree, the entire vertical pool goes immediately to Budget Surplus. Any other allocation amount without an eligible beneficiary also goes immediately to Budget Surplus. See the detailed owner-approved rule below. The payer split remains independent. Historical allocation snapshots remain immutable; implementation and versioned migration acceptance are still outstanding.
+
+## Owner-approved destination allocation — 2026-11-24 (supersedes conflicting drafts)
+
+The owner has explicitly resolved the full destination allocation of the 2.50% gross-sale commission. Percentages below are percentages of the **total commission amount**, not of gross sale value:
+
+| Destination | Share of total commission |
+|---|---:|
+| SWENETR project | 50% |
+| Merchant Association | 10% |
+| Horizontal transaction referral — merchants only | 20% |
+| Vertical registration/referral trees of the two transaction sides | 20% |
+| **Total** | **100%** |
+
+The resulting amounts relative to gross sale value are respectively 1.25%, 0.25%, 0.50%, and 0.50% when the total commission rate is 2.50%.
+
+### Horizontal merchant referral
+- The horizontal 20% pool is exclusively for eligible merchants participating as prior/referring merchants in the transaction route.
+- The merchant executing the transaction is excluded and receives no share from this pool.
+- Preserve the existing eligibility, distinct-merchant deduplication, route evidence, stockout/restock entitlement limits, and equal division among eligible entitled merchants.
+- For every equal-share distribution in minor currency units, each eligible recipient receives the same whole-minor-unit amount (`floor(pool / recipientCount)`). Never distribute the indivisible remainder to selected recipients. Record the entire remainder as its own Budget Surplus line with `fractional_remainder`, preserving source component, transaction currency, policy version and idempotency key.
+- Apply the same equal-share remainder rule to Association and horizontal merchant referrals. For the vertical pool, apply it to the equal split between the two transaction sides; the separate 1:2:4:8... ancestry weighting remains weighted, not equal-share allocation.
+- Budget Surplus remains a separate owner-only ledger under the project owner's oversight. Pending entitlement records are not cash, not spendable, and do not authorize payout or transfer.
+
+### Vertical referral — two-sided allocation
+- The vertical 20% pool is initially divided equally between the two transaction sides: 10% of the total commission pool per side.
+- The executing account on either side is excluded. Distribution starts at the first eligible verified vertical referrer above/after that executor in that side's actual ancestry chain.
+- Within each eligible tree, apply the previously approved geometric root-to-leaf weights 1:2:4:8:...; the closer/lower referrer receives twice the immediately higher ancestor's weight. Normalize over the actual eligible ancestry chain and use deterministic integer-minor-unit remainder allocation.
+- If one side has no eligible vertical tree, reallocate that side's entire 10% share to the other side's eligible vertical tree, so that tree receives the full 20% vertical pool.
+- If neither side has an eligible vertical tree, transfer the entire vertical 20% pool immediately to Budget Surplus.
+- Any residual amount for which no eligible beneficiary exists is transferred immediately to Budget Surplus; never pay an executor or unrelated/ineligible account.
+
+### Association and Budget Surplus
+- The Association receives 10% of the total commission pool, distributed under the existing exact verified product-identity/specification and merchant-eligibility rules. If no eligible Association beneficiary exists, transfer that amount immediately to Budget Surplus.
+- General rule: **any commission amount with no eligible entitled beneficiary is transferred immediately to the separate SWENETR Budget Surplus ledger.** Do not leave it pending for a hypothetical claimant, redirect it to an ineligible recipient, or classify it as an ordinary operating budget.
+- Record each transfer atomically and idempotently with source allocation, amount, transaction currency, reason code, evidence/reference and policy version. Keep Budget Surplus separate from TAHAWY and user wallets.
+
+### Preservation and implementation boundary
+- This owner decision governs new policy versions only. Existing order, allocation, ancestry, reserve, and settlement snapshots remain immutable; do not rewrite or retrospectively redistribute historical rows without a separate explicit restatement instruction.
+- The payer split (new v5 buyer 1.25% / seller 1.25%) is independent of this destination allocation.
+- This approval resolves the destination percentages and beneficiary routing rules. It does not claim that code, migrations, UI, tests, or CI already comply. Keep payout/promotion disabled until the versioned implementation, migration compatibility, conservation, idempotency, and recovery tests pass.
+
 Effective: 2026-10-26
 
 This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
@@ -9,25 +69,22 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 
 ## Current total commission rate — owner-approved supersession
 
-The active total commission rate is **2.5% of gross sale value**, replacing the former 1% rate. The fixed component split below applies to this 2.5% total: 50% project / 20% registration-referral tree / 20% transaction referral / 10% Merchant Association. The former 1% rate is historical only and must not be used for new policy, UI copy, calculations, or future qualifying transactions.
+The active total commission rate is **2.5% of gross sale value**, replacing the former 1% rate. The current owner-approved destination split is 50% project / 10% Association / 20% horizontal merchant-only referral / 20% two-sided vertical referral. The numeric percentages map to the existing component columns (project 50 / tree 20 / transaction 20 / Association 10), but new allocations require a distinct destination-policy version because the vertical pool now has two separately evidenced 10% role paths, horizontal and vertical are independent, and all unclaimable amounts go to Budget Surplus. Historical V3 policy and settlement facts remain immutable. The former 1% rate is historical only and must not be used for new policy, UI copy, calculations, or future qualifying transactions.
 
 This is a launch-time policy setting, not a current collection event. No qualifying sales or completed transactions have occurred, no commission has been collected, and no historical restatement/correction entry is due. Do not add commission to merchant-listed prices, charge a buyer, create reserves/receivables, or move money before explicit launch. At launch, apply 2.5% to qualifying transactions under the already-approved architecture and split; do not redesign or mutate unrelated workflows.
 
-This is a rate-only change. It does not change the existing component-split, referral, Association, reserve, TAHAWY, or ledger architecture. Preserve the current 50/20/20/10 implementation/versioned snapshots without reallocation. The separate referral-pool conflict recorded in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` remains open and is not resolved by this rate update; keep its fail-closed gate intact.
+Historical V3 destination-policy snapshots and ledger facts remain immutable. New allocations must use a distinct owner-approved destination-policy version implementing the 50/10/20/20 semantics above, even where the underlying numeric component columns remain 50/20/20/10; do not mutate historical rows. Migration 0280 and gate-closed fulfillment now snapshot the approved destination version and conserved plan/evidence digests in the pending vault. The implementation remains fail-closed until V4 enrollment/settlement writers, posted allocation snapshots, atomic Budget Surplus routing, promotion and tests are verified.
 
-## Fixed split of total commission
-- 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
-- 20% referral-code registration/login tree.
-- 20% transaction referral/reroute, divided equally among verified entitled distinct merchants.
-- 10% Merchant Association, divided equally among eligible distinct merchants matching the verified product description/identity, regardless of their number.
+## Historical split of total commission — superseded for new allocations
+The following 50/20/20/10 schedule is retained only as historical policy for already-created immutable snapshots. It is superseded for new allocations by the 2026-11-24 owner-approved 50/10/20/20 schedule recorded at the top of this document.
 
 The two referral mechanisms are separate components and ledgers. They must not be combined into a discretionary 40% pool or paid twice.
 
 ## Referral tree
-For each qualifying transaction, referral-code attribution must be verified. In the verified ancestry chain, each lower level receives twice the immediately higher level's entitlement (root-to-leaf relative weights 1 : 2 : 4 : 8 …). The newer/lower referrer receives twice the next higher participant's share. Normalize these rational weights to integer weights for deterministic largest-remainder allocation. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The whole tree must reconcile to the 20% tree component. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
+For each qualifying transaction, referral-code attribution must be verified. In the verified ancestry chain, each lower level receives twice the immediately higher level's entitlement (root-to-leaf relative weights 1 : 2 : 4 : 8 …). The newer/lower referrer receives twice the next higher participant's share. Normalize these rational weights to integer weights for deterministic largest-remainder allocation. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The merchant-side and customer-side vertical trees each begin with 10% of total commission; if one tree is authoritatively absent, the other receives the full 20% vertical pool. If both are absent, the full vertical pool goes to Budget Surplus. If either side is unverified, hold the whole vertical pool. The two vertical trees use root-to-leaf 1:2:4:8... weights and exclude both transaction principals. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
 
 ## Transaction referral
-The transaction-referral component is 20% of total commission, divided equally among verified distinct merchants entitled to the qualifying completed sale/reroute. Deduplicate merchants and exclude self-purchases, duplicate claims, cancelled/returned/reversed orders and fraud. Record indivisible remainders explicitly; never change the project's 50%.
+The horizontal merchant-only transaction-referral component is 20% of total commission, divided equally among verified distinct prior merchants on the qualifying completed stockout/reroute route. Exclude both transaction principals; the executing merchant never receives a horizontal share. Deduplicate merchants and exclude self-purchases, duplicate claims, cancelled/returned/reversed orders and fraud. Record indivisible remainders explicitly; never change the project's 50%.
 
 ## Association
 The Association component is 10% of total commission, divided equally among distinct eligible merchants matching the verified product identity/description. Exclude the seller and duplicate listings for the same merchant. Ambiguous matches remain in review reserve. A confirmed absence of eligible merchants routes the unearned amount to Budget Surplus. Record indivisible minor-unit remainders explicitly.
@@ -74,7 +131,7 @@ For a SWENETR balance, the account holder may choose:
 - Review-pending or ambiguous entitlements remain in a protected review reserve until evidence resolves them; they must not be booked as confirmed surplus prematurely.
 
 ## Accounting invariants
-1. Component targets remain 50/20/20/10.
+1. New destination targets are 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical; the legacy field mapping remains 50/20/20/10 but must use a new destination-policy version and the approved V4 independent-pool semantics.
 2. Each sale has one idempotent allocation snapshot.
 3. All individual payments, reserves, and approved surplus/remainder entries reconcile exactly to the total commission.
 4. Funds cannot move between components.
@@ -83,7 +140,7 @@ For a SWENETR balance, the account holder may choose:
 7. Do not enable real-money payouts until migrations, authorization, legal/policy review, and reconciliation tests pass.
 
 ## Mandatory acceptance tests
-- A 1,000 EGP qualifying sale with 25 EGP commission at the 2.5% gross-sale rate allocates 12.50 EGP project, 5 EGP registration-referral tree, 5 EGP transaction referral and 2.50 EGP Association. This is a post-launch acceptance example, not a current transaction or charge.
+- A 1,000 EGP qualifying sale with 25 EGP commission at the 2.5% gross-sale rate allocates 12.50 EGP project, 2.50 EGP Association, 5 EGP horizontal merchant referral, and 5 EGP vertical referral (2.50 EGP per transaction side before eligibility fallback). Any indivisible equal-split remainder or amount without an eligible beneficiary goes to Budget Surplus. This is a post-launch acceptance example, not a current transaction or charge.
 - Multi-level tree tests verify root-to-leaf weights 1:2:4… (each lower level receives twice the immediately higher level) and exact conservation of the 20% component.
 - Transaction-referral tests prove equal distribution among eligible distinct merchants.
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
@@ -291,7 +348,7 @@ The existing implementation has a customer registration ancestry resolver and a 
 
 A pure V3 arithmetic layer now models merchant and customer subpaths independently inside a single mechanism (vertical or horizontal): two verified-present subpaths split that mechanism's pool equally; one verified-present plus one verified-absent subpath receives the full mechanism pool; two verified-absent subpaths send only that mechanism's pool to Budget Surplus; any unverified subpath holds the entire mechanism pool. This rule is implemented for ordinary-currency minor units and TAHAWY, including deterministic odd-unit conservation (the customer side receives the indivisible half-unit remainder).
 
-This arithmetic layer is not yet connected to trusted merchant/customer evidence loaders, fulfillment writers, allocation snapshots, replay, or ledger destination rows. Existing V1/V2 historical interpretations remain unchanged. V3 cannot be activated until a migration-compatible version constraint/insert guard, four independent evidence subpaths, and end-to-end persisted-ledger tests are completed. Do not describe the new helper tests as proof of financial activation.
+The V2 destination planner is connected to accepted-order merchant/customer ancestry, horizontal eligibility and Association evidence in gate-closed fulfillment and its output is snapshotted in the pending vault under migration 0280. Normalized pending destination and Budget Surplus subledgers are committed atomically; post-commit inserts are blocked, and vault replay verifies the plan/evidence digests and persisted line/mirror totals. It is not yet connected to posted allocation rows, V4 enrollment/settlement persistence, funded Budget Surplus posting or promotion. End-to-end persisted-ledger tests remain unexecuted. Existing V1/V2 historical interpretations remain unchanged; V3 settlement behavior remains historical. Do not describe the new helper tests as proof of financial activation.
 
 
 ### Owner clarification — no horizontal customer commissions (2026-11-06)
@@ -313,3 +370,16 @@ The horizontal component remains independently eligible for its own verified rou
 The source reserve remains reserved. The held component is an immutable accounting fact, not a payout or reserve release. Evidence resolution and any later release/distribution require a separate append-only, idempotent, owner-audited workflow; until that workflow is designed and verified, no beneficiary payout or reserve release is allowed.
 
 Implementation status: source changes and migration 0252 provide the V2 held-component ledger, writer, read-back, and owner audit. Bun tests and migration-chain execution remain not executed; exact-head CI remains pending. V3 remains gated.
+
+## Current owner-approved destination policy and minor-unit remainder rule — 2026-11-25
+
+This section is the current rule for new destination-policy V2 orders and supersedes any conflicting historical referral percentages or customer-horizontal language elsewhere in this historical document.
+
+- Total commission remains 2.5% of gross sale value, paid by the buyer under the current shared-payer order snapshot. Destination allocation is 50% SWENETR project, 10% Merchant Association, 20% horizontal merchant-only transaction referrals, and 20% vertical registration referrals split initially 10% to each transaction side.
+- There are no horizontal customer referrals. Customers do not earn horizontal commission for sharing links, recommending products, or suggesting purchases. Horizontal beneficiaries are only eligible prior merchants in the order-bound route; the executing merchant is excluded.
+- Within each equal-share group (including Association beneficiaries, eligible horizontal merchants, and the two vertical sides when both are present), divide the available integer minor-currency units equally using floor division. Do not award the indivisible remainder to a selected beneficiary, executor, first participant, or last participant. Record the complete remainder as a separate pending Budget Surplus entitlement with reason `fractional_remainder`, preserving currency, source component, order, destination-line identity, idempotency, and immutable policy/evidence linkage.
+- Vertical distribution inside each side's eligible ancestry remains weighted root-to-leaf 1:2:4:8...; it is not an equal-share group. Its deterministic weighted apportionment remains governed by the versioned registration-tree rule.
+- Pending Budget Surplus rows are not collected cash, a spendable balance, or a posted cash-ledger entry. They remain separate from the existing cash Budget Surplus ledger and TAHAWY. No promotion, collection, payout, settlement, or deployment is authorized by this policy statement.
+- Migration 0281 binds each pending surplus entry to its exact immutable destination line and makes both records append-only. The owner-only read model displays pending entitlements separately. Promotion/reconciliation remains unimplemented and fail-closed.
+
+**Evidence status (2026-11-25):** source inspection confirmed the migration columns used by the owner read query. Regression tests were authored for pending-entry immutability, exact destination-line reconciliation, and rejection of destination-line mutation/deletion. These tests were not executed; automated tests remain paused by owner instruction.

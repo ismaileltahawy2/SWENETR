@@ -1,3 +1,40 @@
+## Migration ownership update — 2026-11-25 currency registry sequence
+
+The branch now contains the following currency migrations after the pending-destination foundation. The historical inventory counts above have not been recomputed in this update.
+
+| Migration | Ownership | Purpose and dependency |
+|---|---|---|
+| 0282_currency_definition_precision_snapshots.sql | Currency registry + Commerce + pending commission | Adds immutable ISO definition versions and precision/version snapshots to products, orders, pending vault, pending destination lines and pending Budget Surplus. Seeds EGP as source-verified/pending owner approval. |
+| 0283_all_orders_require_approved_currency_snapshot.sql | Commerce order boundary | Requires every newly inserted order, including non-commission orders, to carry the exact product currency definition ID and precision. Depends on 0282. |
+| 0284_currency_registry_current_version_and_lifecycle.sql | Currency registry lifecycle + Commerce | Adds the current active-version projection and append-only activation/supersession/withdrawal evidence. Replaces product/order guards so only the current active definition can be used for new products/orders. Definition versions and existing order snapshots remain immutable. Depends on 0282 and 0283. |
+
+- Required lexical application order: 0282 → 0283 → 0284. No live D1 application is claimed.
+- A new SIX release can supersede an existing definition without mutating its historical row. A currency absent from the current official list is withdrawn through the current projection; the historical version remains.
+- If minor-unit precision changes, existing product price values are not reinterpreted. Their snapshots remain unchanged, the products are hidden from the public storefront, and the owner center reports them for explicit repricing/review.
+- The currency bulk importer must run only after all three migrations are applied. It writes lifecycle evidence and current pointers atomically; no import has been invoked.
+- No full migration inventory recount, local SQLite replay, D1 apply, or migration test execution was performed.
+
+## Migration ownership update — 2026-11-25
+
+- `0280_commission_destination_policy_snapshot.sql`: immutable destination-policy version on new orders; evidence-bound conserved V2 minor-unit plan snapshot in pending vault; legacy rows remain `not_snapshotted`.
+- `0281_pending_destination_and_budget_surplus_ledgers.sql`: normalized pending destination lines, separate unfunded pending Budget Surplus entitlement rows, completeness commit, and `commission_vault_held` event guard. Depends on 0279 pending vault and 0280 destination snapshot. No funded cash posting, reserve release or payout.
+- Runtime replay, populated upgrade, concurrency and authenticated Worker/D1 acceptance remain pending despite source-level fixtures.
+
+# Current migration inventory refresh — 2026-11-24 (reconciled)
+
+Audited ref: fix/shared-commission-payer-split-20261124 @ f993f16507478333d78963319dcf3424426492e5 (V4 pure planner/tests; docs and branch head may advance). The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
+
+- Current tree: 269 SQL migration files and 261 unique numeric prefixes.
+- Repeated numeric prefixes: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, 0268×2.
+- Missing prefixes in the observed 0001–0280 range: 0054, 0137–0152, 0169, 0174. These are historical gaps, not proof of lost migrations.
+- Latest migration filename: 0280_commission_destination_policy_snapshot.sql. Migration 0278 adds the v5 shared-payer snapshot contract; 0279 adds the pending commission vault and gate-closed fulfillment evidence path; 0280 snapshots the approved destination-policy version on new orders and stores a conserved, evidence-bound destination plan/hash in new vault rows. It does not implement V4 settlement enrollment/ledger persistence, Budget Surplus posting, or promotion.
+- Migration identity is the complete filename, not the numeric prefix. Preserve duplicate-prefix files and lexical application order; inspect effective trigger definitions where same-name IF NOT EXISTS or drop/recreate sequences are involved.
+- The primary Trade checkout has a separate five-file lineage; never transfer/replay migrations by numeric prefix.
+- This is a source-tree inventory, not evidence that any migration has been applied to hosted D1. Clean local replay, second-apply no-op, populated-upgrade preservation, foreign-key checks, and production D1 state remain distinct evidence levels. No production migration was run.
+
+---
+---
+
 # SWENETR — Migration Ownership and Dependency Map
 **Date:** 2026-11-17  
 **Branch baseline:** `30ca9de652ef7e5011821a7fb856882e99dbc212`  
@@ -201,3 +238,124 @@ The first declaration inventory did not consistently capture bare `DROP TRIGGER`
 - Inventory is now **258 numbered SQL migration files / 250 unique numeric prefixes**. Existing duplicate-prefix groups remain unchanged; `0268` remains an intentional two-file group.
 - The new trigger validates TAHAWY amount strings as canonical positive decimal text without coercing arbitrary-precision values through SQLite numeric types.
 - D1 local smoke assertions now inspect the effective 0269 trigger definition after complete lexical migration replay.
+
+## 12. Migration 0270–0278 semantic anchors — 2026-11-24
+
+Direct source inspection of the nine latest migration files extends the dated ownership map:
+
+| Migration | Bounded context | Directly observed change | Review boundary |
+|---|---|---|---|
+| 0270 | Referral reserve / Budget Surplus | Rebuilds aggregate referral-share cap triggers across referral reserves, tree rewards, transaction rewards and referral surplus net amounts. | This enforces the current aggregate referral-share cap; it does not resolve the owner conflict between legacy 50/20/20/10 destination percentages and the later 20% total referral-pool rule. |
+| 0271 | Association / TAHAWY immutability | Adds no-REPLACE guards for Association TAHAWY rewards/review holds and commission component accruals. | Append-only protection; verify trigger collisions and INSERT OR REPLACE behavior in SQLite/D1 tests. |
+| 0272 | TAHAWY aggregation / referral-tree rewards | Adds no-REPLACE guards for aggregation claims/reversals and referral-tree TAHAWY entitlements. | Preserves source identity and idempotency; not proof of end-to-end claim/compensation acceptance. |
+| 0273 | Referral V3 TAHAWY holds/settlement | Adds no-REPLACE guards for V3 TAHAWY holds, hold lines, TAHAWY-only settlements, transfers and settlement lines. | Evidence immutability only; no payout or live-currency movement. |
+| 0274 | TAHAWY aggregation | Allows a canonical zero minor-unit source amount only when the matching Association minor reward does not exist, while requiring exact TAHAWY/source/currency evidence. | Confirm populated fixtures for zero-minor positive-TAHAWY cases and all source-entitlement types. |
+| 0275 | TAHAWY compensation | Adds no-REPLACE guards for compensation cases, events, approvals and source-return entries. | Append-only evidence protection; does not activate compensation execution. |
+| 0276 | Referral V3 evidence | Adds no-REPLACE guards for V3 enrollment, evidence snapshots, settlements, pool transfers and settlement lines. | Preserves V3 evidence identity; not a substitute for the unresolved V3 destination policy and runtime writer gates. |
+| 0277 | Order economics | Requires valid merchant gross snapshots on snapshot-required order inserts, freezes gross/quantity/currency facts, and prevents order identity replacement. | Source-level SQL guard; must be tested against the current v5 order writer and gate-closed behavior. |
+| 0278 | Commission payer snapshot | Preserves v4 buyer-only history and permits new v5 shared-payer snapshots: 250bp total, buyer 125bp, seller 125bp, buyer payable and seller net. Allocation guards retain the historical 50/20/20/10 destination snapshot version; the new 50/10/20/20 destination semantics require a separate versioned snapshot. | **Known gate-closed defect:** the insert guard still permits snapshotless rows when snapshot_required=0, while fulfillment requires a complete v4/v5 snapshot and matching normal commission allocation. Thus the owner-approved gate-closed fulfillment-to-vault path is not implemented by 0278. A forward migration and atomic fulfillment/vault writer are required; do not alter historical migrations. |
+
+**Current semantic status:** these nine SQL files were read directly at the audited branch. This is a bounded source review, not a full semantic audit of all 268 migration bodies and not evidence of a local/hosted D1 replay. The high-risk trigger graph, all table-rebuild migrations, populated upgrade preservation and full FK/effective-trigger checks remain open. No migration was applied.
+
+
+## Migration 0279 — pending commission vault and gate-independent snapshots (2026-11-24)
+
+| Migration | Bounded context | Directly observed change | Review boundary |
+|---|---|---|---|
+| 0279 | Order commission snapshot / pending vault / stockout journey evidence | Adds append-only commission_pending_vault in policy_review, with immutable order economics, payer split, canonical payload, SHA-256 digests and terminal guard identity. New idempotent order inserts require v5 shared-payer snapshots regardless of gate state. Replaces the EGP-only insert/fulfillment snapshot guards with transaction-currency minor-unit checks. Fulfillment may use a matching vault row instead of a normal allocation. Adds separate stockout-route vault fulfillment evidence and extends the route-session transition guard to accept that evidence path. | Source implementation committed on PR #169; exact source/test head d82ad5f... passed CircleCI verify: https://app.circleci.com/workflow/bb6cd3e8-7b21-4cf6-9bda-aa45beb6ae8d/job/58141a2a-463b-4a9f-92bb-1aab93255d84. The configured pipeline includes local D1 migration smoke/rollback/backup-restore checks, and the later exact-head run passed. An earlier run on the identical source/test tree failed; its cause remains unknown. No local D1 replay, populated pre-0279 upgrade or production migration is claimed. Base PR #97 remains failed. The vault intentionally does not create allocations, beneficiary accruals, reserves, surplus entries or payouts. Current entries remain policy_review; no promotion worker/API exists. The owner has now approved the destination policy at 50/10/20/20; promotion remains blocked until a new destination-policy version, ledger writer, migration and tests are integrated and verified. Verify clean migration replay, populated upgrade, foreign-key checks, trigger graph, route fulfillment, D1 batch rollback, concurrent retries, v4 compatibility and hash corruption before acceptance. |
+
+**Migration boundary:** 0279 is a forward migration and does not edit historical migrations or backfill old orders. It is not authorized for production application.
+
+
+## Next migration dependency — owner-approved destination policy (planned, not authored)
+
+The owner decision of 2026-11-24 fixes new destination allocation at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. The vertical pool is divided 10% per transaction side; an absent side's share moves only to the other eligible vertical tree. Horizontal and vertical pools never transfer between one another. Any amount with no eligible beneficiary moves immediately to Budget Surplus.
+
+Before authoring the next migration (candidate prefix 0280, subject to a fresh tree collision check), complete the following schema design:
+- Add an explicit destination-policy version to new order snapshots, commission allocation snapshots and pending-vault envelopes; do not reuse the payer-split version or silently reinterpret the legacy 50/20/20/10 destination version.
+- Preserve all existing order/allocation/vault rows and V3 settlement facts under their original versions.
+- The current V3 settlement ledger (migrations 0166/0167) encodes cross-mechanism pool transfers between vertical and horizontal. Do not change its constraints or reinterpret its historical rows. A successor policy/ledger version must keep the two mechanisms independent and support two-sided vertical redistribution.
+- Add auditable, atomic, idempotent Budget Surplus postings with source component, allocation/order reference, amount, transaction currency, reason code, evidence digest and destination-policy version. Keep live-currency Budget Surplus separate from TAHAWY.
+- Extend populated-upgrade, clean replay, second-apply, foreign-key, trigger, conservation, fractional-remainder, concurrency, idempotency and rollback tests before any promotion path is enabled.
+
+**Status:** no migration 0280 has been created or applied. The pure planner and focused tests are committed, but no production writer, schema snapshot, successor settlement ledger or Budget Surplus persistence is integrated. Existing vault rows remain in policy_review. This is a design dependency, not a completed migration.
+
+
+## Migration 0280 — immutable destination-policy and vault-plan snapshot (source committed, runtime application unverified)
+
+`migrations/0280_commission_destination_policy_snapshot.sql` adds:
+- `orders.commission_destination_policy_version`, required to be the approved V2 destination policy for new idempotent shared-payer orders and immutable after insert.
+- `commission_pending_vault.destination_policy_version`, `destination_plan_sha256` and `destination_plan_status`.
+- A database guard that requires new V2 vault rows to carry a complete, conserved destination plan bound to the order version and immutable fulfillment evidence. It validates per-component sums, recipient identities, source/destination/disposition combinations, principal exclusion and beneficiary membership in the stored evidence.
+- A compatibility path for pre-0280 orders whose destination version is NULL: their new vault rows remain `not_snapshotted`; no historical destination policy is invented or backfilled.
+
+The v5 fulfillment branch now constructs `buildCommissionDestinationPlanV2` from the accepted-order ancestry, horizontal eligibility and Association candidate evidence; hashes the plan and evidence; and inserts them in the same atomic vault/fulfillment batch. New v5 orders snapshot the destination policy version at order placement. The legacy `destination_policy_status='unresolved'` field remains as a promotion/settlement hold; `destination_plan_status='snapshot_approved_pending'` means only that the approved plan is captured, not that money has been posted or promoted.
+
+**Status:** migration/source/tests are committed on PR #169. CircleCI exact-head status must be checked independently. No hosted D1 application or production migration is claimed. V4 enrollment/evidence/settlement persistence and atomic Budget Surplus ledger posting are still absent.
+
+## V4 independent referral settlement schema — candidate 0281 (design only)
+
+The pure V4 minor-unit and TAHAWY planners now exist, but the V3 schema cannot safely store V4 facts: V3 enrollment/evidence/settlement tables constrain `policy_version` to the cross-mechanism-transfer rule and the V3 settlement ledger has a dedicated pool-transfer table. Do not broaden those V3 checks or rewrite V3 rows.
+
+Candidate forward migration 0281 should add a parallel V4 lineage:
+- `commission_referral_v4_policy_enrollments`: immutable V4 policy identity, exact source-pool snapshots, currency, weighting version fixed to `registration-tree-v1-child-double-parent`, horizontal eligibility snapshot digest and idempotency key.
+- `commission_referral_v4_evidence_snapshots`: order-bound merchant/customer vertical ancestry and horizontal merchant-route evidence, with complete-source digests and append-only guards.
+- `commission_referral_v4_settlements`: source-pool header, evidence digest, reserve/hold anchors, canonical plan JSON/hash and exactly-once state; policy version fixed to `referral-settlement-v4-independent-vertical-horizontal-pools`.
+- `commission_referral_v4_settlement_lines`: original source mechanism must equal effective mechanism for both minor units and TAHAWY. No V4 pool-transfer table is created. Each source pool must independently conserve into rewards, held evidence, and Budget Surplus.
+- Preserve separate TAHAWY hold lineage and live-currency Budget Surplus lineage; never cross-post between them.
+- Add triggers proving V4 settlement lines cannot change mechanism identity, order/allocation/evidence/reserve links match, no V3 or legacy settlement already owns the same allocation, and idempotency/append-only rules hold.
+
+**Status:** no migration 0281 or V4 settlement writer has been created. The V4 planners remain pure and are not called by the live V3 settlement orchestration. This schema proposal is design-only and requires writer contracts and populated-upgrade tests before authoring.
+
+
+## Migration 0285 — V4 currency-minor pending referral evidence (source committed, runtime application unverified)
+
+`migrations/0285_referral_v4_pending_currency_plans.sql` adds a separate, unfunded V4 currency-minor lineage:
+- immutable V4 plan envelope bound to the exact fulfilled vault, source V2 destination commit, source fulfillment-evidence digest and approved currency precision/version;
+- normalized vertical/horizontal V4 lines with nullable subpaths for held and Budget Surplus classifications;
+- a distinct pending V4 Budget Surplus mirror, not the live cash ledger and not the V2 mirror;
+- a commit guard for canonical line completeness, independent vertical/horizontal pool conservation and one-to-one surplus mirrors;
+- append-only update/delete guards and post-commit line/mirror insert barriers.
+
+`tests/referral-v4-pending-persistence-migration-contract.test.ts` was authored as a source-contract suite but has not been run. The migration has not been applied to D1.
+
+**TAHAWY is not part of 0285.** The current pending-vault fulfillment payload does not preserve immutable TAHAWY vertical/horizontal source pools. A later migration must first bind those source pools to an immutable vault snapshot and keep them in a separate TAHAWY unit domain; do not infer them from currency amounts.
+
+
+## Migration 0285 follow-up — V4 statement builder and evidence-envelope dependency
+
+`src/lib/commerce/commission-pending-referral-v4-writer.ts` builds deterministic currency-minor V4 plan/line/pending-surplus/commit D1 statements without executing them. Source-contract tests exist but remain unexecuted.
+
+The writer is not integrated into fulfillment. The current vault payload lacks the complete canonical V3 horizontal fulfilled-order route and event facts, and guest orders are not representable in the current V3 evidence input (which requires a customer principal). The next migration/runtime step must extend the immutable vault evidence envelope and define safe guest absence semantics before writer integration. Do not reconstruct the missing evidence from mutable route tables.
+
+
+Migration 0285 evidence refinement: the line insert trigger validates reward beneficiary membership and root-to-leaf depth against the plan's canonical V3 evidence material. It also prevents held, verified-absence surplus, and fractional-remainder classifications that conflict with the evidence states. The related source-contract assertions are authored but unexecuted.
+
+
+## 2026-11-25 — Migration 0285 V4 evidence dependency refinement
+
+The current pending-vault payload already contains the canonical `routeIntent.path_snapshot_json` plus its digest and the horizontal eligibility snapshot, digest, and per-hop decisions. The remaining horizontal dependency is a canonical envelope binding these facts to the deterministic `journey-fulfilled:<orderId>` event and a replay verifier that confirms exactly one matching event, route-vault evidence row, fulfilled session, intent, terminal hop, and path digest. No mutable-table reconstruction is required or permitted.
+
+The role ancestry evidence is sourced at `accepted_preflight`, whereas the current V3 evidence validator requires `fulfilled_order`. V4 must define a separate vault-bound preflight provenance contract and validate it without relabeling. Guest-customer absence remains unresolved; guest orders are excluded from V4 writer integration until a dedicated evidence rule exists. Migration 0285 remains source-only and unapplied; tests remain paused and unexecuted.
+
+
+## 2026-11-26 — Migration 0295 automatic partial-order cancellation
+
+`migrations/0295_automatic_partial_order_cancellation.sql` owns the append-only quantity-adjustment ledger and the effective-quantity compatibility boundary. It depends on the immutable order/payer snapshot (0277/0278), pending-vault fulfillment architecture (0279), destination and currency snapshots (0280/0282/0283), and the current canonical ledger guards (0286/0293).
+
+The API boundary is `src/lib/api/order-partial-cancellation.functions.ts`; customer and merchant read projections are `customer-orders.functions.ts` and `merchant-dashboard.functions.ts`; fulfillment derives the remaining line from ordered adjustment evidence in `order-fulfillment.functions.ts`. The existing merchant full-cancellation path restores only the effective remaining stock after any partial adjustments.
+
+Source-level integration audit on PR #169 head `c52557ad2c8bf6f941356a51c9cf7c48494ca308`:
+- Customer and merchant dashboards display remaining quantity and remaining gross/commission values while preserving original order snapshots as historical facts.
+- Pending-vault insert, vault transition, terminal fulfillment guard and fulfilled-order gate validate the effective remaining quantity; the original order snapshot remains immutable.
+- Commission allocation/reporting and legacy budget-surplus preview paths consume posted allocation facts or pre-snapshot legacy orders. Partial cancellation is blocked whenever an allocation or pending vault already exists, so those paths must not be rewritten to the adjusted quantity.
+- Full cancellation after partial cancellation restores only `original quantity - cumulative accepted adjustments`; no second stock restoration of already-cancelled units is intended.
+- Route state remains `order_pending` through partial cancellation; it is not cancelled or reset. The existing full-cancellation path remains the terminal route-cancellation operation.
+
+**Status:** migration and API/UI source are committed but migration 0295 is not applied to D1. Source-contract tests are authored but have not been run. This audit is static source review only: no SQLite/D1 execution, Bun tests, typecheck, build, CI, or runtime acceptance is claimed. Do not apply the migration, merge, deploy, or activate financial operations without separate authorization and verified upgrade evidence.
+
+## 2026-11-26 — Pending-vault adjustment evidence cardinality and ordering
+
+A follow-up static audit found that migration 0295's pending-vault insert guard checked the adjustment-ID array length and rejected IDs not belonging to the order, but did not independently reject a duplicate ID replacing another adjustment. The guard now requires every persisted adjustment to appear exactly once at the JSON array index matching its immutable `sequence_number - 1`. Combined with the existing array-length and membership checks, this binds the complete ordered adjustment set rather than merely a same-length subset with duplicates.
+
+The source-contract test `tests/partial-order-cancellation.test.ts` now asserts the sequence-index constraint. The migration and test source were reviewed after the edit. No test, SQL migration, D1/SQLite execution, typecheck, build, CI, or runtime validation was run. Migration 0295 remains unapplied; PR #169 remains open, Draft, and unmerged.

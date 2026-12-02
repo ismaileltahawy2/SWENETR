@@ -148,52 +148,89 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 }
 
 // Current owner-approved pricing rule: merchant gross remains unchanged;
-// the buyer pays the full 2.50% fee as a separate immutable snapshot.
-if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
-    !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
-    !orderHandler.includes('if (product.currency !== "EGP")') ||
-    !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
-    !orderHandler.includes("o.commission_snapshot_required=?") ||
-    !orderHandler.includes("o.buyer_payable_total_minor IS NOT NULL") ||
-    !orderHandler.includes("commissionSnapshotRequired") ||
-    !orderHandler.includes("buyer_payable_total_minor") ||
-    orderHandler.includes("calculateIncludedOrderPrice") ||
-    !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
-    !commerceApi.includes('from "../commerce/buyer-paid-commission-pricing"') ||
-    commerceApi.includes('from "../commerce/included-price"')) {
-  failures.push("Order placement must preserve merchant gross and persist the separate buyer-paid 250bp commission snapshot");
+// the canonical engine records the shared 250bp pool and exact equal 125bp payer shares in TAHAWY.
+const orderApi = read("src/lib/api/order.functions.ts");
+const commissionEngine = read("src/lib/commerce/commission-engine.ts");
+const commissionPayerTahawy = read("src/lib/commerce/commission-payer-tahawy.ts");
+if (!orderApi.includes("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)") ||
+    !orderApi.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
+    !orderApi.includes("const commissionBasis = merchantGrossTotalMinor;") ||
+    !orderApi.includes("snapshotCommissionOrderLine({") ||
+    !orderApi.includes("snapshotCommissionPayerTahawyOrderLine({") ||
+    !orderApi.includes("const commissionSnapshotRequired = 1") ||
+    !orderApi.includes("commission_payer_tahawy_snapshot_sha256") ||
+    orderApi.includes("isCommissionLaunchEnabled") ||
+    !commissionEngine.includes("calculateSharedCommissionOrderPrice") ||
+    !commissionPayerTahawy.includes("1_250_000n") ||
+    !commissionPayerTahawy.includes("buyerCommissionTahawy") ||
+    orderApi.includes("calculateIncludedOrderPrice")) {
+  failures.push("Order placement must preserve merchant gross and persist the canonical shared 250bp commission with exact equal 1.25% TAHAWY payer snapshots");
 }
+
 const dashboard = read("src/routes/dashboard.tsx");
 if (home.includes("calculateIncludedPrice") ||
     dashboard.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
     !dashboard.includes("return priceMinor;") ||
-    !home.includes('selectedProduct.currency !== "EGP"') ||
-    !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
-    !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
-    !dashboard.includes("وحدة صغرى؛ دقة تاريخية غير موثقة") ||
-    !home.includes("SWENETR commission 2.5% — paid by buyer") ||
+    !home.includes("buyerFeePreview") ||
     !home.includes("Buyer payable total") ||
-    !home.includes("calculateBuyerPaidCommissionOrderPrice") ||
-    !home.includes('selectedProduct.currency !== "EGP"')) {
-  failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
+    !home.includes("عمولة المشتري:") ||
+    !dashboard.includes("formatTahawyCurrencyAmount") ||
+    !dashboard.includes("حصة البائع الدقيقة 1.25% (TAHAWY)") ||
+    !dashboard.includes("Number.isSafeInteger(minor)") ||
+    !dashboard.includes("دقة غير موثقة")) {
+  failures.push("Storefront and merchant dashboard must preserve merchant-listed prices and display verified buyer/seller commission amounts without hiding commission in the listed price");
 }
 
-const merchantDashboardStart = commerceApi.indexOf("export const getMerchantDashboard");
-const merchantDashboardEnd = commerceApi.indexOf("export const updateOrderStatus", merchantDashboardStart + 1);
-const merchantDashboardHandler = merchantDashboardStart >= 0
-  ? commerceApi.slice(merchantDashboardStart, merchantDashboardEnd > merchantDashboardStart ? merchantDashboardEnd : undefined)
-  : "";
+const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
+const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
+const pendingDestinationLedgerMigration = read("migrations/0281_pending_destination_and_budget_surplus_ledgers.sql");
+const pendingDestinationLedgerWriter = read("src/lib/commerce/commission-pending-destination-ledger-writer.ts");
+const destinationPlanner = read("src/lib/commerce/commission-destination-allocation-v2.ts");
+const orderFulfillmentApi = read("src/lib/api/order-fulfillment.functions.ts");
+const fulfillmentHandler = orderFulfillmentApi;
+const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
+const orderVaultTransition = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
+const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
+if (!orderApi.includes("const commissionSnapshotRequired = 1") ||
+    orderApi.includes("isCommissionLaunchEnabled") ||
+    !orderFulfillmentApi.includes("const mustHoldCommission = true") ||
+    !orderFulfillmentApi.includes("buildCommissionPendingVaultAnchorStatement") ||
+    !orderFulfillmentApi.includes("buildOrderVaultFulfillmentTransition") ||
+    !orderFulfillmentApi.includes("buildVaultFulfillmentGuard") ||
+    !orderFulfillmentApi.includes("buildCommissionPendingDestinationStatements") ||
+    !orderFulfillmentApi.includes("buildCommissionPendingTahawyStatements") ||
+    !orderFulfillmentApi.includes("buildCommissionReferralV4PendingPlan") ||
+    !orderFulfillmentApi.includes("await db.batch(statements as never)") ||
+    !orderFulfillmentApi.includes("results[fulfilledEventIndex]?.meta?.changes") ||
+    !orderFulfillmentApi.includes("results[guardIndex]?.meta?.changes") ||
+    !destinationPolicyMigration.includes("trg_orders_new_shared_snapshot_requires_destination_v2") ||
+    !destinationPolicyMigration.includes("trg_commission_pending_vault_destination_snapshot_guard") ||
+    !pendingDestinationLedgerMigration.includes("trg_commission_pending_destination_plan_commit_guard") ||
+    !pendingDestinationLedgerMigration.includes("commission_pending_budget_surplus_entries") ||
+    !pendingDestinationLedgerWriter.includes("buildPendingDestinationLedgerStatements") ||
+    !destinationPolicyMigration.includes("commission-destination-v2-project50-association10-horizontal20-vertical20") ||
+    !pendingVaultMigration.includes("CREATE TABLE commission_pending_vault") ||
+    !pendingVaultWriter.includes("commission_pending_vault") ||
+    !orderVaultTransition.includes("UPDATE orders SET status='fulfilled'") ||
+    !orderVaultTransition.includes("status='accepted'") ||
+    !vaultFulfillmentGuard.includes("commission_pending_vault")) {
+  failures.push("New orders must preserve immutable snapshots and fulfillment must atomically stage the pending vault, exact destination evidence, and canonical journal without funded posting");
+}
+
+const merchantDashboardApi = read("src/lib/api/merchant-dashboard.functions.ts");
+const merchantDashboardHandler = merchantDashboardApi;
 if (!merchantDashboardHandler.includes("fulfilledOrders") ||
-    merchantDashboardHandler.includes("salesMinor") ||
+    merchantDashboardHandler.includes("SUM(orders.total_minor)") ||
     merchantDashboardHandler.includes("SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor") ||
     !dashboard.includes("data.stats.fulfilledOrders") ||
-    !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
     !dashboard.includes("Number.isSafeInteger(minor)") ||
-    !dashboard.includes("دقة تاريخية غير موثقة") ||
+    !dashboard.includes("دقة غير موثقة") ||
+    !dashboard.includes("formatTahawyCurrencyAmount") ||
     !merchantDashboardHandler.includes("CAST(orders.total_minor AS TEXT) AS total_minor_text") ||
-    !merchantDashboardHandler.includes("total_minor: total_minor_text")) {
-  failures.push("Merchant dashboard must not sum unlike currency minor units or format legacy orders without verified source-time precision");
+    !merchantDashboardHandler.includes("remaining_total_commission_tahawy") ||
+    !merchantDashboardHandler.includes("commission_payer_tahawy_rule_version")) {
+  failures.push("Merchant dashboard must preserve currency precision provenance, avoid cross-currency minor-unit aggregation, and expose exact TAHAWY payer snapshots");
 }
 
 if (!orderHandler.includes("const statements = [") ||
@@ -235,26 +272,21 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; commission_policy_version: string | null } | null;") ||
-    !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
+    !orderHandler.includes("let created: { id: string;") ||
+    !orderHandler.includes("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created'") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
     !orderHandler.includes("prior.has_created_event !== 1") ||
     !orderHandler.includes("!prior.merchant_id || prior.has_created_event !== 1") ||
     !orderHandler.includes("sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1") ||
-    !orderHandler.includes("prior.total_minor") ||
-    !orderHandler.includes("prior.currency") ||
-    !orderHandler.includes("o.referral_code,o.customer_user_id") ||
     !orderHandler.includes("matchesOrderPlacementRequest(concurrent") ||
-    !orderHandler.includes("matchesOrderPlacementRequest(prior")) {
-  failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
+    !orderHandler.includes("matchesOrderPlacementRequest(prior") ||
+    !orderHandler.includes("hasValidCommissionPayerTahawyOrderSnapshot") ||
+    !orderHandler.includes("commission_payer_tahawy_snapshot_sha256") ||
+    !orderIdentityHelper.includes("stored.customer_user_id === request.customerUserId")) {
+  failures.push("Order placement must reconcile ambiguous batch outcomes by exact order identity and creation event, preserve the same customer-bound idempotency key, and avoid duplicate stock reservations");
 }
 
-const fulfillmentStart = commerceApi.indexOf("export const updateOrderStatus");
-const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1);
-const fulfillmentHandler = fulfillmentStart >= 0
-  ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
-  : "";
 const buyerCommissionPricing = read("src/lib/commerce/buyer-paid-commission-pricing.ts");
 const buyerCommissionPricingTests = read("tests/buyer-paid-commission-pricing.test.ts");
 if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
@@ -263,10 +295,19 @@ if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
     !fulfillmentHandler.includes("commission_rate_basis_points") ||
     !fulfillmentHandler.includes("commission_split_rule_version") ||
     !buyerCommissionPricing.includes("export function hasValidBuyerPaidCommissionOrderSnapshot") ||
-    !buyerCommissionPricing.includes("snapshot.commissionPayer === \"buyer\"") ||
-    !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === 0") ||
-    !buyerCommissionPricingTests.includes("accepts only a complete persisted buyer-paid order snapshot")) {
-  failures.push("Fulfillment must fail closed unless the immutable buyer-paid rate, payer, split, gross, fee, and payable snapshots match exactly");
+    !buyerCommissionPricing.includes("snapshot.commissionPayer === \"shared\"") ||
+    !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === expected.sellerCommissionMinor") ||
+    !buyerCommissionPricingTests.includes("accepts a complete new shared-payer order snapshot") ||
+    !buyerCommissionPricingTests.includes("continues accepting immutable v4 orders")) {
+  failures.push("Fulfillment must fail closed unless the immutable shared-payer rate, payer, split, gross, fee, and payable snapshots match exactly");
+}
+
+const sharedPayerMigration = read("migrations/0278_shared_commission_payer_split.sql");
+if (!sharedPayerMigration.includes("commission-policy-v5-ordinary-250bp-shared-payers") ||
+    !sharedPayerMigration.includes("commission-payer-v2-shared-125bp") ||
+    !sharedPayerMigration.includes("NEW.buyer_commission_minor+NEW.seller_commission_minor IS NOT NEW.commission_total_minor") ||
+    !sharedPayerMigration.includes("commission-policy-v4-ordinary-250bp-buyer-pays")) {
+  failures.push("New orders must use the shared 1.25%/1.25% payer snapshot while immutable v4 orders remain compatible");
 }
 
 const buyerCommissionMigration = read("migrations/0153_buyer_paid_commission_order_snapshot.sql");
@@ -274,16 +315,16 @@ const buyerCommissionMigrationTests = read("tests/buyer-paid-commission-order-sn
 if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_insert_guard") ||
     !buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_immutable") ||
     !buyerCommissionMigration.includes("NEW.buyer_payable_total_minor IS NOT NEW.total_minor+NEW.commission_total_minor") ||
-    !buyerCommissionMigrationTests.includes("database rejects partial or policy-invalid buyer commission snapshots") ||
-    !buyerCommissionMigrationTests.includes("buyer-paid commission snapshot fields are immutable")) {
+    !buyerCommissionMigrationTests.includes("database rejects partial or policy-invalid shared commission snapshots") ||
+    !buyerCommissionMigrationTests.includes("shared commission payer snapshot fields are immutable")) {
   failures.push("Buyer-paid commission order snapshots must be validated and immutable at the database boundary with migration regression coverage");
 }
 
 const workerRpcSecurity = read("scripts/test-http-rpc-security.mjs");
-if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays") ||
+if (!workerRpcSecurity.includes("commission-policy-v5-ordinary-250bp-shared-payers") ||
     !workerRpcSecurity.includes("commission-split-v2-50-20-20-10") ||
     !workerRpcSecurity.includes("buyer_paid") && !workerRpcSecurity.includes("buyer-paid") ||
-    !workerRpcSecurity.includes("1000|1000|1|commission-policy-v4-ordinary-250bp-buyer-pays|buyer|250|commission-split-v2-50-20-20-10|25|25|0|1025|1000") ||
+    !workerRpcSecurity.includes("1000|1000|1|commission-policy-v5-ordinary-250bp-shared-payers|shared|250|commission-split-v2-50-20-20-10|25|13|12|1013|988") ||
     !workerRpcSecurity.includes("Worker/D1 checkout preserved merchant gross") ||
     !workerRpcSecurity.includes("legacyOrderSnapshotGapPreviewId") ||
     !workerRpcSecurity.includes("Non-owner was not denied the legacy order snapshot-gap inventory") ||
@@ -302,7 +343,7 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
     !workerRpcSecurity.includes("historicalFinancialStateAfter !== historicalFinancialStateBefore") ||
     !workerRpcSecurity.includes("restoredLegacyGuardState") ||
     !workerRpcSecurity.includes("legacyFixtureState.includes(\"fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10\")")) {
-  failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
+  failures.push("The real Worker/D1 checkout integration must verify the persisted shared-payer 250bp snapshot, buyer/seller shares, and buyer payable total");
 }
 
 const merchantGrossSnapshotMigration = read("migrations/0277_immutable_order_merchant_gross_snapshot.sql");
@@ -312,27 +353,29 @@ if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUn
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
     !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
     !merchantListedPricing.includes("merchantGrossTotalMinor") ||
     !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||
     !merchantGrossSnapshotMigration.includes("NEW.total_minor IS NOT OLD.total_minor") ||
     !merchantGrossSnapshotMigration.includes("NEW.unit_price_minor IS NOT OLD.unit_price_minor") ||
     !merchantGrossSnapshotMigration.includes("NEW.commission_basis_minor IS NOT OLD.commission_basis_minor") ||
-    !merchantGrossSnapshotTests.includes("stores merchant gross and buyer-paid 250bp commission as separate order-time facts") ||
+    !merchantGrossSnapshotTests.includes("stores merchant gross and shared 250bp commission as separate order-time facts") ||
     !merchantGrossSnapshotTests.includes("rejects mutation of every merchant gross and currency snapshot field")) {
-  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the buyer-paid 250bp fee separate, and enforce gross immutability through the database lifecycle");
+  failures.push("Order placement must persist the merchant-listed unit/gross values unchanged, keep the shared-payer 250bp fee separate, and enforce gross immutability through the database lifecycle");
 }
 
 const customerOrderSnapshots = read("src/lib/api/customer-orders.functions.ts");
 if (!customerOrderSnapshots.includes("CAST(o.total_minor AS TEXT) AS total_minor") ||
-    !customerOrderSnapshots.includes("o.buyer_commission_minor") ||
-    !customerOrderSnapshots.includes("o.buyer_payable_total_minor") ||
-    !customerOrderSnapshots.includes("buyer_commission_minor: order.buyer_commission_minor") ||
-    !customerOrderSnapshots.includes("buyer_payable_total_minor: order.buyer_payable_total_minor") ||
-    !merchantDashboardHandler.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text")) {
-  failures.push("Customer and merchant order retrieval must return the stored merchant gross and buyer-paid commission snapshot without recalculating either value");
+    !customerOrderSnapshots.includes("o.commission_payer_tahawy_rule_version") ||
+    !customerOrderSnapshots.includes("remaining_total_commission_tahawy") ||
+    !customerOrderSnapshots.includes("remaining_buyer_commission_tahawy") ||
+    !customerOrderSnapshots.includes("map(withExactPayerPayables)") ||
+    !merchantDashboardApi.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text") ||
+    !merchantDashboardApi.includes("remaining_seller_commission_tahawy")) {
+  failures.push("Customer and merchant order retrieval must return the stored merchant gross and exact TAHAWY payer snapshots without recalculating or rounding them");
 }
+
 if (!merchantGrossSnapshotMigration.includes("trg_orders_no_replace_order_identity") ||
     !merchantGrossSnapshotTests.includes("rejects INSERT OR REPLACE collisions on order identity and idempotency key")) {
   failures.push("Order identity collisions must not replace the original merchant gross snapshot");
@@ -348,8 +391,8 @@ if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_
     !buyerCommissionAllocationGuard.includes("o.commission_split_rule_version=NEW.rule_version") ||
     !buyerCommissionAllocationGuard.includes("o.buyer_payable_total_minor=o.total_minor+o.commission_total_minor") ||
     !buyerCommissionAllocationGuard.includes("NEW.status='fulfilled'") ||
-    !buyerCommissionMigrationTests.includes("commission allocation must match the immutable buyer-paid order snapshot")) {
-  failures.push("Database allocation and fulfillment writes must match the immutable buyer-paid order snapshot for all snapshot-required orders");
+    !buyerCommissionMigrationTests.includes("commission allocation must match the immutable commission payer snapshot")) {
+  failures.push("Database allocation and fulfillment writes must match the immutable payer snapshot for all snapshot-required orders");
 }
 
 const legacySnapshotGapStart = commerceApi.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
@@ -567,14 +610,15 @@ const statusHandler = statusStart >= 0
   ? commerceApi.slice(statusStart, statusEnd > statusStart ? statusEnd : undefined)
   : "";
 if (!statusHandler.includes("merchant_id=?") ||
-    !fulfillmentTransitionWriter.includes("status='accepted'") ||
     !statusHandler.includes("cancelMerchantOrderAtomically") ||
     !orderCancellation.includes("status IN ('pending','accepted')") ||
-    !orderCancellation.includes("stock=stock+(SELECT quantity FROM orders") ||
-    !orderCancellation.includes("WHERE changes()=1") ||
+    !orderCancellation.includes("stock=stock+(SELECT o.quantity") ||
+    !orderCancellation.includes("AND changes()=1") ||
     !orderCancellation.includes("results[0]?.meta?.changes")) {
-  failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
+  failures.push("Order status updates must be merchant-scoped and state-checked; cancellation must atomically restore only the remaining stock and append its event");
 }
+
+
 
 const fulfillmentTransition = fulfillmentTransitionWriter;
 const allocationInsert = allocationInsertPlan;
@@ -582,12 +626,18 @@ if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
     !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!fulfillmentAtomicPlan.includes("const fulfillmentTransitionResultIndex =") ||
-    !fulfillmentAtomicPlan.includes("1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length") ||
-    !statusHandler.includes("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1;") ||
-    !statusHandler.includes("results[actualFulfillmentTransitionResultIndex]?.meta?.changes")) {
-  failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
+if (!orderFulfillmentApi.includes("buildOrderVaultFulfillmentTransition") ||
+    !orderVaultTransition.includes("UPDATE orders SET status='fulfilled'") ||
+    !orderVaultTransition.includes("status='accepted'") ||
+    !orderVaultTransition.includes("commission_pending_vault") ||
+    !orderFulfillmentApi.includes("const fulfilledEventIndex=statements.length") ||
+    !orderFulfillmentApi.includes("results[fulfilledEventIndex]?.meta?.changes") ||
+    !orderFulfillmentApi.includes("const guardIndex=statements.length") ||
+    !orderFulfillmentApi.includes("results[guardIndex]?.meta?.changes")) {
+  failures.push("Fulfillment batch reconciliation must verify the vault-bound accepted-to-fulfilled transition and exact customer-visible event within the same atomic batch");
 }
+
+
 
 const routeEvidenceMigration = read("migrations/0120_stockout_route_order_evidence.sql");
 const fulfilledEvidenceTrigger = routeEvidenceMigration.slice(
@@ -700,17 +750,19 @@ for (const field of ["og_title", "og_description", "favicon_url", "marketplace_c
   }
 }
 
-const createProductStart = commerceApi.indexOf("export const createProduct");
-const createProductEnd = commerceApi.indexOf("export const deleteMerchantProduct", createProductStart + 1);
+const productApi = read("src/lib/api/product.functions.ts");
+const createProductStart = productApi.indexOf("export const createProduct");
+const createProductEnd = productApi.indexOf("export const updateMerchantProductPrice", createProductStart + 1);
 const createProductHandler = createProductStart >= 0
-  ? commerceApi.slice(createProductStart, createProductEnd > createProductStart ? createProductEnd : undefined)
+  ? productApi.slice(createProductStart, createProductEnd > createProductStart ? createProductEnd : undefined)
   : "";
-const usesSharedMinorUnitConversion = commerceApi.includes('from "../commerce/major-to-minor-units"') &&
-  createProductHandler.includes("majorToMinorUnits(price, 2) >= 1") &&
-  createProductHandler.includes("majorToMinorUnits(data.price, 2)");
-if (!usesSharedMinorUnitConversion) {
-  failures.push("Product prices must use the shared decimal-safe majorToMinorUnits conversion for both minimum-price validation and stored minor units");
+if (!productApi.includes('from "../commerce/major-to-minor-units"') ||
+    !createProductHandler.includes("majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision)") ||
+    !createProductHandler.includes("if (priceMinor < 1)") ||
+    !createProductHandler.includes("currencyDefinition.minor_unit_precision")) {
+  failures.push("Product prices must use the shared decimal-safe conversion with the approved ISO currency precision, not a hard-coded two-decimal assumption");
 }
+
 
 
 const localD1Harness = read("scripts/test-d1-local.sh");

@@ -1,0 +1,159 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
+const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
+const pendingDestinationMigration = readFileSync(new URL("../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql", import.meta.url), "utf8");
+const currencyPrecisionMigration = readFileSync(new URL("../migrations/0282_currency_definition_precision_snapshots.sql", import.meta.url), "utf8");
+const productApi = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+const ownerPage = readFileSync(new URL("../src/routes/developer.tsx", import.meta.url), "utf8");
+const pendingDestinationWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-destination-ledger-writer.ts", import.meta.url), "utf8");
+const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
+const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
+const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
+
+test("new order placement persists a v5 snapshot regardless of the commission posting gate", () => {
+  expect(placement).toContain("const commissionSnapshotRequired = 1");
+  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
+  expect(placement).not.toContain("isCommissionLaunchEnabled");
+  expect(placement).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+});
+
+test("all commission fulfillment stores canonical pending-vault evidence in one batch", () => {
+  const start = fulfillment.indexOf("const mustHoldCommission");
+  const end = fulfillment.indexOf("تم تعطيل مسار الترحيل المحاسبي القديم", start);
+  const branch = fulfillment.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(branch).toContain("buildCommissionPendingVaultAnchorStatement");
+  expect(branch).toContain("buildOrderVaultFulfillmentTransition");
+  expect(branch).toContain("buildVaultFulfillmentGuard");
+  expect(branch).toContain("verticalAncestryEvidence");
+  expect(branch).toContain('loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted")');
+  expect(branch).toContain('state:"not_applicable",reason:"guest order has no authenticated customer account"');
+  expect(branch).toContain("merchantEvidenceComplete");
+  expect(branch).toContain("customerEvidenceComplete");
+  expect(branch).toContain("authoritativeComplete");
+  expect(fulfillment).toContain("loadVerifiedReferralV3RoleAncestry");
+  expect(branch).toContain("await db.batch(statements as never)");
+  expect(branch).toContain("planCommissionEntitlements");
+  expect(branch).toContain("destinationPolicy:destinationPlan ?");
+  expect(branch).toContain("snapshot_approved_pending");
+  expect(branch).toContain("destinationPlanSha256");
+  expect(branch).toContain("buildCommissionPendingDestinationStatements");
+  expect(branch).toContain("buildCommissionPendingTahawyStatements");
+  expect(branch).toContain("planCommissionTahawyEntitlements");
+  expect(branch).not.toContain("buildCommissionAllocationInsertPlan");
+  expect(branch).not.toContain("buildCommissionComponentAccrualStatements");
+  expect(branch).not.toContain("commission_allocations");
+});
+
+test("vault retries verify canonical payload and snapshot digests instead of rebuilding the entitlement", () => {
+  expect(fulfillment).toContain("await digestHex(heldVault.payload_json)===heldVault.payload_sha256");
+  expect(fulfillment).toContain("await digestHex(JSON.stringify(parsed.snapshot))===heldVault.snapshot_sha256");
+  expect(fulfillment).toContain("event_type='commission_vault_held'");
+  expect(fulfillment).toContain("stockout_route_vault_fulfilled_evidence");
+  expect(fulfillment).toContain("commission_pending_destination_plan_commits");
+  expect(fulfillment).toContain("destinationCommitValid");
+  expect(fulfillment).toContain("heldVault.destination_plan_sha256===policy.planSha256");
+  expect(fulfillment).toContain("}))===policy.evidenceSha256");
+  expect(fulfillment).toContain("actual_surplus_line_count===commit.surplus_line_count");
+});
+
+test("database requires a matching immutable snapshot or pending vault as fulfillment anchor", () => {
+  expect(migration).toContain("CREATE TABLE commission_pending_vault");
+  expect(migration).toContain("state TEXT NOT NULL DEFAULT 'policy_review' CHECK(state='policy_review')");
+  expect(migration).toContain("trg_commission_pending_vault_insert_guard");
+  expect(migration).toContain("trg_commission_pending_vault_no_update");
+  expect(migration).toContain("trg_commission_allocations_block_pending_vault");
+  expect(migration).toContain("must not coexist with posted allocation");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
+  expect(migration).toContain("trg_commission_pending_vault_no_delete");
+  expect(migration).toContain("DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot");
+  expect(migration).toContain("OR EXISTS(SELECT 1 FROM commission_pending_vault v");
+  expect(migration).toContain("DROP TRIGGER trg_stockout_route_chain_session_update_guard");
+  expect(migration).toContain("stockout_route_vault_fulfilled_evidence");
+});
+
+test("new orders and pending-vault rows bind an immutable conserved destination policy snapshot", () => {
+  expect(placement).toContain("commission_destination_policy_version");
+  expect(placement).toContain("COMMISSION_DESTINATION_POLICY_V2");
+  expect(destinationMigration).toContain("trg_orders_new_shared_snapshot_requires_destination_v2");
+  expect(destinationMigration).toContain("trg_orders_destination_policy_version_immutable");
+  expect(destinationMigration).toContain("trg_commission_pending_vault_destination_snapshot_guard");
+  expect(destinationMigration).toContain("destination_plan_status");
+  expect(destinationMigration).toContain("json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')");
+  expect(destinationMigration).toContain("destinationPolicy.plan.totalAccountedMinor");
+  expect(destinationMigration).toContain("sourceComponent");
+  expect(vaultWriter).toContain("destinationPlanSha256");
+  expect(vaultWriter).toContain("destinationPlanStatus");
+});
+
+test("pending destination lines and Budget Surplus entitlements commit completely before vault-held event", () => {
+  expect(pendingDestinationMigration).toContain("commission_pending_destination_lines");
+  expect(pendingDestinationMigration).toContain("commission_pending_budget_surplus_entries");
+  expect(pendingDestinationMigration).toContain("trg_commission_pending_destination_plan_commit_guard");
+  expect(pendingDestinationMigration).toContain("trg_order_events_require_destination_commit");
+  expect(pendingDestinationMigration).toContain("trg_commission_pending_destination_lines_no_insert_after_commit");
+  expect(pendingDestinationMigration).toContain("trg_commission_pending_budget_surplus_no_insert_after_commit");
+  expect(pendingDestinationWriter).toContain("buildPendingDestinationLedgerStatements");
+  expect(pendingDestinationWriter).toContain("commission-pending-budget-surplus");
+  expect(pendingDestinationWriter).toContain("unfunded entitlement records, not cash postings");
+});
+
+test("vault writers require accepted order identity and verify terminal no-posting state", () => {
+  expect(vaultWriter).toContain("status='accepted'");
+  expect(vaultWriter).toContain("commission_snapshot_required=1");
+  expect(transitionWriter).toContain("status='accepted'");
+  expect(transitionWriter).toContain("commission_pending_vault");
+  expect(terminalGuard).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations");
+  expect(terminalGuard).toContain("event_type,note,actor_user_id");
+  expect(terminalGuard).toContain("CASE WHEN EXISTS (");
+  expect(terminalGuard).toContain("THEN ? ELSE NULL END");
+});
+
+
+test("currency precision snapshots are source-backed, owner-approved, and propagated through pending commission ledgers", () => {
+  expect(currencyPrecisionMigration).toContain("SIX_ISO_4217_MAINTENANCE_AGENCY");
+  expect(currencyPrecisionMigration).toContain("'EGP','818',2");
+  expect(currencyPrecisionMigration).toContain("source_verified_pending_owner_approval");
+  expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_pending_vault_currency_precision_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_pending_destination_currency_precision_insert_guard");
+  expect(currencyPrecisionMigration).toContain("trg_pending_surplus_currency_precision_insert_guard");
+  expect(productApi).toContain("SWENETR_OWNER_USER_ID");
+  expect(productApi).toContain("sourceDefinitionId");
+  expect(productApi).toContain("approvalReason");
+  expect(productApi).toContain("confirmationPhrase");
+  expect(ownerPage).toContain("اعتماد تعريف دقة العملة");
+  expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_immutable");
+  expect(vaultWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
+  expect(vaultWriter).toContain("currencyMinorUnitPrecision");
+  expect(vaultWriter).toContain("commission_tahawy,project_share_tahawy");
+  expect(vaultWriter).toContain("unit_price_minor*(quantity-COALESCE");
+  expect(transitionWriter).toContain("orders.quantity-COALESCE");
+  expect(terminalGuard).toContain("o.quantity-COALESCE");
+  expect(terminalGuard).toContain("v.commission_total_minor=CAST((v.gross_minor*250+5000)/10000 AS INTEGER)");
+
+  expect(vaultWriter).toContain("pending vault TAHAWY amounts do not match the gross-sale 250bp policy snapshot");
+  expect(pendingDestinationWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
+  expect(placement).toContain("currency_minor_unit_precision");
+  expect(placement).toContain("currency_definition_version_id");
+  expect(fulfillment).toContain("currencyMinorUnitPrecision");
+  expect(fulfillment).toContain("currencyDefinitionVersionId");
+  expect(fulfillment).toContain("لقطة دقة عملة موثقة");
+});
+
+test("owner pending Budget Surplus read model preserves raw minor units with immutable precision and definition version", () => {
+  const budgetSurplusApi = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+  expect(budgetSurplusApi).toContain("b.currency_minor_unit_precision,b.currency_definition_version_id");
+  expect(budgetSurplusApi).toContain("currency_minor_unit_precision:number;currency_definition_version_id:string");
+  expect(budgetSurplusApi).toContain("CAST(b.amount_minor AS TEXT) AS amount_minor");
+  expect(ownerPage).toContain("entry.currency_minor_unit_precision");
+  expect(ownerPage).toContain("entry.currency_definition_version_id");
+  expect(ownerPage).toContain("غير محصّل");
+});

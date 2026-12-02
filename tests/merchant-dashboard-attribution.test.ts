@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 
 test("merchant dashboard metrics exclude orders attributed to a different merchant", () => {
@@ -91,4 +92,17 @@ test("merchant dashboard order list excludes orders whose product belongs to ano
   } finally {
     db.close();
   }
+});
+
+
+test("merchant order read model exposes exact remaining TAHAWY seller commission and net", () => {
+  const api = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(api).toContain("remaining_total_commission_tahawy");
+  expect(api).toContain("remaining_seller_commission_tahawy");
+  expect(api).toContain("remaining_seller_net_tahawy");
+  expect(api).toContain("orders.commission_payer_tahawy_rule_version IS NULL");
+  expect(api).toContain("BigInt(row.remaining_total_commission_tahawy)");
+  expect(dashboard).toContain("formatTahawyCurrencyAmount");
+  expect(dashboard).toContain("حصة البائع الدقيقة 1.25%");
 });

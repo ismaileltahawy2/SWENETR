@@ -14,7 +14,8 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
   if (!actor) {
     return { ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." };
   }
-  const rows = await requireDb().prepare(
+  const db = requireDb();
+  const rows = await db.prepare(
     "SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context FROM tahawy_aggregation_book_entries WHERE account_user_id=? ORDER BY created_at,id"
   ).bind(actor.id).all<{
     entry_kind:"claim"|"reversal";
@@ -27,6 +28,25 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     source_fx_rate_source:string|null;
     source_fx_effective_at:string|null;
     source_fx_context:string|null;
+  }>();
+  const pendingCommission = await db.prepare(`
+    SELECT e.id,e.order_id,e.component,e.account_code,e.disposition,e.reason,
+      e.amount_tahawy,e.source_currency,e.source_currency_minor_unit_precision,
+      e.source_currency_definition_version_id,e.source_amount_minor,e.created_at
+    FROM commission_ledger_entries e
+    JOIN commission_pending_tahawy_lines l ON l.id=e.line_id
+    JOIN commission_pending_tahawy_plan_commits c ON c.vault_id=l.vault_id AND c.order_id=l.order_id
+    JOIN commission_pending_vault v ON v.id=l.vault_id
+    JOIN orders o ON o.id=e.order_id
+    WHERE e.unit_domain='tahawy_units' AND e.recipient_id=?
+      AND e.disposition='reward' AND v.state='policy_review' AND o.status='fulfilled'
+    ORDER BY e.created_at,e.id
+  `).bind(actor.id).all<{
+    id:string;order_id:string;component:"association"|"vertical"|"horizontal";
+    account_code:"merchant_association"|"vertical_merchant"|"vertical_customer"|"horizontal_merchant";
+    disposition:"reward";reason:string;amount_tahawy:string;source_currency:string;
+    source_currency_minor_unit_precision:number;source_currency_definition_version_id:string;
+    source_amount_minor:string;created_at:string;
   }>();
 
   // Until FX-context-aware aggregation is implemented, never silently drop
@@ -49,8 +69,29 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     // Fail closed if stored ledger facts are malformed or net to an impossible balance.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
+  const pendingByCurrency = new Map<string,{sourceCurrency:string;sourceMinorDigits:number;currencyDefinitionVersionId:string;amount:bigint}>();
+  for (const entry of pendingCommission.results ?? []) {
+    const key = [entry.source_currency,entry.source_currency_minor_unit_precision,entry.source_currency_definition_version_id].join("|");
+    const group = pendingByCurrency.get(key) ?? {
+      sourceCurrency:entry.source_currency,sourceMinorDigits:entry.source_currency_minor_unit_precision,
+      currencyDefinitionVersionId:entry.source_currency_definition_version_id,amount:0n,
+    };
+    group.amount += BigInt(entry.amount_tahawy);
+    pendingByCurrency.set(key,group);
+  }
   return {
     ok: true as const,
+    pendingCommissionEntries: (pendingCommission.results ?? []).map((entry) => ({
+      ...entry,
+      claimable: false as const,
+      status: "pending_receipt_or_policy_review" as const,
+    })),
+    pendingCommissionContexts: [...pendingByCurrency.values()].map((group) => ({
+      sourceCurrency:group.sourceCurrency,sourceMinorDigits:group.sourceMinorDigits,
+      currencyDefinitionVersionId:group.currencyDefinitionVersionId,
+      pendingTahawyTotal:group.amount.toString(),claimable:false as const,
+    })),
+    pendingCommissionClaimingEnabled: false as const,
     currencyContexts: currencyContexts.map(({ sourceCurrency, sourceMinorDigits, summary }) => ({
       sourceCurrency,
       sourceMinorDigits,

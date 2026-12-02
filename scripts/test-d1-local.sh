@@ -69,7 +69,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
-ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version','commission_payer_tahawy_rule_version','commission_gross_tahawy','commission_total_tahawy','buyer_commission_tahawy','seller_commission_tahawy','budget_surplus_remainder_tahawy','buyer_payable_total_tahawy','seller_net_tahawy');")"
+ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
 printf '%s\n' "$ORDER_COLUMNS"
 printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
   echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
@@ -81,19 +81,19 @@ printf '%s' "$ORDER_COLUMNS" | grep -Fq 'customer_user_id' || {
   exit 1
 }
 
-# Historical buyer-paid and current staged TAHAWY payer snapshot columns must exist.
-for COLUMN in commission_snapshot_required commission_policy_version commission_transaction_kind commission_rate_rule_version commission_rate_basis_points commission_payer_rule_version commission_payer commission_split_rule_version commission_total_minor buyer_commission_minor seller_commission_minor buyer_payable_total_minor seller_net_minor referral_tree_rule_version commission_payer_tahawy_rule_version commission_gross_tahawy commission_total_tahawy buyer_commission_tahawy seller_commission_tahawy budget_surplus_remainder_tahawy buyer_payable_total_tahawy seller_net_tahawy; do
+# The approved buyer-paid commission snapshot must be present on the migrated orders table.
+for COLUMN in commission_snapshot_required commission_policy_version commission_transaction_kind commission_rate_rule_version commission_rate_basis_points commission_payer_rule_version commission_payer commission_split_rule_version commission_total_minor buyer_commission_minor seller_commission_minor buyer_payable_total_minor seller_net_minor referral_tree_rule_version; do
   printf '%s' "$ORDER_COLUMNS" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: orders.$COLUMN is missing after migrations" >&2
     exit 1
   }
 done
 
-for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buyer_commission_snapshot_immutable trg_orders_fulfillment_requires_buyer_commission_snapshot trg_commission_allocation_matches_buyer_paid_order_snapshot trg_fulfilled_order_requires_matching_buyer_paid_snapshot trg_fulfilled_order_requires_buyer_paid_snapshot trg_orders_tahawy_payer_snapshot_insert_guard trg_orders_tahawy_payer_snapshot_immutable; do
+for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buyer_commission_snapshot_immutable trg_orders_fulfillment_requires_buyer_commission_snapshot trg_commission_allocation_matches_buyer_paid_order_snapshot trg_fulfilled_order_requires_matching_buyer_paid_snapshot trg_fulfilled_order_requires_buyer_paid_snapshot; do
   SNAPSHOT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$SNAPSHOT_TRIGGER_CHECK"
   printf '%s' "$SNAPSHOT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
-    echo "D1 smoke check failed: order payer snapshot guard $TRIGGER is missing" >&2
+    echo "D1 smoke check failed: buyer-paid order snapshot guard $TRIGGER is missing" >&2
     exit 1
   }
 done
@@ -1291,6 +1291,152 @@ for REQUIRED_SQL in \
   'TAHAWY Association amount must be a canonical positive decimal integer'; do
   printf '%s' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: canonical TAHAWY Association amount guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# 0296-0299 exact TAHAWY payer snapshot and cancellation guards.
+# These assertions run after Wrangler has replayed every migration against the
+# disposable local D1 database. They intentionally inspect the effective
+# sqlite_schema, not merely the migration files or the Bun minimal-schema test.
+
+for TABLE_COLUMN in \
+  'orders|commission_payer_tahawy_rule_version' \
+  'orders|commission_total_tahawy' \
+  'orders|buyer_commission_tahawy' \
+  'orders|seller_commission_tahawy' \
+  'orders|budget_surplus_remainder_tahawy' \
+  'orders|commission_payer_tahawy_snapshot_json' \
+  'orders|commission_payer_tahawy_snapshot_sha256' \
+  'commission_pending_vault|payer_commission_tahawy_rule_version' \
+  'commission_pending_vault|payer_commission_total_tahawy' \
+  'commission_pending_vault|payer_buyer_commission_tahawy' \
+  'commission_pending_vault|payer_seller_commission_tahawy' \
+  'commission_pending_vault|payer_budget_surplus_remainder_tahawy' \
+  'commission_pending_vault|payer_snapshot_json' \
+  'commission_pending_vault|payer_snapshot_sha256' \
+  'commission_pending_vault|effective_payer_commission_total_tahawy' \
+  'commission_pending_vault|effective_payer_buyer_commission_tahawy' \
+  'commission_pending_vault|effective_payer_seller_commission_tahawy' \
+  'commission_pending_vault|effective_payer_budget_surplus_remainder_tahawy' \
+  'commission_pending_vault|effective_payer_snapshot_json' \
+  'commission_pending_vault|effective_payer_snapshot_sha256' \
+  'order_quantity_adjustments|payer_rule_version' \
+  'order_quantity_adjustments|original_payer_commission_total_tahawy' \
+  'order_quantity_adjustments|original_payer_buyer_commission_tahawy' \
+  'order_quantity_adjustments|original_payer_seller_commission_tahawy' \
+  'order_quantity_adjustments|previous_remaining_payer_commission_total_tahawy' \
+  'order_quantity_adjustments|previous_remaining_payer_buyer_commission_tahawy' \
+  'order_quantity_adjustments|previous_remaining_payer_seller_commission_tahawy' \
+  'order_quantity_adjustments|remaining_payer_commission_total_tahawy' \
+  'order_quantity_adjustments|remaining_payer_buyer_commission_tahawy' \
+  'order_quantity_adjustments|remaining_payer_seller_commission_tahawy' \
+  'order_quantity_adjustments|adjustment_cancelled_payer_commission_total_tahawy' \
+  'order_quantity_adjustments|adjustment_cancelled_payer_buyer_commission_tahawy' \
+  'order_quantity_adjustments|adjustment_cancelled_payer_seller_commission_tahawy' \
+  'order_quantity_adjustments|cancelled_payer_commission_total_tahawy' \
+  'order_quantity_adjustments|cancelled_payer_buyer_commission_tahawy' \
+  'order_quantity_adjustments|cancelled_payer_seller_commission_tahawy'; do
+  TABLE="${TABLE_COLUMN%%|*}"
+  COLUMN="${TABLE_COLUMN##*|}"
+  EXACT_PAYER_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='$COLUMN';")"
+  printf '%s\n' "$EXACT_PAYER_COLUMN_CHECK"
+  printf '%s' "$EXACT_PAYER_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: exact TAHAWY payer column $TABLE.$COLUMN is missing after migrations" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_orders_require_exact_tahawy_payer_snapshot \
+  trg_orders_exact_tahawy_payer_snapshot_immutable \
+  trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot \
+  trg_commission_ledger_capture_exact_tahawy_payers \
+  trg_commission_ledger_capture_vault \
+  trg_order_quantity_adjustment_exact_tahawy_payer_guard \
+  trg_orders_exact_tahawy_payer_arithmetic \
+  trg_commission_pending_vault_exact_tahawy_arithmetic \
+  trg_order_quantity_adjustment_exact_tahawy_arithmetic \
+  trg_order_quantity_adjustment_exact_tahawy_conservation; do
+  EXACT_PAYER_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EXACT_PAYER_TRIGGER_CHECK"
+  printf '%s' "$EXACT_PAYER_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: exact TAHAWY payer trigger $TRIGGER is missing after migrations" >&2
+    exit 1
+  }
+done
+
+ORDERS_EXACT_PAYER_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_require_exact_tahawy_payer_snapshot';")"
+for REQUIRED_SQL in \
+  'commission-payer-v3-equal-125bp-tahawy' \
+  'buyer_commission_tahawy IS NOT seller_commission_tahawy' \
+  "budget_surplus_remainder_tahawy IS NOT '0'" \
+  'commission_payer_tahawy_snapshot_sha256' \
+  "json_each(NEW.commission_payer_tahawy_snapshot_json))<>14"; do
+  printf '%s' "$ORDERS_EXACT_PAYER_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: exact order payer snapshot guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+PENDING_EXACT_PAYER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot';")"
+for REQUIRED_SQL in \
+  'o.commission_payer_tahawy_rule_version' \
+  'NEW.payer_snapshot_sha256 IS o.commission_payer_tahawy_snapshot_sha256' \
+  'NEW.effective_payer_snapshot_sha256 IS NOT NULL' \
+  "NEW.effective_payer_budget_surplus_remainder_tahawy IS '0'" \
+  'effectiveCommissionPayerTahawySnapshotSha256'; do
+  printf '%s' "$PENDING_EXACT_PAYER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: pending-vault payer/order snapshot binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+for SPEC in \
+  'trg_orders_exact_tahawy_payer_arithmetic|1250000|commission_basis_minor|commission_total_tahawy' \
+  'trg_commission_pending_vault_exact_tahawy_arithmetic|1250000|NEW.gross_minor|effective_payer_commission_total_tahawy' \
+  'trg_order_quantity_adjustment_exact_tahawy_arithmetic|original_payer_commission_total_tahawy|remaining_payer_commission_total_tahawy|adjustment_cancelled_payer_commission_total_tahawy' \
+  'trg_order_quantity_adjustment_exact_tahawy_conservation|NEW.previous_remaining_payer_buyer_commission_tahawy|NEW.cancelled_payer_buyer_commission_tahawy|ltrim(output'; do
+  TRIGGER="${SPEC%%|*}"
+  REMAINING="${SPEC#*|}"
+  BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$BODY"
+  while [[ -n "$REMAINING" ]]; do
+    REQUIRED_SQL="${REMAINING%%|*}"
+    if [[ "$REMAINING" == *'|'* ]]; then
+      REMAINING="${REMAINING#*|}"
+    else
+      REMAINING=""
+    fi
+    printf '%s' "$BODY" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: exact TAHAWY arithmetic/conservation trigger $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
+LEDGER_PAYER_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_capture_vault';")"
+for REQUIRED_SQL in 'WHERE NEW.payer_commission_tahawy_rule_version IS NULL' 'commission_ledger_entries' 'commission-buyer-payer:' 'commission-seller-payer:'; do
+  printf '%s' "$LEDGER_PAYER_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: canonical commission ledger legacy/v3 payer separation is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+echo "PASS: D1 effective schema includes exact TAHAWY payer snapshots, arithmetic, cancellation conservation, and canonical journal guards."
+
+
+# 0277 merchant-gross snapshot immutability, including the one-time safe
+# initialization window for legacy orders that have no commission allocation.
+MERCHANT_GROSS_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_merchant_gross_snapshot_immutable';")"
+for REQUIRED_SQL in \
+  'OLD.commission_snapshot_required=0' \
+  'OLD.commission_basis_minor=0' \
+  'NEW.commission_basis_minor=OLD.total_minor' \
+  'NOT EXISTS' \
+  'FROM commission_allocations allocation'; do
+  printf '%s' "$MERCHANT_GROSS_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: legacy-safe merchant gross immutability exception is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done

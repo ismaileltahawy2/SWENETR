@@ -5,6 +5,7 @@ const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.fun
 const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const customerOrders = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+const partialCancellation = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 
 describe("order cancellation authority and inventory boundary", () => {
   test("merchant cancellation is restricted to the authenticated merchant and owned order", () => {
@@ -27,7 +28,7 @@ describe("order cancellation authority and inventory boundary", () => {
 
   test("stock restoration is coupled to the single successful terminal transition", () => {
     expect(cancellation).toContain("UPDATE orders SET status='cancelled'");
-    expect(cancellation).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+    expect(cancellation).toContain("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)");
     expect(cancellation).toContain("AND changes()=1");
     expect(cancellation).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
     expect(cancellation).toContain("if (results[0]?.meta?.changes) return true;");
@@ -94,10 +95,14 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("Post-race cancellation retry changed order, stock, audit, commission, reserve, reward, or Budget Surplus facts");
   });
 
-  test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
+  test("customer order history remains read-only while partial cancellation uses its dedicated authenticated command", () => {
     expect(customerOrders).toContain("WHERE o.customer_user_id = ?");
     expect(customerOrders).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
     expect(customerOrders).not.toMatch(/UPDATE orders|INSERT INTO orders|DELETE FROM orders/i);
-    expect(customerOrders).not.toMatch(/cancelMyOrder|cancelCustomerOrder/);
+    expect(partialCancellation).toContain("const actor=await currentUser()");
+    expect(partialCancellation).toContain("actor.role!==\"customer\" && actor.role!==\"merchant\"");
+    expect(partialCancellation).toContain("order.status!==\"pending\" && order.status!==\"accepted\"");
+    expect(partialCancellation).toContain("await db.batch([");
+    expect(partialCancellation).toContain("actor.role===\"customer\"");
   });
 });

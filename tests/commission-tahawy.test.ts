@@ -5,7 +5,6 @@ import {
   minorUnitsToTahawy,
   settleTahawy,
   splitCommissionTahawy,
-  splitCommissionPayersTahawy,
 } from "../src/lib/commerce/commission-tahawy";
 
 describe("TAHAWY commission arithmetic", () => {
@@ -51,40 +50,5 @@ describe("TAHAWY commission arithmetic", () => {
     expect(() => calculateCommissionTahawy(-1n)).toThrow(RangeError);
     expect(() => splitCommissionTahawy(-1n)).toThrow(RangeError);
     expect(() => settleTahawy(-1n)).toThrow(RangeError);
-  });
-
-  test("splits commission equally in TAHAWY and sends only indivisible TAHAWY to Budget Surplus", () => {
-    expect(splitCommissionPayersTahawy(100n)).toEqual({
-      commissionTahawy: 100n,
-      buyerCommissionTahawy: 50n,
-      sellerCommissionTahawy: 50n,
-      budgetSurplusRemainderTahawy: 0n,
-      ruleVersion: "commission-payer-split-v2-tahawy-equal",
-    });
-    expect(splitCommissionPayersTahawy(101n)).toEqual({
-      commissionTahawy: 101n,
-      buyerCommissionTahawy: 50n,
-      sellerCommissionTahawy: 50n,
-      budgetSurplusRemainderTahawy: 1n,
-      ruleVersion: "commission-payer-split-v2-tahawy-equal",
-    });
-    expect(splitCommissionPayersTahawy(1n)).toEqual({
-      commissionTahawy: 1n,
-      buyerCommissionTahawy: 0n,
-      sellerCommissionTahawy: 0n,
-      budgetSurplusRemainderTahawy: 1n,
-      ruleVersion: "commission-payer-split-v2-tahawy-equal",
-    });
-    for (let amount = 0n; amount <= 10_000n; amount += 1n) {
-      const split = splitCommissionPayersTahawy(amount);
-      expect(
-        split.buyerCommissionTahawy
-        + split.sellerCommissionTahawy
-        + split.budgetSurplusRemainderTahawy,
-      ).toBe(amount);
-      expect(split.buyerCommissionTahawy).toBe(split.sellerCommissionTahawy);
-      expect(split.budgetSurplusRemainderTahawy).toBe(amount % 2n);
-    }
-    expect(() => splitCommissionPayersTahawy(-1n)).toThrow(RangeError);
   });
 });
