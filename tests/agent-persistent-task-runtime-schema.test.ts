@@ -253,6 +253,14 @@ describe("persistent agent task runtime migration 0186", () => {
     db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:approval','agent','agent:test','workload:test','grant:approval','tenant:test','cap:approval','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:approval:idem')").run("f".repeat(64));
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:approval','mission:test','approval-task','agent:test','cap:approval','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:approval:idem',150,150)").run("1".repeat(64));
     const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const gated = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:approval", idempotencyKey: "dispatch:approval:gated", dispatchLifetimeSeconds: 120,
+    });
+    expect(gated.status).toBe("needs_approval");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:approval'").get())
+      .toEqual({ status: "queued" });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:approval'").get())
+      .toEqual({ count: 0 });
     const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
       taskId: "task:approval", idempotencyKey: "dispatch:approval:idem", dispatchLifetimeSeconds: 120,
       deferApprovalToEffect: true,
