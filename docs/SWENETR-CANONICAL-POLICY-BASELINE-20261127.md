@@ -83,8 +83,8 @@ Vertical and horizontal are independent mechanisms and independent source pools.
 ## 7. Merchant Association — 10%
 
 - Association receives 10% of the total commission.
-- Eligibility requires exact verified canonical product identity/specification matching and the existing qualifying merchant rules, including at least three confirmed completed sales of that exact product/specification.
-- Exclude the selling merchant and duplicate listings belonging to the same merchant. Stockout/ineligible/unverified product identity does not create an Association reward.
+- Eligibility requires an exact verified canonical product identity/specification and an active Association membership for the candidate merchant. The qualifying listing must be active, non-deleted and in stock; the merchant must have at least three fulfilled sales of that exact canonical product/specification.
+- Exclude the selling merchant and collapse duplicate listings to one candidate per merchant. Missing/unverified canonical identity is held; no canonical product, no qualifying candidate, inactive membership, inactive/deleted listing, zero stock or unmet fulfilled-sales threshold produces no Association beneficiary. Verified absence routes only the Association's own 10% component to Budget Surplus.
 - If no eligible Association beneficiary exists, its unearned amount goes to Budget Surplus. Equal-share indivisible minor-unit remainder is separately identified and conserved; it is not silently assigned to a selected merchant.
 
 ## 8. Budget Surplus
