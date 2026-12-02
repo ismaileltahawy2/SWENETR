@@ -18,10 +18,11 @@ BEGIN
 END;
 
 CREATE TRIGGER trg_allocated_order_financial_basis_immutable
-BEFORE UPDATE OF total_minor, currency ON orders
+BEFORE UPDATE OF total_minor, commission_basis_minor, currency ON orders
 WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
 AND (
   NEW.total_minor <> OLD.total_minor
+  OR NEW.commission_basis_minor <> OLD.commission_basis_minor
   OR NEW.currency <> OLD.currency
 )
 BEGIN
