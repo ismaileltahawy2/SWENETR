@@ -1,5 +1,12 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Latest exact-head verification refresh — 2026-12-03
+
+- Latest branch head after the current policy/design/plan/index documentation sequence: 0c65ef76fb02260cc2740f10ac3995222d464ebb. Exact-head CircleCI ci/circleci: verify = **PENDING** at this check; GitHub Actions pull_request runs = **none recorded**. Do not reuse the predecessor result as acceptance.
+- The immediately preceding source/traceability head b77e8de7ab5631e02a8729d017019525e197934e reported CircleCI **SUCCESS**. Subsequent documentation commits changed the canonical policy, commission design, entitlement core, plan, traceability, Master Plan and Knowledge Base Index, so the current exact head needs its own check.
+- PR #202 comparison head 80e66d99168ba4454358180138f9ec7d76a92dbf continues to report CircleCI **FAILURE** at its exact head. GitHub Actions pull_request runs for that SHA: none recorded.
+- Latest documentation commits after the previous governance checkpoint: commission engine plan 9fbb33ad9ee805b91ae3f75319f533fd41f55320; traceability UI contract 8fa0756b88231bde2e9d2bb17888f379a32f6434; Master Plan 733897f68126fbe74ec4c8b608ca228fab92bd37; Knowledge Base Index 0c65ef76fb02260cc2740f10ac3995222d464ebb. They are documentation-only and do not change runtime source or migrations.
+
 ## Policy arithmetic and branch comparison correction — 2026-12-03
 
 This later correction supersedes the earlier #202/#218 divergence counts and payer-projection interpretation in the checkpoint below.
