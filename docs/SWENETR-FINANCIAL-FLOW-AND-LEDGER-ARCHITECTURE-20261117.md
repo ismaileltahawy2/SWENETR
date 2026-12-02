@@ -4,7 +4,7 @@
 
 The current owner-approved ordinary-sale commission remains 2.50% of gross sale value, with new v5 payer responsibility split buyer 1.25% / seller 1.25%. Destination allocation is 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical (10% per transaction side). If one vertical path is authoritatively absent, its share is redistributed only to the other eligible vertical path; if both are absent, the full vertical pool goes to Budget Surplus. Horizontal and vertical pools are independent. Any amount without an eligible beneficiary moves immediately to the separate Budget Surplus ledger; unverified evidence remains held, not surplus. Exclude both transaction principals from referral rewards and exclude the executing merchant from horizontal rewards.
 
-The legacy component columns can represent the same numeric 50/20/20/10 amounts (project/tree/horizontal/Association), but the new destination semantics require a separate policy version. V3 cross-mechanism transfer records remain immutable and historical. Migrations 0280–0281 and gate-closed fulfillment snapshot the V2 destination policy and evidence-bound minor-unit plan, persist normalized destination lines, and write a separate pending Budget Surplus entitlement subledger. Pending surplus is unfunded and is not part of the collected-cash Budget Surplus ledger. Pre-0280 orders remain not_snapshotted. Pure V4 referral minor-unit and TAHAWY planners/tests are committed; complete V4 all-destination integration, funded cash/TAHAWY posting, exactly-once promotion and reconciliation remain incomplete. Keep the pending-vault promotion gate closed until these are implemented and verified.
+The legacy component columns retain the numeric project / vertical-tree / horizontal-transaction / Association encoding of 50/20/20/10. The current policy meaning is project 50% / Association 10% / horizontal 20% / vertical 20%, under the current destination-policy version; the numeric legacy column order must not be mistaken for a different business split. Historical V2/V3 transfer records remain immutable and replay-only. Migrations 0280–0281 and their V2 destination-policy snapshots are historical compatibility artifacts; the earlier description of gate-closed fulfillment is superseded. Under the active default-OFF gate, an accepted order cannot fulfill while OFF and does not stage a fulfillment entitlement. After authorized gate opening, the same accepted order is activated in place, then ordinary guarded fulfillment may stage the current evidence-bound plan. Pending Budget Surplus entries are unfunded and remain distinct from collected-cash Budget Surplus. Pre-0280 orders remain not_snapshotted. The V4 planner/source presence does not establish complete all-destination posting, funded cash/TAHAWY posting, exactly-once promotion, reconciliation, hosted D1 or production acceptance. Keep pending-vault promotion and every production financial operation closed until their separate gates pass.
 
 ---
 
@@ -33,7 +33,8 @@ Merchant listing price + quantity + currency
                  v
       Immutable order commercial snapshot
       - merchant gross basis
-      - buyer-paid fee (separate)
+      - exact buyer commission share (separate)
+      - exact seller commission share (separate)
       - buyer payable total
       - seller net
       - rate / payer / split / rule versions
@@ -45,7 +46,8 @@ Merchant listing price + quantity + currency
        2.5% gross commission calculation
                  |
                  v
-     Legacy component-column encoding (50 / 20 / 20 / 10)\n     Current meaning: project 50 / vertical 20 / horizontal 20 / Association 10
+     Legacy component-column encoding (50 / 20 / 20 / 10)
+     Current meaning: project 50 / vertical 20 / horizontal 20 / Association 10
        |          |          |          |
        v          v          v          v
     Project     Vertical  Horizontal  Association
@@ -73,15 +75,15 @@ This is a logical flow map. Some edges are implemented as atomic D1 batches; no 
 ### 3.1 Price and payer separation
 
 - The merchant-listed unit price and order gross remain the merchant's commercial facts.
-- The buyer-paid commission is a separate fee snapshot; it is not silently added to or used to rewrite the merchant-listed price.
-- The order snapshot includes the eligible gross basis, currency, transaction kind, rate version, 250 basis points, payer rule, commission split version, fee amount, buyer payable total and seller net.
-- The snapshot is immutable and replay validation checks the persisted facts rather than recalculating from current product values.
-- The 2.5% rate is applied to eligible gross sale value, not merchant profit.
+- Seller-accepted merchandise gross is the commission source. Shipping, taxes, administrative fees and platform-funded discounts are excluded; the commission must never be silently embedded in or used to rewrite the merchant-listed price.
+- For current shared-payer orders, buyer responsibility is 1.25% and seller responsibility is 1.25%. The exact TAHAWY snapshot stores each side independently; whole-minor buyer-fee/payable/net columns are compatibility projections, not new payer-liability inputs.
+- The order snapshot binds eligible merchandise gross, quantity, currency, precision and currency-definition version, rate/payer/split policy versions, exact payer amounts and the approved destination policy. It is immutable and replay validation checks persisted facts rather than recalculating from current product values.
+- The 2.5% rate is applied to eligible merchandise gross sale value, not merchant profit.
 
-Direct source evidence:
-- `src/lib/commerce/commission-allocation.ts`: 250 bps and integer/BigInt half-up calculation.
-- `migrations/0153_buyer_paid_commission_order_snapshot.sql`: separate buyer fee and buyer payable snapshot; merchant gross remains in `orders.total_minor`.
-- `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`: immutable snapshot and replay contract.
+Historical source references (including the buyer-only migration and read model) must be interpreted under their own immutable policy version and are not current authority for payer responsibility:
+- `src/lib/commerce/commission-allocation.ts`: historical/current calculator call paths must be checked against the exact TAHAWY snapshot contract before reuse.
+- `migrations/0153_buyer_paid_commission_order_snapshot.sql`: historical buyer-fee schema; do not infer the current shared-payer rule from its name.
+- `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`: historical buyer-only contract; preserve for replay, not new shared-payer decisions.
 
 ### 3.2 Component split
 
