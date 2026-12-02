@@ -1,5 +1,14 @@
 # SWENETR — Living Master Project Plan
 
+## Latest order/architecture reconciliation — 2026-12-03
+
+This section supersedes earlier status checkpoints where they conflict; older entries remain historical evidence.
+
+- **Partial cancellation correction:** the customer and merchant partial-cancel controls remain separate and use authenticated role/ownership checks. The API now matches migration 0316's two supported snapshotless states (current zero-basis sentinel + V1 tree/distribution, or known pre-0316 NULL basis + NULL tree/distribution). It rejects mixed NULL-basis/V1 state before D1 writes. Adjustments are append-only/idempotent; original order/price/quantity/commission/TAHAWY snapshots are immutable; stock restore and actor-bound event share one D1 batch. Exact TAHAWY payer snapshot reconstruction/hash, equal buyer/seller delta and conservation are checked.
+- **Latest configured verification:** CircleCI passed at exact #218 head `adae33e11fcbff1b85dcc0b471549dbb7bdf42f9`. GitHub Actions `pull_request` runs were not recorded. New documentation commits after that head require their own exact-head check. Hosted D1, concurrent transaction acceptance and Termux remain separate, unverified gates.
+- **Current branch relation at the time of that check:** #218 was 549 commits ahead / 82 behind #202 from common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; 42 shared paths, 35 #202-only (33 documents, 2 non-documentation), 79 #218-only. Both branches remain open and separate. No merge, rebase or force-push.
+- **No release/financial activation:** no production migration, gate activation, commission collection, funded posting, reserve release, settlement, payout, deployment or public release is authorized or claimed.
+
 ## Additional architecture/source reconciliation — 2026-12-03
 
 This update supersedes earlier implementation-status statements in this cumulative plan where they say V4 referral currency/TAHAWY pending persistence is not integrated. Earlier dated entries remain historical checkpoints.
