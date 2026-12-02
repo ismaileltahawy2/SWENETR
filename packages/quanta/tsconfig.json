@@ -11,7 +11,10 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "resolveJsonModule": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@higgsfield-ai/icons/*": ["../../src/lib/quanta-icons.ts"]
+    }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "scripts"]
