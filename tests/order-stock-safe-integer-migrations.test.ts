@@ -10,7 +10,7 @@ function createMigratedDatabase() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
 
   seedApprovedEgpCurrencyFixture(db);

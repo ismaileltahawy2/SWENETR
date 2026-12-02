@@ -55,8 +55,13 @@ SELECT
   association_share_tahawy, tahawy_rule_version
 FROM commission_allocations;
 
+-- The pre-existing order guards reference commission_allocations from outside
+-- the rebuilt table. Preserve those trigger SQL bodies while the old table is
+-- temporarily absent; otherwise SQLite reparses them against a missing table.
+PRAGMA legacy_alter_table = ON;
 DROP TABLE commission_allocations;
 ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
+PRAGMA legacy_alter_table = OFF;
 
 CREATE INDEX idx_commission_allocations_status_created
   ON commission_allocations(status, created_at);

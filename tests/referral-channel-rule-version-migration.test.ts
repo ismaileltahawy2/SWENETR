@@ -46,7 +46,7 @@ function createDatabaseBeforeChannelMigrations() {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name < migrationNames[0])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   return db;
 }
@@ -55,13 +55,13 @@ function createDatabaseAfterChannelMigrations() {
   const db = createDatabaseBeforeChannelMigrations();
   for (const file of migrationNames) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    applyTestMigration(db, file, sql);
+    applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   for (const file of readdirSync(migrationDir)
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name > migrationNames[migrationNames.length - 1])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    applyTestMigration(db, file, sql);
+    applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
   seedApprovedEgpCurrencyFixture(db);
   return db;
@@ -900,10 +900,18 @@ test("V3 horizontal merchant database reader fails closed on partial or mismatch
     allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 0, fulfilledEventCount: 0,
   };
   const db = {
-    prepare() {
+    prepare(sql: string) {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() {
+          if (sql.includes("SELECT horizontal_referral_rule_version")) {
+            return { results: [allocationRow as T] };
+          }
+          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
+            return { results: [{ ...eligibilityRow, hop_index: 1 } as T] };
+          }
+          return { results: [row as T] };
+        },
       };
     },
   } as ReferralV3HorizontalMerchantDb;

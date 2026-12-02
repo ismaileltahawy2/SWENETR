@@ -10,7 +10,7 @@ function createMigratedDatabase() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
   }
 
   const currencyDefinitionId = seedApprovedEgpCurrencyFixture(db);
@@ -247,11 +247,11 @@ test("accepted order commercial snapshot cannot be rewritten before commission a
   try {
     expect(() => db.query(
       "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable|order commercial snapshot is immutable/);
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable|order commercial snapshot is immutable/);
 
     // Every field that determines the sale or its attribution is immutable,
     // not only the displayed price. Each attempted rewrite must fail atomically.
@@ -263,7 +263,7 @@ test("accepted order commercial snapshot cannot be rewritten before commission a
       "UPDATE orders SET canonical_product_id='rewritten-canonical-product' WHERE id='order-1'",
     ];
     for (const sql of forbiddenSnapshotUpdates) {
-      expect(() => db.exec(sql)).toThrow(/order commercial snapshot is immutable/);
+      expect(() => db.exec(sql)).toThrow(/merchant-listed order gross and currency snapshots are immutable|order commercial snapshot is immutable/);
     }
 
     expect(db.query(
@@ -379,7 +379,7 @@ test("allocated order commercial snapshot remains immutable while workflow statu
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
+    ).run()).toThrow(/merchant-listed order gross and currency snapshots are immutable|order commercial snapshot is immutable/);
 
     expect(() => db.query(
       "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",

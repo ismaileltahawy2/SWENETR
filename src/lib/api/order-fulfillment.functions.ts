@@ -304,7 +304,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             effective_payer_snapshot_json:string|null;effective_payer_snapshot_sha256:string|null;
           }>();
         if (heldVault) {
-          let payloadValid=false;
+          let payloadValid: boolean;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
               schemaVersion?:number;snapshot?:Record<string,unknown>;
@@ -518,7 +518,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               }
             }
           } catch { routeValid=false; }
-          let destinationCommitValid=false;
+          let destinationCommitValid: boolean;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
               destinationPolicy?:{
@@ -684,7 +684,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               referralV4CommitValid=(count?.count ?? 0)===0 && v4Rows.length===0;
             }
           } catch { referralV4CommitValid=false; }
-          let tahawyCommitValid=false;
+          let tahawyCommitValid: boolean;
           try {
             const payload=JSON.parse(heldVault.payload_json) as {
               destinationPolicy?:{evidenceSha256?:string};
@@ -849,7 +849,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && (v4TahawySurplus.results?.length ?? 0)===0;
             }
           } catch { v4TahawyCommitValid=false; }
-          let horizontalEligibilityValid=false;
+          let horizontalEligibilityValid: boolean;
           try {
             const envelope=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
               channelAvailability?:{horizontalReferralEligibilityDecisions?:unknown[]};
@@ -1014,16 +1014,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }>();
         if(routeIntent && (!routeIntent.journey_id || !routeIntent.terminal_hop_id || !routeIntent.path_snapshot_sha256 || routeIntent.session_status!=="order_pending"))
           return {ok:false as const,message:"مسار الإحالة لا يملك لقطة رحلة نهائية قابلة للتثبيت؛ أوقفنا الإتمام للمراجعة."};
-        let referralV3RoutePreflight: Awaited<ReturnType<typeof loadReferralV3HorizontalMerchantPreflight>> | null = null;
+        let referralV3RoutePreflight: Awaited<ReturnType<typeof loadReferralV3HorizontalMerchantPreflight>> | null;
         try {
           referralV3RoutePreflight = await loadReferralV3HorizontalMerchantPreflight(db as never,order.id,user.id);
         } catch {
           referralV3RoutePreflight = null;
         }
         type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
-        let merchantPath: RoleAncestryResult | null = null;
-        let customerPath: RoleAncestryResult | null = null;
-        let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null = null;
+        let merchantPath: RoleAncestryResult | null;
+        let customerPath: RoleAncestryResult | null;
+        let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null;
         try {
           merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
           customerPath = order.customer_user_id

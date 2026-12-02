@@ -25,10 +25,15 @@ function migratedDatabase() {
     currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,
     commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
     commission_payer_rule_version,commission_payer,commission_split_rule_version,
-    commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+    referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version,
+    commission_destination_policy_version
   ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,'accepted',1,
-    'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,
-    'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',2500,2500,0,102500,100000)`)
+    'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,
+    'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',2500,1250,1250,101250,98750,
+    'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels',
+    'referral-channel-v2-full-share-to-sole-verified-path',
+    'commission-destination-v2-project50-association10-horizontal20-vertical20')`)
     .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000",
       "Test fixture address", 1, 100_000, 100_000, 100_000,
       surplusCurrency.currency_minor_unit_precision, surplusCurrency.currency_definition_version_id);

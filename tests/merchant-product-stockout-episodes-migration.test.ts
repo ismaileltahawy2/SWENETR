@@ -19,7 +19,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     const sql = readFileSync(join(migrationDirectory, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
       try {
-        applyTestMigration(db, file, sql);
+        applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
       } catch (error) {
         throw new Error(`migration ${file} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }

@@ -94,7 +94,8 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_tahawy_source_context_guard");
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_plan_commits");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
-  expect(tahawyMigration).toContain("unit_domain,amount_tahawy,direction");
+  expect(tahawyMigration).toContain("unit_domain,amount_tahawy,source_currency");
+  expect(tahawyMigration).toContain("direction,commission_policy_version");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_pending_tahawy_commit_guard");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_order_events_require_tahawy_commission_commit");
   expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");

@@ -28,7 +28,15 @@ function setup() {
       currency TEXT NOT NULL DEFAULT 'EGP'
     );
     CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
-    CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY);
+    CREATE TABLE budget_surplus_entries (
+      id TEXT PRIMARY KEY,
+      allocation_id TEXT,
+      bucket_key TEXT,
+      amount_minor INTEGER,
+      currency TEXT,
+      reason TEXT,
+      idempotency_key TEXT
+    );
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL UNIQUE,

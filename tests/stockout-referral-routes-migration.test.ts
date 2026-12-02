@@ -20,7 +20,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
 
     if (migration.replace(/--.*$/gm, "").trim()) {
-      applyTestMigration(db, file, migration);
+      applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true, seedTestExactTahawyOrderSnapshots: true });
     }
   }
 
@@ -923,10 +923,18 @@ test("route order intent requires the exact receiving product and is append-only
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
+         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+         commission_payer,commission_split_rule_version,commission_total_minor,
+         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+         commission_destination_policy_version)
        VALUES ('order-route-1','receiver-product-b','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-1',NULL)`,
+         'canonical-1','order-route-key-1',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+         'commission-split-v2-50-20-20-10',3,2,1,102,99,
+         'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query(
@@ -965,10 +973,18 @@ test("route order intent rejects an idempotency key that differs from the pendin
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
+         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+         commission_payer,commission_split_rule_version,commission_total_minor,
+         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+         commission_destination_policy_version)
        VALUES ('order-route-key-mismatch','receiver-product-b','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','actual-order-key',NULL)`,
+         'canonical-1','actual-order-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+         'commission-split-v2-50-20-20-10',3,2,1,102,99,
+         'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     expect(() =>
@@ -1000,10 +1016,18 @@ test("route order intent cannot be recorded before the route notification state 
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
+         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+         commission_payer,commission_split_rule_version,commission_total_minor,
+         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+         commission_destination_policy_version)
        VALUES ('order-route-unnotified','receiver-product-b','merchant-b','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-unnotified',NULL)`,
+         'canonical-1','order-route-key-unnotified',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+         'commission-split-v2-50-20-20-10',3,2,1,102,99,
+         'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     expect(() =>
@@ -1030,10 +1054,18 @@ test("route order intent rejects an order for the origin product", () => {
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
+         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+         commission_payer,commission_split_rule_version,commission_total_minor,
+         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+         commission_destination_policy_version)
        VALUES ('order-route-origin','origin-product','merchant-a','Test Customer','0123456789',
          'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-origin',NULL)`,
+         'canonical-1','order-route-key-origin',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+         'commission-split-v2-50-20-20-10',3,2,1,102,99,
+         'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     expect(() =>
