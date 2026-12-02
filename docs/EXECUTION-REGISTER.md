@@ -2,6 +2,18 @@
 
 
 
+## 2026-12-03 — Partial-order cancellation contract reconciliation
+
+- [x] Corrected `src/lib/api/order-partial-cancellation.functions.ts` so the application no longer accepts the mixed snapshotless state (NULL commission basis + V1 referral snapshots) that migration 0316 rejects.
+- [x] Restricted snapshotless partial cancellation to the two explicit database-supported shapes: current `commission_basis_minor=0` + V1 registration/distribution versions; or pre-0316 legacy `commission_basis_minor=NULL` + NULL registration/distribution versions. All commission, payer and TAHAWY snapshot fields must still be absent.
+- [x] Preserved separate customer and merchant controls. Server derives actor/role from `currentUser()`, scopes the order by the correct customer/merchant identity, allows only pending/accepted pre-fulfillment orders, and requires a partial quantity that leaves at least one item.
+- [x] Confirmed same-key replay is bound to actor, role, order, quantity and reason. The D1 batch appends the adjustment, restores stock and writes the actor-bound event; conditional sentinels force batch rollback when any guarded statement fails. Original order quantity, price/gross, commission snapshot and TAHAWY snapshot are not updated.
+- [x] Strengthened `tests/partial-order-cancellation.test.ts` to pin both snapshotless migration shapes, deterministic reconstruction/hash validation of the original TAHAWY payer snapshot, equal payer deltas, per-payer/total conservation and immutable adjustment evidence hashes.
+- [x] Updated `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md` and architecture governance to map the role/transaction/evidence boundary.
+- [x] CircleCI `ci/circleci: verify` passed exact head `adae33e11fcbff1b85dcc0b471549dbb7bdf42f9`. GitHub Actions `pull_request` runs: none recorded.
+- [ ] Hosted D1 migration/transaction execution, true concurrent adjustment and rollback behavior, Android Termux and production-like Worker acceptance remain unverified. The committed test is source-contract coverage, not proof of deployed D1 behavior.
+- **Disposition:** source contract and configured CircleCI check pass on the exact cited head. No production database migration, financial activation/collection, funded posting, settlement, payout, deployment or public release occurred or is authorized.
+
 ## Current destination-policy implementation checkpoint — 2026-11-25
 
 - Owner decision: 50/10/20/20 destination split; vertical 10% per side; only the other eligible vertical side receives an absent side's share; horizontal and vertical pools remain independent; no executing-merchant horizontal reward and no transaction-principal vertical reward. Verified absence/remainders go to Budget Surplus; unverified evidence stays held.
