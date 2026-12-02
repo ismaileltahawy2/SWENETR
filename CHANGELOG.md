@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — PR #226 post-refresh exact-head checkpoint
+
+- After the current D1 root-cause/branch-graph documentation updates, PR #226 head is `4d6ca5a00dd5c999969888dd79a80862e4ace585`; the live compare to `main` is 35 ahead / 0 behind.
+- GitHub PR metadata currently reports `mergeable=false`; the exact-head combined CircleCI `ci/circleci: verify` status is PENDING. Do not carry the preceding `fa70b9...` FAILURE status onto the new head, and do not claim a new pass before completion.
+- Roadmap and Knowledge Base have been repinned to this exact head and pending check. PR #226 remains Draft/open and unmerged; this documentation-only update does not alter application runtime, migrations or financial behavior.
+
 ## 2026-12-02 — Exact-head D1 root-cause and branch-graph reconciliation
 
 - PR #218 current head is `dea19caba74433700d6eafec8ce5272f821d33e4`; CircleCI `ci/circleci: verify` is SUCCESS. GitHub Actions run `46884328553` passed setup, dependency install, UI/adaptation contracts, lint and typecheck; the full Bun suite is running. Package suites and D1 migration/rollback/backup-restore, Worker, server transport, currency precision, HTTP/RPC security and production build remain pending.
