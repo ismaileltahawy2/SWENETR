@@ -1,5 +1,19 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Exact-head and V4 source acceptance refresh — 2026-12-03
+
+This is the latest source/status snapshot and supersedes the immediately previous reconciliation checkpoint for exact head and commit counts.
+
+- **#218 latest exact head reviewed:** `0c9fae0cfd240772549c8f42168d13ffe3fbb9f0`; CircleCI `ci/circleci: verify` = **PENDING**; GitHub Actions `pull_request` runs = **none recorded**. Predecessor results do not transfer to this head.
+- **#202 exact head:** `80e66d99168ba4454358180138f9ec7d76a92dbf`; CircleCI = **FAILURE**.
+- **Current divergence:** direct compare remains `diverged`, #218 is **545 ahead / 82 behind** #202, common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`. Changed-path comparison from that ancestor remains **42 shared, 35 #202-only (33 docs + 2 non-docs), and 79 #218-only**. No rebase, merge or force-push.
+- **Knowledge Base index:** all 33 remaining #202-only documents are pinned to the immutable #202 SHA with an explicit current disposition. `COMMISSION-PENDING-VAULT-DESIGN-20261124.md` is on #218 and is not counted as #202-only. The previous index checkpoint was corrected to the 42/35/79 path counts.
+- **V4 pending persistence:** source confirms the currency-minor and exact TAHAWY V4 plans are both built from the immutable pending-vault source and appended to the same atomic fulfillment batch. Both share canonical referral evidence material/digest and both commit markers are required. Migration 0308 independently binds TAHAWY plan/lines/surplus to the canonical pending TAHAWY ledger and currency V4 plan commit. The populated-SQLite test explicitly proves rollback when the final TAHAWY commit is missing, shared evidence equality, duplicate replay rejection in both domains, exact large TAHAWY amounts and immutable rows. This is test source coverage; latest CircleCI is still pending and hosted D1 remains unverified.
+- **Evidence-rule naming:** `referral-channel-v3-sole-available-mechanism-transfer` remains the immutable evidence-schema/provenance version. The validator source explicitly states it does not authorize cross-mechanism transfers; V4 planner outputs remain independent vertical/horizontal pools.
+- **Association:** current loader and SQL regression assertions require active Association membership, verified canonical identity, active non-deleted in-stock listing, three fulfilled exact-product sales, seller exclusion and merchant deduplication. Tests are authored, not yet accepted on latest pending CI.
+- **Migration 0161 parity:** entire file blob is identical on #202 and #218 (SHA `da151c336da2c73257601e59f6cc3ad6244e6b13`).
+- No new branch, merge/rebase, production migration, gate activation, collection, funded posting, reserve release, settlement, payout, deployment or public release occurred or is authorized.
+
 ## Current reconciliation checkpoint — 2026-12-03
 
 This is the newest reconciliation/status entry and supersedes earlier branch counts, implementation-state summaries and exact-head checkpoints below wherever they conflict.
