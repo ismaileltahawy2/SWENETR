@@ -109,6 +109,13 @@ DROP TRIGGER IF EXISTS trg_association_reward_tahawy_eligibility_guard;
 DROP TRIGGER IF EXISTS trg_commission_referral_settlement_source_guard;
 DROP TRIGGER IF EXISTS trg_commission_reserve_reclassification_valid_insert;
 DROP TRIGGER IF EXISTS trg_commission_referral_settlement_commit_guard;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_requires_reclassification;
+DROP TRIGGER IF EXISTS trg_transaction_referral_reward_requires_reclassification;
+DROP TRIGGER IF EXISTS trg_budget_surplus_referral_requires_reclassification;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_update_requires_reclassification;
+DROP TRIGGER IF EXISTS trg_transaction_referral_reward_update_requires_reclassification;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_identity_immutable;
+DROP TRIGGER IF EXISTS trg_transaction_referral_reward_identity_immutable;
 DROP TABLE commission_allocations;
 ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
 
@@ -130,86 +137,6 @@ BEGIN
 END;
 
 -- Restore the pre-existing order guards with their exact historical semantics.
-CREATE TRIGGER trg_allocated_order_cannot_be_cancelled
-BEFORE UPDATE OF status ON orders
-WHEN NEW.status = 'cancelled'
-  AND OLD.status <> 'cancelled'
-  AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
-BEGIN
-  SELECT RAISE(ABORT, 'an order with a commission allocation cannot be cancelled');
-END;
-
-CREATE TRIGGER trg_allocated_order_financial_basis_immutable
-BEFORE UPDATE OF total_minor, currency ON orders
-WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
-AND (
-  NEW.total_minor <> OLD.total_minor
-  OR NEW.currency <> OLD.currency
-)
-BEGIN
-  SELECT RAISE(ABORT, 'allocated order financial basis is immutable');
-END;
-
-CREATE TRIGGER trg_allocated_order_attribution_immutable
-BEFORE UPDATE OF product_id, merchant_id, quantity, unit_price_minor, total_minor, currency, commission_basis_minor, canonical_product_id, referral_code ON orders
-WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
-  AND (
-    NEW.product_id IS NOT OLD.product_id
-    OR NEW.merchant_id IS NOT OLD.merchant_id
-    OR NEW.quantity IS NOT OLD.quantity
-    OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
-    OR NEW.total_minor IS NOT OLD.total_minor
-    OR NEW.currency IS NOT OLD.currency
-    OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
-    OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
-    OR NEW.referral_code IS NOT OLD.referral_code
-  )
-BEGIN
-  SELECT RAISE(ABORT, 'allocated order attribution is immutable');
-END;
-
-CREATE TRIGGER trg_order_commercial_snapshot_immutable
-BEFORE UPDATE OF
-  product_id,
-  merchant_id,
-  quantity,
-  unit_price_minor,
-  total_minor,
-  currency,
-  commission_basis_minor,
-  canonical_product_id,
-  referral_code
-ON orders
-WHEN (
-  NEW.product_id IS NOT OLD.product_id
-  OR NEW.merchant_id IS NOT OLD.merchant_id
-  OR NEW.quantity IS NOT OLD.quantity
-  OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
-  OR NEW.total_minor IS NOT OLD.total_minor
-  OR NEW.currency IS NOT OLD.currency
-  OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
-  OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
-  OR NEW.referral_code IS NOT OLD.referral_code
-)
-AND NOT (
-  OLD.commission_basis_minor = 0
-  AND NEW.commission_basis_minor = OLD.total_minor
-  AND NEW.product_id IS OLD.product_id
-  AND NEW.merchant_id IS OLD.merchant_id
-  AND NEW.quantity IS OLD.quantity
-  AND NEW.unit_price_minor IS OLD.unit_price_minor
-  AND NEW.total_minor IS OLD.total_minor
-  AND NEW.currency IS OLD.currency
-  AND NEW.canonical_product_id IS OLD.canonical_product_id
-  AND NEW.referral_code IS OLD.referral_code
-  AND NOT EXISTS (
-    SELECT 1 FROM commission_allocations WHERE order_id = OLD.id
-  )
-)
-BEGIN
-  SELECT RAISE(ABORT, 'order commercial snapshot is immutable');
-END;
-
 -- Rebind the merchant-gross guard too: its legacy initialization exception
 -- queries commission_allocations, so it must not remain attached during DROP TABLE.
 CREATE TRIGGER trg_orders_merchant_gross_snapshot_immutable
@@ -579,34 +506,6 @@ BEGIN
   SELECT RAISE(ABORT, 'Budget Surplus entry currency must match its commission allocation');
 END;
 
-CREATE TRIGGER trg_budget_surplus_referral_cap
-BEFORE INSERT ON budget_surplus_entries
-WHEN NEW.bucket_key='referral'
- AND COALESCE((
-   SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
-   WHERE r.allocation_id=NEW.allocation_id
- ),0)
- + COALESCE((
-   SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
-   WHERE r.allocation_id=NEW.allocation_id
- ),0)
- + COALESCE((
-   SELECT SUM(cr.amount_minor) FROM commission_reserves cr
-   WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral'
- ),0)
- + COALESCE((
-   SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs
-   WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'
- ),0)
- + NEW.amount_minor
- > COALESCE((
-   SELECT a.referral_share_minor FROM commission_allocations a
-   WHERE a.id=NEW.allocation_id
- ),-1)
-BEGIN
-  SELECT RAISE(ABORT, 'Budget Surplus referral amount exceeds unallocated referral share');
-END;
-
 CREATE TRIGGER trg_budget_surplus_association_cap
 BEFORE INSERT ON budget_surplus_entries
 WHEN NEW.bucket_key='association'
@@ -700,42 +599,6 @@ WHEN COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocatio
  + CASE WHEN NEW.bucket_key='referral' THEN COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=NEW.allocation_id AND bucket_key='referral'),0) ELSE 0 END
  + NEW.amount_minor > (SELECT CASE NEW.bucket_key WHEN 'referral' THEN referral_share_minor WHEN 'association' THEN association_pool_minor WHEN 'rounding' THEN project_share_minor END FROM commission_allocations WHERE id=NEW.allocation_id)
 BEGIN SELECT RAISE(ABORT, 'commission reserves exceed the allocation bucket share'); END;
-
-CREATE TRIGGER trg_referral_tree_reward_aggregate_share_cap_insert
-BEFORE INSERT ON referral_tree_rewards
-WHEN COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
- + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
- + COALESCE((SELECT SUM(cr.amount_minor) FROM commission_reserves cr WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral'),0)
- + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
- + NEW.amount_minor > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
-BEGIN SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share'); END;
-
-CREATE TRIGGER trg_transaction_referral_reward_aggregate_share_cap_insert
-BEFORE INSERT ON transaction_referral_rewards
-WHEN COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
- + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
- + COALESCE((SELECT SUM(cr.amount_minor) FROM commission_reserves cr WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral'),0)
- + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
- + NEW.amount_minor > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
-BEGIN SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share'); END;
-
-CREATE TRIGGER trg_referral_tree_reward_aggregate_share_cap_update
-BEFORE UPDATE OF allocation_id,amount_minor ON referral_tree_rewards
-WHEN COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id AND r.id<>OLD.id),0)
- + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
- + COALESCE((SELECT SUM(cr.amount_minor) FROM commission_reserves cr WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral'),0)
- + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
- + NEW.amount_minor > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
-BEGIN SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share'); END;
-
-CREATE TRIGGER trg_transaction_referral_reward_aggregate_share_cap_update
-BEFORE UPDATE OF allocation_id,amount_minor ON transaction_referral_rewards
-WHEN COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
- + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id AND r.id<>OLD.id),0)
- + COALESCE((SELECT SUM(cr.amount_minor) FROM commission_reserves cr WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral'),0)
- + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
- + NEW.amount_minor > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
-BEGIN SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share'); END;
 
 CREATE TRIGGER trg_referral_reserve_aggregate_share_cap_insert
 BEFORE INSERT ON commission_reserves
@@ -998,6 +861,338 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
  )
 BEGIN
   SELECT RAISE(ABORT, 'referral settlement requires complete conserved held destinations');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_requires_reclassification
+BEFORE INSERT ON referral_tree_rewards
+WHEN EXISTS (
+  SELECT 1 FROM commission_allocations a
+  JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral'
+  WHERE a.id=NEW.allocation_id
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND cr.amount_minor=a.referral_share_minor
+    AND cr.reason='held_for_review'
+    AND cr.status='reserved'
+)
+AND NOT EXISTS (
+  SELECT 1 FROM commission_reserve_reclassifications rc
+  JOIN commission_referral_settlements s ON s.id=rc.settlement_id AND s.status='preparing'
+  WHERE rc.allocation_id=NEW.allocation_id
+    AND rc.destination_kind='referral_tree_reward'
+    AND rc.destination_id=NEW.id
+    AND rc.component_key='referral_tree'
+    AND rc.amount_minor=NEW.amount_minor
+    AND rc.currency=NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'held v2 referral tree reward requires an exact reserve reclassification');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_requires_reclassification
+BEFORE INSERT ON transaction_referral_rewards
+WHEN EXISTS (
+  SELECT 1 FROM commission_allocations a
+  JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral'
+  WHERE a.id=NEW.allocation_id
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND cr.amount_minor=a.referral_share_minor
+    AND cr.reason='held_for_review'
+    AND cr.status='reserved'
+)
+AND NOT EXISTS (
+  SELECT 1 FROM commission_reserve_reclassifications rc
+  JOIN commission_referral_settlements s ON s.id=rc.settlement_id AND s.status='preparing'
+  WHERE rc.allocation_id=NEW.allocation_id
+    AND rc.destination_kind='transaction_referral_reward'
+    AND rc.destination_id=NEW.id
+    AND rc.component_key='transaction_referral'
+    AND rc.amount_minor=NEW.amount_minor
+    AND rc.currency=NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'held v2 transaction referral reward requires an exact reserve reclassification');
+END;
+
+CREATE TRIGGER trg_budget_surplus_referral_requires_reclassification
+BEFORE INSERT ON budget_surplus_entries
+WHEN NEW.bucket_key='referral'
+ AND EXISTS (
+  SELECT 1 FROM commission_allocations a
+  JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral'
+  WHERE a.id=NEW.allocation_id
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND cr.amount_minor=a.referral_share_minor
+    AND cr.reason='held_for_review'
+    AND cr.status='reserved'
+ )
+ AND COALESCE((
+   SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+   JOIN commission_referral_settlements s ON s.id=rc.settlement_id AND s.status='preparing'
+   WHERE rc.allocation_id=NEW.allocation_id
+     AND rc.destination_kind='budget_surplus'
+     AND rc.destination_id=NEW.id
+     AND rc.currency=NEW.currency
+ ),0)<>NEW.amount_minor
+BEGIN
+  SELECT RAISE(ABORT, 'held v2 referral surplus requires exact reserve reclassification');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_aggregate_share_cap_insert
+BEFORE INSERT ON referral_tree_rewards
+WHEN COALESCE((
+  SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+  FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+),0)
+ - COALESCE((
+   SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+   WHERE rc.allocation_id=NEW.allocation_id
+     AND rc.destination_kind='referral_tree_reward'
+     AND rc.destination_id=NEW.id
+     AND NOT EXISTS (SELECT 1 FROM referral_tree_rewards d WHERE d.id=rc.destination_id)
+ ),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_aggregate_share_cap_insert
+BEFORE INSERT ON transaction_referral_rewards
+WHEN COALESCE((
+  SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+  FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+),0)
+ - COALESCE((
+   SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+   WHERE rc.allocation_id=NEW.allocation_id
+     AND rc.destination_kind='transaction_referral_reward'
+     AND rc.destination_id=NEW.id
+     AND NOT EXISTS (SELECT 1 FROM transaction_referral_rewards d WHERE d.id=rc.destination_id)
+ ),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_aggregate_share_cap_update
+BEFORE UPDATE OF allocation_id,amount_minor ON referral_tree_rewards
+WHEN COALESCE((
+  SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+  FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id AND r.id<>OLD.id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_aggregate_share_cap_update
+BEFORE UPDATE OF allocation_id,amount_minor ON transaction_referral_rewards
+WHEN COALESCE((
+  SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+  FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id AND r.id<>OLD.id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_budget_surplus_referral_cap
+BEFORE INSERT ON budget_surplus_entries
+WHEN NEW.bucket_key='referral'
+ AND COALESCE((
+   SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+   FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+ ),0)
+ - COALESCE((
+   SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+   WHERE rc.allocation_id=NEW.allocation_id
+     AND rc.destination_kind='budget_surplus'
+     AND rc.destination_id=NEW.id
+     AND NOT EXISTS (SELECT 1 FROM budget_surplus_entries d WHERE d.id=rc.destination_id)
+ ),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'Budget Surplus referral amount exceeds unallocated referral share');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_update_requires_reclassification
+BEFORE UPDATE OF allocation_id, order_id, amount_minor, currency ON referral_tree_rewards
+WHEN EXISTS (
+  SELECT 1 FROM commission_allocations a
+  JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral'
+  WHERE a.id=OLD.allocation_id
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND cr.amount_minor=a.referral_share_minor
+    AND cr.reason='held_for_review'
+    AND cr.status='reserved'
+)
+AND NOT EXISTS (
+  SELECT 1 FROM commission_reserve_reclassifications rc
+  JOIN commission_referral_settlements s ON s.id=rc.settlement_id AND s.status='preparing'
+  WHERE rc.allocation_id=NEW.allocation_id
+    AND rc.destination_kind='referral_tree_reward'
+    AND rc.destination_id=NEW.id
+    AND rc.component_key='referral_tree'
+    AND rc.amount_minor=NEW.amount_minor
+    AND rc.currency=NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'held v2 referral tree reward update requires an exact reserve reclassification');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_update_requires_reclassification
+BEFORE UPDATE OF allocation_id, order_id, amount_minor, currency ON transaction_referral_rewards
+WHEN EXISTS (
+  SELECT 1 FROM commission_allocations a
+  JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral'
+  WHERE a.id=OLD.allocation_id
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND cr.amount_minor=a.referral_share_minor
+    AND cr.reason='held_for_review'
+    AND cr.status='reserved'
+)
+AND NOT EXISTS (
+  SELECT 1 FROM commission_reserve_reclassifications rc
+  JOIN commission_referral_settlements s ON s.id=rc.settlement_id AND s.status='preparing'
+  WHERE rc.allocation_id=NEW.allocation_id
+    AND rc.destination_kind='transaction_referral_reward'
+    AND rc.destination_id=NEW.id
+    AND rc.component_key='transaction_referral'
+    AND rc.amount_minor=NEW.amount_minor
+    AND rc.currency=NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'held v2 transaction referral reward update requires an exact reserve reclassification');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_identity_immutable
+BEFORE UPDATE OF allocation_id, order_id, currency ON referral_tree_rewards
+WHEN (NEW.allocation_id IS NOT OLD.allocation_id
+   OR NEW.order_id IS NOT OLD.order_id
+   OR NEW.currency IS NOT OLD.currency)
+AND EXISTS (
+  SELECT 1 FROM commission_allocations a
+  WHERE a.id IN (OLD.allocation_id, NEW.allocation_id)
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'v2 referral tree reward attribution is immutable');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_identity_immutable
+BEFORE UPDATE OF allocation_id, order_id, currency ON transaction_referral_rewards
+WHEN (NEW.allocation_id IS NOT OLD.allocation_id
+   OR NEW.order_id IS NOT OLD.order_id
+   OR NEW.currency IS NOT OLD.currency)
+AND EXISTS (
+  SELECT 1 FROM commission_allocations a
+  WHERE a.id IN (OLD.allocation_id, NEW.allocation_id)
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'v2 transaction referral reward attribution is immutable');
+END;
+
+CREATE TRIGGER trg_allocated_order_financial_basis_immutable
+BEFORE UPDATE OF total_minor, commission_basis_minor, currency ON orders
+WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
+AND (
+  NEW.total_minor <> OLD.total_minor
+  OR NEW.commission_basis_minor <> OLD.commission_basis_minor
+  OR NEW.currency <> OLD.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'allocated order financial basis is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_allocated_order_attribution_immutable
+BEFORE UPDATE OF product_id, merchant_id, quantity, unit_price_minor, total_minor, currency, commission_basis_minor, canonical_product_id, referral_code ON orders
+WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
+  AND (
+    NEW.product_id IS NOT OLD.product_id
+    OR NEW.merchant_id IS NOT OLD.merchant_id
+    OR NEW.quantity IS NOT OLD.quantity
+    OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
+    OR NEW.total_minor IS NOT OLD.total_minor
+    OR NEW.currency IS NOT OLD.currency
+    OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+    OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
+    OR NEW.referral_code IS NOT OLD.referral_code
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'allocated order attribution is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_allocated_order_cannot_be_cancelled
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status = 'cancelled'
+  AND OLD.status <> 'cancelled'
+  AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'an order with a commission allocation cannot be cancelled');
+END;
+
+CREATE TRIGGER trg_order_commercial_snapshot_immutable
+BEFORE UPDATE OF
+  product_id,
+  merchant_id,
+  quantity,
+  unit_price_minor,
+  total_minor,
+  currency,
+  commission_basis_minor,
+  canonical_product_id,
+  referral_code
+ON orders
+WHEN (
+  NEW.product_id IS NOT OLD.product_id
+  OR NEW.merchant_id IS NOT OLD.merchant_id
+  OR NEW.quantity IS NOT OLD.quantity
+  OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
+  OR NEW.total_minor IS NOT OLD.total_minor
+  OR NEW.currency IS NOT OLD.currency
+  OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+  OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
+  OR NEW.referral_code IS NOT OLD.referral_code
+)
+AND NOT (
+  OLD.commission_basis_minor = 0
+  AND NEW.commission_basis_minor = OLD.total_minor
+  AND NEW.product_id IS OLD.product_id
+  AND NEW.merchant_id IS OLD.merchant_id
+  AND NEW.quantity IS OLD.quantity
+  AND NEW.unit_price_minor IS OLD.unit_price_minor
+  AND NEW.total_minor IS OLD.total_minor
+  AND NEW.currency IS OLD.currency
+  AND NEW.canonical_product_id IS OLD.canonical_product_id
+  AND NEW.referral_code IS OLD.referral_code
+  AND NOT EXISTS (
+    SELECT 1
+    FROM commission_allocations
+    WHERE order_id = OLD.id
+  )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'order commercial snapshot is immutable');
 END;
 
 CREATE INDEX idx_commission_allocations_status_created
