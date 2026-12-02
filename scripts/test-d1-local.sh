@@ -1426,6 +1426,20 @@ done
 echo "PASS: D1 effective schema includes exact TAHAWY payer snapshots, arithmetic, cancellation conservation, and canonical journal guards."
 
 
+# 0133/0323 must preserve every order guard that reads commission_allocations.
+for TRIGGER in \
+  trg_allocated_order_cannot_be_cancelled \
+  trg_allocated_order_financial_basis_immutable \
+  trg_allocated_order_attribution_immutable \
+  trg_order_commercial_snapshot_immutable; do
+  ORDER_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ORDER_GUARD_CHECK"
+  printf '%s' "$ORDER_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: allocation-dependent order guard $TRIGGER is missing after migrations" >&2
+    exit 1
+  }
+done
+
 # 0277 merchant-gross snapshot immutability, including the one-time safe
 # initialization window for legacy orders that have no commission allocation.
 MERCHANT_GROSS_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_merchant_gross_snapshot_immutable';")"
