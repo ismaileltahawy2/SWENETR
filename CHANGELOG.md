@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — Android candidate workflow enabled
+
+- PR #235 advanced to exact head `3677ddc04dd4ab6c18a12b9745d695f5eef4e853`. The only change after the previously verified full-CI head is in `.github/workflows/droidrunner-branch-verification.yml`: it adds `fix/termux-d1-migration-chain-20261202` to the Android verification branch filter and uses `bun install --frozen-lockfile --ignore-scripts` to avoid unsupported Android ARM64 native install scripts. CircleCI verify on the new exact SHA is SUCCESS; full Bun, package, D1, rollback, backup/restore, Worker/security/transport/currency and production build checks remain covered by that job.
+- Termux Issue #215 has been retargeted to exact SHA `3677ddc...`. It has no runner comment/result, device logs or exit code 0 yet. The self-hosted Android workflow has no PR-triggered run surfaced for this SHA; do not claim an Android run started or passed.
+- No application runtime, financial policy, schema or production data behavior changed in this workflow-only follow-up.
+
 ## 2026-12-02 — Latest repository status correction
 
 - PR #235 exact head `d2f35c20b35527ca82ab74b95c7c1522fab07e65` remains CircleCI SUCCESS and mergeable=true. Its configured verify job includes full Bun/package suites, local D1 migration smoke, rollback, backup/restore, Worker, transport, HTTP/RPC security, currency precision and production build. Termux Issue #215 still has no runner result or device exit code.
