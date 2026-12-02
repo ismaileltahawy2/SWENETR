@@ -123,7 +123,7 @@ done
 
 for SPEC in \
   'trg_agent_effect_intent_insert_guard|NEW.approval_id IS NOT NULL|approval_class IN' \
-  'trg_agent_effect_intent_insert_task_state_guard|t.status=''running''|execution_started_at_epoch_seconds IS NOT NULL' \
+  "trg_agent_effect_intent_insert_task_state_guard|t.status='running'|execution_started_at_epoch_seconds IS NOT NULL" \
   'trg_agent_effect_intent_insert_task_lease_guard|t.current_lease_id=NEW.lease_id' \
   'trg_agent_effect_intent_insert_task_operation_guard|t.resource_type=NEW.resource_type|t.resource_id=NEW.resource_id|t.operation=NEW.operation|t.policy_version=NEW.policy_version' \
   'trg_agent_effect_intent_insert_task_deadline_guard|t.deadline_epoch_seconds IS NULL|t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds'; do
