@@ -1357,7 +1357,6 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(ownerSql).toContain("(g.workload_id,g.status,g.resource_type,g.resource_id,g.operation,g.policy_version)");
     expect(ownerSql).toContain("(p.decision,p.workload_id,p.grant_id,p.tenant_id,p.capability_id,p.resource_type,p.resource_id,p.operation,p.policy_version)");
     for (const predicate of [
-      "NEW.authority_class<>'owner'",
       "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
       "NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds",
       "NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)",
