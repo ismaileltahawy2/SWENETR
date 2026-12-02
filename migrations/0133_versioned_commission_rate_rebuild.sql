@@ -55,8 +55,33 @@ SELECT
   association_share_tahawy, tahawy_rule_version
 FROM commission_allocations;
 
+-- Orders triggers reference commission_allocations. SQLite validates those
+-- references while DROP TABLE runs, so temporarily remove and immediately
+-- restore the guards around this table rebuild. Later migrations may tighten
+-- these guards, and 0321 rebinds them again after subsequent rebuild history.
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert;
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation;
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
+
 DROP TABLE commission_allocations;
 ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
+
+CREATE TRIGGER trg_fulfilled_order_requires_commission_allocation_on_insert
+BEFORE INSERT ON orders
+WHEN NEW.status = 'fulfilled'
+  AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'fulfilled orders require a commission allocation');
+END;
+
+CREATE TRIGGER trg_fulfilled_order_requires_commission_allocation
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status = 'fulfilled'
+  AND OLD.status <> 'fulfilled'
+  AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'fulfilled orders require a commission allocation');
+END;
 
 CREATE INDEX idx_commission_allocations_status_created
   ON commission_allocations(status, created_at);
