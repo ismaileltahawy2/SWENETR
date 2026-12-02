@@ -10,7 +10,17 @@ const stockoutMigration = readFileSync(
   "utf8",
 );
 
+const databaseSnapshots = new Map<string, Uint8Array>();
+
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
+  const snapshotKey = Number.isFinite(maxMigration) ? String(maxMigration) : "all";
+  const cachedSnapshot = databaseSnapshots.get(snapshotKey);
+  if (cachedSnapshot) {
+    const restored = Database.deserialize(cachedSnapshot);
+    restored.exec("PRAGMA foreign_keys = ON");
+    return restored;
+  }
+
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of readdirSync(migrationDirectory)
@@ -29,6 +39,8 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   if (productColumns.has("currency_minor_unit_precision") && productColumns.has("currency_definition_version_id")) {
     seedApprovedEgpCurrencyFixture(db);
   }
+  // Reuse an immutable, fully migrated schema snapshot for each isolated test.
+  databaseSnapshots.set(snapshotKey, db.serialize());
   return db;
 }
 
@@ -73,6 +85,12 @@ function openEpisode(db: Database, productId = "product-a") {
   return db.query(
     "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
   ).get() as { id: string; episode_number: number; status: string } | null;
+}
+
+// Prime both migration cutoffs before per-test deadlines start.
+for (const maxMigration of [Number.POSITIVE_INFINITY, 161]) {
+  const baseline = createDatabase(maxMigration);
+  baseline.close();
 }
 
 test("stock depletion opens one merchant/canonical-product episode only when aggregate inventory reaches zero", () => {
