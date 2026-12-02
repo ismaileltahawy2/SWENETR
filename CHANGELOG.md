@@ -277,3 +277,10 @@ All notable architecture, policy and implementation changes are recorded here. E
 - PR #226 documentation branch advanced after that pre-refresh head and requires fresh exact-head verification. Its latest compare is 126 commits ahead / zero behind `main`; no merge is performed.
 - Termux Issue #215 remains open and targets PR #235 SHA `3677ddc...`; it has no runner comment/result, captured device logs or exit code 0.
 - No source runtime behavior, financial policy, live ledger, production database, settlement, payout, reserve release, deployment or public publication was changed or authorized by this work.
+
+## 2026-12-02 — PR #226 exact-head pass and PR #236 regression checkpoint
+
+- PR #226 architecture/evidence branch at exact head `ec0519f8eb51fa28c95a60031681f4188312e309` compared 127 ahead / 0 behind `main`; GitHub reported mergeable=true and exact-head `ci/circleci: verify` SUCCESS. Two subsequent documentation-only commits refreshed the Knowledge Base and Roadmap after that check, so the resulting newer branch head needs a fresh status check; PR #226 remains Draft/open and unmerged.
+- PR #236 adds a test-only negative regression for the migration 0290 order-to-TAHAWY-vault tree-version guard. Exact head `427c58bb07e5094585ec3641f7ffe33d8ff103d1`: one file changed, 22 additions; compare 1 ahead / 0 behind PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3`; GitHub reports mergeable=true; exact-head `ci/circleci: verify` SUCCESS. PR #236 remains Draft/open and unmerged.
+- The latest rechecked exact-head CircleCI states for PR #234 `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1` and PR #235 `3677ddc04dd4ab6c18a12b9745d695f5eef4e853` are both FAILURE, superseding earlier SUCCESS records; step-level logs were not accessible and no failure cause is inferred.
+- Termux Issue #215 remains open with zero comments and no runner result or device exit code 0. No merge, production migration, live financial execution, deployment or publication was performed.
