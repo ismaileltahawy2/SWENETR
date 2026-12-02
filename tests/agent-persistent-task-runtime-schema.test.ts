@@ -2711,7 +2711,17 @@ describe("agent task reconciliation evidence migration 0208", () => {
     insertCase(now);
     insertSnapshot(now);
     // Simulate a legacy writer that bypassed the normal running-task insert guard.
-    db.query("DROP TRIGGER trg_agent_effect_intent_insert_guard").run();
+    // Simulate a legacy writer that predates the complete split authorization proof.
+    for (const trigger of [
+      "trg_agent_effect_intent_insert_guard",
+      "trg_agent_effect_intent_insert_dispatch_guard",
+      "trg_agent_effect_intent_insert_lease_guard",
+      "trg_agent_effect_intent_insert_workload_guard",
+      "trg_agent_effect_intent_insert_grant_guard",
+      "trg_agent_effect_intent_insert_policy_guard",
+    ]) {
+      db.query(`DROP TRIGGER ${trigger}`).run();
+    }
     db.query(`INSERT INTO agent_effect_intents
       (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,
        effect_type,resource_type,resource_id,operation,policy_version,approval_class,status,
