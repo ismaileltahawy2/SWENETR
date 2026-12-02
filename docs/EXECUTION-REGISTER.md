@@ -2,6 +2,16 @@
 
 
 
+## 2026-12-03 — Agent owner-approval D1 predicate contract
+
+- [x] Re-read the complete original 0195 owner-approval BEFORE INSERT guard and the 0326 forward replacement. Verified the unique per-effect approval index and AFTER INSERT decision-transition trigger remain intact.
+- [x] Traced every predicate from 0195 into the six 0326 guards: owner authority and approval time shape; exact effect/policy binding, pending status, unset approval ID and expiry; mission requester/approver separation; task running/current lease; lease-task-dispatch-workload binding and live lease/claimed dispatch; active assigned workload/agent; active exact tenant/capability/resource/operation/policy grant; active owner-class capability; and allow-policy decision with exact workload/grant/tenant/capability/resource/operation/policy/time constraints.
+- [x] Expanded the existing tests/agent-persistent-task-runtime-schema.test.ts guard-contract test to assert all 53 predicate fragments across the six trigger definitions, the exact trigger set, removal of the oversized single guard, and preservation of the AFTER INSERT transition trigger. Commit e7c817cb1a43ef150a5865fee6ba8f6b6a8452ab.
+- [x] CircleCI ci/circleci: verify passed on exact commit e7c817cb1a43ef150a5865fee6ba8f6b6a8452ab.
+- [ ] GitHub Actions Verify SWENETR source run 46997267928 is IN_PROGRESS (initial state: setup, checkout and Bun setup/version passed; dependency install running). Previous run 46996820168 was cancelled by the workflow's cancel-in-progress behavior after a newer push; it is not a pass. DroidRunner branch verification run 46997267963 is PENDING with no job result yet.
+- [ ] D1 runtime compatibility of the full migration chain remains dependent on the current run's local D1 smoke and rollback/backup gates; hosted D1 and physical Android Termux acceptance are not established.
+- **Disposition:** source predicate contract is fully enumerated and protected by regression assertions. No production migration or agent authority change was applied.
+
 ## 2026-12-03 — GitHub Actions pull-request target trigger
 
 - [x] Found that the verify workflow push allowlist included the active #218 branch but the pull_request base-branch allowlist did not. Stacked PRs targeting #218 would therefore not get the intended GitHub Actions gate.
