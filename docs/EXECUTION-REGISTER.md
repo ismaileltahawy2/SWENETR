@@ -2,15 +2,15 @@
 
 
 
-## 2026-12-03 — Agent owner-approval D1 predicate contract
+## 2026-12-03 — Agent owner-approval D1 guard correlation correction
 
-- [x] Re-read the complete original 0195 owner-approval BEFORE INSERT guard and the 0326 forward replacement. Verified the unique per-effect approval index and AFTER INSERT decision-transition trigger remain intact.
-- [x] Traced every predicate from 0195 into the six 0326 guards: owner authority and approval time shape; exact effect/policy binding, pending status, unset approval ID and expiry; mission requester/approver separation; task running/current lease; lease-task-dispatch-workload binding and live lease/claimed dispatch; active assigned workload/agent; active exact tenant/capability/resource/operation/policy grant; active owner-class capability; and allow-policy decision with exact workload/grant/tenant/capability/resource/operation/policy/time constraints.
-- [x] Expanded the existing tests/agent-persistent-task-runtime-schema.test.ts guard-contract test to assert all 53 predicate fragments across the six trigger definitions, the exact trigger set, removal of the oversized single guard, and preservation of the AFTER INSERT transition trigger. Commit e7c817cb1a43ef150a5865fee6ba8f6b6a8452ab.
-- [x] CircleCI ci/circleci: verify passed on exact commit e7c817cb1a43ef150a5865fee6ba8f6b6a8452ab.
-- [ ] GitHub Actions Verify SWENETR source run 46997267928 is IN_PROGRESS (initial state: setup, checkout and Bun setup/version passed; dependency install running). Previous run 46996820168 was cancelled by the workflow's cancel-in-progress behavior after a newer push; it is not a pass. DroidRunner branch verification run 46997267963 is PENDING with no job result yet.
-- [ ] D1 runtime compatibility of the full migration chain remains dependent on the current run's local D1 smoke and rollback/backup gates; hosted D1 and physical Android Termux acceptance are not established.
-- **Disposition:** source predicate contract is fully enumerated and protected by regression assertions. No production migration or agent authority change was applied.
+- [x] Reviewed the complete 0195 authorization proof, the intermediate 0326 decomposition, and the final 0327 forward correction.
+- [x] Identified the security defect in 0326: independent BEFORE INSERT guards could each match a different `agent_effect_intents` row when `effect_sha256` is duplicated, allowing cross-row assembly of owner authority, task ancestry, grant and policy evidence.
+- [x] Migration 0327 removes the six independent 0326 guards and restores one correlated `EXISTS` proof joining the exact effect row to its task, mission, lease, dispatch, workload, agent, grant, capability and policy decision.
+- [x] The 0327 proof uses row-value comparisons for bound identity tuples to reduce SQLite expression depth while preserving the original temporal, owner-class, self-review, approval uniqueness and after-insert transition constraints.
+- [x] The existing `tests/agent-persistent-task-runtime-schema.test.ts` now reproduces the prior 0326 cross-row acceptance under a savepoint, then verifies that the 0327 single-proof guard rejects the same malformed approval and leaves the effect pending.
+- [ ] Exact-head GitHub Actions, local D1 migration smoke, hosted D1, rollback/backup-restore and Android Termux acceptance must be checked on the current #218 head; no predecessor result is reused.
+- **Disposition:** 0326 is an intermediate superseded implementation, not the final authorization architecture. 0327 is the current forward-only guard correction. No production migration or agent authority change is applied by this documentation update.
 
 ## 2026-12-03 — GitHub Actions pull-request target trigger
 
