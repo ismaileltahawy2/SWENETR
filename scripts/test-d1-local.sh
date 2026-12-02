@@ -110,7 +110,7 @@ for TRIGGER in \
   trg_agent_effect_intent_insert_grant_guard \
   trg_agent_effect_intent_insert_policy_guard; do
   EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s\n' "$EFFECT_INTENT_GUARD_CHECK"
   printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
     exit 1
