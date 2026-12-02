@@ -2,6 +2,15 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Exact-head rerun resumed
+
+- PR #226 documentation head advanced to `303621731e5effe9b9c3b852c5db6bd0065e11e3`; it is 26 commits ahead / 0 behind `main`, GitHub reports `mergeable=true`, and the newest exact-head CircleCI `ci/circleci: verify` status is SUCCESS. The preceding commit's newest CircleCI status was failure after earlier success statuses; that history remains recorded above.
+- PR #218 remains at `22ed4e1df0f58e20258cb3c1eb048b4cb6fe88c1`, with CircleCI SUCCESS. GitHub Actions run `46878923502` was rerun after its first attempt was cancelled at Lint. The rerun passed setup, checkout, Bun/dependency installation, UI and adaptation contracts, lint and typecheck; its full Bun suite is now in progress. Package suites, D1 migration/rollback/backup-restore, Worker, transport, currency, security and production-build steps have not completed.
+- Termux Issue #215 payload targets the same PR #218 head `22ed4e1df0f58e20258cb3c1eb048b4cb6fe88c1`; no runner comment/device result or exit code 0 is posted.
+- PR #169 remains CircleCI-failing at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`; its full Actions merge verification remains 1,840 passed / 187 failed, while the 64-test focused TAHAWY run passed.
+- PR #202 remains CircleCI-failing at `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`, 123 commits ahead / 78 behind its current PR #169 base, diverged and non-mergeable.
+- No merge, deployment, production migration, commission collection, funded promotion, reserve release, settlement, payout, wallet transfer, FX or publication was performed or authorized.
+
 ## 2026-12-02 — Follow-up live-head correction
 
 - PR #218 advanced again to `22ed4e1df0f58e20258cb3c1eb048b4cb6fe88c1`. CircleCI succeeds on this exact head. GitHub Actions run `46878923502` was cancelled at the Lint stage after setup, install, UI contract and adaptation contract had succeeded; typecheck, full Bun suite and downstream package/D1/Worker/security/build checks did not run. The cancelled run was explicitly re-requested; the rerun is queued/pending at this snapshot. Issue #215 now targets this exact current SHA; no Termux device result or exit code 0 exists.
