@@ -70,6 +70,18 @@ DROP TRIGGER IF EXISTS trg_allocated_order_attribution_immutable;
 DROP TRIGGER IF EXISTS trg_order_commercial_snapshot_immutable;
 DROP TRIGGER IF EXISTS trg_orders_merchant_gross_snapshot_immutable;
 
+DROP TRIGGER IF EXISTS trg_association_reward_allocation_consistency_insert;
+DROP TRIGGER IF EXISTS trg_association_reward_allocation_consistency_update;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_currency_matches;
+DROP TRIGGER IF EXISTS trg_transaction_referral_reward_currency_matches;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_component_cap;
+DROP TRIGGER IF EXISTS trg_transaction_referral_reward_component_cap;
+DROP TRIGGER IF EXISTS trg_commission_component_accrual_matches_snapshot;
+DROP TRIGGER IF EXISTS trg_budget_surplus_tahawy_currency_matches;
+DROP TRIGGER IF EXISTS trg_association_reward_tahawy_allocation_matches;
+DROP TRIGGER IF EXISTS trg_association_reward_tahawy_pool_context;
+DROP TRIGGER IF EXISTS trg_association_reward_tahawy_aggregate_pool_cap;
+DROP TRIGGER IF EXISTS trg_budget_surplus_tahawy_association_pool_cap;
 DROP TABLE commission_allocations;
 ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
 
@@ -198,6 +210,222 @@ WHEN (
 BEGIN
   SELECT RAISE(ABORT, 'merchant-listed order gross and currency snapshots are immutable');
 END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_reward_allocation_consistency_insert
+BEFORE INSERT ON association_pool_rewards
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM commission_allocations a
+  WHERE a.id = NEW.allocation_id
+    AND a.order_id = NEW.order_id
+    AND a.currency = NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association reward must match its allocation order and currency');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_reward_allocation_consistency_update
+BEFORE UPDATE OF allocation_id, order_id, currency ON association_pool_rewards
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM commission_allocations a
+  WHERE a.id = NEW.allocation_id
+    AND a.order_id = NEW.order_id
+    AND a.currency = NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association reward must match its allocation order and currency');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_referral_tree_reward_currency_matches
+BEFORE INSERT ON referral_tree_rewards
+WHEN NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=NEW.allocation_id AND a.currency=NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'referral tree reward currency must match allocation'); END;
+
+CREATE TRIGGER IF NOT EXISTS trg_transaction_referral_reward_currency_matches
+BEFORE INSERT ON transaction_referral_rewards
+WHEN NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=NEW.allocation_id AND a.currency=NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'transaction referral reward currency must match allocation'); END;
+
+CREATE TRIGGER IF NOT EXISTS trg_referral_tree_reward_component_cap
+BEFORE INSERT ON referral_tree_rewards
+WHEN COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=NEW.allocation_id),0)
+ + NEW.amount_minor > COALESCE((
+   SELECT referral_tree_share_minor FROM commission_allocations
+   WHERE id=NEW.allocation_id AND rule_version='commission-split-v2-50-20-20-10'
+ ),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral tree rewards exceed the fixed 20% tree component');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_transaction_referral_reward_component_cap
+BEFORE INSERT ON transaction_referral_rewards
+WHEN COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=NEW.allocation_id),0)
+ + NEW.amount_minor > COALESCE((
+   SELECT transaction_referral_share_minor FROM commission_allocations
+   WHERE id=NEW.allocation_id AND rule_version='commission-split-v2-50-20-20-10'
+ ),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'transaction referral rewards exceed the fixed 20% transaction component');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_component_accrual_matches_snapshot
+BEFORE INSERT ON commission_component_accruals
+WHEN NOT EXISTS (
+  SELECT 1 FROM commission_allocations a
+  WHERE a.id=NEW.allocation_id
+    AND a.order_id=NEW.order_id
+    AND a.currency=NEW.currency
+    AND a.rule_version=NEW.rule_version
+    AND CASE NEW.component_key
+      WHEN 'project' THEN a.project_share_tahawy
+      WHEN 'referral_tree' THEN a.referral_tree_share_tahawy
+      WHEN 'transaction_referral' THEN a.transaction_referral_share_tahawy
+      WHEN 'association' THEN a.association_share_tahawy
+      ELSE NULL
+    END = NEW.amount_tahawy
+)
+BEGIN
+  SELECT RAISE(ABORT, 'TAHAWY component accrual must match the immutable allocation snapshot');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_tahawy_currency_matches
+BEFORE INSERT ON budget_surplus_tahawy_entries
+WHEN NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=NEW.allocation_id AND a.currency=NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'TAHAWY surplus currency must match its allocation'); END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_reward_tahawy_allocation_matches
+BEFORE INSERT ON association_reward_tahawy
+WHEN NOT EXISTS (
+  SELECT 1 FROM commission_allocations a
+  WHERE a.id=NEW.allocation_id AND a.order_id=NEW.order_id
+    AND a.currency=NEW.currency AND a.rule_version=NEW.rule_version
+    AND a.association_share_tahawy IS NOT NULL
+)
+BEGIN SELECT RAISE(ABORT, 'TAHAWY Association reward must match a v2 allocation'); END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_reward_tahawy_pool_context
+BEFORE INSERT ON association_reward_tahawy
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM commission_allocations a
+  JOIN orders o ON o.id = a.order_id
+  WHERE a.id = NEW.allocation_id
+    AND a.order_id = NEW.order_id
+    AND a.currency = NEW.currency
+    AND a.rule_version = NEW.rule_version
+    AND o.status = 'fulfilled'
+    AND o.currency = NEW.currency
+    AND a.association_share_tahawy IS NOT NULL
+    AND length(a.association_share_tahawy) > 0
+    AND a.association_share_tahawy NOT GLOB '*[^0-9]*'
+    AND (a.association_share_tahawy = '0' OR a.association_share_tahawy NOT GLOB '0*')
+    AND NEW.amount_tahawy NOT GLOB '*[^0-9]*'
+    AND NEW.amount_tahawy <> '0'
+    AND NEW.amount_tahawy NOT GLOB '0*'
+    AND a.association_share_tahawy <> '0'
+    AND (
+      length(a.association_share_tahawy) > length(NEW.amount_tahawy)
+      OR (
+        length(a.association_share_tahawy) = length(NEW.amount_tahawy)
+        AND a.association_share_tahawy >= NEW.amount_tahawy
+      )
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'TAHAWY Association reward must fit the fulfilled order allocation pool');
+END;
+
+CREATE TRIGGER trg_association_reward_tahawy_aggregate_pool_cap
+BEFORE INSERT ON association_reward_tahawy
+WHEN EXISTS (
+  SELECT 1 FROM commission_allocations a
+  WHERE a.id = NEW.allocation_id
+    AND a.association_share_tahawy IS NOT NULL
+    AND (
+      WITH RECURSIVE
+      items AS (
+        SELECT row_number() OVER (ORDER BY source_type, source_id) AS rn, amount
+        FROM (
+          SELECT 1 AS source_type, id AS source_id, amount_tahawy AS amount
+          FROM association_reward_tahawy WHERE allocation_id = NEW.allocation_id
+          UNION ALL SELECT 1, NEW.id, NEW.amount_tahawy
+          UNION ALL
+          SELECT 2, id, amount_tahawy FROM budget_surplus_tahawy_entries
+          WHERE allocation_id = NEW.allocation_id AND component_key = 'association'
+        )
+      ),
+      sum_state(rn, digit_pos, sum_text, carry, partial_text) AS (
+        SELECT 1, 1, '0', 0, '' WHERE EXISTS (SELECT 1 FROM items)
+        UNION ALL
+        SELECT
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN s.rn + 1 ELSE s.rn END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN 1 ELSE s.digit_pos + 1 END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN s.partial_text ELSE s.sum_text END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN 0 ELSE (
+            CAST(COALESCE(NULLIF(substr(s.sum_text, length(s.sum_text) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(i.amount, length(i.amount) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + s.carry) / 10 END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN '' ELSE CAST((
+            CAST(COALESCE(NULLIF(substr(s.sum_text, length(s.sum_text) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(i.amount, length(i.amount) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + s.carry) % 10 AS TEXT) || s.partial_text END
+        FROM sum_state s JOIN items i ON i.rn = s.rn
+      )
+      SELECT 1 FROM sum_state
+      WHERE rn = (SELECT count(*) + 1 FROM items)
+        AND digit_pos = 1 AND carry = 0 AND partial_text = ''
+        AND (length(sum_text) > length(a.association_share_tahawy)
+          OR (length(sum_text) = length(a.association_share_tahawy) AND sum_text > a.association_share_tahawy))
+    )
+)
+BEGIN SELECT RAISE(ABORT, 'TAHAWY Association rewards and surplus exceed the allocation pool'); END;
+
+CREATE TRIGGER trg_budget_surplus_tahawy_association_pool_cap
+BEFORE INSERT ON budget_surplus_tahawy_entries
+WHEN NEW.component_key = 'association'
+ AND EXISTS (
+  SELECT 1 FROM commission_allocations a
+  WHERE a.id = NEW.allocation_id
+    AND a.association_share_tahawy IS NOT NULL
+    AND (
+      WITH RECURSIVE
+      items AS (
+        SELECT row_number() OVER (ORDER BY source_type, source_id) AS rn, amount
+        FROM (
+          SELECT 1 AS source_type, id AS source_id, amount_tahawy AS amount
+          FROM association_reward_tahawy WHERE allocation_id = NEW.allocation_id
+          UNION ALL
+          SELECT 2, id, amount_tahawy FROM budget_surplus_tahawy_entries
+          WHERE allocation_id = NEW.allocation_id AND component_key = 'association'
+          UNION ALL SELECT 2, NEW.id, NEW.amount_tahawy
+        )
+      ),
+      sum_state(rn, digit_pos, sum_text, carry, partial_text) AS (
+        SELECT 1, 1, '0', 0, '' WHERE EXISTS (SELECT 1 FROM items)
+        UNION ALL
+        SELECT
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN s.rn + 1 ELSE s.rn END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN 1 ELSE s.digit_pos + 1 END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN s.partial_text ELSE s.sum_text END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN 0 ELSE (
+            CAST(COALESCE(NULLIF(substr(s.sum_text, length(s.sum_text) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(i.amount, length(i.amount) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + s.carry) / 10 END,
+          CASE WHEN s.digit_pos > max(length(s.sum_text), length(i.amount)) AND s.carry = 0 THEN '' ELSE CAST((
+            CAST(COALESCE(NULLIF(substr(s.sum_text, length(s.sum_text) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(i.amount, length(i.amount) - s.digit_pos + 1, 1), ''), '0') AS INTEGER)
+            + s.carry) % 10 AS TEXT) || s.partial_text END
+        FROM sum_state s JOIN items i ON i.rn = s.rn
+      )
+      SELECT 1 FROM sum_state
+      WHERE rn = (SELECT count(*) + 1 FROM items)
+        AND digit_pos = 1 AND carry = 0 AND partial_text = ''
+        AND (length(sum_text) > length(a.association_share_tahawy)
+          OR (length(sum_text) = length(a.association_share_tahawy) AND sum_text > a.association_share_tahawy))
+    )
+ )
+BEGIN SELECT RAISE(ABORT, 'TAHAWY Association rewards and surplus exceed the allocation pool'); END;
 
 CREATE INDEX idx_commission_allocations_status_created
   ON commission_allocations(status, created_at);
