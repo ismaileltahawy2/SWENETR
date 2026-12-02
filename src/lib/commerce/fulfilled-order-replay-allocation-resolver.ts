@@ -23,7 +23,7 @@ export function resolveLegacyFulfilledReplayAllocation(input: {
   const versionedAvailability = {
     ...input.availability,
     evidenceVerified: input.availability.evidenceVerified
-      && input.referralChannelRuleVersion === "referral-channel-v2-full-share-to-sole-verified-path",
+      && input.referralChannelRuleVersion === "referral-channel-v1-fixed-10-10",
   };
   return {
     expected: {
