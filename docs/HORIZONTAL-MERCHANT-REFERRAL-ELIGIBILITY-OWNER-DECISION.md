@@ -4,15 +4,15 @@
 
 **Decision date:** 2026-11-07  
 **Repository:** ismaileltahawy2/SWENETR  
-**Target branch:** `fix/commission-reserve-terminal-states`  
-**Status:** OWNER-APPROVED POLICY; PARTIAL IMPLEMENTATION VERIFIED; FULL V3 FINANCIAL ACCEPTANCE OPEN  
+**Current integration reference:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`  
+**Status:** OWNER-APPROVED ELIGIBILITY POLICY; current eligibility evaluator, route evidence and V4 pending integration are present in source; hosted D1/funded settlement acceptance remains unverified  
 **Authority:** Owner clarification in the 2026-11-07 project discussion, confirmed by “بالظبط كده”.
 
 ## 1. Scope and separation
 
 Horizontal referral is a **transaction referral** created when a merchant cannot fulfill a product because its stock is exhausted and the transaction is routed to another merchant. It is merchant-only and separate from the vertical registration-referral tree. The vertical tree's geometric weighting must never be applied to this horizontal pool.
 
-The horizontal channel remains subject to the already-approved commission component allocation and its independent ledger/reserve/reversal controls. This decision changes eligibility only; it does not change the commission rate, channel pool, or overall 50/20/20/10 policy.
+The horizontal channel is the independent 20% of total commission under the current 50% project / 10% Association / 20% horizontal / 20% vertical destination policy. This decision details horizontal eligibility only; the current 20% horizontal pool never transfers to the vertical mechanism. Legacy 50/20/20/10 component-column order is storage compatibility, not a different destination policy.
 
 ## 2. Owner-approved eligibility rule
 
