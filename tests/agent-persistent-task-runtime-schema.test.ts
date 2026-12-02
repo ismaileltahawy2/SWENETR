@@ -121,6 +121,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0301_agent_task_event_reconciliation_invalidation.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0318_allow_exact_approved_effect_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0325_split_agent_effect_intent_insert_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_owner_authority_guards.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -1331,6 +1332,32 @@ describe("persistent agent task runtime migration 0186", () => {
     ).run("a".repeat(64),now,now+60)).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get())
       .toEqual({ count: 0 });
+  });
+
+  test("splits live owner approval authorization into D1-safe guards without dropping predicates", () => {
+    const guards = db.query<{ name: string; sql: string }, []>(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND name LIKE 'trg_agent_approval_requires_live_owner_%' ORDER BY name",
+    ).all();
+    const byName = new Map(guards.map((guard) => [guard.name, guard.sql]));
+    expect([...byName.keys()]).toEqual([
+      "trg_agent_approval_requires_live_owner_effect_guard",
+      "trg_agent_approval_requires_live_owner_grant_guard",
+      "trg_agent_approval_requires_live_owner_lease_dispatch_guard",
+      "trg_agent_approval_requires_live_owner_policy_guard",
+      "trg_agent_approval_requires_live_owner_shape_guard",
+      "trg_agent_approval_requires_live_owner_workload_guard",
+    ]);
+    expect(byName.get("trg_agent_approval_requires_live_owner_effect_guard")).toContain("e.status='approval_pending'");
+    expect(byName.get("trg_agent_approval_requires_live_owner_effect_guard")).toContain("NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)");
+    expect(byName.get("trg_agent_approval_requires_live_owner_lease_dispatch_guard")).toContain("l.released_at_epoch_seconds IS NULL");
+    expect(byName.get("trg_agent_approval_requires_live_owner_lease_dispatch_guard")).toContain("d.status='claimed'");
+    expect(byName.get("trg_agent_approval_requires_live_owner_workload_guard")).toContain("a.lifecycle_state='active'");
+    expect(byName.get("trg_agent_approval_requires_live_owner_grant_guard")).toContain("c.approval_class='owner'");
+    expect(byName.get("trg_agent_approval_requires_live_owner_policy_guard")).toContain("p.decision='allow'");
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_requires_live_owner_authority'").all())
+      .toEqual([]);
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect'").all())
+      .toHaveLength(1);
   });
 
   test("deprecated boolean resolver cannot bypass exact reviewer and persisted-snapshot gates", async () => {
