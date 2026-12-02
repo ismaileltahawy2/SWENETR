@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Latest exact-head CI checkpoint
+
+- PR #233 standalone head `1c55c6c6289ec0402a51dee3f844a2c637e30624` currently reports CircleCI FAILURE; the available status does not include a diagnostic log, so no failure cause is inferred.
+- PR #235 head `d2f35c20b35527ca82ab74b95c7c1522fab07e65`, based on #233 and including the migration 0133 pragma repair, continues to report CircleCI SUCCESS and GitHub mergeable=true. This is the current combined candidate. GitHub Actions and Termux remain unverified; Issue #215 has the exact #235 payload and no runner output.
+- PR #234 comment-only V1 parity correction remains CircleCI SUCCESS and mergeable=true.
+- PR #226 documentation branch latest head `c4a3672cd59a7a11f0f2adff80a357a6c6b69ef7` is 73 ahead / 0 behind `main`, CircleCI SUCCESS, but GitHub mergeable=false. It remains Draft/open and unmerged.
+- PR #218 remains 492 ahead / 82 behind PR #202 and non-mergeable. PR #202 and PR #169 exact-head CircleCI remain FAILURE.
+
 ## 2026-12-02 — Commission gate sentinel branch contract reconciled
 
 - Compared migration 0316, order creation and same-order activation on PR #218. They are internally consistent: migration 0316 exists because the #218 schema lineage makes `commission_basis_minor` NOT NULL; OFF writes `0` as a non-economic sentinel, preserves merchant gross in `total_minor`, and stores baseline V1 referral versions needed by the activation guard. No commission amount, payer, rate or destination snapshot is created while OFF.
