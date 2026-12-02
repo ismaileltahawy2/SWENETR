@@ -1,8 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
 **Current index date:** 2026-12-03  
-**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Exact checked documentation head before this index refresh: `c58360b18d27ba6e6a0deea216aab45922a8b306`; CircleCI `ci/circleci: verify` was SUCCESS on predecessor `7288a1676115a196e51c174e400c15faf2d9d17b`; GitHub Actions `pull_request` runs for that exact predecessor: none recorded. Every subsequent commit requires its own exact-head check.  
-**Divergence control:** PR #202 remains separate and divergent; its last recorded exact-head CircleCI result was FAILURE. Do not merge/rebase either path until the #202/#218 reconciliation and dependent gates are closed. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.  
+**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Latest checked reconciliation head before this index refresh: `8fa0756b88231bde2e9d2bb17888f379a32f6434`; CircleCI `ci/circleci: verify` = **PENDING**; GitHub Actions `pull_request` runs: none recorded. Its predecessor `b77e8de7ab5631e02a8729d017019525e197934e` passed CircleCI. Every subsequent commit requires its own exact-head check.  
+**Divergence control:** PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf` reports CircleCI **FAILURE**. PR #218 is 516 commits ahead / 82 behind #202; 40 paths overlap, 37 paths are #202-only, and 78 are #218-only from common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`. Keep the paths separate until reconciliation and dependent gates close. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established. 
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
