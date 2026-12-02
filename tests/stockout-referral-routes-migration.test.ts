@@ -6,7 +6,17 @@ import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 
+const databaseSnapshots = new Map<string, Uint8Array>();
+
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales = true) {
+  const snapshotKey = `${Number.isFinite(maxMigration) ? maxMigration : "all"}:${seedRouteSales ? "seeded" : "unseeded"}`;
+  const cachedSnapshot = databaseSnapshots.get(snapshotKey);
+  if (cachedSnapshot) {
+    const restored = Database.deserialize(cachedSnapshot);
+    restored.exec("PRAGMA foreign_keys = ON");
+    return restored;
+  }
+
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
@@ -106,6 +116,11 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales 
 
   if (seedRouteSales && maxMigration >= 312) seedThreeCanonicalFulfilledSales(db);
   else if (seedRouteSales && maxMigration >= 135) seedLegacyBudgetSurplusAllocations(db);
+
+  // Build each immutable migration baseline once, then clone it for isolated
+  // tests. This keeps the full migration chain outside individual 5s test
+  // deadlines without weakening or skipping any migration.
+  databaseSnapshots.set(snapshotKey, db.serialize());
   return db;
 }
 
@@ -315,6 +330,17 @@ function markRouteNotified(db: Database, routeId: string) {
   db.query(
     "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=?",
   ).run(routeId);
+}
+
+// Prebuild every migration fixture variant before timed test callbacks begin.
+for (const [maxMigration, seedRouteSales] of [
+  [Number.POSITIVE_INFINITY, true],
+  [120, true],
+  [135, true],
+  [Number.POSITIVE_INFINITY, false],
+] as const) {
+  const baseline = createDatabase(maxMigration, seedRouteSales);
+  baseline.close();
 }
 
 test("incomplete route notification state rolls back the route batch sentinel", () => {
