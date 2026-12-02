@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — PR #235 full configured verification passed
+
+- Exact head `d2f35c20b35527ca82ab74b95c7c1522fab07e65` on PR #235 reports CircleCI `ci/circleci: verify` SUCCESS. The checked-in CircleCI configuration confirms the successful job runs: UI/adaptation contracts, lint, typecheck, the full Bun test suite, FNF/FNF React/Quanta package suites, full local Wrangler D1 migration replay, interrupted-migration rollback rehearsal, D1 backup/restore rehearsal, Cloudflare Worker build, server transport checks, HTTP/RPC security tests, currency precision runtime tests and production bundle build.
+- This exact head includes both PR #233's row-correlated owner-approval depth repair and PR #235's migration 0133 `legacy_alter_table` protection. The combined candidate is GitHub-mergeable=true. PR #233's standalone head currently reports FAILURE, but the downstream #235 exact-head job passes with the additional 0133 fix; do not label #233 independently green.
+- Termux Issue #215 targets this exact #235 SHA; no runner output, captured device logs or exit code 0 is posted. No remote/production D1 operation, migration, financial posting, collection, settlement, payout, deployment or public release occurred.
+
 ## 2026-12-02 — Latest exact-head CI checkpoint
 
 - PR #233 standalone head `1c55c6c6289ec0402a51dee3f844a2c637e30624` currently reports CircleCI FAILURE; the available status does not include a diagnostic log, so no failure cause is inferred.
