@@ -36,12 +36,24 @@ export default defineConfig({
           environment: 'happy-dom',
           include: ['src/components/**/*.test.tsx'],
           setupFiles: ['./src/test/setup-components.ts'],
-          alias: {
-            'use-sync-external-store/shim/with-selector':
-              'use-sync-external-store/shim/with-selector.js',
-            'use-sync-external-store/shim': 'use-sync-external-store/shim/index.js',
-            'use-sync-external-store/with-selector': 'use-sync-external-store/with-selector.js',
-          },
+          alias: [
+            {
+              find: /^@higgsfield-ai\\/icons(\\/.*)?$/,
+              replacement: QUANTA_ICONS_SHIM,
+            },
+            {
+              find: 'use-sync-external-store/shim/with-selector',
+              replacement: 'use-sync-external-store/shim/with-selector.js',
+            },
+            {
+              find: 'use-sync-external-store/shim',
+              replacement: 'use-sync-external-store/shim/index.js',
+            },
+            {
+              find: 'use-sync-external-store/with-selector',
+              replacement: 'use-sync-external-store/with-selector.js',
+            },
+          ],
           server: {
             deps: {
               inline: [/use-sync-external-store/, /@base-ui\/react/],
