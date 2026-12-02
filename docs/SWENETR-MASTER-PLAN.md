@@ -1,5 +1,16 @@
 # SWENETR — Living Master Project Plan
 
+## Additional architecture/source reconciliation — 2026-12-03
+
+This update supersedes earlier implementation-status statements in this cumulative plan where they say V4 referral currency/TAHAWY pending persistence is not integrated. Earlier dated entries remain historical checkpoints.
+
+- **V4 pending persistence is source-integrated:** `src/lib/commerce/commission-pending-referral-v4-writer.ts` builds both currency-minor and exact TAHAWY V4 pending plans. `order-fulfillment.functions.ts` derives both from the immutable pending-vault pools, requires the currency and TAHAWY plans to share the same canonical evidence JSON/SHA-256, and appends both plans' statement sets to the same atomic D1 batch as fulfillment/vault evidence. Success requires both V4 commit markers. Migration `0308_referral_v4_pending_tahawy_plans.sql` defines TAHAWY plan/line/commit guards. `tests/referral-v4-tahawy-pending-persistence.sqlite.test.ts` contains populated-SQLite coverage for commit gating, large exact decimal-text amounts, immutability and mismatch rollback.
+- **What this does not establish:** exact-head tests must pass; hosted D1 remains unverified. This is pending accounting projection only, not funded canonical-journal posting, collected cash, reserve release, exactly-once promotion, beneficiary payout or settlement. Those downstream gates remain open and disabled.
+- **Budget Surplus:** pending V4 surplus rows are stored in their own pending subledger. The separate owner correction workflow is implemented in `src/lib/api/budget-surplus.functions.ts` with requester/approver separation, exact source revalidation and atomic append-only reversal; neither operation funds or promotes a pending entitlement.
+- **Association candidates:** the source loader filters for active Association membership, exact verified canonical identity/timestamp, active non-deleted in-stock listing, at least three fulfilled exact-product sales, and excludes the executing seller; duplicate listings collapse to one merchant. Regression assertions now pin these SQL predicates. Runtime acceptance remains dependent on exact-head CI and D1.
+- **Branch comparison:** common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; #218 is 536 commits ahead / 82 behind #202, with 41 overlapping changed paths, 36 #202-only paths (34 documents and two non-documentation files), and 79 #218-only paths. The Knowledge Base index retains fixed-revision links for every #202-only document; the two remaining non-documentation diffs are reconciled in governance. No merge/rebase is authorized.
+- **Latest checked #218 head before this amendment:** `127986f5f0c92ac02a7dbb0c90442eb3aa2f0262`; CircleCI `ci/circleci: verify` = **SUCCESS**; GitHub Actions `pull_request` runs: none recorded. PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf` remains CircleCI **FAILURE**. Termux Issue #215 has no runner result. This amendment creates a newer head and needs its own exact-head check.
+
 ## Current architecture and policy correction — 2026-12-03
 
 This dated correction supersedes earlier execution/status statements in this cumulative plan wherever they conflict. Earlier entries remain immutable historical checkpoints; they are not current branch status or current policy authority.
