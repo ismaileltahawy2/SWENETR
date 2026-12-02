@@ -399,6 +399,11 @@ export function applyTestMigration(db: Database, filename: string, sql: string):
   let restoreError: unknown = null;
   for (const trigger of dependentTriggers) {
     try {
+      // The migration may recreate a guard under its original name. Replace
+      // that temporary definition with the exact pre-rebuild SQL captured
+      // above, rather than failing on "trigger already exists" or silently
+      // changing the guard's historical semantics.
+      db.exec("DROP TRIGGER IF EXISTS " + quoteIdentifier(trigger.name));
       db.exec(trigger.sql);
     } catch (error) {
       restoreError ??= error;
