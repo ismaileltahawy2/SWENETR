@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Owner-approval depth regression coverage
+
+- PR #233 latest head is `1c55c6c6289ec0402a51dee3f844a2c637e30624`, based directly on PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3`; GitHub reports mergeable=true and exact-head CircleCI is PENDING. The preceding PR #233 head `d61a4a6...` had exact-head CircleCI SUCCESS and passed local SQLite expression-depth-100 validation plus synthetic exact-positive/mismatched-grant-negative checks.
+- Reviewed the 0195 row-value rewrite against the previous owner-approval predicate. The same correlated effect-intent row remains bound to its task, mission, lease, dispatch, workload, agent, grant, capability and allow decision; expiry, requester, self-review and exact scope checks remain present.
+- Added persistent rejection cases for requester self-review, wrong requester/workload binding and approval expiry extending beyond the effect. Corrected the owner-approval integration test so it explicitly proves default pre-dispatch approval remains blocked, then opts into the trusted `deferApprovalToEffect` path to exercise the pending effect → owner approval → authorized transition. Previously the test returned early at the default `needs_approval` result, leaving the later approval assertions unreachable.
+- Retargeted Termux Issue #215 to exact PR #233 head `1c55c6c...`; no device runner result, captured logs or exit code 0 is available yet. GitHub Actions has no run associated with this exact SHA.
+- Roadmap and Knowledge Base now record the new exact head and pending CI state. No migration was applied to production, and no adapter execution, financial posting, settlement, payout, deployment or public release occurred.
+
 ## 2026-12-02 — D1 migration 0195 follow-up
 
 - Exact PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3` Actions run `46885379369`: full Bun suite PASS and FNF, FNF React and Quanta package suites PASS. Local D1 migration smoke then failed at migration 0195 trigger `trg_agent_approval_requires_live_owner_authority` with SQLite expression depth 100. All later D1 rollback, backup/restore, Worker, transport, currency, security and production build gates were skipped.
