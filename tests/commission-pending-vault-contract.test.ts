@@ -126,7 +126,7 @@ test("currency precision snapshots are source-backed, owner-approved, and propag
   expect(currencyPrecisionMigration).toContain("trg_pending_destination_currency_precision_insert_guard");
   expect(currencyPrecisionMigration).toContain("trg_pending_surplus_currency_precision_insert_guard");
   expect(productApi).toContain("SWENETR_OWNER_USER_ID");
-  expect(productApi).toContain("sourceDefinitionId");
+  expect(productApi).toContain("currencyDefinition.id");
   expect(productApi).toContain("approvalReason");
   expect(productApi).toContain("confirmationPhrase");
   expect(ownerPage).toContain("اعتماد تعريف دقة العملة");

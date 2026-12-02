@@ -181,11 +181,15 @@ describe("TAHAWY aggregation source precision integrity", () => {
       account_user_id: "other-user",
       source_entitlement_id: "source-entitlement-precision",
       idempotency_key: "aggregate:wrong-owner-source-claim",
-    })).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
+    })).toThrow(/TAHAWY aggregation book entries cannot be replaced/);
 
     expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
-    ).get()).toEqual({ count: 1 });
+      "SELECT id,account_user_id,source_entitlement_id FROM tahawy_aggregation_book_entries",
+    ).all()).toEqual([{
+      id:"owned-source-claim",
+      account_user_id:"precision-context-user",
+      source_entitlement_id:"source-entitlement-precision",
+    }]);
   });
 
   test("rejects a reversal that changes the original choice-confirmation timestamp", () => {
