@@ -38,7 +38,7 @@ export default defineConfig({
           setupFiles: ['./src/test/setup-components.ts'],
           alias: [
             {
-              find: /^@higgsfield-ai\\/icons(\\/.*)?$/,
+              find: /^@higgsfield-ai\/icons(\/.*)?$/,
               replacement: QUANTA_ICONS_SHIM,
             },
             {
