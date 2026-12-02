@@ -69,9 +69,10 @@ function seedWorkload() {
 }
 
 const resolver = {
-  async resolve(input: { workloadId: string; credentialReference: string; credentialVersion: number }) {
+  async resolve(input: { workloadId: string; credentialReference: string; credentialVersion: number; agentId: string }) {
     expect(input).toEqual({
       workloadId: "workload:credential-test",
+      agentId: "agent:credential-test",
       credentialReference: "secret-ref:credential-test:v1",
       credentialVersion: 1,
     });
@@ -103,8 +104,11 @@ describe("per-workload bearer credential verification", () => {
       agentId: "agent:credential-test",
       authenticated: true,
     });
-    expect(principal?.identity).toBe("workload:credential-test");
-    expect(principal?.credentialVersion).toBe(1);
+    expect(principal).toEqual({
+      workloadId: "workload:credential-test",
+      agentId: "agent:credential-test",
+      authenticated: true,
+    });
   });
 
   test("zeroes resolver-owned secret bytes immediately after importing the verification key", async () => {

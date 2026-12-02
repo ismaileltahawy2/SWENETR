@@ -2,16 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { digestHex } from "../server/request-security.server";
+import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
+import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../commerce/referral-channel-allocation";
+
 import {
   hasValidBuyerPaidCommissionOrderSnapshot,
   reviseBuyerPaidCommissionOrderSnapshot,
   type RevisedBuyerPaidCommissionOrderSnapshot,
-} from "../commerce/buyer-paid-commission-pricing";
-import {
   COMMISSION_PAYER_TAHAWY_RULE_VERSION,
   reviseCommissionPayerTahawyOrderLine,
   snapshotCommissionPayerTahawyOrderLine,
-} from "../commerce/commission-payer-tahawy";
+} from "../commerce/commission-engine";
 
 type OrderSnapshot = {
   id:string;product_id:string;merchant_id:string;customer_user_id:string|null;status:"pending"|"accepted"|"fulfilled"|"cancelled";
@@ -66,8 +67,9 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
     }
-    const commissionSnapshotFieldsAreNull = order.commission_basis_minor === null
-      && order.referral_tree_rule_version === null && order.referral_distribution_policy_version === null
+    const commissionSnapshotFieldsAreEmpty = (order.commission_basis_minor === null || order.commission_basis_minor === 0)
+      && order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1
+      && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1
       && order.commission_destination_policy_version === null && order.commission_policy_version === null && order.commission_transaction_kind === null
       && order.commission_rate_rule_version === null && order.commission_rate_basis_points === null
       && order.commission_payer_rule_version === null && order.commission_payer === null
@@ -79,11 +81,11 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       && order.budget_surplus_remainder_tahawy === null
       && order.commission_payer_tahawy_snapshot_json === null
       && order.commission_payer_tahawy_snapshot_sha256 === null;
-    const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreNull;
+    const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty;
     const validCommissionSnapshot = order.commission_snapshot_required === 1
       && hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
-        commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
+        commissionBasisMinor:order.commission_basis_minor!,commissionSnapshotRequired:order.commission_snapshot_required,
         commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
         commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
         commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,

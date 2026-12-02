@@ -199,7 +199,6 @@ describe("TAHAWY aggregation source precision integrity", () => {
     insertClaim("owned-source-claim");
     const sourceOwnedByPrecisionUser = claim({
       id: "unclaimed-other-source",
-      account_user_id: "other-user",
       source_entitlement_id: "source-entitlement-owned-by-precision-user",
     });
     seedReferralEntitlement(sourceOwnedByPrecisionUser);

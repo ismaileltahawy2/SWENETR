@@ -4,11 +4,17 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
+import { buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, planCommissionEntitlements, planCommissionTahawyEntitlements } from "../src/lib/commerce/commission-engine";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
   commission_snapshot_required: 1,
+  referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+  referral_distribution_policy_version: "referral-distribution-v2-dual-vertical-independent-channels",
+  commission_destination_policy_version: "commission-destination-v2-project50-association10-horizontal20-vertical20",
   commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
   commission_transaction_kind: "ordinary_sale",
   commission_rate_rule_version: "commission-rate-v2-250bp",
@@ -63,9 +69,36 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 }
 
 function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
-  const fields = Object.keys(snapshot);
-  const values = fields.map((field) => snapshot[field]);
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
+  const closedGate = snapshot.commission_snapshot_required === 0;
+  const effectiveSnapshot = closedGate ? {
+    commission_snapshot_required: 0,
+    commission_policy_version: null,
+    commission_transaction_kind: null,
+    commission_rate_rule_version: null,
+    commission_rate_basis_points: null,
+    commission_payer_rule_version: null,
+    commission_payer: null,
+    commission_split_rule_version: null,
+    commission_total_minor: null,
+    buyer_commission_minor: null,
+    seller_commission_minor: null,
+    buyer_payable_total_minor: null,
+    seller_net_minor: null,
+    commission_destination_policy_version: null,
+    // Referral lineage policy snapshots exist independently of commission activation.
+    referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+    referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback",
+    commission_payer_tahawy_rule_version: null,
+    commission_total_tahawy: null,
+    buyer_commission_tahawy: null,
+    seller_commission_tahawy: null,
+    budget_surplus_remainder_tahawy: null,
+    commission_payer_tahawy_snapshot_json: null,
+    commission_payer_tahawy_snapshot_sha256: null,
+  } : snapshot;
+  const fields = Object.keys(effectiveSnapshot).filter((field) => orderColumns.has(field));
+  const values = fields.map((field) => effectiveSnapshot[field]);
   const currencyFields: string[] = [];
   const currencyValues: unknown[] = [];
   let currencyDefinition: { id: string; minor_unit_precision: number } | null = null;
@@ -84,8 +117,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
     currencyFields.push("currency_minor_unit_precision","currency_definition_version_id");
     currencyValues.push(currencyDefinition?.minor_unit_precision ?? 2,currencyDefinition?.id ?? null);
   }
-  const closedGate = snapshot.commission_snapshot_required === 0;
-  const currentSharedSnapshot = snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
+  const currentSharedSnapshot = !closedGate && snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
   const idempotencyFields: string[] = [];
   const idempotencyValues: unknown[] = [];
   if (orderColumns.has("idempotency_key") && (closedGate || currentSharedSnapshot)) {
@@ -121,7 +153,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? null : 8_000,
+    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? 0 : 8_000,
     currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
   );
 }
@@ -148,6 +180,20 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
   if (available.has("referral_channel_rule_version")) {
     columns.push("referral_channel_rule_version");
     values.push("referral-channel-v2-full-share-to-sole-verified-path");
+  }
+  if (available.has("commission_destination_policy_version")) {
+    columns.push("commission_destination_policy_version");
+    const destination = db.query(
+      "SELECT commission_destination_policy_version FROM orders WHERE id=?",
+    ).get(orderId) as { commission_destination_policy_version: string | null } | null;
+    values.push(destination?.commission_destination_policy_version ?? null);
+  }
+  for (const policyColumn of ["referral_tree_rule_version", "referral_distribution_policy_version"]) {
+    if (!available.has(policyColumn)) continue;
+    const policy = db.query(`SELECT ${policyColumn} FROM orders WHERE id=?`)
+      .get(orderId) as Record<string, string | null> | null;
+    columns.push(policyColumn);
+    values.push(policy?.[policyColumn] ?? null);
   }
   db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...values);
 }
@@ -275,6 +321,12 @@ test("database fulfillment guard independently validates the complete buyer-paid
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-corrupt'").run();
     insertCurrentCommissionAllocation(db, "buyer-fee-fulfillment-corrupt", "buyer-fee-fulfillment-corrupt-allocation");
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
+    const activationGuards = db.query(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND instr(sql,'activated v5 commission snapshot is immutable')>0",
+    ).all() as Array<{ name: string }>;
+    for (const { name } of activationGuards) {
+      db.exec(`DROP TRIGGER "${name.replaceAll('"','""')}"`);
+    }
     db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
       .toThrow(/fulfillment requires a complete immutable commission payer snapshot/);
@@ -330,6 +382,13 @@ test("database rejects a commission allocation when the order payer snapshot is 
     // Simulate a corrupted row below the application boundary. The allocation
     // trigger must still reject it even if the order immutability guard is bypassed.
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
+    db.query("DROP TRIGGER IF EXISTS trg_orders_activated_v5_commission_snapshot_immutable").run();
+    const activationGuards = db.query(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND instr(sql,'activated v5 commission snapshot is immutable')>0",
+    ).all() as Array<{ name: string }>;
+    for (const { name } of activationGuards) {
+      db.exec(`DROP TRIGGER "${name.replaceAll('"', '""')}"`);
+    }
     db.query("UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-allocation-tampered'").run();
     expect(() => insertCurrentCommissionAllocation(db, "buyer-fee-allocation-tampered", "buyer-fee-allocation-tampered-row"))
       .toThrow(/commission allocation must match the immutable commission payer snapshot/);
@@ -354,7 +413,7 @@ test("legacy orders keep NULL commission payer snapshots and cannot be partially
     });
     expect(() => db.query(
       "UPDATE orders SET commission_snapshot_required=1 WHERE id='buyer-fee-legacy'",
-    ).run()).toThrow(/order commission payer and amount snapshots are immutable/);
+    ).run()).toThrow(/order commission payer and amount snapshots are immutable|existing order activation must preserve its commercial snapshot and attach a complete exact v5\/TAHAWY commission snapshot/);
   } finally {
     db.close();
   }
@@ -412,9 +471,9 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
        FROM orders WHERE id='prelaunch-order-without-commission'`,
     ).get()).toEqual({
       commission_snapshot_required: 0,
-      commission_basis_minor: null,
-      referral_tree_rule_version: null,
-      referral_distribution_policy_version: null,
+      commission_basis_minor: 0,
+      referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+      referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback",
       commission_destination_policy_version: null,
       commission_policy_version: null,
       commission_transaction_kind: null,
@@ -477,7 +536,46 @@ test("pre-existing v4 buyer-paid snapshots remain valid after the shared-payer m
 });
 
 
-test("0279 permits a matching pending vault as the atomic fulfillment anchor and blocks later allocation posting", () => {
+function pendingVaultTahawyFixture(db: Database, orderId: string) {
+  const row = db.query(`
+    SELECT currency_minor_unit_precision,currency_definition_version_id,
+      commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+      seller_commission_tahawy,budget_surplus_remainder_tahawy,
+      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+    FROM orders WHERE id=?
+  `).get(orderId) as {
+    currency_minor_unit_precision:number;
+    currency_definition_version_id:string;
+    commission_payer_tahawy_rule_version:string;
+    commission_total_tahawy:string;
+    buyer_commission_tahawy:string;
+    seller_commission_tahawy:string;
+    budget_surplus_remainder_tahawy:string;
+    commission_payer_tahawy_snapshot_json:string;
+    commission_payer_tahawy_snapshot_sha256:string;
+  } | null;
+  if (!row) throw new Error("Missing immutable order TAHAWY payer fixture");
+  return {
+    row,
+    payloadSnapshot: {
+      commissionPayerTahawyRuleVersion:row.commission_payer_tahawy_rule_version,
+      commissionTotalTahawy:row.commission_total_tahawy,
+      buyerCommissionTahawy:row.buyer_commission_tahawy,
+      sellerCommissionTahawy:row.seller_commission_tahawy,
+      budgetSurplusRemainderTahawy:row.budget_surplus_remainder_tahawy,
+      commissionPayerTahawySnapshotJson:row.commission_payer_tahawy_snapshot_json,
+      commissionPayerTahawySnapshotSha256:row.commission_payer_tahawy_snapshot_sha256,
+      effectiveCommissionTotalTahawy:row.commission_total_tahawy,
+      effectiveBuyerCommissionTahawy:row.buyer_commission_tahawy,
+      effectiveSellerCommissionTahawy:row.seller_commission_tahawy,
+      effectiveBudgetSurplusRemainderTahawy:row.budget_surplus_remainder_tahawy,
+      effectiveCommissionPayerTahawySnapshotJson:row.commission_payer_tahawy_snapshot_json,
+      effectiveCommissionPayerTahawySnapshotSha256:row.commission_payer_tahawy_snapshot_sha256,
+    },
+  };
+}
+
+test("0279 permits a matching pending vault as the atomic fulfillment anchor and blocks later allocation posting", async () => {
   const db = createDatabase();
   const orderId = "buyer-fee-vault-fulfilled";
   const vaultId = "buyer-fee-vault-row";
@@ -485,6 +583,30 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
   try {
     insertOrder(db, orderId);
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
+    const payerTahawy = pendingVaultTahawyFixture(db, orderId);
+    const destinationPolicyVersion = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+    const referralPaths = {
+      sellerMerchantId: "buyer-fee-merchant",
+      customerId: "guest-order:" + orderId,
+      associationMerchantIds: [] as string[],
+      associationState: "verified_absent" as const,
+      verticalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
+      verticalCustomer: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
+      horizontalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string}[] },
+      treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    };
+    const destinationPlan = planCommissionEntitlements({commissionMinor:200,evidence:referralPaths});
+    const tahawyPlan = planCommissionTahawyEntitlements({grossMinor:8_000,evidence:referralPaths});
+    const destinationPlanSha256 = createHash("sha256").update(JSON.stringify(destinationPlan)).digest("hex");
+    const destinationEvidenceSha256 = createHash("sha256").update("pending-vault-destination-evidence").digest("hex");
+    const tahawyPlanSha256 = createHash("sha256").update(JSON.stringify(tahawyPlan)).digest("hex");
+    const tahawyEvidenceSha256 = destinationEvidenceSha256;
+    const orderEvidence: ReferralV3OrderEvidence = {
+      orderId, merchantId:"buyer-fee-merchant", customerId:"guest-order:"+orderId,
+      verticalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",evidenceIds:["merchant-absence"],beneficiaryIds:[],snapshotDigest:"a".repeat(64),authoritativeComplete:true},
+      verticalCustomer:{state:"verified_absent",orderId,subjectId:"guest-order:"+orderId,source:"orders.customer_user_id.null_guest_order",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
+      horizontalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"stockout_route_order_intents.accepted_order_preflight",evidenceIds:["route-absence"],beneficiaryIds:[],snapshotDigest:"c".repeat(64),authoritativeComplete:true},
+    };
     const snapshot = {
       schemaVersion: 1,
       orderId,
@@ -493,7 +615,14 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       canonicalProductId: null,
       customerUserId: null,
       currency: "EGP",
+      currencyMinorUnitPrecision: payerTahawy.row.currency_minor_unit_precision,
+      currencyDefinitionVersionId: payerTahawy.row.currency_definition_version_id,
+      commissionDestinationPolicyVersion: destinationPolicyVersion,
       unitPriceMinor: 4_000,
+      originalQuantity: 2,
+      cancelledQuantity: 0,
+      quantityAdjustmentIds: [],
+      quantityAdjustmentsSha256: "0".repeat(64),
       quantity: 2,
       grossMinor: 8_000,
       commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
@@ -508,10 +637,24 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       sellerCommissionMinor: 100,
       buyerPayableTotalMinor: 8_100,
       sellerNetMinor: 7_900,
+      ...payerTahawy.payloadSnapshot,
+      commissionTahawy:tahawyPlan.commissionTahawy,
+      tahawyRateRuleVersion:tahawyPlan.rateRuleVersion,
+      tahawySplitRuleVersion:tahawyPlan.splitRuleVersion,
+      tahawyTreeWeightingRuleVersion:tahawyPlan.treeWeightingRuleVersion,
+      tahawyComponents:{
+        project:tahawyPlan.projectTahawy,referralTree:tahawyPlan.referralTreeTahawy,
+        transactionReferral:tahawyPlan.transactionReferralTahawy,association:tahawyPlan.associationTahawy,
+      },
     };
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot,
+      tahawyPolicy:{
+        plan:tahawyPlan,
+        planSha256:tahawyPlanSha256,
+        evidenceSha256:tahawyEvidenceSha256,
+      },
       fulfillmentEvidence: {
         referralTreeRuleVersion: "registration-tree-v1",
         referralDistributionPolicyVersion: "referral-distribution-v2",
@@ -521,25 +664,154 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
         associationIdentity: null,
         associationCandidates: [],
       },
-      destinationPolicy: { status: "unresolved", reason: "owner policy reconciliation required" },
+      destinationPolicy: {
+        status: "snapshot_approved_pending",
+        policyVersion: destinationPolicyVersion,
+        planSha256: destinationPlanSha256,
+        evidenceSha256: destinationEvidenceSha256,
+        plan: destinationPlan,
+      },
     });
     const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
     const snapshotSha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+    // Replace only the test connection's error text while preserving the exact
+    // production guard predicate. A single trigger avoids SQLite's unspecified
+    // ordering for multiple BEFORE INSERT triggers.
+    const canonicalGuardPath = join(new URL("../migrations/", import.meta.url).pathname,
+      "0320_canonical_tahawy_payer_journal_source_guard.sql");
+    const diagnosticGuardSql = readFileSync(canonicalGuardPath, "utf8").replace(
+      "SELECT RAISE(ABORT,'canonical commission journal rows must exactly project an immutable pending source; posting requires an approved settlement writer');",
+      `SELECT CASE
+        WHEN NEW.id LIKE 'commission-hold:%' THEN RAISE(ABORT,'diagnostic: cash commission hold projection')
+        WHEN NEW.id LIKE 'commission-buyer-payer:%' THEN RAISE(ABORT,'diagnostic: buyer payer projection')
+        WHEN NEW.id LIKE 'commission-seller-payer:%' THEN RAISE(ABORT,'diagnostic: seller payer projection')
+        WHEN NEW.id LIKE 'commission-tahawy-hold:%' THEN RAISE(ABORT,'diagnostic: TAHAWY hold projection')
+        WHEN NEW.id LIKE 'commission-hold-tahawy:%' THEN RAISE(ABORT,'diagnostic: TAHAWY hold projection')
+        WHEN NEW.id LIKE 'commission-tahawy-entry:%' THEN RAISE(ABORT,'diagnostic: TAHAWY line projection')
+        WHEN NEW.id LIKE 'commission-entry:%' THEN RAISE(ABORT,'diagnostic: destination line projection')
+        ELSE RAISE(ABORT,'diagnostic: unknown id=' || COALESCE(NEW.id,'<null>') || '; source=' || COALESCE(NEW.source_table,'<null>') || '; kind=' || COALESCE(NEW.entry_kind,'<null>') || '; component=' || COALESCE(NEW.component,'<null>'))
+      END;`,
+    );
+    db.exec("DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source");
+    db.exec(diagnosticGuardSql);
     db.query(`INSERT INTO commission_pending_vault (
-      id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
+      id,order_id,merchant_id,currency,currency_minor_unit_precision,currency_definition_version_id,
+      gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
-      payload_json,payload_sha256,state,destination_policy_status,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?)`).run(
-      vaultId,orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
+      commission_payer,commission_split_rule_version,commission_tahawy,
+      project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
+      tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,
+      payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
+      payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
+      effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,
+      effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,
+      effective_payer_snapshot_json,effective_payer_snapshot_sha256,
+      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,state,destination_policy_status,
+      destination_policy_version,destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'policy_review','unresolved',?,?,?,?)`).run(
+      vaultId,orderId,"buyer-fee-merchant","EGP",payerTahawy.row.currency_minor_unit_precision,
+      payerTahawy.row.currency_definition_version_id,8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
-      snapshotSha256,payloadJson,payloadSha256,guardEventId,
+      payerTahawy.row.commission_total_tahawy,
+      "10000000000","4000000000","4000000000","2000000000",
+      "commission-tahawy-v2-250bp","commission-tahawy-v1-50-20-20-10",
+      "registration-tree-v1-child-double-parent",
+      payerTahawy.row.commission_payer_tahawy_rule_version,payerTahawy.row.commission_total_tahawy,
+      payerTahawy.row.buyer_commission_tahawy,payerTahawy.row.seller_commission_tahawy,
+      payerTahawy.row.budget_surplus_remainder_tahawy,payerTahawy.row.commission_payer_tahawy_snapshot_json,
+      payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
+      payerTahawy.row.commission_total_tahawy,payerTahawy.row.buyer_commission_tahawy,
+      payerTahawy.row.seller_commission_tahawy,payerTahawy.row.budget_surplus_remainder_tahawy,
+      payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
+      snapshotSha256,payloadJson,payloadSha256,destinationPolicyVersion,destinationPlanSha256,
+      "snapshot_approved_pending",guardEventId,
     );
     expect(() => insertCurrentCommissionAllocation(db,orderId,"buyer-fee-vault-forbidden-allocation"))
       .toThrow(/commission allocation cannot be posted while its order is held in the pending vault/);
-    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    try {
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    } catch (error) {
+      const relatedTriggers = db.query(`
+        SELECT name,tbl_name,sql FROM sqlite_schema
+        WHERE type='trigger'
+          AND (tbl_name='orders' OR upper(sql) LIKE '%COMMISSION_ALLOCATIONS%'
+               OR upper(sql) LIKE '%FULFILLED%')
+        ORDER BY tbl_name,name
+      `).all() as Array<{name:string;tbl_name:string;sql:string}>;
+      throw new Error("Pending-vault fulfillment diagnostic: " + JSON.stringify({
+        error:error instanceof Error ? error.message : String(error),
+        triggers:relatedTriggers,
+      }), { cause:error });
+    }
+    const writerDb = {
+      prepare(sql:string) {
+        return { bind(...values:unknown[]) {
+          return { run:() => db.query(sql).run(...values as never[]) };
+        }};
+      },
+    };
+    const pendingVault = {
+      id:vaultId,orderId,merchantId:"buyer-fee-merchant",currency:"EGP",
+      currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+      currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      commissionTotalMinor:200,commissionDestinationPolicyVersion:destinationPolicyVersion,
+      destinationPlanSha256,destinationPlanStatus:"snapshot_approved_pending",
+      destinationEvidenceSha256,commissionTahawy:tahawyPlan.commissionTahawy,
+      projectShareTahawy:tahawyPlan.projectTahawy,
+      referralTreeShareTahawy:tahawyPlan.referralTreeTahawy,
+      transactionReferralShareTahawy:tahawyPlan.transactionReferralTahawy,
+      associationShareTahawy:tahawyPlan.associationTahawy,
+      tahawyRateRuleVersion:tahawyPlan.rateRuleVersion,
+      tahawySplitRuleVersion:tahawyPlan.splitRuleVersion,
+      tahawyTreeWeightingRuleVersion:tahawyPlan.treeWeightingRuleVersion,
+    };
+    const runStatements = (statements:readonly unknown[]) => {
+      for (const statement of statements as readonly {run():unknown}[]) statement.run();
+    };
+    runStatements(buildCommissionPendingDestinationStatements({
+      db:writerDb as never,
+      vault:pendingVault as never,
+      destination:{
+        vaultId,
+        orderId,
+        currency:"EGP",
+        currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+        currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+        planSha256:destinationPlanSha256,
+        evidenceSha256:destinationEvidenceSha256,
+      },
+      plan:destinationPlan,
+    }));
+    runStatements(buildCommissionPendingTahawyStatements({
+      db:writerDb as never,vault:pendingVault as never,plan:tahawyPlan,
+      sellerMerchantId:"buyer-fee-merchant",customerId:"guest-order:"+orderId,
+      planSha256:tahawyPlanSha256,evidenceSha256:tahawyEvidenceSha256,
+    }));
+    const referralV4Input = {
+      vaultId,orderId,sourceDestinationCommitId:vaultId+":destination-plan-commit",
+      sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+      currency:"EGP",currencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+      currencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      verticalPoolMinor:destinationPlan.verticalPoolMinor,
+      horizontalPoolMinor:destinationPlan.horizontalPoolMinor,
+      orderEvidence,treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+      verticalMerchantRecipients:[],verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
+    };
+    const v4Currency = await buildCommissionReferralV4PendingPlan(writerDb as never,referralV4Input,destinationPlan);
+    runStatements(v4Currency.statements);
+    const v4Tahawy = await buildCommissionReferralV4PendingTahawyPlan(writerDb as never,{
+      vaultId,orderId,sourceDestinationCommitId:vaultId+":destination-plan-commit",
+      sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+      sourceCurrency:"EGP",sourceCurrencyMinorUnitPrecision:payerTahawy.row.currency_minor_unit_precision,
+      sourceCurrencyDefinitionVersionId:payerTahawy.row.currency_definition_version_id,
+      verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy),
+      horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy),
+      orderEvidence,treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+      verticalMerchantRecipients:[],verticalCustomerRecipients:[],horizontalMerchantRecipients:[],
+    },pendingVault as never);
+    runStatements(v4Tahawy.statements);
     const guard = buildVaultFulfillmentGuard({
       db: {
         prepare(sql: string) {
@@ -575,6 +847,7 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
   try {
     insertOrder(db, orderId);
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
+    const payerTahawy = pendingVaultTahawyFixture(db, orderId);
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot: {
@@ -586,20 +859,34 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
         commissionPayer: "shared",commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
         commissionTotalMinor: 200,buyerCommissionMinor: 100,sellerCommissionMinor: 100,
         buyerPayableTotalMinor: 8_100,sellerNetMinor: 7_900,
+        ...payerTahawy.payloadSnapshot,
       },
     });
     expect(() => db.query(`INSERT INTO commission_pending_vault (
       id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,snapshot_sha256,payload_schema_version,
-      payload_json,payload_sha256,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).run(
+      commission_payer,commission_split_rule_version,commission_tahawy,
+      payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
+      payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
+      effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,
+      effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,
+      effective_payer_snapshot_json,effective_payer_snapshot_sha256,
+      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).run(
       "buyer-fee-vault-invalid",orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      payerTahawy.row.commission_total_tahawy,
+      payerTahawy.row.commission_payer_tahawy_rule_version,payerTahawy.row.commission_total_tahawy,
+      payerTahawy.row.buyer_commission_tahawy,payerTahawy.row.seller_commission_tahawy,
+      payerTahawy.row.budget_surplus_remainder_tahawy,payerTahawy.row.commission_payer_tahawy_snapshot_json,
+      payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
+      payerTahawy.row.commission_total_tahawy,payerTahawy.row.buyer_commission_tahawy,
+      payerTahawy.row.seller_commission_tahawy,payerTahawy.row.budget_surplus_remainder_tahawy,
+      payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
       "0".repeat(64),payloadJson,"0".repeat(64),"buyer-fee-vault-invalid-guard",
-    )).toThrow(/pending vault must match accepted order snapshot and must not coexist with posted allocation/);
+    )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation|pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation/);
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE order_id=?").get(orderId))
       .toEqual({count:0});

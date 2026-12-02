@@ -1,6 +1,7 @@
 -- Forward-only correction for Issue #79. Migration 0296 remains immutable.
 -- A closed launch gate permits ordinary commercial order creation, but the
--- order must carry no commission basis/policy/payer/TAHAWY snapshot. When ON,
+-- order carries no transaction-specific commission/payer/TAHAWY snapshot while
+-- retaining baseline referral-version defaults needed for later one-way activation. When ON,
 -- retain the exact TAHAWY payer snapshot contract from 0296.
 DROP TRIGGER IF EXISTS trg_orders_require_exact_tahawy_payer_snapshot;
 
@@ -11,8 +12,6 @@ WHEN NEW.idempotency_key IS NOT NULL AND (
     NEW.commission_snapshot_required IS 0
     AND (
       NEW.commission_basis_minor IS NOT NULL
-      OR NEW.referral_tree_rule_version IS NOT NULL
-      OR NEW.referral_distribution_policy_version IS NOT NULL
       OR NEW.commission_destination_policy_version IS NOT NULL
       OR NEW.commission_policy_version IS NOT NULL
       OR NEW.commission_transaction_kind IS NOT NULL

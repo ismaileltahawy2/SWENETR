@@ -12,6 +12,7 @@ test("0289 removes the EGP-only commission restriction while retaining the share
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,
         status TEXT NOT NULL,
+        merchant_id TEXT,
         commission_snapshot_required INTEGER NOT NULL,
         commission_policy_version TEXT,
         commission_transaction_kind TEXT,

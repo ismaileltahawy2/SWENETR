@@ -11,7 +11,7 @@ test("V4 currency and exact TAHAWY writers are both integrated behind immutable 
   expect(fulfillment).toContain("buildCommissionReferralV4PendingTahawyPlan(db as never");
   expect(fulfillment).toContain("v4TahawyCommitIndex");
   expect(fulfillment).toContain("v4TahawyCommitValid");
-  expect(fulfillment).toContain('loadOrderReferralChannelAvailability(db,order,user.id,"order_pending")');
+  expect(fulfillment).toContain('loadOrderReferralChannelAvailability(db,{...order,referral_distribution_policy_version:order.referral_distribution_policy_version!},user.id,"order_pending")');
   expect(fulfillment).toContain("routeIntent.path_snapshot_json");
   expect(fulfillment).toContain("loadReferralV3HorizontalMerchantPreflight");
   expect(fulfillment).toContain("referralV3RoutePreflight,");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../commerce/commission-payer-tahawy";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../commerce/commission-engine";
 
 type CustomerOrderRow = {
   id: string;

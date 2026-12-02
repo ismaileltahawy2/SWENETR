@@ -58,6 +58,8 @@ function createDatabase() {
     );
   `);
   db.exec(migration);
+  db.exec(readFileSync(new URL("../migrations/0313_referral_v3_horizontal_absence_source_guard.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0314_referral_v3_vertical_preflight_source_guard.sql", import.meta.url), "utf8"));
   db.query("INSERT INTO users(id) VALUES ('merchant-a'),('customer-a')").run();
   db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   db.query(`

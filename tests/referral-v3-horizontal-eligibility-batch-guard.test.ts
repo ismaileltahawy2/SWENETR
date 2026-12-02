@@ -15,7 +15,7 @@ function preflight(): ReferralV3HorizontalMerchantPreflightResult {
   return {
     evidence:{
       state:"verified_present",orderId:"order-1",subjectId:"receiver",
-      source:"stockout_route_order_intents.accepted_order_preflight",
+      source:"stockout_route_chain_sessions.order_bound_fulfillment_evidence",
       evidenceIds:["stockout-route-preflight:order-1","journey-1","intent-1","resolved-1","pending-1","hop-1","route-1"],
       beneficiaryIds:["origin"],snapshotDigest:hash,authoritativeComplete:true,
     },

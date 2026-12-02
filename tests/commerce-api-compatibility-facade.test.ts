@@ -81,6 +81,7 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
     "logoutAccount",
     "markMyNotificationRead",
     "materializeOwnerReferralEntitlements",
+    "partiallyCancelOrder",
     "placeOrder",
     "recordMyTahawyAggregationChoice",
     "registerAccount",

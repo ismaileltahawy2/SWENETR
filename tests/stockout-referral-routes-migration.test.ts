@@ -6,7 +6,17 @@ import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 
-function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
+const databaseSnapshots = new Map<string, Uint8Array>();
+
+function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales = true) {
+  const snapshotKey = `${Number.isFinite(maxMigration) ? maxMigration : "all"}:${seedRouteSales ? "seeded" : "unseeded"}`;
+  const cachedSnapshot = databaseSnapshots.get(snapshotKey);
+  if (cachedSnapshot) {
+    const restored = Database.deserialize(cachedSnapshot);
+    restored.exec("PRAGMA foreign_keys = ON");
+    return restored;
+  }
+
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
@@ -48,6 +58,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     ["merchant-b", "merchant"],
     ["merchant-c", "merchant"],
     ["merchant-d", "merchant"],
+    ["customer-route-sales", "customer"],
   ] as const) {
     db.query(
       `INSERT INTO users
@@ -103,13 +114,20 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   insertProduct("receiver-product-c", "merchant-c", "Receiver C", 4);
   insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
+  if (seedRouteSales && maxMigration >= 312) seedThreeCanonicalFulfilledSales(db);
+  else if (seedRouteSales && maxMigration >= 135) seedLegacyBudgetSurplusAllocations(db);
+
+  // Build each immutable migration baseline once, then clone it for isolated
+  // tests. This keeps the full migration chain outside individual 5s test
+  // deadlines without weakening or skipping any migration.
+  databaseSnapshots.set(snapshotKey, db.serialize());
   return db;
 }
 
 function insertSharedPayerOrderFixture(db: Database, input: {
   id: string; productId: string; merchantId: string; customerName: string; customerPhone: string;
   deliveryAddress: string; quantity: number; unitPriceMinor: number; totalMinor: number;
-  canonicalProductId: string; idempotencyKey: string; status: string;
+  canonicalProductId: string; idempotencyKey: string; status: string; customerUserId?: string;
 }) {
   const currency = db.query(`
     SELECT d.id,d.minor_unit_precision
@@ -141,22 +159,83 @@ function insertSharedPayerOrderFixture(db: Database, input: {
       buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
       commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
       seller_commission_tahawy,budget_surplus_remainder_tahawy,
-      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,NULL,1,
+      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,?,1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
       'commission-split-v2-50-20-20-10',?,?,?,?,?,
-      'commission-payer-v3-equal-125bp-tahawy',?,?,?,?,?,?)
+      'commission-payer-v3-equal-125bp-tahawy',?,?,?,?,?,?,
+      'registration-tree-v1-child-double-parent',
+      'referral-distribution-v2-dual-vertical-independent-channels',
+      'commission-destination-v2-project50-association10-horizontal20-vertical20')
   `).run(
     input.id,input.productId,input.merchantId,input.customerName,input.customerPhone,
     input.deliveryAddress,input.quantity,input.unitPriceMinor,input.totalMinor,input.totalMinor,
     currency.minor_unit_precision,currency.id,input.status,input.canonicalProductId,input.idempotencyKey,
+    input.customerUserId ?? "customer-route-sales",
     commissionTotalMinor,buyerCommissionMinor,sellerCommissionMinor,
     input.totalMinor+buyerCommissionMinor,input.totalMinor-sellerCommissionMinor,
     payerSnapshot.commissionTahawy,payerSnapshot.buyerCommissionTahawy,
     payerSnapshot.sellerCommissionTahawy,payerSnapshot.budgetSurplusRemainderTahawy,
     payerSnapshotJson,payerSnapshotSha256,
   );
+}
+
+function seedThreeCanonicalFulfilledSales(db: Database) {
+  for (let index=1; index<=3; index+=1) {
+    const orderId = "stockout-qualified-sale-" + index;
+    const idempotencyKey = "stockout-qualified-sale-key-" + index;
+    insertSharedPayerOrderFixture(db,{
+      id:orderId,productId:"origin-product",merchantId:"merchant-a",
+      customerName:"Verified Sale Customer "+index,customerPhone:"0000000000",
+      deliveryAddress:"Stockout route qualifying sale",quantity:1,unitPriceMinor:1000,
+      totalMinor:1000,canonicalProductId:"canonical-1",idempotencyKey,status:"accepted",
+      customerUserId:"customer-route-sales",
+    });
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).run(
+      "stockout-qualified-allocation-"+index,orderId,"allocation:"+idempotencyKey,
+      "EGP",1000,25,"commission-rate-v2-250bp",13,10,2,
+      "commission-split-v2-50-20-20-10",5,5,
+      "referral-channel-v2-full-share-to-sole-verified-path",
+      "registration-tree-v1-child-double-parent",
+      "referral-distribution-v2-dual-vertical-independent-channels",
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+    );
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").run(orderId);
+  }
+}
+
+function seedLegacyBudgetSurplusAllocations(db: Database) {
+  // These rows are pre-0133 historical allocations. Bypass the current-new-row
+  // policy guard only while constructing this migration's legacy source data.
+  const currentPolicyGuard = db.query(
+    "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_commission_allocations_new_rows_require_current_policy'",
+  ).get() as {sql:string} | null;
+  if(currentPolicyGuard) db.exec("DROP TRIGGER trg_commission_allocations_new_rows_require_current_policy");
+  try {
+    for (const index of [1, 2, 3]) {
+    const orderId = `fulfilled-order-${index}`;
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id
+      ) VALUES (?, 'origin-product', 'merchant-a', 'Legacy Customer', '01000000000',
+        'Legacy address', 1, 25000, 25000, 25000, 'EGP', 'accepted', 'canonical-1')
+    `).run(orderId);
+    db.query(`
+      INSERT INTO commission_allocations (
+        id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+        project_share_minor,referral_share_minor,association_pool_minor,rule_version
+      ) VALUES (?, ?, ?, 'EGP', 25000, 250, 125, 100, 25, 'commission-split-v1-50-40-10')
+    `).run(`allocation-${index}`, orderId, `legacy-allocation-key-${index}`);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    }
+  } finally {
+    if(currentPolicyGuard?.sql) db.exec(currentPolicyGuard.sql);
+  }
 }
 
 function insertRoute(
@@ -251,6 +330,17 @@ function markRouteNotified(db: Database, routeId: string) {
   db.query(
     "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=?",
   ).run(routeId);
+}
+
+// Prebuild every migration fixture variant before timed test callbacks begin.
+for (const [maxMigration, seedRouteSales] of [
+  [Number.POSITIVE_INFINITY, true],
+  [120, true],
+  [135, true],
+  [Number.POSITIVE_INFINITY, false],
+] as const) {
+  const baseline = createDatabase(maxMigration, seedRouteSales);
+  baseline.close();
 }
 
 test("incomplete route notification state rolls back the route batch sentinel", () => {
@@ -485,7 +575,7 @@ test(
 );
 
 test("a caller-supplied sales count cannot replace three real fulfilled canonical-product sales", () => {
-  const db = createDatabase();
+  const db = createDatabase(Number.POSITIVE_INFINITY,false);
 
   try {
     db.query(`
@@ -539,18 +629,21 @@ test("stockout route recipients must be merchant-owned, not supplier-owned", () 
       "supplier",
     );
 
+    const egpDefinition = db.query(
+      "SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'",
+    ).get() as { definition_version_id: string };
     db.query(
       `INSERT INTO products
         (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
+       VALUES (?, ?, ?, ?, ?, 'active', ?, 'EGP', 2, ?)`,
     ).run(
       "supplier-owned-matching-product",
       "supplier-route-recipient",
       "Supplier Stock",
       100,
       4,
-      "active",
       "canonical-1",
+      egpDefinition.definition_version_id,
     );
 
     expect(() =>
@@ -580,7 +673,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
       `INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key,
          verification_status, verified_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       "canonical-unverified",
       "Fixture",
@@ -919,15 +1012,12 @@ test("route order intent requires the exact receiving product and is append-only
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-1','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-1',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-1",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-key-1",status:"pending",
+    });
 
     db.query(
       `INSERT INTO stockout_route_order_intents
@@ -961,15 +1051,12 @@ test("route order intent rejects an idempotency key that differs from the pendin
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-key-mismatch','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','actual-order-key',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-key-mismatch",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"actual-order-key",status:"pending",
+    });
 
     expect(() =>
       db.query(
@@ -996,15 +1083,12 @@ test("route order intent cannot be recorded before the route notification state 
 
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-unnotified','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-unnotified',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-unnotified",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-key-unnotified",status:"pending",
+    });
 
     expect(() =>
       db.query(
@@ -1026,15 +1110,12 @@ test("route order intent rejects an order for the origin product", () => {
   try {
     insertRoute(db);
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
-       VALUES ('order-route-origin','origin-product','merchant-a','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-key-origin',NULL)`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-origin",productId:"origin-product",merchantId:"merchant-a",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-key-origin",status:"pending",
+    });
 
     expect(() =>
       db.query(
@@ -1081,11 +1162,11 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-         rule_version,referral_channel_rule_version)
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-route-evidence','order-route-evidence','allocation-route-evidence-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
          'commission-split-v2-50-20-20-10',
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     expect(() =>
       db.query(
@@ -1115,11 +1196,11 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-         rule_version,referral_channel_rule_version)
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-route-evidence-other','order-route-evidence-other','allocation-route-evidence-other-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
          'commission-split-v2-50-20-20-10',
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence-other'").run();
@@ -1320,6 +1401,7 @@ test("public route options keep earlier alternatives after the third route hides
 
 test("0121 permits one referral Budget Surplus destination per distinct reason", () => {
   const db = createDatabase(120);
+    seedLegacyBudgetSurplusAllocations(db);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   try {
     db.exec(readFileSync(join(migrationDir, "0121_budget_surplus_referral_remainder_reason.sql"), "utf8"));
@@ -1359,6 +1441,7 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
 
 test("0121-0123 preserve populated legacy referral surplus and reserve without treating v1 as v2 settlement", () => {
   const db = createDatabase(120);
+    seedLegacyBudgetSurplusAllocations(db);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   try {
@@ -1424,6 +1507,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
 
 test("Budget Surplus migration preserves rows and supports referral remainder reasons", () => {
   const db = createDatabase(120);
+    seedLegacyBudgetSurplusAllocations(db);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   try {
@@ -1491,7 +1575,7 @@ test("Budget Surplus migration preserves rows and supports referral remainder re
       db.query(
         `INSERT INTO budget_surplus_entries
           (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-         VALUES ('over-cap-referral-remainder','allocation-2','referral',40,'EGP',
+         VALUES ('over-cap-referral-remainder','allocation-2','referral',100,'EGP',
            'referral_minor_unit_remainder','over-cap-referral-remainder-key')`,
       ).run(),
     ).toThrow(/Budget Surplus referral amount exceeds unallocated referral share/);
@@ -1528,11 +1612,11 @@ test("referral reserve reclassification schema stays held until destinations rec
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,rule_version,referral_tree_share_minor,
-         transaction_referral_share_minor,referral_channel_rule_version)
+         transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-reserve-reclass','order-reserve-reclass','allocation-reserve-reclass-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,
          'commission-split-v2-50-20-20-10',50,50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass'").run();
     db.query(
@@ -1542,9 +1626,10 @@ test("referral reserve reclassification schema stays held until destinations rec
 
     db.query(
       `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,referral_distribution_policy_version)
        VALUES ('settlement-reclass','allocation-reserve-reclass','order-reserve-reclass',
-         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}')`,
+         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}',
+         'referral-distribution-v2-dual-vertical-independent-channels')`,
     ).run();
 
     db.query(
@@ -1618,11 +1703,11 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,rule_version,referral_tree_share_minor,
-         transaction_referral_share_minor,referral_channel_rule_version)
+         transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-reclass-contract','order-reclass-contract','allocation-reclass-contract-key',
          'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,
          'commission-split-v2-50-20-20-10',50,50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reclass-contract'").run();
     db.query(
@@ -1631,9 +1716,10 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
     ).run();
     db.query(
       `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,referral_distribution_policy_version)
        VALUES ('settlement-reclass-contract','allocation-reclass-contract','order-reclass-contract',
-         'reserve-reclass-contract','settlement-reclass-contract-key','EGP','{"source":"verified-test-fixture"}')`,
+         'reserve-reclass-contract','settlement-reclass-contract-key','EGP','{"source":"verified-test-fixture"}',
+         'referral-distribution-v2-dual-vertical-independent-channels')`,
     ).run();
 
     const insert = (id: string, component: string, destinationKind: string, amount: number, currency = "EGP", key = id) =>
@@ -1689,11 +1775,11 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          commission_rate_rule_version,project_share_minor,referral_share_minor,
          association_pool_minor,rule_version,referral_tree_share_minor,
-         transaction_referral_share_minor,referral_channel_rule_version)
+         transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
        VALUES ('allocation-reserve-reclass-success','order-reserve-reclass-success',
          'allocation-reserve-reclass-success-key','EGP',10000,250,'commission-rate-v2-250bp',
          125,100,25,'commission-split-v2-50-20-20-10',50,50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
+         'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
     db.query(
@@ -1703,10 +1789,11 @@ test("full referral reserve can be atomically reclassified to exact held reward 
 
     db.query(
       `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,referral_distribution_policy_version)
        VALUES ('settlement-reclass-success','allocation-reserve-reclass-success',
          'order-reserve-reclass-success','reserve-reclass-success',
-         'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}')`,
+         'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}',
+         'referral-distribution-v2-dual-vertical-independent-channels')`,
     ).run();
     db.query(
       `INSERT INTO commission_reserve_reclassifications
@@ -1859,7 +1946,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
 });
 
 test("fulfilled sales for a different canonical product cannot qualify a stockout route", () => {
-  const db = createDatabase();
+  const db = createDatabase(Number.POSITIVE_INFINITY,false);
 
   try {
     db.query(`
@@ -1899,7 +1986,7 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
 });
 
 test("fulfilled sales by another merchant cannot qualify the origin merchant's stockout route", () => {
-  const db = createDatabase();
+  const db = createDatabase(Number.POSITIVE_INFINITY,false);
 
   try {
     db.query(`
@@ -2418,10 +2505,10 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
           (id, order_id, idempotency_key, currency, gross_minor, commission_minor,
            commission_rate_rule_version, project_share_minor, referral_share_minor,
            association_pool_minor, referral_tree_share_minor, transaction_referral_share_minor,
-           rule_version, referral_channel_rule_version)
+           rule_version, referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version)
          VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp',
            125, 100, 25, 50, 50, 'commission-split-v2-50-20-20-10',
-           'referral-channel-v2-full-share-to-sole-verified-path')`,
+           'referral-channel-v2-full-share-to-sole-verified-path','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')`,
       ).run(`merchant-b-allocation-${index + 1}`, id, `merchant-b-allocation-key-${index + 1}`);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
     }
