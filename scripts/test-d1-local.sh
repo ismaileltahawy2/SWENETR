@@ -1432,7 +1432,17 @@ for TRIGGER in \
   trg_allocated_order_financial_basis_immutable \
   trg_allocated_order_attribution_immutable \
   trg_order_commercial_snapshot_immutable \
-  trg_orders_merchant_gross_snapshot_immutable; do
+  trg_orders_merchant_gross_snapshot_immutable \
+  trg_association_reward_allocation_consistency_insert \
+  trg_association_reward_allocation_consistency_update \
+  trg_referral_tree_reward_allocation_consistency \
+  trg_transaction_referral_reward_allocation_consistency \
+  trg_stockout_route_fulfilled_evidence_valid_insert \
+  trg_budget_surplus_currency_matches_allocation \
+  trg_commission_referral_settlement_source_guard \
+  trg_commission_reserve_reclassification_valid_insert \
+  trg_referral_tree_reward_requires_reclassification \
+  trg_association_reward_tahawy_pool_context; do
   ORDER_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$ORDER_GUARD_CHECK"
   printf '%s' "$ORDER_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
