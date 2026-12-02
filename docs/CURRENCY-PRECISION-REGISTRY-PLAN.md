@@ -2,11 +2,9 @@
 
 # Currency Precision Registry — Historical Draft Implementation Plan
 
-# Currency Precision Registry — Draft Implementation Plan
-
-**Status:** Proposal for review only — not accepted as a CORE requirement and not implemented.  
-**Branch:** `fix/commission-reserve-terminal-states`  
-**Updated:** 2026-10-27
+**Original proposal date:** 2026-10-27  
+**Current review:** 2026-12-03  
+**Status:** Historical design proposal. The current owner-gated importer and product registry consumers are described in the controlling source-state notice above and the implementation section at the end. Live database activation is not verified.
 
 ## 1. Purpose
 
