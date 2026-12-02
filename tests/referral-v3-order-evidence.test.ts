@@ -89,6 +89,16 @@ test("accepted-order preflight sources cannot be relabeled as fulfilled settleme
   expect(() => validateReferralV3OrderEvidence(input)).toThrow(/approved order-bound source/);
 });
 
+test("fulfilled-order evidence cannot be relabeled as verified horizontal absence", () => {
+  const input = baseEvidence();
+  input.horizontalMerchant = {
+    ...input.horizontalMerchant,
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+  };
+
+  expect(() => validateReferralV3OrderEvidence(input)).toThrow(/approved order-bound source/);
+});
+
 test("unverified evidence remains unverified and cannot claim a digest or authoritative completeness", () => {
   const input = baseEvidence();
   input.horizontalMerchant = {
