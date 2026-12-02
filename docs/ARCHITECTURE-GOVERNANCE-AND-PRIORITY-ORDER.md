@@ -17,6 +17,9 @@ This is the controlling exact-head correction for the #202/#218 reconciliation. 
 - **Termux:** Issue #215 still has no accepted runner result for the current integration head. No full-suite Termux success is claimed.
 - No branch was created. No PR was merged, no production migration or deployment was performed, and no collection, payout, settlement, reserve release, or financial activation is authorized.
 
+- **Policy-document reconciliation — 2026-12-03:** restored the canonical current policy baseline on #218 and replaced its stale PR #169 implementation/status tail with the current #218 routing and exact acceptance boundaries; created the current policy-to-architecture traceability map; restored the historical policy archive register with an explicit authority banner; updated the Knowledge Base index and Master Plan to point to these controlling documents. Commits: baseline `ffe100188b088dbb3ab3eb37fa39952334115839`; traceability `c58360b18d27ba6e6a0deea216aab45922a8b306`; index `6f57bb98f081d77660b68de0296d96ad6dde10e7`; Master Plan `154bd51b4a151ba3fe21980e4f442aa75ada1361`; archive `4aeecc42b6b9cb7d3a0b9309900468c677cfb94d`.
+- **Latest documentation-stack check:** exact head `4aeecc42b6b9cb7d3a0b9309900468c677cfb94d` CircleCI `ci/circleci: verify` = **PENDING**; GitHub Actions `pull_request` runs: **none recorded**. Do not describe the documentation stack as CI-accepted until the exact current head reports success.
+
 **Next dependency order:** (1) retain #218 as the reviewed integration candidate; (2) obtain exact-head execution of the D1 migration harness for 0326 and verify the split approval guards under the D1-compatible runtime; (3) reconcile the 47 #202-only documents individually, updating stale contracts rather than copying them verbatim; (4) only then reconcile #233/#236 against the final #218 head. Keep #202 open until its unique evidence and all required changes are classified.
 
 
