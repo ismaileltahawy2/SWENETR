@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Commission gate sentinel branch contract reconciled
+
+- Compared migration 0316, order creation and same-order activation on PR #218. They are internally consistent: migration 0316 exists because the #218 schema lineage makes `commission_basis_minor` NOT NULL; OFF writes `0` as a non-economic sentinel, preserves merchant gross in `total_minor`, and stores baseline V1 referral versions needed by the activation guard. No commission amount, payer, rate or destination snapshot is created while OFF.
+- PR #202's divergent branch uses `NULL` in its order writer and gate triggers, while lacking migration 0316. This is a distinct branch/schema representation, not evidence that PR #218's writer violates its migration. Do not cherry-pick between them without reconciling the complete schema/trigger/order/activation contract.
+- Added this distinction to the Policy-to-Architecture Traceability, Control Plane and Knowledge Base. The canonical owner policy remains unchanged: gate OFF means no commission-specific snapshot and fulfillment remains blocked; gate ON activates the same accepted order in place.
+- PR #218 remains 492 ahead / 82 behind PR #202 and non-mergeable. PR #233 standalone status is currently PENDING; PR #235 combined candidate exact-head CircleCI remains SUCCESS. No hosted D1, GitHub Actions or Termux result is inferred from that CircleCI pass.
+
 ## 2026-12-02 — Canonical policy baseline imported into architecture workspace
 
 - Imported the owner-approved `SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`, its policy-to-architecture traceability specification and the policy archive register into the architecture documentation branch unchanged from PR #202's base branch. The Knowledge Base now identifies the canonical baseline as the sole current business-policy source, traceability as implementation mapping only, and the archive register as historical provenance only.
