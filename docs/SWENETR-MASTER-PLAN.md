@@ -1,5 +1,18 @@
 # SWENETR — Living Master Project Plan
 
+## Current architecture and policy correction — 2026-12-03
+
+This dated correction supersedes earlier execution/status statements in this cumulative plan wherever they conflict. Earlier entries remain immutable historical checkpoints; they are not current branch status or current policy authority.
+
+- **Current policy authority:** [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The 250bp commission is based on seller-accepted merchandise value; payer responsibility is 125bp buyer + 125bp seller; destinations are project 50%, Association 10%, horizontal 20%, vertical 20%. Horizontal and vertical are independent. A missing horizontal path sends that 20% to Budget Surplus, never vertical; a missing vertical path is resolved only within vertical, and if both sides lack eligible verified paths its 20% goes to Budget Surplus. Unverified evidence is held.
+- **Gate correction:** the commission gate is default OFF. OFF permits ordinary order creation/merchant acceptance without commission/payer/TAHAWY snapshots and blocks fulfillment. In the current storage contract, `commission_basis_minor=0` is a storage sentinel only, not a charge or commission basis; the other commission snapshots remain absent. Gate opening may activate the same accepted order under compare-and-set; it does not authorize collection, settlement, payout or deployment.
+- **Architecture mapping:** [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md) is the current policy-to-domain/source/acceptance map. [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) remains the sole active dependency-ordered execution queue.
+- **Branch reconciliation:** PR #218 is the reviewed integration candidate for the overlapping source paths. PR #202 remains separate and divergent; its unique policy documents are being reconciled into the canonical baseline and traceability map, not copied as an alternate active policy set. Do not create new branches or merge/rebase before reconciliation and required verification are complete.
+- **Exact verification checkpoint:** PR #218 predecessor `7288a1676115a196e51c174e400c15faf2d9d17b` passed CircleCI. GitHub Actions `pull_request` runs for that SHA were not recorded. New documentation commits require exact-head checks. Termux Issue #215 has no runner result; hosted D1 acceptance of migration 0326 is unverified.
+- **No production or financial activation:** this remains a build-stage project. No production migration, commission gate activation, collection, funded posting, reserve release, settlement, payout, deployment or public release is authorized or claimed.
+
+---
+
 **Document purpose:** Preserve the full approved vision while separating shipped and verified work from planned features and unvalidated proposals. This document is cumulative: adding a feature does not delete or silently replace an earlier idea.
 
 **Historical release reference (not current acceptance):** A commerce MVP was previously described as deployed under `swenetr-trade`; that historical description is not evidence that the current GitHub repository is deployable or that the site is publicly usable.
