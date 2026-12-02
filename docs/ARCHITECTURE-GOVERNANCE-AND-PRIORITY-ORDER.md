@@ -1,5 +1,17 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Policy arithmetic and branch comparison correction — 2026-12-03
+
+This later correction supersedes the earlier #202/#218 divergence counts and payer-projection interpretation in the checkpoint below.
+
+- **Current #218 branch head reviewed:** b77e8de7ab5631e02a8729d017019525e197934e. Exact-head CircleCI ci/circleci: verify = **SUCCESS**. GitHub Actions pull_request runs for this exact SHA: **none recorded**. This status is for the documentation/source-reconciliation head only; it does not establish hosted D1 or Termux acceptance.
+- **Current #202 comparison head:** 80e66d99168ba4454358180138f9ec7d76a92dbf; exact-head CircleCI = **FAILURE**; GitHub Actions pull_request runs: none recorded.
+- **Fresh divergence comparison:** common ancestor d0523937c935a9f14a1bd2f37ce3802e17a5cd91; direct #218-vs-#202 comparison = **516 commits ahead / 82 behind** for #218. Comparing each line from the common ancestor yields 40 overlapping changed paths, 37 #202-only paths and 78 #218-only paths. This supersedes the earlier 27 / 50 / 76 path counts; it does not authorize rebase, merge or force-push.
+- **Exact payer source audit:** commission-payer-tahawy.ts calculates each payer as gross minor units × 1,250,000 TAHAWY and total as gross × 2,500,000 TAHAWY, with zero canonical payer remainder. commission-engine.ts derives this snapshot from the same accepted line gross and checks equal-share conservation.
+- **Response/read-model audit:** order.functions.ts::orderPayerResponseFields suppresses whole-minor payer/payable/net values when the exact TAHAWY snapshot is present and returns exact TAHAWY payables/net. customer-orders.functions.ts::withExactPayerPayables checks the equal payer shares and derives the same exact TAHAWY values. The integer-minor v5 fields produced by buyer-paid-commission-pricing.ts still exist in the persisted compatibility envelope; they must not become the source of a payer liability or new entitlement when the exact TAHAWY snapshot is present. commission-pending-vault-writer.ts stores both representations, while separately requiring and validating the exact TAHAWY payer snapshot. Remaining work is to verify every UI, merchant, read, audit and pending-ledger consumer preserves this separation; no end-to-end acceptance is inferred from this source audit.
+- **Documentation corrections on #218:** canonical policy exact payer arithmetic 71a1baded0f3e98e52858e36d7f6e3afdebf132f; commission-engine design reconciliation ab81ece67e926ff0af61873471bffe9625d73439; entitlement-core reconciliation a05eee156497fd92b683b0288e59e022d10d4a75; traceability/source map b77e8de7ab5631e02a8729d017019525e197934e. These are documentation changes; no application source or migration was changed in this sequence.
+- **Acceptance boundary:** keep #202 and #218 unmerged and unrebased. Continue the remaining path classification and exact consumer audit. No collection, funded promotion, reserve release, settlement, payout, production migration, deployment or public release is authorized or claimed.
+
 ## Exact integration and verification correction — 2026-12-03
 
 This is the controlling exact-head correction for the #202/#218 reconciliation. It supersedes older branch, CI, and execution-state snapshots below wherever they conflict; older entries remain historical evidence.
