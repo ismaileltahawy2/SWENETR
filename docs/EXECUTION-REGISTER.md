@@ -2,6 +2,14 @@
 
 
 
+## 2026-12-03 — GitHub Actions pull-request target trigger
+
+- [x] Found that the verify workflow push allowlist included the active #218 branch but the pull_request base-branch allowlist did not. Stacked PRs targeting #218 would therefore not get the intended GitHub Actions gate.
+- [x] Added the existing #218 branch to pull_request.branches in .github/workflows/verify.yml; no new branch created. Commit 0f6e235a7d270298913acb5b57aa259ac737335e.
+- [x] CircleCI ci/circleci: verify passed on exact workflow-change commit 0f6e235a7d270298913acb5b57aa259ac737335e.
+- [ ] GitHub Actions push run 46996820168 is IN_PROGRESS. Job verify passed setup/checkout/Bun setup and version confirmation; dependency installation is in progress; UI/adaptation/lint/typecheck/full Bun and package suites/D1/rollback/backup-restore/Worker/transport/currency/security/build gates have not yet reported a result.
+- **Disposition:** trigger correction is committed; do not treat GitHub Actions or D1 as passed until run 46996820168 completes.
+
 ## 2026-12-03 — #202/#218 overlap audit and V4 ancestry test restoration
 
 - [x] Recompared PR #202 and #218 from common ancestor d0523937c935a9f14a1bd2f37ce3802e17a5cd91. At code/test head 36666c53da1c52272dcae432312c9ae0152361ae, #218 is 557 commits ahead / 82 behind #202. Changed-path sets: 42 overlap, 35 #202-only (33 docs + 2 non-documentation files), 80 #218-only. Direct history remains diverged; no merge/rebase/force-push.
