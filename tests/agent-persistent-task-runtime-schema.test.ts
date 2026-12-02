@@ -120,6 +120,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0221_agent_effect_no_approval_authority_binding.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0301_agent_task_event_reconciliation_invalidation.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0318_allow_exact_approved_effect_transition.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0325_agent_effect_intent_insert_guard_expression_depth.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -184,6 +185,27 @@ function makeD1Adapter(database: Database): TestD1Database {
 afterEach(() => db.close());
 
 describe("persistent agent task runtime migration 0186", () => {
+  test("effect intent insertion retains its full authority proof in depth-bounded guards", () => {
+    const guards = db.query(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN ('trg_agent_effect_intent_insert_guard','trg_agent_effect_intent_insert_workload_guard','trg_agent_effect_intent_insert_grant_guard','trg_agent_effect_intent_insert_policy_guard') ORDER BY name",
+    ).all() as Array<{name:string;sql:string}>;
+    expect(guards.map((guard) => guard.name)).toEqual([
+      "trg_agent_effect_intent_insert_grant_guard",
+      "trg_agent_effect_intent_insert_guard",
+      "trg_agent_effect_intent_insert_policy_guard",
+      "trg_agent_effect_intent_insert_workload_guard",
+    ]);
+    const sql = Object.fromEntries(guards.map((guard) => [guard.name, guard.sql]));
+    expect(sql.trg_agent_effect_intent_insert_guard).toContain("d.policy_decision_id=NEW.policy_decision_id");
+    expect(sql.trg_agent_effect_intent_insert_guard).toContain("l.released_at_epoch_seconds IS NULL");
+    expect(sql.trg_agent_effect_intent_insert_workload_guard).toContain("w.status='active'");
+    expect(sql.trg_agent_effect_intent_insert_workload_guard).toContain("a.lifecycle_state='active'");
+    expect(sql.trg_agent_effect_intent_insert_grant_guard).toContain("g.resource_id=NEW.resource_id");
+    expect(sql.trg_agent_effect_intent_insert_grant_guard).toContain("c.approval_class=NEW.approval_class");
+    expect(sql.trg_agent_effect_intent_insert_policy_guard).toContain("p.decision='allow'");
+    expect(sql.trg_agent_effect_intent_insert_policy_guard).toContain("p.policy_version=NEW.policy_version");
+  });
+
 
 
 
@@ -2711,6 +2733,9 @@ describe("agent task reconciliation evidence migration 0208", () => {
     insertSnapshot(now);
     // Simulate a legacy writer that bypassed the normal running-task insert guard.
     db.query("DROP TRIGGER trg_agent_effect_intent_insert_guard").run();
+    db.query("DROP TRIGGER trg_agent_effect_intent_insert_workload_guard").run();
+    db.query("DROP TRIGGER trg_agent_effect_intent_insert_grant_guard").run();
+    db.query("DROP TRIGGER trg_agent_effect_intent_insert_policy_guard").run();
     db.query(`INSERT INTO agent_effect_intents
       (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,
        effect_type,resource_type,resource_id,operation,policy_version,approval_class,status,

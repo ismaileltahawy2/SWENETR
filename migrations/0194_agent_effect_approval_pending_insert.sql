@@ -1,6 +1,14 @@
 -- Permit only policy-declared approval classes to enter the approval queue.
--- All task, lease, workload, grant and policy checks remain identical to migration 0191.
-DROP TRIGGER trg_agent_effect_intent_insert_guard;
+-- Every authority predicate from migration 0191 is retained in one of four
+-- shallow SQLite guards so Cloudflare D1 can compile the migration safely.
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_grant_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_policy_guard;
+
+-- These guards intentionally partition the same authority proof into four small
+-- predicates. Keeping each SQLite expression shallow avoids D1's expression-depth
+-- ceiling without dropping any task, lease, workload, grant, capability or policy check.
 
 CREATE TRIGGER trg_agent_effect_intent_insert_guard
 BEFORE INSERT ON agent_effect_intents
@@ -9,24 +17,12 @@ WHEN NOT EXISTS (
   FROM agent_tasks t
   JOIN agent_task_dispatches d ON d.dispatch_id=NEW.dispatch_id AND d.task_id=t.task_id
   JOIN agent_task_leases l ON l.lease_id=NEW.lease_id AND l.task_id=t.task_id
-  JOIN agent_workload_identities w ON w.workload_id=NEW.workload_id
-  JOIN agent_registry a ON a.agent_id=w.agent_id
-  JOIN agent_capability_grants g ON g.grant_id=NEW.grant_id
-  JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
-  JOIN agent_policy_decisions p ON p.decision_id=NEW.policy_decision_id
   WHERE t.task_id=NEW.task_id
     AND NEW.approval_id IS NULL
-    AND (
-      (NEW.approval_class='none' AND NEW.status='prepared')
-      OR (NEW.approval_class IN ('human','owner') AND NEW.status='approval_pending')
-    )
-    AND d.task_id=t.task_id
+    AND ((NEW.approval_class='none' AND NEW.status='prepared') OR (NEW.approval_class IN ('human','owner') AND NEW.status='approval_pending'))
     AND t.status='running'
     AND t.execution_started_at_epoch_seconds IS NOT NULL
     AND t.current_lease_id=NEW.lease_id
-    AND t.assigned_agent_id=w.agent_id
-    AND t.tenant_id=g.tenant_id
-    AND t.required_capability_id=g.capability_id
     AND t.resource_type=NEW.resource_type
     AND t.resource_id=NEW.resource_id
     AND t.operation=NEW.operation
@@ -41,11 +37,40 @@ WHEN NOT EXISTS (
     AND l.released_at_epoch_seconds IS NULL
     AND l.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
     AND l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-    AND w.agent_id=t.assigned_agent_id
+    AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds)
+)
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_workload_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  JOIN agent_workload_identities w ON w.workload_id=NEW.workload_id
+  JOIN agent_registry a ON a.agent_id=w.agent_id
+  WHERE t.task_id=NEW.task_id
+    AND t.assigned_agent_id=w.agent_id
     AND w.status='active'
     AND w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
     AND w.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
     AND a.lifecycle_state='active'
+)
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_grant_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  JOIN agent_capability_grants g ON g.grant_id=NEW.grant_id
+  JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+  WHERE t.task_id=NEW.task_id
+    AND t.tenant_id=g.tenant_id
+    AND t.required_capability_id=g.capability_id
     AND g.workload_id=NEW.workload_id
     AND g.status='active'
     AND g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
@@ -56,6 +81,18 @@ WHEN NOT EXISTS (
     AND g.policy_version=NEW.policy_version
     AND c.status='active'
     AND c.approval_class=NEW.approval_class
+)
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_policy_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  JOIN agent_policy_decisions p ON p.decision_id=NEW.policy_decision_id
+  WHERE t.task_id=NEW.task_id
     AND p.decision='allow'
     AND p.workload_id=NEW.workload_id
     AND p.grant_id=NEW.grant_id
@@ -67,9 +104,7 @@ WHEN NOT EXISTS (
     AND p.policy_version=NEW.policy_version
     AND p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
     AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds)
-    AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds)
 )
 BEGIN
   SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
 END;
-

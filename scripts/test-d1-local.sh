@@ -1451,6 +1451,19 @@ for TRIGGER in \
   }
 done
 
+for TRIGGER in \
+  trg_agent_effect_intent_insert_guard \
+  trg_agent_effect_intent_insert_workload_guard \
+  trg_agent_effect_intent_insert_grant_guard \
+  trg_agent_effect_intent_insert_policy_guard; do
+  EFFECT_INSERT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EFFECT_INSERT_GUARD_SQL"
+  printf '%s' "$EFFECT_INSERT_GUARD_SQL" | grep -Fq 'effect intent must bind to a live running task, lease, exact grant and allow decision' || {
+    echo "D1 smoke check failed: split effect-intent authorization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 # 0277 merchant-gross snapshot immutability, including the one-time safe
 # initialization window for legacy orders that have no commission allocation.
 MERCHANT_GROSS_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_merchant_gross_snapshot_immutable';")"
