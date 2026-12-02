@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Registration-version and SQLite rebuild parity branches
+
+- PR #234 `arch/registration-tree-v1-parity-20261202` at `701b1324a0de5c69ac125f1606cd4868d39959bc` corrects only the stale migration 0161 header: current order creation and fulfillment explicitly snapshot `REGISTRATION_TREE_RULE_V1` (child-double-parent), while V2 remains historical compatibility. This is a comment-only source-traceability correction; no SQL/runtime behavior changes.
+- PR #235 `fix/termux-d1-migration-chain-20261202` at `d2f35c20b35527ca82ab74b95c7c1522fab07e65` is based on PR #233 and ports the verified `PRAGMA legacy_alter_table = ON/OFF` guard around migration 0133's `commission_allocations` replacement. PR #202's base branch already carries this fix; PR #218's 0133 variant did not. This candidate keeps both D1 owner-approval and SQLite rebuild corrections on one branch.
+- PR #235 exact-head CircleCI is PENDING; no GitHub Actions or Termux result is associated with the exact SHA. Termux Issue #215 now targets #235 exact head; no device output, captured logs or exit code 0 is available.
+- PR #218 remains 492 ahead / 82 behind #202; these small follow-ups do not merge, rebase or rewrite the divergent history. PR #234 and #235 remain Draft/open. No production migration or financial activation occurred.
+
 ## 2026-12-02 — Exact-head status refresh after owner-approval tests
 
 - PR #233 remains at `1c55c6c6289ec0402a51dee3f844a2c637e30624`; its exact-head CircleCI verify is SUCCESS and GitHub reports mergeable=true. GitHub Actions has no run for this SHA. Termux Issue #215 body points to this exact SHA but no runner output, comment or exit code 0 is available.
