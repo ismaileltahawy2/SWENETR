@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — PR #226 exact-head evidence correction
+
+- Live PR metadata and `main...arch/implementation-evidence-reconciliation-20261202` comparison confirm PR #226 head `720fa027665c27fd0331d72b8ea914bab79b8e18`, 27 commits ahead / 0 behind `main`, with GitHub reporting the graph mergeable.
+- The exact-head combined status endpoint returns `ci/circleci: verify` = FAILURE. This supersedes earlier SUCCESS status records for the same SHA; the failure target is CircleCI job `3f2fa1d2-67f1-4086-a7b0-b97cf656d33f`. Step-level logs are not available in the current connection, so no root cause is inferred.
+- Earlier references to head `303621731e5effe9b9c3b852c5db6bd0065e11e3`, 26-ahead ancestry and a green exact-head check are stale and retained only as historical evidence.
+- PR #226 remains Draft/open and unmerged. This correction is documentation-only; no application source, migration, test, financial runtime, merge, deployment or publication behavior changed.
+
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
 ## 2026-12-02 — Exact-head rerun resumed
