@@ -2,6 +2,15 @@
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
+## 2026-12-02 — Follow-up live-head correction
+
+- PR #218 advanced again to `22ed4e1df0f58e20258cb3c1eb048b4cb6fe88c1`. CircleCI succeeds on this exact head. GitHub Actions run `46878923502` was cancelled at the Lint stage after setup, install, UI contract and adaptation contract had succeeded; typecheck, full Bun suite and downstream package/D1/Worker/security/build checks did not run. The cancelled run was explicitly re-requested; the rerun is queued/pending at this snapshot. Issue #215 now targets this exact current SHA; no Termux device result or exit code 0 exists.
+- PR #226 remains at `38f28ccd55821736f0e43ecd0e24d034555f8157`, 25 ahead / 0 behind `main`, and GitHub reports the PR graph mergeable. The latest CircleCI status on that exact SHA is FAILURE, despite two earlier SUCCESS status records for the same context on the same commit; the newest status is the one recorded as current. No step-level logs are available and no cause is inferred.
+- PR #169 remains at `2ed47cd67b572d5ebcc9f969b042ce08f177862d` with CircleCI FAILURE. Full Actions merge verification `46775915097` remains 1,840 passed / 187 failed on merge ref `7f6f0c1c0fd14342163d48d9e3df6b3aba467661`; focused TAHAWY verification `46775915172` passed 64 tests / 7 files.
+- PR #202 remains at `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`, CircleCI FAILURE, and diverges from current PR #169 base by 123 ahead / 78 behind. GitHub reports non-mergeable.
+- Issue #215 payload was updated from #218 SHA `88ac68c415b0bd87484fd75bdf0286a88d0ba98b` to `22ed4e1df0f58e20258cb3c1eb048b4cb6fe88c1` after the branch advanced. No Termux execution is claimed.
+- No merge, deployment, production migration, commission collection, funded promotion, reserve release, settlement, payout, wallet transfer, FX or public publication occurred or was authorized.
+
 ## 2026-12-02 — Live exact-head correction and dependency reordering
 
 - Architecture PR #226 remains Draft/open on `c6d125de7a302c40b60f1f2e794cbe425d5e0c9f`, 24 commits ahead / 0 behind `main`. Live GitHub metadata reports `mergeable=true`, but the exact-head CircleCI context `ci/circleci: verify` is FAILURE. The connected GitHub interface does not expose step-level CircleCI logs; no cause is inferred. This is a documentation-only candidate and is not accepted or merged.
