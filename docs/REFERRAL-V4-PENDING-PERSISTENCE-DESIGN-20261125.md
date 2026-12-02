@@ -1,14 +1,24 @@
 # Referral V4 Pending Persistence — Design Contract (2026-11-25)
 
-## Status and scope
+> **Current implementation supersession — 2026-12-03:** The missing-persistence and unwired-writer statements in the original 2026-11-25/26 checkpoints are superseded by the integrated #218 source. Both currency-minor and exact-TAHAWY V4 pending projections are part of the same atomic fulfillment/vault batch, with shared canonical evidence and two required commit markers. Populated SQLite regression tests are authored; this does not claim current exact-head full-test completion or hosted D1 acceptance.
 
-This specifies the missing persistence layer between the pure V4 referral settlement planner and any later settlement/promotion workflow. It is an unfunded pending-accounting design only. It does not authorize allocation posting, collection, reserve release, payout, cash Budget Surplus posting, TAHAWY issuance, settlement, migration application, or promotion. Existing V2 destination snapshots and historical V2/V3 settlement records remain immutable.
+## Current status and scope — source integration correction 2026-12-03
 
-## Confirmed source boundary
+This document began as the 2026-11-25 design for a persistence layer that was then missing. That initial status is historical. The current PR #218 source integrates both V4 unit domains:
 
-The pending commission vault currently stores the fulfilled order's immutable commission and fulfillment evidence. Migration 0281 persists a V2 destination plan as normalized pending destination lines, pending Budget Surplus mirrors, and a completeness commit marker.
+- Migration 0285 provides currency-minor V4 pending plan/line/Surplus-mirror/commit persistence.
+- Migration 0308 provides the exact TAHAWY V4 pending projection with canonical decimal-text amounts and its own plan/line/Surplus-mirror/commit records.
+- `commission-pending-referral-v4-writer.ts` builds both plans exclusively from immutable pending-vault evidence and the exact source pools.
+- The fulfillment coordinator appends currency-minor and TAHAWY V4 statements to the same atomic D1 batch as the vault/order/route evidence and existing V2 source commit. Both V4 domains are bound to the same canonical referral evidence snapshot/digest, and both commit markers are required.
+- Replay validation recomputes plan/evidence digests, checks exact source pools, compares persisted lines/mirrors, verifies both unit domains and rejects duplicate or mismatched commits.
 
-The pure V4 planner produces independent vertical and horizontal referral lines for currency minor units or TAHAWY. It does not persist them. Its line shape is not interchangeable with the V2 destination-line shape: an unverified V4 vertical pool is one held line with no selected subpath, while the V2 schema requires a concrete vertical destination. The V2 commit marker therefore cannot prove V4 persistence.
+The plans are **pending and unfunded accounting evidence**, not a second canonical commission journal. This integration does not authorize funded canonical-journal posting, Budget Surplus cash posting, reserve release, promotion, settlement, collection, TAHAWY issuance, payout, migration application to production, or deployment. Those remain separate acceptance and approval gates. Historical V2 destination snapshots and V2/V3 settlement records remain immutable.
+
+## Source and persistence boundary
+
+The pending commission vault stores the fulfilled order's immutable commission and fulfillment evidence. Migration 0281 persists the historical/V2 destination plan and its pending Budget Surplus mirrors. V4 does not reuse V2 line identity: its currency-minor and TAHAWY projections have their own line identities, unit domains, mirrors and commit markers.
+
+The V4 planner still produces independent vertical and horizontal lines, but the lines are no longer planner-only. Migration 0285 persists currency-minor V4 plans; migration 0308 persists the exact TAHAWY V4 projection. A V2 commit alone is insufficient to prove V4 completion: each unit domain must independently conserve its own source pools, match its canonical evidence and plan digests, and have its own commit marker.
 
 ## Immutable source envelope
 
