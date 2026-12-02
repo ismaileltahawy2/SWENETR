@@ -1,10 +1,14 @@
--- Forward-only D1 compatibility repair for the effect-intent insert guard.
--- The original 0194 guard validates task, dispatch, lease, workload, capability
--- and policy in one NOT EXISTS expression. D1 rejects that expression tree at
--- its depth limit even though the same source compiles in Bun SQLite.
--- Preserve every predicate, but isolate the checks into small independent guards.
+-- D1-safe effect-intent insert authorization guards.
+-- The original effect-intent proof combined approval state and several task
+-- predicates in one WHEN expression. Keep every predicate, but give each
+-- independent invariant its own small trigger so D1's expression-depth limit
+-- is not exceeded when the ordered migration chain is replayed.
 
 DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_task_state_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_task_lease_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_task_operation_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_task_deadline_guard;
 
 CREATE TRIGGER trg_agent_effect_intent_insert_guard
 BEFORE INSERT ON agent_effect_intents
@@ -13,19 +17,58 @@ WHEN NEW.approval_id IS NOT NULL
     (NEW.approval_class='none' AND NEW.status='prepared')
     OR (NEW.approval_class IN ('human','owner') AND NEW.status='approval_pending')
   )
-  OR NOT EXISTS (
-    SELECT 1
-    FROM agent_tasks t
-    WHERE t.task_id=NEW.task_id
-      AND t.status='running'
-      AND t.execution_started_at_epoch_seconds IS NOT NULL
-      AND t.current_lease_id=NEW.lease_id
-      AND t.resource_type=NEW.resource_type
-      AND t.resource_id=NEW.resource_id
-      AND t.operation=NEW.operation
-      AND t.policy_version=NEW.policy_version
-      AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds)
-  )
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_task_state_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  WHERE t.task_id=NEW.task_id
+    AND t.status='running'
+    AND t.execution_started_at_epoch_seconds IS NOT NULL
+)
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_task_lease_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  WHERE t.task_id=NEW.task_id
+    AND t.current_lease_id=NEW.lease_id
+)
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_task_operation_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  WHERE t.task_id=NEW.task_id
+    AND t.resource_type=NEW.resource_type
+    AND t.resource_id=NEW.resource_id
+    AND t.operation=NEW.operation
+    AND t.policy_version=NEW.policy_version
+)
+BEGIN
+  SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
+END;
+
+CREATE TRIGGER trg_agent_effect_intent_insert_task_deadline_guard
+BEFORE INSERT ON agent_effect_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM agent_tasks t
+  WHERE t.task_id=NEW.task_id
+    AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds)
+)
 BEGIN
   SELECT RAISE(ABORT,'effect intent must bind to a live running task, lease, exact grant and allow decision');
 END;
