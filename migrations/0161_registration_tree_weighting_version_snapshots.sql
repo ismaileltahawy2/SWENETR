@@ -40,7 +40,6 @@ ALTER TABLE commission_referral_settlements
     'registration-tree-v2-parent-double-child'
   ));
 
--- Order writers explicitly choose v2; legacy workers may still create v1 orders.
 CREATE TRIGGER trg_orders_registration_tree_rule_version_immutable
 BEFORE UPDATE OF referral_tree_rule_version ON orders
 WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
