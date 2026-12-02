@@ -5,6 +5,8 @@
 **Last reconciled:** 2026-12-02  
 **Scope:** Product architecture, domain authority, approved policy boundaries, dependency order and release controls
 
+**Controlling business-policy source:** [Canonical Policy Baseline](../SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This Control Plane translates policy into architecture; it does not supersede or amend that baseline.
+
 ## 1. Product vision and operating model
 
 SWENETR (Smart Trade Network) is an AI-operated commerce network connecting customers, merchants and suppliers. It coordinates a sale across eligible merchants when the first merchant cannot fulfill it, preserving the customer's choice and the full route history. The product is a commerce operating system, not merely a storefront or a conventional product catalogue.
@@ -88,7 +90,7 @@ These are allocations of the commission, not extra customer charges and not perc
 - Beneficiaries are the actual verified ancestors on the specific referred account's registration chain, at most one account per level. Siblings, peers and unrelated accounts at the same depth are not beneficiaries.
 - **Approved tree weighting is child-double-parent from root to leaf:** 1 level = 1; 2 levels = 1:2; 3 levels = 1:2:4; 4 levels = 1:2:4:8; generally (1:2:4:...:2^{n-1}). Each child receives twice its parent's weight. Compute exact rational shares with integer arithmetic; floor first, then distribute indivisible units by largest fractional remainder, with ties resolved in root-to-leaf order.
 - The executing account is excluded from its own registration ancestry reward.
-- **Version compatibility:** `registration-tree-v1-child-double-parent` is the active child-double-parent rule (root-to-leaf 1:2:4:8); `registration-tree-v2-parent-double-child` is retained only for historical root-heavy snapshots. PR #218's current order writer explicitly snapshots `REGISTRATION_TREE_RULE_V1`; its versioned weighting module retains V2 for historical snapshots. Migration 0161 on current #218 head `dea19caba74433700d6eafec8ce5272f821d33e4` still has stale header prose claiming current order placement snapshots V2. PR #202 contains corrected V1 header prose, but PR #218 is now 491 commits ahead / 81 behind current base head `da856c5d081a61c9fe3ecf67f8bd496f658834de` (merge base `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`); those branches are genuinely diverged and the correction is not yet in #218. Neither source branch is integrated into `main`; verify order → allocation → reward/settlement version equality after an explicit reviewed integration. Preserve all historical V2 snapshots without reinterpretation. The 2026-11-07 root-heavy interpretation is superseded by the owner's explicit 2026-11-05 correction; no later owner reversal is recorded.
+- **Version compatibility:** `registration-tree-v1-child-double-parent` is the active child-double-parent rule (root-to-leaf 1:2:4:8); `registration-tree-v2-parent-double-child` is retained only for historical root-heavy snapshots. PR #218's order writer explicitly imports and snapshots `REGISTRATION_TREE_RULE_V1`; its versioned weighting module retains V2 for historical snapshots. The migration 0161 header on #218 originally claimed current placement snapshots V2, contradicting the actual V1 writer and the owner-approved baseline. Draft PR #234 (`701b1324a0de5c69ac125f1606cd4868d39959bc`, CircleCI SUCCESS, mergeable=true) proposes a comment-only correction; no schema/runtime behavior changes. PR #218 is 492 commits ahead / 82 behind current base head `80e66d99168ba4454358180138f9ec7d76a92dbf` (merge base `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`); the branches are genuinely diverged. PR #235 (`d2f35c20b35527ca82ab74b95c7c1522fab07e65`, CircleCI SUCCESS, mergeable=true) is based on the PR #233 owner-approval depth repair and ports the SQLite `legacy_alter_table` guard around migration 0133's table replacement. PR #233 preserves the correlated owner-approval proof using row-value comparisons and adds persistent tests for self-review, wrong requester and overlong approval expiry; its latest exact-head CircleCI passed. These follow-ups do not integrate the 82 base-only commits into #218 or resolve its branch divergence. Neither #218 nor these follow-up branches are integrated into `main`; after reviewed integration, verify order → allocation → reward/settlement version equality and all exact-head gates. Preserve historical V2 snapshots without reinterpretation. The 2026-11-07 root-heavy interpretation is superseded by the owner's explicit 2026-11-05 correction; no later owner reversal is recorded.
 
 ### 5.4 Horizontal merchant transaction referral
 
@@ -131,7 +133,7 @@ Keep separate dimensions for project, Association, vertical referral, horizontal
 
 ## 7. Cross-artifact propagation
 
-Every material owner-approved decision is propagated in one bounded work package to:
+Every material owner-approved decision is propagated in one bounded work package, using the [Canonical Policy Baseline](../SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) as the sole current business-policy authority and the [Policy-to-Architecture Traceability](../SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md) as its implementation mapping, to:
 1. Knowledge Base index and decision record;
 2. architecture and domain contracts;
 3. Master Plan and dependency graph;
