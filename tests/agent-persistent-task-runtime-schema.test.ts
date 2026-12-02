@@ -1413,6 +1413,7 @@ describe("persistent agent task runtime migration 0186", () => {
     const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
     const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
       taskId:"task:approval-proof",idempotencyKey:"dispatch:approval-proof:idem",dispatchLifetimeSeconds:180,
+      deferApprovalToEffect:true,
     });
     expect(dispatch.status).toBe("dispatched");
     if(dispatch.status!=="dispatched") return;
