@@ -1354,6 +1354,79 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(byName.get("trg_agent_approval_requires_live_owner_workload_guard")).toContain("a.lifecycle_state='active'");
     expect(byName.get("trg_agent_approval_requires_live_owner_grant_guard")).toContain("c.approval_class='owner'");
     expect(byName.get("trg_agent_approval_requires_live_owner_policy_guard")).toContain("p.decision='allow'");
+
+    const predicateContracts: Record<string, string[]> = {
+      trg_agent_approval_requires_live_owner_shape_guard: [
+        "NEW.authority_class<>'owner'",
+        "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
+        "NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds",
+        "NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)",
+      ],
+      trg_agent_approval_requires_live_owner_effect_guard: [
+        "e.effect_sha256=NEW.effect_sha256",
+        "e.policy_version=NEW.policy_version",
+        "e.approval_class='owner'",
+        "e.status='approval_pending'",
+        "e.approval_id IS NULL",
+        "e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds",
+        "e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
+        "e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
+        "NEW.requester_principal_type='agent'",
+        "NEW.requester_principal_id=e.workload_id",
+        "NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)",
+        "t.status='running'",
+        "t.current_lease_id=e.lease_id",
+      ],
+      trg_agent_approval_requires_live_owner_lease_dispatch_guard: [
+        "l.task_id=t.task_id",
+        "l.dispatch_id=d.dispatch_id",
+        "l.workload_id=e.workload_id",
+        "l.released_at_epoch_seconds IS NULL",
+        "l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
+        "d.task_id=t.task_id",
+        "d.status='claimed'",
+        "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
+      ],
+      trg_agent_approval_requires_live_owner_workload_guard: [
+        "t.assigned_agent_id=w.agent_id",
+        "w.status='active'",
+        "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
+        "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
+        "a.lifecycle_state='active'",
+      ],
+      trg_agent_approval_requires_live_owner_grant_guard: [
+        "t.tenant_id=g.tenant_id",
+        "t.required_capability_id=g.capability_id",
+        "g.workload_id=e.workload_id",
+        "g.status='active'",
+        "g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
+        "g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
+        "g.resource_type=e.resource_type",
+        "g.resource_id=e.resource_id",
+        "g.operation=e.operation",
+        "g.policy_version=e.policy_version",
+        "c.status='active'",
+        "c.approval_class='owner'",
+      ],
+      trg_agent_approval_requires_live_owner_policy_guard: [
+        "p.decision='allow'",
+        "p.workload_id=e.workload_id",
+        "p.grant_id=e.grant_id",
+        "p.tenant_id=t.tenant_id",
+        "p.capability_id=t.required_capability_id",
+        "p.resource_type=e.resource_type",
+        "p.resource_id=e.resource_id",
+        "p.operation=e.operation",
+        "p.policy_version=e.policy_version",
+        "p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
+        "(p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)",
+      ],
+    };
+    for (const [guardName, predicates] of Object.entries(predicateContracts)) {
+      const sql = byName.get(guardName);
+      expect(sql, guardName).toBeDefined();
+      for (const predicate of predicates) expect(sql, guardName).toContain(predicate);
+    }
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_requires_live_owner_authority'").all())
       .toEqual([]);
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect'").all())
