@@ -99,22 +99,50 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
 done
 
 
-# Migration 0325 replaces the D1-depth-sensitive monolithic effect-intent
-# insert guard with equivalent bounded task/dispatch/lease/workload/grant/policy
-# guards. Assert every independent validation trigger survives local D1 apply.
+# Migration 0325 keeps every effect-intent authorization predicate in a
+# separate bounded trigger. Check the final D1 schema and the effective bodies,
+# not only source-file presence.
 for TRIGGER in \
   trg_agent_effect_intent_insert_guard \
+  trg_agent_effect_intent_insert_task_state_guard \
+  trg_agent_effect_intent_insert_task_lease_guard \
+  trg_agent_effect_intent_insert_task_operation_guard \
+  trg_agent_effect_intent_insert_task_deadline_guard \
   trg_agent_effect_intent_insert_dispatch_guard \
   trg_agent_effect_intent_insert_lease_guard \
   trg_agent_effect_intent_insert_workload_guard \
   trg_agent_effect_intent_insert_grant_guard \
   trg_agent_effect_intent_insert_policy_guard; do
   EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s\\n' "$EFFECT_INTENT_GUARD_CHECK"
   printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
     exit 1
   }
+done
+
+for SPEC in \
+  'trg_agent_effect_intent_insert_guard|NEW.approval_id IS NOT NULL|approval_class IN' \
+  'trg_agent_effect_intent_insert_task_state_guard|t.status=''running''|execution_started_at_epoch_seconds IS NOT NULL' \
+  'trg_agent_effect_intent_insert_task_lease_guard|t.current_lease_id=NEW.lease_id' \
+  'trg_agent_effect_intent_insert_task_operation_guard|t.resource_type=NEW.resource_type|t.resource_id=NEW.resource_id|t.operation=NEW.operation|t.policy_version=NEW.policy_version' \
+  'trg_agent_effect_intent_insert_task_deadline_guard|t.deadline_epoch_seconds IS NULL|t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds'; do
+  TRIGGER="${SPEC%%|*}"
+  REMAINING="${SPEC#*|}"
+  BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$BODY"
+  while [[ -n "$REMAINING" ]]; do
+    REQUIRED_SQL="${REMAINING%%|*}"
+    if [[ "$REMAINING" == *'|'* ]]; then
+      REMAINING="${REMAINING#*|}"
+    else
+      REMAINING=""
+    fi
+    printf '%s' "$BODY" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: task/approval guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
 done
 
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
