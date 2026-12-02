@@ -7,8 +7,6 @@
 -- is retained only for historical compatibility; an older worker that omits
 -- the version defaults to v1 and must fail closed against an explicit V2 order.
 -- Horizontal transaction-referral rows deliberately have no tree-weighting version.
--- New order placement currently writes V1. Explicit V2 values are retained for
--- historical compatibility and may only be processed when copied end-to-end.
 
 ALTER TABLE orders
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
@@ -42,6 +40,8 @@ ALTER TABLE commission_referral_settlements
     'registration-tree-v2-parent-double-child'
   ));
 
+-- New order placement currently writes V1. Explicit V2 values are retained for
+-- historical compatibility and may only be processed when copied end-to-end.
 CREATE TRIGGER trg_orders_registration_tree_rule_version_immutable
 BEFORE UPDATE OF referral_tree_rule_version ON orders
 WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
