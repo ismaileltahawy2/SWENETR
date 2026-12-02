@@ -58,7 +58,7 @@ Merchant listing price + quantity + currency
                  +----+-----+
                       |
                       v
-       Reserve / held entitlement / V3 plan
+       Pending vault / V2 source snapshot + V4 plans
           |           |            |
           v           v            v
        Rewards    TAHAWY hold   Budget Surplus
@@ -105,8 +105,10 @@ The component sum must equal the commission amount exactly. Current V4 planning 
 | Referral tree rewards | `referral_tree_rewards` | Verified registration ancestry beneficiaries | Horizontal route beneficiaries |
 | Transaction referral rewards | `transaction_referral_rewards` | Verified merchant-to-merchant route participants | Registration ancestry |
 | Referral reserve reclassification | `commission_referral_settlements`, `commission_reserve_reclassifications`, balance view | Append-only source-reserve consumption/destination links | Direct reserve status update or duplicate reward insert |
-| V3 referral plan | `commission_referral_v3_settlements`, pool transfers, settlement lines | Versioned evidence-backed planned dispositions | Payout or reserve release |
-| V3 TAHAWY hold | `commission_referral_v3_tahawy_holds`, hold lines | Separate reservation of TAHAWY source pools | Cash reserve or wallet credit |
+| Historical V3 referral plan | `commission_referral_v3_settlements`, pool transfers, settlement lines | Immutable historical/compatibility plan and source-preserving transfer evidence; replay only | New V4 destination allocation or current cross-mechanism transfer |
+| Historical V3 TAHAWY hold | `commission_referral_v3_tahawy_holds`, hold lines | Immutable historical/compatibility TAHAWY source hold | New V4 pending plan or cash reserve |
+| V4 pending referral plans | `commission_pending_referral_v4_plans`, `commission_pending_referral_v4_lines`, `commission_pending_referral_v4_budget_surplus_entries`, `commission_pending_referral_v4_plan_commits` | Unfunded currency-minor independent-pool lines and pending Budget Surplus mirrors, bound to the immutable vault/V2 source commit | Canonical funded journal posting, reserve release, payout or V4 TAHAWY unit values |
+| V4 pending TAHAWY plans | `commission_pending_referral_v4_tahawy_plans`, `commission_pending_referral_v4_tahawy_lines`, `commission_pending_referral_v4_tahawy_budget_surplus_entries`, `commission_pending_referral_v4_tahawy_plan_commits` | Unfunded exact-decimal TAHAWY projection of the same canonical V4 evidence, matched to the canonical pending TAHAWY source lines | Cash minor-unit arithmetic, parallel commission journal, issuance or payout |
 | Association cash rewards | `association_pool_rewards` / Association reward tables | Eligible merchant Association shares | Referral rewards or project share |
 | TAHAWY component accrual | `commission_component_accruals` | Exact per-component precision accruals with source currency | Live-currency minor-unit ledger |
 | TAHAWY Association rewards | `association_reward_tahawy` | Exact eligible Association precision shares | Cash Association pool |
@@ -117,7 +119,7 @@ The component sum must equal the commission amount exactly. Current V4 planning 
 
 The exact schema/trigger owner must be preserved in every future migration. Do not collapse these ledgers for convenience.
 
-## 5. Referral reserve and V3 architecture
+## 5. Referral reserve compatibility and V4 pending architecture
 
 ### 5.1 Existing V2 shared reserve
 
@@ -125,24 +127,23 @@ The V2 contract uses a single `commission_reserves.bucket_key='referral'` source
 
 This is a compatibility boundary. The shared reserve does not mean the two components may be treated as one discretionary pool.
 
-### 5.2 V3 plan/fulfillment path
+### 5.2 Historical V3 opt-in path
 
-Current source has a V3 fulfillment branch in `updateOrderStatus` guarded by `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED === "true"`. When enabled, it:
-- loads authoritative merchant-vertical, customer-vertical and horizontal-route preflights;
-- requires complete evidence and exact horizontal eligibility snapshots;
-- preserves original broad-mechanism source pools at fulfillment;
-- builds one atomic D1 batch with V3 enrollment/evidence and the fulfillment transition;
-- later allows an owner-only `prepareOwnerReferralV3Settlement` call to persist the plan and read it back.
+The repository retains a historical V3 fulfillment/settlement branch in `updateOrderStatus`, guarded by `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED === "true"`. It loads order-bound vertical/horizontal evidence, snapshots legacy V3 enrollment/transfer facts and has an owner-only preparation command. The feature-flag regression asserts tracked non-test Wrangler configurations omit this flag; only isolated V3 HTTP/RPC test configuration sets it to `"true"`. Therefore this branch is **not shown as enabled outside its opt-in/test configuration and is not the current new-policy allocation path**. Its records and transfer semantics remain immutable compatibility history.
 
-The feature-flag test asserts all tracked non-test Wrangler configs omit the flag; only the isolated V3 HTTP/RPC test configuration sets it to `"true"`. Therefore V3 is **implemented behind an opt-in/test-only configuration path, not shown as enabled in production**.
-
-V3 settlement lines may be rewards, Budget Surplus or held dispositions. The plan is not payout. The owner-only preparation response explicitly states:
+V3 settlement lines may be rewards, Budget Surplus or held dispositions. The plan is not payout. The owner-only historical preparation response explicitly states:
 - referral reserve released = false;
 - reward payout enabled = false;
 - SWENETR issuance enabled = false;
 - live currency moved = false.
 
-### 5.3 Closed policy question — no cross-mechanism transfer
+### 5.3 Current V4 pending-persistence path
+
+The current #218 fulfillment path builds the currency-minor and exact-TAHAWY V4 pending plans from the immutable pending-vault source snapshot. The corresponding writer `commission-pending-referral-v4-writer.ts` builds canonical plan/line/Surplus-mirror/commit statements for each unit domain. The fulfillment coordinator appends both statement sets to the same atomic D1 batch as the vault, route evidence, order transition and V2 source destination commit. Both unit domains share the same canonical evidence JSON/digest and each commit marker is required before success.
+
+Migration 0285 persists currency-minor V4 plans; migration 0308 persists the TAHAWY projection in canonical decimal text. Replay verifies source pools, policy/evidence/plan digests, exact lines and mirrors, idempotency and both commits. This establishes source integration and authored populated-SQLite regression coverage only. These V4 records remain pending/unfunded and are not a funded journal, reserve release, Budget Surplus cash posting, promotion, settlement or payout. Hosted D1, Termux and production acceptance remain separate and unverified.
+
+### 5.4 Closed policy question — no cross-mechanism transfer
 
 The former V2 helper behavior that transferred the combined referral amount to the sole available broad mechanism is **historical compatibility behavior only**. The former V3 design's source-preserving transfer notes are also historical and do not authorize a new transfer.
 
@@ -163,13 +164,13 @@ Current source routing is documented in `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABI
 - V3 TAHAWY holds are separate from cash commission reserves; a cashless V3 source must not create a cash reserve.
 - Compensation is line-specific: return only the exact reversed beneficiary line and original source mechanism. Do not release the aggregate reserve/hold or reopen the original claim source.
 - The latest controlling wallet specification says the canonical SWENETR denomination remains unresolved. No issuance, mining, redemption, live-currency conversion, payout or market trading is active.
-- Current TAHAWY new-claim restrictions include EGP/two-minor-digit boundaries; do not generalize to multi-currency without a separate approved registry/precision design.
+- The legacy `recordMyTahawyAggregationChoice` account-aggregation claim path has an EGP/two-minor-digit restriction in its own guards. Do not generalize that path's restriction to the separate per-order commission payer snapshot, and do not treat an active currency registry as evidence that every TAHAWY/FX writer supports every currency; inspect each writer's own source contract.
 
 ## 7. FX display boundary
 
-The CBE official-rate provider and arithmetic helpers exist as isolated read-only primitives. The customer account has a display-currency preference. The provider/quote-to-product display path is not established as active customer-facing functionality in this source audit.
+The product-listing source now reads the authenticated customer's display-currency preference and, for eligible EGP-priced products, obtains a CBE official-rate observation and appends an indicative display-price equivalent through the isolated display-price adapter. The response is `private, no-store`; the CBE observation remains request-scoped. A missing preference, unsupported target or provider failure returns the original merchant-listed price unchanged. Merchants, public visitors and non-customer actors receive the original listed price.
 
-Permitted future scope is indicative display only, with explicit customer selection and freshness/source checks. Unsupported/stale quote falls back to the original merchant price. FX must not rewrite order currency/price snapshots or feed commissions, reports, TAHAWY, reserves, wallets or settlements.
+This is an implemented source/UI read path, but runtime/Worker acceptance remains subject to the exact-head transport and currency-runtime checks. FX is display-only: it must not rewrite merchant/order currency or price snapshots, commission basis, reports, TAHAWY, reserves, wallets, settlement or payout.
 
 ## 8. Historical 1% → 2.5% restatement proposal — superseded 2026-11-21
 
@@ -184,8 +185,9 @@ Migration 0134 and the preview calculator/endpoints remain preserved as historic
 | Referral pool semantics | **RESOLVED 2026-11-24:** total commission destinations are project 50% / Association 10% / horizontal 20% / vertical 20%; legacy component encoding is project 50 / vertical 20 / horizontal 20 / Association 10 | Canonical baseline and V4 source/evidence acceptance; preserve historical policy-version snapshots |
 | Broad mechanism transfer | **RESOLVED 2026-11-24:** no cross-transfer. Each absent mechanism goes only to its own Budget Surplus slice; unverified evidence remains held | Keep V2/V3 transfer logic replay-only; block it from new V4 writes |
 | Tree weighting | **RESOLVED:** new orders use V1 root-to-leaf 1:2:4:8…; V2 root-heavy 4:2:1 is historical replay only | Verify exact V1 snapshot and ancestry evidence on the current order/fulfillment path |
-| V3 activation | Conditional code exists; tracked non-test configs omit feature flag; isolated test config enables it | No activation without separate owner authorization and acceptance |
-| Referral settlement | V3 plan/owner preparation exists; reserve remains held | Design and approve a separate reward/reclassification executor, legal/accounting and acceptance |
+| Historical V3 activation | Conditional compatibility branch exists; tracked non-test configs omit its feature flag; isolated test config enables it | Do not select V3 transfer semantics for new V4 allocation; preserve replay compatibility |
+| V4 pending persistence | Currency-minor and exact-TAHAWY V4 plans are integrated in the same fulfillment/vault batch with shared evidence and two required commit markers | Verify full tests, hosted D1 and replay; then separately design/approve funded canonical posting and exactly-once promotion |
+| Funded referral settlement | V4 plans remain pending/unfunded; no reserve release or payout is implied | Separate owner/legal/accounting approval, funded journal writer, reconciliation and idempotent promotion acceptance |
 | TAHAWY compensation | Design specifies exact source-line return; no claim of production implementation | Complete schema/API/populated Worker/D1 tests before any activation |
 | Historical restatement | Preview artifacts exist but are inert; no restatement is due or authorized | No action unless genuine qualifying historical sales are later evidenced and the owner separately reopens the decision |
 | FX display | CBE adapter exists; no active quote serving/storefront path established | Finish source/freshness/selection/UI gates; display-only |
