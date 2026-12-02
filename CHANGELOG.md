@@ -253,3 +253,11 @@ All notable architecture, policy and implementation changes are recorded here. E
 - Supersedes the 2026-11-07 root-heavy interpretation: the owner's explicit 2026-11-05 correction is child-double-parent, root-to-leaf 1:2:4 (and 1:2:4:8 for four levels). Each child receives twice its parent.
 - Keep `registration-tree-v1-child-double-parent` as the active rule. Preserve `registration-tree-v2-parent-double-child` only for historical snapshots; do not reinterpret or recalculate prior entitlements.
 - This correction does not alter the independent 20% vertical and 20% horizontal pools or the 50/10/20/20 commission component split.
+
+## 2026-12-02 — Registration weighting source-comment parity
+
+- Reconciled the active order writer and fulfillment checks with the owner-approved `registration-tree-v1-child-double-parent` rule; V2 remains historical compatibility only.
+- Corrected migration 0161 header prose on the isolated PR #234 follow-up branch based on exact PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3` (3 commits ahead / 0 behind).
+- Follow-up commit: `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1`. The committed diff is limited to the stale header comment and two aligned trigger error-message strings; no SQL statement, schema, or runtime behavior changed.
+- Exact-head CI is not yet recorded. This source-comment correction is not merged and does not establish full order → allocation → reward/settlement parity or historical migration acceptance.
+- Documentation evidence refreshed separately on the architecture reconciliation branch. No financial runtime, production migration, deployment, settlement, payout or public launch was activated.
