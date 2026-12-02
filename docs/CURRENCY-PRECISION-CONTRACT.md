@@ -1,3 +1,5 @@
+> **Implementation status correction — 2026-12-03:** This document's original 2026-11-05/06 registry requirements are design provenance. The current #218 source now implements an owner-only bulk ISO 4217 import/approval workflow against SIX List One, an immutable version/event/current-registry model, and product create/reprice guards that read active approved definitions and snapshot precision/version. The implementation requires explicit owner authentication, a reason and confirmation phrase; the workflow has not been invoked or verified against a live database in this review, so no active currency count or foreign-currency production availability is claimed. Runtime `Intl` is diagnostic only. The current scope is all eligible numeric-precision transaction-currency rows that pass the parser's fund/special-code exclusions—not every ISO XML row. Historical EGP-only and “no registry exists” checkpoints below are superseded as source-state descriptions. No FX settlement, commission posting, TAHAWY conversion, payout or production deployment is authorized.
+
 # SWENETR Currency Precision Contract — P0-A2 Design
 
 **Status:** Design contract; not an activation authorization.  
@@ -38,13 +40,16 @@
 7. Test migration from a clean schema and a populated pre-migration fixture. Preserve legacy unknown provenance rather than fabricating it.
 8. Recheck CircleCI on the exact final commit and inspect failures before acceptance.
 
-## Current evidence and open items
+## Current source and registry state — 2026-12-03
 
-- `getCurrencyMinorDigits` currently uses runtime `Intl` metadata and fails closed for unsupported/malformed codes.
-- TAHAWY aggregation claim creation derives precision on the server; clients cannot supply it.
-- Migration `0119_tahawy_aggregation_source_amount_required.sql` enforces source amount/currency matching for new claims.
-- The current aggregation book persists `source_minor_digits`, but not a registry/policy version that can reproduce its provenance.
-- SIX is now independently verified as the official ISO 4217 Maintenance Agency and its current List One XML endpoint is identified. Project approval to bundle/use the dataset, reuse/licensing terms, the supported-for-commerce subset, and evidence-backed treatment of historical rows remain open. Do not bypass these gates by using an invented ICU version.
+- `src/lib/commerce/currency-minor-units.ts` exports `getRuntimeCurrencyFractionDigits` for runtime ICU/Intl diagnostics only. The helper explicitly denies authority for accounting precision, commerce eligibility, commissions or financial snapshots.
+- `src/lib/api/product.functions.ts` contains the owner-only `importAndApproveAllIso4217Currencies` workflow. It fetches the current SIX ISO 4217 List One XML directly from the official source, validates the publication/root/row structure, computes a SHA-256 over the received artifact, and derives a source-release identity from its publication date.
+- The import requires the authenticated configured project owner, a non-empty approval reason, and the exact confirmation phrase `اعتماد جميع عملات ISO 4217`. It excludes fund rows and designated non-transaction/special codes, skips rows without a numeric minor-unit value, validates duplicate definitions, and refuses partial/inconsistent imports. It writes immutable currency-definition versions, source-bound registry events/current pointers and withdrawal records in one D1 batch, then reads back and checks the active definitions.
+- Product creation and merchant price updates now query the active approved currency registry and snapshot the definition version and minor-unit precision. Public product reads join against the active registry/version. Unsupported, withdrawn or unapproved currencies fail closed.
+- **Activation state is not inferred from source presence.** The owner-only status endpoint can report the actual database state, but this source review did not query a live database or invoke the import. Therefore it does not establish that all eligible SIX definitions have already been activated in any deployed environment.
+- “All ISO currencies” means all rows eligible under the implemented parser and allow/deny rules, not every XML record. Fund instruments, precious metals/testing/special codes excluded by the implementation, rows marked N.A., and no-code records are not automatically approved as ordinary commerce currencies.
+- Existing financial rows must keep their own precision and provenance; do not assign the latest registry release retroactively. New order, commission and TAHAWY writers must inherit the active approved definition bound to the immutable source order.
+- SIX is the selected official source in the current owner-gated importer. This code does not authorize FX conversion in financial reporting, commissions, reserves, wallets, TAHAWY, settlement or payout. Product-display FX remains separate and indicative only.
 
 
 ## Diagnostic evidence added — 2026-11-05
