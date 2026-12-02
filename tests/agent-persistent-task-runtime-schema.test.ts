@@ -2710,17 +2710,20 @@ describe("agent task reconciliation evidence migration 0208", () => {
     quarantineTask(now);
     insertCase(now);
     insertSnapshot(now);
-    // Simulate a legacy writer that bypassed the normal running-task insert guard.
-    for (const trigger of [
-      "trg_agent_effect_intent_insert_guard",
-      "trg_agent_effect_intent_insert_dispatch_guard",
-      "trg_agent_effect_intent_insert_lease_guard",
-      "trg_agent_effect_intent_insert_workload_guard",
-      "trg_agent_effect_intent_insert_grant_guard",
-      "trg_agent_effect_intent_insert_policy_guard",
-    ]) {
-      db.query(`DROP TRIGGER ${trigger}`).run();
+    // Simulate a legacy writer that bypassed every insert-time guard. Query
+    // sqlite_schema rather than maintaining a fixed list: forward migrations may
+    // split the guard further, and leaving even one guard installed invalidates
+    // this test's intended legacy-write scenario.
+    const insertGuardNames = db.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND tbl_name='agent_effect_intents' AND name LIKE 'trg_agent_effect_intent_insert%' ORDER BY name",
+    ).all().map(({ name }) => name);
+    expect(insertGuardNames.length).toBeGreaterThan(0);
+    for (const trigger of insertGuardNames) {
+      db.exec(`DROP TRIGGER IF EXISTS "${trigger.replaceAll('"', '""')}"`);
     }
+    expect(db.query<{ count: number }, []>(
+      "SELECT count(*) AS count FROM sqlite_schema WHERE type='trigger' AND tbl_name='agent_effect_intents' AND name LIKE 'trg_agent_effect_intent_insert%'",
+    ).get()).toEqual({ count: 0 });
     db.query(`INSERT INTO agent_effect_intents
       (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,
        effect_type,resource_type,resource_id,operation,policy_version,approval_class,status,
