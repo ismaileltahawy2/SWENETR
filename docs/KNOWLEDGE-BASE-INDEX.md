@@ -1,8 +1,8 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
 **Current index date:** 2026-12-03  
-**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Exact checked head before this index update: `601a987b6b78699af3eb0b02ff8838994a0477a4`; CircleCI `ci/circleci: verify` = **PENDING**; GitHub Actions `pull_request` runs: none recorded. Preceding checkpoint `c84f03183d1b53d5d2d5c31d4b58fa65dde328fa` passed CircleCI; do not reuse that result for the newer head. This is not hosted D1 or Termux acceptance.  
-**Divergence control:** against PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, PR #218 is **536 commits ahead / 82 behind** (common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`). Changed-path comparison from that ancestor: **41 overlap, 36 #202-only (34 documents + 2 non-documentation files), 79 #218-only**. PR #202 exact-head CircleCI = **FAILURE**. Keep both PRs open and separate. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.
+**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Exact checked head before this index update: `4f5f151d4fef37e5ae1bd652cb3c1923cafc672e`; CircleCI `ci/circleci: verify` = **PENDING**; GitHub Actions `pull_request` runs: none recorded. Preceding checkpoint `127986f5f0c92ac02a7dbb0c90442eb3aa2f0262` passed CircleCI; do not reuse that result for the newer head. This is not hosted D1 or Termux acceptance.  
+**Divergence control:** against PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, PR #218 is **540 commits ahead / 82 behind** (common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`). Changed-path comparison from that ancestor: **41 overlap, 36 #202-only (34 documents + 2 non-documentation files), 79 #218-only**. PR #202 exact-head CircleCI = **FAILURE**. Keep both PRs open and separate. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
@@ -41,7 +41,7 @@ When sources conflict, record the conflict and block dependent implementation. D
 ## 3. Canonical project records
 ## 3A. PR #202-only documents — preserved source references, not copied
 
-The following files exist on PR #202 at immutable source revision [80e66d99168ba4454358180138f9ec7d76a92dbf](https://github.com/ismaileltahawy2/SWENETR/tree/80e66d99168ba4454358180138f9ec7d76a92dbf), but are not files on the current #218 branch. Links intentionally target that exact revision. This preserves provenance without creating broken in-branch relative links.
+The following 33 documents exist on PR #202 at immutable source revision [80e66d99168ba4454358180138f9ec7d76a92dbf](https://github.com/ismaileltahawy2/SWENETR/tree/80e66d99168ba4454358180138f9ec7d76a92dbf), but are not files on the current #218 branch. Links intentionally target that exact revision. This preserves provenance without creating broken in-branch relative links.
 
 | PR #202 source file | Current disposition on #218 |
 |---|---|
@@ -53,7 +53,6 @@ The following files exist on PR #202 at immutable source revision [80e66d99168ba
 | [CHANGELOG.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/CHANGELOG.md) | Historical dated change notes; not a current #218 changelog. Use governance and execution register for current status. |
 | [COMMISSION-ENGINE-FULL-INVENTORY-20261126.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/COMMISSION-ENGINE-FULL-INVENTORY-20261126.md) | Dated inventory; current central engine/source routing is mapped by traceability and commission design. |
 | [COMMISSION-PAYER-TAHAWY-EQUAL-SPLIT-CORRECTION-20261127.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/COMMISSION-PAYER-TAHAWY-EQUAL-SPLIT-CORRECTION-20261127.md) | Exact equal-share rule is recorded in canonical policy and traceability; retain as decision provenance. |
-| [COMMISSION-PENDING-VAULT-DESIGN-20261124.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/COMMISSION-PENDING-VAULT-DESIGN-20261124.md) | A current-path copy exists on #218; see the in-branch design and launch-gate contract. |
 | [COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md) | Explicitly withdrawn historical proposal; no retroactive restatement or synthetic receivable is authorized. |
 | [CURRENCY-PRECISION-CONTRACT.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/CURRENCY-PRECISION-CONTRACT.md) | Precision provenance/registry design; not activation authorization. Current accepted snapshots and precision boundaries are mapped in canonical policy and traceability. |
 | [CURRENCY-PRECISION-REGISTRY-PLAN.md](https://github.com/ismaileltahawy2/SWENETR/blob/80e66d99168ba4454358180138f9ec7d76a92dbf/docs/CURRENCY-PRECISION-REGISTRY-PLAN.md) | Dated proposal; registry seeding or broader currency enablement remains gated by source-rights and migration acceptance. |
