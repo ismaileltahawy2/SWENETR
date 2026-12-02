@@ -114,7 +114,7 @@ for TRIGGER in \
   trg_agent_effect_intent_insert_grant_guard \
   trg_agent_effect_intent_insert_policy_guard; do
   EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s\n' "$EFFECT_INTENT_GUARD_CHECK"
   printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
     exit 1
@@ -130,7 +130,7 @@ for SPEC in \
   TRIGGER="${SPEC%%|*}"
   REMAINING="${SPEC#*|}"
   BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$BODY"
+  printf '%s\n' "$BODY"
   while [[ -n "$REMAINING" ]]; do
     REQUIRED_SQL="${REMAINING%%|*}"
     if [[ "$REMAINING" == *'|'* ]]; then
@@ -1329,7 +1329,7 @@ done
 
 # 0269: canonical positive TAHAWY Association amounts remain text-backed and exact.
 ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_amount_canonical';")"
-printf '%s\\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
+printf '%s\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
 for REQUIRED_SQL in \
   "typeof(NEW.amount_tahawy) <> 'text'" \
   "NEW.amount_tahawy GLOB '*[^0-9]*'" \
