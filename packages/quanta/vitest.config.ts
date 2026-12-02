@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^@higgsfield-ai\\/icons(\\/.*)?$/,
+        find: /^@higgsfield-ai\/icons(\/.*)?$/,
         replacement: QUANTA_ICONS_SHIM,
       },
     ],
