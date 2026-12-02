@@ -1,5 +1,22 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Exact #202/#218 reconciliation checkpoint — 2026-12-03 (current)
+
+This entry supersedes every older branch-count, file-count, and exact-head CI statement below. Older checkpoint entries remain historical records and must not be read as current status.
+
+- **PR #218 current branch head:** `6fef24e0dea776e3b75f5b05ce08c517d833a53c`. Exact-head CircleCI `ci/circleci: verify` = **SUCCESS**. GitHub Actions `pull_request` runs for this SHA: **none recorded**.
+- **PR #202 current comparison head:** `80e66d99168ba4454358180138f9ec7d76a92dbf`. Exact-head CircleCI = **FAILURE**. GitHub Actions `pull_request` runs: **none recorded**.
+- **Branch ancestry:** common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; direct comparison remains **diverged**, #218 is **570 commits ahead / 82 behind** #202. From the common ancestor, #202 changes **77 files / 82 commits** and #218 changes **123 files / 570 commits**. Changed-path comparison: **42 shared, 35 #202-only (33 documents + 2 non-documentation files), 81 #218-only**. No merge, rebase, force-push, or branch creation occurred.
+- **#202-only non-documentation review is closed at source level:**
+  1. `migrations/0161_registration_tree_weighting_version_snapshots.sql` is byte-identical on both branches (blob SHA `da151c336da2c73257601e59f6cc3ad6244e6b13`).
+  2. #202's broader horizontal `verified_absent` provenance in `src/lib/commerce/referral-v3-order-evidence.ts` is not transplanted. The canonical producer emits `stockout_route_order_intents.accepted_order_preflight` for absence, while `stockout_route_chain_sessions.order_bound_fulfillment_evidence` proves a fulfilled present route; migration 0313 enforces the accepted-preflight source for absence. #218 now has a negative regression test rejecting the fulfilled-route source when relabeled as absence (commit `2756f2d2414b3aef99b880093abafc8fea125ac0`).
+  3. #202's additional legacy `budget_surplus_entries` fixture columns are unused. The test asserts that the collected-cash ledger remains empty; actual pending surplus is written to `commission_pending_budget_surplus_entries`. No fixture expansion was needed.
+- **Policy-document reconciliation:** canonical baseline, policy-to-architecture traceability, Master Plan, Knowledge Base Index, launch-gate design, financial-flow architecture, owner-policy addendum, and tree-weighting decision now point to current policy and preserve dated historical content as provenance. Current new-order policy is V1 root-to-leaf 1:2:4:8…, current destination semantics are project 50% / Association 10% / horizontal 20% / vertical 20%, and the pools do not cross-transfer. The gate is default OFF; the zero basis value is a storage sentinel only.
+- **Remaining #202-only documents:** 33 source documents remain individually classified in the Knowledge Base index. Their source references stay pinned to #202's immutable SHA; do not copy stale drafts/status checkpoints wholesale. Continue reconciling high-impact finance, currency, referral and agent-architecture material individually.
+- **Verification boundary:** CircleCI success does not establish GitHub Actions local-D1 migration smoke, hosted D1, Android Termux, Worker/browser end-to-end, concurrency/rollback under hosted D1, funded journal posting, reserve release, promotion, settlement, or payout. Issue #215 still has no accepted runner result.
+- No production migration, gate opening, collection, funded posting/promotion, reserve release, settlement, payout, deployment, or public release is authorized or claimed.
+
+
 ## GitHub Actions target-branch trigger correction — 2026-12-03
 
 This update supersedes the preceding CI checkpoint for the workflow configuration.
