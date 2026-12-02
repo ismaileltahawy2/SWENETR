@@ -1,4 +1,4 @@
-> **Authority and status correction — 2026-12-03:** This document is subordinate to [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md). Dated architecture snapshot; policy and implementation statements below are subordinate to the canonical baseline and current source branch. Any older 1% rate, buyer-pays-full rule, integer-minor 13/12 payer rule, 4:2:1 weighting, cross-mechanism transfer, old destination semantics, NULL-only gate wording, or stale CI/branch status is historical evidence only and must not govern current writes. Current source integration is PR #218; source presence and hosted CI do not prove hosted D1, Termux, production, settlement or payout acceptance. No financial activation or deployment is authorized.
+> **Authority and status correction — 2026-12-03:** This document is subordinate to [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md). Dated architecture snapshot; policy and implementation statements below are subordinate to the canonical baseline and current source branch. The current default-closed gate permits order creation/merchant acceptance but blocks fulfillment until the same accepted order is activated in place after authorized gate opening; the zero basis sentinel is storage-only. The old unresolved-question rows below are now explicitly closed by the resolution table, and the V2/V3 broad-pool transfer behavior is replay-only. Any older 1% rate, buyer-pays-full rule, integer-minor 13/12 payer rule, 4:2:1 weighting, cross-mechanism transfer, old destination semantics, NULL-only gate wording, or stale CI/branch status is historical evidence only and must not govern current writes. Current source integration is PR #218; source presence and hosted CI do not prove hosted D1, Termux, production, settlement or payout acceptance. No financial activation or deployment is authorized.
 
 # Current financial-policy amendment — 2026-11-24
 
@@ -39,13 +39,13 @@ Merchant listing price + quantity + currency
       - rate / payer / split / rule versions
                  |
                  v
-        Confirmed fulfillment event
+        Authorized fulfillment (only after gate-on snapshot)
                  |
                  v
        2.5% gross commission calculation
                  |
                  v
-     50 / 20 / 20 / 10 component allocation
+     Legacy component-column encoding (50 / 20 / 20 / 10)\n     Current meaning: project 50 / vertical 20 / horizontal 20 / Association 10
        |          |          |          |
        v          v          v          v
     Project     Vertical  Horizontal  Association
@@ -85,13 +85,11 @@ Direct source evidence:
 
 ### 3.2 Component split
 
-The pure helper `calculateFixedCommissionComponents` assigns the total commission as:
-- 50% project;
-- 20% referral tree / vertical mechanism;
-- 20% transaction referral / horizontal mechanism;
-- 10% Merchant Association.
+The persisted legacy component-column order remains project / vertical-tree / horizontal-transaction / Association, numerically 50/20/20/10. The **current business meaning** is project 50%, Association 10%, horizontal merchant-only 20%, and vertical two-sided registration referral 20%. Do not read the column order as a different business allocation, and do not create a second policy or journal to make labels appear reordered.
 
-It uses integer minor units, largest-remainder apportionment and a fixed tie order: project, referral tree, transaction referral, Association. The component sum must equal the commission amount exactly.
+Current new-write policy uses exact TAHAWY payer responsibility (buyer 125bp + seller 125bp) separately from destination allocation. Calculate from seller-accepted merchandise gross only; shipping, taxes, administrative fees and platform-funded discounts are excluded. The old buyer-only fee projection and whole-minor legacy columns are compatibility representations, not a replacement for the exact TAHAWY payer snapshot.
+
+The component sum must equal the commission amount exactly. Current V4 planning keeps vertical and horizontal pools independent: a missing eligible path routes only its own component to Budget Surplus; incomplete evidence remains held.
 
 **Important distinction:** this helper defines the source component pools. It does not establish beneficiary eligibility, route attribution, reserve release or payout.
 
@@ -100,7 +98,7 @@ It uses integer minor units, largest-remainder apportionment and a fixed tie ord
 | Financial instrument / ledger | Core source objects | Purpose | Forbidden substitution |
 |---|---|---|---|
 | Order commercial snapshot | `orders` buyer-paid snapshot columns | Historical merchant gross, buyer fee, currency, payer and policy facts | Current product price or display FX |
-| Commission allocation | `commission_allocations` | Immutable 2.5% total and 50/20/20/10 component facts | Mutable settings or UI calculations |
+| Commission allocation | `commission_allocations` | Immutable 2.5% total and legacy-encoded 50/20/20/10 components interpreted as project 50 / vertical 20 / horizontal 20 / Association 10 under the applicable policy version | Mutable settings or UI calculations |
 | Cash commission reserve | `commission_reserves` | Held cash-minor-unit source reservation | TAHAWY precision, Budget Surplus or user wallet |
 | Referral tree rewards | `referral_tree_rewards` | Verified registration ancestry beneficiaries | Horizontal route beneficiaries |
 | Transaction referral rewards | `transaction_referral_rewards` | Verified merchant-to-merchant route participants | Registration ancestry |
@@ -142,15 +140,18 @@ V3 settlement lines may be rewards, Budget Surplus or held dispositions. The pla
 - SWENETR issuance enabled = false;
 - live currency moved = false.
 
-### 5.3 Sole-available-mechanism transfer conflict
+### 5.3 Closed policy question — no cross-mechanism transfer
 
-The current V2 helper `resolveReferralChannelMinorShares` can transfer the full combined referral amount to the only available broad mechanism (for example, a test expects a 20 + 20 source to become 0 + 40 when the tree path is absent and transaction path is present).
+The former V2 helper behavior that transferred the combined referral amount to the sole available broad mechanism is **historical compatibility behavior only**. The former V3 design's source-preserving transfer notes are also historical and do not authorize a new transfer.
 
-The V3 planner and V3 fulfillment comments instead preserve the original 20/20 broad source pools at fulfillment and record an evidence-backed transfer in a separate V3 plan when a broad mechanism is verified absent.
+The owner-approved current policy is settled:
 
-However, the 2026-11-05 owner-policy clarification in `COMMISSION-ENTITLEMENT-CORE.md` says reallocation occurs only between subpaths inside the same mechanism and that vertical and horizontal pools never transfer value to one another. This directly conflicts with the broad-mechanism transfer behavior documented in the V3 design and tested in the current helper.
+- The horizontal merchant-only pool is independently 20% of total commission. If it has no eligible merchant route, only that horizontal amount goes to Budget Surplus.
+- The vertical registration-referral pool is independently 20%. Its merchant-side and customer-side paths begin at 10% each. If one side is authoritatively absent and the other is verified present with eligible recipients, the present side receives the full vertical 20%. If both sides are authoritatively absent, the vertical amount goes to Budget Surplus.
+- Unverified or incomplete evidence is held within the affected mechanism; it is not absence and cannot trigger a transfer or Budget Surplus disposition.
+- Neither horizontal nor vertical may transfer value to the other. V2/V3 transfer helpers are replay/compatibility-only and must not be selected for new V4 allocations.
 
-**Owner decision required:** confirm whether a verified-absent vertical or horizontal mechanism may transfer its entire 20% pool to the other mechanism, or whether reallocation is permitted only within that mechanism's own subpaths. Until confirmed, do not change V2/V3 allocation behavior or activate V3.
+Current source routing is documented in `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. If a legacy helper can still produce cross-mechanism transfers, treat that caller as a blocked new-write path until it is isolated to historical replay or removed from current routing. Do not alter immutable historical reserve, plan, reward or ledger rows to simulate the current policy.
 
 ## 6. TAHAWY and currency boundaries
 
@@ -178,9 +179,9 @@ Migration 0134 and the preview calculator/endpoints remain preserved as historic
 
 | Gate | Current conflict/evidence | Required resolution |
 |---|---|---|
-| Referral pool semantics | Fixed 50/20/20/10 model = 40% referral components; older/latest owner shorthand may describe a 20% total referral pool | Owner confirms exact active model and all subpaths |
-| Broad mechanism transfer | V2 helper can move the full 40% to one broad mechanism; V3 planner records source-preserving transfer; policy doc says vertical/horizontal never transfer | Owner confirms whether transfer is prohibited or allowed |
-| Tree weighting | Commission core says 1:2:4; tree decision says v2 4:2:1; prior owner direction says 1:2:4 | Owner confirms new-order version; historical snapshots remain immutable |
+| Referral pool semantics | **RESOLVED 2026-11-24:** total commission destinations are project 50% / Association 10% / horizontal 20% / vertical 20%; legacy component encoding is project 50 / vertical 20 / horizontal 20 / Association 10 | Canonical baseline and V4 source/evidence acceptance; preserve historical policy-version snapshots |
+| Broad mechanism transfer | **RESOLVED 2026-11-24:** no cross-transfer. Each absent mechanism goes only to its own Budget Surplus slice; unverified evidence remains held | Keep V2/V3 transfer logic replay-only; block it from new V4 writes |
+| Tree weighting | **RESOLVED:** new orders use V1 root-to-leaf 1:2:4:8…; V2 root-heavy 4:2:1 is historical replay only | Verify exact V1 snapshot and ancestry evidence on the current order/fulfillment path |
 | V3 activation | Conditional code exists; tracked non-test configs omit feature flag; isolated test config enables it | No activation without separate owner authorization and acceptance |
 | Referral settlement | V3 plan/owner preparation exists; reserve remains held | Design and approve a separate reward/reclassification executor, legal/accounting and acceptance |
 | TAHAWY compensation | Design specifies exact source-line return; no claim of production implementation | Complete schema/API/populated Worker/D1 tests before any activation |
