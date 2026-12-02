@@ -98,6 +98,25 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
   }
 done
 
+
+# Migration 0325 replaces the D1-depth-sensitive monolithic effect-intent
+# insert guard with equivalent bounded task/dispatch/lease/workload/grant/policy
+# guards. Assert every independent validation trigger survives local D1 apply.
+for TRIGGER in \
+  trg_agent_effect_intent_insert_guard \
+  trg_agent_effect_intent_insert_dispatch_guard \
+  trg_agent_effect_intent_insert_lease_guard \
+  trg_agent_effect_intent_insert_workload_guard \
+  trg_agent_effect_intent_insert_grant_guard \
+  trg_agent_effect_intent_insert_policy_guard; do
+  EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
