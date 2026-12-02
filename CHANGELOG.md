@@ -2,10 +2,20 @@
 
 ## 2026-12-02 — PR #226 exact-head evidence correction
 
-- Live PR metadata and `main...arch/implementation-evidence-reconciliation-20261202` comparison confirm PR #226 head `720fa027665c27fd0331d72b8ea914bab79b8e18`, 27 commits ahead / 0 behind `main`, with GitHub reporting the graph mergeable.
+- Live PR metadata and `main...arch/implementation-evidence-reconciliation-20261202` comparison confirm PR #226 head `121bf7bdab9ed940f72fceffe80e6223c4122a29`, 30 commits ahead / 0 behind `main`, with GitHub reporting the graph mergeable.
 - The exact-head combined status endpoint returns `ci/circleci: verify` = FAILURE. This supersedes earlier SUCCESS status records for the same SHA; the failure target is CircleCI job `3f2fa1d2-67f1-4086-a7b0-b97cf656d33f`. Step-level logs are not available in the current connection, so no root cause is inferred.
 - Earlier references to head `303621731e5effe9b9c3b852c5db6bd0065e11e3`, 26-ahead ancestry and a green exact-head check are stale and retained only as historical evidence.
 - PR #226 remains Draft/open and unmerged. This correction is documentation-only; no application source, migration, test, financial runtime, merge, deployment or publication behavior changed.
+
+## 2026-12-02 — PR #218 current-head verification and V1 source traceability
+
+- PR #218 is at `7b7157a06563910cfa34161562fe8a82d1cf308d`. CircleCI `ci/circleci: verify` is SUCCESS on that SHA. GitHub Actions run `46882625855` is IN_PROGRESS: UI contract, adaptation contract, lint and typecheck passed; the full Bun suite is running. FNF, FNF React, Quanta, D1 migration/rollback/backup-restore, Worker, server transport, currency precision, security and production build remain pending.
+- The preceding PR #218 head `c0e07c6c83be63e6645e7c9dfc56a5fcb9b60de6` failed one legacy-effect fixture test because the test removed only a subset of the insert guards. The current #218 head discovers all `agent_effect_intents` insert triggers from `sqlite_schema`, drops them only within the legacy-writer fixture, and verifies none remain. Run `46882625855` is the first exact-head verification of this repair; no pass is claimed until it completes.
+- Termux Issue #215 targets exact #218 SHA `7b7157a06563910cfa34161562fe8a82d1cf308d`; no device result or exit code 0 is posted.
+- Source at #218 explicitly snapshots `REGISTRATION_TREE_RULE_V1` during order placement and retains V2 as the historical root-heavy version. Its migration 0161 still has a stale header claiming current writers snapshot V2; PR #202's base branch has the corrected V1 header. PR #218 is 490 commits ahead / 2 behind that base and needs those two base commits reconciled before source/migration parity is exact.
+- PR #202 remains CircleCI-failing and non-mergeable at `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`, 123 commits ahead / 78 behind PR #169. PR #169 remains CircleCI-failing; full Actions run `46775915097` failed 1,840 / 2,027 tests (187 failures), while focused TAHAWY run `46775915172` passed 64 tests / 7 files.
+- PR #226 is now at `121bf7bdab9ed940f72fceffe80e6223c4122a29`, 30 ahead / 0 behind `main`, graph-mergeable, but its exact-head CircleCI check remains FAILURE; no step logs are available and no cause is inferred.
+- No merge, deployment, production migration, commission collection, funded promotion, reserve release, settlement, payout, wallet transfer, FX or public publication was performed or authorized.
 
 All notable architecture, policy and implementation changes are recorded here. Entries are append-only; superseded decisions remain part of project history.
 
