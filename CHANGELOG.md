@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — PR #233 expanded regression exact-head verification
+
+- PR #233 exact head `1c55c6c6289ec0402a51dee3f844a2c637e30624` now has CircleCI `ci/circleci: verify` SUCCESS and GitHub reports the draft PR mergeable=true. This is the current head after persistent owner-approval regression additions; the preceding `d61a4a6...` CI pass is not substituted for the new exact SHA.
+- The owner-approval test now checks that default pre-dispatch approval returns `needs_approval` and creates no dispatch, then explicitly exercises trusted `deferApprovalToEffect=true` to verify effect-level approval. It rejects self-review by the mission requester, a mismatched requester/workload and approval expiry beyond the effect expiry before accepting the valid owner approval.
+- GitHub Actions has no run associated with `1c55c6c...`; hosted D1 migration smoke and Termux Issue #215 remain pending. Issue #215 now targets this exact SHA; no device result or exit code 0 is claimed.
+- No production migration, external adapter execution, financial posting, collection, reserve release, settlement, payout, deployment or public publication occurred.
+
 ## 2026-12-02 — Owner-approval depth regression coverage
 
 - PR #233 latest head is `1c55c6c6289ec0402a51dee3f844a2c637e30624`, based directly on PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3`; GitHub reports mergeable=true and exact-head CircleCI is PENDING. The preceding PR #233 head `d61a4a6...` had exact-head CircleCI SUCCESS and passed local SQLite expression-depth-100 validation plus synthetic exact-positive/mismatched-grant-negative checks.
