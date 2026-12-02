@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Exact-head status refresh after owner-approval tests
+
+- PR #233 remains at `1c55c6c6289ec0402a51dee3f844a2c637e30624`; its exact-head CircleCI verify is SUCCESS and GitHub reports mergeable=true. GitHub Actions has no run for this SHA. Termux Issue #215 body points to this exact SHA but no runner output, comment or exit code 0 is available.
+- PR #202 remains 125 ahead / 0 behind PR #169 and GitHub reports mergeable=true, but its latest exact-head CircleCI status has changed to FAILURE. Do not retain the earlier SUCCESS label in the active evidence tables.
+- PR #226 docs branch head is now `488a0f6898f7001e1686a90b9af33891810476fe`, 52 ahead / 0 behind `main`; GitHub reports mergeable=false and exact-head CircleCI is PENDING. It remains Draft/open and unmerged.
+- PR #218 remains 492 ahead / 82 behind current #202 head and non-mergeable. PR #169 exact-head CircleCI remains FAILURE. These states are independent; a pass on #233 does not clear them.
+
 ## 2026-12-02 — PR #233 expanded regression exact-head verification
 
 - PR #233 exact head `1c55c6c6289ec0402a51dee3f844a2c637e30624` now has CircleCI `ci/circleci: verify` SUCCESS and GitHub reports the draft PR mergeable=true. This is the current head after persistent owner-approval regression additions; the preceding `d61a4a6...` CI pass is not substituted for the new exact SHA.
