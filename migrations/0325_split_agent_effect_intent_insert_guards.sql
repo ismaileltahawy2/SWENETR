@@ -5,6 +5,11 @@
 -- Preserve every predicate, but isolate the checks into small independent guards.
 
 DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_dispatch_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_lease_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_grant_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_intent_insert_policy_guard;
 
 CREATE TRIGGER trg_agent_effect_intent_insert_guard
 BEFORE INSERT ON agent_effect_intents
