@@ -284,3 +284,9 @@ All notable architecture, policy and implementation changes are recorded here. E
 - PR #236 adds a test-only negative regression for the migration 0290 order-to-TAHAWY-vault tree-version guard. Exact head `427c58bb07e5094585ec3641f7ffe33d8ff103d1`: one file changed, 22 additions; compare 1 ahead / 0 behind PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3`; GitHub reports mergeable=true; exact-head `ci/circleci: verify` SUCCESS. PR #236 remains Draft/open and unmerged.
 - The latest rechecked exact-head CircleCI states for PR #234 `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1` and PR #235 `3677ddc04dd4ab6c18a12b9745d695f5eef4e853` are both FAILURE, superseding earlier SUCCESS records; step-level logs were not accessible and no failure cause is inferred.
 - Termux Issue #215 remains open with zero comments and no runner result or device exit code 0. No merge, production migration, live financial execution, deployment or publication was performed.
+
+## 2026-12-02 — PR #226 latest exact-head status supersession
+
+- The prior entry recorded exact-head `ci/circleci: verify` SUCCESS on PR #226 head `ec0519f8eb51fa28c95a60031681f4188312e309`. The branch subsequently advanced to `f2cab79048cb787399842e97df512dbdec96a526` (130 ahead / 0 behind `main`); the latest combined status on that exact head is **FAILURE**, and current PR metadata reports mergeable=false.
+- Step-level CircleCI logs were unavailable in this review. No failure cause is inferred. PR #226 remains Draft/open and unmerged; any later documentation commits require a new exact-head check.
+- PR #236's separate test-only head `427c58bb07e5094585ec3641f7ffe33d8ff103d1` continues to report exact-head CircleCI SUCCESS; PR #234 and PR #235 current exact-head statuses remain FAILURE.
