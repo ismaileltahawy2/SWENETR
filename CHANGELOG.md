@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-02 — D1 migration 0195 follow-up
+
+- Exact PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3` Actions run `46885379369`: full Bun suite PASS and FNF, FNF React and Quanta package suites PASS. Local D1 migration smoke then failed at migration 0195 trigger `trg_agent_approval_requires_live_owner_authority` with SQLite expression depth 100. All later D1 rollback, backup/restore, Worker, transport, currency, security and production build gates were skipped.
+- The preceding D1 failure at migration 0325 (duplicate split effect-intent triggers) was fixed on #218 head `431a5f9` by dropping all six existing guards before recreating them.
+- Open draft PR #233 `fix/d1-owner-approval-guard-depth-20261202` at `d61a4a68e62d8ee3632d7395dc065474f24d05cd` keeps the owner-approval authorization proof in one correlated EXISTS query and reduces expression depth using row-value comparisons. This preserves binding to the same effect row, avoiding cross-row matching that independent EXISTS triggers could permit.
+- Local SQLite validation with expression-depth limit 100 passed trigger compilation, an exact authorized owner-approval fixture and rejection of a mismatched capability-grant resource. Exact-head CircleCI `ci/circleci: verify` passed. Hosted D1 smoke, GitHub Actions full run and Termux remain pending; Issue #215 now targets this exact SHA and has no runner result.
+- PR #232 was closed as a redundant draft after discovering its base PR #218 head `431a5f9` already contained the six-drop migration fix. No merge, production migration, deployment or financial activation occurred.
+
+## 2026-12-02 — Current dependency graph checkpoint
+
+- PR #218 remains 492 ahead / 82 behind current #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, merge base `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; branches are diverged and #218 is non-mergeable.
+- PR #202 is 125 ahead / 0 behind PR #169, GitHub reports mergeable=true and exact-head CircleCI SUCCESS. PR #169 exact-head CircleCI remains FAILURE.
+- PR #226 docs candidate head `7242e78520b3df508f8d8deaae79044d818d5031` is 40 ahead / 0 behind `main`, graph-mergeable, but exact-head CircleCI FAILURE. Documentation candidate remains Draft/open and unmerged.
+
 ## 2026-12-02 — PR #226 post-refresh exact-head checkpoint
 
 - After the current D1 root-cause/branch-graph documentation updates, PR #226 head is `4d6ca5a00dd5c999969888dd79a80862e4ace585`; the live compare to `main` is 35 ahead / 0 behind.
