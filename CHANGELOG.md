@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Canonical policy baseline imported into architecture workspace
+
+- Imported the owner-approved `SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`, its policy-to-architecture traceability specification and the policy archive register into the architecture documentation branch unchanged from PR #202's base branch. The Knowledge Base now identifies the canonical baseline as the sole current business-policy source, traceability as implementation mapping only, and the archive register as historical provenance only.
+- Updated the Architecture Control Plane to defer business-policy authority to the canonical baseline and reconciled the V1/V2 registration-weighting paragraph with PR #234 and the actual V1 order writer.
+- PR #235 exact head `d2f35c20b35527ca82ab74b95c7c1522fab07e65` retains CircleCI SUCCESS; it is the combined #233+#235 candidate with owner-approval row-value guard and the migration 0133 `legacy_alter_table` compatibility repair. GitHub Actions and Termux/device remain pending; Issue #215 still has no runner output or exit code 0.
+- PR #233's standalone combined status is currently PENDING; do not reuse its earlier SUCCESS to label the current check. PR #235's own exact-head CircleCI SUCCESS is the active candidate evidence.
+- PR #226 latest head is `9b64b57a790b583f9433d9c89924ea014a7ea512`, 66 ahead / 0 behind `main`; CircleCI SUCCESS, GitHub mergeable=false. It remains Draft/open and unmerged.
+
 ## 2026-12-02 — PR #234/#235 and architecture-doc verification
 
 - PR #234 exact head `701b1324a0de5c69ac125f1606cd4868d39959bc` has CircleCI verify SUCCESS and GitHub reports mergeable=true. It is a one-file comment-only correction to migration 0161; no schema/runtime change.
