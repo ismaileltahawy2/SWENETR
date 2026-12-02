@@ -2,6 +2,18 @@
 
 
 
+## 2026-12-03 — #202/#218 overlap audit and V4 ancestry test restoration
+
+- [x] Recompared PR #202 and #218 from common ancestor d0523937c935a9f14a1bd2f37ce3802e17a5cd91. At code/test head 36666c53da1c52272dcae432312c9ae0152361ae, #218 is 557 commits ahead / 82 behind #202. Changed-path sets: 42 overlap, 35 #202-only (33 docs + 2 non-documentation files), 80 #218-only. Direct history remains diverged; no merge/rebase/force-push.
+- [x] Confirmed migration 0161 is byte-identical across both branches. Its stale V2 comments were corrected to describe active V1 order snapshots and historical-only V2; executable SQL is unchanged.
+- [x] Preserved #218's strict #0313 accepted-order-preflight absence source. The broader #202 V3 absence-source addition was not transplanted because it would permit application evidence that the #218 SQL trigger rejects.
+- [x] Preserved #218's minimal legacy cash-ledger test fixture. The extra #202 budget_surplus_entries fixture fields are not used by its assertions; pending Budget Surplus writes are isolated in the dedicated pending subledger.
+- [x] Compared test names and migration intent across overlapping suites. Kept #218's immutable historical V3 sole-available-path transfer regression and pre-V2 V1-distribution default regression; #202's alternate V3 test would rewrite historical V3 transfer behavior and was not transplanted. Current new-policy V4 pools remain independent, with missing pool beneficiaries assigned only to their own Budget Surplus slice.
+- [x] Restored the missing source-contract regression from #202 into the existing tests/commerce-security.test.ts. It asserts V4 fulfillment invokes the helper with order-bound merchant and customer role ancestries, passes merchant/customer vertical recipients and horizontal merchant recipients to the pending plan, and preserves the same-batch guard boundary.
+- [x] CircleCI ci/circleci: verify passed on exact code/test head 36666c53da1c52272dcae432312c9ae0152361ae. GitHub Actions pull_request runs: none recorded.
+- [ ] Latest documentation-only updates require exact-head CI checks. Hosted D1, Termux, populated-upgrade, Worker and concurrent rollback acceptance remain unverified.
+- **Disposition:** code/test ancestry regression restored and the configured exact-head CircleCI check is green. #202 and #218 remain separate and unmerged; no production/financial activation, collection, posting, payout, settlement or deployment is authorized.
+
 ## 2026-12-03 — Partial-order cancellation contract reconciliation
 
 - [x] Corrected `src/lib/api/order-partial-cancellation.functions.ts` so the application no longer accepts the mixed snapshotless state (NULL commission basis + V1 referral snapshots) that migration 0316 rejects.
