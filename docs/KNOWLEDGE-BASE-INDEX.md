@@ -1,9 +1,10 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
 **Current index date:** 2026-12-03  
-**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Latest code/test-bearing head: `adae33e11fcbff1b85dcc0b471549dbb7bdf42f9`; CircleCI `ci/circleci: verify` = **SUCCESS**; GitHub Actions `pull_request` runs: none recorded. Subsequent documentation-only heads `925d15be7966c3075340a76e564e52a221dff7a3`, `c87a10df0745f7e7ae41c9221405152a24fdf22d`, and `4af0194afb5ecfbe9e01ab4fcaf3b8d66ec09dda` have not yet been checked for exact-head CircleCI status. This is not hosted D1 or Termux acceptance. This is not hosted D1 or Termux acceptance.  
-**Divergence control:** against PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, PR #218 is **552 commits ahead / 82 behind** (common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`). Changed-path comparison from that ancestor: **42 overlap, 35 #202-only (33 documents + 2 non-documentation files), 80 #218-only**. PR #202 exact-head CircleCI = **FAILURE**. Keep both PRs open and separate. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.
+**Active architecture integration candidate:** PR #218, branch `feat/issue-217-v4-pending-promotion-20261128`. Latest code/test-bearing head `36666c53da1c52272dcae432312c9ae0152361ae`; CircleCI `ci/circleci: verify` = **SUCCESS**; GitHub Actions `pull_request` runs: none recorded. This head restores the explicit merchant/customer V4 ancestry wiring regression in the existing `tests/commerce-security.test.ts`. The latest governance/index updates after this code/test head require their own exact-head checks. This is not hosted D1 or Termux acceptance.  
+**Divergence control:** against PR #202 head `80e66d99168ba4454358180138f9ec7d76a92dbf`, PR #218 is **557 commits ahead / 82 behind** (common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`). Changed-path comparison from that ancestor: **42 overlap, 35 #202-only (33 documents + 2 non-documentation files), 80 #218-only**. PR #202 exact-head CircleCI = **FAILURE**. Keep both PRs open and separate. Termux Issue #215 has no runner result. Hosted D1 acceptance is not established.
 **Repository:** `ismaileltahawy2/SWENETR`
+
 
 
 ## 0. Active source authority
