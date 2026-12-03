@@ -1,5 +1,23 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Exact branch reconciliation refresh — 2026-12-03 (latest measured heads)
+
+This checkpoint supersedes older branch-count and exact-head status statements below wherever they differ. Historical checkpoints remain preserved as historical evidence.
+
+- **PR #202 head:** `692277d09a75bcc8a669076e42c0c76177bec929`; exact-head CircleCI `ci/circleci: verify = SUCCESS`. GitHub Actions pull-request runs for this SHA: none recorded.
+- **PR #218 head:** `e4d54bda7599991fc13d16f999d531e3347c2d1d`; exact-head CircleCI `ci/circleci: verify = SUCCESS`. GitHub Actions pull-request runs for this SHA: none recorded.
+- Both PRs remain open and Draft; neither is merged. PR #218 targets PR #202's branch, so #218 remains the dependent integration path rather than a new branch.
+- **Exact ancestry comparison:** common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`; direct comparison is `diverged`, with #218 **649 commits ahead / 118 behind** #202. Current PR changed-file sets: #202 = 157, #218 = 139, **81 shared paths**, 76 #202-only and 58 #218-only. Of the shared paths, 71 PR patch payloads differ; patch difference alone is not proof of a semantic conflict.
+- **Shared migration parity:** `migrations/0133_versioned_commission_rate_rebuild.sql` is byte-identical across both branches (blob SHA `a96c1be217e733c445bb4d86b31ef5ef4839df69`). `migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql` is also byte-identical (blob SHA `59656c0301eaf8559ac6cd388bd8ed4ff6cae497`). Earlier parity review also found migration 0161 identical.
+- **Current implementation winner for overlapping commission source:** retain #218's central `snapshotCommissionOrderPayers` boundary in `commission-engine.ts` and its use from order placement/fulfillment. #202 still composes the order-line and TAHAWY payer snapshots through separate helper calls. Do not replace #218's central engine with that split path or introduce a second active calculation route.
+- **Order-fulfillment overlap:** retain #218's unified commission-engine import and V4 pending currency/TAHAWY planning. The guest-account rejection is ordered before the closed-gate snapshot activation check so a guest cannot enter an activation path that requires a verified customer principal. This source correction is on #218 head `e4d54bda7599991fc13d16f999d531e3347c2d1d`.
+- **Policy authority:** retain #218's current canonical baseline Sections 13–14 and the dedicated `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. The #202 copy of the baseline omits those current integration/acceptance sections and contains older implementation checkpoints; do not overwrite the current #218 policy document with that older copy.
+- **Test-fixture asymmetry requiring bounded review:** #202's `tests/helpers/apply-test-migration.ts` includes an opt-in exact TAHAWY snapshot fixture adapter using the production snapshot constructor and SHA-256. #218's helper instead installs current V5 order/allocation/settlement fixture guards, including policy snapshots. These helpers serve different fixture contracts; do not transplant either file wholesale. Confirm whether any #218 tests need the exact adapter before porting only a narrowly scoped helper.
+- **Mergeability:** GitHub currently reports #218 as not mergeable. Do not force-push, rebase, merge, retarget, create a branch or copy the entire #202 tree as a shortcut. Continue resolving source/test/documentation differences individually on the existing branches.
+- **Acceptance boundary:** the two exact heads above have CircleCI success only. No GitHub Actions pull-request run is recorded for either SHA; no new Termux full-suite exit 0 or hosted D1 acceptance is established by this refresh. Tests remain separate evidence gates; do not infer their execution from the CircleCI status alone.
+- Commission launch gate remains OFF. No production/shared D1 migration, collection, funded posting/promotion, reserve release, settlement, payout, deployment or public release occurred or is authorized.
+
+
 ## Exact #202/#218 reconciliation checkpoint — 2026-12-03 (current)
 
 This entry supersedes all earlier branch-count, changed-path-count and exact-head CI statements below wherever they conflict. Older checkpoints remain immutable historical evidence.
