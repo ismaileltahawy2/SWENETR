@@ -36,9 +36,9 @@ DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
-  AND NEW.effect_id IS NOT NULL
   AND (
-    NEW.reviewer_grant_id IS NOT NULL
+    NEW.effect_id IS NULL
+    OR NEW.reviewer_grant_id IS NOT NULL
     OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
     OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
     OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
@@ -94,9 +94,9 @@ END;
 CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='human'
-  AND NEW.effect_id IS NOT NULL
   AND (
-    NEW.reviewer_grant_id IS NULL
+    NEW.effect_id IS NULL
+    OR NEW.reviewer_grant_id IS NULL
     OR NEW.authority_evidence_sha256 IS NOT NULL
     OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
     OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
