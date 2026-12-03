@@ -129,7 +129,8 @@ export async function authorizeNoApprovalAgentEffect(
         p.created_at_epoch_seconds AS policy_created_at,
         p.expires_at_epoch_seconds AS policy_expires_at,
         (SELECT COUNT(*) FROM agent_approval_records approval
-          WHERE approval.effect_sha256=e.effect_sha256) AS approval_count
+          WHERE approval.effect_id=e.effect_id
+             OR (approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256)) AS approval_count
      FROM agent_effect_intents e
      JOIN agent_tasks t ON t.task_id=e.task_id
      JOIN agent_missions m ON m.mission_id=t.mission_id
