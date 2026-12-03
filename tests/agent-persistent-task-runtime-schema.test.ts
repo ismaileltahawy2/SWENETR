@@ -4885,3 +4885,14 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(db.query(`SELECT COUNT(*) AS count FROM agent_effect_execution_attempts WHERE effect_id=?`)
       .get(prepared.effectId)).toEqual({count:1});
   });
+
+
+test("no-approval exclusion is scoped to the exact effect and blocks ambiguous legacy approvals", () => {
+  const source = readFileSync(
+    new URL("../src/lib/agents/authorize-no-approval-agent-effect.server.ts", import.meta.url),
+    "utf8",
+  );
+  expect(source).toContain("WHERE approval.effect_id=e.effect_id");
+  expect(source).toContain("OR (approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256)");
+  expect(source).not.toContain("WHERE approval.effect_sha256=e.effect_sha256) AS approval_count");
+});
