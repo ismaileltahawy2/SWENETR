@@ -8,6 +8,7 @@ const fulfillmentApi = readFileSync("src/lib/api/order-fulfillment.functions.ts"
 const tahawyGateMigration = readFileSync("migrations/0302_commission_snapshot_launch_gate_default_closed.sql", "utf8");
 const commissionGateMigration = readFileSync("migrations/0303_default_closed_v5_commission_snapshot_gate.sql", "utf8");
 const activationMigration = readFileSync("migrations/0305_existing_order_commission_snapshot_activation.sql", "utf8");
+const zeroBasisMigration = readFileSync("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", "utf8");
 
 test("commission launch is fail-closed for absent, malformed, and non-exact values", () => {
   expect(isCommissionLaunchEnabled(undefined)).toBe(false);
@@ -40,7 +41,7 @@ test("new order API uses protected server setting and rejects stale page state a
   expect(fulfillmentApi).toContain("const snapshotlessActivationExists = activationEvent?.count === 1");
   expect(fulfillmentApi).toContain("if (!hasPersistedTahawyAdjustment)");
   expect(fulfillmentApi).toContain("TAHAWY adjustment evidence is missing without a snapshotless activation event");
-  expect(fulfillmentApi).toContain("WHERE id=? AND merchant_id=? AND status='accepted' AND commission_snapshot_required=0");
+  expect(fulfillmentApi).toContain("WHERE id=? AND merchant_id=? AND status='accepted' AND commission_snapshot_required=0 AND commission_basis_minor=0");
   expect(fulfillmentApi).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_snapshot_activated'");
   expect(fulfillmentApi).toContain("دون إنشاء طلب بديل");
   expect(fulfillmentApi).toContain("const remainingOrderQuantity = originalOrderQuantity-cancelledQuantity");
@@ -55,8 +56,10 @@ test("new order API uses protected server setting and rejects stale page state a
 });
 
 test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fields", () => {
-  expect(orderApi).toContain("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null");
-  expect(orderApi).toContain("commission_basis_minor === null");
+  expect(orderApi).toContain("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0");
+  expect(orderApi).toContain("commission_basis_minor === 0");
+  expect(orderApi).toContain("referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
+  expect(orderApi).toContain("referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
   expect(orderApi).toContain("buyerCommissionPrice?.commissionPolicyVersion ?? null");
   expect(orderApi).toContain("payerTahawyOrderSnapshot?.payerRuleVersion ?? null");
   expect(orderApi).toContain("hasNoCommissionOrderSnapshot");
@@ -79,6 +82,10 @@ test("closed-gate order inserts persist no v5 or TAHAWY commission snapshot fiel
   expect(activationMigration).toContain("NEW.commission_snapshot_required=1");
   expect(activationMigration).toContain("NEW.total_minor IS NOT OLD.total_minor");
   expect(activationMigration).toContain("commission snapshot activation is a one-way transition");
+  expect(zeroBasisMigration).toContain("DROP TRIGGER IF EXISTS trg_order_commission_basis_default");
+  expect(zeroBasisMigration).toContain("NEW.commission_basis_minor=0");
+  expect(zeroBasisMigration).toContain("NEW.commission_snapshot_required=0");
+  expect(zeroBasisMigration).toContain("OLD.commission_basis_minor IS NOT 0");
 });
 
 test("exact TAHAWY API response does not expose rounded integer-minor projections", () => {
