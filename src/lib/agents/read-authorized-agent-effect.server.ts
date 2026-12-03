@@ -81,6 +81,8 @@ interface AuthorizedEffectRow {
   policy_created_at: number;
   policy_expires_at: number | null;
   approval_decision: string | null;
+  approval_effect_id: string | null;
+  approval_legacy_candidate_count: number;
   approval_effect_sha256: string | null;
   approval_policy_version: string | null;
   approval_authority_class: string | null;
@@ -142,8 +144,12 @@ export async function readAuthorizedAgentEffect(
         c.status AS capability_status,c.approval_class AS capability_approval_class,
         p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,
         p.expires_at_epoch_seconds AS policy_expires_at,
-        approval.decision AS approval_decision,approval.effect_sha256 AS approval_effect_sha256,
-        approval.policy_version AS approval_policy_version,
+        approval.decision AS approval_decision,approval.effect_id AS approval_effect_id,
+        approval.effect_sha256 AS approval_effect_sha256,approval.policy_version AS approval_policy_version,
+        (SELECT COUNT(*) FROM agent_effect_intents legacy
+         WHERE legacy.effect_sha256=approval.effect_sha256
+           AND legacy.policy_version=approval.policy_version
+           AND legacy.approval_class=approval.authority_class) AS approval_legacy_candidate_count,
         approval.authority_class AS approval_authority_class,
         approval.expires_at_epoch_seconds AS approval_expires_at,
         approval.reviewer_grant_id AS approval_reviewer_grant_id,
@@ -212,6 +218,8 @@ export async function readAuthorizedAgentEffect(
          row.no_approval_authorization_created_at < row.created_at_epoch_seconds)) ||
       (row.approval_class !== "none" &&
         (row.approval_decision !== "approved" ||
+         (row.approval_effect_id !== row.effect_id &&
+          !(row.approval_effect_id === null && row.approval_legacy_candidate_count === 1)) ||
          row.approval_effect_sha256 !== row.effect_sha256 ||
          row.approval_policy_version !== row.policy_version ||
          row.approval_authority_class !== row.approval_class ||
