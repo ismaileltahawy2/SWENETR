@@ -111,6 +111,16 @@ describe("agent control-plane API boundary", () => {
     expect(api).toContain("FROM agent_verifier_credentials c");
   });
 
+  test("binds owner and human approval writes and retries to an exact effect ID", () => {
+    expect(api).toContain("(approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,");
+    expect(api).toContain("prior.effect_id !== effect.effect_id");
+    expect(api).toContain("prior.effect_id!==effect.effect_id");
+    expect(api).toContain("JOIN agent_effect_intents e ON e.effect_id=?");
+    expect(api).toContain("approval.effect_id=e.effect_id");
+    expect(api).toContain("WHERE e.effect_id=? LIMIT 1");
+    expect(api).toContain("a.effect_id AS approval_effect_id");
+  });
+
   test("derives owner authority from a live server-side session and protected owner binding", () => {
     expect(api).toContain("SWENETR_OWNER_USER_ID");
     expect(api).toContain("getRequestHeader(\"cookie\")");
