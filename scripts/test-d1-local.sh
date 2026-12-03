@@ -981,6 +981,58 @@ for TRIGGER in trg_agent_capability_grant_insert_guard trg_agent_capability_gran
   }
 done
 
+# Exact-effect approval proof is split into bounded guards for D1's expression-depth
+# limit. Every fragment must correlate through the same immutable effect_id.
+for TRIGGER in \
+  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_task_mission_guard \
+  trg_agent_approval_owner_lease_dispatch_guard \
+  trg_agent_approval_owner_workload_guard \
+  trg_agent_approval_owner_grant_guard \
+  trg_agent_approval_owner_policy_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_reviewer_grant_guard \
+  trg_agent_approval_human_task_mission_guard \
+  trg_agent_approval_human_lease_dispatch_guard \
+  trg_agent_approval_human_workload_guard \
+  trg_agent_approval_human_grant_guard \
+  trg_agent_approval_human_policy_guard \
+  trg_agent_approval_effect_identity_immutable \
+  trg_agent_approval_owner_decision_transitions_effect \
+  trg_agent_approval_human_decision_transitions_effect \
+  trg_agent_effect_intent_exact_approval_binding \
+  trg_agent_effect_intent_exact_approval_commit_binding \
+  trg_agent_effect_no_approval_authorization_insert_guard; do
+  EXACT_APPROVAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EXACT_APPROVAL_TRIGGER_CHECK"
+  printf '%s' "$EXACT_APPROVAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: exact-effect approval guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_task_mission_guard \
+  trg_agent_approval_owner_lease_dispatch_guard \
+  trg_agent_approval_owner_workload_guard \
+  trg_agent_approval_owner_grant_guard \
+  trg_agent_approval_owner_policy_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_reviewer_grant_guard \
+  trg_agent_approval_human_task_mission_guard \
+  trg_agent_approval_human_lease_dispatch_guard \
+  trg_agent_approval_human_workload_guard \
+  trg_agent_approval_human_grant_guard \
+  trg_agent_approval_human_policy_guard; do
+  EXACT_APPROVAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EXACT_APPROVAL_TRIGGER_SQL"
+  printf '%s' "$EXACT_APPROVAL_TRIGGER_SQL" | grep -Fq 'e.effect_id=NEW.effect_id' || {
+    echo "D1 smoke check failed: $TRIGGER is not correlated to the exact effect identity" >&2
+    exit 1
+  }
+done
+
 # Credential-version allocation smoke checks. These guards prevent counter rollback,
 # version reuse, identity re-keying, and SQLite INSERT OR REPLACE bypasses.
 for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations agent_workload_secret_envelopes agent_verifier_secret_envelopes agent_verifier_secret_quarantine agent_workload_secret_quarantine; do
