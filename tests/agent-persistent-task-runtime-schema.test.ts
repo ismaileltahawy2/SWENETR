@@ -1527,6 +1527,19 @@ describe("persistent agent task runtime migration 0186", () => {
     // Demonstrate the prior 0326 flaw on the same persisted rows: each independent
     // predicate can be satisfied by a different row with the duplicate digest.
     db.exec("SAVEPOINT owner_approval_0326_split_guard_reproduction");
+    // Isolate the historical 0326 state inside this savepoint. Later 0327/0328
+    // approval and exact-effect guards must not mask the split-guard regression.
+    db.exec(`
+      DROP TRIGGER IF EXISTS trg_agent_approval_effect_identity_immutable;
+      DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
+      DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_decision_transitions_effect;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_decision_transitions_effect;
+      DROP TRIGGER IF EXISTS trg_agent_effect_intent_exact_approval_binding;
+      DROP TRIGGER IF EXISTS trg_agent_effect_intent_exact_approval_commit_binding;
+      DROP TRIGGER IF EXISTS trg_agent_human_effect_requires_live_reviewer_grant;
+      DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard;
+    `);
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0326_split_agent_approval_owner_authority_guards.sql"),"utf8"));
     expect(() => insertApproval("effect:approval-proof-owner")).not.toThrow();
     expect(db.query("SELECT count(*) AS count FROM agent_approval_records WHERE approval_id='approval:cross-row-proof'").get())
