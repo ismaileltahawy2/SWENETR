@@ -413,18 +413,6 @@ BEGIN
   SELECT RAISE(ABORT,'human approval requires the exact live allow policy decision');
 END;
 
-s<=NEW.created_at_epoch_seconds
-        AND g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-        AND (c.status,c.approval_class)=('active','human')
-        AND (p.decision,p.workload_id,p.grant_id,p.tenant_id,p.capability_id,p.resource_type,p.resource_id,p.operation,p.policy_version)
-          = ('allow',e.workload_id,e.grant_id,t.tenant_id,t.required_capability_id,e.resource_type,e.resource_id,e.operation,e.policy_version)
-        AND p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
-        AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)
-    )
-  )
-BEGIN
-  SELECT RAISE(ABORT,'approval requires a live exact tenant reviewer authority');
-END;
 
 -- Approval insertion updates exactly the effect proven by the correlated guard.
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_decision_transitions_effect;
