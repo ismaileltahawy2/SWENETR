@@ -1450,6 +1450,10 @@ describe("persistent agent task runtime migration 0186", () => {
     const bindingSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_intent_exact_approval_binding'").get()?.sql;
     expect(bindingSql).toContain("approval.effect_id=NEW.effect_id");
     expect(bindingSql).toContain("legacy.effect_sha256=NEW.effect_sha256");
+    const commitBindingSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_intent_exact_approval_commit_binding'").get()?.sql;
+    expect(commitBindingSql).toContain("NEW.status='committed'");
+    expect(commitBindingSql).toContain("approval.effect_id=NEW.effect_id");
+    expect(commitBindingSql).toContain("legacy.effect_sha256=NEW.effect_sha256");
     const approvalIndexes=db.query<{name:string;sql:string|null},[]>( "SELECT name,sql FROM sqlite_master WHERE type='index' AND name='idx_agent_approval_one_decision_per_effect'").all();
     expect(approvalIndexes).toHaveLength(1);
     expect(approvalIndexes[0]?.sql).toContain("ON agent_approval_records(effect_id)");
