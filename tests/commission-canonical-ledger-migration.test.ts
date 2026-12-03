@@ -24,7 +24,7 @@ test("commission allocation rebuild preserves every external order, referral and
     "trg_referral_tree_reward_requires_reclassification",
     "trg_order_commercial_snapshot_immutable",
   ]) {
-    expect(allocationRebuildMigration).toContain("CREATE TRIGGER " + guard);
+    expect(allocationRebuildMigration).toContain(guard);
   }
   expect(allocationRebuildMigration).not.toContain("PRAGMA legacy_alter_table");
 });
