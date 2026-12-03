@@ -7,6 +7,7 @@ import { toJSONAsync } from "seroval";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
+const wranglerBin = resolve(root, "node_modules/.bin/wrangler");
 const expectedConfigName = "swenetr-http-rpc-test";
 const expectedDatabaseId = "00000000-0000-0000-0000-000000000001";
 const databaseName = expectedConfigName;
@@ -17,7 +18,7 @@ let worker;
 let responseDropProxy;
 
 function runWrangler(args) {
-  return execFileSync("bunx", ["wrangler", ...args], {
+  return execFileSync(wranglerBin, args, {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -539,7 +540,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const correctionRequestId = findRpcId("requestMyBudgetSurplusCorrection");
   const correctionApprovalId = findRpcId("approveOwnerBudgetSurplusCorrection");
   const myCorrectionRequestsId = findRpcId("getMyBudgetSurplusCorrectionRequests");
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+  worker = spawn(wranglerBin, ["dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
@@ -3328,7 +3329,7 @@ INSERT INTO orders (
     v2Worker.kill("SIGTERM");
     await new Promise((resolve) => v2Worker.once("exit", resolve));
   }
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+  worker = spawn(wranglerBin, ["dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
