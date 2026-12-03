@@ -391,6 +391,9 @@ export function applyTestMigration(
   let restoreError: unknown = null;
   for (const trigger of dependentTriggers) {
     try {
+      // Migration 0133 may recreate an external guard under its original name.
+      // Replace that temporary definition with the exact pre-rebuild SQL.
+      db.exec("DROP TRIGGER IF EXISTS " + quoteIdentifier(trigger.name));
       db.exec(trigger.sql);
     } catch (error) {
       restoreError ??= error;
