@@ -1459,6 +1459,9 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(approvalIndexes[0]?.sql).toContain("ON agent_approval_records(effect_id)");
     expect(approvalIndexes[0]?.sql).toContain("WHERE effect_id IS NOT NULL");
     expect(db.query("PRAGMA table_info(agent_approval_records)").all().map((row: { name: string }) => row.name)).toContain("effect_id");
+    const noApprovalSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_insert_guard'").get()?.sql;
+    expect(noApprovalSql).toContain("approval.effect_id=e.effect_id");
+    expect(noApprovalSql).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
   });
 
   test("rejects owner approval assembled across duplicate effect digests from different rows", async () => {
