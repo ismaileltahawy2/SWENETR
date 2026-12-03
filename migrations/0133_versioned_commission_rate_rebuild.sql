@@ -115,8 +115,12 @@ DROP TRIGGER IF EXISTS trg_referral_tree_reward_update_requires_reclassification
 DROP TRIGGER IF EXISTS trg_transaction_referral_reward_update_requires_reclassification;
 DROP TRIGGER IF EXISTS trg_referral_tree_reward_identity_immutable;
 DROP TRIGGER IF EXISTS trg_transaction_referral_reward_identity_immutable;
+-- Keep SQLite from rewriting external trigger references while the
+-- commission_allocations table is temporarily replaced by its rebuilt copy.
+PRAGMA legacy_alter_table = ON;
 DROP TABLE commission_allocations;
 ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
+PRAGMA legacy_alter_table = OFF;
 
 CREATE TRIGGER trg_fulfilled_order_requires_commission_allocation_on_insert
 BEFORE INSERT ON orders
