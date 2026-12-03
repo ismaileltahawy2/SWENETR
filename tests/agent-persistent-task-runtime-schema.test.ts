@@ -306,6 +306,7 @@ describe("persistent agent task runtime migration 0186", () => {
       .run(approvalId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
+    expect(() => db.query("UPDATE agent_approval_records SET effect_id=NULL WHERE approval_id=?").run(approvalId)).toThrow();
     expect(() => db.query(`INSERT INTO agent_approval_records
       (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
@@ -1439,6 +1440,8 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_decision_transitions_effect'").all())
       .toHaveLength(1);
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_human_decision_transitions_effect'").all())
+      .toHaveLength(1);
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_effect_identity_immutable'").all())
       .toHaveLength(1);
     const ownerTransitionSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_decision_transitions_effect'").get()?.sql;
     const humanTransitionSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_human_decision_transitions_effect'").get()?.sql;
