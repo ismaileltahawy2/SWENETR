@@ -36,6 +36,7 @@ const api = [
   readFileSync(new URL("../src/lib/server/identity-context.server.ts", import.meta.url), "utf8"),
   readFileSync(new URL("../src/lib/server/request-security.server.ts", import.meta.url), "utf8"),
 ].join("\n");
+const orderFulfillmentSource = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const orderPlacementIdempotency = readFileSync(new URL("../src/lib/commerce/order-placement-idempotency.ts", import.meta.url), "utf8");
 const orderReferralChannelAvailability = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
