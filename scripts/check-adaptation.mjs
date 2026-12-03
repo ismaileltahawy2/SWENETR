@@ -155,11 +155,13 @@ const commissionEngine = read("src/lib/commerce/commission-engine.ts");
 const commissionPayerTahawy = read("src/lib/commerce/commission-payer-tahawy.ts");
 if (!orderApi.includes("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)") ||
     !orderApi.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
-    !orderApi.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null;") ||
+    !orderApi.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0;") ||
     !orderApi.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0;") ||
     !orderApi.includes("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)") ||
     !orderApi.includes("data.commissionLaunchEnabled !== commissionLaunchEnabled") ||
     !orderApi.includes("if (commissionLaunchEnabled)") ||
+    !orderApi.includes("REFERRAL_DISTRIBUTION_POLICY_V1") ||
+    !orderApi.includes("commission_basis_minor === 0") ||
     !orderApi.includes("snapshotCommissionOrderLine({") ||
     !orderApi.includes("snapshotCommissionPayerTahawyOrderLine({") ||
     !orderApi.includes("commission_payer_tahawy_snapshot_sha256") ||
@@ -185,6 +187,7 @@ if (home.includes("calculateIncludedPrice") ||
   failures.push("Storefront and merchant dashboard must preserve merchant-listed prices and display verified buyer/seller commission amounts without hiding commission in the listed price");
 }
 
+const zeroBasisSentinelMigration = read("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql");
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
 const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
 const pendingDestinationLedgerMigration = read("migrations/0281_pending_destination_and_budget_surplus_ledgers.sql");
@@ -195,8 +198,11 @@ const fulfillmentHandler = orderFulfillmentApi;
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const orderVaultTransition = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
-if (!orderApi.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0") ||
-    !orderApi.includes("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : null") ||
+if (!zeroBasisSentinelMigration.includes("DROP TRIGGER IF EXISTS trg_order_commission_basis_default") ||
+    !zeroBasisSentinelMigration.includes("NEW.commission_basis_minor=0") ||
+    !zeroBasisSentinelMigration.includes("NEW.commission_snapshot_required=0") ||
+    !orderApi.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0") ||
+    !orderApi.includes("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0") ||
     !orderApi.includes("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)") ||
     !orderFulfillmentApi.includes("const mustHoldCommission = true") ||
     !orderFulfillmentApi.includes("buildCommissionPendingVaultAnchorStatement") ||
