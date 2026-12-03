@@ -16,9 +16,8 @@ import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-e
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, reviseCommissionPayerTahawyOrderLine, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
 
-import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
+
 
 
 import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
@@ -32,7 +31,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION, planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, snapshotCommissionOrderPayers, snapshotCommissionPayerTahawyOrderLine, reviseCommissionPayerTahawyOrderLine, COMMISSION_PAYER_TAHAWY_RULE_VERSION, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -97,13 +96,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id || !order.merchant_id || !Number.isSafeInteger(order.total_minor) || order.total_minor <= 0) {
           return { ok: false as const, message: "تعذر إثبات لقطة السعر والعملة الأصلية؛ أوقفنا تنشيط الطلب للمراجعة." };
         }
-        let activatedPrice: ReturnType<typeof snapshotCommissionOrderLine>;
-        let activatedTahawy: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
+        let activatedPayers: ReturnType<typeof snapshotCommissionOrderPayers>;
         try {
-          activatedPrice = snapshotCommissionOrderLine({ lineId:order.idempotency_key,merchantId:order.merchant_id,listedUnitMinor:order.unit_price_minor,merchantDiscountUnitMinor:0,quantity:order.quantity,currency:{currency:order.currency,minorUnitPrecision:order.currency_minor_unit_precision,definitionVersionId:order.currency_definition_version_id} });
-          activatedTahawy = snapshotCommissionPayerTahawyOrderLine({ lineId:order.idempotency_key,merchantId:order.merchant_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id });
-        } catch { return { ok:false as const,message:"تعذر إنشاء لقطة العمولة من بيانات الطلب الأصلية؛ لم يتغير الطلب." }; }
-        if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
+          activatedPayers = snapshotCommissionOrderPayers({
+            lineId:order.idempotency_key,
+            merchantId:order.merchant_id,
+            listedUnitMinor:order.unit_price_minor,
+            merchantDiscountUnitMinor:0,
+            quantity:order.quantity,
+            currency:{currency:order.currency,minorUnitPrecision:order.currency_minor_unit_precision!,definitionVersionId:order.currency_definition_version_id!},
+          });
+        } catch { return { ok:false as const,message:"تعذر إنشاء لقطة العمولة الموحدة من بيانات الطلب الأصلية؛ لم يتغير الطلب." }; }
+        const activatedPrice = activatedPayers.orderLine;
+        const activatedTahawy = activatedPayers.tahawyPayer;
+        if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة الموحدة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
         const tahawyJson=JSON.stringify(activatedTahawy);
         const tahawySha=await digestHex(tahawyJson);
         const eventId=uuid();
@@ -304,7 +310,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             effective_payer_snapshot_json:string|null;effective_payer_snapshot_sha256:string|null;
           }>();
         if (heldVault) {
-          let payloadValid: boolean;
+          let payloadValid:boolean;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
               schemaVersion?:number;snapshot?:Record<string,unknown>;
@@ -518,7 +524,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               }
             }
           } catch { routeValid=false; }
-          let destinationCommitValid: boolean;
+          let destinationCommitValid:boolean;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
               destinationPolicy?:{
@@ -684,7 +690,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               referralV4CommitValid=(count?.count ?? 0)===0 && v4Rows.length===0;
             }
           } catch { referralV4CommitValid=false; }
-          let tahawyCommitValid: boolean;
+          let tahawyCommitValid:boolean;
           try {
             const payload=JSON.parse(heldVault.payload_json) as {
               destinationPolicy?:{evidenceSha256?:string};
@@ -702,12 +708,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               const commit=commits.length===1?commits[0]:null;
               const policy=payload.tahawyPolicy;
               const plan=policy?.plan;
-              const expectedTahawy=splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+              const expectedTahawy=splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor!)));
               tahawyCommitValid=!!commit && !!policy && !!plan && Array.isArray(plan.lines)
                 && !!policy.planSha256 && await digestHex(JSON.stringify(plan))===policy.planSha256
                 && policy.evidenceSha256===payload.destinationPolicy?.evidenceSha256
                 && policy.evidenceSha256===commit.evidence_sha256
-                && plan.commissionTahawy===calculateCommissionTahawy(BigInt(order.commission_basis_minor)).toString()
+                && plan.commissionTahawy===calculateCommissionTahawy(BigInt(order.commission_basis_minor!)).toString()
                 && plan.totalAccountedTahawy===plan.commissionTahawy
                 && plan.projectTahawy===expectedTahawy.projectTahawy.toString()
                 && plan.associationTahawy===expectedTahawy.associationTahawy.toString()
@@ -744,7 +750,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && payload.tahawyPolicy?.status==="not_snapshotted";
             }
           } catch { tahawyCommitValid=false; }
-          let v4TahawyCommitValid: boolean;
+          let v4TahawyCommitValid:boolean;
           try {
             const rows=v4TahawyCommit.results ?? [];
             const row=rows.length===1?rows[0]:null;
@@ -849,7 +855,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && (v4TahawySurplus.results?.length ?? 0)===0;
             }
           } catch { v4TahawyCommitValid=false; }
-          let horizontalEligibilityValid: boolean;
+          let horizontalEligibilityValid:boolean;
           try {
             const envelope=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
               channelAvailability?:{horizontalReferralEligibilityDecisions?:unknown[]};
@@ -867,7 +873,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // A lost response may cause the client to retry after the original atomic
         // fulfillment batch committed. Verify the persisted financial and audit
         // facts; never recreate or mutate any ledger entry on this replay path.
-        const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
+        const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor!);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
         const replayAllocation = await loadFulfilledOrderReplayAllocation(db as never, order.id);
         if (!replayAllocation || ![
@@ -898,13 +904,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return { ok:false as const, message:"لقطة أدلة V2 الرأسية غير موجودة أو غير صالحة؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
         const channelAvailability = await loadOrderReferralChannelAvailability(
-          db,order,user.id,"fulfilled",replayAllocation.id,replayVerticalSnapshot ?? undefined,
+          db,{...order,referral_distribution_policy_version:order.referral_distribution_policy_version!},user.id,"fulfilled",replayAllocation.id,replayVerticalSnapshot ?? undefined,
           replayV3Enrollment.results.length === 1,
         );
         if (!channelAvailability.routeValid) {
           return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
         }
-        const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+        const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor!)));
         const v3Enrollment = replayV3Enrollment.results.length === 1
           ? await loadReferralV3ReplayEnrollment(db as never, replayAllocation.id, order.id)
           : null;
@@ -916,7 +922,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (v3Enrollment) {
           const v3Pools = resolveAndValidateReferralV3ReplayAllocation(v3Enrollment, {
             currency: order.currency,
-            treeWeightingRuleVersion: order.referral_tree_rule_version,
+            treeWeightingRuleVersion: order.referral_tree_rule_version!,
             verticalSourcePoolMinor: baseExpected.referralTreeShareMinor,
             horizontalSourcePoolMinor: baseExpected.transactionReferralShareMinor,
             verticalSourcePoolTahawy: baseExpectedTahawy.referralTreeTahawy.toString(),
@@ -943,7 +949,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           };
         } else {
           const legacyReplayAllocation = resolveLegacyFulfilledReplayAllocation({
-            policyVersion: order.referral_distribution_policy_version,
+            policyVersion: order.referral_distribution_policy_version!,
             baseExpected,
             baseExpectedTahawy,
             availability: channelAvailability,
@@ -963,8 +969,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
           commissionRuleVersion: expected.ruleVersion,
           referralChannelRuleVersion: replayAllocation.referral_channel_rule_version,
-          referralTreeRuleVersion: order.referral_tree_rule_version,
-          referralDistributionPolicyVersion: order.referral_distribution_policy_version,
+          referralTreeRuleVersion: order.referral_tree_rule_version!,
+          referralDistributionPolicyVersion: order.referral_distribution_policy_version!,
           commissionTahawy: expectedTahawy.commissionTahawy.toString(),
           projectTahawy: expectedTahawy.projectTahawy.toString(),
           referralTreeTahawy: expectedTahawy.referralTreeTahawy.toString(),
@@ -993,11 +999,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      if (!order.customer_user_id) {
-        return { ok: false as const, message: "لا يمكن إتمام طلب ضيف عبر مسار الإحالة والعمولة قبل ربطه بحساب عميل موثق؛ لم ننشئ مخزنًا ماليًا أو قيود إحالة بهوية مصطنعة." };
-      }
       if (order.commission_snapshot_required !== 1) {
         return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
+      }
+      if (!order.customer_user_id) {
+        return { ok: false as const, message: "لا يمكن إتمام طلب ضيف عبر مسار الإحالة والعمولة قبل ربطه بحساب عميل موثق؛ لم ننشئ مخزنًا ماليًا أو قيود إحالة بهوية مصطنعة." };
       }
       // All new commission writes go through the pending vault and canonical journal.
       // Legacy allocation writers remain unreachable compatibility code for historical review only.
@@ -1090,7 +1096,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 recipients: verticalCustomerRecipients,
               },
               horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
-              treeWeightingRuleVersion: order.referral_tree_rule_version,
+              treeWeightingRuleVersion: order.referral_tree_rule_version!,
             };
             destinationPlan = planCommissionEntitlements({
               commissionMinor: order.commission_total_minor!,
@@ -1113,7 +1119,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               destinationPlans: [destinationPlan],
             });
             tahawyPlan = planCommissionTahawyEntitlements({
-              grossMinor: order.commission_basis_minor,
+              grossMinor: order.commission_basis_minor!,
               evidence: commissionEvidence,
             });
             if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
@@ -1144,7 +1150,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           originalQuantity:originalOrderQuantity,cancelledQuantity,quantityAdjustmentIds:quantityAdjustments.map(row=>row.id),
           quantityAdjustmentsSha256:quantityAdjustmentEvidenceSha256,
           currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
-          grossMinor:order.commission_basis_minor,commissionPolicyVersion:order.commission_policy_version,
+          grossMinor:order.commission_basis_minor!,commissionPolicyVersion:order.commission_policy_version,
           commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
           commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
           commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
@@ -1248,7 +1254,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const vaultInput={
           id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
           currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
-          grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
+          grossMinor:order.commission_basis_minor!,commissionTotalMinor:order.commission_total_minor!,
           buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
           buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
           commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
@@ -1307,7 +1313,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             vault:vaultInput,
             plan:tahawyPlan,
             sellerMerchantId:user.id,
-            customerId:order.customer_user_id ?? "guest-order:"+order.id,
+            customerId:order.customer_user_id,
             planSha256:tahawyPlanSha256,
             evidenceSha256:destinationEvidenceSha256,
           }));
