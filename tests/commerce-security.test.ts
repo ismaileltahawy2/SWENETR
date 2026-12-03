@@ -238,6 +238,8 @@ test("fulfillment fails closed unless vault, destination, referral and TAHAWY ev
   const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
   expect(handler).toContain("commission_snapshot_required !== 1");
   expect(handler).toContain("!order.customer_user_id");
+  expect(handler.indexOf("if (!order.customer_user_id)"))
+    .toBeLessThan(handler.indexOf("if (order.commission_snapshot_required !== 1)"));
   expect(handler).toContain("horizontalReferralEligibilitySnapshotSha256");
   expect(handler).toContain("destinationPlanSha256");
   expect(handler).toContain("effectivePayerSnapshotSha256");
