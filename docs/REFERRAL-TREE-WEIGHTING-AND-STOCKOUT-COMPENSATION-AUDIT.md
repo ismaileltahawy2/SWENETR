@@ -1,5 +1,3 @@
-> **DATED AUDIT — HISTORICAL EVIDENCE ONLY (2026-11-27).** Any 4:2:1 weighting or cross-mechanism transfer statements in this audit are superseded. New registration trees use root-to-leaf 1:2:4:8... and V4 keeps vertical/horizontal pools independent. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
-
 # Referral weighting and stockout-compensation audit
 
 **Date:** 2026-11-07  

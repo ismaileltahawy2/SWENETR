@@ -1,5 +1,3 @@
-> **HISTORICAL POLICY ARCHIVE — NOT CURRENT AUTHORITY (2026-11-27).** This document includes a superseded 4:2:1 weighting decision and rollout checkpoint. For new orders, use the current root-to-leaf 1:2:4:8... rule in [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Preserve old weighting versions only to interpret immutable historical snapshots; do not use them for new architecture or writes.
-
 # Registration-referral tree weighting — owner decision and change-impact note
 
 **Decision date:** 2026-11-07  

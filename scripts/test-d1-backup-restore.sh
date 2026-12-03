@@ -165,7 +165,11 @@ printf '%s' "$FK_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   exit 1
 }
 
-# D1's local authorizer does not expose PRAGMA integrity_check. The supported
-# foreign_key_check plus exact row/schema assertions above are the available
-# local restore-integrity contract; do not bypass the authorizer with writable_schema.
-echo "PASS: isolated Wrangler D1 export/import restore preserved data, schema, immutability, and foreign-key integrity."
+INTEGRITY_CHECK="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "PRAGMA integrity_check;")"
+printf '%s\n' "$INTEGRITY_CHECK"
+printf '%s' "$INTEGRITY_CHECK" | grep -Fq 'ok' || {
+  echo "Restored database integrity_check did not return ok." >&2
+  exit 1
+}
+
+echo "PASS: isolated Wrangler D1 export/import restore preserved data, schema, immutability, and relational integrity."

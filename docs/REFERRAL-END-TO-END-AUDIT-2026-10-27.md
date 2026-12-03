@@ -1,5 +1,3 @@
-> **HISTORICAL AUDIT — NOT CURRENT POLICY OR ARCHITECTURE AUTHORITY (2026-11-27).** This dated audit records an earlier implementation and policy state. Use it only as historical evidence. New commission/referral architecture must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
-
 # Referral end-to-end audit — 2026-10-27
 
 ## Scope and evidence

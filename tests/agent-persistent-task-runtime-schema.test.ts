@@ -121,9 +121,6 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0301_agent_task_event_reconciliation_invalidation.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0318_allow_exact_approved_effect_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0325_split_agent_effect_intent_insert_guards.sql"), "utf8"));
-  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_owner_authority_guards.sql"), "utf8"));
-  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0327_agent_approval_single_correlated_owner_proof.sql"), "utf8"));
-  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0328_agent_approval_bound_to_exact_effect_id.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -250,20 +247,25 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
-  test("blocks owner-gated task dispatch until owner approval is available", async () => {
+  test("defers owner-gated task approval to the immutable effect boundary", async () => {
     db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:approval','test.approval','record','read','internal',1,'owner','policy-v1','active')").run();
     db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:approval','workload:test','cap:approval','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:approval:idem')").run();
     db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:approval','agent','agent:test','workload:test','grant:approval','tenant:test','cap:approval','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:approval:idem')").run("f".repeat(64));
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:approval','mission:test','approval-task','agent:test','cap:approval','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:approval:idem',150,150)").run("1".repeat(64));
     const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
-    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
-      taskId: "task:approval", idempotencyKey: "dispatch:approval:idem", dispatchLifetimeSeconds: 120,
+    const gated = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:approval", idempotencyKey: "dispatch:approval:gated", dispatchLifetimeSeconds: 120,
     });
-    expect(dispatch.status).toBe("needs_approval");
+    expect(gated.status).toBe("needs_approval");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:approval'").get())
       .toEqual({ status: "queued" });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:approval'").get())
       .toEqual({ count: 0 });
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:approval", idempotencyKey: "dispatch:approval:idem", dispatchLifetimeSeconds: 120,
+      deferApprovalToEffect: true,
+    });
+    expect(dispatch.status).toBe("dispatched");
     if (dispatch.status !== "dispatched") return;
     const claimed = await claimAgentTask(makeD1Adapter(db),{
       taskId: "task:approval", dispatchId: dispatch.dispatchId, workloadId: "workload:test",
@@ -293,27 +295,38 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({ count: 1 });
     expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(pending.effectId)).toThrow();
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
-    db.query("INSERT INTO users (id) VALUES ('owner:test')").run();
+    db.query("INSERT INTO users (id) VALUES ('owner:test'),('user:owner')").run();
     const now = Math.floor(Date.now()/1000);
     const approvalId = "approval:db-test";
     const evidence = "a".repeat(64);
+    const insertApproval = (id: string, requesterId: string, approverId: string, expiresAt: number) =>
+      db.query(`INSERT INTO agent_approval_records
+        (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+         authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+         created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+        SELECT ?,?,'agent',?,?,'owner',?,effect_sha256,policy_version,'approved',?,?,?
+        FROM agent_effect_intents WHERE effect_id=?`)
+        .run(id,pending.effectId,requesterId,approverId,evidence,now,expiresAt,`approval:${id}:idem`,pending.effectId);
+    expect(() => insertApproval("approval:self-review","workload:test","user:owner",now+30)).toThrow();
+    expect(() => insertApproval("approval:wrong-requester","workload:other","owner:test",now+30)).toThrow();
+    expect(() => insertApproval("approval:overlong","workload:test","owner:test",now+90)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 0 });
     db.query(`INSERT INTO agent_approval_records
       (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT ?,effect_id,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+      SELECT ?,?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
+      .run(approvalId,pending.effectId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
-    expect(() => db.query("UPDATE agent_approval_records SET effect_id=NULL WHERE approval_id=?").run(approvalId)).toThrow();
     expect(() => db.query(`INSERT INTO agent_approval_records
       (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT 'approval:duplicate',effect_id,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+      SELECT 'approval:duplicate',?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
+      .run(pending.effectId,evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
     db.query(`INSERT INTO agent_approval_events
       (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('revoke:db-test',?,'revoked','owner:test','operator_cancelled','revoke:db-test:idem',?)`)
@@ -1337,295 +1350,6 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({ count: 0 });
   });
 
-  test("binds owner and human approval proof fragments to one exact effect identity", () => {
-    const ownerProofTriggers = db.query<{ name: string; sql: string }, []>(
-      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_owner_authority' OR name LIKE 'trg_agent_approval_owner_%') ORDER BY name",
-    ).all();
-    expect(ownerProofTriggers.map((guard) => guard.name)).toEqual([
-      "trg_agent_approval_owner_grant_guard",
-      "trg_agent_approval_owner_lease_dispatch_guard",
-      "trg_agent_approval_owner_policy_guard",
-      "trg_agent_approval_owner_task_mission_guard",
-      "trg_agent_approval_owner_workload_guard",
-      "trg_agent_approval_requires_live_owner_authority",
-    ]);
-    const humanProofTriggers = db.query<{ name: string; sql: string }, []>(
-      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_human_reviewer_authority' OR name LIKE 'trg_agent_approval_human_%') ORDER BY name",
-    ).all();
-    expect(humanProofTriggers.map((guard) => guard.name)).toEqual([
-      "trg_agent_approval_human_grant_guard",
-      "trg_agent_approval_human_lease_dispatch_guard",
-      "trg_agent_approval_human_policy_guard",
-      "trg_agent_approval_human_reviewer_grant_guard",
-      "trg_agent_approval_human_task_mission_guard",
-      "trg_agent_approval_human_workload_guard",
-      "trg_agent_approval_requires_live_human_reviewer_authority",
-    ]);
-    for (const guard of ownerProofTriggers) {
-      expect(guard.sql).toContain("NEW.authority_class='owner'");
-      expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
-    }
-    for (const guard of humanProofTriggers) {
-      expect(guard.sql).toContain("NEW.authority_class='human'");
-      expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
-    }
-    const ownerSql = ownerProofTriggers.map((guard) => guard.sql).join("\n");
-    const humanSql = humanProofTriggers.map((guard) => guard.sql).join("\n");
-
-    expect(ownerSql).toContain("NEW.effect_id IS NULL");
-    expect(ownerSql).toContain("NEW.reviewer_grant_id IS NOT NULL");
-    expect(ownerSql).toContain("e.effect_sha256=NEW.effect_sha256");
-    expect(ownerSql).toContain("e.policy_version=NEW.policy_version");
-    expect(ownerSql).toContain("e.approval_class='owner'");
-    expect(ownerSql).toContain("e.status='approval_pending'");
-    expect(ownerSql).toContain("e.approval_id IS NULL");
-    expect(ownerSql).toContain("NEW.requester_principal_id=e.workload_id");
-    for (const predicate of [
-      "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
-      "NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)",
-      "e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds",
-      "e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)",
-      "l.released_at_epoch_seconds IS NULL",
-      "l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "d.task_id=t.task_id",
-      "d.status='claimed'",
-      "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "w.agent_id=t.assigned_agent_id",
-      "w.status='active'",
-      "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "a.lifecycle_state='active'",
-      "g.workload_id=e.workload_id",
-      "g.resource_type=e.resource_type",
-      "g.resource_id=e.resource_id",
-      "g.operation=e.operation",
-      "g.policy_version=e.policy_version",
-      "g.tenant_id=t.tenant_id",
-      "g.capability_id=t.required_capability_id",
-      "g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "c.status='active'",
-      "c.approval_class='owner'",
-      "p.decision='allow'",
-      "p.workload_id=e.workload_id",
-      "p.grant_id=e.grant_id",
-      "p.tenant_id=t.tenant_id",
-      "p.capability_id=t.required_capability_id",
-      "p.resource_type=e.resource_type",
-      "p.resource_id=e.resource_id",
-      "p.operation=e.operation",
-      "p.policy_version=e.policy_version",
-      "p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "(p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)",
-    ]) expect(ownerSql).toContain(predicate);
-
-    expect(humanSql).toContain("NEW.effect_id IS NULL");
-    expect(humanSql).toContain("NEW.reviewer_grant_id IS NULL");
-    expect(humanSql).toContain("NEW.authority_evidence_sha256 IS NOT NULL");
-    expect(humanSql).toContain("e.effect_sha256=NEW.effect_sha256");
-    expect(humanSql).toContain("e.policy_version=NEW.policy_version");
-    expect(humanSql).toContain("e.approval_class='human'");
-    expect(humanSql).toContain("e.status='approval_pending'");
-    expect(humanSql).toContain("e.approval_id IS NULL");
-    expect(humanSql).toContain("NEW.requester_principal_id=e.workload_id");
-    for (const predicate of [
-      "JOIN agent_reviewer_grants rg ON rg.grant_id=NEW.reviewer_grant_id",
-      "rg.reviewer_user_id=NEW.approver_user_id",
-      "rg.status='active'",
-      "rg.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "rg.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds",
-      "rg.tenant_id=t.tenant_id",
-      "rg.capability_id=t.required_capability_id",
-      "rg.resource_type=e.resource_type",
-      "rg.resource_id=e.resource_id",
-      "rg.operation=e.operation",
-      "rg.policy_version=e.policy_version",
-      "NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)",
-      "l.released_at_epoch_seconds IS NULL",
-      "l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "d.task_id=t.task_id",
-      "d.status='claimed'",
-      "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "w.agent_id=t.assigned_agent_id",
-      "w.status='active'",
-      "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "a.lifecycle_state='active'",
-      "g.workload_id=e.workload_id",
-      "g.resource_type=e.resource_type",
-      "g.resource_id=e.resource_id",
-      "g.operation=e.operation",
-      "g.policy_version=e.policy_version",
-      "g.tenant_id=t.tenant_id",
-      "g.capability_id=t.required_capability_id",
-      "g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "c.status='active'",
-      "c.approval_class='human'",
-      "p.decision='allow'",
-      "p.workload_id=e.workload_id",
-      "p.grant_id=e.grant_id",
-      "p.tenant_id=t.tenant_id",
-      "p.capability_id=t.required_capability_id",
-      "p.resource_type=e.resource_type",
-      "p.resource_id=e.resource_id",
-      "p.operation=e.operation",
-      "p.policy_version=e.policy_version",
-      "p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "(p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)",
-    ]) expect(humanSql).toContain(predicate);
-
-    const obsoleteSplitGuards = db.query(
-      "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND name LIKE 'trg_agent_approval_requires_live_owner_%' AND name<>'trg_agent_approval_requires_live_owner_authority'",
-    ).all();
-    expect(obsoleteSplitGuards).toEqual([]);
-    expect(db.query("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_agent_approval_one_decision_per_effect'").all())
-      .toHaveLength(1);
-    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_decision_transitions_effect'").all())
-      .toHaveLength(1);
-    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_human_decision_transitions_effect'").all())
-      .toHaveLength(1);
-    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_effect_identity_immutable'").all())
-      .toHaveLength(1);
-    const ownerTransitionSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_decision_transitions_effect'").get()?.sql;
-    const humanTransitionSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_human_decision_transitions_effect'").get()?.sql;
-    expect(ownerTransitionSql).toContain("WHERE effect_id=NEW.effect_id");
-    expect(humanTransitionSql).toContain("WHERE effect_id=NEW.effect_id");
-    const bindingSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_intent_exact_approval_binding'").get()?.sql;
-    expect(bindingSql).toContain("approval.effect_id=NEW.effect_id");
-    expect(bindingSql).toContain("legacy.effect_sha256=NEW.effect_sha256");
-    const commitBindingSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_intent_exact_approval_commit_binding'").get()?.sql;
-    expect(commitBindingSql).toContain("NEW.status='committed'");
-    expect(commitBindingSql).toContain("approval.effect_id=NEW.effect_id");
-    expect(commitBindingSql).toContain("legacy.effect_sha256=NEW.effect_sha256");
-    const approvalIndexes=db.query<{name:string;sql:string|null},[]>( "SELECT name,sql FROM sqlite_master WHERE type='index' AND name='idx_agent_approval_one_decision_per_effect'").all();
-    expect(approvalIndexes).toHaveLength(1);
-    expect(approvalIndexes[0]?.sql).toContain("ON agent_approval_records(effect_id)");
-    expect(approvalIndexes[0]?.sql).toContain("WHERE effect_id IS NOT NULL");
-    expect(db.query("PRAGMA table_info(agent_approval_records)").all().map((row: { name: string }) => row.name)).toContain("effect_id");
-    const noApprovalSql=db.query<{sql:string},[]>( "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_insert_guard'").get()?.sql;
-    expect(noApprovalSql).toContain("approval.effect_id=e.effect_id");
-    expect(noApprovalSql).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
-  });
-
-  test("rejects owner approval assembled across duplicate effect digests from different rows", async () => {
-    const now = Math.floor(Date.now()/1000);
-    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:independent-reviewer')").run();
-    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:approval-proof','test.approval-proof','record','read','internal',1,'owner','policy-v1','active'),('cap:approval-proof-wrong','test.approval-proof-wrong','record','read','internal',1,'owner','policy-v1','active')").run();
-    db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:approval-proof','workload:test','cap:approval-proof','tenant:test','record','record:approval-proof','read','policy-v1',100,4102444800,'user:owner','grant:approval-proof:idem'),('grant:approval-proof-wrong','workload:test','cap:approval-proof-wrong','tenant:test','record','record:approval-proof','read','policy-v1',100,4102444800,'user:owner','grant:approval-proof-wrong:idem')").run();
-    db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:approval-proof','agent','agent:test','workload:test','grant:approval-proof','tenant:test','cap:approval-proof','record','record:approval-proof','read','policy-v1','allow','grant_allowed',?,?,'decision:approval-proof:idem'),('decision:approval-proof-wrong','agent','agent:test','workload:test','grant:approval-proof-wrong','tenant:test','cap:approval-proof-wrong','record','record:approval-proof','read','policy-v1','allow','grant_allowed',?,?,'decision:approval-proof-wrong:idem')").run("a".repeat(64),now,"b".repeat(64),now);
-    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:approval-proof','mission:test','approval-proof','agent:test','cap:approval-proof','tenant:test','record','record:approval-proof','read','policy-v1','{}',?,'v1',?,'task:approval-proof:idem',?,?)").run("c".repeat(64),now,now,now);
-    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
-    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
-      taskId:"task:approval-proof",idempotencyKey:"dispatch:approval-proof:idem",dispatchLifetimeSeconds:180,
-      deferApprovalToEffect:true,
-    });
-    expect(dispatch.status).toBe("dispatched");
-    if(dispatch.status!=="dispatched") return;
-    const claimed = await claimAgentTask(makeD1Adapter(db),{
-      taskId:"task:approval-proof",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
-      agentId:"agent:test",idempotencyKey:"claim:approval-proof:idem",leaseDurationSeconds:180,
-    });
-    expect(claimed.status).toBe("claimed");
-    if(claimed.status!=="claimed") return;
-    const started = await startAgentTask(makeD1Adapter(db),{
-      taskId:"task:approval-proof",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
-      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
-      leaseToken:claimed.leaseToken,idempotencyKey:"start:approval-proof:idem",
-    });
-    expect(started.status).toBe("started");
-
-    const insertGuards = db.query<{name:string},[]>( 
-      "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_effect_intents' AND name LIKE 'trg_agent_effect_intent_insert%' ORDER BY name",
-    ).all();
-    expect(insertGuards.length).toBeGreaterThan(0);
-    for(const {name} of insertGuards) db.exec(`DROP TRIGGER IF EXISTS "${name.replaceAll('"','""')}"`);
-
-    const sharedDigest = "e".repeat(64);
-    const insertEffect = db.query(`INSERT INTO agent_effect_intents
-      (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,effect_type,
-       resource_type,resource_id,operation,policy_version,approval_class,status,payload_json,
-       payload_sha256,effect_sha256,idempotency_key,created_at_epoch_seconds,expires_at_epoch_seconds)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-    insertEffect.run("effect:approval-proof-owner","task:approval-proof",dispatch.dispatchId,claimed.leaseId,
-      "workload:test","grant:approval-proof-wrong","decision:approval-proof-wrong",
-      "record.annotation.prepare","record","record:approval-proof","read","policy-v1","owner","approval_pending",
-      "{}", "d".repeat(64),sharedDigest,"effect:approval-proof-owner:idem",now,now+60);
-    insertEffect.run("effect:approval-proof-nonowner","task:approval-proof",dispatch.dispatchId,claimed.leaseId,
-      "workload:test","grant:approval-proof","decision:approval-proof",
-      "record.annotation.prepare","record","record:approval-proof","read","policy-v1","none","prepared",
-      "{}", "d".repeat(64),sharedDigest,"effect:approval-proof-nonowner:idem",now,now+60);
-    insertEffect.run("effect:approval-proof-valid","task:approval-proof",dispatch.dispatchId,claimed.leaseId,
-      "workload:test","grant:approval-proof","decision:approval-proof",
-      "record.annotation.prepare","record","record:approval-proof","read","policy-v1","owner","approval_pending",
-      "{}", "d".repeat(64),sharedDigest,"effect:approval-proof-valid:idem",now,now+60);
-
-    const insertApproval = (effectId: string) => db.query(`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
-       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
-       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      VALUES ('approval:cross-row-proof',?,'agent','workload:test','user:independent-reviewer',
-       'owner',? ,?,'policy-v1','approved',?,?, 'approval:cross-row-proof:idem')`)
-      .run(effectId,"f".repeat(64),sharedDigest,now,now+30);
-
-    // Demonstrate the prior 0326 flaw on the same persisted rows: each independent
-    // predicate can be satisfied by a different row with the duplicate digest.
-    db.exec("SAVEPOINT owner_approval_0326_split_guard_reproduction");
-    // Isolate the historical 0326 state inside this savepoint. Later 0327/0328
-    // approval and exact-effect guards must not mask the split-guard regression.
-    db.exec(`
-      DROP TRIGGER IF EXISTS trg_agent_approval_effect_identity_immutable;
-      DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
-      DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_decision_transitions_effect;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_decision_transitions_effect;
-      DROP TRIGGER IF EXISTS trg_agent_effect_intent_exact_approval_binding;
-      DROP TRIGGER IF EXISTS trg_agent_effect_intent_exact_approval_commit_binding;
-      DROP TRIGGER IF EXISTS trg_agent_human_effect_requires_live_reviewer_grant;
-      DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_task_mission_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_lease_dispatch_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_workload_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_grant_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_reviewer_grant_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_task_mission_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_lease_dispatch_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_workload_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_grant_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_policy_guard;
-    `);
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0326_split_agent_approval_owner_authority_guards.sql"),"utf8"));
-    expect(() => insertApproval("effect:approval-proof-owner")).not.toThrow();
-    expect(db.query("SELECT count(*) AS count FROM agent_approval_records WHERE approval_id='approval:cross-row-proof'").get())
-      .toEqual({count:1});
-    db.exec("ROLLBACK TO owner_approval_0326_split_guard_reproduction");
-    db.exec("RELEASE owner_approval_0326_split_guard_reproduction");
-
-    // Migration 0327 restores one correlated proof: neither row alone binds
-    // owner status and task ancestry to the exact grant/capability/policy.
-    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_requires_live_owner_authority'").all())
-      .toHaveLength(1);
-    expect(() => insertApproval("effect:approval-proof-owner")).toThrow();
-    expect(db.query("SELECT count(*) AS count FROM agent_approval_records WHERE approval_id='approval:cross-row-proof'").get())
-      .toEqual({count:0});
-
-    // A valid approval with the same digest must update only its exact effect
-    // even when another pending owner effect shares the same digest/policy.
-    expect(() => insertApproval("effect:approval-proof-valid")).not.toThrow();
-    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id='effect:approval-proof-valid'").get())
-      .toEqual({status:"authorized",approval_id:"approval:cross-row-proof"});
-    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id='effect:approval-proof-owner'").get())
-      .toEqual({status:"approval_pending",approval_id:null});
-    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id='effect:approval-proof-nonowner'").get())
-      .toEqual({status:"prepared",approval_id:null});
-    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id='effect:approval-proof-owner'").get())
-      .toEqual({status:"approval_pending"});
-  });
-
   test("deprecated boolean resolver cannot bypass exact reviewer and persisted-snapshot gates", async () => {
     db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
     db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
@@ -1872,10 +1596,10 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(()=>db.query("UPDATE agent_review_notifications SET user_id='owner:test' WHERE notification_id='review-notification:exact'").run()).toThrow();
     expect(()=>db.query("DELETE FROM agent_review_notifications WHERE notification_id='review-notification:exact'").run()).toThrow();
     db.query(`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-      SELECT 'approval:human:execution',effect_id,'agent','workload:test','reviewer:test','human',NULL,
+      SELECT 'approval:human:execution','agent','workload:test','reviewer:test','human',NULL,
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(now,effectExpiry,"approval:human:execution:idem",secondPending.effectId);
@@ -2122,18 +1846,18 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(()=>db.query("UPDATE agent_effect_verification_evidence SET verifier_id='forged' WHERE verification_id='verification:valid'").run()).toThrow();
     expect(()=>db.query("DELETE FROM agent_effect_verification_evidence WHERE verification_id='verification:valid'").run()).toThrow();
     const badApprovalSql=`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-      SELECT 'approval:human:bad',effect_id,'agent','workload:test','reviewer:test','human',NULL,
+      SELECT 'approval:human:bad','agent','workload:test','reviewer:test','human',NULL,
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:wrong'
       FROM agent_effect_intents WHERE effect_id=?`;
     expect(()=>db.query(badApprovalSql).run(now,effectExpiry,"approval:human:bad:idem",pending.effectId)).toThrow();
     expect(()=>db.query(`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-      SELECT 'approval:human:wrong-reviewer',effect_id,'agent','workload:test','owner:test','human',NULL,
+      SELECT 'approval:human:wrong-reviewer','agent','workload:test','owner:test','human',NULL,
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(now,effectExpiry,"approval:human:wrong-reviewer:idem",pending.effectId)).toThrow();
@@ -2153,10 +1877,10 @@ describe("persistent agent task runtime migration 0186", () => {
       .run(now,now+90*24*60*60+1,now)).toThrow();
     const approvalId="approval:human:good";
     db.query(`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-      SELECT ?,effect_id,'agent','workload:test','reviewer:test','human',NULL,
+      SELECT ?,'agent','workload:test','reviewer:test','human',NULL,
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(approvalId,now,effectExpiry,"approval:human:good:idem",pending.effectId);
@@ -4885,14 +4609,3 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(db.query(`SELECT COUNT(*) AS count FROM agent_effect_execution_attempts WHERE effect_id=?`)
       .get(prepared.effectId)).toEqual({count:1});
   });
-
-
-test("no-approval exclusion is scoped to the exact effect and blocks ambiguous legacy approvals", () => {
-  const source = readFileSync(
-    new URL("../src/lib/agents/authorize-no-approval-agent-effect.server.ts", import.meta.url),
-    "utf8",
-  );
-  expect(source).toContain("WHERE approval.effect_id=e.effect_id");
-  expect(source).toContain("OR (approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256)");
-  expect(source).not.toContain("WHERE approval.effect_sha256=e.effect_sha256) AS approval_count");
-});

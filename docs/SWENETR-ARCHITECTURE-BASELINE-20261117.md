@@ -1,7 +1,5 @@
 # SWENETR — Architecture Baseline and Source-to-Domain Map
 
-> **DATED SOURCE SNAPSHOT — POLICY CONFLICTS RESOLVED BY CURRENT BASELINE (2026-11-27).** This file records the 2026-11-17 architecture/source inspection and its then-open policy conflicts. Those conflicts are no longer current decision gates where they concern referral independence, destination allocation or tree weighting. New architecture and writes must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Retain this document as source-history evidence, not as a current policy authority.
-
 **Snapshot date:** 2026-11-17  
 **Inspected branch:** `fix/commission-reserve-terminal-states`  
 **Snapshot commit:** `cf084ef6756d04b61a5241a9d024a35edee173fe`  
@@ -250,8 +248,3 @@ One file (`app.manifest.json`) has an identical Git blob in both sources. The AP
 The project owner has identified **SWENETR trad** as the original Higgsfield project and **SWENETR network** as its backup. Unpublished project variants are not required for the current source migration scope.
 
 This designation is distinct from Git branches `main` and `fix/commission-reserve-terminal-states`. The current GitHub repository `ismaileltahawy2/SWENETR` still requires a direct source-parity comparison against the original SWENETR trad project at an exact source revision. Do not promote the backup SWENETR network project as the authoritative source, and do not import unpublished variants, unless a documented difference review identifies a specific missing approved asset. The parity comparison has not been completed in this snapshot.
-
-
-## Policy reconciliation — 2026-11-27
-
-The policy conflicts listed in Section 10 are historical findings, not open owner-decision gates for new policy. The owner has confirmed V4 independent vertical/horizontal pools: the horizontal pool never transfers to vertical and a verified-absent horizontal path is routed to Budget Surplus; the vertical pool is 20%, split initially 10% per transaction side, and resolves only within those two vertical sides. New registration-tree weighting is root-to-leaf 1:2:4:8...; the 4:2:1 proposal is historical. Current 2.50% gross commission, shared 1.25% buyer / 1.25% seller payer responsibility, destination allocation and other financial rules are defined in the canonical policy baseline. Preserve this 2026-11-17 conflict inventory as audit evidence only.

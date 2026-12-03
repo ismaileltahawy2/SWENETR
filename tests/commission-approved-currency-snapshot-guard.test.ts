@@ -12,6 +12,7 @@ test("0289 removes the EGP-only commission restriction while retaining the share
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,
         status TEXT NOT NULL,
+        merchant_id TEXT,
         commission_snapshot_required INTEGER NOT NULL,
         commission_policy_version TEXT,
         commission_transaction_kind TEXT,
@@ -36,11 +37,6 @@ test("0289 removes the EGP-only commission restriction while retaining the share
         gross_minor INTEGER NOT NULL,commission_total_minor INTEGER NOT NULL,
         buyer_commission_minor INTEGER NOT NULL,seller_commission_minor INTEGER NOT NULL,
         buyer_payable_total_minor INTEGER NOT NULL,seller_net_minor INTEGER NOT NULL,state TEXT NOT NULL
-      );
-      CREATE TABLE stockout_route_chain_sessions (
-        id TEXT PRIMARY KEY,starting_route_id TEXT,idempotency_key TEXT,
-        resolution_policy_version TEXT,created_at TEXT,status TEXT,order_id TEXT,
-        terminal_hop_id TEXT,path_snapshot_json TEXT,path_snapshot_sha256 TEXT
       );
       CREATE TABLE commission_allocations (
         id TEXT PRIMARY KEY,

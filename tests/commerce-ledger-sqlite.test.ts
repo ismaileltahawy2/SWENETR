@@ -1887,7 +1887,7 @@ test("v2 referral settlement rolls back every destination when a later destinati
     expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='reward-rollback-transaction'").get())
       .toEqual({ count: 0 });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-rollback-atomic'").get())
-      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
 
     // A fresh, valid retry can reuse the rolled-back destination identifiers and consume the reserve once.
     // The ledger must reject mismatched component/destination pairs and currency drift.

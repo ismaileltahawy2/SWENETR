@@ -1,5 +1,3 @@
-> **HISTORICAL V2 COMPATIBILITY DESIGN — NOT CURRENT POLICY AUTHORITY (2026-11-27).** This design is retained for interpretation/replay of versioned historical V2 components only. New referral allocations must use the independent V4 vertical/horizontal model; no cross-mechanism transfer is permitted. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
-
 # V2 Held Referral Component — Evidence Resolution Design Gate
 
 **Status:** Design only. No schema migration, resolver, release writer, payout, or production behavior is authorized by this document.

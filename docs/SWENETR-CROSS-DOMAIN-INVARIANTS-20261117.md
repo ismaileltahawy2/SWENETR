@@ -1,5 +1,3 @@
-> **DATED INVARIANT REGISTER — CURRENT POLICY RECONCILIATION (2026-11-27).** The old Section 4.4 referral-policy conflict gate, old Section 4.5 weighting ambiguity, old 20%-total-referral proposal, and buyer-pays-full wording are superseded. New invariants must follow [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The resolved current rules are 50% project / 10% Association / 20% independent horizontal merchant-only / 20% independent vertical; only the two vertical 10% sides may resolve a verified-absent side within the vertical pool; no horizontal↔vertical transfer; root-to-leaf weights 1:2:4:8:...; customers have no horizontal referral entitlement; both transaction parties are excluded; unverified evidence remains held; and customer/merchant partial cancellation is permitted under distinct role-specific rules. Historical conflict text below is provenance only and cannot block or redefine new writes.
-
 # SWENETR — Cross-Domain Invariants and State-Machine Catalogue
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
@@ -14,7 +12,7 @@ This invariant catalogue is based on the GitHub development branch and owner pol
 
 
 
-When layers disagree on a new-write policy, enforce this order: (1) latest explicit owner decision and its effective scope; (2) the canonical current policy baseline; (3) immutable policy/version snapshots solely for historical replay; (4) source/schema guards and tests as implementation evidence, not policy authority; (5) dated audits and historical documents for provenance only. If the baseline is ambiguous, fail closed and hold affected financial decisions.
+When two layers disagree, enforce the following order until the owner resolves a policy conflict:
 
 1. Direct, latest owner decision and its explicit effective scope.
 2. Immutable policy/version snapshot already persisted on an order/allocation/settlement.
@@ -34,12 +32,12 @@ A code helper, migration comment or UI label cannot override an owner policy. A 
 
 ### 2.2 Commercial facts
 - Merchant-listed price, buyer commission, seller net, order gross and currency/precision are separate facts.
-- New ordinary-sale commission is 2.50% of eligible gross sale value. New orders assign 1.25% to the buyer and 1.25% to the seller, separately from merchant-listed gross; neither party bears the other's share.
+- New ordinary-sale commission is calculated at 2.5% of eligible gross sale value. The buyer bears it separately; it is not silently added to the merchant-listed price.
 - The order stores immutable price, currency, payer, rate, split, policy version, tree-weighting version and idempotency identity as applicable.
 - Product edits, price changes, FX display quotes or policy changes must not rewrite accepted historical orders.
 
 ### 2.3 Financial separation and conservation
-- The current destination model is 50% project / 10% Merchant Association / 20% independent horizontal merchant referral / 20% independent two-sided vertical registration referral. The split is fixed absent direct owner authorization.
+- The fixed component model is 50% project / 20% vertical registration referral / 20% horizontal transaction referral / 10% Merchant Association. The split is fixed absent direct owner authorization.
 - Component identity is preserved from allocation through reserve, reward, hold, surplus, reversal and reconciliation.
 - Project share, vertical referral, horizontal referral, Association, Budget Surplus, TAHAWY aggregation and any future SWENETR backing/fee records are separate ledgers.
 - Cash minor-unit reserves and TAHAWY precision holds are separate financial instruments. A TAHAWY hold is not a cash reserve, payout, FX event or wallet credit.
@@ -100,7 +98,7 @@ Same-state updates may occur for unrelated fields, but a terminal order status c
 ### 4.1 Commission calculation
 - Rate: 250 basis points (2.50%) of eligible gross sale value.
 - Arithmetic: integer minor units and deterministic rounding.
-- Allocation: 50% project / 10% Association / 20% horizontal / 20% vertical, with exact conservation and no cross-mechanism transfers.
+- Allocation: fixed 50/20/20/10 component weights with exact conservation.
 - Buyer fee is separately snapshotted; merchant-listed gross is not silently modified.
 - Allocation policy version and per-order facts are immutable.
 
@@ -121,9 +119,9 @@ Same-state updates may occur for unrelated fields, but a terminal order status c
 
 **Open:** trace all Association writers, remainder handling, reversal and merchant-facing visibility to one persisted acceptance matrix.
 
-### 4.4 Referral model — historical policy-conflict record (resolved 2026-11-27)
+### 4.4 Referral model — policy conflict gate
 
-This subsection records the policy conflict as it appeared in the 2026-11-17 snapshot. It is resolved for new policy by SWENETR-CANONICAL-POLICY-BASELINE-20261127.md. The 2026-11-17 addendum is archived and is not current authority.
+The latest owner-direction addendum (SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) supersedes older draft wording for new-policy design while preserving all historical versioned rows.
 
 - New registration-tree weighting direction is toward larger shares for descendants nearer the executor; the explicitly recorded three-position ratio is **1:2:4**. The four-ancestor example A/B/C/D does not have an unambiguously recorded numeric fourth weight, so do not assume 1:2:4:8. **Current implementation mismatch:** new order creation persists V2 (4:2:1); V1's 1:2:4 geometric implementation is not yet confirmed for the four-ancestor example. Preserve historical versions and add a distinct explicit rule version only after the complete four-ancestor schedule is confirmed.
 - Horizontal transaction referral is merchant-only. Eligible prior merchants split equally; the final executing merchant and customers are excluded.
@@ -229,20 +227,3 @@ These are domain event contracts. A durable outbox/event bus is not assumed to e
 4. Any later change to commission split, buyer payer, reserve release, payout, public exposure or production deployment requires separate explicit owner authorization.
 
 **No production state, financial balance, migration, payout, public release or external provider effect was changed or activated by this catalogue.**
-
-
-
-
-## 0B. Canonical invariant amendments — 2026-11-27
-
-This addendum controls over any older dated conflict, open-decision or acceptance text in this snapshot. Apply it with [the canonical policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) and [policy-to-architecture traceability](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md).
-
-1. **Referral policy is resolved:** destination components are 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical registration. Horizontal and vertical pools never transfer value to one another. Verified absence routes only the affected mechanism's unearned amount to Budget Surplus; unverified/incomplete evidence stays held. The old subsection 4.4 conflict text and its “unmatched 20 percentage points” gate are historical only.
-2. **Vertical weighting is resolved:** root-to-leaf 1:2:4:8:... for new verified ancestry; 4:2:1 is historical only. The prior statement that the fourth weight is undefined is superseded.
-3. **Payer rule is shared:** buyer 1.25% and seller 1.25% of the 2.50% gross-sale commission, each independently snapshotted. Do not use buyer-pays-full behavior for new orders.
-4. **Horizontal referral is merchant-only:** customers earn no horizontal commission for links or product suggestions. Customer-side vertical attribution uses the buyer's verified registration ancestry, excluding the buyer principal.
-5. **Partial cancellation is permitted to both customer and merchant under distinct role permissions.** Every cancellation is an append-only delta; preserve original order/commission snapshots; atomically and idempotently update remaining quantity, stock, commission effect and cancellation evidence. The older customer-read-only text is historical and must not constrain the approved target journey. Runtime completeness remains subject to exact tests.
-6. **TAHAWY** is 100,000,000 units per smallest live-currency unit, exact precision within its original currency context; it is not directly spendable, a separate currency or a parallel commission book. No live↔SWENETR conversion or mining is active.
-7. These resolutions do not authorize settlement, payout, production D1 activation or deployment. Pending, held, funded, settled and reversed remain distinct states.
-
-Update the acceptance matrix and state diagrams against these resolved invariants; do not reopen owner decisions by quoting the dated 2026-11-17 conflict inventory.

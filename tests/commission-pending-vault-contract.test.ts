@@ -19,7 +19,7 @@ test("new order placement keeps commission snapshots closed until the protected 
   expect(placement).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
   expect(placement).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
   expect(placement).toContain("if (commissionLaunchEnabled)");
-  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).toContain("snapshotCommissionOrderPayers({");
   expect(placement).not.toContain("const commissionSnapshotRequired = 1");
   expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
 });
@@ -128,10 +128,13 @@ test("currency precision snapshots are source-backed, owner-approved, and propag
   expect(currencyPrecisionMigration).toContain("trg_pending_destination_currency_precision_insert_guard");
   expect(currencyPrecisionMigration).toContain("trg_pending_surplus_currency_precision_insert_guard");
   expect(productApi).toContain("SWENETR_OWNER_USER_ID");
-  expect(productApi).toContain("sourceDefinitionId");
+  expect(productApi).toContain("importAndApproveAllIso4217Currencies");
+  expect(productApi).toContain("SIX_ISO_4217_MAINTENANCE_AGENCY");
+  expect(productApi).toContain("const sourceUri =");
   expect(productApi).toContain("approvalReason");
   expect(productApi).toContain("confirmationPhrase");
-  expect(ownerPage).toContain("اعتماد تعريف دقة العملة");
+  expect(ownerPage).toContain("اعتماد جميع عملات ISO 4217");
+  expect(ownerPage).toContain("importAndApproveAllIso4217Currencies");
   expect(currencyPrecisionMigration).toContain("trg_orders_currency_snapshot_immutable");
   expect(vaultWriter).toContain("currency_minor_unit_precision,currency_definition_version_id");
   expect(vaultWriter).toContain("currencyMinorUnitPrecision");

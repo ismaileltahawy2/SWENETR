@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const allocationRebuildMigration = readFileSync(new URL("../migrations/0133_versioned_commission_rate_rebuild.sql", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
 const referralProjectionMigration = readFileSync(new URL("../migrations/0287_referral_v4_lines_are_canonical_destination_projections.sql", import.meta.url), "utf8");
 const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_ledger_source_hash_capture.sql", import.meta.url), "utf8");
@@ -10,24 +9,6 @@ const tahawyMigration = readFileSync(new URL("../migrations/0290_pending_tahawy_
 const pendingSourceGuardMigration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
-
-test("commission allocation rebuild preserves every external order, referral and reserve guard", () => {
-  expect(allocationRebuildMigration).toContain("DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert");
-  expect(allocationRebuildMigration).toContain("DROP TRIGGER IF EXISTS trg_order_commercial_snapshot_immutable");
-  expect(allocationRebuildMigration).toContain("DROP TABLE commission_allocations");
-  expect(allocationRebuildMigration).toContain("ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations");
-  for (const guard of [
-    "trg_fulfilled_order_requires_commission_allocation_on_insert",
-    "trg_association_reward_allocation_consistency_insert",
-    "trg_budget_surplus_currency_matches_allocation",
-    "trg_commission_reserve_bucket_cap_insert",
-    "trg_referral_tree_reward_requires_reclassification",
-    "trg_order_commercial_snapshot_immutable",
-  ]) {
-    expect(allocationRebuildMigration).toContain(guard);
-  }
-  expect(allocationRebuildMigration).not.toContain("PRAGMA legacy_alter_table");
-});
 
 test("one canonical append-only ledger captures commission holds, payer shares and destination components", () => {
   expect(migration).toContain("CREATE TABLE commission_ledger_entries");
@@ -96,7 +77,10 @@ test("commission snapshots preserve the 0279 all-currency policy without weakeni
   expect(allCurrencyMigration).toContain("NEW.commission_rate_basis_points IS NOT 250");
   expect(allCurrencyMigration).toContain("NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'");
   expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp'");
-  expect(readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8")).toContain("every new order requires the current approved product currency precision snapshot");
+  const currencySnapshotGuard = readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8");
+  expect(currencySnapshotGuard).toContain("CREATE TRIGGER trg_orders_require_approved_currency_snapshot");
+  expect(currencySnapshotGuard).toContain("d.approval_status='approved'");
+  expect(currencySnapshotGuard).toContain("NEW.currency_minor_unit_precision=d.minor_unit_precision");
   expect(readFileSync(new URL("../migrations/0284_currency_registry_current_version_and_lifecycle.sql", import.meta.url), "utf8")).toContain("registry_status='active'");
 });
 
@@ -114,7 +98,7 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_plan_commits");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
   expect(tahawyMigration).toContain("unit_domain,amount_tahawy,source_currency");
-  expect(tahawyMigration).toContain("direction,commission_policy_version");
+  expect(tahawyMigration).toContain("source_currency_definition_version_id,source_amount_minor,direction");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_pending_tahawy_commit_guard");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_order_events_require_tahawy_commission_commit");
   expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");

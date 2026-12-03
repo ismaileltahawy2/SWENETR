@@ -185,7 +185,7 @@ beforeEach(() => {
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql, { seedApprovedEgpCurrency: true });
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
   seedApprovedEgpCurrencyFixture(db);
   insertUser("precision-context-user");
@@ -199,7 +199,6 @@ describe("TAHAWY aggregation source precision integrity", () => {
     insertClaim("owned-source-claim");
     const sourceOwnedByPrecisionUser = claim({
       id: "unclaimed-other-source",
-      account_user_id: "other-user",
       source_entitlement_id: "source-entitlement-owned-by-precision-user",
     });
     seedReferralEntitlement(sourceOwnedByPrecisionUser);

@@ -1,5 +1,3 @@
-> **ACTIVE HORIZONTAL ELIGIBILITY DESIGN — SUBORDINATE TO CANONICAL POLICY (2026-11-27).** This document remains the detailed stockout-episode and three-entitlement eligibility contract. The 20% independent horizontal pool, merchant-only attribution, no cross-transfer and Budget Surplus disposition are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
-
 # P1 Horizontal referral eligibility and stockout entitlement design
 
 **Date:** 2026-11-07  

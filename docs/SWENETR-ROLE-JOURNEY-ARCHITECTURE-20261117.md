@@ -1,12 +1,4 @@
-
-
-## 0. Current-policy override for dated role journeys — 2026-11-27
-
-The dated audit in Section 11 and the earlier implementation checkpoints below are historical source observations, not current permission policy. Their statements that customer order history is read-only or that customer cancellation requires a future owner decision are superseded. Customer-initiated partial cancellation is automatically accepted without merchant approval for the authenticated customer's own order in `pending` or `accepted` state, only before fulfillment starts, and only when all inventory, commission-vault, idempotency and lifecycle guards pass. Merchant-initiated partial cancellation is immediate for that merchant's own order under its distinct guards. A partial cancellation must be strictly less than the remaining quantity; full cancellation remains a separate guarded capability and is not authorized by this partial-cancellation decision. Record each accepted change as an append-only delta; preserve original order/price/quantity/commission snapshots and atomically/idempotently update remaining quantity, stock, commission effect and audit evidence. Refund/payment movement is not implied. The source/UI/runtime implementation is not thereby certified; keep any unimplemented or untested command unavailable and report the acceptance gap accurately. New payer, destination, referral and TAHAWY behavior is governed exclusively by the canonical policy baseline.
-
-> **DATED ROLE-JOURNEY ARCHITECTURE — CURRENT POLICY AMENDMENT (2026-11-27).** Current payer and destination rules are governed by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Older buyer-pays-full, 4:2:1 and V3 cross-transfer statements in this dated journey record are historical only. New journeys must show the shared payer split and independent V4 referral mechanisms.
-
-## 11. Historical merchant-cancellation source audit and superseded customer gate — 2026-11-20
+## 11. Merchant cancellation contract and customer-action gate — 2026-11-20
 
 Source trace of `order-fulfillment.functions.ts` and `order-cancellation.functions.ts` establishes the current command boundary:
 
@@ -16,7 +8,7 @@ Source trace of `order-fulfillment.functions.ts` and `order-cancellation.functio
 - For a linked stockout route, the cancellation event is recorded only against the persisted order/journey linkage and only while no commission allocation exists; the route chain's cancellation guard must be satisfied in the same batch.
 - Customer order history/detail remain read-only and expose no customer cancellation command.
 
-**SUPERSEDED POLICY GATE — HISTORICAL ONLY:** this 2026-11-20 paragraph records the state before the owner approved customer partial cancellation on 2026-11-26. It does not govern new journeys. Apply the current rule in Section 0 and the 2026-11-27 role-journey amendment. The source/runtime acceptance status below remains historical evidence and must not be represented as proof of current implementation.
+**Customer policy gate:** do not infer that customers may cancel merely because merchant cancellation exists. A customer command requires an owner-approved policy defining eligible statuses and timing, merchant/customer notification, stock restoration ownership, route cancellation/re-routing effects, commission/reserve treatment, refund/payment semantics (if any), idempotency, and dispute/recovery handling. Until those decisions and transaction-level tests exist, the customer UI must remain read-only and must not imply self-service cancellation or refund.
 
 **Verification status:** source contract only. The new `tests/customer-order-cancellation-boundary.test.ts` is authored but not executed. Runtime SQLite semantics for `changes()`, batch atomicity, race/retry behavior, and Worker/D1 integration remain unverified. No Trade sync, migration, deployment, or financial action.
 
@@ -77,8 +69,8 @@ Therefore:
 1. Browse products and merchants using public-safe projections.
 2. Select product and quantity; see the merchant-listed price and currency.
 3. If a display-currency quote is available and explicitly selected, show it as indicative only; otherwise retain the original merchant price.
-4. While the protected commission launch gate is OFF (default), show no commission preview or payer amount; preserve the merchant-listed price and ordinary order request. Only after explicit owner-authorized protected enablement may the UI disclose the buyer's exact 1.25% TAHAWY share separately from the listed price, with the seller bearing a separate exact 1.25% share.
-5. Submit an explicit order request; server validates product ownership, current stock, price, idempotency and the protected launch state. When OFF, preserve commercial/currency snapshots but persist no commission/payer/rate/split/amount or TAHAWY snapshot fields; the order remains unfulfillable under the existing gate.
+4. Disclose the buyer-borne 2.5% commission separately from the merchant-listed price according to the controlling order snapshot contract.
+5. Submit an explicit order request; server validates product ownership, current stock, price, idempotency and commission snapshot.
 6. Receive an order reference and clear next state; no claim of payment/settlement unless a separately approved payment path exists.
 7. If a stockout route is offered, preserve customer consent, route participant identities, next hop and bounded reroute evidence.
 8. View only the customer's own order/account/notification data; handle cancellation, return, dispute and refund states when those workflows are implemented.
@@ -88,7 +80,7 @@ Therefore:
 **Order identity nuance:** `placeOrder` permits guest/public order submission. When a server-derived session belongs to a customer, the order may be linked to that customer; a session is not mandatory for checkout. The GitHub `/account` route currently handles account identity and display-currency preference only; it does not provide order history/detail. The primary Trade checkout also supports guest orders and has no `/account` route at all.
 
 
-**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is conditional on the protected default-closed launch gate. While OFF, the GitHub order modal must not preview the commission or payer shares; when explicitly ON, it may show the exact buyer 1.25% TAHAWY share and buyer payable total before the explicit unpaid-order request. Any current source showing the preview while OFF is a policy defect, not accepted behavior.
+**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is already source-observed in the GitHub order modal for EGP: it previews merchant subtotal, 2.5% buyer-paid commission and buyer payable total before the explicit unpaid-order request. This remains subject to runtime/UI acceptance tests.
 
 ### 3.2 Merchant
 
@@ -96,7 +88,7 @@ Therefore:
 1. Register/sign in and establish a verified merchant identity and store.
 2. Create one canonical product/listing with exact product/specification identity, merchant-listed price and initial stock.
 3. Manage available/reserved stock and restock events.
-4. Receive an order; inspect immutable commercial/currency snapshots. Commission/payer snapshots are present only when the protected commission launch gate was explicitly ON at order creation; a snapshotless pre-launch order cannot be fulfilled.
+4. Receive an order; inspect immutable order, price and commission snapshots.
 5. Accept/reject only permitted transitions; fulfill and create one confirmed sale fact.
 6. On stockout, inspect eligible next merchants and route the transaction with a persisted ordered journey and required notifications/consent.
 7. Review transaction-referral participation and earned/held entitlement using exact order and route evidence.
@@ -267,9 +259,8 @@ Confirmed: `account.tsx` reads account identity and display-currency preference,
 ### 7.6 Commission disclosure and currency activation boundary
 
 Observed positive control:
-- The GitHub public order modal may compute and display the exact preview only when the protected commission launch gate is ON.
-- While the gate is OFF/missing/invalid, the preview is hidden and no commission/payer/TAHAWY snapshot is persisted; ordinary order creation and commercial/currency snapshots remain available.
-- When explicitly ON, it displays merchant subtotal, the buyer's exact 1.25% TAHAWY share of the 2.50% SWENETR commission, and buyer payable total.
+- The GitHub public order modal computes a preview from the selected merchant-listed EGP price and quantity.
+- Before submission, it displays merchant subtotal, SWENETR 2.5% commission paid by the buyer, and buyer payable total.
 - The submit action is explicitly labeled as an unpaid order request; the UI states that no online payment is collected.
 - The server independently recomputes the amount from the persisted product price and quantity, verifies the commission basis, and rejects non-EGP order placement before stock reservation.
 
@@ -278,7 +269,7 @@ Important limitation:
 - The user-approved long-term direction that commission is calculated/paid in the transaction currency is therefore not yet implemented for non-EGP currencies. Do not treat FX display support as foreign-currency checkout or commission support.
 - Before enabling additional currencies, define each currency's minor-unit precision, rounding policy, maximum safe amount, snapshot schema, commission allocation conservation, display/settlement semantics and migration/replay behavior. Add currency-specific property and D1 tests before activation.
 
-Status: commission preview/snapshot behavior is gated by Issue #79 and must remain OFF by default. PR #202 and PR #204 currently have exact-source gate conflicts tracked by Issue #207; do not treat their CI success as acceptance. Non-EGP order/commission support is BLOCKED / NOT IMPLEMENTED in the inspected path.
+Status: EGP buyer-fee disclosure is SOURCE-OBSERVED / NOT RUNTIME-ACCEPTED; non-EGP order/commission support is BLOCKED / NOT IMPLEMENTED in the inspected path.
 
 
 ### 7.7 Restock command test boundary
@@ -315,7 +306,7 @@ Status: schema/trigger constraints are source-tested; the server command end-to-
 - Split into two independent 10% pools, one associated with each transaction party's account/referral tree.
 - For each party's 10% pool, eligible ancestors are weighted root-to-nearest-executor as 1:2:4:8: the root receives weight 1; the next ancestor weight 2; then 4; and the first level above the transaction executor receives weight 8.
 - The customer or merchant who is a party to the transaction is excluded from receiving either vertical or horizontal referral commission for that transaction.
-- The current rule is root-to-leaf 1:2:4:8:...; 1:2:4 is its three-ancestor prefix, not a conflicting alternative. The inverse 4:2:1 rule is historical only. New orders must snapshot the current immutable weighting version.
+- The policy therefore supersedes the earlier 1:2:4 target and rejects 4:2:1 for future activation. The 1:2:4:8 rule must receive a distinct immutable policy version.
 
 **Implementation boundaries still requiring design, not owner-policy reinterpretation**
 1. Preserve all historical order/enrollment snapshots, settled rewards, ledger entries and replay behavior under their original versions; never rewrite them to 1:2:4:8.
@@ -417,32 +408,3 @@ The GitHub target branch now has a first implemented customer post-order account
 - `/account` now expands order details on demand and displays the lifecycle timeline. It is read-only; no customer cancellation endpoint or button was introduced because the existing cancellation command is merchant-owned and customer cancellation policy is not yet evidenced.
 
 **Status:** CODED on the GitHub working branch. Source-boundary regressions added; Bun, TypeScript, lint, browser/Worker integration and hosted D1 remain unverified. No Trade sync, production migration, deployment or financial action.
-
-
-
-
-## 0C. Canonical role-journey policy reconciliation — 2026-11-27
-
-This addendum overrides conflicting dated role-journey text below. The policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md); the domain/UI/agent contracts are in [SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md](./SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md).
-
-- **Customer checkout:** disclose merchant gross separately from the buyer's 1.25% share; seller bears a separate 1.25%. Indicative FX is display-only and never changes payable/accounting amounts.
-- **Customer referral:** no horizontal referral commission for links or product suggestions. Customer's only referral attribution is the verified registration ancestry path attached to the buyer side, excluding the buyer principal.
-- **Merchant route:** horizontal referral is limited to eligible prior merchants on the persisted transaction route; the final executing merchant is excluded. Enforce three-sale eligibility, per-product/restock entitlement limits and the maximum three reroutes.
-- **Customer and merchant cancellation:** both roles may initiate partial cancellation, but permissions, eligible states, timing, validation and user-facing actions differ by role. A cancellation is a separate append-only delta, not an edit to the original order. Update remaining quantity, stock, commission effect and audit record atomically/idempotently. Refund/payment movement is not implied; it remains a separate capability and legal/payment gate. The older customer-read-only statement in the dated merchant-cancellation section is superseded as a policy gate; source implementation and UI acceptance must still be verified.
-- **Merchant Association:** show eligibility only for exact canonical product/specification matches and at least three qualifying completed sales; stockout excludes eligibility.
-- **Owner console:** show 50% project share separately from Association, horizontal, vertical and Budget Surplus; do not treat pending entitlement as cash or project surplus.
-- **Status disclosure:** all roles distinguish estimated, pending/held, funded, settled, reversed and unavailable; no UI action bypasses server authorization.
-
-This is a target-journey amendment, not a claim that every listed screen or command is implemented or accepted in the primary Trade source.
-
-
-## 7.9 Protected commission launch-gate journey — 2026-11-28
-
-- **Visitor/customer, gate OFF:** product discovery, listed price/currency display and ordinary order submission remain available. No commission preview, buyer/seller payer split, commission rate, commission total, TAHAWY amount or commission snapshot is shown or persisted. The order response must not imply that commission has been charged or reserved.
-- **Visitor/customer, gate ON:** only the protected server setting can enable the preview. Show the exact buyer 1.25% TAHAWY share separately from the merchant-listed price and the exact buyer payable total. The seller's separate 1.25% responsibility must not be added to the buyer's amount.
-- **Stale page:** the server compares the client-observed gate state with the protected setting for new submissions and rejects a mismatch; resolve an already-committed idempotent retry first so a lost response cannot duplicate the order.
-- **Merchant:** snapshotless pre-launch orders retain their commercial/currency facts but have no commission/payer snapshots and cannot be fulfilled. Do not expose a fulfillment action that bypasses the existing server/database guard.
-- **Owner/reviewer:** show gate state as OFF unless the protected configuration is explicitly and validly true. Viewing a preview, editing documentation or completing CI does not enable it.
-- **Acceptance:** UI, server/API, migration insert guard, idempotency replay and fulfillment guard must agree. The current source conflict is tracked in Issue #207; a forward-only migration must replace the unconditional 0296 insert requirement without editing 0296 or weakening fulfillment protection.
-
-This section translates Issue #79 and the canonical policy baseline into role journeys. It does not authorize gate enablement, collection, settlement, payout, production migration or deployment.

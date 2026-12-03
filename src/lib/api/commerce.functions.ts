@@ -12,6 +12,7 @@ export { reviewCanonicalProductIdentity } from "./product.functions";
 
 export { getMerchantDashboard } from "./merchant-dashboard.functions";
 export { updateOrderStatus } from "./order-fulfillment.functions";
+export { partiallyCancelOrder } from "./order-partial-cancellation.functions";
 
 /** Legacy compatibility endpoint: FX is display-only, not a financial reporting conversion. */
 export { createOrderReportingConversion } from "./fx-display.functions";

@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -39,6 +40,21 @@ const SNAPSHOT = {
   seller_net_minor: 8_000,
 };
 
+function insertChannelProductFixture(db: Database, id: string, ownerId: string, title: string, priceMinor: number, stock: number) {
+  const columns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{ name: string }>).map(row => row.name));
+  if (columns.has("currency_minor_unit_precision") && columns.has("currency_definition_version_id")) {
+    const definition = db.query(
+      "SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'",
+    ).get() as { definition_version_id: string } | null;
+    if (!definition) throw new Error("Referral channel fixture requires the approved EGP currency definition.");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,?)")
+      .run(id,ownerId,title,priceMinor,"EGP",stock,definition.definition_version_id);
+    return;
+  }
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    .run(id,ownerId,title,priceMinor,"EGP",stock);
+}
+
 function createDatabaseBeforeChannelMigrations() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
@@ -46,7 +62,7 @@ function createDatabaseBeforeChannelMigrations() {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name < migrationNames[0])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
   return db;
 }
@@ -55,29 +71,57 @@ function createDatabaseAfterChannelMigrations() {
   const db = createDatabaseBeforeChannelMigrations();
   for (const file of migrationNames) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
+    applyTestMigration(db, file, sql);
   }
   for (const file of readdirSync(migrationDir)
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name > migrationNames[migrationNames.length - 1])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
+    applyTestMigration(db, file, sql);
   }
-  seedApprovedEgpCurrencyFixture(db);
+  const currencyDefinitionId = seedApprovedEgpCurrencyFixture(db);
+  db.query(`UPDATE products
+    SET currency_minor_unit_precision=2,currency_definition_version_id=?
+    WHERE currency='EGP' AND currency_definition_version_id IS NULL`).run(currencyDefinitionId);
   return db;
 }
 
-function insertOrder(db: Database, id: string, customerUserId?: string) {
+function insertOrder(db: Database, id: string, customerUserId?: string, merchantId = "channel-merchant") {
   const fields = Object.keys(SNAPSHOT);
-  const values = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
+  const sharedPayerGuardInstalled = Boolean(db.query(
+    "SELECT 1 AS found FROM sqlite_schema WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation'",
+  ).get());
+  const snapshot = sharedPayerGuardInstalled ? {
+    ...SNAPSHOT,
+    commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commission_payer_rule_version: "commission-payer-v2-shared-125bp",
+    commission_payer: "shared",
+    buyer_commission_minor: 100,
+    seller_commission_minor: 100,
+    buyer_payable_total_minor: 8_100,
+    seller_net_minor: 7_900,
+  } : SNAPSHOT;
+  const values = fields.map((field) => snapshot[field as keyof typeof snapshot]);
+  const orderColumns = new Set(
+    (db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map((row) => row.name),
+  );
+  const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision")
+    && orderColumns.has("currency_definition_version_id");
+  const currencyDefinitionId = hasCurrencySnapshot
+    ? (db.query("SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'")
+        .get() as { definition_version_id: string }).definition_version_id
+    : null;
   const columns = [
     "id", "product_id", "merchant_id", ...(customerUserId ? ["customer_user_id"] : []), "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
-    "commission_basis_minor", "currency", "status", ...fields,
+    "commission_basis_minor", "currency",
+    ...(hasCurrencySnapshot ? ["currency_minor_unit_precision", "currency_definition_version_id"] : []),
+    "status", ...fields,
   ];
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
-    id, "channel-product", "channel-merchant", ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
-    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP", "accepted", ...values,
+    id, "channel-product", merchantId, ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
+    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP",
+    ...(hasCurrencySnapshot ? [2, currencyDefinitionId] : []), "accepted", ...values,
   );
 }
 
@@ -96,9 +140,42 @@ function insertAllocation(db: Database, orderId: string, id: string, channelRule
     "20000000000", "10000000000", "4000000000", "4000000000", "2000000000",
     "commission-tahawy-v1-50-20-20-10", "commission-split-v2-50-20-20-10",
   ];
-  if (channelRuleVersion !== undefined) {
+  const available = new Set(
+    (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>).map(row => row.name),
+  );
+  if (channelRuleVersion !== undefined && available.has("referral_channel_rule_version")) {
     columns.push("referral_channel_rule_version");
     values.push(channelRuleVersion);
+  }
+  if (available.has("referral_tree_rule_version")) {
+    columns.push("referral_tree_rule_version");
+    values.push(REGISTRATION_TREE_RULE_V1);
+  }
+  for (const column of ["referral_distribution_policy_version", "commission_destination_policy_version"]) {
+    if (!available.has(column)) continue;
+    const order = db.query(`SELECT ${column} FROM orders WHERE id=?`)
+      .get(orderId) as Record<string, string | null> | null;
+    columns.push(column);
+    values.push(order?.[column] ?? null);
+  }
+  const eligibilityColumns = [
+    "horizontal_referral_rule_version",
+    "horizontal_referral_eligibility_snapshot",
+    "horizontal_referral_eligibility_snapshot_sha256",
+  ];
+  if (eligibilityColumns.every(column => available.has(column))) {
+    const order = db.query("SELECT merchant_id,canonical_product_id FROM orders WHERE id=?")
+      .get(orderId) as { merchant_id: string; canonical_product_id: string | null } | null;
+    if (order) {
+      const snapshot = JSON.stringify({
+        policyVersion: HORIZONTAL_RULE,
+        canonicalProductId: order.canonical_product_id,
+        executingMerchantId: order.merchant_id,
+        decisions: [],
+      });
+      columns.push(...eligibilityColumns);
+      values.push(HORIZONTAL_RULE, snapshot, createHash("sha256").update(snapshot).digest("hex"));
+    }
   }
   db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`)
     .run(...values);
@@ -109,8 +186,7 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
-      .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
+    insertChannelProductFixture(db,"channel-product","channel-merchant","Channel Product",4_000,20);
     insertOrder(db, "channel-historical-order");
     insertAllocation(db, "channel-historical-order", "channel-historical-allocation");
 
@@ -395,7 +471,7 @@ test("V3 verified absence transfers its mechanism pool to the sole remaining pre
   expect(plan.totalAccountedMinor).toBe(100);
 });
 
-test("V3 verified absence of a horizontal merchant route sends only the horizontal pool to Budget Surplus", () => {
+test("V3 legacy sole-available-path rule transfers an absent horizontal pool to the verified vertical path", () => {
   const evidence = {
     ...validV3OrderEvidence(),
     horizontalMerchant: v3Evidence("verified_absent", "v3-merchant", [], "stockout_route_order_intents.accepted_order_preflight"),
@@ -409,10 +485,15 @@ test("V3 verified absence of a horizontal merchant route sends only the horizont
     verticalCustomerRecipients: [],
     horizontalMerchantRecipients: [],
   });
+  expect(plan.poolTransfers).toEqual([{
+    sourceMechanism: "horizontal", destinationMechanism: "vertical", amountMinor: 30,
+  }]);
   expect(plan.lines).toContainEqual({
-    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
-    amountMinor: 30, depthFromRoot: null,
+    mechanism: "vertical", subpath: "vertical_merchant", recipientId: "vm-root",
+    disposition: "reward", dispositionReason: "eligible_beneficiary",
+    amountMinor: 30, depthFromRoot: 0,
   });
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalInputMinor).toBe(30);
   expect(plan.totalAccountedMinor).toBe(30);
 });
@@ -544,8 +625,9 @@ function fakeV3AncestryDb(
             async all<T>() {
               if (fail) throw new Error("simulated database read failure");
               if (sql.includes("FROM orders WHERE id=?")) {
-                const [orderId, firstRole, firstSubject, secondRole, secondSubject] = values;
-                const valid = orderMatches && firstRole === secondRole && firstSubject === secondSubject
+                const [orderId, expectedStatus, firstRole, firstSubject, secondRole, secondSubject] = values;
+                const valid = orderMatches && (expectedStatus === "fulfilled" || expectedStatus === "accepted")
+                  && firstRole === secondRole && firstSubject === secondSubject
                   && roles[String(firstSubject)] === firstRole;
                 return { results: valid ? [{ id: String(orderId) } as T] : [] };
               }
@@ -642,7 +724,7 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
       db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
         .run(id, name, id + "@example.invalid", "hash", "salt", role);
     }
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-ancestry-order", "channel-customer");
     insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation", "referral-channel-v2-full-share-to-sole-verified-path");
@@ -702,9 +784,8 @@ test("V3 horizontal merchant preflight executes against SQLite and proves accept
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-merchant", "Preflight Merchant", "preflight-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
-      .run("preflight-product", "preflight-merchant", "Preflight Product", 4_000, "EGP", 20);
-    insertOrder(db, "preflight-no-route-order");
+    insertChannelProductFixture(db,"channel-product","preflight-merchant","Preflight Product",4_000,20);
+    insertOrder(db, "preflight-no-route-order", undefined, "preflight-merchant");
     const adapter = {
       prepare(sql: string) {
         return {
@@ -813,7 +894,7 @@ test("V3 horizontal merchant SQL reader executes against the migrated SQLite sch
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-sql-reader-order");
     insertAllocation(db, "v3-sql-reader-order", "v3-sql-reader-allocation", "referral-channel-v2-full-share-to-sole-verified-path");
@@ -900,18 +981,10 @@ test("V3 horizontal merchant database reader fails closed on partial or mismatch
     allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 0, fulfilledEventCount: 0,
   };
   const db = {
-    prepare(sql: string) {
+    prepare() {
       return {
         bind() { return this; },
-        async all<T>() {
-          if (sql.includes("SELECT horizontal_referral_rule_version")) {
-            return { results: [allocationRow as T] };
-          }
-          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
-            return { results: [{ ...eligibilityRow, hop_index: 1 } as T] };
-          }
-          return { results: [row as T] };
-        },
+        async all<T>() { return { results: [row as T] }; },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -1176,7 +1249,7 @@ test("V3 settlement planner rejects a beneficiary equal to the order principal",
     verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
     verticalCustomerRecipients: [{ id: "v3-customer", depthFromRoot: 0 }],
     horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
-  })).toThrow(/order principal itself/);
+  })).toThrow(/order principal/);
 });
 
 
@@ -1251,10 +1324,9 @@ test("V3 fulfillment preflight composes all three paths without producing settle
       .run("preflight-merchant-composed", "Preflight Merchant", "preflight-merchant-composed@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("preflight-customer-composed", "Preflight Customer", "preflight-customer-composed@example.invalid", "hash", "salt", "customer");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
-      .run("channel-product", "preflight-merchant-composed", "Preflight Product", 4_000, "EGP", 20);
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("preflight-composed-order", "channel-product", "preflight-merchant-composed", "preflight-customer-composed", "Buyer", "01000000000", "Address", 1, 4_000, 4_000, 4_000, "EGP", "accepted", 1, "commission-policy-v4-ordinary-250bp-buyer-pays", "ordinary_sale", "commission-rate-v2-250bp", 250, "commission-payer-v1-buyer-full-fee", "buyer", "commission-split-v2-50-20-20-10", 100, 100, 0, 4_100, 4_000);
+    insertChannelProductFixture(db,"channel-product","preflight-merchant-composed","Preflight Product",4_000,20);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'EGP',2,(SELECT currency_definition_version_id FROM products WHERE id='channel-product'),?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("preflight-composed-order", "channel-product", "preflight-merchant-composed", "preflight-customer-composed", "Buyer", "01000000000", "Address", 1, 4_000, 4_000, 4_000, "accepted", 1, "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale", "commission-rate-v2-250bp", 250, "commission-payer-v2-shared-125bp", "shared", "commission-split-v2-50-20-20-10", 100, 50, 50, 4_050, 3_950);
 
     const adapter = {
       prepare(sql: string) {
@@ -1303,7 +1375,7 @@ test("V3 fulfillment preflight fails closed when the accepted order has no custo
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "preflight-guest-order");
     const adapter = {

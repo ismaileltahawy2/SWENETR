@@ -1,4 +1,6 @@
-> **ACTIVE IMPLEMENTATION PLAN — CURRENT POLICY BOUNDARY (2026-11-27).** All new engine paths must implement the canonical policy baseline and must not reuse old payer or cross-mechanism referral behavior for new orders. Historical versions remain available only for exact snapshot replay. See [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+> **Execution amendment — 2026-11-28:** Resolve source, migration, policy, and fixture contradictions in one coherent correction pass before intentionally triggering further test runs. The earlier successful CircleCI status on PR #213 head `d3d37cc08e7a5a27f4e05d68d06f78d262f1881b` is historical evidence only and does not establish success for later commits. Every new commit requires verification against that exact current head; no prior-head status may be reused. The commission gate is default-OFF: ordinary commercial order creation/acceptance continues with commercial snapshots only; commission preview/basis/snapshots remain absent and fulfillment is blocked. After ON, the same accepted order is activated in place from its original commercial snapshot with complete v5 + exact TAHAWY snapshots; no replacement order is created. Full/partial cancellation remains available while OFF, with zero commission deltas on append-only partial adjustments; activation reconciles only the remaining quantity. A passing result must be evidenced at the exact final head with exit code 0; no skipped suite or bypass counts as success. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
+> **Owner-confirmed payer and referral policy — 2026-11-28:** New ordinary-sale commission is 2.50% of gross, with 1.25% borne by the buyer and 1.25% by the seller. The exact equal shares are recorded in TAHAWY; integer minor-unit projection uses deterministic buyer-ceil / seller-floor apportionment. Historical v4 buyer-paid snapshots remain immutable. Destination allocation is independent: 50% project / 10% Association / 20% vertical / 20% horizontal. Vertical and horizontal are separate mechanisms with no cross-transfer; verified unclaimable amounts go to their own Budget Surplus line and unverified evidence stays held. Horizontal referrals are merchant-only. Vertical registration referrals are available to both customers and merchants: split the 20% vertical pool 10%/10% when both sides are verified present; when one side is authoritatively absent, the other receives the full 20%; when both are absent, route the pool to vertical Budget Surplus; if either side is unverified, hold the entire vertical pool. This vertical-side rule never transfers funds to/from the separate horizontal pool.
 
 # Unified Commission Engine — Implementation Plan
 **Date:** 2026-11-26  
@@ -33,7 +35,7 @@
 
 ## Task 5 — One destination planner
 - Use only the current 50/10/20/20 destination policy for new entitlements.
-- Reconcile the two-sided vertical 10%/10% allocation, absent-side reallocation, 1:2:4 ancestry, merchant-only horizontal path and Association eligibility.
+- Reconcile customer-and-merchant vertical registration paths: 10%/10% when both are verified present, full 20% to the sole verified-present side when the other is authoritatively absent, full vertical Budget Surplus when both are absent, and hold the full vertical pool when either side is unverified. Preserve root-to-leaf 1:2:4 ancestry, merchant-only horizontal referrals, and Association eligibility; never cross-transfer between vertical and horizontal pools.
 - Route every unclaimable amount and equal-share remainder to the separate Budget Surplus component with provenance.
 - Preserve unverified evidence as held; never treat unknown as absent.
 - Enforce total and per-component conservation in both minor units and TAHAWY.
@@ -41,7 +43,7 @@
 ## Task 6 — Promotion, ledgers and Budget Surplus
 - Complete the V4 pending evidence/enrollment/settlement writer and exactly-once promotion coordinator.
 - Add posted destination snapshot fields and atomic append-only successor ledgers.
-- Add atomic Budget Surplus postings for every eligible source component; preserve owner-only access and the original currency context. TAHAWY is exact precision in the canonical journal, not a parallel commission ledger.
+- Add atomic Budget Surplus postings for every source component; preserve owner-only access and separate TAHAWY ledger.
 - Add concurrency, replay, idempotency, interruption and reversal tests.
 - Keep all posting/payout/promotion endpoints disabled until acceptance.
 
@@ -86,17 +88,10 @@
 
 - Owner authorization resumed commits and automated CI on 2026-11-26. The branch now runs `.circleci/config.yml` verification rather than retaining the prior branch-specific skips.
 - Migration 0286 adds `commission_ledger_entries` as the canonical append-only journal for pending-vault holds, buyer/seller payer-share memo entries and V2 destination entitlement entries. These are non-cash memo/entitlement rows; no collection or payout is implied.
-- The owner Budget Surplus API exposes canonical journal entries and grouped counts, separating `currency_minor` from `tahawy_units` as amount domains within the canonical journal. The developer page shows the canonical journal as authoritative and the pending V2/V4 table as a compatibility projection, with an explicit no-double-counting warning.
+- The owner Budget Surplus API exposes canonical journal entries and grouped counts, separating `currency_minor` from `tahawy_units`. The developer page shows the canonical journal as authoritative and the pending V2/V4 table as a compatibility projection, with an explicit no-double-counting warning.
 - The V5 fulfillment coordinator uses the split sequence: pending-vault anchor → order fulfillment transition → destination/surplus rows. The legacy combined builder remains exported as deprecated compatibility surface because removing it caused the branch verification to fail; no active V5 fulfillment call site uses it.
 - Updated source-contract tests now match the canonical snapshot API, engine import surface and split fulfillment order.
 - Exact head `d196ecc035ada3d1d12d913f935899d35ac32247` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/c9d02f0c-1922-42e4-927d-f89b75d8b353/job/42835a9a-cdc9-4df2-a6e6-89bb07c04bac.
 - Documentation updates are now committed after that passing head; the latest documentation-inclusive head is `840e1213b375db183eb2acbfcee3042f306423e2` and its CI status must be checked separately before claiming it passed.
-- Still open: exactly-once promotion after verified receipt; posted successor-ledger and settlement/payout integration; full legacy allocation projection; V4 destination TAHAWY source-pool/evidence persistence and atomic Budget Surplus posting; reversal/refund and wallet integration; populated D1, concurrency, replay, interruption and rollback acceptance. The 2026-11-27 canonical policy has resolved the older price-snapshot and partial-cancellation permission questions; refund/payment execution remains separate and is not implied.
+- Still open: exactly-once promotion after verified receipt; posted successor-ledger and settlement/payout integration; full legacy allocation projection; TAHAWY source-pool integration; refund/wallet integration; unresolved policy conflicts 9/10, 26/27 and 46/47, plus unanswered question 70; populated D1, concurrency, replay, interruption and rollback acceptance.
 - No live D1 migration, merge, deployment, collection, payout, reserve release or settlement was performed.
-
-
-## 2026-11-27 exact payer and TAHAWY status reconciliation
-
-PR #202 @ `0f707a9ee2a77f81ca0b6e468627402a981b45e3` contains exact payer rule `commission-payer-v3-equal-125bp-tahawy` end-to-end across order snapshots, migrations 0296/0297, pending-vault original/effective payer fields, fulfillment verification, append-only partial-cancellation deltas, canonical commission journal memo/hold rows, idempotent replay and customer/merchant read models. These payer-specific paths are source-present; CircleCI verify is green on that exact SHA, while Termux Issue #203 remains the separate full-suite device gate.
-
-Do not confuse payer TAHAWY integration with the still-open **destination** TAHAWY/V4 settlement work: the V4 independent-pool evidence/enrollment, full destination journal posting, funded Budget Surplus writer, exactly-once promotion and settlement/reconciliation lifecycle remain incomplete. No hosted/production D1 migration, collection, payout, reserve release or deployment is claimed.

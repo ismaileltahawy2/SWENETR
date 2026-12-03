@@ -1,5 +1,3 @@
-> **HISTORICAL V3 PERSISTENCE DESIGN — NOT CURRENT POLICY AUTHORITY (2026-11-27).** This schema design is retained for exact V3 historical enrollment/replay compatibility. Its cross-mechanism transfer semantics are not valid for new allocations. New policy uses independent V4 vertical/horizontal pools as defined in [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
-
 # Referral V3 persistence and settlement schema
 
 Status: implementation reference for the opt-in V3 persistence/settlement path; this document's proposed schema sections are historical design context, and implemented migrations are recorded in the 2026-11-08 checkpoint below. The owner-approved V3 policy version is `referral-channel-v3-sole-available-mechanism-transfer` (2026-11-07). The pure planner implements the broad-mechanism transfer rule, but the V3 writer, replay, settlement, reserve reclassification, payout, and production activation remain unauthorized.
