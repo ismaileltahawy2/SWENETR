@@ -252,6 +252,39 @@ BEGIN
   SELECT RAISE(ABORT,'agent effect approval must be bound to this exact effect and live authority');
 END;
 
+
+-- Independent verification may finalize an already-started or outcome-unknown
+-- effect after the original approval expires. It must still prove that the
+-- approval belongs to this exact effect. Historical NULL-effect-ID approvals
+-- are accepted here only when their digest/policy/class identifies one effect.
+CREATE TRIGGER trg_agent_effect_intent_exact_approval_commit_binding
+BEFORE UPDATE OF status ON agent_effect_intents
+WHEN NEW.status='committed'
+  AND NEW.approval_class IN ('owner','human')
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_approval_records approval
+    WHERE approval.approval_id=NEW.approval_id
+      AND approval.decision='approved'
+      AND approval.authority_class=NEW.approval_class
+      AND approval.effect_sha256=NEW.effect_sha256
+      AND approval.policy_version=NEW.policy_version
+      AND (
+        approval.effect_id=NEW.effect_id
+        OR (
+          approval.effect_id IS NULL
+          AND (SELECT COUNT(*)
+               FROM agent_effect_intents legacy
+               WHERE legacy.effect_sha256=NEW.effect_sha256
+                 AND legacy.policy_version=NEW.policy_version
+                 AND legacy.approval_class=NEW.approval_class)=1
+        )
+      )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'effect finalization requires an exact or unambiguous legacy approval binding');
+END;
+
 -- The 0198 execution-start reviewer check also requires exact approval/effect
 -- identity, with the same single-candidate fallback for unambiguous legacy rows.
 DROP TRIGGER IF EXISTS trg_agent_human_effect_requires_live_reviewer_grant;
