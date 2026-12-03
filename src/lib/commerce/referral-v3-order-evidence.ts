@@ -123,10 +123,7 @@ export function validateReferralV3OrderEvidence(
       const role = key === "vertical_merchant" ? "merchant" : "customer";
       const expectedSource = key === "horizontal_merchant"
         ? item.state === "verified_absent"
-          ? [
-            "stockout_route_order_intents.accepted_order_preflight",
-            "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
-          ]
+          ? ["stockout_route_order_intents.accepted_order_preflight"]
           : ["stockout_route_chain_sessions.order_bound_fulfillment_evidence"]
         : guestCustomerAbsence
           ? ["orders.customer_user_id.null_guest_order"]
@@ -135,7 +132,7 @@ export function validateReferralV3OrderEvidence(
               `referral_tree_edges.role_bound.${role}.accepted_preflight_vault_bound`,
             ];
       if (!expectedSource.includes(item.source)) {
-        throw new TypeError(`V3 ${key} verified evidence is not from an approved fulfilled-order source or approved accepted-order absence source`);
+        throw new TypeError(`V3 ${key} verified evidence is not from an approved order-bound source`);
       }
     }
     if (item.evidenceIds.some((id) => !nonBlank(id)) || new Set(item.evidenceIds).size !== item.evidenceIds.length) {
