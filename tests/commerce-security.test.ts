@@ -1088,3 +1088,14 @@ test("Budget Surplus corrections require independent owner approval and exact li
   expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_entries");
   expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_tahawy_entries");
 });
+
+test("guest fulfillment is rejected before commission snapshot activation", () => {
+  const start = orderFulfillmentSource.indexOf("export const updateOrderStatus");
+  const handler = orderFulfillmentSource.slice(start);
+  const guestGuard = handler.indexOf("if (!order.customer_user_id)");
+  const activation = handler.indexOf("if (order.commission_snapshot_required === 0)");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(guestGuard).toBeGreaterThanOrEqual(0);
+  expect(activation).toBeGreaterThanOrEqual(0);
+  expect(guestGuard).toBeLessThan(activation);
+});
