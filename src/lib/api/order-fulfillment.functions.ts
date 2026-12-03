@@ -744,7 +744,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && payload.tahawyPolicy?.status==="not_snapshotted";
             }
           } catch { tahawyCommitValid=false; }
-          let v4TahawyCommitValid=false;
+          let v4TahawyCommitValid: boolean;
           try {
             const rows=v4TahawyCommit.results ?? [];
             const row=rows.length===1?rows[0]:null;
