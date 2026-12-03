@@ -1214,7 +1214,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
               orderId:order.id,
               merchantId:user.id,
-              customerId:order.customer_user_id,
+              customerId:customerUserId,
               merchantPath:merchantPath!,
               customerPath,
               routePreflight:referralV3RoutePreflight,
