@@ -1,3 +1,5 @@
+> **HISTORICAL ROLLOUT DESIGN — NOT CURRENT POLICY AUTHORITY (2026-11-27).** Preserve this document for schema/versioning provenance only. New orders use root-to-leaf 1:2:4:8... weighting, and the independent V4 vertical/horizontal pool policy. Current policy: [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # Registration-referral weighting — versioned implementation design
 
 **Date:** 2026-11-07  

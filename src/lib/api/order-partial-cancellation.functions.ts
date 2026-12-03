@@ -2,22 +2,23 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { digestHex } from "../server/request-security.server";
+import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
+import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../commerce/referral-channel-allocation";
+
 import {
   hasValidBuyerPaidCommissionOrderSnapshot,
   reviseBuyerPaidCommissionOrderSnapshot,
   type RevisedBuyerPaidCommissionOrderSnapshot,
-} from "../commerce/buyer-paid-commission-pricing";
-import {
   COMMISSION_PAYER_TAHAWY_RULE_VERSION,
   reviseCommissionPayerTahawyOrderLine,
   snapshotCommissionPayerTahawyOrderLine,
-} from "../commerce/commission-payer-tahawy";
+} from "../commerce/commission-engine";
 
 type OrderSnapshot = {
   id:string;product_id:string;merchant_id:string;customer_user_id:string|null;status:"pending"|"accepted"|"fulfilled"|"cancelled";
-  quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number;currency:string;
+  quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number|null;currency:string;
   currency_minor_unit_precision:number;currency_definition_version_id:string;
-  commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
+  commission_snapshot_required:number;referral_tree_rule_version:string|null;referral_distribution_policy_version:string|null;commission_destination_policy_version:string|null;commission_policy_version:string|null;commission_transaction_kind:string|null;
   commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
   commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
   buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;
@@ -60,25 +61,47 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     }
 
     const order=await db.prepare(
-      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
+      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
     ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
     if(!order) return {ok:false as const,message:"الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها."};
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
     }
-    if(!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision<0
-      || order.currency_minor_unit_precision>4 || !order.currency_definition_version_id
-      || !hasValidBuyerPaidCommissionOrderSnapshot({
+    const commissionSnapshotFieldsAreEmpty =
+      order.commission_destination_policy_version === null && order.commission_policy_version === null && order.commission_transaction_kind === null
+      && order.commission_rate_rule_version === null && order.commission_rate_basis_points === null
+      && order.commission_payer_rule_version === null && order.commission_payer === null
+      && order.commission_split_rule_version === null && order.commission_total_minor === null
+      && order.buyer_commission_minor === null && order.seller_commission_minor === null
+      && order.buyer_payable_total_minor === null && order.seller_net_minor === null
+      && order.commission_payer_tahawy_rule_version === null && order.commission_total_tahawy === null
+      && order.buyer_commission_tahawy === null && order.seller_commission_tahawy === null
+      && order.budget_surplus_remainder_tahawy === null
+      && order.commission_payer_tahawy_snapshot_json === null
+      && order.commission_payer_tahawy_snapshot_sha256 === null;
+    const currentZeroSentinelSnapshotlessOrder = order.commission_basis_minor === 0
+      && order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1
+      && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1;
+    const legacyNullSnapshotlessOrder = order.commission_basis_minor === null
+      && order.referral_tree_rule_version === null
+      && order.referral_distribution_policy_version === null;
+    const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty
+      && (currentZeroSentinelSnapshotlessOrder || legacyNullSnapshotlessOrder);
+    const validCommissionSnapshot = order.commission_snapshot_required === 1
+      && hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
-        commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
+        commissionBasisMinor:order.commission_basis_minor!,commissionSnapshotRequired:order.commission_snapshot_required,
         commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
         commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
         commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
         commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
         buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
         buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
-      })){
-      return {ok:false as const,message:"لقطة السعر أو العمولة أو العملة غير مكتملة؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
+      });
+    if(!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision<0
+      || order.currency_minor_unit_precision>4 || !order.currency_definition_version_id
+      || (!snapshotlessOrder && !validCommissionSnapshot)){
+      return {ok:false as const,message:"لقطة السعر أو العملة أو العمولة غير مكتملة؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
     }
 
     let originalPayerSnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
@@ -116,21 +139,46 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     let revised:RevisedBuyerPaidCommissionOrderSnapshot;
     let previousRevision:Pick<RevisedBuyerPaidCommissionOrderSnapshot,"remainingGrossMinor"|"remainingCommissionMinor"|"remainingBuyerCommissionMinor"|"remainingSellerCommissionMinor">;
     try{
-      const originalSnapshotForRevision={
-        unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
-        commissionBasisMinor:order.commission_basis_minor,commissionSnapshotRequired:order.commission_snapshot_required,
-        commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
-        commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
-        commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
-        commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
-        buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
-        buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
-      };
-      previousRevision=cancelledBefore>0 ? reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore}) : {
-        remainingGrossMinor:order.commission_basis_minor,remainingCommissionMinor:order.commission_total_minor!,
-        remainingBuyerCommissionMinor:order.buyer_commission_minor!,remainingSellerCommissionMinor:order.seller_commission_minor!,
-      };
-      revised=reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore-data.quantity});
+      if (snapshotlessOrder) {
+        const originalGross=BigInt(order.unit_price_minor)*BigInt(order.quantity);
+        const previousGross=BigInt(order.unit_price_minor)*BigInt(remainingBefore);
+        const nextQuantity=remainingBefore-data.quantity;
+        const remainingGross=BigInt(order.unit_price_minor)*BigInt(nextQuantity);
+        if (originalGross!==BigInt(order.total_minor) || [originalGross,previousGross,remainingGross].some(value=>value<0n || value>BigInt(Number.MAX_SAFE_INTEGER))) {
+          throw new Error("snapshotless order gross does not reconcile");
+        }
+        const originalGrossMinor=Number(originalGross);
+        const previousGrossMinor=Number(previousGross);
+        const remainingGrossMinor=Number(remainingGross);
+        revised={
+          originalQuantity:order.quantity,remainingQuantity:nextQuantity,cancelledQuantity:order.quantity-nextQuantity,
+          originalGrossMinor,remainingGrossMinor,cancelledGrossMinor:originalGrossMinor-remainingGrossMinor,
+          originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0,
+          originalBuyerCommissionMinor:0,remainingBuyerCommissionMinor:0,cancelledBuyerCommissionMinor:0,
+          originalSellerCommissionMinor:0,remainingSellerCommissionMinor:0,cancelledSellerCommissionMinor:0,
+          remainingBuyerPayableTotalMinor:remainingGrossMinor,remainingSellerNetMinor:remainingGrossMinor,
+        };
+        previousRevision={
+          remainingGrossMinor:previousGrossMinor,remainingCommissionMinor:0,
+          remainingBuyerCommissionMinor:0,remainingSellerCommissionMinor:0,
+        };
+      } else {
+        const originalSnapshotForRevision={
+          unitPriceMinor:order.unit_price_minor,quantity:order.quantity,currency:order.currency,totalMinor:order.total_minor,
+          commissionBasisMinor:order.commission_basis_minor!,commissionSnapshotRequired:order.commission_snapshot_required,
+          commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
+          commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
+          commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
+          commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
+          buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
+          buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
+        };
+        previousRevision=cancelledBefore>0 ? reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore}) : {
+          remainingGrossMinor:order.commission_basis_minor!,remainingCommissionMinor:order.commission_total_minor!,
+          remainingBuyerCommissionMinor:order.buyer_commission_minor!,remainingSellerCommissionMinor:order.seller_commission_minor!,
+        };
+        revised=reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore-data.quantity});
+      }
     }catch{
       return {ok:false as const,message:"تعذر حساب أثر الإلغاء الجزئي بدقة؛ لم يتم تغيير الطلب أو المخزون."};
     }

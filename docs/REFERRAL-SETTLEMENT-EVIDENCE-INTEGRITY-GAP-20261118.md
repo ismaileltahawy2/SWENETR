@@ -1,3 +1,5 @@
+> **DATED V2 EVIDENCE AUDIT — NOT CURRENT POLICY AUTHORITY (2026-11-27).** This file records V2/V3 evidence-integrity findings. New-policy referral allocation uses independent V4 pools and the current canonical policy at [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Keep this audit for implementation lineage and replay constraints only.
+
 # SWENETR — Referral Settlement Evidence Integrity Gap
 **Review date:** 2026-11-18  
 **Reviewed branch:** `fix/commission-reserve-terminal-states`  

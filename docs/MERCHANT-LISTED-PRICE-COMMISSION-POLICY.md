@@ -1,11 +1,15 @@
+> **CURRENT IMPLEMENTATION CONTRACT; POLICY AUTHORITY DELEGATED (2026-11-27).** This document remains useful for merchant-listed gross-price and order-snapshot implementation details. Its policy statements are subordinate to [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md); historical buyer-pays-full-fee and earlier split sections are compatibility history only.
+
 # Merchant-Listed Price and Separate Commission Policy
 
-# Current owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
+> **2026-11-28 GATE CORRECTION — CURRENT AUTHORITY.** The payer and destination rules in this document remain subordinate to the canonical policy baseline. The 2026-11-24 gate-closed fulfillment/unconditional-snapshot statements below are superseded: OFF permits ordinary order creation and merchant acceptance without commission/payer/TAHAWY snapshots, and blocks fulfillment; ON may create the current versioned snapshot for new orders. Use [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md) for the lifecycle contract. Pending-vault promotion and funded posting remain separately gated.
 
-This amendment supersedes the dated buyer-pays-full-2.50% section below and any statement that the closed launch gate leaves new orders without a commission snapshot.
+# Historical owner amendment — shared payer and gate-closed fulfillment (2026-11-24)
+
+The following amendment supersedes the dated buyer-pays-full-2.50% section for payer allocation only. Its gate-closed fulfillment and unconditional-snapshot statements are historical and not current behavior.
 
 - Total ordinary-sale commission remains 2.50% of merchant gross sale value.
-- Payer split for new v5 orders: buyer pays 1.25%; seller pays 1.25%. Neither party bears the other party's share.
+- Payer split for new orders: exact v3 TAHAWY snapshot, buyer 1.25% and seller 1.25%. Legacy v5 integer-minor payer fields are compatibility/display projections only; neither party bears the other's share.
 - Merchant-listed gross price remains unchanged. Buyer payable snapshot = gross + buyer 1.25% share. Seller net snapshot = gross − seller 1.25% share. Save all amounts, currency, policy/rate/payer/split versions immutably.
 - The launch gate controls posting/promotion into normal commission ledgers; it must not block order creation, acceptance, or fulfillment. New orders preserve the complete v5 snapshot even while the gate is closed.
 - If fulfillment occurs while the gate is closed, persist the commission entitlement in the pending commission vault. When the gate reopens, promote eligible held entries exactly once. The vault is an accounting hold, not collection, payout, settlement, or reserve release.
@@ -27,9 +31,9 @@ Detailed gate-closed lifecycle: COMMISSION-PENDING-VAULT-DESIGN-20261124.md.
 
 ## Commission accounting
 
-- At launch, the SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value. Before explicit launch, no commission is calculated for collection, charged, accrued, reserved, or added as a price difference.
+- New orders preserve the immutable 2.50% gross-sale commission snapshot and exact TAHAWY payer split even while the launch gate is closed. The gate controls posting/promotion, not snapshot calculation. No commission is collected, charged as a payment, funded, paid out, or added as a price difference before explicit launch/activation.
 - The owner-approved destination allocation of the calculated commission is 50% SWENETR project, 10% Association (جمعية التجار), 20% horizontal merchant-only transaction referral, and 20% vertical referral split 10% per transaction side. The field mapping may retain the legacy 50/20/20/10 component columns, but new orders require a distinct destination-policy version and V4 independent-mechanism settlement semantics. Historical V3 snapshots and transfer facts remain immutable.
-- All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
+- Merchant gross-price and conventional currency projections use integer minor units; exact commission and payer entitlements use TAHAWY precision (100,000,000 TAHAWY per smallest currency unit) with currency/precision/definition provenance. Never use floating-point arithmetic for financial values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
 - Allocation shares must conserve the commission amount exactly. Any rounding remainder is assigned deterministically using the documented largest-remainder rule in the accounting helper.
 - Commission allocation is accounting logic; it does not change the price the customer sees or pays.
@@ -41,7 +45,7 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 ## Implementation guardrails
 
 - Keep `src/lib/commerce/merchant-listed-price.ts` as the single price/commission-basis helper for new orders.
-- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 2.5% gross-rate calculator. Keep gross-rate versioning separate from destination-policy versioning. Existing component columns retain the numeric 50/20/20/10 mapping (project/tree/horizontal/Association), but new orders require a separate destination-policy version for the 50/10/20/20 owner semantics and V4 independent-pool settlement.
+- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic gross-rate/minor-unit compatibility calculator and keep gross-rate versioning separate from destination-policy versioning. Exact new payer entitlements use `commission-payer-tahawy.ts` v3. Existing component columns retain the numeric 50/20/20/10 mapping (project/tree/horizontal/Association), but new orders require a separate destination-policy version for the 50/10/20/20 owner semantics and independent-pool settlement.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
 - Preserve historical source allocations and order snapshots as immutable evidence; do not overwrite or delete them. Because no qualifying historical sales/completed transactions exist, no 1%→2.5% restatement, correction entry, buyer receivable, project receivable, reserve, or backdated entitlement is due or authorized.
 - Do not create synthetic historical orders or financial adjustments to simulate retroactive application. The 2.5% rate applies to qualifying transactions only after explicit project launch.

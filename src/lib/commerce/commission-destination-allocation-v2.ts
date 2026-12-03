@@ -164,9 +164,9 @@ export function buildCommissionDestinationPlanV2(input: {
     || input.associationMerchantIds.some((id) => typeof id !== "string" || !id || id.trim() !== id)) {
     throw new TypeError("Association beneficiaries must be non-empty trimmed merchant identities");
   }
-  const associationIds = [...new Set(input.associationMerchantIds)]
-    .filter((id) => id !== input.sellerMerchantId)
-    .sort();
+  const associationCandidateIds = [...new Set(input.associationMerchantIds)].sort();
+  const associationIds = associationCandidateIds
+    .filter((id) => id !== input.sellerMerchantId && id !== input.customerId);
   if (components.association === 0) {
     // No line is needed for a zero minor-unit component.
   } else if (input.associationState === "unverified") {
@@ -176,8 +176,14 @@ export function buildCommissionDestinationPlanV2(input: {
   } else if (input.associationState === "verified_absent") {
     if (associationIds.length > 0) throw new TypeError("verified-absent Association evidence cannot carry beneficiaries");
     pushSurplus(lines, "association", components.association, "verified_absent");
+  } else if (associationIds.length === 0) {
+    if (associationCandidateIds.length === 0) {
+      throw new TypeError("verified-present Association evidence requires candidates");
+    }
+    // Verified candidates may all be transaction principals; executors are never
+    // commission beneficiaries, so the unclaimable Association pool is surplus.
+    pushSurplus(lines, "association", components.association, "verified_absent");
   } else {
-    if (associationIds.length === 0) throw new TypeError("verified-present Association evidence requires eligible merchants");
     const each = Math.floor(components.association / associationIds.length);
     for (const recipientId of associationIds) if (each > 0) lines.push({
       sourceComponent: "association", destination: "association", recipientId, disposition: "reward",

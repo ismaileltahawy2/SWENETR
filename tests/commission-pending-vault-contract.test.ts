@@ -14,12 +14,14 @@ const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
 
-test("new order placement persists a v5 snapshot regardless of the commission posting gate", () => {
-  expect(placement).toContain("const commissionSnapshotRequired = 1");
+test("new order placement keeps commission snapshots closed until the protected launch gate is explicitly enabled", () => {
+  expect(placement).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(placement).toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
+  expect(placement).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(placement).toContain("if (commissionLaunchEnabled)");
   expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).not.toContain("const commissionSnapshotRequired = 1");
   expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
-  expect(placement).not.toContain("isCommissionLaunchEnabled");
-  expect(placement).not.toContain("data.commissionLaunchEnabled !== commissionLaunchEnabled");
 });
 
 test("all commission fulfillment stores canonical pending-vault evidence in one batch", () => {
@@ -60,7 +62,7 @@ test("vault retries verify canonical payload and snapshot digests instead of reb
   expect(fulfillment).toContain("destinationCommitValid");
   expect(fulfillment).toContain("heldVault.destination_plan_sha256===policy.planSha256");
   expect(fulfillment).toContain("}))===policy.evidenceSha256");
-  expect(fulfillment).toContain("actual_surplus_line_count===commit.surplus_line_count");
+  expect(fulfillment).toContain("commit.surplus_line_count===commit.actual_surplus_line_count");
 });
 
 test("database requires a matching immutable snapshot or pending vault as fulfillment anchor", () => {

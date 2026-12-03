@@ -147,24 +147,29 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
   failures.push("Existing idempotent orders must be reconciled before IP validation and rate limiting; new order attempts must still pass the IP gate");
 }
 
-// Current owner-approved pricing rule: merchant gross remains unchanged;
-// the canonical engine records the shared 250bp pool and exact equal 125bp payer shares in TAHAWY.
+// Current owner-approved pricing rule: merchant gross remains unchanged.
+// The protected launch gate controls commission preview/snapshot creation only;
+// ordinary order creation remains available while the gate is OFF.
 const orderApi = read("src/lib/api/order.functions.ts");
 const commissionEngine = read("src/lib/commerce/commission-engine.ts");
 const commissionPayerTahawy = read("src/lib/commerce/commission-payer-tahawy.ts");
 if (!orderApi.includes("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)") ||
     !orderApi.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor;") ||
-    !orderApi.includes("const commissionBasis = merchantGrossTotalMinor;") ||
-    !orderApi.includes("snapshotCommissionOrderLine({") ||
-    !orderApi.includes("snapshotCommissionPayerTahawyOrderLine({") ||
-    !orderApi.includes("const commissionSnapshotRequired = 1") ||
+    !orderApi.includes("const commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0;") ||
+    !orderApi.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0;") ||
+    !orderApi.includes("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)") ||
+    !orderApi.includes("data.commissionLaunchEnabled !== commissionLaunchEnabled") ||
+    !orderApi.includes("if (commissionLaunchEnabled)") ||
+    !orderApi.includes("REFERRAL_DISTRIBUTION_POLICY_V1") ||
+    !orderApi.includes("commission_basis_minor === 0") ||
+    !orderApi.includes("snapshotCommissionOrderPayers({") ||
     !orderApi.includes("commission_payer_tahawy_snapshot_sha256") ||
-    orderApi.includes("isCommissionLaunchEnabled") ||
-    !commissionEngine.includes("calculateSharedCommissionOrderPrice") ||
+    !commissionEngine.includes("export function snapshotCommissionOrderPayers") ||
+    !commissionEngine.includes("buyerTahawy !== sellerTahawy") ||
     !commissionPayerTahawy.includes("1_250_000n") ||
     !commissionPayerTahawy.includes("buyerCommissionTahawy") ||
     orderApi.includes("calculateIncludedOrderPrice")) {
-  failures.push("Order placement must preserve merchant gross and persist the canonical shared 250bp commission with exact equal 1.25% TAHAWY payer snapshots");
+  failures.push("Order placement must preserve merchant gross in all gate states, omit all commission/TAHAWY snapshots while the protected gate is OFF, and persist the exact shared 250bp / equal 1.25% payer snapshots only while ON");
 }
 
 const dashboard = read("src/routes/dashboard.tsx");
@@ -182,6 +187,7 @@ if (home.includes("calculateIncludedPrice") ||
   failures.push("Storefront and merchant dashboard must preserve merchant-listed prices and display verified buyer/seller commission amounts without hiding commission in the listed price");
 }
 
+const zeroBasisSentinelMigration = read("migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql");
 const pendingVaultMigration = read("migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql");
 const destinationPolicyMigration = read("migrations/0280_commission_destination_policy_snapshot.sql");
 const pendingDestinationLedgerMigration = read("migrations/0281_pending_destination_and_budget_surplus_ledgers.sql");
@@ -192,8 +198,18 @@ const fulfillmentHandler = orderFulfillmentApi;
 const pendingVaultWriter = read("src/lib/commerce/commission-pending-vault-writer.ts");
 const orderVaultTransition = read("src/lib/commerce/order-vault-fulfillment-transition-writer.ts");
 const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts");
-if (!orderApi.includes("const commissionSnapshotRequired = 1") ||
-    orderApi.includes("isCommissionLaunchEnabled") ||
+if (!zeroBasisSentinelMigration.includes("DROP TRIGGER IF EXISTS trg_order_commission_basis_default") ||
+    !zeroBasisSentinelMigration.includes("NEW.commission_basis_minor=0") ||
+    !zeroBasisSentinelMigration.includes("NEW.commission_snapshot_required=0") ||
+    !zeroBasisSentinelMigration.includes("OLD.commission_basis_minor IS NOT 0") ||
+    !orderApi.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0") ||
+    !orderApi.includes("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0") ||
+    !orderApi.includes("row.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1") ||
+    !orderApi.includes("row.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1") ||
+    !orderApi.includes("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)") ||
+    !orderFulfillmentApi.includes("order.commission_basis_minor !== 0") ||
+    !orderFulfillmentApi.includes("order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1") ||
+    !orderFulfillmentApi.includes("order.referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V1") ||
     !orderFulfillmentApi.includes("const mustHoldCommission = true") ||
     !orderFulfillmentApi.includes("buildCommissionPendingVaultAnchorStatement") ||
     !orderFulfillmentApi.includes("buildOrderVaultFulfillmentTransition") ||
@@ -215,7 +231,7 @@ if (!orderApi.includes("const commissionSnapshotRequired = 1") ||
     !orderVaultTransition.includes("UPDATE orders SET status='fulfilled'") ||
     !orderVaultTransition.includes("status='accepted'") ||
     !vaultFulfillmentGuard.includes("commission_pending_vault")) {
-  failures.push("New orders must preserve immutable snapshots and fulfillment must atomically stage the pending vault, exact destination evidence, and canonical journal without funded posting");
+  failures.push("Gate-ON orders must preserve immutable commission snapshots and fulfillment must atomically stage the pending vault, exact destination evidence, and canonical journal without funded posting; gate-OFF snapshotless orders must remain blocked from fulfillment");
 }
 
 const merchantDashboardApi = read("src/lib/api/merchant-dashboard.functions.ts");
@@ -351,9 +367,9 @@ const merchantGrossSnapshotTests = read("tests/order-merchant-gross-snapshot.tes
 const merchantListedPricing = read("src/lib/commerce/merchant-listed-price.ts");
 if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
-    !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
+    !orderHandler.includes("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor ?? null") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
     !merchantListedPricing.includes("merchantGrossTotalMinor") ||
     !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||

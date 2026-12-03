@@ -78,7 +78,9 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
   if (!identityValid) {
     throw new TypeError("V3 horizontal merchant evidence requires order, allocation, and executing merchant identities");
   }
-  const source = "stockout_route_chain_sessions.order_bound_fulfillment_evidence";
+  const source = input.state === "verified_absent"
+    ? "stockout_route_order_intents.accepted_order_preflight"
+    : "stockout_route_chain_sessions.order_bound_fulfillment_evidence";
   if (input.state === "unverified") {
     return {
       evidence: {

@@ -98,6 +98,46 @@ test("association and horizontal equal shares preserve indivisible TAHAWY remain
   ]);
 });
 
+
+test("excludes buyer and seller from Association TAHAWY rewards while retaining other eligible merchants", () => {
+  const plan = planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({
+      associationState: "verified_present",
+      associationMerchantIds: ["seller-1", "customer-1", "association-eligible"],
+    }),
+  });
+  const association = plan.lines.filter(line => line.component === "association");
+  expect(association.filter(line => line.disposition === "reward").map(line => line.recipientId))
+    .toEqual(["association-eligible"]);
+  expect(association.filter(line => line.disposition === "reward").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n))
+    .toBe(5_000_000n);
+});
+
+test("routes Association TAHAWY pool to Budget Surplus when verified candidates are only transaction principals", () => {
+  const plan = planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({
+      associationState: "verified_present",
+      associationMerchantIds: ["seller-1", "customer-1"],
+    }),
+  });
+  expect(plan.lines.filter(line => line.component === "association" && line.disposition === "reward"))
+    .toEqual([]);
+  expect(plan.lines).toContainEqual(expect.objectContaining({
+    component: "association", destination: "budget_surplus", disposition: "budget_surplus",
+    reason: "verified_absent", amountTahawy: "5000000",
+  }));
+  expect(plan.totalAccountedTahawy).toBe("50000000");
+});
+
+test("rejects verified-present Association evidence without source candidates", () => {
+  expect(() => planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({ associationState: "verified_present", associationMerchantIds: [] }),
+  })).toThrow("verified association presence requires source candidates");
+});
+
 test("rejects unverified identities and seller self-referral in TAHAWY entitlements", () => {
   expect(() => planCommissionTahawyEntitlements({
     grossMinor:20,

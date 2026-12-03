@@ -94,7 +94,7 @@ describe("landing and workspace route contracts", () => {
     expect(loginRoute).toContain("validateSearch:");
     expect(loginRoute).toContain("const { role: requestedRole } = Route.useSearch();");
     expect(loginRoute).toContain('search.role === "merchant"');
-    expect(loginRoute).toContain('search.role === "supplier"');
+    expect(loginRoute).not.toContain('search.role === "supplier"');
     expect(loginRoute).toContain('search.role === "customer"');
     expect(accountEffect).not.toContain("setRole(");
   });

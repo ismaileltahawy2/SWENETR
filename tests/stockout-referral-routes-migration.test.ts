@@ -2,7 +2,9 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { createHash } from "node:crypto";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
@@ -63,9 +65,8 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 
   db.query(
     `INSERT INTO canonical_product_identities
-      (id, brand, model, condition, canonical_key,
-       verification_status, verified_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      (id,brand,model,condition,canonical_key,verification_status,verified_at)
+     VALUES (?,?,?,?,?,?,?)`,
   ).run(
     "canonical-1",
     "Fixture",
@@ -76,174 +77,86 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     new Date().toISOString(),
   );
 
-  db.query(
-    `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    "origin-product",
-    "merchant-a",
-    "Origin",
-    100,
-    0,
-    "active",
-    "canonical-1",
+  const productColumns = new Set(
+    (db.query("PRAGMA table_info(products)").all() as Array<{ name: string }>).map(row => row.name),
   );
-
-  db.query(
-    `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    "receiver-product",
-    "merchant-b",
-    "Receiver",
-    100,
-    4,
-    "active",
-    "canonical-1",
-  );
-
-  db.query(
-    `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    "receiver-product-b",
-    "merchant-b",
-    "Receiver B",
-    100,
-    4,
-    "active",
-    "canonical-1",
-  );
-
-  db.query(
-    `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    "receiver-product-c",
-    "merchant-c",
-    "Receiver C",
-    100,
-    4,
-    "active",
-    "canonical-1",
-  );
-
-  db.query(
-    `INSERT INTO products
-      (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    "receiver-product-d",
-    "merchant-d",
-    "Receiver D",
-    100,
-    4,
-    "active",
-    "canonical-1",
-  );
-
-  for (const [index, id] of ["fulfilled-order-1", "fulfilled-order-2", "fulfilled-order-3"].entries()) {
-    const orderIdempotencyKey = `test-fulfilled-idempotency-${index + 1}`;
-    const orderValues = [
-      id, "origin-product", "merchant-a", "Test Customer", "01000000000",
-      "Test Address", "canonical-1", orderIdempotencyKey,
-    ];
-    if (maxMigration >= 280) {
-      db.query(
-        `INSERT INTO orders
-          (id, product_id, merchant_id, customer_name, customer_phone,
-           delivery_address, quantity, unit_price_minor, total_minor,
-           commission_basis_minor, currency, canonical_product_id,
-           idempotency_key, status, commission_snapshot_required,
-           commission_policy_version, commission_transaction_kind,
-           commission_rate_rule_version, commission_rate_basis_points,
-           commission_payer_rule_version, commission_payer,
-           commission_split_rule_version, commission_total_minor,
-           buyer_commission_minor, seller_commission_minor,
-           buyer_payable_total_minor, seller_net_minor,commission_destination_policy_version)
-         VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted',
-           1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
-           'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
-           'shared', 'commission-split-v2-50-20-20-10', 250, 125, 125, 10125, 9875,
-           'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-      ).run(...orderValues);
-    } else if (maxMigration >= 153) {
-      db.query(
-        `INSERT INTO orders
-          (id, product_id, merchant_id, customer_name, customer_phone,
-           delivery_address, quantity, unit_price_minor, total_minor,
-           commission_basis_minor, currency, canonical_product_id,
-           idempotency_key, status, commission_snapshot_required,
-           commission_policy_version, commission_transaction_kind,
-           commission_rate_rule_version, commission_rate_basis_points,
-           commission_payer_rule_version, commission_payer,
-           commission_split_rule_version, commission_total_minor,
-           buyer_commission_minor, seller_commission_minor,
-           buyer_payable_total_minor, seller_net_minor)
-         VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted',
-           1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-           'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-           'buyer', 'commission-split-v2-50-20-20-10', 250, 250, 0, 10250, 10000)`,
-      ).run(...orderValues);
+  const hasCurrencySnapshot = productColumns.has("currency_minor_unit_precision")
+    && productColumns.has("currency_definition_version_id");
+  const currencyDefinitionId = hasCurrencySnapshot ? seedApprovedEgpCurrencyFixture(db) : null;
+  const insertProduct = (id: string, ownerId: string, title: string, stock: number) => {
+    if (hasCurrencySnapshot) {
+      db.query(`
+        INSERT INTO products
+          (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
+        VALUES (?,?,?,?,?,'active','canonical-1','EGP',2,?)
+      `).run(id, ownerId, title, 100, stock, currencyDefinitionId);
     } else {
-      db.query(
-        `INSERT INTO orders
-          (id, product_id, merchant_id, customer_name, customer_phone,
-           delivery_address, quantity, unit_price_minor, total_minor,
-           commission_basis_minor, currency, canonical_product_id,
-           idempotency_key, status)
-         VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted')`,
-      ).run(...orderValues);
+      db.query(`
+        INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+        VALUES (?,?,?,?,?,'active','canonical-1')
+      `).run(id, ownerId, title, 100, stock);
     }
-
-    const allocationValues = [
-      `allocation-${index + 1}`, id, `test-commission-idempotency-${index + 1}`,
-    ];
-    if (maxMigration >= 155) {
-      db.query(
-        `INSERT INTO commission_allocations
-          (id, order_id, idempotency_key, currency, gross_minor,
-           commission_minor, commission_rate_rule_version, project_share_minor,
-           referral_share_minor, association_pool_minor, rule_version,
-           referral_tree_share_minor, transaction_referral_share_minor,
-           referral_channel_rule_version)
-         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp', 125,
-           100, 25, 'commission-split-v2-50-20-20-10', 50, 50,
-           'referral-channel-v2-full-share-to-sole-verified-path')`,
-      ).run(...allocationValues);
-    } else if (maxMigration >= 133) {
-      db.query(
-        `INSERT INTO commission_allocations
-          (id, order_id, idempotency_key, currency, gross_minor,
-           commission_minor, commission_rate_rule_version, project_share_minor,
-           referral_share_minor, association_pool_minor, rule_version,
-           referral_tree_share_minor, transaction_referral_share_minor)
-         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp', 125,
-           100, 25, 'commission-split-v2-50-20-20-10', 50, 50)`,
-      ).run(...allocationValues);
-    } else {
-      db.query(
-        `INSERT INTO commission_allocations
-          (id, order_id, idempotency_key, currency, gross_minor,
-           commission_minor, project_share_minor, referral_share_minor,
-           association_pool_minor)
-         VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
-      ).run(...allocationValues);
-    }
-
-    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
-  }
+  };
+  insertProduct("origin-product", "merchant-a", "Origin", 0);
+  insertProduct("receiver-product", "merchant-b", "Receiver", 4);
+  insertProduct("receiver-product-b", "merchant-b", "Receiver B", 4);
+  insertProduct("receiver-product-c", "merchant-c", "Receiver C", 4);
+  insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
   return db;
+}
+
+function insertSharedPayerOrderFixture(db: Database, input: {
+  id: string; productId: string; merchantId: string; customerName: string; customerPhone: string;
+  deliveryAddress: string; quantity: number; unitPriceMinor: number; totalMinor: number;
+  canonicalProductId: string; idempotencyKey: string; status: string;
+}) {
+  const currency = db.query(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+  `).get() as { id: string; minor_unit_precision: number } | null;
+  if (!currency) throw new Error("Stockout order fixture requires the active approved EGP definition.");
+  const commissionTotalMinor = Math.floor((input.totalMinor * 250 + 5000) / 10000);
+  const buyerCommissionMinor = Math.ceil(commissionTotalMinor / 2);
+  const sellerCommissionMinor = Math.floor(commissionTotalMinor / 2);
+  const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+    lineId: input.idempotencyKey, merchantId: input.merchantId,
+    unitPriceMinor: input.unitPriceMinor, quantity: input.quantity, currency: "EGP",
+    currencyMinorUnitPrecision: currency.minor_unit_precision,
+    currencyDefinitionVersionId: currency.id,
+  });
+  const payerSnapshotJson = JSON.stringify(payerSnapshot);
+  const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+  db.query(`
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+      currency_minor_unit_precision,currency_definition_version_id,status,
+      commission_status,canonical_product_id,idempotency_key,customer_user_id,
+      commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,commission_total_minor,
+      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+      commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+      seller_commission_tahawy,budget_surplus_remainder_tahawy,
+      commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP',?,?,?,'pending',?,?,NULL,1,
+      'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+      'commission-split-v2-50-20-20-10',?,?,?,?,?,
+      'commission-payer-v3-equal-125bp-tahawy',?,?,?,?,?,?)
+  `).run(
+    input.id,input.productId,input.merchantId,input.customerName,input.customerPhone,
+    input.deliveryAddress,input.quantity,input.unitPriceMinor,input.totalMinor,input.totalMinor,
+    currency.minor_unit_precision,currency.id,input.status,input.canonicalProductId,input.idempotencyKey,
+    commissionTotalMinor,buyerCommissionMinor,sellerCommissionMinor,
+    input.totalMinor+buyerCommissionMinor,input.totalMinor-sellerCommissionMinor,
+    payerSnapshot.commissionTahawy,payerSnapshot.buyerCommissionTahawy,
+    payerSnapshot.sellerCommissionTahawy,payerSnapshot.budgetSurplusRemainderTahawy,
+    payerSnapshotJson,payerSnapshotSha256,
+  );
 }
 
 function insertRoute(
@@ -583,13 +496,13 @@ test("a caller-supplied sales count cannot replace three real fulfilled canonica
     `).run();
     db.query(`
       INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-      VALUES ('origin-no-sales', 'merchant-a', 'No Sales Origin', 100, 0, 'active', 'canonical-no-sales')
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+      VALUES ('origin-no-sales', 'merchant-a', 'No Sales Origin', 100, 0, 'active', 'canonical-no-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
     db.query(`
       INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-      VALUES ('receiver-no-sales', 'merchant-b', 'No Sales Receiver', 100, 4, 'active', 'canonical-no-sales')
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+      VALUES ('receiver-no-sales', 'merchant-b', 'No Sales Receiver', 100, 4, 'active', 'canonical-no-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     expect(() => insertRoute(db, {
@@ -628,8 +541,8 @@ test("stockout route recipients must be merchant-owned, not supplier-owned", () 
 
     db.query(
       `INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "supplier-owned-matching-product",
       "supplier-route-recipient",
@@ -667,7 +580,7 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
       `INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key,
          verification_status, verified_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "canonical-unverified",
       "Fixture",
@@ -680,9 +593,8 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
 
     db.query(
       `INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status,
-         canonical_product_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "origin-unverified",
       "merchant-a",
@@ -695,9 +607,8 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
 
     db.query(
       `INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status,
-         canonical_product_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'EGP', 2, (SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))`,
     ).run(
       "receiver-unverified",
       "merchant-b",
@@ -1178,22 +1089,12 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-         commission_payer,commission_split_rule_version,commission_total_minor,
-         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
-       VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
-         'canonical-1','order-route-evidence-key',NULL,1,
-         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-evidence",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-evidence-key",status:"pending",
+    });
 
     db.query(
       `INSERT INTO stockout_route_order_intents
@@ -1235,22 +1136,12 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
       ).get(),
     ).toEqual({ count: 0 });
 
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-         commission_payer,commission_split_rule_version,commission_total_minor,
-         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
-       VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
-         'Other delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-route-evidence-other-key',NULL,1,
-         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-route-evidence-other",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Other Customer",customerPhone:"0123456788",deliveryAddress:"Other delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-route-evidence-other-key",status:"accepted",
+    });
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -1657,21 +1548,12 @@ test("referral reserve reclassification schema stays held until destinations rec
   const db = createDatabase();
 
   try {
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
-       VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reserve-reclass-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-reserve-reclass",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-reserve-reclass-key",status:"accepted",
+    });
 
     db.query(
       `INSERT INTO commission_allocations
@@ -1757,21 +1639,12 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
   const db = createDatabase();
 
   try {
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
-       VALUES ('order-reclass-contract','receiver-product','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reclass-contract-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-reclass-contract",productId:"receiver-product",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-reclass-contract-key",status:"accepted",
+    });
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -1836,21 +1709,12 @@ test("full referral reserve can be atomically reclassified to exact held reward 
   const db = createDatabase();
 
   try {
-    db.query(
-      `INSERT INTO orders
-        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
-        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-        commission_payer,commission_split_rule_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
-       VALUES ('order-reserve-reclass-success','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
-         'canonical-1','order-reserve-reclass-success-key',NULL,1,'commission-policy-v5-ordinary-250bp-shared-payers',
-         'ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-         'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-    ).run();
+    insertSharedPayerOrderFixture(db, {
+      id:"order-reserve-reclass-success",productId:"receiver-product-b",merchantId:"merchant-b",
+      customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
+      quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+      idempotencyKey:"order-reserve-reclass-success-key",status:"accepted",
+    });
 
     db.query(
       `INSERT INTO commission_allocations
@@ -2038,13 +1902,13 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
     `).run();
     db.query(`
       INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-      VALUES ('origin-different-sales', 'merchant-a', 'Different Origin', 100, 0, 'active', 'canonical-different-sales')
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+      VALUES ('origin-different-sales', 'merchant-a', 'Different Origin', 100, 0, 'active', 'canonical-different-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
     db.query(`
       INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-      VALUES ('receiver-different-sales', 'merchant-b', 'Different Receiver', 100, 4, 'active', 'canonical-different-sales')
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+      VALUES ('receiver-different-sales', 'merchant-b', 'Different Receiver', 100, 4, 'active', 'canonical-different-sales','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     // The fixture already has three fulfilled orders, but all belong to canonical-1.
@@ -2072,8 +1936,8 @@ test("fulfilled sales by another merchant cannot qualify the origin merchant's s
   try {
     db.query(`
       INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-      VALUES ('origin-other-merchant', 'merchant-c', 'Other Merchant Origin', 100, 0, 'active', 'canonical-1')
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+      VALUES ('origin-other-merchant', 'merchant-c', 'Other Merchant Origin', 100, 0, 'active', 'canonical-1','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     expect(() =>
@@ -2102,8 +1966,8 @@ test("canonical fulfilled sales across the origin merchant's matching listings q
   try {
     db.query(`
       INSERT INTO products
-        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
-      VALUES ('origin-same-canonical-alt', 'merchant-a', 'Origin Alt Listing', 100, 0, 'active', 'canonical-1')
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id, currency, currency_minor_unit_precision, currency_definition_version_id)
+      VALUES ('origin-same-canonical-alt', 'merchant-a', 'Origin Alt Listing', 100, 0, 'active', 'canonical-1','EGP',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP'))
     `).run();
 
     // The three fulfilled orders are attached to origin-product, a different
@@ -2575,25 +2439,12 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
     db.query("UPDATE products SET stock=0 WHERE owner_id='merchant-b' AND canonical_product_id='canonical-1'").run();
 
     for (const [index, id] of ["merchant-b-sale-1", "merchant-b-sale-2", "merchant-b-sale-3"].entries()) {
-      db.query(
-        `INSERT INTO orders
-          (id, product_id, merchant_id, customer_name, customer_phone,
-           delivery_address, quantity, unit_price_minor, total_minor,
-           commission_basis_minor, currency, canonical_product_id,
-           idempotency_key, status, commission_snapshot_required,
-           commission_policy_version,commission_transaction_kind,
-           commission_rate_rule_version,commission_rate_basis_points,
-           commission_payer_rule_version,commission_payer,
-           commission_split_rule_version,commission_total_minor,
-           buyer_commission_minor,seller_commission_minor,
-           buyer_payable_total_minor,seller_net_minor,commission_destination_policy_version)
-         VALUES (?, 'receiver-product', 'merchant-b', 'Test Customer',
-           '01000000000', 'Test Address', 1, 10000, 10000, 10000,
-           'EGP', 'canonical-1', ?, 'accepted', 1,
-           'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
-           'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp',
-           'shared','commission-split-v2-50-20-20-10',250,125,125,10125,9875,'commission-destination-v2-project50-association10-horizontal20-vertical20')`,
-      ).run(id, `merchant-b-sale-key-${index + 1}`);
+      insertSharedPayerOrderFixture(db, {
+        id,productId:"receiver-product",merchantId:"merchant-b",customerName:"Test Customer",
+        customerPhone:"01000000000",deliveryAddress:"Test Address",quantity:1,
+        unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
+        idempotencyKey:`merchant-b-sale-key-${index + 1}`,status:"accepted",
+      });
       db.query(
         `INSERT INTO commission_allocations
           (id, order_id, idempotency_key, currency, gross_minor, commission_minor,

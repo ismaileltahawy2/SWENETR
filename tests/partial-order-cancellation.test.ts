@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
+const snapshotlessMigration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
+const zeroBasisMigration = readFileSync(new URL("../migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const fullCancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
@@ -23,6 +25,27 @@ test("partial cancellation schema is append-only, actor-bound, idempotent and pr
   expect(migration).toContain("s.status='order_pending'");
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_update");
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_delete");
+});
+
+test("migration 0307 intermediate snapshotless cancellation guard is superseded by the final zero-basis guard", () => {
+  expect(snapshotlessMigration).toContain("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard");
+  expect(snapshotlessMigration).toContain("o.commission_snapshot_required=0");
+  expect(snapshotlessMigration).toContain("o.commission_basis_minor IS NULL");
+  expect(snapshotlessMigration).toContain("NEW.original_gross_minor=o.total_minor");
+  expect(snapshotlessMigration).toContain("NEW.original_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.remaining_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.cancelled_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.payer_rule_version IS NULL");
+  expect(snapshotlessMigration).toContain("NEW.original_payer_commission_total_tahawy IS NULL");
+  expect(zeroBasisMigration).toContain("o.commission_basis_minor IS 0");
+  expect(zeroBasisMigration).toContain("NEW.original_commission_minor=0");
+  expect(zeroBasisMigration).toContain("NEW.remaining_commission_minor=0");
+  expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreAbsent");
+  expect(api).toContain("order.commission_basis_minor === 0");
+  expect(api).toContain("order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
+  expect(api).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
+  expect(api).toContain("if (snapshotlessOrder)");
+  expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
 });
 
 test("partial cancellation records exact incremental and cumulative commission deltas", () => {
@@ -49,6 +72,9 @@ test("customer and merchant identity are derived from the authenticated server s
 
 test("fulfillment derives the remaining quantity and commission from immutable adjustments", () => {
   expect(fulfillment).toContain("ORDER BY sequence_number ASC");
+  expect(fulfillment).toContain("const activatedFromSnapshotless = order.commission_snapshot_required === 0");
+  expect(fulfillment).toContain("if (activatedFromSnapshotless)");
+  expect(fulfillment).toContain("snapshotless adjustment unexpectedly contains TAHAWY commission evidence");
   expect(fulfillment).toContain("reviseBuyerPaidCommissionOrderSnapshot");
   expect(fulfillment).toContain("quantityAdjustmentEvidenceSha256");
   expect(fulfillment).toContain("originalQuantity:originalOrderQuantity");

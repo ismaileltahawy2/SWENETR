@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -12,6 +12,7 @@ function createDatabase() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
   }
+  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
@@ -20,7 +21,7 @@ test("V2 settlement header must persist the same immutable distribution policy a
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("policy-merchant", "Policy Merchant", "policy-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("policy-product", "policy-merchant", "Policy Fixture", 40_000, 10);
 
     db.query(`INSERT INTO orders

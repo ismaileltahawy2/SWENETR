@@ -1,3 +1,5 @@
+> **HISTORICAL V3 MIGRATION INVENTORY — NOT CURRENT POLICY AUTHORITY (2026-11-27).** Preserve this inventory for schema lineage and historical V3 replay only. V3 cross-mechanism transfers must not be used for new allocations. Current V4 policy is in [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 # P1 V3 referral ledger and reserve migration inventory
 
 **Date:** 2026-11-07  

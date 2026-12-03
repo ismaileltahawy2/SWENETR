@@ -47,6 +47,79 @@ function buildPlan(input: {
   return { plan, prepared };
 }
 
+test("excludes only the selling merchant and includes a qualifying buyer merchant in Association shares", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 30,
+    associationPoolTahawy: 300n,
+    eligibleMerchantIds: ["seller-association-plan", "customer-association-plan", "merchant-a"],
+    rewards: [
+      { merchantId: "seller-association-plan", amountMinor: 10 },
+      { merchantId: "customer-association-plan", amountMinor: 10 },
+      { merchantId: "merchant-a", amountMinor: 10 },
+    ],
+  });
+  expect(prepared.filter(statement =>
+    statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")
+  )).toHaveLength(4);
+  expect(plan.expectedRewardCount).toBe(2);
+  expect(plan.expectedTahawyRewardCount).toBe(2);
+  expect(plan.associationBaseTahawy).toBe(150n);
+  for (const statement of prepared) {
+    expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
+  }
+});
+
+test("does not fabricate or exclude a guest buyer when evaluating Association merchants", () => {
+  const prepared: Array<{ sql: string; values: unknown[] }> = [];
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          const statement = { sql, values };
+          prepared.push(statement);
+          return statement;
+        },
+      };
+    },
+  };
+  const plan = buildAssociationRewardStatementPlan({
+    db,
+    allocationId: "guest-association-allocation",
+    orderId: "guest-association-order",
+    sellerMerchantId: "selling-merchant",
+    canonicalProductId: "canonical-product",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    associationPoolMinor: 10,
+    associationPoolTahawy: 100n,
+    eligibleMerchantIds: ["selling-merchant", "buyer-who-is-merchant", "other-merchant"],
+    rewards: [
+      { merchantId: "selling-merchant", amountMinor: 0 },
+      { merchantId: "buyer-who-is-merchant", amountMinor: 5 },
+      { merchantId: "other-merchant", amountMinor: 5 },
+    ],
+    matchedProductByMerchant: new Map([
+      ["buyer-who-is-merchant", "buyer-product"],
+      ["other-merchant", "other-product"],
+    ]),
+    identityNeedsReview: false,
+    createId: () => "guest-association-generated",
+  });
+
+  expect(plan.expectedRewardCount).toBe(2);
+  expect(plan.expectedTahawyRewardCount).toBe(2);
+  const rewardStatements = prepared.filter(statement =>
+    statement.sql.includes("INSERT INTO association_pool_rewards")
+      || statement.sql.includes("INSERT INTO association_reward_tahawy"),
+  );
+  expect(rewardStatements).toHaveLength(4);
+  for (const statement of rewardStatements) {
+    expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
+    expect(statement.sql).not.toContain("guest-order:");
+    expect(statement.values).not.toContain("guest-order:guest-association-order");
+  }
+});
+
 test("binds exactly one SQL value for every Association statement placeholder", () => {
   const { prepared } = buildPlan({
     associationPoolMinor: 25,
@@ -62,6 +135,7 @@ test("binds exactly one SQL value for every Association statement placeholder", 
   }
   expect(prepared.some((statement) => statement.sql.includes("'priorFulfilledSales'"))).toBe(true);
   expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("length(trim(c.verified_at))>0"))).toBe(true);
+  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("'buyerExcluded',json('false')"))).toBe(true);
 });
 
 test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
@@ -146,7 +220,7 @@ test("records an explicit TAHAWY identity review hold when the minor pool is zer
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(false);
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"))).toBe(false);
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO association_tahawy_review_holds"))).toBe(true);
-  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(true);
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(false);
   expect(plan.associationRemainderTahawy).toBe(0n);
   expect(plan.expectedAssociationReviewHoldCount).toBe(1);
   for (const statement of prepared) {

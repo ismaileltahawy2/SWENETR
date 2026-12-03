@@ -1,3 +1,5 @@
+> **ACTIVE PAYER IMPLEMENTATION CONTRACT (2026-11-27).** This document governs the exact TAHAWY arithmetic and immutable buyer/seller payer snapshot implementation. The complete current business-policy context, including destination allocation and independent V4 referral mechanisms, is defined by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not use superseded payer v2 or historical buyer-pays-full-fee specifications for new orders.
+
 # Equal commission payer split in TAHAWY — 2026-11-27
 
 ## Approved rule
@@ -27,7 +29,7 @@ The exact TAHAWY calculation is:
 
 Added a pure precision primitive in `src/lib/commerce/commission-payer-tahawy.ts` and focused tests in `tests/commission-payer-tahawy.test.ts`.
 
-**Not integrated yet:** the existing order snapshot, migrations 0278/0279, pending-vault schema and payload, canonical payer journal projection, customer/merchant order read models, idempotency replay, and partial-cancellation snapshots still use integer minor-unit payer fields. They must be migrated together under a new immutable payer-rule version. Historical v4 snapshots remain unchanged.
+**Historical initial checkpoint — superseded by the implementation updates below:** at the time of this first note, order/pending-vault/journal/read-model/cancellation integration was not complete. Subsequent updates in this document record the PR #202 integration under immutable payer rule v3 and forward-only migrations 0296/0297. Historical v4/v5 snapshots remain unchanged.
 
 ## Acceptance gates
 
@@ -50,10 +52,10 @@ Added:
 
 A dedicated GitHub Actions workflow now runs only this focused test file on changes to the primitive/test/dependency lock. This is a verification path, not a substitute for the full project suite.
 
-**Still not wired into production order placement or persistence:** `order.functions.ts`, `commission-engine.ts`, migrations 0278/0279, pending-vault payload and columns, canonical journal rows, fulfillment guards, idempotency replay, customer/merchant read models and cancellation APIs still use the existing integer-minor v5 payer fields. The new version is not active for orders until all those boundaries are changed together. No existing v4/v5 snapshot is rewritten.
+**Historical integration checkpoint — superseded by the later implementation updates in this document:** the exact payer snapshot was not yet wired at that checkpoint. PR #202 later added the order, pending-vault, journal, fulfillment, idempotency, cancellation and customer/merchant read-model integrations under v3. Existing integer-minor v5 fields remain compatibility/display projections; they are not the authoritative exact payer entitlement for v3 orders. No existing v4/v5 snapshot is rewritten.
 
 
-## Production-boundary audit — blockers confirmed from source
+## Historical production-boundary audit — initial blockers; superseded by implementation updates below
 
 The integration cannot safely be implemented by changing only the order snapshot helper or by adding TAHAWY columns:
 

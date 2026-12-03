@@ -1,3 +1,5 @@
+> **ACTIVE CORRECTION / LEDGER CONTRACT — SUBORDINATE TO CANONICAL POLICY (2026-11-27).** This document governs append-only correction and reversal mechanics. The business conditions that determine which current commission components belong in Budget Surplus are defined by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not infer entitlement policy from historical examples below.
+
 # Budget Surplus Linked Correction Policy
 
 **Owner-approved:** 2026-11-19  

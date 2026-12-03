@@ -1,3 +1,5 @@
+> **ACTIVE FX SCOPE REFERENCE — SUBORDINATE TO CANONICAL POLICY (2026-11-27).** FX is indicative product-display only and must not enter commission, reporting, TAHAWY, reserve, Budget Surplus or settlement calculations. The consolidated currency/FX boundary is in [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md).
+
 
 ## 2026-11-07 — Explicit-selection and quote-method clarification
 

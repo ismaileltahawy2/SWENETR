@@ -1,3 +1,5 @@
+> **ACTIVE V4 TECHNICAL DESIGN — POLICY BOUNDARY (2026-11-27).** V4 is the current independent-pool model for new referral allocations. Vertical and horizontal pools are separately conserved; cross-mechanism transfers are prohibited. Business-policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This design records staged pending evidence only; it does not authorize funded settlement or payout.
+
 # Referral V4 Pending Persistence — Design Contract (2026-11-25)
 
 ## Status and scope

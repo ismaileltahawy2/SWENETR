@@ -1,3 +1,6 @@
+> **HISTORICAL DESIGN — NOT THE CURRENT LAUNCH-GATE CONTRACT (2026-11-28).** This 2026-11-24 design records a superseded gate-independent snapshot and gate-closed fulfillment model. Do not implement its statements that orders may be fulfilled while the gate is OFF, that new orders always receive commission snapshots, or that such fulfillment writes pending-vault rows. The controlling current behavior is [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md): OFF allows ordinary order creation/merchant acceptance without commission, payer, split, amount or TAHAWY snapshots; snapshotless orders are blocked from fulfillment. ON allows the current versioned snapshot path for new orders. Pending-vault promotion, funded posting, reserve release, settlement and payout are separate gates. The 50/10/20/20 destination policy and independent V4 referral pools remain defined by [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). All remaining sections below are retained as dated design/source history, not current operational acceptance criteria.
+
+
 # Pending Commission Vault — Design Contract (2026-11-24)
 
 ## Owner-approved behavior
@@ -42,11 +45,11 @@ The resulting amounts relative to gross sale value are respectively 1.25%, 0.25%
 ### Association and Budget Surplus
 - The Association receives 10% of the total commission pool, distributed under the existing exact verified product-identity/specification and merchant-eligibility rules. If no eligible Association beneficiary exists, transfer that amount immediately to Budget Surplus.
 - General rule: **any commission amount with no eligible entitled beneficiary is transferred immediately to the separate SWENETR Budget Surplus ledger.** Do not leave it pending for a hypothetical claimant, redirect it to an ineligible recipient, or classify it as an ordinary operating budget.
-- Record each transfer atomically and idempotently with source allocation, amount, transaction currency, reason code, evidence/reference and policy version. Keep Budget Surplus separate from TAHAWY and user wallets.
+- Record each transfer atomically and idempotently with source allocation, amount, transaction currency, reason code, evidence/reference and policy version. Keep Budget Surplus as a distinct destination separate from user wallets; TAHAWY is exact sub-minor-unit precision within the original currency context, not a parallel ledger.
 
 ### Preservation and implementation boundary
 - This owner decision governs new policy versions only. Existing order, allocation, ancestry, reserve, and settlement snapshots remain immutable; do not rewrite or retrospectively redistribute historical rows without a separate explicit restatement instruction.
-- The payer split (new v5 buyer 1.25% / seller 1.25%) is independent of this destination allocation.
+- The exact payer split (new v3 TAHAWY buyer 1.25% / seller 1.25%) is independent of this destination allocation; legacy v5 integer-minor fields are compatibility projections only.
 - This approval resolves the destination percentages and beneficiary routing rules. It does not claim that code, migrations, UI, tests, or CI already comply. Keep payout/promotion disabled until the versioned implementation, migration compatibility, conservation, idempotency, and recovery tests pass.
 
 ## Required state machine
@@ -100,19 +103,19 @@ Promotion is idempotent across process restarts, concurrent workers, repeated ga
 ## Historical and compatibility behavior
 
 - v4 buyer-paid snapshots stay byte-for-byte immutable and retain their existing retry/fulfillment semantics.
-- v5 shared-payer snapshots apply to new ordinary-sale orders. The gate does not alter the 250bp total or 125bp/125bp payer policy.
+- v3 exact TAHAWY payer snapshots apply to new ordinary-sale orders. Legacy v5 integer-minor fields are compatibility projections only. The gate does not alter the 250bp total or 125bp/125bp payer policy.
 - The payer split is independent from destination allocation. New destination allocation is owner-approved at 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical. Existing V3 broad-mechanism transfers are historical and must not be used for new V4 plans.
 - No historical order is backfilled into the vault and no old commission is repriced by this work.
 
 
 ## Destination-allocation policy dependency — approved policy, implementation incomplete
 
-The payer split (buyer 1.25% / seller 1.25%) is independent of destination allocation. The owner approved the complete 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical schedule on 2026-11-24, including immediate Budget Surplus routing for every amount without an eligible beneficiary. Pure destination and V4 minor-unit/TAHAWY planners now exist, but are not integrated into the order snapshot, fulfillment, enrollment or settlement writers. Gate reopening is necessary but not sufficient for promotion: each vault record must carry the exact approved destination-policy version and a persisted complete destination plan. Existing rows without that version remain in policy_review; this hold does not block order creation or fulfillment.
+The exact v3 TAHAWY payer split (buyer 1.25% / seller 1.25%) is independent of destination allocation. The owner approved the complete 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical schedule on 2026-11-24, including immediate Budget Surplus routing for every amount without an eligible beneficiary. Pure destination and V4 minor-unit/TAHAWY planners now exist, but are not integrated into the order snapshot, fulfillment, enrollment or settlement writers. Gate reopening is necessary but not sufficient for promotion: each vault record must carry the exact approved destination-policy version and a persisted complete destination plan. Existing rows without that version remain in policy_review; this hold does not block order creation or fulfillment.
 
 ## Required verification matrix
 
 - Gate closed: create order, accept order, fulfill order, and confirm the order reaches fulfilled.
-- Gate closed: complete v5 snapshot is stored and gross remains unchanged.
+- Gate closed: complete v3 exact TAHAWY payer snapshot is stored, legacy v5 minor-unit projections remain non-authoritative, and gross remains unchanged.
 - Gate closed: one vault row exists; no destination allocation/component/reward/reserve/surplus rows exist.
 - Gate closed: fulfillment and client retries reconcile to the same vault row/digest.
 - Gate open: ordinary direct allocation path remains unchanged and does not create a vault row.
@@ -140,7 +143,7 @@ The payer split (buyer 1.25% / seller 1.25%) is independent of destination alloc
 
 ## Current implementation checkpoint — 2026-11-24
 
-The branch contains migration 0280, immutable order destination-version snapshots, gate-closed fulfillment capture of the V2 destination plan and evidence digests, normalized pending destination/Budget Surplus subledgers, and a final completeness marker. Currency precision/version snapshots are checked at each pending line and again at destination-plan commit. The commit marker now freezes both normalized subledgers against later inserts, and fulfilled-order replay re-verifies the vault policy pointer, plan digest, unique commit, line totals, and Budget Surplus mirror totals. The legacy V2 materialization and V3 preparation endpoints refuse pending-vault orders; no promotion API or worker exists. The V4 minor-unit and TAHAWY settlement planners remain pure; V4 enrollment/evidence/settlement persistence and atomic Budget Surplus posting are not yet integrated. Vault rows remain in `policy_review`; `snapshot_approved_pending` means the plan was captured, not that funds were allocated or paid. Source-contract tests were added but remain unexecuted. The current CircleCI check must be read at the exact head; no local Bun/Termux run, hosted D1 application, populated remote D1 upgrade, production migration, financial activation, merge or deployment is claimed.
+The source branch contains migration 0280, immutable order destination-version snapshots, gate-closed fulfillment capture of the V2 destination plan and evidence digests, normalized pending destination/Budget Surplus subledgers, and a final completeness marker. The separate exact v3 TAHAWY payer snapshot/cancellation integration is documented in the 2026-11-27 implementation updates and migrations 0296/0297; it must not be confused with completion of V4 destination enrollment/settlement persistence. Currency precision/version snapshots are checked at each pending line and again at destination-plan commit. The commit marker now freezes both normalized subledgers against later inserts, and fulfilled-order replay re-verifies the vault policy pointer, plan digest, unique commit, line totals, and Budget Surplus mirror totals. The legacy V2 materialization and V3 preparation endpoints refuse pending-vault orders; no promotion API or worker exists. The V4 minor-unit and TAHAWY settlement planners remain pure; V4 enrollment/evidence/settlement persistence and atomic Budget Surplus posting are not yet integrated. Vault rows remain in `policy_review`; `snapshot_approved_pending` means the plan was captured, not that funds were allocated or paid. Source-contract tests were added but remain unexecuted. The current CircleCI and Termux checks must be read at their exact source heads; no hosted D1 application, populated remote D1 upgrade, production migration, financial activation, merge or deployment is claimed.
 
 ## Safety boundary
 

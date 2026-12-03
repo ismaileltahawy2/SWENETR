@@ -46,8 +46,8 @@ test("invalid fulfilled financial or Association replay fails closed without ent
 test("new allocation and atomic batch construction occur only after replay handling", () => {
   const replayStart = coordinatorSource.indexOf('if (order.status === "fulfilled") {');
   const replayEnd = coordinatorSource.indexOf('if (order.status !== "accepted")', replayStart);
-  const allocationStart = coordinatorSource.indexOf("const allocationId = uuid();", replayEnd);
-  const batchStart = coordinatorSource.indexOf("await db.batch(batchStatements as never)", allocationStart);
+  const allocationStart = coordinatorSource.indexOf("const vaultId=uuid();", replayEnd);
+  const batchStart = coordinatorSource.indexOf("await db.batch(statements as never)", allocationStart);
 
   expect(replayStart).toBeGreaterThanOrEqual(0);
   expect(replayEnd).toBeGreaterThan(replayStart);

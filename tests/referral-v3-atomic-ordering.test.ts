@@ -30,7 +30,7 @@ const SNAPSHOT = JSON.stringify({
     },
     horizontalMerchant: {
       state: "verified_absent", orderId: "order-a", subjectId: "merchant-a",
-      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      source: "stockout_route_order_intents.accepted_order_preflight",
       evidenceIds: ["route-proof"], beneficiaryIds: [], snapshotDigest: "c".repeat(64),
       authoritativeComplete: true,
     },

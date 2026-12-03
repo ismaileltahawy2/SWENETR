@@ -51,6 +51,24 @@ test("0289 removes the EGP-only commission restriction while retaining the share
         commission_rate_rule_version TEXT NOT NULL,
         rule_version TEXT NOT NULL
       );
+      CREATE TABLE order_events (order_id TEXT,event_type TEXT);
+      CREATE TABLE stockout_route_chain_sessions (
+        id TEXT PRIMARY KEY,starting_route_id TEXT,idempotency_key TEXT,
+        resolution_policy_version TEXT,created_at TEXT,status TEXT,order_id TEXT,
+        terminal_hop_id TEXT,path_snapshot_json TEXT,path_snapshot_sha256 TEXT
+      );
+      CREATE TABLE stockout_route_order_intents (
+        order_id TEXT,journey_id TEXT,terminal_hop_id TEXT,path_snapshot_sha256 TEXT,route_id TEXT
+      );
+      CREATE TABLE stockout_route_chain_hops (
+        id TEXT,journey_id TEXT,hop_index INTEGER,route_id TEXT
+      );
+      CREATE TABLE stockout_route_fulfilled_evidence (
+        order_id TEXT,journey_id TEXT,terminal_hop_id TEXT,path_snapshot_sha256 TEXT
+      );
+      CREATE TABLE stockout_route_vault_fulfilled_evidence (
+        order_id TEXT,journey_id TEXT,terminal_hop_id TEXT,path_snapshot_sha256 TEXT
+      );
     `);
     db.exec(readFileSync(join(migrations,"0278_shared_commission_payer_split.sql"),"utf8"));
     db.exec(readFileSync(join(migrations,"0289_commission_snapshots_support_all_approved_currencies.sql"),"utf8"));

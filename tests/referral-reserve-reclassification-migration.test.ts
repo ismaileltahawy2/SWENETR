@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
 
 function createDatabase() {
@@ -16,6 +16,7 @@ function createDatabase() {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
   }
+  seedApprovedEgpCurrencyFixture(db);
   return db;
 }
 
@@ -86,6 +87,12 @@ test("referral reserve reclassification migration installs conservation view and
     expect(objects.some((object) => object.name === "commission_referral_held_components" && object.type === "table")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_held_component_balances" && object.type === "view")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
+    const heldInsertGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_commission_referral_held_component_insert_guard'",
+    ).get() as { sql: string };
+    expect(heldInsertGuard.sql).toContain("SELECT SUM(rc.amount_minor)");
+    expect(heldInsertGuard.sql).toContain("rc.settlement_id=s.id");
+    expect(heldInsertGuard.sql).toContain("<= a.referral_tree_share_minor");
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
     expect(surplusSchema.sql).toContain("referral_minor_unit_remainder");
@@ -176,7 +183,7 @@ test("referral settlement cannot commit before both referral components are full
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 40_000, 10);
     const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
@@ -789,7 +796,7 @@ test("referral settlement cannot commit before both referral components are full
       orderId: "settlement-other-order",
       reserveId: "atomic-failure-reserve",
       currency: "EGP",
-      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, invalidMaterialization)).rejects.toThrow(/source, component cap, or destination identity is invalid/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='atomic-failure-settlement'").get() as { count: number }).count)
       .toBe(0);
@@ -808,7 +815,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("writer-merchant", "Writer Merchant", "writer-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("writer-product", "writer-merchant", "Writer Fixture", 40_000, 10);
     const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
@@ -865,7 +872,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
       orderId: "writer-order",
       reserveId: "writer-reserve",
       currency: "EGP",
-      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, materialization);
 
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='writer-settlement'").get())
@@ -886,7 +893,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
       orderId: "writer-order",
       reserveId: "writer-reserve",
       currency: "EGP",
-      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, materialization)).rejects.toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='writer-allocation'").get())
       .toEqual({ count: 1 });
@@ -907,7 +914,7 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("held-merchant", "Held Merchant", "held-merchant@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency) VALUES (?,?,?,?,?,'active','EGP')")
       .run("held-product", "held-merchant", "Held Fixture", 40_000, 10);
     const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
       commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,

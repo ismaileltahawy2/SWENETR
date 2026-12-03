@@ -1440,3 +1440,70 @@ for REQUIRED_SQL in \
     exit 1
   }
 done
+
+
+# Migrations 0325-0328 must leave bounded effect-intent and exact-effect approval guards.
+for TRIGGER in \
+  trg_agent_effect_intent_insert_guard \
+  trg_agent_effect_intent_insert_dispatch_guard \
+  trg_agent_effect_intent_insert_lease_guard \
+  trg_agent_effect_intent_insert_workload_guard \
+  trg_agent_effect_intent_insert_grant_guard \
+  trg_agent_effect_intent_insert_policy_guard; do
+  EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_task_mission_guard \
+  trg_agent_approval_owner_lease_dispatch_guard \
+  trg_agent_approval_owner_workload_guard \
+  trg_agent_approval_owner_grant_guard \
+  trg_agent_approval_owner_policy_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_reviewer_grant_guard \
+  trg_agent_approval_human_task_mission_guard \
+  trg_agent_approval_human_lease_dispatch_guard \
+  trg_agent_approval_human_workload_guard \
+  trg_agent_approval_human_grant_guard \
+  trg_agent_approval_human_policy_guard \
+  trg_agent_approval_effect_identity_immutable \
+  trg_agent_approval_owner_decision_transitions_effect \
+  trg_agent_approval_human_decision_transitions_effect \
+  trg_agent_effect_intent_exact_approval_binding \
+  trg_agent_effect_intent_exact_approval_commit_binding \
+  trg_agent_effect_no_approval_authorization_insert_guard; do
+  EXACT_APPROVAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EXACT_APPROVAL_TRIGGER_CHECK"
+  printf '%s' "$EXACT_APPROVAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: exact-effect approval guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_task_mission_guard \
+  trg_agent_approval_owner_lease_dispatch_guard \
+  trg_agent_approval_owner_workload_guard \
+  trg_agent_approval_owner_grant_guard \
+  trg_agent_approval_owner_policy_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_reviewer_grant_guard \
+  trg_agent_approval_human_task_mission_guard \
+  trg_agent_approval_human_lease_dispatch_guard \
+  trg_agent_approval_human_workload_guard \
+  trg_agent_approval_human_grant_guard \
+  trg_agent_approval_human_policy_guard; do
+  EXACT_APPROVAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EXACT_APPROVAL_TRIGGER_SQL"
+  printf '%s' "$EXACT_APPROVAL_TRIGGER_SQL" | grep -Fq 'e.effect_id=NEW.effect_id' || {
+    echo "D1 smoke check failed: $TRIGGER is not correlated to the exact effect identity" >&2
+    exit 1
+  }
+done

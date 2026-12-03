@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+const allocationRebuildMigration = readFileSync(new URL("../migrations/0133_versioned_commission_rate_rebuild.sql", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
 const referralProjectionMigration = readFileSync(new URL("../migrations/0287_referral_v4_lines_are_canonical_destination_projections.sql", import.meta.url), "utf8");
 const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_ledger_source_hash_capture.sql", import.meta.url), "utf8");
@@ -9,6 +10,24 @@ const tahawyMigration = readFileSync(new URL("../migrations/0290_pending_tahawy_
 const pendingSourceGuardMigration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+
+test("commission allocation rebuild preserves every external order, referral and reserve guard", () => {
+  expect(allocationRebuildMigration).toContain("DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert");
+  expect(allocationRebuildMigration).toContain("DROP TRIGGER IF EXISTS trg_order_commercial_snapshot_immutable");
+  expect(allocationRebuildMigration).toContain("DROP TABLE commission_allocations");
+  expect(allocationRebuildMigration).toContain("ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations");
+  for (const guard of [
+    "trg_fulfilled_order_requires_commission_allocation_on_insert",
+    "trg_association_reward_allocation_consistency_insert",
+    "trg_budget_surplus_currency_matches_allocation",
+    "trg_commission_reserve_bucket_cap_insert",
+    "trg_referral_tree_reward_requires_reclassification",
+    "trg_order_commercial_snapshot_immutable",
+  ]) {
+    expect(allocationRebuildMigration).toContain(guard);
+  }
+  expect(allocationRebuildMigration).not.toContain("PRAGMA legacy_alter_table");
+});
 
 test("one canonical append-only ledger captures commission holds, payer shares and destination components", () => {
   expect(migration).toContain("CREATE TABLE commission_ledger_entries");

@@ -98,11 +98,13 @@ describe("per-workload bearer credential verification", () => {
       "swenetr-agent-issuer",
       "swenetr-agent-runtime",
     );
-    expect(principal).toEqual({
+    expect(principal).toMatchObject({
       workloadId: "workload:credential-test",
       agentId: "agent:credential-test",
       authenticated: true,
     });
+    expect(principal?.identity).toBe("workload:credential-test");
+    expect(principal?.credentialVersion).toBe(1);
   });
 
   test("zeroes resolver-owned secret bytes immediately after importing the verification key", async () => {

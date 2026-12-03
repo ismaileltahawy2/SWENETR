@@ -1,4 +1,14 @@
-# SWENETR Commission Policy — Owner Approved
+
+
+## 0. Historical-document scope and current-policy override — 2026-11-27
+
+The historical sections below preserve earlier policy drafts and implementation checkpoints. They are not an active specification. In particular, do not use any earlier 50/20/20/10 destination semantics, full-buyer-paid payer rule, transfer of value between horizontal and vertical pools, 4:2:1 new-order weighting, SWENETR denomination/conversion proposals, or any claim that unearned/unverified amounts may be treated interchangeably. New orders follow the canonical baseline: 2.50% gross commission; buyer 1.25% and seller 1.25%; destinations 50% project / 10% Association / 20% horizontal merchant-only / 20% vertical two-sided; root-to-leaf 1:2:4:8... weighting; horizontal/vertical independence; verified absence resolved only within its own mechanism; unverified evidence held; TAHAWY as exact source-currency precision (100,000,000 per smallest live-currency unit), not SWENETR denomination or conversion. Budget Surplus is separate and owner-controlled. See [canonical baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This archive does not authorize implementation, collection, settlement, conversion, payout, or deployment.
+
+> **HISTORICAL POLICY ARCHIVE — NOT CURRENT AUTHORITY (2026-11-27).** This cumulative document contains superseded and conflicting commission destination, referral and wallet drafts. Its implementation history is preserved for audit only. New policy and architecture must use [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). Do not derive new writes or UI behavior from the historical sections below.
+
+> **CURRENT GATE OVERRIDE — 2026-11-28.** The historical sections below include an obsolete gate-closed fulfillment and unconditional-snapshot model. They do not override [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md): while OFF, ordinary order placement and merchant acceptance may proceed, but no commission/payer/TAHAWY snapshot or pending-vault fulfillment row is created, and fulfillment is blocked. Gate ON governs new snapshot creation under the current payer rule; it does not authorize funded posting, reserve release, settlement, payout or deployment. Use the canonical policy baseline for all new behavior.
+
+# Historical SWENETR Commission Policy and Implementation Record
 
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
 
@@ -306,7 +316,9 @@ This dated clarification governs over any earlier sentence in this document that
 - This is an approved policy rule, **not activation authorization**. Because denomination and valuation remain unresolved, do not calculate or post a real fee, debit a user, credit project income, or enable the conversion until the denomination, valuation/FX, accounting, legal disclosure, rounding, reconciliation, security and explicit owner activation gates pass.
 
 
-## Owner-approved referral model clarification — 2026-11-05
+## HISTORICAL / SUPERSEDED — Owner-approved referral model clarification — 2026-11-05
+
+> **Not an executable policy or architecture contract.** This dated four-subpath draft is retained only to explain historical design decisions. Its customer-horizontal subpath, four-subpath evidence model, 50/20/20/10 destination schedule, cross-subpath redistribution, and statement that the buyer-pays-commission rule remains unchanged are superseded. The current model has three referral paths only: vertical merchant ancestry, vertical customer ancestry, and horizontal merchant-only order routing. New orders use the 2.50% gross commission with buyer 1.25% / seller 1.25%, destinations 50% project / 10% Association / 20% horizontal / 20% vertical, no transfer between horizontal and vertical pools, root-to-leaf 1:2:4:8... weighting, verified-absence handling within the relevant mechanism, and held unverified evidence. See [the canonical policy baseline](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). The later dated amendments below remain provenance and must be read only under that precedence.
 
 The referral portion of total commission is **40%**, made of two independent mechanisms. This preserves the fixed overall commission split of **50% project / 20% vertical referral / 20% horizontal referral / 10% Merchant Association**. The 50% project share remains protected.
 
