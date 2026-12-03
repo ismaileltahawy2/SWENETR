@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snapshot_launch_gate_default_closed.sql", import.meta.url), "utf8");
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
+const zeroBasisMigration = readFileSync(new URL("../migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
 
@@ -90,7 +91,16 @@ function exactTahawySnapshot() {
   });
 }
 
-test("default-closed gate permits ordinary commercial snapshots but no commission basis or policy snapshot", () => {
+test("final gate migration uses the zero sentinel required by the NOT NULL commission basis column", () => {
+  expect(zeroBasisMigration).toContain("DROP TRIGGER IF EXISTS trg_order_commission_basis_default");
+  expect(zeroBasisMigration).toContain("WHEN NEW.commission_basis_minor=0");
+  expect(zeroBasisMigration).toContain("NEW.commission_snapshot_required=0");
+  expect(zeroBasisMigration).toContain("NEW.commission_basis_minor IS NOT 0");
+  expect(zeroBasisMigration).toContain("OLD.commission_basis_minor IS NOT 0");
+  expect(zeroBasisMigration).toContain("o.commission_basis_minor IS 0");
+});
+
+test("migration 0302 intermediate contract is superseded by the final zero-basis gate correction", () => {
   const db = database();
   try {
     db.query(`
