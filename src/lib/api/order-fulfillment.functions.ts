@@ -1005,6 +1005,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (!order.customer_user_id) {
         return { ok: false as const, message: "لا يمكن إتمام طلب ضيف عبر مسار الإحالة والعمولة قبل ربطه بحساب عميل موثق؛ لم ننشئ مخزنًا ماليًا أو قيود إحالة بهوية مصطنعة." };
       }
+      // Keep the validated customer identity narrowed across later order snapshot reassignment.
+      const customerUserId = order.customer_user_id;
       // All new commission writes go through the pending vault and canonical journal.
       // Legacy allocation writers remain unreachable compatibility code for historical review only.
       const mustHoldCommission = true;
@@ -1313,7 +1315,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             vault:vaultInput,
             plan:tahawyPlan,
             sellerMerchantId:user.id,
-            customerId:order.customer_user_id,
+            customerId:customerUserId,
             planSha256:tahawyPlanSha256,
             evidenceSha256:destinationEvidenceSha256,
           }));
