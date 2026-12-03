@@ -57,6 +57,8 @@ interface AttemptRecoveryRow {
   approval_class: string;
   approval_id: string | null;
   approval_decision: string | null;
+  approval_effect_id: string | null;
+  approval_legacy_candidate_count: number;
   approval_expires_at: number | null;
   approval_revoked: number;
   no_approval_authorization_id: string | null;
@@ -104,6 +106,11 @@ export async function recoverAgentEffectExecutionAttempt(
         p.created_at_epoch_seconds AS policy_created_at,p.expires_at_epoch_seconds AS policy_expires_at,
         e.approval_class,e.approval_id,
         approval.decision AS approval_decision,
+        approval.effect_id AS approval_effect_id,
+        (SELECT COUNT(*) FROM agent_effect_intents legacy
+         WHERE legacy.effect_sha256=approval.effect_sha256
+           AND legacy.policy_version=approval.policy_version
+           AND legacy.approval_class=approval.authority_class) AS approval_legacy_candidate_count,
         approval.expires_at_epoch_seconds AS approval_expires_at,
         EXISTS(SELECT 1 FROM agent_approval_events event
           WHERE event.approval_id=approval.approval_id AND event.event_type='revoked') AS approval_revoked,
@@ -152,7 +159,9 @@ export async function recoverAgentEffectExecutionAttempt(
     row.policy_created_at>now || (row.policy_expires_at!==null && row.policy_expires_at<=now) ||
     (row.approval_class==="none"
       ? row.approval_id!==null || row.no_approval_authorization_id===null
-      : row.approval_decision!=="approved" || row.approval_expires_at===null ||
+      : (row.approval_effect_id!==row.effect_id &&
+         !(row.approval_effect_id===null && row.approval_legacy_candidate_count===1)) ||
+        row.approval_decision!=="approved" || row.approval_expires_at===null ||
         row.approval_expires_at<=now || row.approval_revoked!==0 ||
         (row.reviewer_grant_id!==null &&
           (row.reviewer_status!=="active" || row.reviewer_not_before===null ||
@@ -235,7 +244,14 @@ export async function recoverAgentEffectExecutionAttempt(
                  OR (e.approval_class='none' AND (
                    e.approval_id IS NOT NULL OR no_approval.authorization_id IS NULL))
                  OR (e.approval_class<>'none' AND (
-                   approval.decision<>'approved'
+                   (approval.effect_id IS NOT e.effect_id AND NOT (
+                     approval.effect_id IS NULL
+                     AND (SELECT COUNT(*) FROM agent_effect_intents legacy
+                          WHERE legacy.effect_sha256=e.effect_sha256
+                            AND legacy.policy_version=e.policy_version
+                            AND legacy.approval_class=e.approval_class)=1
+                   ))
+                   OR approval.decision<>'approved'
                    OR approval.expires_at_epoch_seconds<=?
                    OR EXISTS (SELECT 1 FROM agent_approval_events revoked
                      WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked')
