@@ -485,12 +485,12 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       return { status: "rejected" as const };
     }
     const prior = await db.prepare(
-      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT a.approval_id,a.effect_id,a.decision,a.effect_sha256,a.policy_version,a.approver_user_id,(SELECT COUNT(*) FROM agent_effect_intents legacy WHERE legacy.effect_sha256=a.effect_sha256 AND legacy.policy_version=a.policy_version AND legacy.approval_class=a.authority_class) AS legacy_candidate_count FROM agent_approval_records a WHERE a.idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
+      approval_id:string;effect_id:string|null;legacy_candidate_count:number;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
     }>();
     if (prior) {
-      if (prior.effect_id !== effect.effect_id || prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
+      if ((prior.effect_id !== effect.effect_id && !(prior.effect_id === null && prior.legacy_candidate_count === 1)) || prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
           prior.decision !== data.decision || prior.approver_user_id !== actorId) {
         return { status: "conflict" as const };
       }
@@ -834,13 +834,13 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
     if(!effect || effect.approval_class!=="human" || effect.capability_approval_class!=="human")
       return {status:"rejected" as const};
     const prior=await db.prepare(
-      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT a.approval_id,a.effect_id,a.decision,a.effect_sha256,a.policy_version,a.approver_user_id,a.reviewer_grant_id,(SELECT COUNT(*) FROM agent_effect_intents legacy WHERE legacy.effect_sha256=a.effect_sha256 AND legacy.policy_version=a.policy_version AND legacy.approval_class=a.authority_class) AS legacy_candidate_count FROM agent_approval_records a WHERE a.idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
+      approval_id:string;effect_id:string|null;legacy_candidate_count:number;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
       approver_user_id:string;reviewer_grant_id:string|null;
     }>();
     if(prior){
-      if(prior.effect_id!==effect.effect_id || prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
+      if((prior.effect_id!==effect.effect_id && !(prior.effect_id===null && prior.legacy_candidate_count===1)) || prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
         prior.decision!==data.decision || prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
         return {status:"conflict" as const};
       return {status:"already_decided" as const,approvalId:prior.approval_id,decision:prior.decision};
@@ -855,6 +855,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
           WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked
        FROM agent_approval_records approval
        JOIN agent_effect_intents e ON e.effect_id=?
+         AND approval.authority_class='human'
          AND approval.effect_sha256=e.effect_sha256
          AND approval.policy_version=e.policy_version
          AND (
