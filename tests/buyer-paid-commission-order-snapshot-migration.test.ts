@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../src/lib/commerce/referral-channel-allocation";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const SNAPSHOT = {
@@ -85,6 +87,13 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
     currencyValues.push(currencyDefinition?.minor_unit_precision ?? 2,currencyDefinition?.id ?? null);
   }
   const closedGate = snapshot.commission_snapshot_required === 0;
+  const closedGateFields: string[] = [];
+  const closedGateValues: unknown[] = [];
+  if (closedGate && orderColumns.has("referral_tree_rule_version")
+    && orderColumns.has("referral_distribution_policy_version")) {
+    closedGateFields.push("referral_tree_rule_version", "referral_distribution_policy_version");
+    closedGateValues.push(REGISTRATION_TREE_RULE_V1, REFERRAL_DISTRIBUTION_POLICY_V1);
+  }
   const currentSharedSnapshot = snapshot.commission_payer_rule_version === "commission-payer-v2-shared-125bp";
   const idempotencyFields: string[] = [];
   const idempotencyValues: unknown[] = [];
@@ -116,13 +125,13 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
     "id", "product_id", "merchant_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
     "commission_basis_minor", "currency", "status", ...currencyFields, ...fields,
-    ...idempotencyFields, ...tahawyFields,
+    ...closedGateFields, ...idempotencyFields, ...tahawyFields,
   ];
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? null : 8_000,
-    currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
+    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? 0 : 8_000,
+    currency, "pending", ...currencyValues, ...values, ...closedGateValues, ...idempotencyValues, ...tahawyValues,
   );
 }
 function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
@@ -395,7 +404,7 @@ test("idempotent orders reject a missing TAHAWY payer snapshot while the launch 
   }
 });
 
-test("pre-launch order rows keep every commission snapshot field NULL", () => {
+test("pre-launch order rows keep commission snapshots NULL and retain only required zero-basis and referral provenance sentinels", () => {
   const db = createDatabase();
   try {
     insertOrder(db, "prelaunch-order-without-commission", { commission_snapshot_required: 0 });
@@ -412,9 +421,9 @@ test("pre-launch order rows keep every commission snapshot field NULL", () => {
        FROM orders WHERE id='prelaunch-order-without-commission'`,
     ).get()).toEqual({
       commission_snapshot_required: 0,
-      commission_basis_minor: null,
-      referral_tree_rule_version: null,
-      referral_distribution_policy_version: null,
+      commission_basis_minor: 0,
+      referral_tree_rule_version: REGISTRATION_TREE_RULE_V1,
+      referral_distribution_policy_version: REFERRAL_DISTRIBUTION_POLICY_V1,
       commission_destination_policy_version: null,
       commission_policy_version: null,
       commission_transaction_kind: null,
