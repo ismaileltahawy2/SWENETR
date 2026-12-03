@@ -201,9 +201,15 @@ const vaultFulfillmentGuard = read("src/lib/commerce/terminal-vault-fulfillment-
 if (!zeroBasisSentinelMigration.includes("DROP TRIGGER IF EXISTS trg_order_commission_basis_default") ||
     !zeroBasisSentinelMigration.includes("NEW.commission_basis_minor=0") ||
     !zeroBasisSentinelMigration.includes("NEW.commission_snapshot_required=0") ||
+    !zeroBasisSentinelMigration.includes("OLD.commission_basis_minor IS NOT 0") ||
     !orderApi.includes("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0") ||
     !orderApi.includes("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0") ||
+    !orderApi.includes("row.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1") ||
+    !orderApi.includes("row.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1") ||
     !orderApi.includes("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)") ||
+    !orderFulfillmentApi.includes("order.commission_basis_minor !== 0") ||
+    !orderFulfillmentApi.includes("order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1") ||
+    !orderFulfillmentApi.includes("order.referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V1") ||
     !orderFulfillmentApi.includes("const mustHoldCommission = true") ||
     !orderFulfillmentApi.includes("buildCommissionPendingVaultAnchorStatement") ||
     !orderFulfillmentApi.includes("buildOrderVaultFulfillmentTransition") ||
