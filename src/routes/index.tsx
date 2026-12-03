@@ -1143,6 +1143,7 @@ function HomePage() {
                     <span>{t("إجمالي ما سيدفعه المشتري", "Buyer payable total")}</span>
                     <strong>{formatTahawyAmount(buyerFeePreview.buyerPayableTotalTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
+                </div>
                 </>
               ) : (
                 <p className="sw-form-foot">{!commissionPreviewEnabled
