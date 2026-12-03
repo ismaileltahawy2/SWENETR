@@ -1451,7 +1451,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(approvalIndexes).toHaveLength(1);
     expect(approvalIndexes[0]?.sql).toContain("ON agent_approval_records(effect_id)");
     expect(approvalIndexes[0]?.sql).toContain("WHERE effect_id IS NOT NULL");
-    expect(db.query("PRAGMA table_info(agent_approval_records)").all().map((row:any)=>row.name)).toContain("effect_id");
+    expect(db.query("PRAGMA table_info(agent_approval_records)").all().map((row: { name: string }) => row.name)).toContain("effect_id");
   });
 
   test("rejects owner approval assembled across duplicate effect digests from different rows", async () => {
