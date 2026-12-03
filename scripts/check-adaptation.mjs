@@ -162,10 +162,10 @@ if (!orderApi.includes("calculateMerchantListedOrderPrice(product.price_minor, d
     !orderApi.includes("if (commissionLaunchEnabled)") ||
     !orderApi.includes("REFERRAL_DISTRIBUTION_POLICY_V1") ||
     !orderApi.includes("commission_basis_minor === 0") ||
-    !orderApi.includes("snapshotCommissionOrderLine({") ||
-    !orderApi.includes("snapshotCommissionPayerTahawyOrderLine({") ||
+    !orderApi.includes("snapshotCommissionOrderPayers({") ||
     !orderApi.includes("commission_payer_tahawy_snapshot_sha256") ||
-    !commissionEngine.includes("calculateSharedCommissionOrderPrice") ||
+    !commissionEngine.includes("export function snapshotCommissionOrderPayers") ||
+    !commissionEngine.includes("buyerTahawy !== sellerTahawy") ||
     !commissionPayerTahawy.includes("1_250_000n") ||
     !commissionPayerTahawy.includes("buyerCommissionTahawy") ||
     orderApi.includes("calculateIncludedOrderPrice")) {
