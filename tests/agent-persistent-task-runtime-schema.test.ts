@@ -1337,96 +1337,143 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({ count: 0 });
   });
 
-  test("binds owner and human approval authorization to separate single-row proofs", () => {
-    const guards = db.query<{ name: string; sql: string }, []>(
-      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND name IN ('trg_agent_approval_requires_live_owner_authority','trg_agent_approval_requires_live_human_reviewer_authority') ORDER BY name",
+  test("binds owner and human approval proof fragments to one exact effect identity", () => {
+    const ownerProofTriggers = db.query<{ name: string; sql: string }, []>(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_owner_authority' OR name LIKE 'trg_agent_approval_owner_%') ORDER BY name",
     ).all();
-    expect(guards.map((guard) => guard.name)).toEqual([
-      "trg_agent_approval_requires_live_human_reviewer_authority",
+    expect(ownerProofTriggers.map((guard) => guard.name)).toEqual([
+      "trg_agent_approval_owner_grant_guard",
+      "trg_agent_approval_owner_lease_dispatch_guard",
+      "trg_agent_approval_owner_policy_guard",
+      "trg_agent_approval_owner_task_mission_guard",
+      "trg_agent_approval_owner_workload_guard",
       "trg_agent_approval_requires_live_owner_authority",
     ]);
-    const ownerSql = guards.find((guard) => guard.name === "trg_agent_approval_requires_live_owner_authority")?.sql;
-    const humanSql = guards.find((guard) => guard.name === "trg_agent_approval_requires_live_human_reviewer_authority")?.sql;
-    expect(ownerSql).toBeDefined();
-    expect(humanSql).toBeDefined();
+    const humanProofTriggers = db.query<{ name: string; sql: string }, []>(
+      "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_human_reviewer_authority' OR name LIKE 'trg_agent_approval_human_%') ORDER BY name",
+    ).all();
+    expect(humanProofTriggers.map((guard) => guard.name)).toEqual([
+      "trg_agent_approval_human_grant_guard",
+      "trg_agent_approval_human_lease_dispatch_guard",
+      "trg_agent_approval_human_policy_guard",
+      "trg_agent_approval_human_reviewer_grant_guard",
+      "trg_agent_approval_human_task_mission_guard",
+      "trg_agent_approval_human_workload_guard",
+      "trg_agent_approval_requires_live_human_reviewer_authority",
+    ]);
+    for (const guard of ownerProofTriggers) {
+      expect(guard.sql).toContain("NEW.authority_class='owner'");
+      expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
+    }
+    for (const guard of humanProofTriggers) {
+      expect(guard.sql).toContain("NEW.authority_class='human'");
+      expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
+    }
+    const ownerSql = ownerProofTriggers.map((guard) => guard.sql).join("\n");
+    const humanSql = humanProofTriggers.map((guard) => guard.sql).join("\n");
 
-    expect(ownerSql).toContain("NEW.authority_class='owner'");
     expect(ownerSql).toContain("NEW.effect_id IS NULL");
-    expect(ownerSql).toContain("e.effect_id=NEW.effect_id");
     expect(ownerSql).toContain("NEW.reviewer_grant_id IS NOT NULL");
-    expect(ownerSql).toContain("NOT EXISTS (");
-    expect(ownerSql).toContain("(e.effect_sha256,e.policy_version,e.approval_class,e.status)");
-    expect(ownerSql).toContain("(NEW.effect_sha256,NEW.policy_version,'owner','approval_pending')");
-    expect(ownerSql).toContain("(t.status,t.current_lease_id,t.assigned_agent_id,t.tenant_id,t.required_capability_id)");
-    expect(ownerSql).toContain("(g.workload_id,g.status,g.resource_type,g.resource_id,g.operation,g.policy_version)");
-    expect(ownerSql).toContain("(p.decision,p.workload_id,p.grant_id,p.tenant_id,p.capability_id,p.resource_type,p.resource_id,p.operation,p.policy_version)");
+    expect(ownerSql).toContain("e.effect_sha256=NEW.effect_sha256");
+    expect(ownerSql).toContain("e.policy_version=NEW.policy_version");
+    expect(ownerSql).toContain("e.approval_class='owner'");
+    expect(ownerSql).toContain("e.status='approval_pending'");
+    expect(ownerSql).toContain("e.approval_id IS NULL");
+    expect(ownerSql).toContain("NEW.requester_principal_id=e.workload_id");
     for (const predicate of [
       "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
       "NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds",
       "NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)",
-      "NEW.requester_principal_type<>'agent'",
-      "NEW.reviewer_grant_id IS NOT NULL",
-      "e.approval_id IS NULL",
       "e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds",
       "e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
       "e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "NEW.requester_principal_id=e.workload_id",
       "NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)",
       "l.released_at_epoch_seconds IS NULL",
       "l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "(d.task_id,d.status)=(t.task_id,'claimed')",
+      "d.task_id=t.task_id",
+      "d.status='claimed'",
       "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "(w.agent_id,w.status)=(t.assigned_agent_id,'active')",
+      "w.agent_id=t.assigned_agent_id",
+      "w.status='active'",
       "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
       "a.lifecycle_state='active'",
+      "g.workload_id=e.workload_id",
+      "g.resource_type=e.resource_type",
+      "g.resource_id=e.resource_id",
+      "g.operation=e.operation",
+      "g.policy_version=e.policy_version",
+      "g.tenant_id=t.tenant_id",
+      "g.capability_id=t.required_capability_id",
       "g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "(c.status,c.approval_class)=('active','owner')",
+      "c.status='active'",
+      "c.approval_class='owner'",
+      "p.decision='allow'",
+      "p.workload_id=e.workload_id",
+      "p.grant_id=e.grant_id",
+      "p.tenant_id=t.tenant_id",
+      "p.capability_id=t.required_capability_id",
+      "p.resource_type=e.resource_type",
+      "p.resource_id=e.resource_id",
+      "p.operation=e.operation",
+      "p.policy_version=e.policy_version",
       "p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
       "(p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)",
     ]) expect(ownerSql).toContain(predicate);
 
-    expect(humanSql).toContain("NEW.authority_class='human'");
     expect(humanSql).toContain("NEW.effect_id IS NULL");
-    expect(humanSql).toContain("e.effect_id=NEW.effect_id");
     expect(humanSql).toContain("NEW.reviewer_grant_id IS NULL");
     expect(humanSql).toContain("NEW.authority_evidence_sha256 IS NOT NULL");
-    expect(humanSql).toContain("JOIN agent_reviewer_grants rg ON rg.grant_id=NEW.reviewer_grant_id");
-    expect(humanSql).toContain("(e.effect_sha256,e.policy_version,e.approval_class,e.status)");
-    expect(humanSql).toContain("(NEW.effect_sha256,NEW.policy_version,'human','approval_pending')");
-    expect(humanSql).toContain("NEW.approver_user_id=rg.reviewer_user_id");
-    expect(humanSql).toContain("(rg.tenant_id,rg.capability_id,rg.resource_type,rg.resource_id,rg.operation,rg.policy_version)");
-    expect(humanSql).toContain("(t.tenant_id,t.required_capability_id,e.resource_type,e.resource_id,e.operation,e.policy_version)");
-    expect(humanSql).toContain("(c.status,c.approval_class)=('active','human')");
-    expect(humanSql).toContain("(t.status,t.current_lease_id,t.assigned_agent_id,t.tenant_id,t.required_capability_id)");
-    expect(humanSql).toContain("(p.decision,p.workload_id,p.grant_id,p.tenant_id,p.capability_id,p.resource_type,p.resource_id,p.operation,p.policy_version)");
+    expect(humanSql).toContain("e.effect_sha256=NEW.effect_sha256");
+    expect(humanSql).toContain("e.policy_version=NEW.policy_version");
+    expect(humanSql).toContain("e.approval_class='human'");
+    expect(humanSql).toContain("e.status='approval_pending'");
+    expect(humanSql).toContain("e.approval_id IS NULL");
+    expect(humanSql).toContain("NEW.requester_principal_id=e.workload_id");
     for (const predicate of [
-      "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
-      "NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)",
-      "NEW.requester_principal_type<>'agent'",
-      "NEW.authority_evidence_sha256 IS NOT NULL",
-      "e.approval_id IS NULL",
-      "e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds",
-      "e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
-      "NEW.requester_principal_id=e.workload_id",
-      "NEW.approver_user_id=rg.reviewer_user_id",
+      "JOIN agent_reviewer_grants rg ON rg.grant_id=NEW.reviewer_grant_id",
+      "rg.reviewer_user_id=NEW.approver_user_id",
       "rg.status='active'",
       "rg.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "rg.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds",
+      "rg.tenant_id=t.tenant_id",
+      "rg.capability_id=t.required_capability_id",
+      "rg.resource_type=e.resource_type",
+      "rg.resource_id=e.resource_id",
+      "rg.operation=e.operation",
+      "rg.policy_version=e.policy_version",
       "NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)",
       "l.released_at_epoch_seconds IS NULL",
       "l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "(d.task_id,d.status)=(t.task_id,'claimed')",
+      "d.task_id=t.task_id",
+      "d.status='claimed'",
       "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "(w.agent_id,w.status)=(t.assigned_agent_id,'active')",
+      "w.agent_id=t.assigned_agent_id",
+      "w.status='active'",
       "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
       "a.lifecycle_state='active'",
+      "g.workload_id=e.workload_id",
+      "g.resource_type=e.resource_type",
+      "g.resource_id=e.resource_id",
+      "g.operation=e.operation",
+      "g.policy_version=e.policy_version",
+      "g.tenant_id=t.tenant_id",
+      "g.capability_id=t.required_capability_id",
       "g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
+      "c.status='active'",
+      "c.approval_class='human'",
+      "p.decision='allow'",
+      "p.workload_id=e.workload_id",
+      "p.grant_id=e.grant_id",
+      "p.tenant_id=t.tenant_id",
+      "p.capability_id=t.required_capability_id",
+      "p.resource_type=e.resource_type",
+      "p.resource_id=e.resource_id",
+      "p.operation=e.operation",
+      "p.policy_version=e.policy_version",
       "p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
       "(p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)",
     ]) expect(humanSql).toContain(predicate);
@@ -1539,6 +1586,17 @@ describe("persistent agent task runtime migration 0186", () => {
       DROP TRIGGER IF EXISTS trg_agent_effect_intent_exact_approval_commit_binding;
       DROP TRIGGER IF EXISTS trg_agent_human_effect_requires_live_reviewer_grant;
       DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_task_mission_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_lease_dispatch_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_workload_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_grant_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_reviewer_grant_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_task_mission_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_lease_dispatch_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_workload_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_grant_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_policy_guard;
     `);
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0326_split_agent_approval_owner_authority_guards.sql"),"utf8"));
     expect(() => insertApproval("effect:approval-proof-owner")).not.toThrow();
