@@ -867,7 +867,9 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
                 AND legacy.approval_class=approval.authority_class)=1)
          )
        LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
-       WHERE approval.effect_sha256=? LIMIT 1`,
+       WHERE approval.effect_sha256=?
+       ORDER BY CASE WHEN approval.effect_id=e.effect_id THEN 0 ELSE 1 END
+       LIMIT 1`,
     ).bind(effect.effect_id,effect.effect_sha256).first<{
       approval_id:string;decision:"approved"|"rejected";approver_user_id:string;
       reviewer_grant_id:string|null;effect_status:string;reviewer_status:string|null;
