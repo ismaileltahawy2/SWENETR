@@ -485,12 +485,12 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       return { status: "rejected" as const };
     }
     const prior = await db.prepare(
-      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
+      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
     }>();
     if (prior) {
-      if (prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
+      if (prior.effect_id !== effect.effect_id || prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
           prior.decision !== data.decision || prior.approver_user_id !== actorId) {
         return { status: "conflict" as const };
       }
@@ -526,11 +526,11 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       const results = await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_records
-           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+           (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
             authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
             created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-           VALUES (?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
-        ).bind(approvalId,effect.workload_id,actorId,authorityEvidenceSha256,effect.effect_sha256,
+           VALUES (?,?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.effect_id,effect.workload_id,actorId,authorityEvidenceSha256,effect.effect_sha256,
           effect.policy_version,data.decision,now,expiresAt,data.idempotencyKey),
         db.prepare(
           `INSERT INTO agent_audit_events
@@ -574,18 +574,23 @@ export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
     const now = Math.floor(Date.now() / 1000);
     const effect = await db.prepare(
       `SELECT e.effect_id,e.status,e.approval_class,e.approval_id,e.effect_sha256,
-        a.decision,a.authority_class,a.effect_sha256 AS approval_effect_sha256,
-        a.policy_version,a.approver_user_id
+        a.decision,a.authority_class,a.effect_id AS approval_effect_id,
+        a.effect_sha256 AS approval_effect_sha256,a.policy_version,a.approver_user_id,
+        (SELECT COUNT(*) FROM agent_effect_intents legacy
+         WHERE legacy.effect_sha256=a.effect_sha256 AND legacy.policy_version=a.policy_version
+           AND legacy.approval_class=a.authority_class) AS approval_legacy_candidate_count
        FROM agent_effect_intents e
        LEFT JOIN agent_approval_records a ON a.approval_id=e.approval_id
        WHERE e.effect_id=? LIMIT 1`,
     ).bind(data.effectId).first<{
       effect_id:string;status:string;approval_class:string;approval_id:string|null;
-      effect_sha256:string;decision:string|null;authority_class:string|null;
-      approval_effect_sha256:string|null;policy_version:string|null;approver_user_id:string|null;
+      effect_sha256:string;decision:string|null;authority_class:string|null;approval_effect_id:string|null;
+      approval_legacy_candidate_count:number;approval_effect_sha256:string|null;policy_version:string|null;approver_user_id:string|null;
     }>();
     if (!effect || effect.approval_class !== "owner" || !effect.approval_id ||
         effect.decision !== "approved" || effect.authority_class !== "owner" ||
+        (effect.approval_effect_id !== effect.effect_id &&
+         !(effect.approval_effect_id === null && effect.approval_legacy_candidate_count === 1)) ||
         effect.approval_effect_sha256 !== effect.effect_sha256) {
       return { status: "rejected" as const };
     }
@@ -829,13 +834,13 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
     if(!effect || effect.approval_class!=="human" || effect.capability_approval_class!=="human")
       return {status:"rejected" as const};
     const prior=await db.prepare(
-      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
+      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
       approver_user_id:string;reviewer_grant_id:string|null;
     }>();
     if(prior){
-      if(prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
+      if(prior.effect_id!==effect.effect_id || prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
         prior.decision!==data.decision || prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
         return {status:"conflict" as const};
       return {status:"already_decided" as const,approvalId:prior.approval_id,decision:prior.decision};
@@ -849,11 +854,20 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
         EXISTS(SELECT 1 FROM agent_approval_events revoked
           WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked
        FROM agent_approval_records approval
-       JOIN agent_effect_intents e ON e.effect_sha256=approval.effect_sha256
-         AND e.policy_version=approval.policy_version
+       JOIN agent_effect_intents e ON e.effect_id=?
+         AND approval.effect_sha256=e.effect_sha256
+         AND approval.policy_version=e.policy_version
+         AND (
+           approval.effect_id=e.effect_id
+           OR (approval.effect_id IS NULL AND
+             (SELECT COUNT(*) FROM agent_effect_intents legacy
+              WHERE legacy.effect_sha256=approval.effect_sha256
+                AND legacy.policy_version=approval.policy_version
+                AND legacy.approval_class=approval.authority_class)=1)
+         )
        LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
        WHERE approval.effect_sha256=? LIMIT 1`,
-    ).bind(effect.effect_sha256).first<{
+    ).bind(effect.effect_id,effect.effect_sha256).first<{
       approval_id:string;decision:"approved"|"rejected";approver_user_id:string;
       reviewer_grant_id:string|null;effect_status:string;reviewer_status:string|null;
       reviewer_expires:number|null;approval_revoked:number;
@@ -904,11 +918,11 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
       const results=await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_records
-           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+           (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
             authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
             created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-           VALUES (?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
-        ).bind(approvalId,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
+           VALUES (?,?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.effect_id,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
           data.decision,now,effect.expires_at_epoch_seconds,data.idempotencyKey,reviewerGrant.grant_id),
         db.prepare(
           `INSERT INTO agent_audit_events
