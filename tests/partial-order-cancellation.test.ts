@@ -41,6 +41,9 @@ test("migration 0307 intermediate snapshotless cancellation guard is superseded 
   expect(zeroBasisMigration).toContain("NEW.original_commission_minor=0");
   expect(zeroBasisMigration).toContain("NEW.remaining_commission_minor=0");
   expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreAbsent");
+  expect(api).toContain("order.commission_basis_minor === 0");
+  expect(api).toContain("order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
+  expect(api).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
   expect(api).toContain("if (snapshotlessOrder)");
   expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
 });
