@@ -18,11 +18,9 @@ CREATE UNIQUE INDEX idx_agent_approval_one_decision_per_effect
 -- match different rows with the same digest/policy and combine unrelated facts.
 --
 -- Migration 0198 defines two authority paths (owner and tenant-scoped human
--- reviewer) and two matching AFTER INSERT transitions. Preserve both paths:
--- each BEFORE INSERT proof below is separately correlated to one effect row.
--- Row-value comparisons keep each predicate tree bounded for D1 SQLite.
---
--- Keep 0198's owner and human AFTER INSERT transition triggers unchanged.
+-- reviewer). Preserve both correlated BEFORE INSERT proofs and replace both
+-- AFTER INSERT transitions so they update only NEW.effect_id. Row-value
+-- comparisons keep each predicate tree bounded for D1 SQLite.
 
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_effect_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_grant_guard;
