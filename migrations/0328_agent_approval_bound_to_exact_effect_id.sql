@@ -12,6 +12,16 @@ CREATE UNIQUE INDEX idx_agent_approval_one_decision_per_effect
   ON agent_approval_records(effect_id)
   WHERE effect_id IS NOT NULL;
 
+-- effect_id was added after the historical 0197 immutability trigger.
+-- Give the new identity column its own append-only guard; old approval rows
+-- remain NULL and cannot be rebound after this migration.
+CREATE TRIGGER trg_agent_approval_effect_identity_immutable
+BEFORE UPDATE OF effect_id ON agent_approval_records
+WHEN NEW.effect_id IS NOT OLD.effect_id
+BEGIN
+  SELECT RAISE(ABORT,'agent approval effect identity is immutable');
+END;
+
 -- Forward-only repair: bind each approval authority path to one exact effect row.
 -- Migration 0326 split the shared approval guard into independent owner checks.
 -- effect_sha256 is not unique on agent_effect_intents, so those guards could
