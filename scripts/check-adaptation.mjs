@@ -361,9 +361,9 @@ const merchantGrossSnapshotTests = read("tests/order-merchant-gross-snapshot.tes
 const merchantListedPricing = read("src/lib/commerce/merchant-listed-price.ts");
 if (!orderHandler.includes("const merchantGrossUnitMinor = orderPrice.merchantUnitGrossMinor") ||
     !orderHandler.includes("const merchantGrossTotalMinor = orderPrice.merchantGrossTotalMinor") ||
-    !orderHandler.includes("commissionBasis = merchantGrossTotalMinor") ||
+    !orderHandler.includes("commissionBasis = commissionLaunchEnabled ? merchantGrossTotalMinor : 0") ||
     !orderHandler.includes("merchantGrossUnitMinor,merchantGrossTotalMinor,commissionBasis") ||
-    !orderHandler.includes("buyerCommissionPrice.buyerPayableTotalMinor") ||
+    !orderHandler.includes("buyerCommissionPrice?.buyerPayableTotalMinor ?? null") ||
     !merchantListedPricing.includes("merchantUnitGrossMinor: listedUnitMinor") ||
     !merchantListedPricing.includes("merchantGrossTotalMinor") ||
     !merchantGrossSnapshotMigration.includes("trg_orders_merchant_gross_snapshot_immutable") ||
