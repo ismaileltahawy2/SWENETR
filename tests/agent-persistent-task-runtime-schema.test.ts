@@ -301,32 +301,32 @@ describe("persistent agent task runtime migration 0186", () => {
     const evidence = "a".repeat(64);
     const insertApproval = (id: string, requesterId: string, approverId: string, expiresAt: number) =>
       db.query(`INSERT INTO agent_approval_records
-        (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+        (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
          authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
          created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-        SELECT ?,'agent',?,?,'owner',?,effect_sha256,policy_version,'approved',?,?,?
+        SELECT ?,?,'agent',?,?,'owner',?,effect_sha256,policy_version,'approved',?,?,?
         FROM agent_effect_intents WHERE effect_id=?`)
-        .run(id,requesterId,approverId,evidence,now,expiresAt,`approval:${id}:idem`,pending.effectId);
+        .run(id,pending.effectId,requesterId,approverId,evidence,now,expiresAt,`approval:${id}:idem`,pending.effectId);
     expect(() => insertApproval("approval:self-review","workload:test","user:owner",now+30)).toThrow();
     expect(() => insertApproval("approval:wrong-requester","workload:other","owner:test",now+30)).toThrow();
     expect(() => insertApproval("approval:overlong","workload:test","owner:test",now+90)).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 0 });
     db.query(`INSERT INTO agent_approval_records
-      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT ?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+      SELECT ?,?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
+      .run(approvalId,pending.effectId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
     expect(() => db.query(`INSERT INTO agent_approval_records
-      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT 'approval:duplicate','agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+      SELECT 'approval:duplicate',?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
+      .run(pending.effectId,evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
     db.query(`INSERT INTO agent_approval_events
       (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('revoke:db-test',?,'revoked','owner:test','operator_cancelled','revoke:db-test:idem',?)`)
