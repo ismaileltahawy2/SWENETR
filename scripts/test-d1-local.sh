@@ -1004,7 +1004,7 @@ for TRIGGER in \
   trg_agent_effect_intent_exact_approval_commit_binding \
   trg_agent_effect_no_approval_authorization_insert_guard; do
   EXACT_APPROVAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EXACT_APPROVAL_TRIGGER_CHECK"
+  printf '%s\n' "$EXACT_APPROVAL_TRIGGER_CHECK"
   printf '%s' "$EXACT_APPROVAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: exact-effect approval guard $TRIGGER is missing" >&2
     exit 1
@@ -1026,7 +1026,7 @@ for TRIGGER in \
   trg_agent_approval_human_grant_guard \
   trg_agent_approval_human_policy_guard; do
   EXACT_APPROVAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EXACT_APPROVAL_TRIGGER_SQL"
+  printf '%s\n' "$EXACT_APPROVAL_TRIGGER_SQL"
   printf '%s' "$EXACT_APPROVAL_TRIGGER_SQL" | grep -Fq 'e.effect_id=NEW.effect_id' || {
     echo "D1 smoke check failed: $TRIGGER is not correlated to the exact effect identity" >&2
     exit 1
@@ -1353,7 +1353,7 @@ done
 
 # 0269: canonical positive TAHAWY Association amounts remain text-backed and exact.
 ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_amount_canonical';")"
-printf '%s\\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
+printf '%s\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
 for REQUIRED_SQL in \
   "typeof(NEW.amount_tahawy) <> 'text'" \
   "NEW.amount_tahawy GLOB '*[^0-9]*'" \
