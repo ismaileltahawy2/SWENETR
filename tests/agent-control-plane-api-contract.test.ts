@@ -9,6 +9,7 @@ const api = readFileSync(
 const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
 const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
+const noApprovalService = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
@@ -109,6 +110,12 @@ describe("agent control-plane API boundary", () => {
     expect(handler).not.toContain("data.ownerUserId");
     expect(api).toContain("verifierCredentials: verifierCredentials.results ?? []");
     expect(api).toContain("FROM agent_verifier_credentials c");
+  });
+
+  test("scopes no-approval exclusion to exact effects and unbound legacy hashes", () => {
+    expect(noApprovalService).toContain("approval.effect_id=e.effect_id");
+    expect(noApprovalService).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
+    expect(noApprovalService).not.toContain("WHERE approval.effect_sha256=e.effect_sha256) AS approval_count");
   });
 
   test("binds owner and human approval writes and retries to an exact effect ID", () => {
