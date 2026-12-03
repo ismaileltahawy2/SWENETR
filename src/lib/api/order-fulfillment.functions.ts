@@ -993,6 +993,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!order.customer_user_id) {
+        return { ok: false as const, message: "لا يمكن إتمام طلب ضيف عبر مسار الإحالة والعمولة قبل ربطه بحساب عميل موثق؛ لم ننشئ مخزنًا ماليًا أو قيود إحالة بهوية مصطنعة." };
+      }
       if (order.commission_snapshot_required !== 1) {
         return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
       }
@@ -1000,7 +1003,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // Legacy allocation writers remain unreachable compatibility code for historical review only.
       const mustHoldCommission = true;
       if(mustHoldCommission){
-        const channelAvailability=await loadOrderReferralChannelAvailability(db,order,user.id,"order_pending");
+        const channelAvailability=await loadOrderReferralChannelAvailability(db,{...order,referral_distribution_policy_version:order.referral_distribution_policy_version!},user.id,"order_pending");
         if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
           || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
