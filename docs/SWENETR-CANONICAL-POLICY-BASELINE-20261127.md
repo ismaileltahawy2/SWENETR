@@ -190,3 +190,13 @@ This dated checkpoint supersedes older source-routing and implementation-status 
 - GitHub Actions run `47382295759` (#5407) failed on the earlier SHA `121a645778a6e84431e63f79597af8f5696336f4` after 2,107/2,109 tests passed. Two test-fixture defects were corrected: the agent-lease fixture now uses the persisted acquisition timestamp, and the Association buyer-boundary test now uses the authenticated customer principal. No GitHub Actions rerun on the current head is recorded.
 - Clean and populated D1 migration replay, rollback, backup/restore, hosted D1 semantics, isolated D1 fulfillment/cancellation/Association races, Worker, transport, currency, security, production build and Android ARM64 DroidRunner/Termux verification remain separate acceptance gates unless independently evidenced on the exact current head.
 - This remains a pre-launch build. The commission gate remains OFF. No production/shared D1 migration, collection, funded posting, reserve release, settlement, reversal, payout, deployment or public release is authorized or claimed.
+
+
+## 17. Exact verification refresh — 2026-12-04 (supersedes Section 16 head/status details)
+
+- Exact current integration head: `e884cd1445c6bd496bafe9d3fc1dd5c82ed6a51e`; CircleCI `ci/circleci: verify` reports SUCCESS on this exact SHA.
+- The configured CircleCI job includes the full Bun suite, FNF/FNF React/Quanta package suites, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build. These configured hosted checks completed successfully on the exact current head.
+- GitHub Actions run `47384965130` (#5413) on source/test tree `f8cd8decd600e83a977343d5a83e5291cb510010` was cancelled after lint/typecheck and before the full suite. It is not a pass and is not substituted for the completed CircleCI result.
+- DroidRunner run `47381749077` (#498) is still in progress on older SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3`, before the agent-lease and Association buyer fixture corrections. It is not current-head Android acceptance.
+- The two fixture corrections are present in the current integration source tree; no production guard was weakened. Hosted/production D1 semantics and concurrency acceptance remain distinct from local D1 rehearsals.
+- PR #202 and #218 remain Draft/open/unmerged; PR #238 remains Draft. The protected commission gate remains OFF. No production migration, collection, funded posting, reserve release, settlement, payout, deployment or public release is authorized.
