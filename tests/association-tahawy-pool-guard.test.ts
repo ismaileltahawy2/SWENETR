@@ -43,7 +43,7 @@ function insertEgpProduct(id: string, ownerId: string, title: string, priceMinor
   `).run(id, ownerId, title, priceMinor, stock, canonicalProductId, currency.minor_unit_precision, currency.id);
 }
 
-function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "2500000000", associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
+function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "2500000000", associationSales = 3, orderCanonicalProductId: string | null = "canonical-product", customerUserId = "customer") {
   const egpCurrency = currentEgpCurrencySnapshot();
   const associationShare = BigInt(associationShareTahawy);
   if (associationShare <= 0n || associationShare % 10_000_000n !== 0n) {
@@ -92,7 +92,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
   const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
 
   const orderColumns = [
-    "id", "idempotency_key", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "id", "idempotency_key", "product_id", "merchant_id", "customer_user_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor", "commission_basis_minor",
     "currency", "currency_minor_unit_precision", "currency_definition_version_id", "status",
     "canonical_product_id", "commission_snapshot_required", "commission_policy_version",
@@ -108,7 +108,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
   const buyerCommissionMinor = commissionMinor / 2;
   const sellerCommissionMinor = commissionMinor - buyerCommissionMinor;
   const orderValues = [
-    "association-order", "association-order-key", "sold-product", "seller", "Test Customer",
+    "association-order", "association-order-key", "sold-product", "seller", customerUserId, "Test Customer",
     "0000000000", "Test Address", 1, grossMinor, grossMinor, grossMinor, "EGP",
     egpCurrency.minor_unit_precision, egpCurrency.id, "accepted", orderCanonicalProductId, 1,
     "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale",
@@ -237,7 +237,7 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
-function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
+function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product", customerUserId = "customer") {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
@@ -245,7 +245,7 @@ function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = tru
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
   seedApprovedEgpCurrencyFixture(db);
-  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
+  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId, customerUserId);
 }
 
 beforeEach(() => {
@@ -262,6 +262,32 @@ describe("TAHAWY Association pool context guard", () => {
         .toEqual({ count: 0 });
     }
   });
+  test("rejects both Association reward ledgers for seller and buyer transaction principals at the database boundary", () => {
+    db.close();
+    // The buyer is deliberately an otherwise eligible Association merchant with
+    // an active membership, exact canonical listing and three fulfilled sales.
+    resetDatabase("2500000000", true, 3, "canonical-product", "association-merchant");
+
+    expect(() => insertAssociationReward("100", "seller-principal-tahawy", "held", "seller", "sold-product"))
+      .toThrow(/transaction principal/);
+    expect(() => insertAssociationReward("100", "buyer-principal-tahawy", "held", "association-merchant", "association-product"))
+      .toThrow(/transaction principal/);
+
+    const insertMinor = (id: string, merchantId: string, productId: string) => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (?, 'association-allocation', 'association-order', ?, ?, 1, 'EGP', 'held', 'test-snapshot')
+    `).run(id, merchantId, productId);
+
+    expect(() => insertMinor("seller-principal-minor", "seller", "sold-product"))
+      .toThrow(/transaction principal/);
+    expect(() => insertMinor("buyer-principal-minor", "association-merchant", "association-product"))
+      .toThrow(/transaction principal/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get()).toEqual({ count: 0 });
+  });
+
   test("rejects both Association ledgers before the recipient has three exact-product fulfilled sales", () => {
     db.close();
     resetDatabase("2500000000", true, 2);
