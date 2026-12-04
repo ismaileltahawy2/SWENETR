@@ -8,7 +8,7 @@
 
 **Commission launch gate**
 - Gate defaults OFF; only exact protected Worker value `SWENETR_COMMISSION_LAUNCH_ENABLED=true` opens it.
-- OFF: normal order placement and commercial/currency snapshots continue; no buyer commission preview and no commission/payer/TAHAWY snapshots. `commission_snapshot_required=0), `commission_basis_minor=0` is storage sentinel only, V1 referral/tree provenance remains, all commission and TAHAWY payer fields remain NULL. Snapshotless orders cannot be fulfilled; activation after opening is in-place only.
+- OFF: normal order placement and commercial/currency snapshots continue; no buyer commission preview and no commission/payer/TAHAWY snapshots. `commission_snapshot_required=0`, `commission_basis_minor=0` is storage sentinel only, V1 referral/tree provenance remains, all commission and TAHAWY payer fields remain NULL. Snapshotless orders cannot be fulfilled; activation after opening is in-place only.
 - No production launch, collection, reserve release, settlement or payout is authorized.
 
 **Current #202 / #218 reconciliation**
