@@ -136,6 +136,9 @@ export async function decideAgentMissionCancellation(
       WHERE t.mission_id=(SELECT mission_id FROM agent_mission_cancellation_requests
         WHERE request_id=?) ORDER BY v.attempt_id,v.created_at_epoch_seconds,v.verification_id`)
       .bind(input.requestId),
+    db.prepare(`SELECT source_revision FROM agent_mission_cancellation_request_source_revisions
+      WHERE mission_id=(SELECT mission_id FROM agent_mission_cancellation_requests
+        WHERE request_id=?) LIMIT 1`).bind(input.requestId),
     db.prepare(`SELECT g.grant_id,g.not_before_epoch_seconds,g.expires_at_epoch_seconds
       FROM agent_reviewer_grants g JOIN agent_capability_definitions c
         ON c.capability_id=g.capability_id
@@ -169,13 +172,17 @@ export async function decideAgentMissionCancellation(
       ["succeeded","failed","cancelled","abstained"].includes(String(mission.status))) {
     return {status:"stale_evidence"};
   }
-  const invalidationCount=Number((reads[9].results?.[0] as Row|undefined)?.count??0);
+  const sourceRevisionRow=(reads[8].results?.[0]??null) as Row|null;
+  const sourceRevision=Number(sourceRevisionRow?.source_revision);
+  if(!Number.isSafeInteger(sourceRevision)||sourceRevision<0) return {status:"stale_evidence"};
+  const invalidationCount=Number((reads[10].results?.[0] as Row|undefined)?.count??0);
   if (invalidationCount!==0) return {status:"stale_evidence"};
-  const grant=(reads[8].results?.[0]??null) as Row|null;
+  const grant=(reads[9].results?.[0]??null) as Row|null;
   if (!grant) return {status:"not_authorized"};
 
   const snapshot={
-    schemaVersion:"mission-cancellation-snapshot.v1",
+    schemaVersion:"mission-cancellation-snapshot.v2",
+    sourceRevision,
     mission,
     tasks:reads[2].results??[],
     dispatches:reads[3].results??[],

@@ -36,7 +36,7 @@ function baseEvidence(): ReferralV3OrderEvidence {
       state: "verified_absent",
       orderId: "order-v3",
       subjectId: "merchant-executor",
-      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      source: "stockout_route_order_intents.accepted_order_preflight",
       evidenceIds: ["query:horizontal-route-absence:complete"],
       beneficiaryIds: [],
       snapshotDigest: digest("c"),
@@ -69,6 +69,7 @@ test("V3 verified presence retains unique beneficiaries in each approved path", 
   input.horizontalMerchant = {
     ...input.horizontalMerchant,
     state: "verified_present",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
     evidenceIds: ["journey-1", "hop-1"],
     beneficiaryIds: ["prior-merchant"],
   };

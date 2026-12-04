@@ -1,0 +1,263 @@
+import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+
+const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snapshot_launch_gate_default_closed.sql", import.meta.url), "utf8");
+const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
+const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
+const activationGuardsMigration = readFileSync(new URL("../migrations/0310_existing_order_commission_snapshot_activation_guards.sql", import.meta.url), "utf8");
+const rule = "commission-payer-v3-equal-125bp-tahawy";
+const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
+
+function database() {
+  const db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY,
+      product_id TEXT,
+      customer_user_id TEXT,
+      canonical_product_id TEXT,
+      referral_code TEXT,
+      status TEXT,
+      idempotency_key TEXT,
+      commission_snapshot_required INTEGER,
+      commission_basis_minor INTEGER,
+      total_minor INTEGER,
+      unit_price_minor INTEGER,
+      quantity INTEGER,
+      currency TEXT,
+      currency_minor_unit_precision INTEGER,
+      currency_definition_version_id TEXT,
+      merchant_id TEXT,
+      referral_tree_rule_version TEXT NOT NULL DEFAULT 'registration-tree-v1-child-double-parent',
+      referral_distribution_policy_version TEXT NOT NULL DEFAULT 'referral-distribution-v1-customer-tree-channel-fallback',
+      commission_destination_policy_version TEXT,
+      commission_policy_version TEXT,
+      commission_transaction_kind TEXT,
+      commission_rate_rule_version TEXT,
+      commission_rate_basis_points INTEGER,
+      commission_payer_rule_version TEXT,
+      commission_payer TEXT,
+      commission_split_rule_version TEXT,
+      commission_total_minor INTEGER,
+      buyer_commission_minor INTEGER,
+      seller_commission_minor INTEGER,
+      buyer_payable_total_minor INTEGER,
+      seller_net_minor INTEGER,
+      commission_payer_tahawy_rule_version TEXT,
+      commission_total_tahawy TEXT,
+      buyer_commission_tahawy TEXT,
+      seller_commission_tahawy TEXT,
+      budget_surplus_remainder_tahawy TEXT,
+      commission_payer_tahawy_snapshot_json TEXT,
+      commission_payer_tahawy_snapshot_sha256 TEXT
+    );
+  `);
+  db.exec("CREATE TABLE commission_allocations (order_id TEXT PRIMARY KEY)");
+  db.exec(tahawyMigration);
+  db.exec(v5Migration);
+  db.exec(`
+    CREATE TRIGGER trg_order_commercial_snapshot_immutable
+    BEFORE UPDATE OF commission_basis_minor ON orders
+    WHEN NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+    BEGIN SELECT RAISE(ABORT,'order commercial snapshot is immutable'); END;
+    CREATE TRIGGER trg_orders_merchant_gross_snapshot_immutable
+    BEFORE UPDATE OF commission_basis_minor ON orders
+    WHEN NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+    BEGIN SELECT RAISE(ABORT,'merchant gross snapshot is immutable'); END;
+    CREATE TRIGGER trg_orders_buyer_commission_snapshot_immutable
+    BEFORE UPDATE OF commission_snapshot_required,commission_policy_version ON orders
+    WHEN NEW.commission_snapshot_required IS NOT OLD.commission_snapshot_required
+      OR NEW.commission_policy_version IS NOT OLD.commission_policy_version
+    BEGIN SELECT RAISE(ABORT,'commission payer snapshot is immutable'); END;
+    CREATE TRIGGER trg_orders_referral_distribution_policy_immutable
+    BEFORE UPDATE OF referral_distribution_policy_version ON orders
+    WHEN NEW.referral_distribution_policy_version IS NOT OLD.referral_distribution_policy_version
+    BEGIN SELECT RAISE(ABORT,'referral distribution policy is immutable'); END;
+    CREATE TRIGGER trg_orders_destination_policy_version_immutable
+    BEFORE UPDATE OF commission_destination_policy_version ON orders
+    WHEN NEW.commission_destination_policy_version IS NOT OLD.commission_destination_policy_version
+    BEGIN SELECT RAISE(ABORT,'destination policy is immutable'); END;
+    CREATE TRIGGER trg_orders_registration_tree_rule_version_immutable
+    BEFORE UPDATE OF referral_tree_rule_version ON orders
+    WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
+    BEGIN SELECT RAISE(ABORT,'tree weighting policy is immutable'); END;
+    CREATE TRIGGER trg_orders_exact_tahawy_payer_snapshot_immutable
+    BEFORE UPDATE ON orders
+    WHEN NEW.commission_payer_tahawy_rule_version IS NOT OLD.commission_payer_tahawy_rule_version
+      OR NEW.commission_total_tahawy IS NOT OLD.commission_total_tahawy
+      OR NEW.buyer_commission_tahawy IS NOT OLD.buyer_commission_tahawy
+      OR NEW.seller_commission_tahawy IS NOT OLD.seller_commission_tahawy
+      OR NEW.budget_surplus_remainder_tahawy IS NOT OLD.budget_surplus_remainder_tahawy
+      OR NEW.commission_payer_tahawy_snapshot_json IS NOT OLD.commission_payer_tahawy_snapshot_json
+      OR NEW.commission_payer_tahawy_snapshot_sha256 IS NOT OLD.commission_payer_tahawy_snapshot_sha256
+    BEGIN SELECT RAISE(ABORT,'exact TAHAWY payer order snapshot is immutable'); END;
+  `);
+  db.exec(activationMigration);
+  db.exec(activationGuardsMigration);
+  return db;
+}
+
+function exactTahawySnapshot() {
+  return JSON.stringify({
+    schemaVersion: 1,
+    payerRuleVersion: rule,
+    lineId: "order-key-on",
+    merchantId: "merchant-1",
+    unitPriceMinor: 100,
+    quantity: 1,
+    grossMinor: 100,
+    currency: "EGP",
+    currencyMinorUnitPrecision: 2,
+    currencyDefinitionVersionId: "egp-v1",
+    commissionTahawy: "250000000",
+    buyerCommissionTahawy: "125000000",
+    sellerCommissionTahawy: "125000000",
+    budgetSurplusRemainderTahawy: "0",
+  });
+}
+
+test("default-closed gate permits ordinary commercial snapshots but no commission basis or policy snapshot", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders (
+        id,idempotency_key,commission_snapshot_required,total_minor,unit_price_minor,
+        quantity,currency,currency_minor_unit_precision,currency_definition_version_id
+      ) VALUES ('off-1','order-key-off',0,100,100,1,'EGP',2,'egp-v1')
+    `).run();
+
+    for (const [id, extraColumns, extraValues] of [
+      ["off-basis", "commission_basis_minor", "100"],
+      ["off-v5", "commission_policy_version", "'commission-policy-v5-ordinary-250bp-shared-payers'"],
+      ["off-tahawy", "commission_payer_tahawy_rule_version", "'" + rule + "'"],
+    ] as const) {
+      expect(() => db.exec(`
+        INSERT INTO orders (id,idempotency_key,commission_snapshot_required,${extraColumns})
+        VALUES ('${id}','${id}',0,${extraValues})
+      `)).toThrow();
+    }
+
+    expect(() => db.exec(`
+      INSERT INTO orders (id,idempotency_key,commission_snapshot_required)
+      VALUES ('invalid','order-key-invalid',2)
+    `)).toThrow();
+
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor,currency,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id='off-1'").get())
+      .toEqual({commission_snapshot_required:0,commission_basis_minor:null,total_minor:100,currency:"EGP",referral_tree_rule_version:"registration-tree-v1-child-double-parent",referral_distribution_policy_version:"referral-distribution-v1-customer-tree-channel-fallback"});
+    expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='off-1'")).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("explicitly enabled orders retain complete v5 and exact TAHAWY snapshots", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders (
+        id,idempotency_key,commission_snapshot_required,commission_basis_minor,total_minor,
+        unit_price_minor,quantity,currency,currency_minor_unit_precision,currency_definition_version_id,
+        merchant_id,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+        commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,
+        commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,
+        seller_net_minor,commission_payer_tahawy_rule_version,commission_total_tahawy,
+        buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,
+        commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+      ) VALUES (
+        'on-1','order-key-on',1,100,100,100,1,'EGP',2,'egp-v1','merchant-1',
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',
+        250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
+        3,2,1,102,99,?,?,?,?,?,?,?
+      )
+    `).run(rule,"250000000","125000000","125000000","0",exactTahawySnapshot(),hash);
+
+    expect(() => db.exec(`
+      INSERT INTO orders (
+        id,idempotency_key,commission_snapshot_required,commission_basis_minor,total_minor,
+        unit_price_minor,quantity,currency,currency_minor_unit_precision,currency_definition_version_id,
+        merchant_id,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+        commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,
+        commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,
+        seller_net_minor,commission_payer_tahawy_rule_version,commission_total_tahawy,
+        buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,
+        commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+      ) VALUES (
+        'on-bad','order-key-on-bad',1,100,100,100,1,'EGP',2,'egp-v1','merchant-1',
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',
+        250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
+        3,2,1,102,99,'${rule}','250000000','125000000','125000000','0',
+        '${exactTahawySnapshot().replace(/grossMinor":100/, 'grossMinor":101')}','${hash}'
+      )
+    `)).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("gate reopening activates the same accepted snapshotless order exactly once", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_user_id,canonical_product_id,referral_code,status,
+        idempotency_key,commission_snapshot_required,total_minor,unit_price_minor,quantity,
+        currency,currency_minor_unit_precision,currency_definition_version_id
+      ) VALUES (
+        'existing-off-order','product-1','merchant-1','customer-1','canonical-1',NULL,'accepted',
+        'order-key-on',0,100,100,1,'EGP',2,'egp-v1'
+      )
+    `).run();
+
+    const snapshot = exactTahawySnapshot();
+    db.query(`
+      UPDATE orders SET
+        commission_basis_minor=100,commission_snapshot_required=1,
+        commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers',
+        commission_transaction_kind='ordinary_sale',commission_rate_rule_version='commission-rate-v2-250bp',
+        commission_rate_basis_points=250,commission_payer_rule_version='commission-payer-v2-shared-125bp',
+        commission_payer='shared',commission_split_rule_version='commission-split-v2-50-20-20-10',
+        commission_total_minor=3,buyer_commission_minor=2,seller_commission_minor=1,
+        buyer_payable_total_minor=102,seller_net_minor=99,
+        referral_tree_rule_version='registration-tree-v1-child-double-parent',
+        referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels',
+        commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20',
+        commission_payer_tahawy_rule_version=?,commission_total_tahawy='250000000',
+        buyer_commission_tahawy='125000000',seller_commission_tahawy='125000000',
+        budget_surplus_remainder_tahawy='0',commission_payer_tahawy_snapshot_json=?,
+        commission_payer_tahawy_snapshot_sha256=?
+      WHERE id='existing-off-order' AND status='accepted' AND commission_snapshot_required=0
+    `).run(rule,snapshot,hash);
+
+    expect(db.query("SELECT id,status,commission_snapshot_required,total_minor,commission_basis_minor FROM orders WHERE id='existing-off-order'").get())
+      .toEqual({id:"existing-off-order",status:"accepted",commission_snapshot_required:1,total_minor:100,commission_basis_minor:100});
+    expect(() => db.exec("UPDATE orders SET commission_snapshot_required=0 WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_total_tahawy='250000001' WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_total_minor=4 WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v1-customer-tree-channel-fallback' WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_destination_policy_version=NULL WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET referral_tree_rule_version='registration-tree-v2-parent-double-child' WHERE id='existing-off-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET unit_price_minor=101 WHERE id='existing-off-order'")).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("activation rejects a changed original gross and an incomplete snapshot", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key,commission_snapshot_required,
+        total_minor,unit_price_minor,quantity,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES ('tampered-order','product-1','merchant-1','accepted','tampered-key',0,100,100,1,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => db.exec("UPDATE orders SET commission_snapshot_required=1,total_minor=101 WHERE id='tampered-order'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_snapshot_required=1,commission_basis_minor=100 WHERE id='tampered-order'")).toThrow();
+    expect(db.query("SELECT commission_snapshot_required,total_minor FROM orders WHERE id='tampered-order'").get())
+      .toEqual({commission_snapshot_required:0,total_minor:100});
+  } finally {
+    db.close();
+  }
+});

@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 import {
   resolveReferralChannelMinorShares,
   resolveReferralChannelTahawyShares,
@@ -77,7 +78,7 @@ test("migration 0155 preserves legacy fixed-channel version for existing allocat
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/--.*$/gm, "")
         .trim();
-      if (executableSql) db.exec(sql);
+      if (executableSql) applyTestMigration(db, migration, sql);
     }
     const column = (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{
       name:string;notnull:number;dflt_value:string|null;
@@ -204,7 +205,7 @@ describe("V3 merchant/customer subpath redistribution within one mechanism", () 
 
   test("applies the same isolated redistribution to TAHAWY without losing odd units", () => {
     expect(resolveReferralSubpathTahawyShares(11n, "verified_present", "verified_present")).toEqual({
-      merchantShareTahawy: 5n, customerShareTahawy: 6n, surplusTahawy: 0n, heldTahawy: 0n,
+      merchantShareTahawy: 5n, customerShareTahawy: 5n, surplusTahawy: 1n, heldTahawy: 0n,
     });
   });
 

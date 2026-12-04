@@ -98,6 +98,47 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
   }
 done
 
+
+# Migration 0325 replaces the D1-depth-sensitive monolithic effect-intent
+# insert guard with equivalent bounded task/dispatch/lease/workload/grant/policy
+# guards. Assert every independent validation trigger survives local D1 apply.
+for TRIGGER in \
+  trg_agent_effect_intent_insert_guard \
+  trg_agent_effect_intent_insert_dispatch_guard \
+  trg_agent_effect_intent_insert_lease_guard \
+  trg_agent_effect_intent_insert_workload_guard \
+  trg_agent_effect_intent_insert_grant_guard \
+  trg_agent_effect_intent_insert_policy_guard; do
+  EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# 0328 must retire the digest-wide 0195 transition. Only the exact effect_id
+# owner/human transitions may remain after approval binding is installed.
+LEGACY_APPROVAL_TRANSITION_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect') THEN 'LEGACY_DIGEST_TRANSITION_PRESENT' ELSE 'EXACT_EFFECT_TRANSITIONS_ONLY' END;")"
+printf '%s\n' "$LEGACY_APPROVAL_TRANSITION_CHECK"
+printf '%s' "$LEGACY_APPROVAL_TRANSITION_CHECK" | grep -Fq 'LEGACY_DIGEST_TRANSITION_PRESENT' && {
+  echo "D1 smoke check failed: legacy digest-wide approval transition remains installed" >&2
+  exit 1
+}
+for SPEC in \
+  'trg_agent_approval_owner_decision_transitions_effect|owner' \
+  'trg_agent_approval_human_decision_transitions_effect|human'; do
+  TRIGGER="${SPEC%%|*}"
+  AUTHORITY="${SPEC#*|}"
+  APPROVAL_TRANSITION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  for REQUIRED_SQL in "NEW.authority_class='$AUTHORITY'" 'WHERE effect_id=NEW.effect_id' "AND status='approval_pending'"; do
+    printf '%s' "$APPROVAL_TRANSITION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: exact-effect approval transition $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
@@ -1425,6 +1466,31 @@ done
 
 echo "PASS: D1 effective schema includes exact TAHAWY payer snapshots, arithmetic, cancellation conservation, and canonical journal guards."
 
+
+# 0133/0323 must preserve every order guard that reads commission_allocations.
+for TRIGGER in \
+  trg_allocated_order_cannot_be_cancelled \
+  trg_allocated_order_financial_basis_immutable \
+  trg_allocated_order_attribution_immutable \
+  trg_order_commercial_snapshot_immutable \
+  trg_orders_merchant_gross_snapshot_immutable \
+  trg_association_reward_allocation_consistency_insert \
+  trg_association_reward_allocation_consistency_update \
+  trg_referral_tree_reward_allocation_consistency \
+  trg_transaction_referral_reward_allocation_consistency \
+  trg_stockout_route_fulfilled_evidence_valid_insert \
+  trg_budget_surplus_currency_matches_allocation \
+  trg_commission_referral_settlement_source_guard \
+  trg_commission_reserve_reclassification_valid_insert \
+  trg_referral_tree_reward_requires_reclassification \
+  trg_association_reward_tahawy_pool_context; do
+  ORDER_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$ORDER_GUARD_CHECK"
+  printf '%s' "$ORDER_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: allocation-dependent order guard $TRIGGER is missing after migrations" >&2
+    exit 1
+  }
+done
 
 # 0277 merchant-gross snapshot immutability, including the one-time safe
 # initialization window for legacy orders that have no commission allocation.

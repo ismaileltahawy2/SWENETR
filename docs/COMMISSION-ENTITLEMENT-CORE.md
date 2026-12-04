@@ -1,4 +1,26 @@
+> **Owner-confirmed payer policy — 2026-11-28:** The owner selected the shared-payer option: the ordinary-sale commission remains 2.50% of gross sale value, with 1.25% borne by the buyer and 1.25% borne by the seller. This confirms the v5 shared-payer contract already represented by the current branch's pricing, activation and TAHAWY snapshot paths. The payer split is independent of destination allocation (50% project / 10% Association / 20% vertical referrals / 20% horizontal merchant referrals). Currency-minor rounding follows the deterministic v5 rule; TAHAWY records the exact equal 1.25% / 1.25% split using integer arithmetic. Historical v4 buyer-paid-full-2.50% snapshots remain immutable and continue to validate under their original version. This confirmation does not authorize collection, settlement, payout, reserve release, migration against production, deployment or public release.
+
+> **Owner-approved gate amendment — 2026-11-28:** The commission gate is default-OFF. Ordinary orders may be created and accepted with immutable commercial snapshots only, but cannot be fulfilled while OFF. After the protected gate opens, the same accepted order is activated in place from its stored commercial snapshot with complete v5 and exact TAHAWY payer snapshots; no replacement order is created. Activation is one-way, compare-and-set and append-audited. Gate ON is not authorization to collect, pay out, settle, release reserves, or promote pending-vault entries. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
+> **V3 compatibility boundary — 2026-11-28:** Any older V3 rule or implementation note below that transfers a missing horizontal pool into the vertical mechanism, or vice versa, describes historical compatibility only. New V4 settlement uses separate vertical and horizontal pools; verified absence in either mechanism sends only that mechanism's amount to Budget Surplus. No new V4 order may invoke the V3 cross-mechanism transfer.
+
+> **Current owner clarification — 2026-11-28:** The earlier V3 implementation note below that assigned an indivisible TAHAWY unit to the customer side is historical and superseded. For every equal-share allocation, including the vertical split between merchant-side and customer-side trees, each side receives the floor share and the complete indivisible remainder is recorded separately in Budget Surplus with reason `fractional_remainder`. This rule applies identically to currency-minor and TAHAWY unit domains. Historical persisted snapshots remain immutable; new policy writes must use the corrected arithmetic.
+
+
 # SWENETR Commission Policy — Owner Approved
+
+## Owner clarification — independent 40% referral allocation (2026-11-28)
+
+The total referral allocation is **40% of the total commission amount**, split into two independent components:
+
+- **20% horizontal transaction referral:** payable only to verified eligible prior/referring merchants on the transaction route. If no eligible horizontal referrer exists, the entire horizontal 20% goes to Budget Surplus. It is never transferred to the vertical component.
+- **20% vertical registration referral:** allocated across the seller-side and buyer-side vertical ancestry paths. When both sides have eligible verified paths, each receives 10% of the total commission. When only one side has an eligible verified path, that side receives the full 20%. When neither side has an eligible path, the full vertical 20% goes to Budget Surplus. It is never transferred to the horizontal component.
+- When both referral types exist, each component is allocated independently to its own verified beneficiaries. If one component has no eligible beneficiary, only that component goes to Budget Surplus; the other component remains unaffected.
+- The seller and buyer who actually execute the transaction are principals, not commission beneficiaries. Neither may receive any horizontal, vertical, or Association commission reward, even if either account otherwise qualifies as a merchant or Association member.
+- An unverified path is not treated as confirmed absence: retain the affected allocation in its protected held/review state until authoritative evidence resolves it.
+- The referral allocation therefore totals 40% of commission, not 40% of gross sale value. With the 2.5% gross-sale commission, the horizontal and vertical components each equal 0.5% of gross sale value when fully allocated; each vertical side's initial 10% share equals 0.25% of gross sale value.
+
+This clarification confirms the independent horizontal/vertical design and supersedes any wording that combines the two into one reallocatable referral pool. It does not alter the separate 50% project and 10% Association components, the 2.5% gross-sale commission rate, or the immutable historical-snapshot rule.
 
 ## Owner clarification — equal minor-unit shares and owner-controlled Budget Surplus (2026-11-25)
 
@@ -375,7 +397,7 @@ Implementation status: source changes and migration 0252 provide the V2 held-com
 
 This section is the current rule for new destination-policy V2 orders and supersedes any conflicting historical referral percentages or customer-horizontal language elsewhere in this historical document.
 
-- Total commission remains 2.5% of gross sale value, paid by the buyer under the current shared-payer order snapshot. Destination allocation is 50% SWENETR project, 10% Merchant Association, 20% horizontal merchant-only transaction referrals, and 20% vertical registration referrals split initially 10% to each transaction side.
+- Total commission remains 2.5% of gross sale value; under the active shared-payer snapshot, the buyer bears 1.25% and the seller bears 1.25%. Destination allocation is 50% SWENETR project, 10% Merchant Association, 20% horizontal merchant-only transaction referrals, and 20% vertical registration referrals split initially 10% to each transaction side.
 - There are no horizontal customer referrals. Customers do not earn horizontal commission for sharing links, recommending products, or suggesting purchases. Horizontal beneficiaries are only eligible prior merchants in the order-bound route; the executing merchant is excluded.
 - Within each equal-share group (including Association beneficiaries, eligible horizontal merchants, and the two vertical sides when both are present), divide the available integer minor-currency units equally using floor division. Do not award the indivisible remainder to a selected beneficiary, executor, first participant, or last participant. Record the complete remainder as a separate pending Budget Surplus entitlement with reason `fractional_remainder`, preserving currency, source component, order, destination-line identity, idempotency, and immutable policy/evidence linkage.
 - Vertical distribution inside each side's eligible ancestry remains weighted root-to-leaf 1:2:4:8...; it is not an equal-share group. Its deterministic weighted apportionment remains governed by the versioned registration-tree rule.
@@ -383,3 +405,12 @@ This section is the current rule for new destination-policy V2 orders and supers
 - Migration 0281 binds each pending surplus entry to its exact immutable destination line and makes both records append-only. The owner-only read model displays pending entitlements separately. Promotion/reconciliation remains unimplemented and fail-closed.
 
 **Evidence status (2026-11-25):** source inspection confirmed the migration columns used by the owner read query. Regression tests were authored for pending-entry immutability, exact destination-line reconciliation, and rejection of destination-line mutation/deletion. These tests were not executed; automated tests remain paused by owner instruction.
+
+
+## Current integrated V4 referral and commission-gate status — 2026-11-28
+
+The controlling referral destination split remains 50% SWENETR project, 10% Association, 20% vertical registration referrals, and 20% horizontal merchant-only transaction referrals. The vertical and horizontal pools are independent: an absent or ineligible path sends only its own mechanism share to Budget Surplus; it never transfers value to the other mechanism. Within the vertical 20%, the merchant and customer ancestry paths each receive 10% when both are verified present; if exactly one is verified present and the other authoritatively absent, the present side receives the full vertical 20%. If both are absent, the vertical pool goes to Budget Surplus. Any unverified vertical subpath holds the entire vertical pool. Horizontal beneficiaries remain eligible prior merchants only, excluding the executing merchant and both order principals.
+
+The V4 currency-minor and exact TAHAWY pending projections are now connected to the same atomic fulfillment batch. Migration 0308 adds an immutable TAHAWY-unit-domain projection whose lines must match the canonical pending TAHAWY lines one-to-one; it is not a second journal and does not enable collection, promotion, payout, or settlement. The existing V3 evidence schema remains the order-bound provenance format; V4 settlement policy explicitly disables cross-mechanism transfers.
+
+The current integration branch is `fix/commission-base-reconciled-20261128`, PR #213. Its exact head `d3d37cc08e7a5a27f4e05d68d06f78d262f1881b` has a successful `ci/circleci: verify` status, whose configured job includes the full Bun test suite and D1/Worker/runtime checks. Source review remains in progress; PR #213 stays Draft/open. No real-money action, production migration, deployment, or public release is authorized.

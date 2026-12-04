@@ -41,6 +41,18 @@ jobs:
             bun run test
           when: always
       - run:
+          name: FNF package test suite
+          command: bun run --cwd packages/fnf test
+          when: always
+      - run:
+          name: FNF React package test suite
+          command: bun run --cwd packages/fnf-react test
+          when: always
+      - run:
+          name: Quanta package test suite
+          command: bun run --cwd packages/quanta test
+          when: always
+      - run:
           name: Local Wrangler D1 full migration smoke test
           command: bun run test:d1:local
           when: always

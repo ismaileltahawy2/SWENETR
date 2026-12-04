@@ -176,18 +176,27 @@ WHEN NEW.idempotency_key <> 'referral-v3-evidence:' || NEW.allocation_id
   )
   OR (
     json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.state') IN ('verified_present','verified_absent')
-    AND json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.source')
-      <> 'referral_tree_edges.role_bound.merchant.fulfilled_order'
+    AND json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.source') NOT IN (
+      'referral_tree_edges.role_bound.merchant.fulfilled_order',
+      'referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound'
+    )
   )
   OR (
     json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.state') IN ('verified_present','verified_absent')
-    AND json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.source')
-      <> 'referral_tree_edges.role_bound.customer.fulfilled_order'
+    AND json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.source') NOT IN (
+      'referral_tree_edges.role_bound.customer.fulfilled_order',
+      'referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound'
+    )
   )
   OR (
-    json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.state') IN ('verified_present','verified_absent')
+    json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_present'
     AND json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.source')
       <> 'stockout_route_chain_sessions.order_bound_fulfillment_evidence'
+  )
+  OR (
+    json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_absent'
+    AND json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.source')
+      <> 'stockout_route_order_intents.accepted_order_preflight'
   )
 BEGIN
   SELECT RAISE(ABORT, 'V3 evidence snapshot must bind the fulfilled order and exactly three complete, well-formed approved evidence paths');

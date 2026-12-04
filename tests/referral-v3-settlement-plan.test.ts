@@ -189,7 +189,7 @@ test("V3 sends the complete vertical pool to the sole authoritatively present ve
     state: "verified_absent",
     orderId: "order-v3",
     subjectId: "merchant-executor",
-    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["query:horizontal-route-absence:complete"],
     beneficiaryIds: [],
     snapshotDigest: digest("e"),
@@ -330,7 +330,7 @@ test("verified absence of either broad mechanism transfers its pool to the sole 
     state: "verified_absent",
     orderId: "order-v3",
     subjectId: "merchant-executor",
-    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["query:horizontal-route-absence:complete"],
     beneficiaryIds: [],
     snapshotDigest: digest("d"),
@@ -405,7 +405,7 @@ test("both broad mechanisms absent leave both pools in their own Budget Surplus 
   };
   input.horizontalMerchant = {
     state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
-    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["query:horizontal-route-absence:complete"], beneficiaryIds: [],
     snapshotDigest: digest("f"), authoritativeComplete: true,
   };
@@ -465,7 +465,7 @@ test("a verified-absent horizontal mechanism transfers into an unverified vertic
   };
   input.horizontalMerchant = {
     state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
-    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["query:horizontal-route-absence:complete"], beneficiaryIds: [],
     snapshotDigest: digest("d"), authoritativeComplete: true,
   };
@@ -556,7 +556,10 @@ test("V3 minor and TAHAWY settlement plans conserve every three-path evidence-st
           ),
           horizontalMerchant: makePath(
             horizontalMerchantState, "matrix-order", "matrix-executor",
-            "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "matrix-horizontal-referrer", "hm-query",
+            horizontalMerchantState === "verified_absent"
+              ? "stockout_route_order_intents.accepted_order_preflight"
+              : "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+            "matrix-horizontal-referrer", "hm-query",
           ),
         };
         const verticalMerchant = verticalMerchantState === "verified_present"
@@ -665,7 +668,7 @@ test("V3 applies the unbounded 1:2:4:8 geometric policy to every existing vertic
   orderEvidence.horizontalMerchant = {
     ...orderEvidence.horizontalMerchant,
     state: "verified_absent",
-    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["query:horizontal-route-absence:complete"],
     beneficiaryIds: [],
     snapshotDigest: digest("f"),

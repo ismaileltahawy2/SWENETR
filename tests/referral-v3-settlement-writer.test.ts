@@ -85,6 +85,8 @@ function createDatabase(options: {
     );
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
+  sqlite.exec(migration("0313_referral_v3_horizontal_absence_source_guard.sql"));
+  sqlite.exec(migration("0314_referral_v3_vertical_preflight_source_guard.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.exec(migration("0176_referral_v3_tahawy_commit_conservation.sql"));
@@ -145,7 +147,7 @@ function createDatabase(options: {
                 evidenceIds: ["hm-incomplete"], beneficiaryIds: [],
                 snapshotDigest: null, authoritativeComplete: false,
               }
-            : absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+            : absent("merchant-a","stockout_route_order_intents.accepted_order_preflight", "hm"),
       },
     });
     sqlite.query(`INSERT INTO commission_referral_v3_evidence_snapshots(
@@ -1381,7 +1383,7 @@ test("V3 fulfilled-order evidence snapshot writer persists immutable digest and 
       orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
       verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
       verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
-      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+      horizontalMerchant: absent("merchant-a","stockout_route_order_intents.accepted_order_preflight", "hm"),
     });
     const snapshotDigest = await digestReferralV3OrderEvidenceSnapshot(snapshot);
     const evidence = {
@@ -1413,7 +1415,7 @@ test("V3 evidence snapshot writer fails closed when the canonical digest is alte
       orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
       verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
       verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
-      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+      horizontalMerchant: absent("merchant-a","stockout_route_order_intents.accepted_order_preflight", "hm"),
     });
     const result = await persistReferralV3EvidenceSnapshot(createD1Adapter(sqlite), "referral-v3-enrollment:allocation-a", {
       status: "resolved", orderId: "order-a", allocationId: "allocation-a",
@@ -1439,7 +1441,7 @@ test("V3 evidence snapshot writer resolves a lost insert acknowledgement by exac
       orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
       verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
       verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
-      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+      horizontalMerchant: absent("merchant-a","stockout_route_order_intents.accepted_order_preflight", "hm"),
     });
     const evidence = {
       status: "resolved" as const, orderId: "order-a", allocationId: "allocation-a",
@@ -1726,7 +1728,7 @@ test("V3 writer persists TAHAWY-only source lines when minor-unit pool is zero",
       customerId: "customer-a",
       verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "merchant-ancestry-query"),
       verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "customer-ancestry-query"),
-      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "horizontal-route-query"),
+      horizontalMerchant: absent("merchant-a","stockout_route_order_intents.accepted_order_preflight", "horizontal-route-query"),
     };
     validateReferralV3OrderEvidence(orderEvidence);
     const minorPools = { vertical: 0, horizontal: 100 };

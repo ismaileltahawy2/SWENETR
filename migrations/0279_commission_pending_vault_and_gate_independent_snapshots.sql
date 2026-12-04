@@ -196,8 +196,8 @@ BEGIN SELECT RAISE(ABORT,'fulfillment requires a complete immutable commission p
 
 -- The first 0278 trigger still validates the snapshot; this second trigger accepts
 -- either the ordinary allocation anchor or a matching pending-vault anchor.
--- Replace the legacy allocation-only completion gate: a validated pending-vault
--- snapshot is also an atomic fulfillment anchor while commission remains held.
+-- Replace the legacy allocation-only completion gate: a verified pending-vault
+-- snapshot is an equally valid atomic fulfillment anchor while commission is held.
 DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation;
 DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
 CREATE TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot

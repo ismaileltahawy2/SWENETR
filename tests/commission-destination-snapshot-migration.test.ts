@@ -28,15 +28,7 @@ function setup() {
       currency TEXT NOT NULL DEFAULT 'EGP'
     );
     CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
-    CREATE TABLE budget_surplus_entries (
-      id TEXT PRIMARY KEY,
-      allocation_id TEXT,
-      bucket_key TEXT,
-      amount_minor INTEGER,
-      currency TEXT,
-      reason TEXT,
-      idempotency_key TEXT
-    );
+    CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY);
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL UNIQUE,
@@ -386,7 +378,7 @@ test("migration 0281 rejects pending-surplus rows that do not exactly reconcile 
       vaultId: "reconcile-surplus-vault", orderId: "reconcile-surplus-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
-    for (const statement of statements) statement.run();
+    for (const statement of statements.slice(0, -1)) statement.run();
 
     const source = db.query("SELECT * FROM commission_pending_budget_surplus_entries ORDER BY id LIMIT 1")
       .get() as Record<string, unknown>;
@@ -417,7 +409,7 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
     const plan = makeSurplusPlan();
     const { planSha256, evidenceSha256 } = insertApprovedVault(db,"missing-surplus-mirror-order","missing-surplus-mirror-vault",plan);
     const captured: Array<{ sql: string; values: unknown[] }> = [];
-    buildPendingDestinationLedgerStatements({
+    const statements = buildPendingDestinationLedgerStatements({
       db: {
         prepare(sql: string) {
           return { bind(...values: unknown[]) { return { run: () => captured.push({ sql, values }) }; } };
@@ -425,7 +417,8 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
       },
       vaultId: "missing-surplus-mirror-vault", orderId: "missing-surplus-mirror-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
-    });
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
 
     for (const statement of captured.filter((item) =>
       item.sql.includes("INSERT INTO commission_pending_destination_lines"))) {
@@ -515,8 +508,8 @@ test("migration 0281 records equal-split minor-unit remainders as separate Budge
       { recipient_id: "route-b", amount_minor: 66 },
       { recipient_id: "route-c", amount_minor: 66 },
     ]);
-    expect(db.query("SELECT COUNT(*) AS count,SUM(amount_minor) AS amount FROM budget_surplus_entries").get())
-      .toEqual({ count: 0, amount: null });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }

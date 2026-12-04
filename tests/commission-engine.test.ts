@@ -6,6 +6,7 @@ import {
   planCommissionEntitlements,
   reviseCommissionLineQuantity,
   snapshotCommissionOrderLine,
+  snapshotCommissionOrderPayers,
   UNIFIED_COMMISSION_ENGINE_VERSION,
 } from "../src/lib/commerce/commission-engine";
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
@@ -59,6 +60,28 @@ test("creates a frozen per-line snapshot from merchant-discounted price only", (
   });
   expect(Object.isFrozen(result)).toBe(true);
   expect(Object.isFrozen(result.currency)).toBe(true);
+});
+
+test("unifies minor-unit and exact TAHAWY payer snapshots from one approved gross", () => {
+  const result = snapshotCommissionOrderPayers({
+    lineId: "unified-line",
+    merchantId: "merchant-1",
+    listedUnitMinor: 10_000,
+    merchantDiscountUnitMinor: 1_000,
+    quantity: 2,
+    currency,
+  });
+
+  expect(result.orderLine.grossSaleMinor).toBe(18_000);
+  expect(result.tahawyPayer.grossMinor).toBe(18_000);
+  expect(result.orderLine.commissionMinor).toBe(450);
+  expect(result.orderLine.buyerCommissionMinor + result.orderLine.sellerCommissionMinor).toBe(450);
+  expect(BigInt(result.tahawyPayer.commissionTahawy)).toBe(18_000n * 2_500_000n);
+  expect(result.tahawyPayer.buyerCommissionTahawy).toBe(result.tahawyPayer.sellerCommissionTahawy);
+  expect(BigInt(result.tahawyPayer.budgetSurplusRemainderTahawy)).toBe(0n);
+  expect(Object.isFrozen(result)).toBe(true);
+  expect(Object.isFrozen(result.orderLine)).toBe(true);
+  expect(Object.isFrozen(result.tahawyPayer)).toBe(true);
 });
 
 test("does not accept external fees or platform discount as commission inputs", () => {
@@ -133,7 +156,7 @@ test("rejects aggregate plans that differ from the immutable line snapshots", ()
   expect(() => assertCommissionEntitlementConservation({
     lineSnapshots: [snapshot],
     destinationPlans: [plan],
-  })).toThrow("do not reconcile");
+  })).toThrow("destination plan commission does not match its immutable source line");
 });
 
 test("calculates each order line independently before aggregating commission totals", () => {

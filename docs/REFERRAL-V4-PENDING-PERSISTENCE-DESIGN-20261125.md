@@ -180,3 +180,26 @@ The verified-absent route adapter also rejects stray journey, intent, terminal-h
 - Before V4 payload creation, the fulfillment path now requires route-preflight state to agree with the separately loaded route intent: a present intent must match intent ID, journey, terminal hop, route ID, path JSON, and path digest; no intent is accepted only with a complete verified-absent preflight. Unverified or mismatched preflight stops fulfillment for review rather than being coerced to absence or persisted into a replay-invalid vault.
 - The route fulfilled-evidence INSERT now repeats the exact intent/session/path predicates inside the atomic D1 batch. If the underlying route snapshot changes after the read-only preflight, the INSERT yields no row and the batch result guard rejects fulfillment.
 - The corresponding static contract assertions are authored but unexecuted under the owner-directed test pause. Migration 0285 remains unapplied; no collection, promotion, payout, or settlement is enabled.
+
+
+## 2026-11-28 exact TAHAWY unit-domain integration
+
+The immutable pending-vault snapshot already carries the exact, unrounded TAHAWY source pools as `referral_tree_share_tahawy` and `transaction_referral_share_tahawy`, mirrored in `snapshot.tahawyComponents.referralTree` and `snapshot.tahawyComponents.transactionReferral`. These are derived from the gross-sale 2.50% TAHAWY commission and the approved 50/10/20/20 component split. Do not reconstruct them from rounded currency-minor pools and do not multiply rounded cash amounts by 100,000,000.
+
+Migration 0308 adds a separate `tahawy_units` V4 pending projection: immutable plan, positive canonical decimal TEXT lines, Budget Surplus mirrors, and a commit marker. It records the source currency, minor-unit precision, and currency-definition version as provenance only; TAHAWY values remain in their own unit domain. The projection is not a second canonical commission journal: each V4 TAHAWY line must uniquely match an existing canonical `commission_pending_tahawy_lines` entitlement with the same mechanism, subpath/destination, recipient, disposition, reason, amount, and ancestry depth.
+
+The fulfillment coordinator now builds this projection from `buildReferralV4SettlementPlanTahawy` using the vault's exact vertical and horizontal TAHAWY pools, the same V4 evidence envelope, and the same source destination commit. Its statements are appended after the currency V4 statements in the existing atomic D1 batch. Both V4 commit results are required before fulfillment reports success.
+
+Replay verification independently re-hashes the V4 TAHAWY plan and evidence, checks the exact source pools against the immutable vault and payload snapshot, recomputes all line totals with BigInt, compares every persisted line to the plan JSON, checks Budget Surplus mirrors, and requires the matching currency V4 evidence commit. No SQLite numeric aggregation or JavaScript Number conversion is used for TAHAWY amounts.
+
+The migration and source changes are authored on `fix/issue-209-v4-tahawy-unit-domain-20261128`. They have not been executed or tested in this session. Migration application, funded journal promotion, Budget Surplus collection, reserve release, payout, deployment, and merge remain disabled.
+
+
+The V4 TAHAWY commit guard now requires a complete one-to-one projection of every canonical vertical and horizontal line in `commission_pending_tahawy_lines`; no eligible, held, or Budget Surplus line may be omitted or projected twice. The V4 TAHAWY vertical two-path split follows the owner-approved equal-share remainder rule: each verified side receives floor(pool/2), and any indivisible remainder is a separate `fractional_remainder` Budget Surplus line. The canonical TAHAWY planner and V4 projection must use identical lines. Cross-domain parity is beneficiary/evidence/policy parity plus independent unit-domain conservation, not equality after multiplying rounded cash amounts.
+
+The database terminal hold-event guard also requires the V4 TAHAWY projection commit whenever a V4 currency referral plan exists. This prevents a vault from entering its held terminal state if either V4 unit-domain commit is absent, even if an application-level result check is accidentally bypassed.
+
+
+## Current integrated branch status — 2026-11-28
+
+The later statements above that TAHAWY V4 persistence was excluded, that migration 0308 had not been tested in this session, or that the integration lived only on `fix/issue-209-v4-tahawy-unit-domain-20261128` are historical checkpoints and are superseded by PR #213 on `fix/commission-base-reconciled-20261128`. The integrated branch contains migration 0308, the exact TAHAWY pending projection writer, fulfillment-batch integration, replay verification, and SQLite persistence coverage. Currency-minor and TAHAWY V4 projections share one canonical referral evidence snapshot and are committed atomically with the vault. The exact PR #213 head `d3d37cc08e7a5a27f4e05d68d06f78d262f1881b` reports `ci/circleci: verify` success; the configured CI job runs the full Bun suite and D1/Worker/runtime checks. Source review remains in progress and the PR remains Draft/open. The projection remains unfunded and does not authorize collection, settlement, payout, Budget Surplus promotion, reserve release, migration application, deployment, or merge.
