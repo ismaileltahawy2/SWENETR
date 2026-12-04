@@ -49,6 +49,15 @@ New exact-head GitHub Actions runs are in progress: push run `47379117881` (#536
 
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Exact-head full-suite failure diagnosis and fixture corrections — 2026-12-04
+
+GitHub Actions run `47382295759` (run #5407) on integration source head `121a645778a6e84431e63f79597af8f5696336f4` completed lint and typecheck successfully, then ran 2,109 tests: 2,107 passed and 2 failed. The D1 migration, rollback, backup/restore, Worker, transport, currency, security and production-build steps were skipped after the suite failure; none is accepted.
+
+1. `agent-persistent-task-runtime-schema.test.ts`: the unknown-outcome fixture used a wall-clock timestamp captured before the persisted lease acquisition timestamp. The schema correctly rejected a release earlier than acquisition. The fixture now reads the exact persisted `acquired_at_epoch_seconds` and uses a non-earlier timestamp consistently for quarantine, lease release and evidence persistence. Commit: `56ce9a4e8ba1ee4b2b70fd55adb3c5ba51f91d3a`.
+2. `association-tahawy-pool-guard.test.ts`: the fixture attempted to use a merchant-role account as `orders.customer_user_id`, correctly violating the authenticated-customer invariant before reaching migration 0330's trigger. The fixture now uses the real customer principal ID for the buyer rejection assertion and keeps the merchant account distinct. Commit: `4ed52039da737746df335ca43eeaf7d23f85db72`.
+
+The current integration branch head is `4ed52039da737746df335ca43eeaf7d23f85db72`. These are test-fixture corrections only; no production guard was weakened. Exact-head rerun is pending, so no pass is claimed. The source PRs #202 and #218 remain Draft/open/unmerged.
+
 ## End-to-end exact payer snapshot trace — 2026-12-04
 
 The cross-flow review confirms the exact V3 TAHAWY payer snapshot is carried separately from the integer-minor compatibility projection:
@@ -138,11 +147,12 @@ This audit narrows the three policy-document differences using the exact #202 an
 - The shared `src/lib/api/order.functions.ts` validates the snapshotless OFF state as `commission_snapshot_required=0`, `commission_basis_minor=0` storage sentinel, V1 registration-tree and referral-distribution provenance identifiers retained, and all commission destination/policy/rate/payer/split/amount and TAHAWY payer snapshot fields NULL.
 - Thus the #202 clause's retained V1 provenance fields plus zero storage sentinel match the current shared source. The #218 shortened wording omits the two required provenance identifiers. Keep the zero sentinel explicitly described as storage-only, never gross/basis/fee/entitlement. The snapshotless fulfillment guard remains intact; do not weaken it to bypass the gate.
 
-### Clause 7 — Association eligibility and actor boundary
+### Clause 7 — Association eligibility and actor boundary (historical audit superseded 2026-12-04)
 
-- `src/lib/commerce/association-fulfillment-candidate-loader.ts` and its tests enforce verified canonical identity with nonblank verification timestamp, active Association membership, active/non-deleted/in-stock product listing, exact canonical-product match, and at least three prior fulfilled sales of that exact canonical product. Candidate grouping is one merchant, not one listing.
-- `src/lib/commerce/association-reward-statement-plan.ts` rechecks eligibility in SQL at write time and stores the membership/product/identity/sales evidence snapshot. It excludes the selling merchant; it explicitly does not silently disqualify a buyer who independently qualifies as an Association merchant.
-- This supports the more precise eligibility predicates in the #218 clause. Preserve the distinction between the selling merchant exclusion and buyer eligibility: Association is its own merchant-incentive pool, not the horizontal/vertical referral pool. Do not apply the referral-principal exclusion rule to Association without a distinct owner-approved change.
+- The initial #218 source audit correctly recorded the then-current seller-only behavior, but its buyer-eligibility conclusion was superseded by Issue #209 on 2026-12-04. It is retained here as historical evidence, not as the active rule.
+- **Current rule:** both transaction principals — the executing seller and the authenticated buyer — are excluded from Association rewards for that same order, even if the buyer independently has merchant eligibility on other transactions. Association eligibility is evaluated only after excluding both principals.
+- The forward correction aligns candidate discovery, write-time SQL, immutable eligibility snapshots, V2 destination planning, TAHAWY planning and replay validation. Migration `0330_association_rewards_exclude_transaction_principals.sql` adds database-boundary INSERT and identity-changing UPDATE guards to both Association reward ledgers.
+- Association remains a distinct merchant-incentive component, not a referral path and not a spendable TAHAWY wallet. Its independent exact-product, active-membership, in-stock listing and three-prior-fulfilled-sales requirements remain in force for other eligible merchants.
 - Issue #14 remains the required real isolated D1 acceptance gate for concurrency, membership/listing races, atomic batch rollback and Association-pool conservation. SQLite candidate tests are not proof of D1 race correctness.
 
 ### Resulting policy-document reconciliation
