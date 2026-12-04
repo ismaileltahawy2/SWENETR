@@ -3,8 +3,8 @@
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Current integration branch:** `integration/issue-202-218-architecture-20261203`  
 **Exact source/test head:** `36f596165ea9e9eea36580da4bf344bf377ad251`  
-**Current integration head:** `46e28b58232cff8e94a8675fb416571f5389c54e`  
-**PR #238:** Draft/open/unmerged; head `46e28b58232cff8e94a8675fb416571f5389c54e`; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.  
+**Last exact integration head with completed CircleCI verification:** `61df70f315699b4f7978ad8f458b293b06588ede`  
+**PR #238:** Draft/open/unmerged; head follows the existing integration branch; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.  
 **PR #202:** Draft/open/unmerged; head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`.  
 **PR #218:** Draft/open/unmerged; head `8a411356eb71a219decc8503e07ea137c6462369`.
 
@@ -12,7 +12,7 @@
 
 ## Exact integration graph
 
-- The existing integration branch descends from both PR #202 and PR #218 source heads. Compare results at this checkpoint: **751 commits ahead / 0 behind** PR #202 and **225 ahead / 0 behind** PR #218. Neither source PR was merged, rebased, retargeted or closed.
+- The existing integration branch descends from both PR #202 and PR #218 source heads. At graph audit SHA `61df70f315699b4f7978ad8f458b293b06588ede`: **752 commits ahead / 0 behind** PR #202 and **226 ahead / 0 behind** PR #218. Neither source PR was merged, rebased, retargeted or closed.
 - Tree reconciliation against both source heads found **zero missing source paths** under `src/`, `migrations/`, `tests/`, `scripts/` and `.github/`. The previously missing policy/architecture documents were restored or moved to `docs/archive/` with explicit historical banners.
 - No additional branch was created. No branch deletion, bulk merge or mass rebase was performed.
 
@@ -30,7 +30,7 @@
 
 ## Current verification
 
-- CircleCI `ci/circleci: verify` is **SUCCESS** on exact current integration head `46e28b58232cff8e94a8675fb416571f5389c54e`; the source/test tree at `36f596165ea9e9eea36580da4bf344bf377ad251` is unchanged by subsequent documentation-only commits. The configured job includes the full Bun test suite, FNF/FNF React/Quanta package tests, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Cloudflare Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build.
+- CircleCI `ci/circleci: verify` is **SUCCESS** on exact integration head `61df70f315699b4f7978ad8f458b293b06588ede`; the source/test tree at `36f596165ea9e9eea36580da4bf344bf377ad251` is unchanged by subsequent documentation-only commits. This inventory update itself is documentation-only. The configured job includes the full Bun test suite, FNF/FNF React/Quanta package tests, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Cloudflare Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build.
 - GitHub Actions push verification #5429 (`47386563661`) is in progress on source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. The duplicate pull-request run #5430 (`47386575311`) was cancelled by a later documentation-only push before the full suite and is not a pass.
 - DroidRunner #505 (`47386563659`) is pending on source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. Older run #498 (`47381749077`) remains in progress on SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3` and does not include the corrected test fixtures.
 - Hosted/production D1 semantics and Android ARM64 completion remain separate acceptance gates. Local D1 migration/rollback/backup-restore checks passing in CircleCI do not authorize production D1 application.
