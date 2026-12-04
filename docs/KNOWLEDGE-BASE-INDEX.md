@@ -11,9 +11,9 @@
 
 ---
 
-**Current index date:** 2026-11-25  
-**Audited branch:** `fix/shared-commission-payer-split-20261124`  
-**Latest checked HEAD:** `27d53d70fe11bdaec64914b1fb9920480dd0d663` on PR #169; CircleCI verify failure at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause unknown. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base is one commit behind PR #97 current head. No rebase/retarget. Termux issue #170 has no runner result. No hosted D1 application or production acceptance is claimed.  
+**Current index date:** 2026-12-04  
+**Audited branch:** `integration/issue-202-218-architecture-20261203`  
+**Latest checked HEAD:** `ec2529fb54a57aac0bfaf74f61f793fe166e3d4e` on the existing #202/#218 integration branch. The exact full-suite workflow is tracked above; the older PR #169 / PR #97 status details below are historical and do not describe the current integration branch. No rebase/retarget/merge or production D1 acceptance is claimed.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
