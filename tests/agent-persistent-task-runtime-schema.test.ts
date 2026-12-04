@@ -2140,11 +2140,16 @@ describe("agent task reconciliation evidence migration 0208", () => {
   test("persists unknown outcomes as blocked snapshots", async () => {
     const now=Math.floor(Date.now()/1000);
     const unknownOutcomeExecution=await startTaskForTest("task:test","unknown-outcome");
-    quarantineTask(now);
+    const lease=db.query(
+      "SELECT acquired_at_epoch_seconds FROM agent_task_leases WHERE lease_id=?",
+    ).get(unknownOutcomeExecution.claimed.leaseId) as {acquired_at_epoch_seconds:number}|null;
+    if(!lease) throw new Error("Expected the claimed task lease to be persisted");
+    const reconciliationAt=Math.max(now,lease.acquired_at_epoch_seconds);
+    quarantineTask(reconciliationAt);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='expired' WHERE lease_id=?")
-      .run(now,unknownOutcomeExecution.claimed.leaseId);
+      .run(reconciliationAt,unknownOutcomeExecution.claimed.leaseId);
     const result=await persistAgentTaskReconciliationEvidence(
-      makeD1Adapter(db),"task:test","hr3a:snapshot:blocked:idem",now,
+      makeD1Adapter(db),"task:test","hr3a:snapshot:blocked:idem",reconciliationAt,
     );
     expect(result.status).toBe("persisted");
     if(result.status!=="persisted") return;
