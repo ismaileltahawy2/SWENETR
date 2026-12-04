@@ -1,3 +1,30 @@
+## Association transaction-principal policy conflict and correction — 2026-12-04
+
+### Controlling rule
+
+Issue #209's V4 policy invariants explicitly exclude **both buyer and seller transaction principals from referral and Association rewards**. This is more specific than the older 2026-11-24 `MERCHANT-ASSOCIATION-POOL.md` sentence that said not to infer a buyer exclusion; the dated 2026-12-04 amendment in that document now supersedes the old exception. Association remains a distinct merchant-incentive component, not a referral path or a spendable TAHAWY coin/wallet.
+
+### Source conflict found
+
+- `commission-destination-allocation-v2.ts` already excludes both `sellerMerchantId` and `customerId` from Association candidates.
+- `commission-tahawy-allocation.ts` already filters both transaction principals from Association recipients.
+- `commission-pending-tahawy-ledger-writer.ts` validates that neither principal appears in Association lines.
+- `association-reward-replay-validator.ts` rejects buyer/seller recipient rows in both minor and TAHAWY domains.
+- In conflict, `association-fulfillment-candidate-loader.ts` excluded only the seller; `association-reward-statement-plan.ts` excluded only the seller and persisted `buyerExcluded=false`. Its tests explicitly asserted that a qualifying buyer merchant could receive the same order's Association reward. This contradicted Issue #209 and the existing destination/TAHAWY/replay validators.
+
+### Forward correction on the existing integration branch
+
+- Candidate discovery now requires both distinct seller and customer identities and excludes both in SQL.
+- Fulfillment passes the authenticated customer ID, or a non-account guest-order principal, into candidate discovery.
+- Association minor and TAHAWY reward statements now recheck both exclusions in their write-time SQL predicates and snapshot `buyerExcluded=true`.
+- The statement planner excludes both principals before calculating eligible reward count and equal TAHAWY shares.
+- Candidate-loader and statement-plan tests now assert both exclusions, exact SQL bindings and guest-order handling.
+- These are source/test changes on the existing integration branch; no new branch was created. Exact full-suite verification has not yet run on the latest Association correction commits.
+
+### Remaining verification
+
+The exact corrected source must pass lint/typecheck/full Bun suite, then clean/populated migration replay and the real isolated D1 membership/listing race, rollback and Association pool-conservation acceptance in Issue #14. The existing source-level/SQLite tests do not prove the D1 concurrency boundary. Do not merge, release reserves, fund rewards, settle or pay Association beneficiaries until those gates pass.
+
 ## Full-suite failure diagnosis and fixture correction — 2026-12-04
 
 The first integration-branch verification run `47377789214` completed 2,107 tests successfully and failed one existing agent-runtime test: `persistent agent task runtime migration 0186 > defers owner-gated task approval to the immutable effect boundary`.
