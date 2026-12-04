@@ -98,11 +98,11 @@ test("does not fabricate a merchant principal for a guest buyer", () => {
     eligibleMerchantIds: ["selling-merchant", "merchant-b", "other-merchant"],
     rewards: [
       { merchantId: "selling-merchant", amountMinor: 0 },
-      { merchantId: "buyer-who-is-merchant", amountMinor: 5 },
+      { merchantId: "merchant-b", amountMinor: 5 },
       { merchantId: "other-merchant", amountMinor: 5 },
     ],
     matchedProductByMerchant: new Map([
-      ["buyer-who-is-merchant", "buyer-product"],
+      ["merchant-b", "buyer-product"],
       ["other-merchant", "other-product"],
     ]),
     identityNeedsReview: false,
