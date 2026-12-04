@@ -1,9 +1,9 @@
 ## Exact integration verification — 2026-12-04
 
-- Last exact integration head with completed CircleCI verification: `e884cd1445c6bd496bafe9d3fc1dd5c82ed6a51e`. CircleCI `ci/circleci: verify` reports SUCCESS on that exact SHA. Subsequent commits in this checkpoint are documentation-only; the source/test tree is unchanged.
+- Last exact source/test head with completed CircleCI verification: `36f596165ea9e9eea36580da4bf344bf377ad251`. CircleCI `ci/circleci: verify` reports SUCCESS on that exact SHA. Subsequent commits in this checkpoint are documentation-only; the source/test tree is unchanged.
 - CircleCI's configured verification job completed the full Bun suite, FNF/FNF React/Quanta package suites, local D1 migration smoke, interrupted-migration rollback, backup/restore, Cloudflare Worker build, server transport, currency precision runtime, HTTP/RPC security and production build.
-- GitHub Actions run `47384965130` (#5413) on the preceding source/test tree `f8cd8decd600e83a977343d5a83e5291cb510010` was cancelled after lint/typecheck and before the full suite. It is not a pass; CircleCI success on the exact current head is the completed hosted verification evidence.
-- DroidRunner run `47381749077` (#498) remains in progress on older SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3`, before the two fixture corrections. No Android ARM64 acceptance is claimed for the corrected source.
+- GitHub Actions run `47386575311` (#5430) on the corrected source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251` was cancelled by a subsequent documentation-only push before the full suite; push run #5429 (`47386563661`) remains pending. Neither is counted as a pass; CircleCI success on the exact source/test SHA is the completed hosted verification evidence.
+- DroidRunner run #505 (`47386563659`) is pending on exact source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. Older run #498 (`47381749077`) remains in progress on SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3` and does not include the fixture corrections.
 - PR #202 and #218 remain Draft/open/unmerged; PR #238 remains the Draft integration review. No production D1 mutation, commission activation, funded posting, reserve release, settlement, payout, deployment or public launch is authorized.
 
 ## Association database-boundary hardening — 2026-12-04
@@ -11,7 +11,7 @@
 Issue #209's principal exclusion is now enforced below the application planner as well:
 - Added forward-only migration `0330_association_rewards_exclude_transaction_principals.sql`.
 - The migration installs INSERT and identity-changing UPDATE guards on both `association_pool_rewards` and `association_reward_tahawy`. A beneficiary equal to either `orders.merchant_id` or authenticated `orders.customer_user_id` is rejected at the database boundary.
-- Extended `tests/association-tahawy-pool-guard.test.ts` to make the buyer an otherwise eligible Association merchant (active membership, exact canonical listing, three fulfilled sales) and verify both Association ledgers still reject buyer and seller principal credits.
+- Extended `tests/association-reward-statement-plan.test.ts` to include the buyer/customer among otherwise eligible merchant candidates and prove planner exclusion. The database-boundary fixture in `tests/association-tahawy-pool-guard.test.ts` uses a distinct authenticated customer account, because `orders.customer_user_id` must satisfy the customer-role invariant, and verifies both Association ledgers reject that exact buyer principal and the seller principal.
 - This supplements the application candidate loader, statement SQL, immutable snapshots, V2 destination planner, TAHAWY planner and replay validator; it does not modify historical reward rows.
 - Latest source branch head: `78ad8bead6a72e0754af3edbf2c28060dfa001f3`. GitHub Actions run `47381749221` (#5401) is in progress. No full-suite or D1 acceptance is claimed.
 
@@ -64,7 +64,7 @@ GitHub Actions run `47382295759` (run #5407) on integration source head `121a645
 1. `agent-persistent-task-runtime-schema.test.ts`: the unknown-outcome fixture used a wall-clock timestamp captured before the persisted lease acquisition timestamp. The schema correctly rejected a release earlier than acquisition. The fixture now reads the exact persisted `acquired_at_epoch_seconds` and uses a non-earlier timestamp consistently for quarantine, lease release and evidence persistence. Commit: `56ce9a4e8ba1ee4b2b70fd55adb3c5ba51f91d3a`.
 2. `association-tahawy-pool-guard.test.ts`: the fixture attempted to use a merchant-role account as `orders.customer_user_id`, correctly violating the authenticated-customer invariant before reaching migration 0330's trigger. The fixture now uses the real customer principal ID for the buyer rejection assertion and keeps the merchant account distinct. Commit: `4ed52039da737746df335ca43eeaf7d23f85db72`.
 
-The current integration branch head is `4ed52039da737746df335ca43eeaf7d23f85db72`. These are test-fixture corrections only; no production guard was weakened. Exact-head rerun is pending, so no pass is claimed. The source PRs #202 and #218 remain Draft/open/unmerged.
+The source/test correction commits are included in source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`, which passed CircleCI. GitHub Actions run #5430 was cancelled before the full suite; push run #5429 and DroidRunner #505 are pending on that exact source/test SHA. No production guard was weakened. The source PRs #202 and #218 remain Draft/open/unmerged.
 
 ## End-to-end exact payer snapshot trace — 2026-12-04
 
