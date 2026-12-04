@@ -344,7 +344,7 @@ export function buildReferralV4SettlementPlanTahawy(input: Omit<ReferralV4Settle
     throw new RangeError("V4 TAHAWY referral pools must be non-negative bigints");
   }
   if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1) {
-    throw new TypeError("V4 TAHAWY settlement requires the approved root-to-leaf 1:2:4 weighting version");
+    throw new TypeError("V4 TAHAWY settlement requires the approved root-to-leaf 1:2:4:8 geometric weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   assertCrossPrincipalExclusion(input);
