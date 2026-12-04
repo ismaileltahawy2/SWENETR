@@ -33,7 +33,7 @@ The binding must remain unset/false until the owner explicitly authorizes openin
 2. Allow ordinary commercial order creation and merchant acceptance under their normal validation, inventory, currency, and idempotency rules.
 3. Persist the immutable commercial snapshot only: merchant unit price, quantity, merchant gross total, currency, currency precision, and currency-definition version.
 4. Set `commission_snapshot_required=0`.
-5. Persist **no commission-specific basis or snapshot**: `commission_basis_minor` remains NULL, as do commission policy/rate/payer/split/amount fields, destination-policy snapshots, TAHAWY payer fields, and commission preview values.
+5. Persist **no commission snapshot**: `commission_basis_minor=0` is the storage sentinel required by the current database guard, not a commission basis or fee. Retain the exact V1 registration-tree and referral-distribution provenance identifiers for same-order activation. Commission destination/policy/rate/payer/split/amount fields, TAHAWY payer fields and commission preview values remain NULL.
 6. Do not infer a commission amount from the commercial total, and do not create a pending-vault entitlement.
 7. Block fulfillment of snapshotless orders at both the API and database boundaries while OFF.
 8. Preserve full and partial cancellation rights while OFF. A partial cancellation is an append-only commercial adjustment with zero commission deltas because no commission snapshot exists yet; it does not rewrite the original order snapshot.
