@@ -264,13 +264,15 @@ describe("TAHAWY Association pool context guard", () => {
   });
   test("rejects both Association reward ledgers for seller and buyer transaction principals at the database boundary", () => {
     db.close();
-    // The buyer is deliberately an otherwise eligible Association merchant with
-    // an active membership, exact canonical listing and three fulfilled sales.
-    resetDatabase("2500000000", true, 3, "canonical-product", "association-merchant");
+    // The persisted customer account is the buyer principal. Keep it distinct
+    // from the merchant account so the order fixture satisfies the authenticated
+    // customer invariant, then assert the DB guard rejects a reward addressed to
+    // that exact buyer identity.
+    resetDatabase("2500000000", true, 3, "canonical-product", "customer");
 
     expect(() => insertAssociationReward("100", "seller-principal-tahawy", "held", "seller", "sold-product"))
       .toThrow();
-    expect(() => insertAssociationReward("100", "buyer-principal-tahawy", "held", "association-merchant", "association-product"))
+    expect(() => insertAssociationReward("100", "buyer-principal-tahawy", "held", "customer", "association-product"))
       .toThrow(/transaction principal/);
 
     const insertMinor = (id: string, merchantId: string, productId: string) => db.query(`
@@ -282,7 +284,7 @@ describe("TAHAWY Association pool context guard", () => {
 
     expect(() => insertMinor("seller-principal-minor", "seller", "sold-product"))
       .toThrow();
-    expect(() => insertMinor("buyer-principal-minor", "association-merchant", "association-product"))
+    expect(() => insertMinor("buyer-principal-minor", "customer", "association-product"))
       .toThrow(/transaction principal/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get()).toEqual({ count: 0 });
