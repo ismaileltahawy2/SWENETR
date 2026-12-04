@@ -5,6 +5,7 @@
 - **Active architecture review branch:** `integration/issue-202-218-architecture-20261203`. It descends from both source heads; no new branch was created.
 - **PR #202:** `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** `8a411356eb71a219decc8503e07ea137c6462369`. Both remain Draft/open/unmerged. Preserve both source histories.
 - **Current execution order:** use [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the active dependency-ordered review queue. Its 2026-12-04 additions reconcile policy clauses, migration lineage, exact payer read/write paths, and the forward-only snapshotless cancellation guard correction.
+- **Association eligibility:** Issue #209 excludes both buyer and seller transaction principals from Association rewards. The candidate loader, write-time SQL, TAHAWY/minor statement plan and immutable snapshots are aligned to that rule; source correction and regression tests are included in the current integration branch.
 - **Forward-only database correction:** `migrations/0329_exact_snapshotless_partial_cancellation_state.sql`; focused regression: `tests/partial-cancellation-zero-sentinel-guard.test.ts`. It repairs the shared 0316 guard's malformed legacy-state predicate without rewriting historical migrations.
 - **Verification:** first regression run 47377789214 failed only on a stale agent-approval expiry fixture (2,107/2,108 passed); the fixture now uses the exact persisted effect expiry. Latest source run 47380681063 (#5388) on `ec504e522f6d4fdd25e0add314bb588dde80769a` has passed UI/adaptation, lint and typecheck; the full Bun suite is in progress. DroidRunner run 47380416279 is pending. D1/Worker/build/security gates remain unaccepted.
 - **Safety:** no merge, deployment, production D1 mutation, commission activation/collection, entitlement funding/promotion, reserve release, settlement, payout, wallet transfer, FX or publication is authorized.
@@ -13,7 +14,7 @@
 
 **Current index date:** 2026-12-04  
 **Audited branch:** `integration/issue-202-218-architecture-20261203`  
-**Latest checked HEAD:** `ec2529fb54a57aac0bfaf74f61f793fe166e3d4e` on the existing #202/#218 integration branch. The exact full-suite workflow is tracked above; the older PR #169 / PR #97 status details below are historical and do not describe the current integration branch. No rebase/retarget/merge or production D1 acceptance is claimed.  
+**Latest checked HEAD:** `1e6333114db319995de95f87a731b291ee4e7bf6` on the existing #202/#218 integration branch. The exact full-suite workflow is tracked above; the older PR #169 / PR #97 status details below are historical and do not describe the current integration branch. No rebase/retarget/merge or production D1 acceptance is claimed.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
