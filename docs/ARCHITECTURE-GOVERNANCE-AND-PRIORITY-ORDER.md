@@ -1,3 +1,37 @@
+## Clause-level source audit — 2026-12-04
+
+This audit narrows the three policy-document differences using the exact #202 and #218 source snapshots. The inspected order API, unified commission engine, launch-gate helper, Association candidate loader, Association statement planner, and Association candidate tests have identical blob SHAs on both branches; they are shared source, not branch-specific alternatives.
+
+### Clause 2 — exact payer arithmetic versus minor-unit projection
+
+- `src/lib/commerce/commission-payer-tahawy.ts` defines `commission-payer-v3-equal-125bp-tahawy`: one minor unit = 100,000,000 TAHAWY; buyer = gross minor × 1,250,000 TAHAWY; seller = the same; total = 2,500,000 TAHAWY per gross minor; exact remainder is zero for this canonical rate. This is the authoritative exact payer arithmetic for the V3 snapshot path.
+- `src/lib/commerce/commission-engine.ts` independently checks the total and equal payer conservation against gross before returning the unified snapshot.
+- `src/lib/commerce/buyer-paid-commission-pricing.ts` still computes a whole-minor-unit display/projection by assigning an indivisible fee minor-unit remainder to the buyer. This is not equal to the exact TAHAWY split. The API's V3 exact-TAHAWY response deliberately returns the minor-unit buyer/seller fields as null and supplies TAHAWY amounts instead. Do not use the integer-minor projection as a new payer debit, entitlement or settlement basis.
+- Therefore Section 2 must preserve the #218 exact formula and explicitly preserve the projection boundary. The #202 wording alone is too vague to constrain the known integer-minor projection. This does not authorize a change to historical V4 buyer-paid snapshots.
+
+### Clause 2A — gate OFF snapshot shape
+
+- Issue #79 is the controlling owner-approved decision: gate is a launch-timing guard only; default OFF; no buyer-facing commission preview and no commission snapshot; server/API enforcement; missing/invalid/unavailable values fail closed; order creation and unrelated order behavior remain unchanged; enabled state retains existing 250bp behavior. No production activation or collection is authorized.
+- `src/lib/commerce/commission-launch-gate.ts` opens only for exact string `true`.
+- The shared `src/lib/api/order.functions.ts` validates the snapshotless OFF state as `commission_snapshot_required=0`, `commission_basis_minor=0` storage sentinel, V1 registration-tree and referral-distribution provenance identifiers retained, and all commission destination/policy/rate/payer/split/amount and TAHAWY payer snapshot fields NULL.
+- Thus the #202 clause's retained V1 provenance fields plus zero storage sentinel match the current shared source. The #218 shortened wording omits the two required provenance identifiers. Keep the zero sentinel explicitly described as storage-only, never gross/basis/fee/entitlement. The snapshotless fulfillment guard remains intact; do not weaken it to bypass the gate.
+
+### Clause 7 — Association eligibility and actor boundary
+
+- `src/lib/commerce/association-fulfillment-candidate-loader.ts` and its tests enforce verified canonical identity with nonblank verification timestamp, active Association membership, active/non-deleted/in-stock product listing, exact canonical-product match, and at least three prior fulfilled sales of that exact canonical product. Candidate grouping is one merchant, not one listing.
+- `src/lib/commerce/association-reward-statement-plan.ts` rechecks eligibility in SQL at write time and stores the membership/product/identity/sales evidence snapshot. It excludes the selling merchant; it explicitly does not silently disqualify a buyer who independently qualifies as an Association merchant.
+- This supports the more precise eligibility predicates in the #218 clause. Preserve the distinction between the selling merchant exclusion and buyer eligibility: Association is its own merchant-incentive pool, not the horizontal/vertical referral pool. Do not apply the referral-principal exclusion rule to Association without a distinct owner-approved change.
+- Issue #14 remains the required real isolated D1 acceptance gate for concurrency, membership/listing races, atomic batch rollback and Association-pool conservation. SQLite candidate tests are not proof of D1 race correctness.
+
+### Resulting policy-document reconciliation
+
+For the next canonical-baseline revision, use:
+- Section 2: #218 exact TAHAWY formula and projection boundary, with the original prohibition on rounding either payer's exact share.
+- Section 2A: #202's full OFF-state shape, while explicitly identifying the zero basis as a storage sentinel only.
+- Section 7: #218's eligibility predicates and write-time recheck, with clear explanation that only the seller is excluded and a buyer may qualify independently as a merchant in the distinct Association pool.
+
+Do not edit either PR's canonical baseline yet: the branch histories still diverge, and this reconciliation belongs in the architecture review first. The next source audit should trace every read/write of `buyer_commission_minor`, `seller_commission_minor`, `buyer_commission_tahawy`, and `commission_snapshot_required` through order creation, fulfillment, cancellation, customer/merchant read models and ledger writers, then test the same semantics. The source-level evidence above is not runtime acceptance.
+
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
 ## Current #202 / #218 architecture reconciliation — 2026-12-04
