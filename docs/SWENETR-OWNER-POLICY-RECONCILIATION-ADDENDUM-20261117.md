@@ -1,7 +1,7 @@
 # SWENETR — Owner Policy Reconciliation Addendum
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
-**Status:** Current owner-direction register; architecture/policy only. No runtime behavior is changed by this record.
+**Status:** Historical owner-direction chronology; architecture/policy evidence only. The current policy authority for new work is `SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`, including newer explicit owner amendments. This record preserves the dated decisions and superseded wording for provenance; it is not an independent source for current writes or acceptance criteria.
 
 ## Current owner amendments — 2026-11-18 and 2026-11-24
 
