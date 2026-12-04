@@ -1,3 +1,12 @@
+## Association database-boundary hardening — 2026-12-04
+
+Issue #209's principal exclusion is now enforced below the application planner as well:
+- Added forward-only migration `0330_association_rewards_exclude_transaction_principals.sql`.
+- The migration installs INSERT and identity-changing UPDATE guards on both `association_pool_rewards` and `association_reward_tahawy`. A beneficiary equal to either `orders.merchant_id` or authenticated `orders.customer_user_id` is rejected at the database boundary.
+- Extended `tests/association-tahawy-pool-guard.test.ts` to make the buyer an otherwise eligible Association merchant (active membership, exact canonical listing, three fulfilled sales) and verify both Association ledgers still reject buyer and seller principal credits.
+- This supplements the application candidate loader, statement SQL, immutable snapshots, V2 destination planner, TAHAWY planner and replay validator; it does not modify historical reward rows.
+- Latest source branch head: `78ad8bead6a72e0754af3edbf2c28060dfa001f3`. GitHub Actions run `47381749221` (#5401) is in progress. No full-suite or D1 acceptance is claimed.
+
 ## Association transaction-principal policy conflict and correction — 2026-12-04
 
 ### Controlling rule
