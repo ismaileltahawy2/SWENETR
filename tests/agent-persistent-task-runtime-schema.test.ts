@@ -300,6 +300,10 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
     db.query("INSERT INTO users (id) VALUES ('owner:test'),('user:owner')").run();
     const now = Math.floor(Date.now()/1000);
+    const effectExpiresAt = db.query<{ expires_at_epoch_seconds: number }, [string]>(
+      "SELECT expires_at_epoch_seconds FROM agent_effect_intents WHERE effect_id=?",
+    ).get(pending.effectId)?.expires_at_epoch_seconds;
+    expect(effectExpiresAt).toBeDefined();
     const approvalId = "approval:db-test";
     const evidence = "a".repeat(64);
     const insertApproval = (id: string, requesterId: string, approverId: string, expiresAt: number) =>
@@ -320,7 +324,9 @@ describe("persistent agent task runtime migration 0186", () => {
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
       SELECT ?,?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,pending.effectId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
+      // Approval and effect must share the exact expiry: 0327 caps approval at the effect,
+      // and 0328 rechecks that the approval remains valid through the effect's full lifetime.
+      .run(approvalId,pending.effectId,evidence,now,effectExpiresAt!,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
     expect(() => db.query(`INSERT INTO agent_approval_records
