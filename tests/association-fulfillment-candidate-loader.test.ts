@@ -3,13 +3,11 @@ import { loadAssociationFulfillmentCandidates } from "../src/lib/commerce/associ
 
 test("holds candidate discovery when a verified identity has no verification timestamp", async () => {
   const queries: string[] = [];
-  const bindings: unknown[][] = [];
   const db = {
     prepare(sql: string) {
       queries.push(sql);
       return {
-        bind(...values: unknown[]) {
-          bindings.push(values);
+        bind() {
           return {
             async first<T>() {
               return { verification_status: "verified", verified_at: null } as T;
@@ -51,11 +49,13 @@ test("holds candidate discovery when the verification timestamp is blank", async
 
 test("loads candidates only through a verified, timestamped canonical identity", async () => {
   const queries: string[] = [];
+  const bindings: unknown[][] = [];
   const db = {
     prepare(sql: string) {
       queries.push(sql);
       return {
-        bind() {
+        bind(...values: unknown[]) {
+          bindings.push(values);
           return {
             async first<T>() {
               return { verification_status: "verified", verified_at: "2026-10-25T00:00:00Z" } as T;
