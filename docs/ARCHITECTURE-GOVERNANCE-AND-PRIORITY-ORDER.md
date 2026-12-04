@@ -1,3 +1,31 @@
+## Migration guard defect and forward-only repair — 2026-12-04
+
+### Confirmed defect
+
+Migration `0316_closed_commission_gate_uses_zero_basis_sentinel.sql` redefines the partial-cancellation insert guard. Its legacy snapshotless alternative used:
+
+```sql
+commission_basis_minor IS NOT 0
+AND referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
+AND referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback'
+```
+
+This admits an arbitrary malformed non-NULL tuple (for example `99 / unrecognized-tree / unrecognized-distribution`) because all three negative comparisons are true. It is not equivalent to the only supported historical state, which is all three fields NULL. The defect is in the identical migration on both #202 and #218.
+
+### Forward-only correction committed on the existing integration branch
+
+- Added `migrations/0329_exact_snapshotless_partial_cancellation_state.sql`, which replaces only `trg_order_quantity_adjustment_insert_guard`.
+- The legacy alternative now requires all three fields to be NULL.
+- The current alternative requires exactly zero basis plus the V1 registration-tree and referral-distribution provenance values.
+- All remaining actor, order-state, inventory, quantity, currency, adjustment-delta, pending-vault and allocation guards are copied unchanged from 0316.
+- Added `tests/partial-cancellation-zero-sentinel-guard.test.ts`. It extracts the exact state clause from migration 0329 and executes it in Bun SQLite against six positive/negative state tuples, including the malformed all-non-NULL tuple that 0316 incorrectly admitted.
+- Commits: migration `8c5feeebb79bd5a6e17bce0fa42bf167d1626a27`; focused regression test `d6d1cb332e2f897f9278e4a5a363b084bad18978`.
+- The exact branch graph confirms this is the existing integration branch descended from both #202 and #218; no new branch was created.
+
+### Verification status and remaining gate
+
+The predicate truth table was independently checked with SQLite during source review: current sentinel accepted, all-NULL legacy accepted, arbitrary all-non-NULL rejected, and mixed/missing provenance rejected. The committed Bun test has **not yet been run** in this session. No CI, full migration replay, D1 test, or Termux run is claimed. Before integration, run the focused test, full Bun suite, clean/populated ordered migration replay, rollback and backup/restore; then real isolated D1 handler/race tests required by Issue #14. Both source PRs remain Draft/open, and no merge/deployment/financial activation is authorized.
+
 ## Clause-level source audit — 2026-12-04
 
 This audit narrows the three policy-document differences using the exact #202 and #218 source snapshots. The inspected order API, unified commission engine, launch-gate helper, Association candidate loader, Association statement planner, and Association candidate tests have identical blob SHAs on both branches; they are shared source, not branch-specific alternatives.
