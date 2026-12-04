@@ -5,6 +5,7 @@ function buildPlan(input: {
   associationPoolMinor: number;
   associationPoolTahawy: bigint;
   eligibleMerchantIds: string[];
+  customerId?: string;
   rewards?: Array<{ merchantId: string; amountMinor: number }>;
   identityNeedsReview?: boolean;
   identityVerificationStatus?: string | null;
@@ -31,6 +32,7 @@ function buildPlan(input: {
     allocationId: "allocation-association-plan",
     orderId: "order-association-plan",
     sellerMerchantId: "seller-association-plan",
+    customerId: input.customerId ?? "customer-association-plan",
     canonicalProductId: "canonical-product",
     currency: "EGP",
     ruleVersion: "commission-split-v2-50-20-20-10",
@@ -47,29 +49,29 @@ function buildPlan(input: {
   return { plan, prepared };
 }
 
-test("excludes only the selling merchant and includes a qualifying buyer merchant in Association shares", () => {
+test("excludes both transaction principals from Association shares", () => {
   const { plan, prepared } = buildPlan({
     associationPoolMinor: 30,
     associationPoolTahawy: 300n,
     eligibleMerchantIds: ["seller-association-plan", "customer-association-plan", "merchant-a"],
     rewards: [
-      { merchantId: "seller-association-plan", amountMinor: 10 },
-      { merchantId: "customer-association-plan", amountMinor: 10 },
-      { merchantId: "merchant-a", amountMinor: 10 },
+      { merchantId: "seller-association-plan", amountMinor: 0 },
+      { merchantId: "customer-association-plan", amountMinor: 0 },
+      { merchantId: "merchant-a", amountMinor: 30 },
     ],
   });
   expect(prepared.filter(statement =>
     statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")
-  )).toHaveLength(4);
-  expect(plan.expectedRewardCount).toBe(2);
-  expect(plan.expectedTahawyRewardCount).toBe(2);
-  expect(plan.associationBaseTahawy).toBe(150n);
+  )).toHaveLength(2);
+  expect(plan.expectedRewardCount).toBe(1);
+  expect(plan.expectedTahawyRewardCount).toBe(1);
+  expect(plan.associationBaseTahawy).toBe(300n);
   for (const statement of prepared) {
     expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
   }
 });
 
-test("does not fabricate or exclude a guest buyer when evaluating Association merchants", () => {
+test("does not fabricate a merchant principal for a guest buyer", () => {
   const prepared: Array<{ sql: string; values: unknown[] }> = [];
   const db = {
     prepare(sql: string) {
@@ -87,12 +89,13 @@ test("does not fabricate or exclude a guest buyer when evaluating Association me
     allocationId: "guest-association-allocation",
     orderId: "guest-association-order",
     sellerMerchantId: "selling-merchant",
+    customerId: "guest-order:guest-association-order",
     canonicalProductId: "canonical-product",
     currency: "EGP",
     ruleVersion: "commission-split-v2-50-20-20-10",
     associationPoolMinor: 10,
     associationPoolTahawy: 100n,
-    eligibleMerchantIds: ["selling-merchant", "buyer-who-is-merchant", "other-merchant"],
+    eligibleMerchantIds: ["selling-merchant", "merchant-b", "other-merchant"],
     rewards: [
       { merchantId: "selling-merchant", amountMinor: 0 },
       { merchantId: "buyer-who-is-merchant", amountMinor: 5 },
@@ -135,7 +138,7 @@ test("binds exactly one SQL value for every Association statement placeholder", 
   }
   expect(prepared.some((statement) => statement.sql.includes("'priorFulfilledSales'"))).toBe(true);
   expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("length(trim(c.verified_at))>0"))).toBe(true);
-  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("'buyerExcluded',json('false')"))).toBe(true);
+  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("'buyerExcluded',json('true')"))).toBe(true);
 });
 
 test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
