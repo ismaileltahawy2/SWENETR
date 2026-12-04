@@ -55,6 +55,18 @@ export function buildAssociationRewardStatementPlan(input: {
   // The executing seller and buyer are never Association reward beneficiaries.
   const principals = new Set([input.sellerMerchantId, input.customerId]);
   const eligibleMerchantIds = [...new Set(input.eligibleMerchantIds)].filter((id) => !principals.has(id));
+  // Never calculate a per-merchant TAHAWY denominator from candidates that
+  // cannot be tied to an exact active listing. Failing closed keeps the pool
+  // inside the caller's transaction instead of silently stranding a share.
+  if (eligibleMerchantIds.length > 0 && (
+    !input.canonicalProductId
+    || eligibleMerchantIds.some((merchantId) => {
+      const productId = input.matchedProductByMerchant.get(merchantId);
+      return !productId || productId.trim() !== productId;
+    })
+  )) {
+    throw new TypeError("Association eligible merchants require an exact-product listing mapping");
+  }
   const statements: unknown[] = [];
   for (const reward of input.rewards) {
     if (principals.has(reward.merchantId)) continue;
