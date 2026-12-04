@@ -1,3 +1,5 @@
+# SWENETR — Architecture Governance and Dependency-Ordered Priority
+
 ## End-to-end exact payer snapshot trace — 2026-12-04
 
 The cross-flow review confirms the exact V3 TAHAWY payer snapshot is carried separately from the integer-minor compatibility projection:
