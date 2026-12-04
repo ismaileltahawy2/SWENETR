@@ -1015,7 +1015,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
           || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
-        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id);
+        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,order.customer_user_id ?? "guest-order:" + order.id);
         const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
           i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status,s.path_snapshot_json
           FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
