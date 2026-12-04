@@ -1,3 +1,16 @@
+## Full-suite failure diagnosis and fixture correction — 2026-12-04
+
+The first integration-branch verification run `47377789214` completed 2,107 tests successfully and failed one existing agent-runtime test: `persistent agent task runtime migration 0186 > defers owner-gated task approval to the immutable effect boundary`.
+
+The failure was not in migration 0329 or the snapshotless cancellation test. The test fixture inserted an owner approval expiring at `now + 30` while its prepared effect expired at approximately `now + 60`. The current guard chain intentionally requires exact expiry equality:
+- Migration 0327 rejects an approval that outlives its exact effect.
+- Migration 0328 rejects an approval that expires before the effect's full lifetime.
+- Therefore a valid approval must use the exact immutable `agent_effect_intents.expires_at_epoch_seconds` value.
+
+Updated `tests/agent-persistent-task-runtime-schema.test.ts` to read the exact prepared-effect expiry and use it for the valid owner approval fixture. The negative overlong-expiry case remains. The corrective commit is `d0d99a80c657875fe51875458e8351ce3efcafba`.
+
+New exact-head GitHub Actions runs are in progress: push run `47379117881` (#5366) and pull-request run `47379129049` (#5367). Both have completed UI contract, adaptation contract, lint and typecheck; full-suite execution is still running. The first failed run remains recorded as failure; no success is inferred from the new pending runs.
+
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
 ## End-to-end exact payer snapshot trace — 2026-12-04
