@@ -113,7 +113,7 @@ test("V4 holds the entire vertical pool when customer-side evidence is unverifie
 test("V4 excludes both transaction principals and rejects legacy 4:2:1 weighting", () => {
   const data = input();
   expect(() => buildReferralV4SettlementPlan({ ...data, treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never }))
-    .toThrow("approved root-to-leaf 1:2:4 weighting version");
+    .toThrow("approved root-to-leaf 1:2:4:8 geometric weighting version");
   data.orderEvidence.horizontalMerchant = { ...data.orderEvidence.horizontalMerchant,
     beneficiaryIds: ["customer-executor"] };
   expect(() => buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [{ id: "customer-executor" }] }))
@@ -164,7 +164,7 @@ test("V4 TAHAWY rejects historical reverse weighting", () => {
   expect(() => buildReferralV4SettlementPlanTahawy({ ...data,
     treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never,
     verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n,
-  })).toThrow("approved root-to-leaf 1:2:4 weighting version");
+  })).toThrow("approved root-to-leaf 1:2:4:8 geometric weighting version");
 });
 
 test("V4 TAHAWY keeps an absent horizontal pool in horizontal Budget Surplus", () => {
