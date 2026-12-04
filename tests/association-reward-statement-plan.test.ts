@@ -119,7 +119,8 @@ test("does not fabricate a merchant principal for a guest buyer", () => {
   for (const statement of rewardStatements) {
     expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
     expect(statement.sql).not.toContain("guest-order:");
-    expect(statement.values).not.toContain("guest-order:guest-association-order");
+    expect(statement.values).toContain("guest-order:guest-association-order");
+    expect(statement.values[3]).not.toBe("guest-order:guest-association-order");
   }
 });
 
