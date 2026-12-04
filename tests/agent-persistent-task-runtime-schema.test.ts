@@ -124,6 +124,22 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_owner_authority_guards.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0327_agent_approval_single_correlated_owner_proof.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0328_agent_approval_bound_to_exact_effect_id.sql"), "utf8"));
+
+  // The 0195 transition authorized every pending effect sharing a digest.
+  // 0328 must retire it and leave only effect_id-scoped transitions.
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect'").get())
+    .toEqual({ count: 0 });
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_agent_approval_owner_decision_transitions_effect','trg_agent_approval_human_decision_transitions_effect')").get())
+    .toEqual({ count: 2 });
+  for (const triggerName of [
+    "trg_agent_approval_owner_decision_transitions_effect",
+    "trg_agent_approval_human_decision_transitions_effect",
+  ]) {
+    const triggerSql = db.query<{ sql: string }, [string]>(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+    ).get(triggerName)?.sql ?? "";
+    expect(triggerSql).toContain("WHERE effect_id=NEW.effect_id");
+  }
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();

@@ -117,6 +117,28 @@ for TRIGGER in \
   }
 done
 
+# 0328 must retire the digest-wide 0195 transition. Only the exact effect_id
+# owner/human transitions may remain after approval binding is installed.
+LEGACY_APPROVAL_TRANSITION_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect') THEN 'LEGACY_DIGEST_TRANSITION_PRESENT' ELSE 'EXACT_EFFECT_TRANSITIONS_ONLY' END;")"
+printf '%s\\n' "$LEGACY_APPROVAL_TRANSITION_CHECK"
+printf '%s' "$LEGACY_APPROVAL_TRANSITION_CHECK" | grep -Fq 'LEGACY_DIGEST_TRANSITION_PRESENT' && {
+  echo "D1 smoke check failed: legacy digest-wide approval transition remains installed" >&2
+  exit 1
+}
+for SPEC in \
+  'trg_agent_approval_owner_decision_transitions_effect|owner' \
+  'trg_agent_approval_human_decision_transitions_effect|human'; do
+  TRIGGER="${SPEC%%|*}"
+  AUTHORITY="${SPEC#*|}"
+  APPROVAL_TRANSITION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  for REQUIRED_SQL in "NEW.authority_class='$AUTHORITY'" 'WHERE effect_id=NEW.effect_id' 'AND status='\''approval_pending'\'''; do
+    printf '%s' "$APPROVAL_TRANSITION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: exact-effect approval transition $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {

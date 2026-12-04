@@ -104,6 +104,9 @@ DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_shape_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_workload_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
+
+-- Retire the 0195 digest-wide transition before installing exact-effect transitions.
+DROP TRIGGER IF EXISTS trg_agent_approval_decision_transitions_effect;
 -- Every proof fragment below is keyed by the immutable effect_id added above.
 -- This allows bounded D1 trigger expressions without reviving 0326's cross-row
 -- flaw: every fragment must resolve the same unique agent_effect_intents row.
