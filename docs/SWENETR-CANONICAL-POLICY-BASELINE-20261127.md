@@ -194,7 +194,7 @@ This dated checkpoint supersedes older source-routing and implementation-status 
 
 ## 17. Exact verification refresh — 2026-12-04 (supersedes Section 16 head/status details)
 
-- Exact current integration head: `e884cd1445c6bd496bafe9d3fc1dd5c82ed6a51e`; CircleCI `ci/circleci: verify` reports SUCCESS on this exact SHA.
+- Last exact integration head with completed CircleCI verification: `e884cd1445c6bd496bafe9d3fc1dd5c82ed6a51e`; CircleCI `ci/circleci: verify` reports SUCCESS on that exact SHA. Subsequent commits in this checkpoint are documentation-only; the source/test tree is unchanged.
 - The configured CircleCI job includes the full Bun suite, FNF/FNF React/Quanta package suites, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build. These configured hosted checks completed successfully on the exact current head.
 - GitHub Actions run `47384965130` (#5413) on source/test tree `f8cd8decd600e83a977343d5a83e5291cb510010` was cancelled after lint/typecheck and before the full suite. It is not a pass and is not substituted for the completed CircleCI result.
 - DroidRunner run `47381749077` (#498) is still in progress on older SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3`, before the agent-lease and Association buyer fixture corrections. It is not current-head Android acceptance.
