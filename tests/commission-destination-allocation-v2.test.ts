@@ -139,7 +139,7 @@ test("new destination policy rejects the historical reverse 4:2:1 weighting rule
   const input = base();
   input.treeWeightingRuleVersion = "registration-tree-v2-parent-double-child" as never;
   expect(() => buildCommissionDestinationPlanV2(input))
-    .toThrow("new destination policy requires the approved root-to-leaf 1:2:4 weighting version");
+    .toThrow("new destination policy requires the approved root-to-leaf 1:2:4:8 geometric weighting version");
 });
 
 test("excludes both transaction principals from Association rewards while preserving other eligible merchants", () => {
