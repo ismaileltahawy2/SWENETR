@@ -118,19 +118,43 @@ WHEN NEW.authority_class='owner'
     OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
     OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
     OR NEW.requester_principal_type<>'agent'
-    OR NOT EXISTS (
-      SELECT 1 FROM agent_effect_intents e
-      WHERE e.effect_id=NEW.effect_id
-        AND e.effect_sha256=NEW.effect_sha256
-        AND e.policy_version=NEW.policy_version
-        AND e.approval_class='owner'
-        AND e.status='approval_pending'
-        AND e.approval_id IS NULL
-        AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
-        AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-        AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
-        AND e.workload_id=NEW.requester_principal_id
-    )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
+END;
+
+-- Keep the exact effect lookup separate from the shape guard above. D1's
+-- SQLite expression-depth limit is sensitive to compound trigger predicates;
+-- these independent guards preserve the same effect_id binding without
+-- combining shape, identity, and time-window expressions in one tree.
+CREATE TRIGGER trg_agent_approval_owner_effect_identity_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_effect_intents e
+    WHERE e.effect_id=NEW.effect_id
+      AND e.effect_sha256=NEW.effect_sha256
+      AND e.policy_version=NEW.policy_version
+      AND e.approval_class='owner'
+      AND e.status='approval_pending'
+      AND e.approval_id IS NULL
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
+END;
+
+CREATE TRIGGER trg_agent_approval_owner_effect_window_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_effect_intents e
+    WHERE e.effect_id=NEW.effect_id
+      AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
+      AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND e.workload_id=NEW.requester_principal_id
   )
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
