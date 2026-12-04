@@ -22,6 +22,10 @@ The current policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](
 | Earlier V2/V3 referral transfer helpers, policy labels and tests | Historical compatibility behavior | Read-only replay for records carrying those exact versions; never select for new allocations |
 | Earlier 4:2:1 weighting constants and snapshots | Historical weighting version | Read-only replay for rows carrying that version; never select for new orders |
 
+## Additional historical architecture documents
+
+| Document / material | Classification | Permitted use |
+|---|---|---|
 | `ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md` | Historical architecture inventory with superseded 20%-total-referral and 4:2:1 conflict gates | Source/architecture chronology only |
 | `SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md` | Dated domain inventory with superseded commission/referral conflict gates | Domain ownership/source map only |
 | `SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md` | Dated invariant register; referral conflict section is historical | Technical invariant inventory only; current policy comes from canonical baseline |
@@ -35,9 +39,11 @@ The current policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](
 | `TAHAWY-SOURCE-TO-UI-INVENTORY.md` | Dated TAHAWY inventory with V3 settlement references | Source-to-UI history only; current TAHAWY rules are canonical |
 
 
-| PR #202 canonical-policy baseline snapshot | `SWENETR-CANONICAL-POLICY-BASELINE-20261127-PR202-HISTORICAL.md` | Exact PR #202 source-branch policy snapshot; superseded by the current canonical baseline and later owner amendments |
-| PR #202 policy-to-architecture traceability snapshot | `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127-PR202-HISTORICAL.md` | Historical source/architecture mapping; superseded by the reconciled 2026-12-03 traceability map and Issue #209 |
-| Termux Issue #200 integrated acceptance review | `TERMUX-ISSUE-200-INTEGRATED-ACCEPTANCE-REVIEW-20261127-HISTORICAL.md` | Immutable failure evidence for SHA `d2c9534158b256efd161d23aa84d41c05bc02a0c`; not current runner acceptance |
+## Newly restored archive entries — 2026-12-04
+
+- **PR #202 canonical-policy baseline snapshot:** `SWENETR-CANONICAL-POLICY-BASELINE-20261127-PR202-HISTORICAL.md` — exact PR #202 source-branch policy snapshot; superseded by the current canonical baseline and later owner amendments.
+- **PR #202 policy-to-architecture traceability snapshot:** `SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127-PR202-HISTORICAL.md` — historical source/architecture mapping; superseded by the reconciled 2026-12-03 traceability map and Issue #209.
+- **Termux Issue #200 integrated acceptance review:** `TERMUX-ISSUE-200-INTEGRATED-ACCEPTANCE-REVIEW-20261127-HISTORICAL.md` — immutable failure evidence for SHA `d2c9534158b256efd161d23aa84d41c05bc02a0c`; not current runner acceptance.
 
 ## Required handling
 
