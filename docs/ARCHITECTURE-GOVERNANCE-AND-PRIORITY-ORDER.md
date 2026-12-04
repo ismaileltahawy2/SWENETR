@@ -1,5 +1,46 @@
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
 
+## Current #202 / #218 architecture reconciliation — 2026-12-04
+
+This checkpoint supersedes prior branch-head, divergence-count and current-status claims below wherever they conflict. It records source inspection and dependency analysis only; it does not select a merge winner or authorize branch-history rewriting.
+
+### Exact branch graph
+
+- PR #202: `fix/termux-issue-200-full-suite-20261127` at `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`; compare is 172 ahead / 0 behind.
+- PR #218: `feat/issue-217-v4-pending-promotion-20261128` at `8a411356eb71a219decc8503e07ea137c6462369`; recorded base remains the earlier #202 commit `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`.
+- Current #202-to-#218 tip comparison is diverged: 655 commits ahead / 129 behind, common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`, 139 changed paths between tips. Since the common ancestor, 74 paths were modified on both branches. This is a measured dependency conflict, not a merge recommendation.
+- Exact-head CircleCI `ci/circleci: verify` is FAILURE on both current heads. #202 job: https://app.circleci.com/workflow/bf2906f7-088b-48d2-942c-922a8f25e032/job/bc3c1dcb-3c42-4f8a-9a7a-ed58cc0a3a13. #218 job: https://app.circleci.com/workflow/0b2ec88b-666f-4205-b679-65aedfe92e54/job/812eb703-0cc0-401c-a3c1-9ab0f8f8d65d. Failure causes are not established from available status evidence; neither result is a pass.
+- Both PRs remain Draft/open/unmerged. Do not merge, rebase, retarget, force-update or cherry-pick while shared paths and dependencies remain unclassified. No new branch is required or authorized for this reconciliation.
+
+### Architecture and policy-document conflict inventory
+
+- The canonical policy baseline has identical text in Sections 1, 3–6, 8–12 and 15 across #202 and #218. Sections 2 (payer calculation details), 2A (default-closed gate/storage semantics) and 7 (Association eligibility) differ and require clause-level reconciliation against the owner-approved decisions and current source/schema guards. Do not replace either complete baseline with the other.
+- Sections 13–14 are not equivalent snapshots: #202 still carries the earlier PR #169 source-routing/status view plus dated Sections 16–18; #218 carries a newer integration routing/status view. The #218 version is also stale relative to the measured 2026-12-04 heads and still describes the 0326 six-guard intermediate repair as the current D1 guard, while its branch now contains 0327/0328 exact-effect hardening. Refresh only after reviewing the exact current source and preserving historical status as dated evidence.
+- The architecture priority document, Knowledge Base Index and Execution Register have distinct content on both branches. Their divergent status snapshots must be reconciled by provenance and exact SHA; do not copy an entire document or treat the latest edit timestamp as policy authority.
+- The #218 policy-to-architecture traceability document is useful as a bounded-context/source map, but it is a source-review artifact, not proof of runtime, hosted D1, Worker, Termux, funded settlement or release acceptance.
+
+### Confirmed migration overlap and duplicate-work avoidance
+
+- The 74 shared-path set includes migrations 0133, 0161, 0191, 0194, 0195, 0279, 0316 and 0325–0328, along with order/commission APIs, commission engine, tests, CI workflows and the core governance documents. Resolve migration lineage and trigger ownership before integrating source/test changes.
+- `migrations/0195_agent_approval_decision_transition.sql` has the same blob SHA `32ce32ac6ea16c0722e3f2731440ee97151d98d2` on #218 and PR #233. The row-value, single-correlated owner-approval proof is already present on #218; do not cherry-pick or duplicate this identical correction.
+- #218 also contains migrations 0327 and 0328, which restore a single correlated proof and bind approvals/transitions to exact effect IDs. Review these as the forward successor chain; do not resurrect the intermediate 0326 split-guard design as the final authority.
+- PR #233 remains a separate historical follow-up candidate. Its matching 0195 blob is not a reason to integrate the entire PR or to alter the #218 branch graph.
+
+### Required reconciliation sequence
+
+1. Freeze the two exact heads above as review inputs; keep all historical failure evidence attached to its original SHA.
+2. Reconcile the differing policy clauses 2, 2A and 7 without changing owner-approved semantics: 250bp total, 125bp per payer, gate OFF with no commission/payer/TAHAWY snapshots, and Association's exact-product/eligibility requirements.
+3. Reconcile architecture routing and source-of-truth documents against current source, migrations and tests. Mark stale status text as historical; do not delete it.
+4. Review migration 0133 and the 0191/0194/0195/0325–0328 trigger lineage, then shared commerce source and tests. Preserve one commission engine, independent vertical/horizontal pools, exact TAHAWY precision and immutable historical snapshots.
+5. Only after source conflicts are classified, define the minimal forward-only integration sequence. Then run focused tests and full exact-head verification; never treat skipped checks or failed CI as success.
+
+### Safety boundary
+
+Read-only architecture reconciliation only. No production/shared D1 migration, financial journal write, commission collection, entitlement funding/promotion, reserve release, settlement, payout, wallet transfer, FX, deployment, publication or public launch is performed or authorized.
+
+---
+
+
 **Status:** Owner-directed working rule, recorded 2026-10-27.  
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
 **Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
