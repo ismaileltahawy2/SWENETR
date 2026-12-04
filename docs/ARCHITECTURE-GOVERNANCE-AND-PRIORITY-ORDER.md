@@ -1,3 +1,21 @@
+## End-to-end exact payer snapshot trace — 2026-12-04
+
+The cross-flow review confirms the exact V3 TAHAWY payer snapshot is carried separately from the integer-minor compatibility projection:
+
+1. **Order placement and gate activation:** `order.functions.ts` creates the exact payer snapshot only when the protected gate is ON. The gate-OFF order stores zero as a storage sentinel, keeps V1 registration/referral provenance, and leaves commission/payer/TAHAWY fields NULL. Activation updates the same accepted order only, after exact commercial/currency and NULL snapshot checks.
+2. **Payer calculation:** `commission-payer-tahawy.ts` computes equal 1.25% shares directly in TAHAWY and validates exact conservation. The API's exact-rule response returns TAHAWY amounts and suppresses minor-unit payer amounts. The separate integer-minor projection must not be used as the V3 payer debit/entitlement source.
+3. **Customer and merchant projections:** `customer-orders.functions.ts` and `merchant-dashboard.functions.ts` reconstruct remaining exact payer shares after partial cancellation and calculate buyer payable / seller net in TAHAWY. The account and dashboard UI select the exact TAHAWY representation for the V3 rule; historical/non-V3 rows retain their historical minor-unit display path.
+4. **Partial cancellation:** the API validates the original TAHAWY snapshot JSON/hash, recomputes the remaining and cancelled quantities from the immutable original, and records cumulative plus incremental equal buyer/seller TAHAWY deltas. It does not rewrite the original order snapshot. The fulfillment handler independently reconstructs the ordered adjustment chain and rejects missing/mismatched TAHAWY evidence.
+5. **Fulfillment:** the handler requires an activated commission snapshot, anchors the completed order to the pending vault, checks original/effective payer snapshots and hashes, and preserves exact V4 destination/referral evidence. This is a held pending projection, not proof of released funds or settlement.
+
+### Known display boundary
+
+The ordinary integer-minor commission projection can allocate an indivisible minor-unit remainder to the buyer for deterministic compatibility. For `commission-payer-v3-equal-125bp-tahawy`, customer and merchant read models intentionally use the exact equal TAHAWY amounts and exact TAHAWY payables/net instead. Keep the minor-unit compatibility projection out of new payer debit, entitlement, allocation, cancellation-delta and settlement decisions. Historical v4 buyer-paid snapshots remain immutable and continue through their own compatibility validation.
+
+### Verification status
+
+Source and test-contract inspection only. The existing partial-cancellation test asserts equal exact TAHAWY deltas and snapshot-hash validation; the focused migration regression is now included in the current integration-branch full-suite workflow, which is still running at the recorded test SHA. No completed test/CI result is claimed yet.
+
 ## Migration-lineage reconciliation — 2026-12-04
 
 The migration comparison was performed against the actual filenames in PR #202 and PR #218, not inferred from numeric prefixes.
