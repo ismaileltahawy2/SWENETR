@@ -248,12 +248,11 @@ test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical id
 });
 
 
-test("keeps every qualified candidate in the terminal expected count when product identity mapping is missing", () => {
-  const { plan } = buildPlan({
+test("fails closed when an eligible merchant lacks an exact-product listing mapping", () => {
+  expect(() => buildPlan({
     associationPoolMinor: 2,
     associationPoolTahawy: 11n,
     eligibleMerchantIds: ["merchant-a", "merchant-b"],
     missingProductMerchantIds: ["merchant-b"],
-  });
-  expect(plan.expectedTahawyRewardCount).toBe(2);
+  })).toThrow("Association eligible merchants require an exact-product listing mapping");
 });
