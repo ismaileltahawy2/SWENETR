@@ -290,6 +290,44 @@ describe("TAHAWY Association pool context guard", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get()).toEqual({ count: 0 });
   });
 
+  test("rejects identity-changing updates that redirect either Association ledger to a transaction principal", () => {
+    db.close();
+    resetDatabase("2500000000", true, 3, "canonical-product", "customer");
+
+    insertAssociationReward(
+      "100",
+      "update-principal-tahawy",
+      "held",
+      "association-merchant",
+      "association-product",
+    );
+    db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'update-principal-minor', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    `).run();
+
+    for (const principalId of ["seller", "customer"]) {
+      expect(() => db.query(
+        "UPDATE association_reward_tahawy SET merchant_id = ? WHERE id = 'update-principal-tahawy'",
+      ).run(principalId)).toThrow(/transaction principal/);
+      expect(() => db.query(
+        "UPDATE association_pool_rewards SET merchant_id = ? WHERE id = 'update-principal-minor'",
+      ).run(principalId)).toThrow(/transaction principal/);
+    }
+
+    expect(db.query(
+      "SELECT merchant_id FROM association_reward_tahawy WHERE id = 'update-principal-tahawy'",
+    ).get()).toEqual({ merchant_id: "association-merchant" });
+    expect(db.query(
+      "SELECT merchant_id FROM association_pool_rewards WHERE id = 'update-principal-minor'",
+    ).get()).toEqual({ merchant_id: "association-merchant" });
+  });
+
   test("rejects both Association ledgers before the recipient has three exact-product fulfilled sales", () => {
     db.close();
     resetDatabase("2500000000", true, 2);
