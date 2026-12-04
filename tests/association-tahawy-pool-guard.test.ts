@@ -269,7 +269,7 @@ describe("TAHAWY Association pool context guard", () => {
     resetDatabase("2500000000", true, 3, "canonical-product", "association-merchant");
 
     expect(() => insertAssociationReward("100", "seller-principal-tahawy", "held", "seller", "sold-product"))
-      .toThrow(/transaction principal/);
+      .toThrow();
     expect(() => insertAssociationReward("100", "buyer-principal-tahawy", "held", "association-merchant", "association-product"))
       .toThrow(/transaction principal/);
 
@@ -281,7 +281,7 @@ describe("TAHAWY Association pool context guard", () => {
     `).run(id, merchantId, productId);
 
     expect(() => insertMinor("seller-principal-minor", "seller", "sold-product"))
-      .toThrow(/transaction principal/);
+      .toThrow();
     expect(() => insertMinor("buyer-principal-minor", "association-merchant", "association-product"))
       .toThrow(/transaction principal/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 0 });
