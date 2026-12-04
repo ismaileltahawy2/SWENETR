@@ -579,3 +579,8 @@ WHEN NEW.status='executing'
 BEGIN
   SELECT RAISE(ABORT,'human approval requires an exact effect-bound live reviewer grant at execution start');
 END;
+
+
+-- Release the temporary fail-closed bridge only after all exact-effect
+-- approval guards and effect-bound transition checks above are installed.
+DROP TRIGGER IF EXISTS trg_agent_approval_migration_0327_hold;
