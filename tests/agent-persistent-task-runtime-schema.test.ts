@@ -4178,17 +4178,21 @@ describe("read-only task reconciliation evidence aggregation", () => {
     const finalizer={authenticated:true as const,tenantId:"tenant:test",canFinalizeMissionCancellation:true as const};
     const input={caseId:persisted.caseId,evidenceVersion:persisted.evidenceVersion,
       snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-finalization:finalize"};
-    const outcomes=await Promise.all([
-      finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,input),
-      finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,{
-        ...input,idempotencyKey:"cancel-finalization:finalize:competitor",
-      }),
-    ]);
+    const competitorInput={...input,idempotencyKey:"cancel-finalization:finalize:competitor"};
+    const candidateInputs=[input,competitorInput] as const;
+    // The concurrent winner is not guaranteed to be the first Promise.all entry.
+    // Replay the winning key for idempotency; a different losing key must remain a conflict.
+    const outcomes=await Promise.all(candidateInputs.map(candidate=>
+      finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,candidate),
+    ));
     expect(outcomes.filter(result=>result.status==="finalized")).toHaveLength(1);
     const rejected=outcomes.filter(result=>result.status==="conflict"||result.status==="stale_evidence");
     expect(rejected).toHaveLength(1);
-    const result=outcomes.find(item=>item.status==="finalized");
-    if(!result||result.status!=="finalized") return;
+    const winnerIndex=outcomes.findIndex(item=>item.status==="finalized");
+    const result=outcomes[winnerIndex];
+    if(winnerIndex<0||!result||result.status!=="finalized") return;
+    const winnerInput=candidateInputs[winnerIndex];
+    const loserInput=candidateInputs[1-winnerIndex];
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"cancelled"});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
@@ -4201,8 +4205,10 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .get(persisted.caseId)).toEqual({status:"finalized"});
     expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_finalizations")
       .get()).toEqual({count:1});
-    expect(await finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,input))
+    expect(await finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,winnerInput))
       .toEqual({...result,status:"already_finalized"});
+    expect(await finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,loserInput))
+      .toEqual({status:"conflict"});
   });
 
 
