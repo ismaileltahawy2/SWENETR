@@ -1,15 +1,10 @@
-# Historical repository snapshot — 2026-11-24 (preserved)
-
-Audited ref: fix/shared-commission-payer-split-20261124 @ 27d53d70fe11bdaec64914b1fb9920480dd0d663
-Verified source/test HEAD: 27d53d70fe11bdaec64914b1fb9920480dd0d663
-Status: current source/test head reports CircleCI verify FAILURE at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause is unknown. PR #97 exact head 8951db49910835b8019332d9eef61dd87b6e25e1 reports CircleCI verify SUCCESS. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base 79c5168... is one commit behind PR #97 current head 8951db4.... No rebase/retarget, Termux run, hosted D1 application or production acceptance is claimed.
-
 # Current repository and integration snapshot — 2026-12-04
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Current integration branch:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/test head:** `56c9db5b1c330a0122381711e6ed1c0f6f2f0515`  
-**PR #238:** Draft/open/unmerged; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.  
+**Exact source/test head:** `36f596165ea9e9eea36580da4bf344bf377ad251`  
+**Current integration head:** `46e28b58232cff8e94a8675fb416571f5389c54e`  
+**PR #238:** Draft/open/unmerged; head `46e28b58232cff8e94a8675fb416571f5389c54e`; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.  
 **PR #202:** Draft/open/unmerged; head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`.  
 **PR #218:** Draft/open/unmerged; head `8a411356eb71a219decc8503e07ea137c6462369`.
 
@@ -17,7 +12,7 @@ Status: current source/test head reports CircleCI verify FAILURE at https://app.
 
 ## Exact integration graph
 
-- The existing integration branch descends from both PR #202 and PR #218 source heads. Compare results at this checkpoint: **750 commits ahead / 0 behind** PR #202 and **224 ahead / 0 behind** PR #218. Neither source PR was merged, rebased, retargeted or closed.
+- The existing integration branch descends from both PR #202 and PR #218 source heads. Compare results at this checkpoint: **751 commits ahead / 0 behind** PR #202 and **225 ahead / 0 behind** PR #218. Neither source PR was merged, rebased, retargeted or closed.
 - Tree reconciliation against both source heads found **zero missing source paths** under `src/`, `migrations/`, `tests/`, `scripts/` and `.github/`. The previously missing policy/architecture documents were restored or moved to `docs/archive/` with explicit historical banners.
 - No additional branch was created. No branch deletion, bulk merge or mass rebase was performed.
 
@@ -35,9 +30,9 @@ Status: current source/test head reports CircleCI verify FAILURE at https://app.
 
 ## Current verification
 
-- CircleCI `ci/circleci: verify` is **SUCCESS** on exact source/test SHA `56c9db5b1c330a0122381711e6ed1c0f6f2f0515`. The configured job includes the full Bun test suite, FNF/FNF React/Quanta package tests, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Cloudflare Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build.
-- GitHub Actions push verification #5429 (`47386563661`) is in progress on the same source/test SHA. The duplicate pull-request run #5430 (`47386575311`) was cancelled by a later documentation-only push before the full suite and is not a pass.
-- DroidRunner #505 (`47386563659`) is pending on exact source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. Older run #498 (`47381749077`) remains in progress on SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3` and does not include the corrected test fixtures.
+- CircleCI `ci/circleci: verify` is **SUCCESS** on exact current integration head `46e28b58232cff8e94a8675fb416571f5389c54e`; the source/test tree at `36f596165ea9e9eea36580da4bf344bf377ad251` is unchanged by subsequent documentation-only commits. The configured job includes the full Bun test suite, FNF/FNF React/Quanta package tests, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Cloudflare Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build.
+- GitHub Actions push verification #5429 (`47386563661`) is in progress on source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. The duplicate pull-request run #5430 (`47386575311`) was cancelled by a later documentation-only push before the full suite and is not a pass.
+- DroidRunner #505 (`47386563659`) is pending on source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. Older run #498 (`47381749077`) remains in progress on SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3` and does not include the corrected test fixtures.
 - Hosted/production D1 semantics and Android ARM64 completion remain separate acceptance gates. Local D1 migration/rollback/backup-restore checks passing in CircleCI do not authorize production D1 application.
 
 ## Current architecture and policy records
@@ -59,6 +54,15 @@ Status: current source/test head reports CircleCI verify FAILURE at https://app.
 
 - Commission gate remains OFF. No production D1 mutation, collection, funded posting, reserve release, settlement, payout, deployment or public launch is authorized or claimed.
 - PR #202/#218 remain Draft/open/unmerged; PR #238 remains Draft. The integration branch is a review path, not production acceptance.
+
+
+---
+
+# Historical repository snapshot — 2026-11-24 (preserved)
+
+Audited ref: fix/shared-commission-payer-split-20261124 @ 27d53d70fe11bdaec64914b1fb9920480dd0d663
+Verified source/test HEAD: 27d53d70fe11bdaec64914b1fb9920480dd0d663
+Status: current source/test head reports CircleCI verify FAILURE at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause is unknown. PR #97 exact head 8951db49910835b8019332d9eef61dd87b6e25e1 reports CircleCI verify SUCCESS. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base 79c5168... is one commit behind PR #97 current head 8951db4.... No rebase/retarget, Termux run, hosted D1 application or production acceptance is claimed.
 
 ---
 
