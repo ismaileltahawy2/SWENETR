@@ -2,6 +2,9 @@
 
 > **Owner-approved amendment — 2026-11-28:** The default-closed proposal is approved with one required lifecycle correction: orders created while the gate is OFF remain the original orders and are activated in place after the protected gate opens. The system must never ask the customer to create a replacement order.
 
+> **Storage-sentinel reconciliation — 2026-12-04:** This notice supersedes every conflicting statement below that says `commission_basis_minor` must be NULL while the gate is OFF. The current forward migration chain (0316, tightened by 0329) uses `commission_snapshot_required=0` and `commission_basis_minor=0` as a database storage sentinel only, while retaining the exact V1 registration-tree and referral-distribution provenance identifiers for same-order activation. The sentinel is not gross, commission basis, fee, payable amount or entitlement. All other commission destination/policy/rate/payer/split/amount and TAHAWY payer snapshot fields remain NULL. Snapshotless orders remain blocked from fulfillment while OFF.
+
+
 The gate controls commission preview, creation of commission snapshots, and fulfillment eligibility. OFF permits ordinary order creation and merchant acceptance using immutable commercial price/currency snapshots, but leaves commission-specific fields NULL and blocks fulfillment. Once ON, the next authorized fulfillment attempt activates the same accepted order by attaching the complete v5 and exact TAHAWY snapshots from its stored gross, quantity, currency precision, and currency-definition version; it then continues the original fulfillment flow. Activation is compare-and-set, append-audited, and idempotent. It must not change order ID, idempotency key, merchant gross, quantity, currency, currency precision, currency-definition version, stock reservation, customer, or referral attribution.
 
 The gate opening does not itself authorize collection, payout, settlement, reserve release, pending-vault promotion, deployment, or public release. Pending-vault and financial operations remain subject to their separate approval and evidence requirements.
@@ -36,7 +39,7 @@ The binding must remain unset/false until the owner explicitly authorizes openin
 8. Preserve full and partial cancellation rights while OFF. A partial cancellation is an append-only commercial adjustment with zero commission deltas because no commission snapshot exists yet; it does not rewrite the original order snapshot.
 9. When the gate later opens, the next authorized fulfillment attempt activates the same accepted order in place from its original commercial snapshot. It derives commission only for the remaining quantity after validating the pre-gate adjustment chain. Do not create a replacement order, re-reserve stock, or change its idempotency key.
 
-The commercial `unit_price_minor` and `total_minor` remain intact. `commission_basis_minor` is a commission-only field and must remain NULL while OFF.
+The commercial `unit_price_minor` and `total_minor` remain intact. `commission_basis_minor=0` is a storage sentinel only while OFF; it must never be treated as gross, commission basis, fee or entitlement.
 
 ## ON behavior — only after explicit owner authorization
 
@@ -61,8 +64,7 @@ Opening the gate does **not** authorize buyer collection, beneficiary payout, se
 
 ## Forward-only database corrections
 
-- Migration 0302 replaces the historical exact-TAHAWY payer insert guard from migration 0296. OFF idempotent orders must have a NULL commission basis and no TAHAWY payer snapshot; ON orders must carry the exact complete TAHAWY snapshot.
-- Migration 0303 replaces the historical v5 idempotent-order insert guard from migration 0279. OFF idempotent orders must be fully snapshotless for commission purposes; ON orders must carry the complete exact v5 shared-payer snapshot.
+- Migrations 0302 and 0303 established the earlier forward-only default-OFF insert shape. Their original NULL-basis wording is superseded by migration 0316, which adopts the zero storage sentinel and retains V1 registration/referral provenance; migration 0329 narrows that state to exact accepted values. The current chain, not the intermediate wording here, controls the active database shape.
 - Migrations 0296 and 0279 remain unchanged. Migrations 0302 and 0303 continue validating snapshotless OFF inserts and complete ON inserts.
 - Migration 0305 validates the one-way 0-to-1 activation transition, preserving the original commercial order fields and requiring a complete exact v5/TAHAWY snapshot.
 - Migration 0307 preserves append-only partial-cancellation eligibility for OFF snapshotless orders with zero commission deltas; after activation, fulfillment derives the effective commission for the remaining quantity without rewriting those adjustments.
