@@ -1,5 +1,16 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
+## Current #202 / #218 reconciliation checkpoint — 2026-12-04
+
+- **Active architecture review branch:** `integration/issue-202-218-architecture-20261203`. It descends from both source heads; no new branch was created.
+- **PR #202:** `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** `8a411356eb71a219decc8503e07ea137c6462369`. Both remain Draft/open/unmerged. Preserve both source histories.
+- **Current execution order:** use [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the active dependency-ordered review queue. Its 2026-12-04 additions reconcile policy clauses, migration lineage, exact payer read/write paths, and the forward-only snapshotless cancellation guard correction.
+- **Forward-only database correction:** `migrations/0329_exact_snapshotless_partial_cancellation_state.sql`; focused regression: `tests/partial-cancellation-zero-sentinel-guard.test.ts`. It repairs the shared 0316 guard's malformed legacy-state predicate without rewriting historical migrations.
+- **Verification:** GitHub Actions run 47377789214 (run #5357) is still executing the complete Bun test suite on the exact regression-test commit; lint and typecheck completed successfully, but the full suite and later D1/Worker/build/security gates are not yet accepted. DroidRunner run 47377789295 is pending. Do not claim success until exact-run conclusions are available.
+- **Safety:** no merge, deployment, production D1 mutation, commission activation/collection, entitlement funding/promotion, reserve release, settlement, payout, wallet transfer, FX or publication is authorized.
+
+---
+
 **Current index date:** 2026-11-25  
 **Audited branch:** `fix/shared-commission-payer-split-20261124`  
 **Latest checked HEAD:** `27d53d70fe11bdaec64914b1fb9920480dd0d663` on PR #169; CircleCI verify failure at https://app.circleci.com/workflow/3f4d245b-e6b5-4e92-930f-c554ab6c424f/job/af89df58-b62e-44ba-ad87-a24a0f5e7f22. Raw logs are inaccessible; cause unknown. PR #97 head `8951db49910835b8019332d9eef61dd87b6e25e1` reports CircleCI verify success. PR #169 remains Draft/open/unmerged and GitHub reports mergeable; its recorded base is one commit behind PR #97 current head. No rebase/retarget. Termux issue #170 has no runner result. No hosted D1 application or production acceptance is claimed.  
