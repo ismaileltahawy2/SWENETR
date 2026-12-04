@@ -1,3 +1,28 @@
+## Migration-lineage reconciliation — 2026-12-04
+
+The migration comparison was performed against the actual filenames in PR #202 and PR #218, not inferred from numeric prefixes.
+
+### Shared migration definitions
+
+- `0133_versioned_commission_rate_rebuild.sql` has the same content SHA on both branches. The different PR patch display is base/diff context; the committed file itself is byte-identical.
+- `0161_registration_tree_weighting_version_snapshots.sql`, `0191_agent_effect_intent_gateway.sql`, `0194_agent_effect_approval_pending_insert.sql`, and `0195_agent_approval_decision_transition.sql` have identical patch content on both branches.
+- `0325_split_agent_effect_intent_insert_guards.sql`, `0326_split_agent_approval_owner_authority_guards.sql`, `0327_agent_approval_single_correlated_owner_proof.sql`, and `0328_agent_approval_bound_to_exact_effect_id.sql` have identical patch content on both branches. Keep the forward chain in this order: D1-depth decomposition, single-correlated authority proof, then exact immutable effect identity. Do not revert to the intermediate 0326 proof after 0327/0328.
+- `0303_default_closed_v5_commission_snapshot_gate.sql`, `0305_existing_order_commission_snapshot_activation.sql`, `0307_snapshotless_order_partial_cancellation.sql`, and `0316_closed_commission_gate_uses_zero_basis_sentinel.sql` are byte-identical on both branches.
+- The 0279 pending-vault migration differs only in two comment wording lines; no SQL statement differs in the inspected file content.
+
+### Transitional differences resolved by later common migrations
+
+- `0302_commission_snapshot_launch_gate_default_closed.sql` differs between branches: #202's intermediate version expects NULL commission basis/provenance while #218's version uses zero sentinel plus V1 provenance. Both histories subsequently apply the identical `0316_closed_commission_gate_uses_zero_basis_sentinel.sql`, which drops/replaces the earlier order-insert guard and establishes the current zero-sentinel/V1 state. Do not resolve this by choosing either 0302 file; 0316 is the common forward state.
+- `0307_snapshotless_order_partial_cancellation.sql` is likewise superseded by the later trigger replacement in 0316. The integration path then adds 0329 to tighten the exact accepted snapshotless state, preserving only (a) all-NULL historical state or (b) zero sentinel plus exact V1 provenance.
+- #202 contributes `0308_referral_v4_pending_tahawy_plans.sql`. Its `evidence_rule_version='referral-channel-v3-sole-available-mechanism-transfer'` records the version of the V3-shaped evidence snapshot consumed by the V4 planner; it is not the V4 allocation policy. The shared `referral-v4-settlement-plan.ts` declares `poolTransfers: []`, and verified-absent horizontal/vertical components route only to their own Budget Surplus line. Keep the V3 evidence-schema version distinct from V4 settlement-policy version; never re-enable V3 transfer behavior for new allocations.
+- #218 contributes the subsequent canonical-journal, pending-vault, Association, referral-evidence, and guard-rebinding migrations 0309–0324. These are forward dependencies, not duplicate replacements for 0308. In particular, 0311 preserves Association rewards outside TAHAWY aggregation; 0312 binds allocation destination policy to the order snapshot; 0313/0314 tighten horizontal/vertical evidence; 0315 upgrades held-component settlement scope; 0320 adds exact payer journal source guards; 0321–0323 restore guards after rebuilds; and 0324 adds reviewer revocation-event checks.
+- `0310_existing_order_commission_snapshot_activation_guards.sql` is a #218-only follow-up to 0305; it preserves the one-way activation exception while restoring existing commercial/payer snapshot immutability guards. Keep it in the combined migration lineage.
+- `0317_order_customer_identity_immutable_after_rebuild.sql` and `0318_allow_exact_approved_effect_transition.sql` are #218-only forward repairs for identity immutability and the exact approved effect transition. Retain both in the integrated history.
+
+### Migration acceptance remains pending
+
+The existence and lexical order of these files do not prove clean D1 application. The integration branch's 0329 correction has not yet completed its full CI run. Required gates remain clean and populated migration replay, rollback, backup/restore, Worker/D1 semantics, and the isolated D1 fulfillment/cancellation/Association races from Issue #14.
+
 ## Migration guard defect and forward-only repair — 2026-12-04
 
 ### Confirmed defect
