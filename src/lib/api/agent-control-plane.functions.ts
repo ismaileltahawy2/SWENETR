@@ -856,7 +856,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
          AND e.policy_version=approval.policy_version
        LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
        WHERE approval.effect_id=? LIMIT 1`,
-    ).bind(effect.effect_sha256).first<{
+    ).bind(effect.effect_id).first<{
       approval_id:string;effect_id:string;decision:"approved"|"rejected";approver_user_id:string;
       reviewer_grant_id:string|null;effect_status:string;reviewer_status:string|null;
       reviewer_expires:number|null;approval_revoked:number;
