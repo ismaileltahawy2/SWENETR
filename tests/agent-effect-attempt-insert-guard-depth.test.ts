@@ -46,6 +46,7 @@ describe("execution-attempt insert guard depth", () => {
       "a.lifecycle_state='active'",
       "g.status='active'",
       "c.status='active'",
+      "e.approval_class IN ('none','human','owner')",
       "p.decision='allow'",
       "p.created_at_epoch_seconds<=NEW.started_at_epoch_seconds",
     ]) {
