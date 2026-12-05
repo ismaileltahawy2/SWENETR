@@ -73,9 +73,8 @@ describe("execution-attempt insert guard depth", () => {
     const sql = migration("0331_split_agent_effect_attempt_insert_guards.sql");
     const noApprovalStart = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_no_approval_guard");
     const approvalStart = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_approval_guard");
-    const retire = sql.indexOf("DROP TRIGGER trg_agent_effect_attempt_insert_guard");
     const noApproval = sql.slice(noApprovalStart, approvalStart);
-    const approval = sql.slice(approvalStart, retire);
+    const approval = sql.slice(approvalStart);
 
     expect(noApproval).toContain("e.approval_class='none'");
     expect(noApproval).toContain("e.approval_id IS NULL");
