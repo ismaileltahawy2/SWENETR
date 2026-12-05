@@ -13,6 +13,18 @@ describe("D1-safe exact-effect approval migration bridge", () => {
     expect(sql).not.toContain("NOT EXISTS (");
   });
 
+  test("0198 does not recreate the oversized combined owner/human authority proof", () => {
+    const sql = migration("0198_tenant_scoped_human_reviewer_authority.sql");
+    const guardStart = sql.indexOf("CREATE TRIGGER trg_agent_approval_requires_live_owner_authority");
+    const guardEnd = sql.indexOf("DROP TRIGGER trg_agent_approval_decision_transitions_effect", guardStart);
+    expect(guardStart).toBeGreaterThanOrEqual(0);
+    expect(guardEnd).toBeGreaterThan(guardStart);
+    const guard = sql.slice(guardStart, guardEnd);
+    expect(guard).toContain("agent approvals are temporarily held until exact effect binding is installed");
+    expect(guard).not.toContain("JOIN agent_effect_intents");
+    expect(guard).not.toContain("OR NOT (");
+  });
+
   test("0326 preserves the hold instead of reopening digest-correlated partial proofs", () => {
     const sql = migration("0326_split_agent_approval_owner_authority_guards.sql");
     expect(sql).toContain("CREATE TRIGGER trg_agent_approval_migration_0326_hold");
