@@ -29,6 +29,14 @@ describe("D1-safe exact-effect approval migration bridge", () => {
     expect(retire).toBeGreaterThan(install);
   });
 
+  test("0328 keeps owner shape and time guards individually D1-bounded", () => {
+    const sql = migration("0328_agent_approval_bound_to_exact_effect_id.sql");
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_approval_requires_live_owner_authority");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_approval_owner_shape_identity_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_approval_owner_created_at_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_approval_owner_expiry_guard");
+  });
+
   test("0328 installs exact-effect transitions before releasing either hold", () => {
     const sql = migration("0328_agent_approval_bound_to_exact_effect_id.sql");
     const ownerTransition = sql.indexOf("CREATE TRIGGER trg_agent_approval_owner_decision_transitions_effect");
