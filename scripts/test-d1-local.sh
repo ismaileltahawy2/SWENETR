@@ -1571,7 +1571,7 @@ for TRIGGER in \
   trg_association_reward_tahawy_exclude_transaction_principals_insert \
   trg_association_reward_tahawy_exclude_transaction_principals_update; do
   ASSOCIATION_PRINCIPAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK"
+  printf '%s\n' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK"
   printf '%s' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: Association transaction-principal guard $TRIGGER is missing" >&2
     exit 1
