@@ -142,7 +142,7 @@ done
 # The approval bridge must be fully released only after exact-effect authority
 # guards exist. No digest-wide owner guard or temporary hold may survive 0328.
 APPROVAL_BRIDGE_REMAINDERS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_agent_approval_requires_live_owner_authority','trg_agent_approval_migration_0326_hold','trg_agent_approval_migration_0327_hold') ORDER BY name;")"
-printf '%s\\n' "$APPROVAL_BRIDGE_REMAINDERS"
+printf '%s\n' "$APPROVAL_BRIDGE_REMAINDERS"
 for REMAINDER in trg_agent_approval_requires_live_owner_authority trg_agent_approval_migration_0326_hold trg_agent_approval_migration_0327_hold; do
   printf '%s' "$APPROVAL_BRIDGE_REMAINDERS" | grep -Fq "$REMAINDER" && {
     echo "D1 smoke check failed: temporary or digest-wide approval guard $REMAINDER remains installed" >&2
@@ -152,29 +152,29 @@ done
 
 # Verify every bounded owner/human proof fragment survived actual D1 migration
 # replay; transition-only checks cannot detect a missing insert authority guard.
-for TRIGGER in \\
-  trg_agent_approval_owner_shape_identity_guard \\
-  trg_agent_approval_owner_created_at_guard \\
-  trg_agent_approval_owner_expiry_guard \\
-  trg_agent_approval_owner_effect_identity_guard \\
-  trg_agent_approval_owner_effect_window_guard \\
-  trg_agent_approval_owner_task_mission_guard \\
-  trg_agent_approval_owner_lease_dispatch_guard \\
-  trg_agent_approval_owner_workload_guard \\
-  trg_agent_approval_owner_grant_guard \\
-  trg_agent_approval_owner_policy_guard \\
-  trg_agent_approval_requires_live_human_reviewer_authority \\
-  trg_agent_approval_human_reviewer_grant_guard \\
-  trg_agent_approval_human_task_mission_guard \\
-  trg_agent_approval_human_lease_dispatch_guard \\
-  trg_agent_approval_human_workload_guard \\
-  trg_agent_approval_human_grant_guard \\
-  trg_agent_approval_human_policy_guard \\
-  trg_agent_effect_intent_exact_approval_binding \\
-  trg_agent_effect_intent_exact_approval_commit_binding \\
+for TRIGGER in \
+  trg_agent_approval_owner_shape_identity_guard \
+  trg_agent_approval_owner_created_at_guard \
+  trg_agent_approval_owner_expiry_guard \
+  trg_agent_approval_owner_effect_identity_guard \
+  trg_agent_approval_owner_effect_window_guard \
+  trg_agent_approval_owner_task_mission_guard \
+  trg_agent_approval_owner_lease_dispatch_guard \
+  trg_agent_approval_owner_workload_guard \
+  trg_agent_approval_owner_grant_guard \
+  trg_agent_approval_owner_policy_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_reviewer_grant_guard \
+  trg_agent_approval_human_task_mission_guard \
+  trg_agent_approval_human_lease_dispatch_guard \
+  trg_agent_approval_human_workload_guard \
+  trg_agent_approval_human_grant_guard \
+  trg_agent_approval_human_policy_guard \
+  trg_agent_effect_intent_exact_approval_binding \
+  trg_agent_effect_intent_exact_approval_commit_binding \
   trg_agent_human_effect_requires_live_reviewer_grant; do
   APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$APPROVAL_GUARD_CHECK"
+  printf '%s\n' "$APPROVAL_GUARD_CHECK"
   printf '%s' "$APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: exact-effect approval authority guard $TRIGGER is missing" >&2
     exit 1
