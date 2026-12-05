@@ -86,6 +86,7 @@ WHEN EXISTS (
   AND NOT EXISTS (
     SELECT 1
     FROM agent_effect_intents e
+    JOIN agent_tasks t ON t.task_id=e.task_id
     LEFT JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
     LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
     WHERE e.effect_id=NEW.effect_id AND e.status='executing'
@@ -107,12 +108,8 @@ WHEN EXISTS (
           AND reviewer.status='active'
           AND reviewer.not_before_epoch_seconds<=NEW.started_at_epoch_seconds
           AND reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
-          AND reviewer.tenant_id=(
-            SELECT t.tenant_id FROM agent_tasks t WHERE t.task_id=e.task_id
-          )
-          AND reviewer.capability_id=(
-            SELECT t.required_capability_id FROM agent_tasks t WHERE t.task_id=e.task_id
-          )
+          AND reviewer.tenant_id=t.tenant_id
+          AND reviewer.capability_id=t.required_capability_id
           AND reviewer.resource_type=e.resource_type
           AND reviewer.resource_id=e.resource_id
           AND reviewer.operation=e.operation
