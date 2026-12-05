@@ -608,6 +608,9 @@ BEGIN
 END;
 
 
--- Release the temporary fail-closed bridge only after all exact-effect
--- approval guards and effect-bound transition checks above are installed.
+-- Release both migration holds only after all exact-effect approval guards
+-- and effect-bound transition checks above are installed. The 0326 drop is
+-- defensive for databases that applied the bridge before this migration was
+-- updated; 0327 normally retires it before reaching this point.
+DROP TRIGGER IF EXISTS trg_agent_approval_migration_0326_hold;
 DROP TRIGGER IF EXISTS trg_agent_approval_migration_0327_hold;
