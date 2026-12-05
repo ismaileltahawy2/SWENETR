@@ -6,6 +6,13 @@ const migration = (name: string) =>
   readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
 
 describe("execution-attempt insert guard depth", () => {
+  test("0200 does not create the oversized legacy insert guard", () => {
+    const sql = migration("0200_agent_effect_execution_attempts.sql");
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_effect_attempt_insert_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_update_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_no_delete");
+  });
+
   test("0218 retires the legacy combined guard before creating or changing triggers", () => {
     const sql = migration("0218_agent_effect_no_approval_authorization.sql");
     const retire = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard");
