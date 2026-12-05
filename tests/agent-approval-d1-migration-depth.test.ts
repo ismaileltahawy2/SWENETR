@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+const migration = (name: string) =>
+  readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
+
+describe("D1-safe exact-effect approval migration bridge", () => {
+  test("0195 fails closed without compiling the oversized correlated owner proof", () => {
+    const sql = migration("0195_agent_approval_decision_transition.sql");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_approval_requires_live_owner_authority");
+    expect(sql).toContain("agent approvals are temporarily held until exact effect binding is installed");
+    expect(sql).not.toContain("NOT EXISTS (");
+  });
+
+  test("0326 preserves the hold instead of reopening digest-correlated partial proofs", () => {
+    const sql = migration("0326_split_agent_approval_owner_authority_guards.sql");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_approval_migration_0326_hold");
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_approval_requires_live_owner_effect_guard");
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_approval_requires_live_owner_grant_guard");
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_approval_requires_live_owner_policy_guard");
+  });
+
+  test("0327 installs its replacement hold before dropping the 0326 hold", () => {
+    const sql = migration("0327_agent_approval_single_correlated_owner_proof.sql");
+    const install = sql.indexOf("CREATE TRIGGER trg_agent_approval_migration_0327_hold");
+    const retire = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_approval_migration_0326_hold");
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(retire).toBeGreaterThan(install);
+  });
+
+  test("0328 installs exact-effect transitions before releasing either hold", () => {
+    const sql = migration("0328_agent_approval_bound_to_exact_effect_id.sql");
+    const ownerTransition = sql.indexOf("CREATE TRIGGER trg_agent_approval_owner_decision_transitions_effect");
+    const humanTransition = sql.indexOf("CREATE TRIGGER trg_agent_approval_human_decision_transitions_effect");
+    const releaseOwner = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_approval_migration_0326_hold");
+    const releaseBridge = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_approval_migration_0327_hold");
+
+    expect(ownerTransition).toBeGreaterThanOrEqual(0);
+    expect(humanTransition).toBeGreaterThan(ownerTransition);
+    expect(releaseOwner).toBeGreaterThan(humanTransition);
+    expect(releaseBridge).toBeGreaterThan(humanTransition);
+    expect(sql).toContain("WHERE effect_id=NEW.effect_id");
+  });
+});
