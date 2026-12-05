@@ -440,9 +440,9 @@ const effectApprovalDecisionInput = z.object({
 });
 
 /**
- * Owner-only decision endpoint. Human-class approvals deliberately remain
- * unavailable until a separate tenant-scoped reviewer authority exists.
- * Identity and owner authority come only from the authenticated server session.
+ * Owner-only decision endpoint. Tenant-scoped human decisions use the
+ * separate reviewer endpoint and its exact active grant. Owner identity and
+ * authority come only from the authenticated configured-owner server session.
  */
 export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalDecisionInput)
