@@ -46,6 +46,7 @@ WHEN NEW.status<>'started'
       AND g.resource_type=e.resource_type AND g.resource_id=e.resource_id
       AND g.operation=e.operation AND g.policy_version=e.policy_version
       AND c.status='active' AND c.approval_class=e.approval_class
+      AND e.approval_class IN ('none','human','owner')
       AND p.decision='allow' AND p.workload_id=e.workload_id
       AND p.grant_id=e.grant_id AND p.tenant_id=t.tenant_id
       AND p.capability_id=t.required_capability_id
