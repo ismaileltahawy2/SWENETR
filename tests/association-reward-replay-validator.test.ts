@@ -281,6 +281,31 @@ test("rejects an Association eligibility snapshot that explicitly denies buyer e
   })).toBe(false);
 });
 
+test("rejects a legacy-shaped Association snapshot that explicitly denies buyer exclusion", () => {
+  const invalidLegacySnapshot = JSON.stringify({
+    canonicalProductId: base.canonicalProductId,
+    matchedProductId: "product-x",
+    ruleVersion: "association-tahawy-v2-floor-remainder",
+    buyerExcluded: false,
+    eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
+  });
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: "merchant-a",
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: base.currency,
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: invalidLegacySnapshot,
+    }],
+    surplusRows: [],
+    minorRewardRows: [{ merchant_id: "merchant-a", matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
 test("rejects an extended Association replay snapshot that omits buyer exclusion evidence", () => {
   const incompleteSnapshot = JSON.parse(validSnapshot()) as Record<string, unknown>;
   delete incompleteSnapshot.buyerExcluded;
