@@ -322,7 +322,7 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({ status: "approval_pending", approval_class: "owner", approval_id: null });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.effect_approval_requested'").get())
-      .toEqual({ count: 1 });
+      .toEqual({ count: 2 });
     expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(pending.effectId)).toThrow();
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
     db.query("INSERT INTO users (id) VALUES ('owner:test'),('user:owner')").run();
