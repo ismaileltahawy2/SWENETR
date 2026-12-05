@@ -6,17 +6,19 @@ const migration = (name: string) =>
   readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
 
 describe("execution-attempt insert guard depth", () => {
-  test("0331 replaces the oversized combined guard only after installing bounded guards", () => {
+  test("0331 removes the legacy combined guard before installing bounded guards", () => {
     const sql = migration("0331_split_agent_effect_attempt_insert_guards.sql");
+    const retire = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard");
     const context = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
     const noApproval = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_no_approval_guard");
     const approval = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_approval_guard");
-    const retire = sql.indexOf("DROP TRIGGER trg_agent_effect_attempt_insert_guard");
-
+    
+    expect(retire).toBeGreaterThanOrEqual(0);
+    expect(retire).toBeLessThan(context);
     expect(context).toBeGreaterThanOrEqual(0);
     expect(noApproval).toBeGreaterThan(context);
     expect(approval).toBeGreaterThan(noApproval);
-    expect(retire).toBeGreaterThan(approval);
+    expect(approval).toBeGreaterThan(noApproval);
   });
 
   test("the context guard retains the exact live execution and policy checks", () => {
