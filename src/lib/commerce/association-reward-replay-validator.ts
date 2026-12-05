@@ -131,6 +131,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && (snapshot.buyerExcluded === true || (!hasExtendedProof && !("buyerExcluded" in snapshot)))
         && typeof snapshot.eligibilityCheckedAtWrite === "string"
         && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
+      if (!identityBound) return false;
       if (!hasExtendedProof) {
         // Historical rows predate the extended snapshot. Preserve replay only
         // when the legacy TAHAWY recipient also has its positive minor-unit row.
