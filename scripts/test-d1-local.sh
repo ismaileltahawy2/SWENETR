@@ -1548,3 +1548,32 @@ for REQUIRED_SQL in \
     exit 1
   }
 done
+
+# Assert the forward-only partial-cancellation correction is present in the actual
+# migrated D1 schema, not merely represented by a checked-in SQLite source test.
+PARTIAL_CANCELLATION_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
+for REQUIRED_GUARD_FRAGMENT in \
+  "o.commission_basis_minor IS NULL" \
+  "o.commission_basis_minor IS 0" \
+  "o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'" \
+  "o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'"; do
+  printf '%s' "$PARTIAL_CANCELLATION_GUARD_SQL" | grep -Fq "$REQUIRED_GUARD_FRAGMENT" || {
+    echo "D1 smoke check failed: exact snapshotless partial-cancellation state is missing $REQUIRED_GUARD_FRAGMENT" >&2
+    exit 1
+  }
+done
+
+# Issue #209 excludes both order transaction principals from Association rewards.
+# Verify all four database-boundary guards survive the real D1 migration replay.
+for TRIGGER in \
+  trg_association_pool_rewards_exclude_transaction_principals_insert \
+  trg_association_pool_rewards_exclude_transaction_principals_update \
+  trg_association_reward_tahawy_exclude_transaction_principals_insert \
+  trg_association_reward_tahawy_exclude_transaction_principals_update; do
+  ASSOCIATION_PRINCIPAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK"
+  printf '%s' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: Association transaction-principal guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
