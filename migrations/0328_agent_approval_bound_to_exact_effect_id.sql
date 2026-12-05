@@ -111,16 +111,36 @@ DROP TRIGGER IF EXISTS trg_agent_approval_decision_transitions_effect;
 -- This allows bounded D1 trigger expressions without reviving 0326's cross-row
 -- flaw: every fragment must resolve the same unique agent_effect_intents row.
 
-CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
+-- Keep owner approval shape/time checks as small independent guards.
+-- D1's SQLite expression-depth limit is stricter than Bun SQLite for trigger
+-- construction; the authority proof fragments below remain independently
+-- correlated to the same immutable effect_id.
+CREATE TRIGGER trg_agent_approval_owner_shape_identity_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
   AND (
     NEW.effect_id IS NULL
     OR NEW.reviewer_grant_id IS NOT NULL
-    OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
     OR NEW.requester_principal_type<>'agent'
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
+END;
+
+CREATE TRIGGER trg_agent_approval_owner_created_at_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
+END;
+
+CREATE TRIGGER trg_agent_approval_owner_expiry_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND (
+    NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
+    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
   )
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
