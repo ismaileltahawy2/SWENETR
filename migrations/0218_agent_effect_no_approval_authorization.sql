@@ -1,5 +1,7 @@
 -- HR3k: explicit, auditable authorization for capabilities whose approval_class is none.
 -- This migration changes only the internal authorization boundary; it does not execute adapters.
+-- Retire the legacy combined guard before schema edits cause SQLite to reparse it.
+DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard;
 
 CREATE TABLE agent_effect_no_approval_authorizations (
   authorization_id TEXT PRIMARY KEY,
@@ -229,7 +231,6 @@ BEGIN
   SELECT RAISE(ABORT,'no-approval effect requires immutable authorization evidence');
 END;
 
-DROP TRIGGER trg_agent_effect_attempt_insert_guard;
 
 -- Keep each execution-attempt proof below SQLite's expression-depth limit.
 CREATE TRIGGER trg_agent_effect_attempt_context_guard
