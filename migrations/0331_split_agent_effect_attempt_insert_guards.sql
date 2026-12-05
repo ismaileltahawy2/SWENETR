@@ -1,6 +1,10 @@
--- Split the execution-attempt insert proof into bounded, independent guards.
--- Every predicate from the 0218 combined guard remains enforced. The 0221
--- exact grant/policy binding guard remains in place as an additional invariant.
+-- Replace the legacy combined guard for databases that already applied 0218
+-- before the bounded-guard correction. Fresh databases already have these
+-- guards from 0218; this migration recreates the same definitions safely.
+DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_attempt_no_approval_guard;
+DROP TRIGGER IF EXISTS trg_agent_effect_attempt_approval_guard;
 
 CREATE TRIGGER trg_agent_effect_attempt_context_guard
 BEFORE INSERT ON agent_effect_execution_attempts
@@ -124,5 +128,3 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'execution attempt requires current exact owner or human approval');
 END;
-
-DROP TRIGGER trg_agent_effect_attempt_insert_guard;
