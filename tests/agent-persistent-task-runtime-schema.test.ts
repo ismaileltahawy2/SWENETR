@@ -1608,6 +1608,17 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(pending.status).toBe("approval_pending");
     if(pending.status!=="approval_pending") return;
+    const siblingPending=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:human",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"tenant-scoped human review"},
+      expiresAtEpochSeconds:effectExpiry,idempotencyKey:"effect:human:sibling:idem",
+    });
+    expect(siblingPending.status).toBe("approval_pending");
+    if(siblingPending.status!=="approval_pending") return;
+    expect(siblingPending.effectId).not.toBe(pending.effectId);
+    expect(siblingPending.effectSha256).toBe(pending.effectSha256);
     const noApprovalBypass=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,idempotencyKey:"human-effect:no-approval-bypass",
@@ -1945,6 +1956,21 @@ describe("persistent agent task runtime migration 0186", () => {
       .run(approvalId,now,effectExpiry,"approval:human:good:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({status:"authorized",approval_id:approvalId});
+    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(siblingPending.effectId))
+      .toEqual({status:"approval_pending",approval_id:null});
+    const siblingApprovalId="approval:human:sibling";
+    db.query(`INSERT INTO agent_approval_records
+      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
+      SELECT ?,effect_id,'agent','workload:test','reviewer:test','human',NULL,effect_sha256,
+       policy_version,'approved',?,?,?,'reviewer-grant:exact'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(siblingApprovalId,now,effectExpiry,"approval:human:sibling:idem",siblingPending.effectId);
+    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(siblingPending.effectId))
+      .toEqual({status:"authorized",approval_id:siblingApprovalId});
+    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({status:"authorized",approval_id:approvalId});
     const readable = await readAuthorizedAgentEffect(makeD1Adapter(db),workloadPrincipal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,
@@ -1974,6 +2000,8 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_reviewer_grants WHERE grant_id='reviewer-grant:exact'").get())
       .toEqual({status:"revoked"});
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({status:"rejected"});
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(siblingPending.effectId))
       .toEqual({status:"rejected"});
     const afterRevocation = await readAuthorizedAgentEffect(makeD1Adapter(db),workloadPrincipal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
