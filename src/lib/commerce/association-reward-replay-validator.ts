@@ -111,17 +111,6 @@ export function isAssociationRewardReplayDistributionValid(input: {
   const tahawySnapshotsValid = rewardRows.every((row) => {
     try {
       const snapshot = JSON.parse(row.eligibility_snapshot) as Record<string, unknown>;
-      const identityBound = input.canonicalProductId !== null
-        && row.merchant_id !== input.sellerMerchantId
-        && row.merchant_id !== input.customerId
-        && snapshot.canonicalProductId === input.canonicalProductId
-        && snapshot.matchedProductId === row.matched_product_id
-        && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
-        && (!("buyerExcluded" in snapshot) || snapshot.buyerExcluded === true)
-        && typeof snapshot.eligibilityCheckedAtWrite === "string"
-        && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
-      if (!identityBound) return false;
-
       const extendedProofKeys = [
         "identityVerificationStatus",
         "identityVerifiedAt",
@@ -133,6 +122,15 @@ export function isAssociationRewardReplayDistributionValid(input: {
         "sellerExcluded",
       ];
       const hasExtendedProof = extendedProofKeys.some((key) => key in snapshot);
+      const identityBound = input.canonicalProductId !== null
+        && row.merchant_id !== input.sellerMerchantId
+        && row.merchant_id !== input.customerId
+        && snapshot.canonicalProductId === input.canonicalProductId
+        && snapshot.matchedProductId === row.matched_product_id
+        && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
+        && (!hasExtendedProof || snapshot.buyerExcluded === true)
+        && typeof snapshot.eligibilityCheckedAtWrite === "string"
+        && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
       if (!hasExtendedProof) {
         // Historical rows predate the extended snapshot. Preserve replay only
         // when the legacy TAHAWY recipient also has its positive minor-unit row.
