@@ -131,6 +131,28 @@ describe("agent control-plane API boundary", () => {
   });
 
 
+  test("binds owner and tenant-human approval decisions and recovery to the exact effect ID", () => {
+    const ownerStart = api.indexOf("export const decideOwnerAgentEffectApproval");
+    const humanStart = api.indexOf("export const decideHumanAgentEffectApproval");
+    const humanQueueStart = api.indexOf("export const listHumanAgentApprovalQueue");
+    const owner = api.slice(ownerStart, api.indexOf("const effectApprovalRevocationInput", ownerStart));
+    const human = api.slice(humanStart, humanQueueStart);
+
+    expect(ownerStart).toBeGreaterThanOrEqual(0);
+    expect(humanStart).toBeGreaterThan(ownerStart);
+    expect(humanQueueStart).toBeGreaterThan(humanStart);
+    expect(owner).toContain("(approval_id,effect_id,requester_principal_type");
+    expect(owner).toContain(".bind(approvalId,effect.effect_id,effect.workload_id");
+    expect(owner).toContain("prior.effect_id !== effect.effect_id");
+    expect(human).toContain("(approval_id,effect_id,requester_principal_type");
+    expect(human).toContain(".bind(approvalId,effect.effect_id,effect.workload_id");
+    expect(human).toContain("prior.effect_id!==effect.effect_id");
+    expect(human).toContain("approval.effect_id=e.effect_id");
+    expect(human).toContain("WHERE approval.effect_id=?");
+    expect(human).toContain("existingDecision.effect_id!==effect.effect_id");
+    expect(human).not.toContain("WHERE approval.effect_sha256=?");
+  });
+
   test("routes lifecycle changes through database guards and append-only audit evidence", () => {
     expect(api).toContain("export const changeAgentLifecycle");
     expect(api).toContain("export const changeCapabilityStatus");
