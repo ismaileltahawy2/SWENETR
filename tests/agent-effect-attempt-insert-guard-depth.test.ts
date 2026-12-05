@@ -18,7 +18,14 @@ describe("execution-attempt insert guard depth", () => {
     expect(context).toBeGreaterThanOrEqual(0);
     expect(noApproval).toBeGreaterThan(context);
     expect(approval).toBeGreaterThan(noApproval);
-    expect(approval).toBeGreaterThan(noApproval);
+  });
+
+  test("0218 never installs the oversized combined guard", () => {
+    const sql = migration("0218_agent_effect_no_approval_authorization.sql");
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_effect_attempt_insert_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_no_approval_guard");
+    expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_approval_guard");
   });
 
   test("the context guard retains the exact live execution and policy checks", () => {
