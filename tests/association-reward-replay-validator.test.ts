@@ -281,6 +281,26 @@ test("rejects an Association eligibility snapshot that explicitly denies buyer e
   })).toBe(false);
 });
 
+test("rejects an extended Association replay snapshot that omits buyer exclusion evidence", () => {
+  const incompleteSnapshot = JSON.parse(validSnapshot()) as Record<string, unknown>;
+  delete incompleteSnapshot.buyerExcluded;
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: "merchant-a",
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: base.currency,
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: JSON.stringify(incompleteSnapshot),
+    }],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
+});
+
 test("rejects a TAHAWY Association reward row naming the buyer even when its snapshot is otherwise valid", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
