@@ -851,7 +851,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
         EXISTS(SELECT 1 FROM agent_approval_events revoked
           WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked
        FROM agent_approval_records approval
-       JOIN agent_effect_intents e ON e.effect_id=approval.effect_id
+       JOIN agent_effect_intents e ON approval.effect_id=e.effect_id
          AND e.effect_sha256=approval.effect_sha256
          AND e.policy_version=approval.policy_version
        LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
