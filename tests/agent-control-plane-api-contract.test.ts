@@ -149,6 +149,7 @@ describe("agent control-plane API boundary", () => {
     expect(human).toContain("prior.effect_id!==effect.effect_id");
     expect(human).toContain("approval.effect_id=e.effect_id");
     expect(human).toContain("WHERE approval.effect_id=?");
+    expect(human).toContain(").bind(effect.effect_id).first<{");
     expect(human).toContain("existingDecision.effect_id!==effect.effect_id");
     expect(human).not.toContain("WHERE approval.effect_sha256=?");
   });
