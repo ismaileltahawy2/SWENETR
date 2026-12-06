@@ -85,10 +85,12 @@ CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_workload_guard
 BEFORE INSERT ON agent_effect_no_approval_authorizations
 WHEN NOT EXISTS (
   SELECT 1 FROM agent_effect_intents e
+  JOIN agent_tasks t ON t.task_id=e.task_id
   JOIN agent_workload_identities w ON w.workload_id=e.workload_id
   JOIN agent_registry a ON a.agent_id=w.agent_id
   WHERE e.effect_id=NEW.effect_id
     AND e.workload_id=NEW.workload_id AND w.agent_id=NEW.agent_id
+    AND t.assigned_agent_id=w.agent_id
     AND w.status='active' AND w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
     AND w.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
     AND w.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
