@@ -156,27 +156,35 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
   }
 });
 
-test("zero-sentinel basis cannot be materialized while the commission gate remains OFF", () => {
+test("modern idempotent gate-OFF basis remains zero while legacy non-idempotent initialization stays compatible", () => {
   const db = new Database(":memory:");
   try {
     db.exec(`
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,
+        idempotency_key TEXT,
         commission_snapshot_required INTEGER NOT NULL CHECK(commission_snapshot_required IN (0,1)),
         commission_basis_minor INTEGER NOT NULL,
         total_minor INTEGER NOT NULL
       );
     `);
     db.exec(closedGateBasisGuardMigration);
-    db.query("INSERT INTO orders (id,commission_snapshot_required,commission_basis_minor,total_minor) VALUES ('off-zero',0,0,100)").run();
+    db.query("INSERT INTO orders (id,idempotency_key,commission_snapshot_required,commission_basis_minor,total_minor) VALUES ('off-modern','order-key-modern',0,0,100)").run();
+    db.query("INSERT INTO orders (id,idempotency_key,commission_snapshot_required,commission_basis_minor,total_minor) VALUES ('off-legacy',NULL,0,0,200)").run();
 
-    expect(() => db.exec("UPDATE orders SET commission_basis_minor=100 WHERE id='off-zero'")).toThrow();
-    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-zero'").get())
+    expect(() => db.exec("UPDATE orders SET commission_basis_minor=100 WHERE id='off-modern'")).toThrow();
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-modern'").get())
       .toEqual({commission_snapshot_required:0,commission_basis_minor:0,total_minor:100});
 
-    // The new guard does not interfere with the separate validated 0 -> 1 activation boundary.
-    db.exec("UPDATE orders SET commission_snapshot_required=1,commission_basis_minor=100 WHERE id='off-zero'");
-    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-zero'").get())
+    // Preserve migration 0316's one-time initialization path for legacy rows
+    // without an idempotency key; it is not an app-created modern order.
+    db.exec("UPDATE orders SET commission_basis_minor=200 WHERE id='off-legacy'");
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-legacy'").get())
+      .toEqual({commission_snapshot_required:0,commission_basis_minor:200,total_minor:200});
+
+    // The guard does not interfere with the separate validated 0 -> 1 activation boundary.
+    db.exec("UPDATE orders SET commission_snapshot_required=1,commission_basis_minor=100 WHERE id='off-modern'");
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-modern'").get())
       .toEqual({commission_snapshot_required:1,commission_basis_minor:100,total_minor:100});
   } finally {
     db.close();
