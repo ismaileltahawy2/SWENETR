@@ -132,6 +132,15 @@ beforeEach(() => {
   expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_agent_no_approval_authorization_%_guard'").get())
     .toEqual({count:9});
 
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0335_split_agent_effect_attempt_context_guards.sql"), "utf8"));
+
+  // 0335 replaces the fail-closed attempt-context bridge with eight bounded
+  // guards; every authority boundary remains enforced by SQLite.
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_agent_effect_attempt_%_guard'").get())
+    .toEqual({count:10});
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_context_guard'").get())
+    .toEqual({count:0});
+
   // The old 0215 hold must be removed only after all D1-bounded replacement guards exist.
   expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_insert_guard'").get())
     .toEqual({ count: 0 });
