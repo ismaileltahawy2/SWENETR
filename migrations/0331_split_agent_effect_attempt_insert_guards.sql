@@ -1,6 +1,6 @@
--- Replace the legacy combined guard for databases that already applied 0218
--- before the bounded-guard correction. Fresh databases already have these
--- guards from 0218; this migration recreates the same definitions safely.
+-- Retire the legacy combined guard for databases that already applied 0218.
+-- The execution-context proof is installed as a temporary fail-closed bridge;
+-- migration 0335 replaces it with D1-depth-bounded independent guards.
 DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard;
 DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard;
 DROP TRIGGER IF EXISTS trg_agent_effect_attempt_no_approval_guard;
