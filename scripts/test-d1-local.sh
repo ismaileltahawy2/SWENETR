@@ -1670,3 +1670,49 @@ for TRIGGER in \
     exit 1
   }
 done
+
+# 0331/0335: execution-attempt authorization is split into D1-depth-bounded
+# guards. The temporary fail-closed bridge must be absent only after all
+# eight exact context guards and both approval-class guards are installed.
+for TRIGGER in \
+  trg_agent_effect_attempt_status_time_guard \
+  trg_agent_effect_attempt_effect_identity_guard \
+  trg_agent_effect_attempt_task_context_guard \
+  trg_agent_effect_attempt_lease_context_guard \
+  trg_agent_effect_attempt_dispatch_context_guard \
+  trg_agent_effect_attempt_workload_context_guard \
+  trg_agent_effect_attempt_capability_context_guard \
+  trg_agent_effect_attempt_policy_context_guard \
+  trg_agent_effect_attempt_no_approval_guard \
+  trg_agent_effect_attempt_approval_guard; do
+  ATTEMPT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ATTEMPT_GUARD_CHECK"
+  printf '%s' "$ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: execution-attempt guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+ATTEMPT_BRIDGE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_context_guard';")"
+if printf '%s' "$ATTEMPT_BRIDGE_CHECK" | grep -Fq 'trg_agent_effect_attempt_context_guard'; then
+  echo "D1 smoke check failed: fail-closed execution-attempt bridge remains after bounded guards" >&2
+  exit 1
+fi
+
+ATTEMPT_POLICY_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_policy_context_guard';")"
+for REQUIRED_SQL in \
+  "p.decision='allow'" \
+  'p.grant_id=e.grant_id' \
+  'p.tenant_id=t.tenant_id' \
+  'p.capability_id=t.required_capability_id' \
+  'p.resource_type=e.resource_type' \
+  'p.resource_id=e.resource_id' \
+  'p.operation=e.operation' \
+  'p.policy_version=e.policy_version'; do
+  printf '%s' "$ATTEMPT_POLICY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt policy guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy and approval guards are installed."
