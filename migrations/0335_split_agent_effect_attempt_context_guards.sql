@@ -153,5 +153,5 @@ BEGIN
   SELECT RAISE(ABORT,'execution attempt requires the exact current allow policy decision');
 END;
 
--- Remove the fail-closed bridge only after all seven bounded context guards exist.
+-- Remove the fail-closed bridge only after all eight bounded context guards exist.
 DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard;
