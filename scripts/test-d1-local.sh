@@ -67,6 +67,18 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   exit 1
 }
 
+# The closed-gate basis sentinel may only be replaced by the validated same-order
+# commission activation (0 -> 1). Verify the forward guard exists and carries
+# both sides of that state predicate in the effective D1 trigger body.
+CLOSED_GATE_BASIS_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_closed_gate_basis_requires_activation';")"
+printf '%s\\n' "$CLOSED_GATE_BASIS_GUARD_SQL"
+for REQUIRED_SQL in "OLD.commission_snapshot_required=0" "NEW.commission_snapshot_required=0" "NEW.commission_basis_minor IS NOT OLD.commission_basis_minor"; do
+  printf '%s' "$CLOSED_GATE_BASIS_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: closed-gate basis guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
 ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
