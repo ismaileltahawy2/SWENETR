@@ -124,6 +124,13 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_owner_authority_guards.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0327_agent_approval_single_correlated_owner_proof.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0328_agent_approval_bound_to_exact_effect_id.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0333_agent_cancellation_finalization_d1_safe_guards.sql"), "utf8"));
+
+  // The old 0215 hold must be removed only after all D1-bounded replacement guards exist.
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_insert_guard'").get())
+    .toEqual({ count: 0 });
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_agent_cancellation_finalization_%_guard'").get())
+    .toEqual({ count: 14 });
 
   // The 0195 transition authorized every pending effect sharing a digest.
   // 0328 must retire it and leave only effect_id-scoped transitions.
