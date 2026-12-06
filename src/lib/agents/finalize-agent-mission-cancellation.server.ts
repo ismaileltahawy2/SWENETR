@@ -130,7 +130,10 @@ export async function finalizeAgentMissionCancellation(
         finalizationSha256,input.idempotencyKey,now,input.caseId,finalizer.tenantId,
         input.evidenceVersion,input.snapshotSha256,caseRow.snapshot_id).run();
     if((result.meta?.changes??0)!==1) return {status:"stale_evidence"};
-  }catch{
+  }catch(error){
+    // Temporary CI diagnostic: retain the fail-closed API result while exposing
+    // the bounded SQLite trigger name/message in the workflow log.
+    console.error("[mission-cancellation-finalization] insert rejected:", error instanceof Error ? error.message : String(error));
     return {status:"conflict"};
   }
 
