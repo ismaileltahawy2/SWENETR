@@ -1,5 +1,5 @@
 -- Forward-only D1 depth repair for the execution-attempt live-context proof.
--- 0331 retained the original predicates but placed all related joins in one
+-- The original combined execution-attempt context proof placed all related joins in one
 -- trigger expression. Wrangler's SQLite build rejects that expression at
 -- depth 100. Keep the proof fail-closed while evaluating each authority
 -- boundary independently; every guard must pass before an attempt can insert.
