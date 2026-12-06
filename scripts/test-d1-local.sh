@@ -97,7 +97,7 @@ for TRIGGER in \
   trg_agent_cancellation_finalization_attempt_state_guard \
   trg_agent_cancellation_finalization_verification_integrity_guard; do
   FINALIZATION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$FINALIZATION_GUARD_CHECK"
+  printf '%s\n' "$FINALIZATION_GUARD_CHECK"
   printf '%s' "$FINALIZATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: bounded mission-finalization guard $TRIGGER is missing" >&2
     exit 1
